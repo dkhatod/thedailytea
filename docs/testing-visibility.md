@@ -428,6 +428,42 @@ died with the worktree (measured 15 Dec). What the row still cannot see: a lane 
 `MEMGUARD_RECEIPTS` points elsewhere, and a checkout whose lake belongs to another clone — the row
 is written, but not in the file the reader counts.
 
+**The row now says what it printed and what kind of run it was — and the lake is audited.** Two
+fields the guard writes at the call site, because no later reader can know either: **`class`**
+(`lane`/`review`/`gate`/`build`; `TDT_CLASS` when a caller sets it, else `gate` when the capacity
+policy put the run behind the gate rung, else `lane`) and **`bytes_out`** (the child's stdout length,
+measured as the redirect target's growth through a copy of fd 1 — `null`, never `0`, when stdout is a
+terminal or a pipe, because wrapping the child's stdout would change what it sees). `gate` as
+"which make target ran, or `manual`" is **not** a new field: `kit` already owns that fact and the
+row's `gate` is the capacity rung's boolean, and a third owner for one fact is the defect this page
+keeps recording. The report prints it as `gate_target` (`kit` or `manual`), derived from the one
+field that owns it.
+
+The audit itself: **`make lake ADOPTION_ARGS="--since <iso> --until <iso>"`** prints the fraction and
+its denominator for a *stated* window — rows and their period, sessions, sessions with a
+corroborated guarded run, sessions that used a scoped command, the denominator and the **`unparsed`
+count, printed even at 0**. Both bounds must be ISO-8601 UTC (`2026-12-15T00:00:00Z`); anything
+else is exit 2 by name, because `--until not-a-date` sorts above every stamp and so discarded
+*nothing* — it printed the all-time rate as if it were the window asked for. The page echoes the
+window it was given, and the fraction is printed beside the three other populations it could have
+been a fraction of (invocations, sessions with a corroborated `kit`, sessions that used the guard),
+because any one of them alone is a rate among lanes that already ran under the guard. The same fraction is a canned report over the lake
+(`make visibility-report REPORT=receipt-adoption`), which **refuses itself** — every count `—`,
+`trusted: REFUSED: <why>`, exit 2 — when the index holds receipt rows that predate the verdict, or
+no rows at all. A refused page is not a smaller number: it is the statement that this lake cannot
+answer. Computed from the verdict the ingest stored in
+`env_snapshots.extra` (`scoped`, `bypass`, `kit_corroborated`, `session`, `class`, `gate`, `bytes_out` +
+`bytes_out_state`, `schema_version`) by
+the one classifier in `tdt_test_visibility/commands.py`. Two stores, one rule: agreement is a fact
+about the lake, and a disagreement names a defect in it — which is why the pair is tested
+(`harness/tests/test_visibility_receipt_adoption.py`) and not just printed. A new
+`receipt_sources` row records each `receipts.jsonl` an ingest read (path, bytes, sha256, rows,
+**unparsed**), because the lake only ever saw the rows that parsed: an index of the read, not a
+second copy of it. The lake file is `.cache/tdt-visibility/visibility.duckdb` beside the run dirs
+(`run_root()`; `VISIBILITY_HOME` moves both), it is gitignored and rebuildable from the JSONL with
+`make visibility-ingest` — so a fresh clone states no number until it has run something, which is
+the honest answer and not a green zero.
+
 **Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (4
 cores of 18), `wait_s`, `max_njobs`, `nice`, `gate_slots`, `gate_priority`, `load_ceiling` and
 `tier_overrides`; `harness/core/capacity.py` reads them, defaults the ones the file omits, and

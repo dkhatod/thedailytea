@@ -21,15 +21,16 @@ prunes: `lake.prune_lake` already owns retention, and a receipt is a run row lik
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Iterator
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .commands import index_fields
 from .common import canonical
 from .home import run_root
+from .receipt_sources import parse, record_source
 
 #: The one file the guard writes and this module reads. A sibling of the run dirs, not inside one:
 #: a guarded run has no run dir, which is exactly why it needed this.
@@ -53,20 +54,13 @@ def receipts_path() -> Path:
 def _rows(path: Path) -> Iterator[dict[str, Any]]:
     """Every parseable line of the file; a torn or malformed line is skipped, not fatal.
 
-    The guard appends while other guards append (lanes run in parallel), so the last line of a
-    read may be half-written. Skipping it is correct: the next ingest reads it whole.
+    The guard appends while other guards append (lanes run in parallel), so the last line may be
+    half-written: the next ingest reads it whole. One parser (`receipt_sources.parse`), so the row
+    this yields and the row the index counts are the same row.
     """
     if not path.is_file():
         return
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not line.strip():
-            continue
-        try:
-            got = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(got, dict):
-            yield got
+    yield from parse(path)[0]
 
 
 def receipt_run_id(row: dict[str, Any]) -> str:
@@ -102,14 +96,15 @@ def _dirty(value: Any) -> bool | None:
 def ingest_receipts(conn: Any, path: Path | None = None) -> int:
     """Insert one run row per receipt the lake has not seen; return how many were new.
 
-    `conn` is a writable lake connection (`lake.connect()`), and the caller owns it: this module
-    commits one transaction and never closes or prunes. A receipt carries no per-test rows, so
-    none are written -- see the module docstring for why that is the guarantee, not an omission.
+    `conn` is a writable lake connection (`lake.connect()`) and the caller owns it: one transaction,
+    never closed or pruned here. A receipt carries no per-test rows (see the module docstring).
     """
     source = path or receipts_path()
+    parsed, unparsed = parse(source)
+    record_source(conn, source, parsed, unparsed)
     seen = {row[0] for row in conn.execute("SELECT run_id FROM runs").fetchall()}
     fresh: list[tuple[str, dict[str, Any]]] = []
-    for row in _rows(source):
+    for row in parsed:
         run_id = receipt_run_id(row)
         if run_id not in seen:
             seen.add(run_id)
@@ -149,6 +144,11 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
 
 
 def _measured(row: dict[str, Any]) -> dict[str, Any]:
-    """Every number the receipt carries, `kit` and `lane` included: readers join on those."""
+    """Every number the receipt carries, `kit` and `lane` included: readers join on those.
+
+    Plus the verdict `commands.index_fields` computes, so the lake stores the *answer* and the
+    report sums it instead of re-deriving a second one from a copy of the rule. `class` and
+    `bytes_out` are copied verbatim: the guard is the only party that could know them.
+    """
     kept = ("cmd", "kit", "lane", "seconds", "peak_mb", "cap_mb", "timeout_s")
-    return {key: row[key] for key in kept if key in row}
+    return {**{key: row[key] for key in kept if key in row}, **index_fields(row)}

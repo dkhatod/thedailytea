@@ -44,13 +44,14 @@ from .reports_sql._shared import DEFAULT_LIMITS, EMPTY_NOTES
 # Reading a rendered page back lives in tablemd (one walk, two readers) and the
 # terminal scrubber in terminal (one ANSI pattern, the repo's). Re-exported
 # here because `reports` is where readers and the CLI already look for them.
-from .tablemd import has_breach, measured_rows
+from .tablemd import has_breach, has_refusal, measured_rows
 from .terminal import scrub_control
 
 __all__ = [
     "REPORTS",
     "ReportSpec",
     "has_breach",
+    "has_refusal",
     "list_reports",
     "measured_rows",
     "run_report",

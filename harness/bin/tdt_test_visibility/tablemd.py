@@ -12,7 +12,10 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Iterator
 
-__all__ = ["has_breach", "measured_rows"]
+__all__ = ["has_breach", "has_refusal", "measured_rows"]
+
+#: The word a canned report prints in its `trusted` column when its own numbers cannot be trusted.
+REFUSED = "REFUSED"
 
 
 def _table_cells(markdown: str) -> Iterator[tuple[list[str], str]]:
@@ -53,6 +56,28 @@ def measured_rows(markdown: str) -> int:
     breach, so a strict run would be a guaranteed pass rather than a gate.
     """
     return sum(1 for _cells, kind in _table_cells(markdown) if kind == "data")
+
+
+def has_refusal(markdown: str) -> bool:
+    """True when a report refused itself: a `trusted` cell that starts with ``REFUSED``.
+
+    The third shape a page can be, beside *breach* (a number over budget) and *nothing measured*
+    (`--strict`): a number the report knows is wrong. Header-aware like :func:`has_breach`, so the
+    word in prose or in another column is never read as a refusal, and one walk parses all three.
+    A refusal never depends on `--strict`: strict is about having nothing to judge, and this is
+    about having something that would be judged wrongly.
+    """
+    trusted_idx: int | None = None
+    for cells, kind in _table_cells(markdown):
+        if kind == "header":
+            lowered = [cell.lower() for cell in cells]
+            trusted_idx = lowered.index("trusted") if "trusted" in lowered else None
+            continue
+        if kind != "data" or trusted_idx is None or trusted_idx >= len(cells):
+            continue
+        if cells[trusted_idx].startswith(REFUSED):
+            return True
+    return False
 
 
 def has_breach(markdown: str, metrics: Collection[str] | None = None) -> bool:

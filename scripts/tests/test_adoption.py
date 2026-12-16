@@ -255,3 +255,124 @@ def test_the_three_pairs_classify_the_spellings_the_lake_actually_holds(
     """The table under the page, as a table that can fail: `make selftest` is not `make tests`."""
     got_scoped, got_old = adoption.verdict(cmd)
     assert (set(got_old), got_scoped) == (old, scoped), (cmd, got_old, got_scoped)
+
+
+# --- the window: stated, echoed, and refused when it is not a stamp ---------------------------
+
+
+def _run(argv: list[str]) -> tuple[int, str, str]:
+    """`adoption.py`'s own exit code, stdout and stderr -- the page's contract, not its data."""
+    import io
+    from contextlib import redirect_stderr, redirect_stdout
+
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = adoption.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def test_a_bound_that_is_not_a_stamp_is_refused_for_both_flags(tmp_path: Path) -> None:
+    """`--until not-a-date` used to discard nothing and print the all-time rate as if asked for.
+
+    `--since not-a-date` only looked correct: it dropped every row, so the page reached
+    MEASURED NOTHING by accident. Both are now refused by name, before any row is read, and the
+    message says the shape -- because a bare date is the trap a reader actually types.
+    """
+    path = lake(tmp_path, [_receipt("uv run pytest harness/tests -q", lane="a", kit="quick")])
+
+    for flag in ("--since", "--until"):
+        code, out, err = _run(["--path", str(path), flag, "not-a-date"])
+        assert code == 2, (flag, out)
+        assert f"{flag} 'not-a-date' is not an ISO-8601 UTC stamp" in err, err
+        assert "2026-12-15T00:00:00Z" in err, err  # the shape to type, not just the refusal
+
+
+def test_a_window_that_ends_before_it_starts_is_refused_rather_than_measuring_nothing(
+    tmp_path: Path,
+) -> None:
+    """An empty window asked for by hand is a typo, and `0 of 0` would read as a finding."""
+    path = lake(tmp_path, [_receipt("make tests FILES=a.py", lane="a", kit="quick")])
+
+    code, _out, err = _run(
+        [
+            "--path",
+            str(path),
+            "--since",
+            "2026-12-16T00:00:00Z",
+            "--until",
+            "2026-12-15T00:00:00Z",
+        ]
+    )
+
+    assert code == 2 and "is after --until" in err, err
+
+
+def test_the_page_echoes_the_window_it_was_asked_for(tmp_path: Path) -> None:
+    """A rate is a fraction of a period: the period on the page is the one asked for, or none is."""
+    path = lake(
+        tmp_path,
+        [
+            {
+                **_receipt("make tests FILES=a.py", lane="a", kit="quick"),
+                "ts": "2026-12-15T01:00:00Z",
+            },
+            {
+                **_receipt("make tests FILES=b.py", lane="b", kit="quick"),
+                "ts": "2026-12-16T01:00:00Z",
+            },
+        ],
+    )
+
+    code, out, _err = _run(
+        ["--path", str(path), "--since", "2026-12-16T00:00:00Z", "--until", "2026-12-16T23:00:00Z"]
+    )
+
+    assert code == 0, out
+    assert "window asked: 2026-12-16T00:00:00Z -> 2026-12-16T23:00:00Z" in out, out
+    assert "rows: 1 (2026-12-16T01:00:00Z -> 2026-12-16T01:00:00Z)" in out, out
+
+
+def test_every_fraction_is_printed_with_the_population_it_divides_by(tmp_path: Path) -> None:
+    """Five defensible adoption fractions come out of one lake; the page may not print just one.
+
+    The numbers here are the shape of the real ones: the same numerator over four populations
+    spans an order of magnitude, and a bare `adoption: 13%` is a sentence a reader completes for
+    themselves -- usually with "of lanes", which this never measured.
+    """
+    scoped_row = {
+        **_receipt("make tests FILES=a.py WHY=x", lane="scoped"),
+        "kit": "quick",
+        "cmd": "uv run python scripts/quick.py make tests FILES=a.py",
+    }
+    path = lake(
+        tmp_path,
+        [_receipt("uv run pytest harness/tests -q", lane="bare-a") for _ in range(9)],
+        [_receipt("uv run pytest harness/tests -q", lane="bare-b") for _ in range(9)],
+        [scoped_row],
+    )
+
+    _code, out, _err = _run(["--path", str(path)])
+
+    assert "fractions, each with the population it is a fraction of:" in out, out
+    assert "scoped invocations / invocations" in out, out
+    assert "scoped sessions / all sessions in the window" in out, out
+    assert "scoped sessions / sessions with a corroborated kit" in out, out
+    assert "sessions with a corroborated kit / all sessions" in out, out
+    assert "1 of 3" in out, out  # sessions, the widest population here
+    assert "a self-selected population, not a fleet" in out, out
+
+
+def test_the_three_bytes_states_are_printed_apart(tmp_path: Path) -> None:
+    """`0 measured` was the same sentence for "no field", "null" and "measured" -- so say which."""
+    path = lake(
+        tmp_path,
+        [
+            {**_receipt("make tests FILES=a.py", lane="a"), "bytes_out": 40},
+            {**_receipt("make tests FILES=b.py", lane="b"), "bytes_out": None},
+            _receipt("make tests FILES=c.py", lane="c"),  # the field does not exist at all
+        ],
+    )
+
+    _code, out, _err = _run(["--path", str(path)])
+
+    assert "bytes_out: 1 measured · 1 unmeasurable (null: a terminal or a pipe) · 1" in out, out

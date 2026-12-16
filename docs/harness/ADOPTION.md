@@ -38,6 +38,26 @@ receipt can ever witness them**: `TDT_KIT=find … sh scripts/memguard.sh … tr
 whose `cmd` **invokes** the verb it claims, as a word an interpreter would run rather than text an
 `echo` mentions. A receipt ranges over one thing only: the command the guard started.
 
+**Every fraction this page can support is printed, with the population it divides by.** One lake
+yields at least five defensible adoption rates -- of invocations, of sessions, of sessions with a
+corroborated `kit`, of lanes that used the guard at all, and of any of those inside a stated window
+-- and they differ by an order of magnitude (measured 16 Dec: **2 % of invocations**, **8 % of
+sessions all-time**, **13 % of sessions in one 12-hour window**, **21 % of sessions with a
+receipt**, **38 % of sessions that used the guard**). Any one quoted alone is a claim about a
+*self-selected* population: a session exists only where somebody already ran under the guard, so
+none of these is a fleet rate. `make adoption` therefore names the population in its top line
+("among the 33 sessions that used the guard at all, 7 of 33 (21%) — a self-selected population, not
+a fleet") and prints the ladder under it.
+
+**The lake is now auditable, and this page's denominator is stated with it.** `make adoption` (and
+its audit name, `make lake`) prints the fraction with its denominator for a stated window — sessions,
+sessions with a corroborated guarded run, sessions that used a scoped command, and the **unparsed**
+line count. The same fraction is computed a second time from `visibility.duckdb` as the
+`receipt-adoption` report, from the verdict the ingest stored, so the raw record and its index are
+compared rather than assumed equal. What that does **not** buy is the thing this page argues about:
+the four unguarded verbs (`find`, `explain`, `cost`, `verdict`) still leave no row at all, so the
+routed-first number stays a self-report. A better denominator over one verb is not adoption of five.
+
 **The trial's measure is therefore not yet instrumented.** `make lanes` prints `match: log+receipt`
 (the lane's `## LOG` names it **and** the guard's row carries a `cmd` that invokes it — the same lane
 typed both, so this is agreement, not independence), `match: log only` (the log claims it, no

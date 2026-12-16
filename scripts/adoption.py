@@ -43,10 +43,9 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # `ROOT` only: `harness/bin/harness.py` is a *module* named `harness`, so putting `harness/bin` on
@@ -61,11 +60,19 @@ from harness.bin.tdt_test_visibility.lake_receipts import (  # noqa: E402  # pyr
 )
 from harness.session.receipts_rows import kit_corroborated  # noqa: E402  # pyrefly: ignore
 
-#: The session name for the rows that carry no lane and no branch: one bucket, named as a bucket.
-DETACHED = "(detached)"
+#: The lake's own timestamp shape, and the only thing a window bound may be. A bound that is not a
+#: timestamp does not fail loudly by itself: `--since not-a-date` sorts above every stamp (so it
+#: discards everything and the page says MEASURED NOTHING), while `--until not-a-date` sorts above
+#: every stamp too and therefore discards *nothing* -- printing the all-time rate as if it were the
+#: window asked for. One validates, both are refused, and neither can be silently a no-op.
+STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
-#: A leading `NAME=value`, which a shell strips before it runs the command.
-_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+
+def iso_bound(value: str, flag: str) -> str | None:
+    """The bound, or None when it is not an ISO-8601 UTC stamp this lake can compare."""
+    if STAMP.match(value):
+        return value
+    return None
 
 
 @dataclass(frozen=True)
@@ -109,109 +116,19 @@ PAIRS: tuple[Pair, ...] = (
 PAIR_BY_KEY = {pair.key: pair for pair in PAIRS}
 
 
-# --- reading one command line ----------------------------------------------------------------
+# The classifier is `harness/session/commands.py`, imported rather than copied: the DuckDB lake
+# stores that same verdict at ingest (`commands.index_fields`), so the raw fraction and the lake's
+# fraction cannot drift into two different answers. Re-exported under the names this file's tests
+# have always used.
+from harness.bin.tdt_test_visibility.commands import (  # noqa: E402  # pyrefly: ignore
+    DETACHED,
+    session_of,
+    verdict,
+    words,
+)
 
-
-def words(cmd: object) -> list[str]:
-    """The argv a receipt recorded, minus the fleet's `perl -e 'alarm N; exec @ARGV'` wrapper.
-
-    That wrapper is how a lane kills a command that overruns, so it is a launcher *around* the
-    command and the command is what follows it. Two rows in tonight's lake spell a real `make
-    selftest` that way; a reader that stopped at `perl` would file them as neither form and lose
-    them from a page whose whole subject is which form was typed.
-    """
-    text = str(cmd or "")
-    try:
-        got = shlex.split(text)
-    except ValueError:  # an unbalanced quote: the raw words are still better than nothing
-        return text.split()
-    if got and PurePosixPath(got[0]).name == "perl":
-        index = 1
-        while index < len(got) and got[index].startswith("-"):
-            if got[index] == "-e":  # `-e <program>`, and the program is the wrapper
-                index += 2
-                break
-            index += 1
-        got = got[index:]
-    while got and _ASSIGNMENT.match(got[0]):
-        got = got[1:]
-    return got
-
-
-def _body(got: list[str]) -> list[str]:
-    """The command under `uv run` and its flags: `uv run --with pytest python -m pytest` -> python.
-
-    `uv run` is a launcher, and `--with <package>` takes a value, so stripping the flag but not its
-    value leaves a package name as the head and every spelling after it unreachable.
-    """
-    out = list(got)
-    while out[:2] == ["uv", "run"]:
-        out = out[2:]
-        while out and out[0].startswith("-"):
-            flag, out = out[0], out[1:]
-            if flag == "--with" and out:
-                out = out[1:]
-    return out
-
-
-def _target(body: list[str]) -> str | None:
-    """The target a `make` head names, after its flags and `NAME=value`s are out of the way."""
-    if not body or PurePosixPath(body[0]).name != "make":
-        return None
-    rest = [word for word in body[1:] if not word.startswith("-") and not _ASSIGNMENT.match(word)]
-    return rest[0] if rest else None
-
-
-def _named(body: list[str], *names: str) -> bool:
-    """Whether the line *executes* one of `names`, as its own word or a path's last segment.
-
-    `scripts/tests/test_tests_cmd.py` is a test file whose name contains `tests_cmd`, and a
-    substring test counted it as `make tests` -- the script is `scripts/tests_cmd.py`, so the
-    comparison is on the whole last segment and a test *of* the tool is not the tool.
-    """
-    return any(PurePosixPath(word).name in names for word in body)
-
-
-def is_pytest(cmd: object) -> bool:
-    """Whether the line runs pytest at all: the old form's shape, before its selection is read."""
-    body = _body(words(cmd))
-    head = PurePosixPath(body[0]).name if body else ""
-    if head.startswith("python") or head == "pypy3":
-        return "-m" in body[1:2] and _named(body[2:3], "pytest")
-    return _named(body[:1], "pytest", "py.test")
-
-
-def verdict(cmd: object) -> tuple[bool, frozenset[str]]:
-    """`(used a newer form, the old forms this line is)` -- written so a line is one or neither.
-
-    A line that invoked both spellings (`make verify-static && make verify-static-changed`) is not
-    a bypass: the lane reached for the better form. Counting it both ways would make the columns
-    stop adding up to the command count, and a table whose columns do not add up is the kind of
-    arithmetic a reader stops trusting the whole page over.
-    """
-    body = _body(words(cmd))
-    target = _target(body)
-    old: set[str] = set()
-    new = False
-    scoped_tests = target == "tests" or _named(body, "tests_cmd.py")
-    if not scoped_tests and is_pytest(cmd):
-        old.add("pytest")
-    new = new or scoped_tests
-    scoped_static = target in {"verify-static-changed", "verify-changed"} or _named(
-        body, "static_changed.py", "verify_changed.py"
-    )
-    if target == "verify-static" and not any(word.startswith("FILES=") for word in body):
-        # `make verify-static FILES="a.py b.py"` is the scoped form of the same recipe, so the
-        # whole-tree form is the one with no selection on it -- and 1 row in tonight's lake spells
-        # the scoped form that way.
-        old.add("static")
-    new = new or scoped_static
-    if target == "verify-fast" or _named(body, "verify_stages.py") or "verify-fast" in body:
-        # The whole gate. Its own receipt is the *suite stage's* guard (`... observe run verify-fast
-        # -- uv run pytest ...`), so `verify-fast` as a word in the line is what a lane that typed
-        # `make verify-fast` leaves behind: 1 row in tonight's lake, on the integration branch.
-        old.add("gate")
-    return (new and not old, frozenset(old))
+#: The name this file and its tests have always used for the receipt's session identity.
+session_name = session_of
 
 
 def first_command(cmd: object) -> str:
@@ -224,7 +141,7 @@ def first_command(cmd: object) -> str:
     """
     keep: list[str] = []
     for word in words(cmd):
-        if "/" in word or _ASSIGNMENT.match(word) or (word.startswith("-") and word != "-m"):
+        if "/" in word or "=" in word or (word.startswith("-") and word != "-m"):
             break
         keep.append(word)
         if len(keep) == 3:
@@ -263,17 +180,6 @@ class Session:
         return (-self.bypassed, -self.commands)
 
 
-def session_name(receipt: dict[str, object]) -> str:
-    """`lane` when the guard wrote one, else the branch, else the one `(detached)` bucket."""
-    lane = receipt.get("lane")
-    if isinstance(lane, str) and lane.strip():
-        return lane.strip()
-    branch = receipt.get("branch")
-    if isinstance(branch, str) and branch.strip() and branch != "HEAD":
-        return branch.strip()
-    return DETACHED
-
-
 @dataclass
 class Answer:
     """The page: every session, and the three denominators a rate over sessions needs."""
@@ -284,6 +190,12 @@ class Answer:
     sessions: list[Session]
     first_ts: str = ""
     last_ts: str = ""
+    classes: dict[str, int] = field(default_factory=dict)
+    bytes_measured: int = 0
+    bytes_null: int = 0
+    bytes_absent: int = 0
+    since: str = ""
+    until: str = ""
 
     @property
     def named(self) -> int:
@@ -302,7 +214,18 @@ class Answer:
 
     @property
     def using_scoped(self) -> int:
+        """Sessions that reached for a newer form at least once."""
         return sum(1 for one in self.sessions if one.scoped)
+
+    @property
+    def invocations(self) -> int:
+        """Every guarded invocation the window holds: the widest population on the page."""
+        return sum(one.commands for one in self.sessions)
+
+    @property
+    def scoped_invocations(self) -> int:
+        """Invocations of a newer form -- the numerator of the smallest fraction here."""
+        return sum(one.scoped for one in self.sessions)
 
     @property
     def bypassing(self) -> list[Session]:
@@ -317,7 +240,7 @@ class Answer:
         return self.named > 0
 
 
-def read(path: Path) -> Answer | None:
+def read(path: Path, since: str = "", until: str = "") -> Answer | None:
     """Parse every row of `path`, or None when the lake is absent or cannot be read.
 
     None is a *finding*, never an empty lake: `render` turns it into exit 2 with the path named,
@@ -332,6 +255,8 @@ def read(path: Path) -> Answer | None:
     unreadable = 0
     rows = 0
     stamps: list[str] = []
+    classes: dict[str, int] = {}
+    bytes_measured = bytes_null = bytes_absent = 0
     for line in text.splitlines():
         if not line.strip():
             continue
@@ -343,9 +268,28 @@ def read(path: Path) -> Answer | None:
         if not isinstance(receipt, dict):
             unreadable += 1
             continue
+        # The window is applied per ROW, before anything is folded: a session is a lane's whole
+        # night, and cutting rows inside one would print a fraction over a period no lane worked.
+        # `ts` is `...T..:..:..Z`, so a lexical compare is a time compare.
+        stamp = receipt.get("ts")
+        if isinstance(stamp, str) and ((since and stamp < since) or (until and stamp > until)):
+            continue
         rows += 1
-        if isinstance(receipt.get("ts"), str):
-            stamps.append(receipt["ts"])
+        kind = receipt.get("class")
+        if isinstance(kind, str) and kind:
+            classes[kind] = classes.get(kind, 0) + 1
+        # Three states, never two: `0 measured` alone cannot say whether nobody's guard wrote the
+        # field, or every guard that wrote it could not see the stream.
+        if "bytes_out" not in receipt:
+            bytes_absent += 1
+        elif isinstance(receipt.get("bytes_out"), int) and not isinstance(
+            receipt.get("bytes_out"), bool
+        ):
+            bytes_measured += 1
+        else:
+            bytes_null += 1
+        if isinstance(stamp, str):
+            stamps.append(stamp)
         name = session_name(receipt)
         one = found.setdefault(name, Session(name=name, first=first_command(receipt.get("cmd"))))
         one.commands += 1
@@ -365,6 +309,12 @@ def read(path: Path) -> Answer | None:
         sessions=sorted(found.values(), key=lambda one: one.rank),
         first_ts=min(stamps) if stamps else "",
         last_ts=max(stamps) if stamps else "",
+        classes=classes,
+        bytes_measured=bytes_measured,
+        bytes_null=bytes_null,
+        bytes_absent=bytes_absent,
+        since=since,
+        until=until,
     )
 
 
@@ -372,21 +322,28 @@ def read(path: Path) -> Answer | None:
 
 
 def rate_line(answer: Answer) -> str:
-    """The one line a lane acts on: the rate, the cost of what it cost, and the next command.
+    """The one line a lane acts on: the rate, **whose** rate it is, and the next command.
 
-    Two sentences, because the page has two audiences: the manager reads `S of N` as "did my brief
-    route anyone", and the lane reads the old form's cost and the command to type instead.
+    The population is in the sentence because a fraction without one is a number a reader supplies
+    a meaning for -- five defensible adoption fractions can be computed from this one lake (of
+    invocations, of sessions, of sessions with a receipt, of lanes that used the guard at all, and
+    of any of those inside a window), and a page that printed one of them bare would be asking to be
+    quoted as a fleet rate. It is not one: a session exists only where somebody already ran under
+    the guard, so this is a rate **among lanes that already used the guard**, in the window printed
+    below. The ladder is in `fractions`, and the manager reads this line for the routing question.
     """
     if not answer.measured():
         return (
-            "adoption: 0 of 0 measured — no session in "
-            f"{answer.path} ran a guarded command, so there is no rate. Not a green 0: run "
-            "something under `scripts/memguard.sh` (or `make tests`) and ask again"
+            f"adoption: 0 of 0 measured — no session in {answer.path} ran a guarded command, so "
+            "there is no rate. Not a green 0: run something under `scripts/memguard.sh` (or "
+            "`make tests`) and ask again"
         )
-    named = answer.named
-    scoped = answer.using_scoped
+    named, scoped, guarded = answer.named, answer.using_scoped, answer.with_receipt
+    among = f"{scoped} of {guarded} ({scoped / guarded:.0%})" if guarded else "0 of 0"
     verdict_text = (
-        f"adoption: {scoped} of {named} sessions used a scoped command ({scoped / named:.0%})"
+        f"adoption: {scoped} of {named} sessions used a scoped command ({scoped / named:.0%}); "
+        f"among the {guarded} session(s) that used the guard at all, {among} — a self-selected "
+        "population, not a fleet"
     )
     bypassing = answer.bypassing
     if not bypassing:
@@ -401,6 +358,32 @@ def rate_line(answer: Answer) -> str:
         f"{verdict_text}; {len(bypassing)} ran an old form ({counted}). "
         f"Next: `{PAIR_BY_KEY[worst].next_cmd}` — {PAIR_BY_KEY[worst].why}"
     )
+
+
+def _fraction(part: int, whole: int) -> str:
+    """`7 of 33 (21%)`, or `0 of 0 (—)` -- a percentage of nothing is not 0%."""
+    return f"{part} of {whole} ({part / whole:.0%})" if whole else f"{part} of 0 (—)"
+
+
+def fractions(answer: Answer) -> list[str]:
+    """Every defensible fraction this lake supports, each with the population it divides by.
+
+    Printed together because they differ by an order of magnitude and any one of them can be
+    quoted as "adoption". The smallest is invocations (one lane typing a scoped command inside a
+    night of bare pytest); the largest is among sessions that used the guard at all. A reader who
+    wants one number has to say which question they are asking, out loud.
+    """
+    return [
+        "fractions, each with the population it is a fraction of:",
+        f"  scoped invocations / invocations                        "
+        f"{_fraction(answer.scoped_invocations, answer.invocations)}",
+        f"  scoped sessions / all sessions in the window            "
+        f"{_fraction(answer.using_scoped, answer.named)}",
+        f"  scoped sessions / sessions with a corroborated kit      "
+        f"{_fraction(answer.using_scoped, answer.with_receipt)}",
+        f"  sessions with a corroborated kit / all sessions         "
+        f"{_fraction(answer.with_receipt, answer.named)}",
+    ]
 
 
 def table(answer: Answer) -> list[str]:
@@ -439,12 +422,32 @@ def denominators(answer: Answer) -> list[str]:
 
     The window is on the page because a rate is a fraction of a *period*: a lake keeps growing while
     the reader reads it, and a page that did not say which rows it folded could not be re-derived.
+    `--since`/`--until` cut that period, which is what makes two checkouts comparable: the same
+    window over the same lake is the same fraction, and a window is a thing a reviewer can state.
+
+    `unparsed` is printed even when it is 0. A skipped line is a study leaving the denominator,
+    and a page that mentioned it only when it was non-zero would make its absence
+    indistinguishable from its never having been counted.
     """
-    return [
+    asked = (
+        f"{answer.since or 'start'} -> {answer.until or 'now'}"
+        if (answer.since or answer.until)
+        else "the whole lake (no window asked for; state one with --since/--until)"
+    )
+    lines = [
+        f"window asked: {asked}",
         f"rows: {answer.rows} ({answer.first_ts or '?'} -> {answer.last_ts or '?'})",
         f"sessions: {answer.named} in the lake · {answer.commanded} with any command · "
         f"{answer.with_receipt} with a receipt (a `kit` the guard corroborated)",
+        f"unparsed: {answer.unreadable} line(s) were not a JSON object and are in neither count",
+        "class: "
+        + (" · ".join(f"{one} {count}" for one, count in sorted(answer.classes.items())) or "—"),
+        # The bytes column in three parts: measured, measured-as-impossible, never written. The
+        # single `0 measured` this page used to print was the same sentence for all three states.
+        f"bytes_out: {answer.bytes_measured} measured · {answer.bytes_null} unmeasurable (null: a "
+        f"terminal or a pipe) · {answer.bytes_absent} row(s) written before the field existed",
     ]
+    return lines
 
 
 def mapping() -> list[str]:
@@ -490,7 +493,7 @@ def caveats(answer: Answer) -> list[str]:
 
 def render(answer: Answer) -> str:
     """The page: the line, then the table, then the denominator, then the rule and the caveats."""
-    lines = [rate_line(answer), ""]
+    lines = [rate_line(answer), "", *fractions(answer), ""]
     lines += table(answer)
     lines += ["", *denominators(answer), ""]
     lines += mapping()
@@ -502,6 +505,8 @@ def render(answer: Answer) -> str:
 def main(argv: list[str]) -> int:
     """Print the rate, or refuse with exit 2 when there is no lake to measure a rate in."""
     path: Path | None = None
+    since = ""
+    until = ""
     rest: list[str] = []
     index = 0
     while index < len(argv):
@@ -514,17 +519,51 @@ def main(argv: list[str]) -> int:
             path = Path(word.split("=", 1)[1])
             index += 1
             continue
+        if word in {"--since", "--until"} and index + 1 < len(argv):
+            if word == "--since":
+                since = argv[index + 1]
+            else:
+                until = argv[index + 1]
+            index += 2
+            continue
+        if word.startswith("--since=") or word.startswith("--until="):
+            key, value = word.split("=", 1)
+            if key == "--since":
+                since = value
+            else:
+                until = value
+            index += 1
+            continue
         rest.append(word)
         index += 1
+    for flag, value in (("--since", since), ("--until", until)):
+        if value and iso_bound(value, flag) is None:
+            print(
+                f"adoption: {flag} {value!r} is not an ISO-8601 UTC stamp, so no window can be "
+                "stated — nothing measured. Type it as the lake writes it: "
+                "`--"
+                f"{flag.lstrip('-')} 2026-12-15T00:00:00Z` (a bare date would silently mean "
+                "'before the day' for --until)",
+                file=sys.stderr,
+            )
+            return 2
+    if since and until and since > until:
+        print(
+            f"adoption: --since {since} is after --until {until}: an empty window asked for by "
+            "hand, not a finding — nothing measured",
+            file=sys.stderr,
+        )
+        return 2
     if rest:
         print(
             f"adoption: no such argument {rest} — nothing measured\n"
-            f"usage: adoption.py [--path {RECEIPTS_NAME}]",
+            f"usage: adoption.py [--path {RECEIPTS_NAME}] [--since TS] [--until TS]"
+            "   (TS is ISO-8601 UTC, e.g. 2026-12-15T00:00:00Z)",
             file=sys.stderr,
         )
         return 2
     target = path if path is not None else receipts_path()
-    answer = read(target)
+    answer = read(target, since=since, until=until)
     if answer is None:
         print(
             f"adoption: NOT MEASURED — no readable {RECEIPTS_NAME} at {target}. A lake nobody can "
