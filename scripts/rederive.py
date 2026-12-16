@@ -196,18 +196,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     if unknown:
         print(f"rederive: unexpected argument(s) {unknown}; nothing changed", file=sys.stderr)
         return REFUSED
-    # Read once, before any writer runs: both commit-pinned steps ask whether the tree was clean
-    # when this command started, never whether a previous step in this same run just wrote a pin.
-    clean = _clean(root)
-    worst = max(
-        [
-            _census(root),
-            _script_count(root),
-            _reachable(root),
-            _report(root, clean),
-            _stamps(root, clean),
-        ]
-    )
+    # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
+    # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
+    # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
+    pins = max([_census(root), _script_count(root), _reachable(root)])
+    worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")
     elif worst == UNDERIVED:
