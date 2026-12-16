@@ -1882,11 +1882,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
+   "total": 85,
    "code": 40,
-   "docs": 11,
+   "docs": 12,
    "tests": 20,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
