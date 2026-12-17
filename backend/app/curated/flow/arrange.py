@@ -25,6 +25,7 @@ from . import axes, search
 from . import score as score_flow
 from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
+from .paper_shape import prints_alike
 from .choices import Candidate, Composed, Variant
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
@@ -184,6 +185,9 @@ def walked(
     winner = 0 if base is not None else -1
     comparisons: list[Reason] = []
     for trial, axis in budgeted:
+        tried.append(trial.name())
+        if prints_alike(candidate, trial, style, facts):
+            continue
         paper, trial_rank = search.rank(
             style,
             seed,
@@ -197,7 +201,6 @@ def walked(
             trial,
             pinned_step=pinned,
         )
-        tried.append(trial.name())
         if not search.accepts(rank, trial_rank, slot=axis.slot):
             continue
         comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
@@ -330,8 +333,3 @@ def _rank(
         pinned_step=pinned_step,
     )
 
-
-def _name(arrangements: Mapping[str, str], templates: Mapping[str, str]) -> str:
-    parts = [f"{desk}:{name}" for desk, name in arrangements.items() if name]
-    parts += [f"{desk}@{name}" for desk, name in templates.items() if name]
-    return "+".join(parts)
