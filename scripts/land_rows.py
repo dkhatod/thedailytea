@@ -19,6 +19,17 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+def _count(value: object) -> int:
+    """An informational count column as an int: NULL (no count recorded) reads as zero.
+
+    `skipped` and `xfail` do not decide the verdict, so a run recorded before the column, or
+    without one, reads as zero the way `xfail` always has; the receipt writes an integer.
+    `passed`/`failed` stay raw: `run_suite`'s green-truth-run guard refuses a row with no
+    integer there rather than reading a missing failure count as zero.
+    """
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
 def run_row(run_id: str | None) -> dict[str, object] | None:
     """The observed run row the receipt's counts come from, or ``None`` when there is none.
 
@@ -56,8 +67,8 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
         "verdict": verdict,
         "passed": passed,
         "failed": failed,
-        "skipped": skipped,
-        "xfail": xfail if isinstance(xfail, int) and not isinstance(xfail, bool) else 0,
+        "skipped": _count(skipped),
+        "xfail": _count(xfail),
         "sha": snapshot_sha,
         "dirty": snapshot_dirty,
     }

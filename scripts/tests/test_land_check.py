@@ -21,6 +21,7 @@ import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     impact_numbers,
+    lake,
 )
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -413,6 +414,33 @@ def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
     audit = tip_audit.Audit()
     land_check.suite_green(audit, root)
     assert [one.state for one in audit.findings] == [tip_audit.OK]
+
+
+def test_a_null_count_in_the_truth_run_row_reads_as_zero_never_as_a_dropped_term(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`runs.skipped`/`xfail` are nullable: a NULL in the truth run's row reads as 0 (the same
+    fail-soft rule `xfail` already had), so the receipt writes an integer and its `tests` sum
+    still counts all four terms — never `skipped: null` beside a sum that silently drops it."""
+    root = _repo(tmp_path)
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    writer = lake.connect()
+    writer.execute(
+        "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
+        " VALUES ('run-null', 'land-suite', 0, 'green', 2, 0, NULL, NULL)"
+    )
+    writer.execute(
+        "INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('run-null', ?, false)",
+        [land_check.head_sha(root)],
+    )
+    writer.close()
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-null"), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 0)
+    assert receipt["tests"] == sum(
+        receipt[key] for key in ("passed", "failed", "skipped", "xfail")
+    ), receipt
 
 
 def test_the_landing_records_its_shadow_selection_at_the_head_sha(

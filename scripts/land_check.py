@@ -559,8 +559,7 @@ def run_suite(
             f" head {head[:12] or '?'})"
         )
         return NOT_MEASURED
-    counts = [passed, failed, skipped, xfail]
-    tests = sum(one for one in counts if isinstance(one, int) and not isinstance(one, bool))
+    tests = passed + failed + skipped + xfail
     receipt = {
         "digest": tree_digest(root, run),
         "sha": head,

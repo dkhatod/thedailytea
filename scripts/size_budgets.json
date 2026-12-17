@@ -1593,7 +1593,7 @@
   "scripts/instance_curated_fonts.py": 260,
   "scripts/judge.py": 145,
   "scripts/kill_map.py": 202,
-  "scripts/land_check.py": 611,
+  "scripts/land_check.py": 610,
   "scripts/measure_printed.py": 464,
   "scripts/migrate.py": 73,
   "scripts/mutation_catalogue.py": 191,
