@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1461 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2626 either way.
+- **1168 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1464 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2632 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -40,7 +40,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
 | `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
-| `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
+| `create_app` | `backend/app/main.py::create_app` | — | 15 | 93 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
 | `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 5 | 359 |
@@ -55,6 +55,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_job` | `backend/app/worker.py::_job` | A claimed job's kind and payload: the paper, the trigger, the slot. | 2 | 25 |
 | `assert_direct_connection` | `backend/app/migrations.py::assert_direct_connection` | Warn when the direct URL looks like a transaction pooler (§13). | 2 | 15 |
 | `create_async_engine_from_settings` | `backend/app/db.py::create_async_engine_from_settings` | Build the API/worker engine. | 2 | 22 |
+| `etag_body` | `backend/app/http_caching.py::etag_body` | The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304. | 2 | 7 |
 | `event_loop_factory` | `backend/app/db.py::event_loop_factory` | The loop factory psycopg's async mode needs: a selector loop on Windows. | 2 | 7 |
 | `origin_only` | `backend/app/config_connections.py::origin_only` | An origin only: http(s), a host, no path (the callback path is added). | 2 | 15 |
 | `prune_inactive` | `backend/app/telemetry_retention.py::prune_inactive` | Delete only recognized old or over-budget databases with no active owner. | 2 | 32 |
@@ -67,10 +68,10 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `get_session` | `backend/app/api/deps.py::get_session` | One session per request. | 26 | 5 |
-| `require_same_origin` | `backend/app/api/deps.py::require_same_origin` | Refuse a state-changing request from an origin we do not accept (§1 CSRF). | 26 | 27 |
+| `get_session` | `backend/app/api/deps.py::get_session` | One session per request. | 27 | 5 |
+| `require_same_origin` | `backend/app/api/deps.py::require_same_origin` | Refuse a state-changing request from an origin we do not accept (§1 CSRF). | 27 | 27 |
 | `current_user` | `backend/app/api/deps.py::current_user` | The user behind the `tdt_session` cookie, or 401. | 16 | 19 |
-| `require_user` | `backend/app/api/deps.py::require_user` | The caller behind the session cookie; 401 when absent or invalid. | 10 | 12 |
+| `require_user` | `backend/app/api/deps.py::require_user` | The caller behind the session cookie; 401 when absent or invalid. | 11 | 12 |
 | `get_settings` | `backend/app/api/deps.py::get_settings` | — | 6 | 2 |
 | `item_entry` | `backend/app/api/v1/edition_entries.py::item_entry` | One item row, as the reader receives it. | 4 | 56 |
 | `install_error_handlers` | `backend/app/api/errors.py::install_error_handlers` | — | 3 | 30 |
@@ -170,7 +171,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `AppError` | `backend/app/core/errors.py::AppError` | Base for every error the API turns into a problem+json response. | 28 | 5 |
+| `AppError` | `backend/app/core/errors.py::AppError` | Base for every error the API turns into a problem+json response. | 29 | 5 |
 | `AuthenticatedUser` | `backend/app/core/auth/service.py::AuthenticatedUser` | The user behind a verified session. | 23 | 13 |
 | `ProviderApp` | `backend/app/core/connections/__init__.py::ProviderApp` | The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to. | 11 | 11 |
 | `measure` | `backend/app/core/picture_quality.py::measure` | The picture's measurements, or `None` for bytes that are not a picture Pillow reads. | 11 | 48 |
@@ -1009,6 +1010,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
+| `EditionSummary` | `backend/app/schemas/editions.py::EditionSummary` | — | 3 | 9 |
 | `AppearancePrefsPayload` | `backend/app/schemas/appearance_prefs.py::AppearancePrefsPayload` | — | 2 | 7 |
 | `EditionItemEntry` | `backend/app/schemas/editions.py::EditionItemEntry` | — | 2 | 49 |
 | `EditionListResponse` | `backend/app/schemas/editions.py::EditionListResponse` | — | 2 | 3 |
@@ -1026,7 +1028,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `compose_plans` | `backend/app/services/curated_compose.py::compose_plans` | Compose and judge every frame the style declares, or the frames named here. | 32 | 79 |
-| `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 21 | 491 |
+| `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 22 | 491 |
 | `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 11 | 170 |
 | `validate_layout` | `backend/app/services/layouts.py::validate_layout` | Raise `InvalidLayoutError` unless `layout` is a schema-3 layout. | 10 | 50 |
 | `HostContext` | `backend/app/services/ingest.py::HostContext` | The `FetchContext` the host hands a plugin (app.plugins.sdk). | 9 | 9 |
@@ -1090,6 +1092,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `get_source_settings` | `backend/app/services/sources.py::get_source_settings` | The source, its plugin's config schema, and which secrets are stored. | 2 | 15 |
 | `inspect_page` | `backend/app/services/recipe_desk.py::inspect_page` | Read a page once, keep it open, and say what it offers. | 2 | 27 |
 | `item_candidates` | `backend/app/services/recipe_outline.py::item_candidates` | The blocks on this page that repeat, best first. | 2 | 87 |
+| `list_editions` | `backend/app/services/editions.py::list_editions` | One page of the caller's editions, newest first (keyset cursor). | 2 | 15 |
 | `list_paper_sources` | `backend/app/services/papers.py::list_paper_sources` | The paper's sources with health and latest run. | 2 | 6 |
 | `mark_read` | `backend/app/services/reads.py::mark_read` | — | 2 | 12 |
 | `plan_tag_changes` | `backend/app/services/source_tags.py::plan_tag_changes` | Plan the tag edit for every source, in alias order. | 2 | 41 |
