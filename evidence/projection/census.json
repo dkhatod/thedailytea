@@ -2758,7 +2758,7 @@
    ]
   },
   "scenarios": {
-   "paths": 119,
+   "paths": 120,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2860,6 +2860,7 @@
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/impact_frontend.py",
     "scripts/lanes_ledger.py",
     "scripts/makefile_census.py",
