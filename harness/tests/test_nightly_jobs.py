@@ -91,9 +91,7 @@ def test_the_docs_place_the_full_verification_in_nightly() -> None:
     # The workflow headers that named the machine making the change.
     nightly_head = NIGHTLY.read_text().split("jobs:", 1)[0]
     assert "it runs on the machine\n# making the change" not in nightly_head
-    verify_head = (
-        (ROOT / ".github" / "workflows" / "verify.yml").read_text().split("jobs:", 1)[0]
-    )
+    verify_head = (ROOT / ".github" / "workflows" / "verify.yml").read_text().split("jobs:", 1)[0]
     assert "on the machine making the change" not in verify_head
 
 
