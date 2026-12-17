@@ -698,3 +698,20 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     assert f"rest are measured at `{sha}`" in text
     assert f"input sets at `{sha}`" in text
     assert f"wall_inputs` at `{sha}`" in text
+
+
+def test_the_class_map_names_only_the_criterion_s_classes_and_gives_each_a_reason() -> None:
+    """`evidence/projection/census_classes.py` is the hand adjudication the census imports.
+
+    Every row carries one of the criterion's three labels (`view`, `one-off`, `different`) and a
+    reason a reader can weigh; a label outside the set or an empty reason is not a judgement.
+    """
+    sys.path.insert(0, str(ROOT / "evidence" / "projection"))
+    import census_classes  # pyrefly: ignore[missing-import]
+
+    labels = {"view", "one-off", "different"}
+    assert census_classes.CLASSES, "the class map is empty"
+    bad_labels = {mod: cls for mod, (cls, _) in census_classes.CLASSES.items() if cls not in labels}
+    assert not bad_labels, f"labels outside the criterion: {bad_labels}"
+    no_reason = [mod for mod, (_, why) in census_classes.CLASSES.items() if not why.strip()]
+    assert not no_reason, f"rows with no reason: {no_reason}"
