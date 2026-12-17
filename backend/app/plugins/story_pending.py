@@ -92,3 +92,46 @@ def clamp_deferral(
 ) -> dt.datetime:
     """A next check past the entry's retention window is fetched now, not waited for."""
     return now if candidate >= expires(entry, now) else candidate
+
+
+def evict_overflow(
+    stories: dict[str, Any], evicted_ids: list[str], limit: int
+) -> tuple[int, list[str]]:
+    """Drop the oldest remembered stories past `limit`, counting them and their ids."""
+    evicted = 0
+    for stale in list(stories)[: max(0, len(stories) - limit)]:
+        del stories[stale]
+        evicted += 1
+        if stale not in evicted_ids:
+            evicted_ids.append(stale)
+    return evicted, evicted_ids[-max(1, limit) :]
+
+
+def run_accounting(
+    prior: Mapping[str, Any],
+    *,
+    offered: int,
+    fetched: int,
+    pending: int,
+    expired: int,
+    overflow: int,
+    evicted: int,
+    refetched: int,
+) -> dict[str, Any]:
+    """This run's accounting merged over whatever another stage of the run reported."""
+    return {
+        **prior,
+        "offered": offered,
+        "fetched": fetched,
+        "pending": pending,
+        "expired": expired,
+        "capped": overflow,
+        "evicted": evicted,
+        "refetched": refetched,
+        "skipped_by_budget": int(prior.get("skipped_by_budget", 0)) + overflow,
+    }
+
+
+def oldest_first(items: Sequence[Mapping[str, Any]]) -> list[Any]:
+    """The order the fetch runs in: what has waited longest goes first (oldest published)."""
+    return sorted(items, key=lambda item: str(item.get("published_at") or ""))

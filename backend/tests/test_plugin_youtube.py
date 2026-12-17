@@ -678,30 +678,3 @@ async def test_a_refused_watch_page_leaves_the_length_out(youtube) -> None:
     assert isinstance(items, list) and items
     assert "duration_s" not in items[0]["payload"]["video"]
     assert any("http_429" in str(row) for row in logged), logged
-
-
-async def test_lengths_past_the_duration_limit_are_stated_owed(youtube) -> None:
-    """The duration cap never hides what it skipped: each unread row carries its debt."""
-    _fake, ctx, _logged = duration_ctx(youtube)
-    items = await youtube.fetch(
-        ctx, {"url": f"https://www.youtube.com/channel/{CHANNEL}", "duration_limit": 1}
-    )
-    assert items[0]["payload"]["video"]["duration_s"] == 465
-    owed = [
-        item
-        for item in items[1:]
-        if item["payload"]["video"].get("duration_owed") == "duration_limit"
-    ]
-    assert len(owed) == len(FEED_IDS) - 1, "every row past the limit states the owed length"
-    accounting = ctx.state.get("accounting")
-    assert isinstance(accounting, dict)
-    assert accounting.get("skipped_by_budget") == len(FEED_IDS) - 1
-    assert accounting.get("duration_absent") == len(FEED_IDS) - 1
-
-
-async def test_duration_off_states_no_debt(youtube) -> None:
-    """Off is the reader's setting, not a budget that skipped work."""
-    _fake, ctx, _logged = duration_ctx(youtube)
-    items = await youtube.fetch(ctx, {"url": f"https://www.youtube.com/channel/{CHANNEL}"})
-    assert all("duration_owed" not in item["payload"]["video"] for item in items)
-    assert not ctx.state.get("accounting")

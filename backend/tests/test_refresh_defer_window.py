@@ -3,7 +3,7 @@
 A feed keeps a fixed depth of items; the span they cover is the source's observable window.
 A 300 s `next_fetch_at` on a source whose feed turns over in two minutes would silently lose
 the items offered when the deadline cut it. So the window is estimated from the source's own
-item history (published cadence × depth) and a deferral that would pass it becomes a priority
+item history (published cadence x depth) and a deferral that would pass it becomes a priority
 backfill: fetched at once, or (when the backfill is cut too) checked again inside the window.
 """
 
@@ -96,9 +96,7 @@ def test_due_sources_are_ordered_oldest_owed_first() -> None:
         _Linked(_Source(old), "old", last_success_at=NOW - dt.timedelta(days=3)),
         _Linked(_Source(never), "never", last_success_at=None),
     ]
-    due = refresh_defer.due_source_ids(
-        cast(Any, linked), None, now=NOW, not_before={}
-    )
+    due = refresh_defer.due_source_ids(cast(Any, linked), None, now=NOW, not_before={})
     assert due == [old, recent, never]
 
 

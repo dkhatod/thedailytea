@@ -22,6 +22,8 @@ from app.composition.itemtime import is_current, parse_event_time
 from app.composition.paywall import Tally, Verdict, classify, verdict
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions
+from app.repositories.edition_pool import PoolCandidate as PoolCandidate
+from app.repositories.edition_pool import PoolRead as PoolRead
 from app.repositories.edition_sources import Source
 from app.repositories.edition_writes import EditionWriteRepo
 
@@ -33,32 +35,6 @@ __all__ = [
     "Profile",
     "Source",
 ]
-
-
-@dataclass(frozen=True)
-class PoolRead:
-    """The pool, and what the paywall gate refused on the way in.
-
-    `candidates` is the **printable** supply: an item whose stored body is not
-    the whole post is not in it (docs/adr/0070). The gate lives here rather than
-    in a selection step because four passes read the pool independently
-    (`select`, the archive fill, the hand-back, the sketch), and one of them
-    forgetting the rule would print half a story.
-
-    `refused` is what the gate turned away, kept for their **counts** only:
-    selection scopes them to a section (its feed, its window, the seen set), so
-    the preview can say why that section is short. Nothing may place one; they
-    are not candidates, and `candidates` is the only supply a placement reads.
-
-    `refused_counts` is the same set tallied by source alias. The edition
-    freezes it into its source snapshot, which is an audit fact about the store
-    ("this source holds N items the paper will not print"), not a claim about any
-    one section.
-    """
-
-    candidates: list[PoolCandidate]
-    refused: list[PoolCandidate]
-    refused_counts: dict[str, dict[str, int]]
 
 
 _PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
@@ -75,22 +51,6 @@ class Profile:
     layout: dict[str, object]
     schedule: dict[str, object]
     composer: str = "curated"  # which engine composes this paper (ADR-0088 am.09 step 1)
-
-
-@dataclass(frozen=True)
-class PoolCandidate:
-    """A pool candidate plus the snapshot fields cut rows need."""
-
-    ref: ItemRef
-    source_id: uuid.UUID
-    title: str | None
-    url: str | None
-    # The item version's payload. The layout solve measures the text it holds;
-    # it is never stored in the edition.
-    payload: dict[str, object]
-    # The item's type, which names its default look (ADR-0039 §6). A caller
-    # that builds a candidate by hand (a test of selection) need not name one.
-    item_type: str = "article"
 
 
 class EditionReadRepo:

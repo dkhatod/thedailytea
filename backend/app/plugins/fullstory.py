@@ -50,7 +50,6 @@ from __future__ import annotations
 import datetime as dt
 import re
 from asyncio import gather, to_thread
-from collections.abc import Sequence
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -159,7 +158,7 @@ async def fetch_story(
         pending = {}
     now = _now(ctx)
     window = story_pending.retention_window(items)
-    ordered = _oldest_first(items)
+    ordered = story_pending.oldest_first(items)
     live = {str(item.get("external_id") or "") for item in ordered}
     expired = sum(
         1
@@ -228,28 +227,21 @@ async def fetch_story(
         out[idx] = rebuilt
 
     await gather(*(run(row) for row in due))
-    evicted = 0
-    for stale in list(stories)[: max(0, len(stories) - STORIES_REMEMBERED)]:
-        del stories[stale]
-        evicted += 1
-        if stale not in evicted_ids:
-            evicted_ids.append(stale)
+    evicted, evicted_ids = story_pending.evict_overflow(stories, evicted_ids, STORIES_REMEMBERED)
     state["stories"] = stories
     state["pending"] = pending
-    state["evicted_ids"] = evicted_ids[-max(1, STORIES_REMEMBERED) :]
+    state["evicted_ids"] = evicted_ids
     prior = state.get("accounting")
-    prior = prior if isinstance(prior, dict) else {}
-    state["accounting"] = {
-        **prior,
-        "offered": len(items),
-        "fetched": sum(1 for item in out.values() if _story_state(item) == "fetched"),
-        "pending": len(pending),
-        "expired": expired,
-        "capped": overflow,
-        "evicted": evicted,
-        "refetched": refetched,
-        "skipped_by_budget": int(prior.get("skipped_by_budget", 0)) + overflow,
-    }
+    state["accounting"] = story_pending.run_accounting(
+        prior if isinstance(prior, dict) else {},
+        offered=len(items),
+        fetched=sum(1 for item in out.values() if _story_state(item) == "fetched"),
+        pending=len(pending),
+        expired=expired,
+        overflow=overflow,
+        evicted=evicted,
+        refetched=refetched,
+    )
     if pending:
         state["next_check_at"] = min(
             story_pending.next_check(entry, now).isoformat()
@@ -548,16 +540,6 @@ def _walled(blocks: list[dict[str, object]], words: int, html: str, feed_words: 
         low = html.casefold()
         return any(marker in low for marker in WALL_MARKERS)
     return False
-
-
-def _oldest_first(items: Sequence[Item]) -> list[Item]:
-    """The order the fetch runs in: what has waited longest goes first (rule 4)."""
-
-    def key(item: Item) -> str:
-        published = item.get("published_at")
-        return str(published or "")
-
-    return sorted(items, key=key)
 
 
 def story_of(payload: dict[str, Any] | Any) -> dict[str, Any] | None:

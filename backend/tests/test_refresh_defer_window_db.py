@@ -92,7 +92,7 @@ async def _stored(session: AsyncSession, user_id: uuid.UUID) -> dict[str, str]:
         ),
         {"u": user_id},
     )
-    return {title: digest for title, digest in rows.all()}
+    return dict(rows.all())
 
 
 async def _next_fetch_at(session: AsyncSession, user_id: uuid.UUID) -> dt.datetime | None:

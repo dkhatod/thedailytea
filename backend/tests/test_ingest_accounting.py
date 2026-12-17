@@ -79,7 +79,11 @@ async def test_a_budget_skip_is_stated_in_the_result_and_the_state_is_closed(
         "params": {"pending": 2},
     }
     failed_state, failed_reason, _ = source_state.ingest_state(
-        status="failed", error_code="unreachable", pending=0, skipped_by_budget=0, next_check_at=None
+        status="failed",
+        error_code="unreachable",
+        pending=0,
+        skipped_by_budget=0,
+        next_check_at=None,
     )
     assert failed_state == source_state.FAILED
     assert failed_reason == {"kind": "fetch", "code": "unreachable"}
@@ -117,9 +121,11 @@ async def test_a_plugins_skipped_budget_and_the_run_state_reach_the_result(monke
     source = SimpleNamespace(enabled=True, archived=False, plugin_id="test", config={})
 
     async def fake_fetch(*args: object, **kwargs: object) -> list[object]:
-        ctx = kwargs["ctx"]
-        ctx.state["accounting"] = {"offered": 5, "skipped_by_budget": 3}  # type: ignore[union-attr]
-        ctx.state["next_check_at"] = "2026-12-17T12:05:00+00:00"  # type: ignore[union-attr]
+        from typing import Any, cast
+
+        ctx = cast(Any, kwargs["ctx"])
+        ctx.state["accounting"] = {"offered": 5, "skipped_by_budget": 3}
+        ctx.state["next_check_at"] = "2026-12-17T12:05:00+00:00"
         return []
 
     sources = MagicMock()
@@ -149,7 +155,7 @@ async def test_a_plugins_skipped_budget_and_the_run_state_reach_the_result(monke
         AsyncMock(),
         user_id=uuid.uuid4(),
         source_id=source_id,
-        plugins={"test": plugin},  # type: ignore[dict-item]
+        plugins=cast("dict[str, Any]", {"test": plugin}),
         http=MagicMock(),
     )
     assert result.skipped_by_budget == 5, "header skipped (2) plus the plugin's (3)"

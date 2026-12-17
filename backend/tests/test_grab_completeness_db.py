@@ -37,7 +37,9 @@ def stub_feed() -> bytes:
         f"<item><title>Story {n}</title>"
         f"<link>https://stub.test/story/{n}</link>"
         f"<guid isPermaLink='false'>s{n}</guid>"
-        f"<pubDate>{(AT - dt.timedelta(hours=n + 1)).strftime('%a, %d %b %Y %H:%M:%S GMT')}</pubDate>"
+        "<pubDate>"
+        + f"{(AT - dt.timedelta(hours=n + 1)).strftime('%a, %d %b %Y %H:%M:%S GMT')}"
+        + "</pubDate>"
         "<description>A teaser paragraph with enough words to keep it as an excerpt.</description>"
         "</item>"
         for n in range(STORIES)
@@ -64,9 +66,7 @@ class StubWeb:
         if path == "/robots.txt":
             return httpx.Response(200, content=b"User-agent: *\n")
         if path.startswith("/story/"):
-            return httpx.Response(
-                200, content=story_page(), headers={"content-type": "text/html"}
-            )
+            return httpx.Response(200, content=story_page(), headers={"content-type": "text/html"})
         return httpx.Response(404)
 
     async def resolve(self, host: str, port: int) -> list[str]:
@@ -78,9 +78,7 @@ class StubWeb:
 
 async def _paper(api: httpx.AsyncClient, users: list[str]) -> tuple[uuid.UUID, str]:
     user_id = await sign_up(api, users)
-    r = await api.post(
-        "/v1/sources/feed", json={"url": "https://stub.test/feed", "verify": False}
-    )
+    r = await api.post("/v1/sources/feed", json={"url": "https://stub.test/feed", "verify": False})
     assert r.status_code == 201, r.text
     paper = (await api.get("/v1/profiles/default")).json()["id"]
     return user_id, paper
@@ -95,7 +93,7 @@ async def _latest_hashes(session: AsyncSession, user_id: uuid.UUID) -> dict[str,
         ),
         {"u": user_id},
     )
-    return {eid: digest for eid, digest in rows.all()}
+    return dict(rows.all())
 
 
 async def _latest_body(session: AsyncSession, user_id: uuid.UUID, external_id: str) -> str:

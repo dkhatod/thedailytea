@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""The census's hand adjudication table: every page-orphan's class and the reason it got it.
-
-Split out of `evidence/projection/census.py` (at its 929-line recorded budget, whose debt reason
-says "split it if it grows") when `make land-train` added a row: data, not an algorithm, and the
-census docstring already treats the table as the auditable half. Imported by `census.py`; the
-criterion the classes refer to (view / one-off / different) is `census.CRITERION`.
-"""
+"""The census's hand adjudication table: every page-orphan's class and its reason."""
 
 from __future__ import annotations
 
-#: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
 CLASSES: dict[str, tuple[str, str]] = {
     # --- view: whole-store projection, bare `make <x>` --------------------------------------
     "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),

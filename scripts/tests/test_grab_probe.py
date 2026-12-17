@@ -67,7 +67,7 @@ def test_decomposition_is_empty_without_sources() -> None:
 
 
 def test_the_completeness_scorecard_states_each_source_and_the_paper() -> None:
-    """Per source offered/stored/invalid/skipped/owed/deferred/next_check; per paper completeness."""
+    """Per source offered/stored/invalid/skipped/owed/deferred/next_check; paper completeness."""
     from datetime import UTC, datetime, timedelta
 
     now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)

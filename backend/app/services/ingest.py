@@ -19,7 +19,6 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -38,35 +37,14 @@ from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest_context import HostContext, _plugin_log
+from app.services.ingest_result import IngestResult, finish_state, when
 from app.services.ingest_store import store_batch, version_row
 from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
-from app.services.source_state import ingest_state
 
 logger = logging.getLogger("app.ingest")
 _DETAIL_MAX = 200
-
-
-@dataclass(frozen=True)
-class IngestResult:
-    source_id: uuid.UUID
-    status: str  # ok | partial | failed | skipped
-    error_code: str | None
-    items_seen: int
-    items_new: int
-    items_invalid: int
-    #: Completeness accounting (ADR-0091 am. 03): offered but queued, and pictures whose
-    #: header read the run's allowance skipped (they stay owed to the decode pass).
-    items_pending: int = 0
-    pictures_skipped: int = 0
-    next_check_at: dt.datetime | None = None
-    #: Completeness state (ADR-0091 am. 03): a closed word plus its structured reason.
-    #: `skipped_by_budget` is header skipped pictures plus whatever the plugin's own
-    #: budget reported (capped stories, unverified archive rows, unread lengths).
-    skipped_by_budget: int = 0
-    state: str = "ok"
-    reason: dict[str, Any] | None = None
 
 
 def _valid(item: object) -> bool:
@@ -259,7 +237,7 @@ async def run_ingest(
         if isinstance(accounting, dict):
             pending = int(accounting.get("pending", 0))
             plugin_skipped = int(accounting.get("skipped_by_budget", 0))
-        next_check = _when(context.state.get("next_check_at"))
+        next_check = when(context.state.get("next_check_at"))
     try:
         await SourceDeferRepository(session, user_id=user_id).set_next_fetch_at(
             source_id, next_check
@@ -325,12 +303,11 @@ async def run_ingest(
     )
     await sources.record_outcome(source_id, ok=status != "failed")
     skipped_by_budget = pictures_skipped + plugin_skipped
-    state, reason, _ = ingest_state(
+    state, reason = finish_state(
         status=status,
         error_code=error_code,
         pending=pending,
         skipped_by_budget=skipped_by_budget,
-        next_check_at=next_check,
     )
     logger.info(
         "ingest source=%s status=%s state=%s error=%s seen=%d new=%d invalid=%d"
@@ -359,14 +336,3 @@ async def run_ingest(
         state=state,
         reason=reason,
     )
-
-
-def _when(value: object) -> dt.datetime | None:
-    """An ISO instant from plugin state, or `None` when it is not one."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=dt.UTC)

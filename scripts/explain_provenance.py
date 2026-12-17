@@ -230,8 +230,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "is the code reader. It is no gate itself - it measures the ledgers and git rather than "
         "judging the product, and stays a declared non-gate in the census; exits 2 when nothing "
         "it read was decidable. No card row: the card is the day-one questions, and 'has a class "
-        "of defect outrun its gate' is asked after the gates have landed, not before the first "
-        "grep",
+        "of defect outrun its gate' is asked once the gates have landed, not before the first grep",
     ),
     Provenance(
         "explain",
