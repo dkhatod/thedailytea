@@ -1,7 +1,7 @@
 # verify-changed-parallel — work log
 
 **Wall clock:** 2026-12-16T22:26:12-05:00 (lane-start written late, at the end) → (open)   **Commands:** 12   **Guarded seconds:** ~700
-**Tip at start:** 8abaa7ce6 (`origin/land/final5`)   **Tip at end:** 0ac79bba3 (then the worklog+STATE commit)   **Files touched:** 12
+**Tip at start:** 8abaa7ce6 (`origin/land/final5`)   **Tip at end:** 7a0883e68   **Files touched:** 16
 
 ## LOG
 
@@ -18,6 +18,10 @@
 {"t": null, "stamp": "none", "cmd": "make tests FILES=\"/tmp/vcp-tiny/test_a.py [test_b.py]\"", "exit": 0, "why": "threshold: 1 file = 1 s / 25 MB / no xdist; 2 files = 2 s / 70 MB / 'bringing up nodes' (xdist startup ~1 s)"}
 {"t": null, "stamp": "none", "cmd": "mutation: delete child()'s worker_flags lines -> pytest -k 'worker_flags or parallel_width or xdist_counts'", "exit": 1, "why": "red-proof: 3 tests red; restored"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --write scripts/tests_record.py scripts/tests_cmd.py scripts/tests/test_tests_cmd_parallel.py", "exit": 0, "why": "tests_cmd.py 315 > 287 budget -> split the record half to scripts/tests_record.py (277 recorded); parallel tests split to their own file; check_sizes pins updated"}
+{"t": "2026-12-17T03:45:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=8abaa7ce6 (after the conftest fix)", "exit": 2, "why": "selection became 823 of 823 files (conftest covers all), tests hit the 600 s memguard timebox: exit 124, peak 3921 MB"}
+{"t": "2026-12-17T03:53:07-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=8abaa7ce6 (final)", "exit": 0, "why": "green: 19 of 823 selected, static 8.2 s + tests 220.6 s (103 s capacity queue wait), 230 passed, 1 skipped, 0 failed, peak 201 MB"}
+{"t": "2026-12-17T03:53:07-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/scripts 171/reachable 303 re-derived; walls re-read: sabotage 43/43, parameter-proofs 17/17, scenarios 49 cases, parity 76 passed"}
+{"t": "2026-12-17T03:55:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip (at 7a0883e68)", "exit": 1, "why": "65/66, 0 of 4 walls stale; only red is the lander's suite receipt"}
 ```
 
 ## 1. Where I started, and why there
@@ -51,20 +55,29 @@ The brief's premise was right: `child()` was `[*RUNNER, *files, "-q"]`, serial. 
 - **`PARALLEL_FROM = 2`**: measured xdist startup on 2 tiny files: 1 s/25 MB serial -> 2 s/70 MB parallel
   (`bringing up nodes`, 1.11 s for 0.00 s of tests). One file is one process; two files already pay ~1 s
   once and gain whenever the files are real (the selection is 11 real test modules at 115 s vs 198 s).
-- **Root `conftest.py` puts `ROOT` on `sys.path` at import**: fixes the whole class (14 scripts/tests
-  modules import `harness`/`scripts` at module level), not just `test_known_reds.py`. One line, no new
-  mechanism. It is a wall input, so `make walls-refresh` re-read scenarios + parity (17.5 s, both green).
+- **The 7 failing `scripts/tests` modules insert `REPO` into `sys.path` themselves**: under `-n` an
+  xdist worker collects test modules with no rootdir on `sys.path` (importlib mode; the root
+  conftest insert runs in `_clamp_xdist`, which workers skip), so the modules with a top-level
+  `from harness`/`from scripts` before any insert died in collection while passing serially. I
+  tried the root `conftest.py` first (one line, fixes all 24 candidates); measured, it was worse:
+  `verify-changed` selects **823 of 823** test files ("conftest covers 823 test file(s) under it")
+  and `conftest.py` is a wall input -> kept the 7 per-module inserts (the test_impact_base comment
+  already assumed one). `scripts/tests/conftest.py` would have selected all 135 scripts/tests.
 - **Split before growing**: `tests_cmd.py` 315 > 287 budget -> moved `counts_of`/`guard_of`/`fold_receipt`
   to `scripts/tests_record.py` (same reason `tests_cap.py` exists), re-recorded 277; parallel tests moved
   to `scripts/tests/test_tests_cmd_parallel.py`; `test_check_sizes_write_tree` pins updated (new >=50 file).
   No ceiling raised, no code compressed.
+- **Pins re-derived at the tip**: `rederive.py` grew the reachable live count 302 -> 303 and the
+  scripts EXPECTED 170 -> 171 (new module), census 435 lines / `tests_cmd.py` importer; walls
+  re-read at `b0fe4def6` (sabotage 43/43 BITE, parameter-proofs 17/17, scenarios 49, parity 76).
 
 ## 4. Dead ends, with their price
 - `pytest test_known_reds.py -n 2` failing with `ModuleNotFoundError: harness`: first guess was a
-  missing `sys.path` insert in that test file (would have fixed 1 of 14); the probe printing worker
-  `sys.path` at collection (`['scripts', ..., 'backend']`, no repo root, `conftest` not loaded yet)
-  took ~6 commands and pointed at the root conftest instead. Fixing the test file would have left 13
-  other selections red under xdist.
+  missing `sys.path` insert in that test file; the probe printing worker `sys.path` at collection
+  (`['scripts', ..., 'backend']`, no repo root) took ~6 commands. A root `conftest.py` insert fixed
+  it in one line, but then the full `verify-changed` selected 823/823 files and hit the 600 s
+  memguard timebox (exit 124, 3921 MB) -- so the fix became 7 per-module inserts (bounded selection:
+  19 files). `pytest_counts.py` was also tried and rejected: the selector calls it blind -> whole suite.
 - Trying `worker_args(width=knob)` to pass the knob through gave the asymmetry I wanted; the simpler
   `worker_flags` + `clamped_workers` split needed no `resolve` flag.
 
