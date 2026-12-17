@@ -1,23 +1,43 @@
-# STATE — lane land-q63 (landing `lane/curated-prune-templates`)
+# STATE — lane ci-green-workflow (verify.yml: runner env, floor order, PR checkout, make banner)
 
-**Lane:** landing `lane/curated-prune-templates` @ `528fb141b` onto `origin/land/final5` = `90565a148`.
-**Worktree:** `/tmp/wt-lq63` · **Branch:** `lane/land-q63` · **Worklog:** `evidence/worklogs/lanes/land-q63.md`.
+Base = `origin/land/final5` @ `90565a148`. Worktree `/tmp/wt-cgw`; branch
+`lane/ci-green-workflow`; worklog `evidence/worklogs/lanes/ci-green-workflow.md`.
 
-**Where this stands.** Rebased `--onto 90565a148 8c4d8e04f`: 4 commits kept, 3 derived-only commits
-(census x2, scenarios stamps) resolved to base and dropped empty. Derived drift fixed at the tip:
-`scripts/size_budgets.json` row for `backend/app/curated/flow/arrange.py` 338 -> 335 (filtered
-write), `PINNED_WRITTEN_50` re-pinned in `scripts/tests/test_check_sizes_write_tree.py` for the new
-`backend/tests/test_curated_walk_templates.py` (the comment block was compacted to keep that file
-under the 50-line threshold so it does not index itself), `evidence/projection/census.json`
-re-derived (tip-audit consumers 77|26|4|12|35), `docs/projection-layer-design.md` section 6 row and
-sum re-quoted, `docs/concepts.md` re-derived, walls re-read: sabotage 47/47 BITE exit 0, 157.7 s at
-`3fd081488`; parameter-proofs 17/17, scenarios 49, parity 76. The one baseline red
-(`doc-citation-symbol` on this lane's earlier STATE, a basename-only citation) was fixed forward.
+## Done (code commit)
 
-**Next command:** merge `--no-ff` into `land/final5`, push `HEAD:refs/heads/land/final5`, verify
-`git ls-remote`, re-run `make tip-audit ARGS=--require-tip` and the owning tests at the pushed sha,
-then `make verify-docs BASE=origin/main`.
+- GNU Make 4.3 directory banner: workflow-level `MAKEFLAGS: --no-print-directory` in `verify.yml`
+  env (one owner, covers `make land-check`, `make land-suite` and every child they start), plus
+  `scripts/verify_stages.py::stage_env` sets the same flag after its jobserver scrub so the
+  floor's `make verify-fast` fallback keeps it. Makefile untouched (its edit staled 4 wall
+  certificates: sabotage, parameter-proofs, scenarios, parity — measured in tip-audit). Reproduced
+  red on GNU 4.3 (built at `/tmp/make-4.3/make`): `MAKELEVEL=1` + no MAKEFLAGS → 5 failed / 35
+  passed (`test_first_minute`, 4 `test_ops_verdicts`); with `MAKEFLAGS=--no-print-directory` →
+  40 passed.
+- ripgrep: `Install ripgrep` step in `backend` (above the floor) and `land-suite` (above
+  `make land-suite`) — the two jobs that run `scripts/tests`; one apt line each.
+- `npm ci` step moved above the `Landing floor` step in `backend`.
+- PR checkout: `backend` checkout `ref: ${{ github.event.pull_request.head.sha || github.sha }}`
+  (choice (i): head, receipt stays valid; `land-suite` re-earns the receipt on the merge candidate).
+- New `harness/tests/test_verify_jobs.py` (4 tests) + 2 rewritten `stage_env` tests in
+  `scripts/tests/test_verify_stages.py`, red before the code and green after.
+- `docs/testing-and-deployment.md` updated in the same commit (`verified: 2026-12-17`).
 
-**Open question.** `make land-check` owner-tests selects 262 test files (2 521 tests) because the
-change is core curated flow; that selection exceeds the step's 900 s cap on this shared box — read
-the worklog section "Owner-tests gate cost" for the measured numbers and the env knobs tried.
+## Checks run
+
+- Owning tests: `harness/tests/test_verification_workflow.py test_ci_names_the_size_gate.py
+  test_nightly_jobs.py test_verify_jobs.py test_primitive_duplication.py`,
+  `scripts/tests/test_verify_stages.py test_static_argv_parity.py test_tool_inventory.py` and
+  `harness/tests/test_ops_verdicts.py` → all green (120 passed in the combined run; duplication
+  6 passed; spawn counter back to 112 via `harness.core.proc.run`).
+- Inventory/explain/kit tests: `test_brief_check.py`, `test_explain.py`, `test_explain_targets.py`,
+  `test_toolbelt_card.py`, `test_verdict_base.py` → green.
+- `static_delta --base 90565a148`: PASS (0 introduced, 0 pre-existing).
+- `check_sizes --changed 90565a148`: 3 changed files, 0 over budget, 0 over ceiling.
+- seam gate `--fail-on-seam --base 90565a148`: no seam touches detected.
+- `make reds` timed out at 120 s — not measured, no red attributed.
+
+## Next command
+
+Commit worklog + STATE, re-run `make verify-changed BASE=90565a148`, `static_delta --base
+90565a148`, `check_sizes --changed 90565a148`, seam gate, `make tip-audit ARGS=--require-tip`
+(the 1 suite-receipt red is the lander's), then the report. No merge, no push.
