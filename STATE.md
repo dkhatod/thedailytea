@@ -1,39 +1,29 @@
-# STATE — lane verify-changed-parallel
+# STATE — lane land-q66 (landing lane/verify-changed-parallel onto land/final5)
 
-Branch `lane/verify-changed-parallel` (worktree `/tmp/wt-vcp`, base `8abaa7ce6` = `origin/land/final5`).
-Worklog: `evidence/worklogs/lanes/verify-changed-parallel.md`; report in the lane's final message.
+Base = `origin/land/final5` @ `3ba49ad90`; lane reviewed at `83a7078410a`; worktree `/tmp/wt-lq66`;
+branch `lane/land-q66` (rebased lane on `q66-rebased`); worklog
+`evidence/worklogs/lanes/land-q66.md`; review verdict
+`harness-local/agent-workflow/reviews/verify-changed-parallel.json` (0 blockers, 4 followups).
 
-## What is done
+## Rebase
 
-- `scripts/land_check.py`: `worker_flags(width)` owns `-n <width> --dist loadfile -p no:randomly`;
-  `clamped_workers()` owns the `LAND_SUITE_WORKERS` knob at the profile clamp (2 laptop-shared,
-  4 laptop-solo, knob as asked on `ci`). `suite_argv` passes the knob text (argv unchanged);
-  `tests_cmd.child` adds the clamped flags from `PARALLEL_FROM = 2` selected files.
-- `scripts/tests_cmd.py` 277 lines (budget 277); receipt/lake half moved to `scripts/tests_record.py`.
-- Under `-n`, xdist workers collect test modules with no rootdir on `sys.path` (importlib mode;
-  root conftest's insert is in `_clamp_xdist`, skipped by workers): the 7 `scripts/tests` modules
-  with a top-level `from harness`/`from scripts` before any insert now insert `REPO` themselves.
-  Root `conftest.py` was tried and reverted — it selects 823/823 test files and is a wall input.
-- Parallel tests: `scripts/tests/test_tests_cmd_parallel.py` (6 tests); clamp tests in
-  `scripts/tests/test_land_check.py`; check_sizes pins updated (`test_check_sizes_write_tree.py`).
-- Walls refreshed at `dc34bb3e9`: scenarios 49 cases green, parity 76 passed green.
-- Proof (11 test files, 175 tests, laptop-shared): serial 198 s / peak 202 MB vs parallel 115 s /
-  peak 198 MB, same 174 passed / 1 skipped / 0 failed. Base @8abaa7ce6 serial: 166 passed, 198 s,
-  peak 211 MB (the 9 extra are the new owning tests).
+- `git rebase --onto origin/land/final5 8abaa7ce6 83a7078410a`: 11 lane commits -> 6 kept, 5
+  derived-only dropped empty after resolving `scripts/tip_stamps.json` (twice), `census.json`,
+  `size_budgets.json` and `test_check_sizes_write_tree.py` to base (`--ours`).
+- Reconciled conflicts by keeping both sides: `scripts/tests/test_land_check.py` (HEAD's
+  review-gate tests + the lane's 3 worker-flag tests), `scripts/land_check.py` docstring (HEAD's
+  `--lane` paragraph + the lane's `worker_flags`/`clamped_workers` paragraph),
+  `docs/harness/HOWTO-tooling.md` (one paragraph: lane's selected-path sentence inserted before
+  HEAD's "**CI calls them**" sentence). `STATE.md` took the lane's version, then this landing's.
+- Derived at the rebased tip: sizes `tests_cmd 277`, `tests_record 64`, `test_tests_cmd_parallel
+  131`, `test_tool_inventory 170`, both >=50 name sets re-pinned; census 95 in universe
+  (land_check 583 lines + `tests` target, tests_cmd 277 prints 8 ir [], mem_profile targets
+  `cost`), EXPECTED 172 (tests_record.py), reachable live 304, tip-audit consumers
+  83|26|4|13|40, §3/§6 re-quoted (sum 296); report page re-derived; walls refreshed (sabotage
+  47/47 BITE, parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
 
-## Last thing that worked
+## Next command
 
-`make verify-changed BASE=8abaa7ce6` green (after the split), `make verify-static-changed
-BASE=8abaa7ce6` green (6 files, 0 over budget), owning tests 83 passed in 23 s under `-n 2`.
-
-## Verified at 7a0883e68
-
-`make verify-changed BASE=8abaa7ce6` green (19 of 823 selected, 230 passed / 1 skipped / 0 failed,
-117 s guarded + 103 s capacity wait); `make check-sizes-changed BASE=8abaa7ce6` 14 changed, 0 over
-budget/ceiling; `make verify-static-delta BASE=8abaa7ce6` PASS (0 introduced); `rederive.py` done
-(census 95, scripts 171, reachable 303, walls re-read green); `make tip-audit ARGS=--require-tip`
-65/66 with the 1 `suite green at this tree` red, which is the lander's — never run `make land-suite`.
-
-## Open question
-
-None blocking. Left for the lander: the `evidence/suite_green.json` receipt and the merge/push.
+`make land-suite` ONCE on the clean tree, commit the receipt alone, then `make land-check
+BASE=3ba49ad90 LANE=verify-changed-parallel`, `make tip-audit ARGS=--require-tip`, merge
+`--no-ff`, push, re-run `--require-tip` + owning tests at the post-merge sha.
