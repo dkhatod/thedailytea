@@ -160,3 +160,43 @@ async def test_an_unchanged_plugin_state_is_not_written_again(
         text("SELECT state FROM source_state WHERE source_id = :id"), {"id": source_id}
     )
     assert rows.scalar_one() == {"cursor": "abc"}
+
+
+async def test_a_nested_change_to_the_plugin_state_is_persisted(session: AsyncSession) -> None:
+    """A plugin that edits a nested map (`ctx.state["stories"][id] = …`) must not be skipped.
+
+    The state handed to the plugin is a shallow copy of the row; a nested mutation changes
+    both names alike, so the unchanged-state check compares against its own deep copy.
+    """
+    user_id = await make_user(session)
+    source_id = await _source(session, user_id)
+
+    def remember_plugin(key: str) -> LoadedPlugin:
+        module = types.ModuleType("contractdemo")
+
+        async def remember(ctx, config) -> object:
+            ctx.state.setdefault("stories", {})[key] = {"fingerprint": key}
+            return [_item()]
+
+        module.fetch = remember  # type: ignore[attr-defined]
+        return LoadedPlugin(
+            manifest=PluginManifest(
+                id="contractdemo",
+                name="Contract Demo",
+                version="1",
+                sdk=">=1.5",
+                produces=("article@1",),
+            ),
+            module=module,
+            source="builtin",
+            path=Path("contractdemo"),
+        )
+
+    await _run(session, user_id, source_id, remember_plugin("one"))
+    await _run(session, user_id, source_id, remember_plugin("two"))
+    rows = await session.execute(
+        text("SELECT state FROM source_state WHERE source_id = :id"), {"id": source_id}
+    )
+    assert rows.scalar_one() == {
+        "stories": {"one": {"fingerprint": "one"}, "two": {"fingerprint": "two"}}
+    }

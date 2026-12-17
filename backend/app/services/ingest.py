@@ -13,6 +13,7 @@ health change on that one source.
 from __future__ import annotations
 
 import asyncio
+import copy
 import datetime as dt
 import json
 import logging
@@ -216,6 +217,9 @@ async def run_ingest(
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
     plugin_state = await sources.get_plugin_state(source_id)
+    # The plugin gets a shallow copy of the row; a nested edit (stories[id] = …) changes both
+    # names alike, so "did the run change the state" compares against its own deep copy.
+    state_before = copy.deepcopy(plugin_state)
     scraper = ScrapeService(http=http, render=render)
 
     # Disabled or archived is a user choice: no run row, no health change.
@@ -277,7 +281,7 @@ async def run_ingest(
         # A run that left the plugin's state as it found it writes no row: the state is the
         # plugin's own memory, and rewriting 229 kB of jsonb that did not change cost up to
         # 0.7 s of one source's run on the 16-source pool.
-        if context.state != plugin_state:
+        if context.state != state_before:
             await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = 0
