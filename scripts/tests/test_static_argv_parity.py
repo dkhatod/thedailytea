@@ -143,6 +143,7 @@ FROZEN_MISSING_IMPORTS: dict[str, int] = {
     "reader_floor": 2,
     "reachable_edges": 2,
     "reachable_graph": 2,
+    "selector_fixture": 2,
     "tip_audit": 2,
     "worklog_lint": 2,
     "worklog_log": 2,

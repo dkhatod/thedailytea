@@ -19,8 +19,9 @@ exists: the collector records whatever a coverage report names, so this set is
 the one home for "a frontend file with attributions". *With edges* and
 *nodeids* come from the lake's ``test_coverage``; *manifest tests* is the
 distinct test files the lake has observed, which is the test universe this
-graph is scored against. The escape rate is `selector.compute_escapes` per
-recorded selection, summed here: one scorer, one denominator, one line.
+graph is scored against. The escape rate is `escape_scoring.compute_escapes` (also
+re-exported as `selector.compute_escapes`) per recorded selection, summed here: one
+scorer, one denominator, one line.
 
 Nothing here writes unless asked, and every query fails soft: a lake
 predating a table must print a smaller number, never crash a selection.
@@ -32,7 +33,8 @@ from pathlib import Path
 from typing import Any
 
 from .coverage_collect import _SOURCE_PREFIXES
-from .selector import _rows, compute_escapes
+from .escape_scoring import compute_escapes
+from .selector_common import _rows
 
 #: Frontend files a vitest coverage run can attribute lines to. This module
 #: defines the set -- the collector has no suffix rule of its own, it records
