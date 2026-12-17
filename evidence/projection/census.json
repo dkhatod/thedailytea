@@ -1937,8 +1937,8 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
-   "code": 40,
+   "total": 84,
+   "code": 41,
    "docs": 11,
    "tests": 20,
    "records": 12,
@@ -1961,6 +1961,7 @@
     "scripts/explain_gates.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_shape_steps.py",
@@ -2684,7 +2685,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
+   "paths": 69,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2745,6 +2746,7 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
@@ -2765,7 +2767,7 @@
    ]
   },
   "scenarios": {
-   "paths": 127,
+   "paths": 128,
    "universe": 21,
    "command": "make scenarios",
    "declared": [
@@ -2867,6 +2869,7 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
