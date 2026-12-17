@@ -1,21 +1,8 @@
-# Lane `land-train-derive-docs` — state
+# Lane `critic-axes-1` — state
 
-**Done on this branch.** The three doc writers are mechanical and in `rederive` + `land_train.DERIVED`:
-- `docs/adr/README.md` — `scripts/adr_index.py --write` via `scripts/rederive_docs.py`
-- `docs/concepts.md` — `scripts/concepts.py --write` via `scripts/rederive_docs.py`
-- `docs/projection-layer-design.md` + `scripts/view.py` census `full_budget_bytes` — `scripts/projection_quotes.py --write`
-  (with `scripts/projection_doc.py`)
-`rederive.py` order: adr index + concepts (census counts those docs as consumers) → census → EXPECTED →
-reachable → projection quotes → report → stamps. `land_train.DERIVED` includes `rederive.DOC_PINS`.
-`rederive.py` 214/214 and `land_train.py` 685/685 (no ceiling raised).
+**Base:** 0ddc4e9c131229085e455814ddfd0f1ec1c9e745 (`origin/land/final5`).
+**Status:** recon done; implementing the five Adopt-now items from `records/studies/editorial-quality-scout-2026-12-17.md`.
 
-**Tests:** `scripts/tests/test_projection_quotes.py` (7), `scripts/tests/test_land_train_derived_docs.py`
-(9 synthetic + 1 real-train integration), `scripts/tests/test_rederive_docs.py` (8); `verify-changed` green
-102 passed / 1 skipped / 98 s.
-
-**Checks run:** rederive clean; check_sizes 0 over; static_delta PASS; seam gate 0 seams; verify-changed green;
-tip-audit 69/70 (1 red = lander's suite receipt); log-lint this lane green (36 pre-existing reds); verify-docs
-blocked only by pre-existing scrub findings (same 6 at base). No merge, no push.
-
-**Next:** land `lane/land-train-derive-docs`; QUEUE-PLAN.md (shared) updated: 14 of 45 trainable (was 4),
-31 keep a source conflict (live queue 18 of 50).
+**Next command:** write red tests for the badness floor guard, measure_off, axis_score, variety_distance, pairwise.
+**Open question:** badness_floor is style data (`fit.badness_floor`), unset until `critic-calibration-1` states the number; the guard is inert while unset.
+**Last thing that worked:** `git fetch` + `git coworktree add` created this worktree.
