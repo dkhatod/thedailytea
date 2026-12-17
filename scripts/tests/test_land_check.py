@@ -292,6 +292,72 @@ def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(
     assert not (red_root / land_check.RECEIPT).exists(), "a failing suite must write no receipt"
 
 
+def test_a_red_step_prints_the_failing_nodeids_the_one_line_summary_hid(
+    tmp_path: Path,
+) -> None:
+    """CI showed `exit 1` and one line; pytest's `FAILED ...` summary was captured and lost."""
+
+    def red(argv, *, cwd=None, timeout=None):
+        return Ran(
+            1,
+            "F\n\nFAILED scripts/tests/test_view.py::test_x - AssertionError: 412 == 413\n"
+            "FAILED scripts/tests/test_view.py::test_y - boom\n1 failed, 2 passed in 1.0s\n",
+            "",
+            tuple(str(a) for a in argv),
+        )
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 1
+    assert "red: scripts/tests/test_view.py::test_x" in detail, detail
+    assert "red: scripts/tests/test_view.py::test_y" in detail, detail
+
+    def green(argv, *, cwd=None, timeout=None):
+        return Ran(0, "ok\n", "", tuple(str(a) for a in argv))
+
+    _, green_detail = land_check._step("owner-tests", ("py", "x"), tmp_path, green)
+    assert "red:" not in green_detail, green_detail
+
+
+def test_a_red_suite_prints_its_failing_nodeids_from_the_output_or_the_junit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The land-suite red named no test: a failed run must show which ones in the CI log."""
+    root = _repo(tmp_path / "out")
+
+    def red_out(argv, *, cwd=None, timeout=None):
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        return Ran(
+            1,
+            "FAILED scripts/tests/test_view.py::test_x - 412 == 413\n1 failed in 1.0s\n",
+            "",
+            tuple(str(a) for a in argv),
+        )
+
+    assert land_check.run_suite(root=root, run=red_out, python="py") == 1
+    said = capsys.readouterr().out
+    assert "red: scripts/tests/test_view.py::test_x" in said, said
+
+    junit_root = _repo(tmp_path / "junit")
+
+    def red_junit(argv, *, cwd=None, timeout=None):
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        target = junit_root / land_check.JUNIT
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            '<testsuites><testsuite tests="1" failures="1">'
+            '<testcase classname="scripts.tests.test_escapes" name="test_y" time="0.1">'
+            '<failure message="boom">trace</failure></testcase></testsuite></testsuites>\n',
+            encoding="utf-8",
+        )
+        return Ran(1, "1 failed\n", "", tuple(str(a) for a in argv))
+
+    assert land_check.run_suite(root=junit_root, run=red_junit, python="py") == 1
+    said = capsys.readouterr().out
+    assert "red: scripts.tests.test_escapes::test_y" in said, said
+
+
 def test_missing_or_non_sha_base_is_exit_2_not_measured(capsys: pytest.CaptureFixture[str]) -> None:
     assert land_check.main([]) == 2
     assert "NOT MEASURED" in capsys.readouterr().out

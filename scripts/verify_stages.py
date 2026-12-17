@@ -55,17 +55,17 @@ def parse(spec: str) -> Stage:
 
 
 def stage_env() -> dict[str, str]:
-    """The environment without make's jobserver flags, with the directory banner turned off.
+    """The environment without make's jobserver flags or sub-make depth, directory banner off.
 
     A nested make that inherits `MAKEFLAGS` but not the jobserver's descriptors warns and falls back
-    to `-j1`; the stages are sequential anyway, so the flags buy nothing and the warning is noise.
-    `--no-print-directory` is not a jobserver flag: GNU Make 4.3 turns the directory banner on for
-    every sub-make under `MAKELEVEL > 0`, so popping MAKEFLAGS without this made each `make` the
-    suite's tests spawn (`make help` in test_first_minute, `make selftest` in test_ops_verdicts)
-    print `Entering directory` and red the stage.
+    to `-j1`; the stages are sequential anyway, so popping `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL`
+    costs nothing. `MAKELEVEL` goes too: GNU make 4.3 prints `make[1]: Entering directory ...` for
+    any sub-make, and `--no-print-directory` is not a jobserver flag — it is set so the suite's
+    `make help` (test_first_minute) and `make selftest` (test_ops_verdicts) do not print the banner
+    and red the stage under GNU Make 4.3's `MAKELEVEL > 0` directory banner.
     """
     env = dict(os.environ)
-    for key in ("MAKEFLAGS", "MFLAGS"):
+    for key in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL"):
         env.pop(key, None)
     env["MAKEFLAGS"] = "--no-print-directory"
     return env

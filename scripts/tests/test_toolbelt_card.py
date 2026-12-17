@@ -60,7 +60,7 @@ def _resolves(command: str) -> tuple[int, str]:
     make = shutil.which("make")
     assert make, "make is not on PATH: no card row can be checked"
     # argv is the block this repository committed, never input from a caller.
-    done = proc.run([make, "-n", *argv[1:]], cwd=REPO, timeout=60)
+    done = proc.run([make, "--no-print-directory", "-n", *argv[1:]], cwd=REPO, timeout=60)
     return done.code, str(done.stdout) + str(done.stderr)
 
 
