@@ -32,8 +32,8 @@
 # witness is refused, and inventing one would be the second home this registry exists to prevent.
 
 [frozen]
-version = 1
-sha256 = "4b4163c5c3b5809261dc67061d9146fc67f86aab0d7600ce72b15bb4e63b1f5b"
+version = 2
+sha256 = "d6f90456d3cf0edb1ca643d914f1d8509073b0fdf068ac9f0a7dbbece8a884bc"
 [[obligation]]
 id = "blind-inventory-pinned"
 rule = "Every blind python file is pinned or declared, and the pin ceiling only falls."
@@ -41,6 +41,7 @@ applies_to = [
   "**/*.py",
   "harness/harness.toml",
   "scripts/blind_pins.json",
+  "evidence/projection/census.json",
 ]
 severity = "blocker"
 checker = "uv run pytest scripts/tests/test_blind_inventory.py -q"
@@ -83,6 +84,7 @@ applies_to = [
   "harness/tests/test_parameter_guards.py",
   "harness/**/*.py",
   "scripts/**/*.py",
+  "backend/tests/**/*.py",
 ]
 severity = "blocker"
 checker = "uv run pytest harness/tests/test_parameter_guards.py -q"
@@ -94,7 +96,13 @@ id = "doc-citations-resolve"
 rule = "Every code citation in docs/ resolves to a real file, line range and symbol, and every Makefile citation names a real target."
 applies_to = [
   "docs/**/*.md",
-  "scripts/check_doc_citations.py",
+  "docs/**/*.html",
+  "docs/**/*.txt",
+  "scripts/**/*.md",
+  "*.md",
+  "Makefile",
+  "scripts/doc_path_ledger.json",
+  "**/*.py",
 ]
 severity = "blocker"
 checker = "uv run python scripts/check_doc_citations.py"
@@ -105,9 +113,15 @@ witness = "sabotage:doc-citation-symbol"
 id = "card-current"
 rule = "The committed TOOLBELT-CARD block in docs/harness/HEAD.md matches the table make card renders from explain_targets.py."
 applies_to = [
-  "scripts/explain_provenance.py",
-  "scripts/explain_targets.py",
   "scripts/toolbelt_card.py",
+  "scripts/explain_targets.py",
+  "scripts/explain_provenance.py",
+  "scripts/explain_provenance_lane.py",
+  "scripts/explain_non_gates.py",
+  "scripts/explain_non_gates_lane.py",
+  "scripts/explain_queue.py",
+  "scripts/makefile_census.py",
+  "scripts/reader_floor.py",
   "docs/harness/HEAD.md",
   "Makefile",
 ]
@@ -122,6 +136,8 @@ rule = "The impact selection is bounded at MAX_TEST_DEPTH edges with the boundar
 applies_to = [
   "scripts/impact.py",
   "harness/bin/tdt_test_visibility/**/*.py",
+  "harness/core/**/*.py",
+  "harness/harness.toml",
   "scripts/tests/test_impact_base.py",
 ]
 severity = "blocker"
@@ -136,7 +152,12 @@ applies_to = [
   "Makefile",
   "scripts/**/*.py",
   "harness/**/*.py",
-  "docs/harness/*.md",
+  "docs/**/*.md",
+  "briefs/**/*.md",
+  "*.md",
+  "*/AGENTS.md",
+  "*/*/AGENTS.md",
+  "harness/README.md",
 ]
 severity = "blocker"
 checker = "uv run python scripts/vocab.py"

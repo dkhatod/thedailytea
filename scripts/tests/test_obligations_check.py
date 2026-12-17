@@ -66,7 +66,7 @@ def _rules_text(rows: list[str], version: int = 1, digest: str = "") -> str:
     if digest:
         return body
     filled = oc.digest(body)
-    return oc.SHA_LINE.sub(lambda m: f'{m.group(1)}"{filled}"', body, count=1)
+    return oc.SHA_LINE.sub(lambda m: f'{m.group(1)}"{filled}"{m.group(3)}', body, count=1)
 
 
 def _tree(tmp_path: Path, *rows: str, version: int = 1) -> Path:
@@ -228,14 +228,16 @@ def test_freeze_on_the_shipped_rules_file_bumps_version_and_rewrites_the_digest(
     root = _real_tree(tmp_path)
     path = root / "harness" / "obligations.toml"
     before = path.read_text(encoding="utf-8")
-    code, out = _verdict(root, "--freeze", "--version", "2", capsys=capsys)
+    current = tomllib.loads(before)["frozen"]["version"]
+    target = current + 1
+    code, out = _verdict(root, "--freeze", "--version", str(target), capsys=capsys)
     assert code == 0, out
     after = path.read_text(encoding="utf-8")
     assert after != before
-    assert "\nversion = 2\n" in after
+    assert f"\nversion = {target}\n" in after
     assert tomllib.loads(after)["frozen"]["sha256"] == oc.digest(after)
     version, rules, _text = oc._load(root, path)
-    assert version == 2 and len(rules) == 8
+    assert version == target and len(rules) == 8
     code, out = _verdict(root, "--verify-witnesses", capsys=capsys)
     assert code == 0, out
     assert "witnesses 8/8 ok" in out
@@ -247,7 +249,12 @@ def test_freeze_on_the_shipped_rules_file_refuses_without_a_strict_bump_byte_unc
     root = _real_tree(tmp_path)
     path = root / "harness" / "obligations.toml"
     before = path.read_bytes()
-    for argv in (["--freeze"], ["--freeze", "--version", "1"], ["--freeze", "--version", "0"]):
+    current = tomllib.loads(before.decode("utf-8"))["frozen"]["version"]
+    for argv in (
+        ["--freeze"],
+        ["--freeze", "--version", str(current)],
+        ["--freeze", "--version", str(current - 1)],
+    ):
         code, out = _verdict(root, *argv, capsys=capsys)
         assert code == 2, (argv, out)
         assert "refused" in out and "version bump" in out

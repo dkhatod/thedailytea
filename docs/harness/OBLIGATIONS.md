@@ -11,12 +11,17 @@ It is a declared **non-gate spike** until a review decides whether it joins veri
 ## The schema (`harness/obligations.toml`)
 
 - `[frozen]` — `version` (positive integer) and `sha256` over the canonical file text, where the
-  `sha256` value itself is blanked so a digest cannot cover itself.
+  `sha256` value itself is blanked so a digest cannot cover itself (trailing whitespace on the
+  `sha256` line is part of the canonical text and is preserved by a rewrite).
 - `[[obligation]]` — each rule has:
   - `id` — kebab-case, printed on every run and named on a reject;
   - `rule` — one plain-English acceptance criterion (the title);
   - `applies_to` — repo-relative globs matched with `Path.full_match`; with `--base <ref>` only
-    rules whose glob matches a changed path run, otherwise every rule runs;
+    rules whose glob matches a changed path run, otherwise every rule runs. Each rule's globs
+    cover the inputs its checker reads (its scan roots, config and data files; e.g.
+    `parameter-guards-hold` includes `backend/tests/**/*.py`, `doc-citations-resolve` root `*.md`,
+    `scripts/**/*.md`, `Makefile` and `**/*.py`, `card-current` the full import closure of
+    `scripts/toolbelt_card.py` including `scripts/explain_provenance_lane.py`);
   - `severity` — `blocker` or `advisory` (recorded for the follow-on gate; this spike rejects on any
     VIOLATED);
   - `checker` — argv words of an **existing owned gate or command** (no shell), run from the repo
@@ -38,7 +43,8 @@ Any hand edit to the file changes its canonical digest; the next run **refuses**
 writer is `--freeze --version <N>`, and **N must be strictly greater than the recorded version**:
 `--freeze` with no `--version`, or with a version not greater than the current one, refuses and
 leaves the file byte-identical. `make obligations ARGS="--freeze --version 2"` bumps the version and
-rewrites `sha256` together; the new digest is checked on the next run.
+rewrites `sha256` together, locating the `[frozen]` table header by line (the header comment also
+names it); the new digest is checked on the next run.
 
 A **lane claim** could carry the same digest later (`scripts/lanes.py` already records the claim's
 sha): `make lanes` would refuse a claim whose frozen digest differs from this file, so two lanes
@@ -57,6 +63,10 @@ cannot run under two rule sets on one branch. Described, not built in this spike
 | 0 | accept — every selected rule passed, 0 VIOLATED, 0 NOT MEASURED |
 | 1 | reject — at least one VIOLATED rule, named with its detail |
 | 2 | NOT MEASURED or refused — digest mismatch, missing/invalid witness, malformed file, zero rule matched the diff, or a checker that could not measure |
+
+GNU make collapses any non-zero recipe to its own exit **2**; the runner's code is the
+`obligations: runner exit <N> — …` line on stderr (`scripts/obligations_check.py` called directly
+keeps 0/1/2).
 
 When one rule is VIOLATED and another NOT MEASURED, exit 1 names the broken rule and prints the
 unmeasured ones beside it. A selector with `--base <ref>` that matches nothing is exit 2 NOT
@@ -88,7 +98,8 @@ make obligations ARGS="--freeze --version 2" # owner: bump version and recompute
 The page is declared a non-gate in `scripts/explain_non_gates_lane.py` (`make explain ARGS=obligations`)
 and registered in `harness/selftest.toml` as `[[registered]]`: no CI workflow and no `verify-*`
 gate runs it yet. The test suite is `scripts/tests/test_obligations_check.py` (three states, digest
-and freeze refusals, witness refusals, `applies_to` scoping, and the three mutations that must
+and freeze refusals on a copy of the shipped file, sha-line whitespace, witness refusals,
+`applies_to` scoping and the shipped rules' checker inputs, and the three mutations that must
 turn red). The study with the measured accept/reject and costs lives under the untracked work area
 (`records/studies/`, this spike's `obligations-spike-2026-12-17.md`), and the lane's work log is
 `evidence/worklogs/lanes/obligations-spike.md`.

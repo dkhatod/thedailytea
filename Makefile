@@ -1032,10 +1032,11 @@ explain:
 # With no ARGS every rule runs and prints its state + cost; `ARGS="--base <sha>"` runs only rules
 # whose applies_to matches the diff; `ARGS=--verify-witnesses` checks every witness exists;
 # `ARGS="--freeze --version <N>"` is the owner action that bumps the version and the digest.
-# Exit 0 accept · 1 reject (naming the broken rule ids) · 2 NOT MEASURED or refused.
+# Runner exit 0 accept · 1 reject (naming the broken rule ids) · 2 NOT MEASURED or refused.
+# GNU make itself returns 2 for any failed recipe, so the stderr legend line carries the runner's code.
 .PHONY: obligations
 obligations:
-	@uv run python scripts/obligations_check.py $(ARGS); rc=$$?; echo "obligations: exit $$rc — 0 accept · 1 reject · 2 NOT MEASURED or refused" >&2; exit $$rc
+	@uv run python scripts/obligations_check.py $(ARGS); rc=$$?; echo "obligations: runner exit $$rc — 0 accept · 1 reject · 2 NOT MEASURED or refused" >&2; exit $$rc
 
 # --- The one read verb: named views as data, brief by default, --full / --json (scripts/view.py) ---
 # `docs/projection-layer-design.md` §5: `make view ARGS="census"` prints the brief, `ARGS="census

@@ -67,8 +67,10 @@ NOT_MEASURED = "NOT MEASURED"
 SKIPPED = "skipped"
 STATES = (PASSED, VIOLATED, NOT_MEASURED)
 
-SHA_LINE = re.compile(r'(?m)^(sha256\s*=\s*)"([0-9a-f]*)"\s*$')
-VERSION_LINE = re.compile(r"(?m)^version\s*=\s*(\d+)\s*$")
+SHA_LINE = re.compile(r'(?m)^(sha256\s*=\s*)"([0-9a-f]*)"([ \t]*)$')
+VERSION_LINE = re.compile(r"(?m)^version\s*=\s*(\d+)([ \t]*)$")
+FROZEN_HEADER = re.compile(r"(?m)^\[frozen\][ \t]*$")
+SECTION_HEADER = re.compile(r"(?m)^\[")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 RULE_ID = re.compile(r"^[a-z][a-z0-9-]*$")
 SEVERITIES = frozenset({"blocker", "advisory"})
@@ -102,7 +104,7 @@ def canonical(text: str) -> str:
     found = SHA_LINE.findall(text)
     if len(found) != 1:
         raise Refused(f"expected exactly one [frozen] sha256 line, found {len(found)}")
-    return SHA_LINE.sub(lambda m: f'{m.group(1)}""', text, count=1)
+    return SHA_LINE.sub(lambda m: f'{m.group(1)}""{m.group(3)}', text, count=1)
 
 
 def digest(text: str) -> str:
@@ -283,17 +285,22 @@ def _load(root: Path, rules_path: Path) -> tuple[int, list[Obligation], str]:
 
 
 def _rewrite_version(text: str, new_version: int) -> str:
-    """Bump `[frozen].version`, leaving every other byte of the file alone."""
-    start = text.find("[frozen]")
-    if start < 0:
+    r"""Bump `[frozen].version`, leaving every other byte of the file alone.
+
+    The table header must be a line of its own (`^\[frozen\]\s*$`): the file's header comment
+    names `[frozen]` in prose, and `str.find` matched that comment instead of the table.
+    """
+    header = FROZEN_HEADER.search(text)
+    if header is None:
         raise Refused("no [frozen] block to rewrite")
-    after = text.find("\n[", start + len("[frozen]"))
-    section = text[start:] if after < 0 else text[start:after]
+    start = header.start()
+    following = SECTION_HEADER.search(text, header.end())
+    section = text[start:] if following is None else text[start : following.start()]
     matches = VERSION_LINE.findall(section)
     if len(matches) != 1:
         raise Refused(f"[frozen] must hold exactly one version line, found {len(matches)}")
-    section = VERSION_LINE.sub(f"version = {new_version}", section, count=1)
-    return text[:start] + section + ("" if after < 0 else text[after:])
+    section = VERSION_LINE.sub(lambda m: f"version = {new_version}{m.group(2)}", section, count=1)
+    return text[:start] + section + ("" if following is None else text[following.start() :])
 
 
 def freeze(root: Path, rules_path: Path, new_version: int | None) -> None:
@@ -322,7 +329,7 @@ def freeze(root: Path, rules_path: Path, new_version: int | None) -> None:
     if not SHA_LINE.search(bumped):
         raise Refused("no [frozen] sha256 line to rewrite")
     new_digest = digest(bumped)
-    rewritten = SHA_LINE.sub(lambda m: f'{m.group(1)}"{new_digest}"', bumped, count=1)
+    rewritten = SHA_LINE.sub(lambda m: f'{m.group(1)}"{new_digest}"{m.group(3)}', bumped, count=1)
     _parse(rewritten, rules_path)
     rules_path.write_text(rewritten, encoding="utf-8")
 
