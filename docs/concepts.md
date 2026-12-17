@@ -13,6 +13,8 @@ when a filename search would take half a minute and return three plausible files
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
+- `make concepts ARGS=--families-py` — Python modules sharing a last stem word: the same signal for
+  `backend/app/`. It reports; it never moves a file.
 
 ## What this index cannot see
 

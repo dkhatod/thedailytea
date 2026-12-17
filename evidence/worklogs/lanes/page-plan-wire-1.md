@@ -47,7 +47,7 @@ Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-pa
   untouched" was false here; the projection keeps both (cost measured: 663,890 vs 659,505 raw, 45,285 vs 44,314 gzip
   on the 60-item plan).
 - The stored-before-removed test (`test_edition_plan_api.py`) asserted "the stored plan is served as written" with
-  `continued_on`/`hard_edge` present on the wire. The brief's projection supersedes that premise (ADR-0196): the
+  `continued_on`/`hard_edge` present on the wire. The brief's projection supersedes that premise (ADR-0197): the
   test now proves the read still answers 200 without re-validation and that the **stored row** keeps those fields,
   while the wire drops them.
 - `scripts/gen_schema_doc.py` is pinned blind in `scripts/blind_pins.json`; changing it made `verify-changed`

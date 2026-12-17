@@ -4,7 +4,7 @@ A stored plan is the whole artifact: the ledger, findings, the critic's score,
 provenance and each page's fit records are read by the judge/critic and review
 station (`app.curated.critic`, `app.curated.dev.review`) off the stored row. The
 reader draws a much smaller document: only the fields `frontend/src/lib/curated/
-page-plan.ts` declares and the reader's components read (ADR-0196). This module is
+page-plan.ts` declares and the reader's components read (ADR-0197). This module is
 the one owner of that projection, the per-page split and the canonical bytes:
 
 - `reader_plan(stored)` keeps the reader's fields and drops every judge field; the

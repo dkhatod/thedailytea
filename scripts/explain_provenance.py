@@ -177,17 +177,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="read by `scripts/denominator.py`, which counts the ledger's rows; the `--due` "
         "reader is `scripts/reviews.py`, the module that wrote the row, so it is not a second one",
     ),
-    Provenance(
-        "dead-names",
-        "the triage table on stdout (exit 1 on a dead name)",
-        0,
-        "manual",
-        declared="ADR-0077 names this sweep *the gate* and nothing invoked it until the target "
-        "landed (2026-12-15). readers stays 0 because the same sweep already gates inside "
-        "`verify-fast` as backend/tests/test_composition_dead_names.py, and a target's own test is "
-        "not a reader: this target is the table a lane reads when that test is red in someone "
-        "else's file",
-    ),
     Provenance("defect-replay", "none", 0, "manual"),
     Provenance(
         "denominator",
@@ -244,7 +233,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         question="what does this red gate prove, and how do I fix it?",
         call="ARGS=verify-fast",
     ),
-    Provenance("faces", "frontend assets", 0, "manual"),
     Provenance("faces-check", "none", 1, "gate:verify-fast"),
     Provenance(
         "fact",
@@ -481,9 +469,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "page; no code consumes it. docs/style-authoring.md instructed `loop.py` with no `--days` "
         "and argparse refused it, so the page and the target landed together (2026-12-15)",
     ),
-    Provenance("reel-serve", "none", 0, "manual"),
     Provenance("reel-tests", "none", 0, "gate:verify-fast"),
-    Provenance("reel-warm", "none", 0, "manual"),
     Provenance("report", "evidence/report.md + receipts", 2, "ci:nightly.yml"),
     Provenance(
         "reviews",
@@ -610,12 +596,13 @@ PROVENANCE: tuple[Provenance, ...] = (
         "tip-audit",
         "none",
         1,
-        "gate:selftest",
+        "ci:verify.yml",
         question="are the four walls still describing this tree?",
-        declared="its `[[instrument]]` row in harness/selftest.toml is the invoker, the same "
-        "`gate:selftest` shape as `tier-census`: no workflow runs it yet, and the receipt it folds "
-        "is the catalogue's, not its own. `make sabotage` and `make parameter-proofs` are the "
-        "walls it watches; it reads their registries and runs none of their proofs",
+        declared="`harness/selftest.toml` registers it under `[[registered]]` (named, not run), "
+        "and `.github/workflows/verify.yml:111-112` runs `uv run python scripts/tip_audit.py "
+        "--require-tip`, so the workflow is the invoker; the receipt it folds is the catalogue's, "
+        "not its own. `make sabotage` and `make parameter-proofs` are the walls it watches; it "
+        "reads their registries and runs none of their proofs",
     ),
     Provenance("test-value", "evidence/test-value", 1, "manual"),
     Provenance("test-visible", "none", 1, "manual"),

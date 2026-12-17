@@ -315,7 +315,7 @@ it('asks before replacing the page if the reader interacts during the initial re
  vi.unstubAllGlobals();
 });
 
-describe('the split page plan (ADR-0196)', () => {
+describe('the split page plan (ADR-0197)', () => {
 	const PAGES = [
 		{ n: 1, role: 'cover' as const, slack_px: 0, primitives: [] },
 		{ n: 2, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] },

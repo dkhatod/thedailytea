@@ -2,11 +2,11 @@
 
 **Where.** Base `0ddc4e9c1` (`origin/land/final5`), worktree `/tmp/wt-ppw1`, branch `lane/page-plan-wire-1`.
 
-**Done.** Reader wire (ADR-0196): `app/services/reader_plan.py` projection + per-page split + gzip-9/ETag,
+**Done.** Reader wire (ADR-0197): `app/services/reader_plan.py` projection + per-page split + gzip-9/ETag,
 migration `0043 edition_plan_wire` + `app/repositories/plan_wire.py`, `edition_publish.write_edition` stores plans +
 precompressed slices (`edition_writer.py` re-export shim), routes `app/api/v1/edition_plan.py` (`/plan`,
 `/plan/wire`), SvelteKit route streams stored gzip with Content-Encoding/ETag/304/immutable cache, reader state reads
-`?page=1` then each page, fake-api updated, openapi + client regenerated, ADR-0196 + docs + schema catalog (with
+`?page=1` then each page, fake-api updated, openapi + client regenerated, ADR-0197 + docs + schema catalog (with
 `edition_plan_wire` in 3.4, new grouping test, harness data_edge, blind pin 18→17, sabotage anchor 17), worklog.
 
 **Measured (dev DB, gzip-9 mtime 0).** no1-60 (799d65e3): 954,783/92,251 → 563,982/31,622; first page 1,184 B; max

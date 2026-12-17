@@ -29,7 +29,7 @@ function event(options: {
 	} as unknown as Parameters<typeof GET>[0];
 }
 
-describe('the reader page-plan proxy (ADR-0196)', () => {
+describe('the reader page-plan proxy (ADR-0197)', () => {
 	it('streams the publish-time gzip bytes with Content-Encoding, ETag and the immutable cache', async () => {
 		const packed = new Uint8Array([31, 139, 8, 0]);
 		const request = event({ acceptEncoding: 'br, gzip', page: '1', ifNoneMatch: '"g"' });

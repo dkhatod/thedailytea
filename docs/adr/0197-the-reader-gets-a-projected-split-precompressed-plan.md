@@ -1,4 +1,4 @@
-# ADR-0196: the reader gets a projected, split, precompressed page plan
+# ADR-0197: the reader gets a projected, split, precompressed page plan
 
 **Status:** Proposed · **Date:** 2026-12-17 · **Supersedes:** nothing · **Amends:** 0089 §6, §7 (the
 reader's plan route)

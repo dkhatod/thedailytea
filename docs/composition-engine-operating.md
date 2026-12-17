@@ -19,7 +19,7 @@ what to run, what it tells you, and what it cannot tell you.
 | `uv run python scripts/edition_reel/reel.py run` | The **offline** tier: composes (or reuses) each night's bundle, shoots two sheets per night from the cache, diffs the plan against the previous reel, writes the index. | The tree's compose, the visual surface, and what moved since the last reel. | A night the corpus does not hold; anything the picture cache lacks. |
 | `uv run python scripts/probes/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed **two ways** (the ladder, and the same ladder pinned to one step or moved by one style parameter), every page of both shot through the reader, and an index that stands the pairs side by side with each change named. | That a change to the engine, the style data or the pin is safe or not *as pages a reader sees*, and what it cost in compositions, seconds and peak memory. | The product's default (nothing is landed); a second day or a second frame in one run; anything the picture cache lacks. |
 | `/papers/<slug>/editions/<number>` | The product route: the reader, signed in, with the edition payload and its plan url. | The paper as the reader draws it, end to end, including the frame split and the article overlay. | Storage or scope (read [`auth-and-api.md`](auth-and-api.md)). |
-| `GET /v1/editions/{id}/plan?frame=a4[&page=n]` (via `/api/editions/{id}/plan/a4`) | The adapted plan API: the reader projection of the stored plan (ADR-0196), one page or whole, with `Cache-Control: private, max-age=31536000, immutable` and 304 on `If-None-Match`. | That the wire drops judge fields, answers a page slice, and gives another reader 404. | That it draws: the route serves the bytes, the reader draws them; the judge view is the stored row. |
+| `GET /v1/editions/{id}/plan?frame=a4[&page=n]` (via `/api/editions/{id}/plan/a4`) | The adapted plan API: the reader projection of the stored plan (ADR-0197), one page or whole, with `Cache-Control: private, max-age=31536000, immutable` and 304 on `If-None-Match`. | That the wire drops judge fields, answers a page slice, and gives another reader 404. | That it draws: the route serves the bytes, the reader draws them; the judge view is the stored row. |
 | `/dev/curated?fixture=<name>&pictures=proxy` | The walking skeleton: a plan file drawn by `PagePlanView`, no session, no chrome. | The drawing alone, including the real picture and cut-out proxies with `pictures=proxy`. | Product behaviour: the route is a 404 outside `dev` (`frontend/src/routes/dev/curated/+page.server.ts:32`). |
 
 ### `page_png.py`
@@ -136,9 +136,9 @@ make engine-ab ARGS="--render-only"       # the pair rows, foot · air · hole b
 ### The reel
 
 ```bash
-make reel-warm          # the network tier
-make reel               # the offline tier
-make reel-serve         # open the latest reel
+make reel REEL_MODE=warm   # the network tier
+make reel                  # the offline tier
+make reel REEL_MODE=serve  # open the latest reel
 ```
 
 `warm` is the explicit network command; `run` is offline and never fetches. Two tiers exist so a
@@ -156,7 +156,7 @@ reader and streams the gzip-9 bytes stored at publish (`frontend/src/lib/server/
 and streams the rest per page; a frame switch is one whole-plan read. The reader asks for `phone`
 instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:839`).
 
-The wire is the reader projection (`backend/app/services/reader_plan.py`, ADR-0196), not the stored
+The wire is the reader projection (`backend/app/services/reader_plan.py`, ADR-0197), not the stored
 row: the stored row stays the judge/critic artifact and is never re-validated. The writer's contract
 gates what is stored; the wire drops judge fields and removed legacy fields instead of refusing the
 read (`backend/app/api/v1/editions.py`).
@@ -220,9 +220,15 @@ svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `ma
 the harness seam check, `scrub` and the harness tests (`Makefile::verify-docs`). CI runs the
 Playwright `@smoke` subset, so the full local suite is not covered by that job.
 
-On this tip `make verify-docs` fails at its `scrub` step with 19 findings that predate the branch (the
-same 19 reproduce at `HEAD` in a clean worktree); the seam check and the 169 harness tests pass. Read
-the finding before assuming your diff made it.
+On this tip `make verify-docs` (BASE defaults to `origin/main`) is red on findings that are
+pre-existing and not yours — read the finding before assuming your diff made it. Measured at
+`c0ca5ef29`: the seam check's `uv run lint-imports` breaks *the curated flow pours with the
+typesetter only* (`app.curated.flow` imports `app.curated.styles`); `uv run harness/bin/harness.py
+scrub` prints 6 home-path findings, all in `evidence/worklogs/lanes/` and
+`scripts/tests/test_arm_trace.py`; and `uv run pytest harness/tests -q` is 1 failed, 1087 passed,
+1 skipped — `test_product_facts.py::test_the_product_fact_count_only_falls`
+(`harness/bin/tdt_test_visibility` 99 occurrences against a pin of 96). The other steps
+(`check_doc_citations`, `adr_index --check`, `harness_docs`, `vocab`) pass.
 
 The suite is not all green on this tip. The known red tests, with node ids and the reason each is
 expected, are listed in [`composition-engine-gaps.md`](composition-engine-gaps.md) under GAP-09. Do

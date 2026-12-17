@@ -6,7 +6,7 @@ import { frameOf, orderedPrimitives, textLines, type PagePlan } from './page-pla
 import { mapFramePage } from '../reader/frameContinuity';
 
 /**
- * Proof of identity (ADR-0196): the DOM drawn from the projected + split plan is the
+ * Proof of identity (ADR-0197): the DOM drawn from the projected + split plan is the
  * DOM drawn from the stored plan.
  *
  * `lead.json` is the stored plan (its ledger, findings, fit records and contract-only

@@ -1,7 +1,7 @@
 """The precompressed plan slices' repository: write-once, reader-scoped, dies with its edition.
 
 The plan rows' tests live in `test_curated_page_plans_repo.py`; the wire table has its
-own SQL owner (`app.repositories.plan_wire`) and its own scoping proof (ADR-0196).
+own SQL owner (`app.repositories.plan_wire`) and its own scoping proof (ADR-0197).
 """
 
 from __future__ import annotations

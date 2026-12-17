@@ -71,7 +71,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (200 ADRs, by number)
+### Everything else (201 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -274,7 +274,8 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0192** — evidence qualifies by content, not by the sha it was measured at — evidence qualifies by content, not by the sha it was measured at
 - **ADR-0193** — a shot must prove it rendered the plan that was measured — a shot must prove it rendered the plan that was measured *(proposed)*
 - **ADR-0195** — an instrument prints its denominator, and below the floor it prints UNKNOWN — an instrument prints its denominator, and below the floor it prints UNKNOWN *(proposed)*
-- **ADR-0196** — the reader gets a projected, split, precompressed page plan — the reader gets a projected, split, precompressed page plan *(proposed)*
+- **ADR-0196** — a `CONTEXT.md` states only what a gate pins or points at the owner — a `CONTEXT.md` states only what a gate pins or points at the owner
+- **ADR-0197** — the reader gets a projected, split, precompressed page plan — the reader gets a projected, split, precompressed page plan *(proposed)*
 <!-- END GENERATED -->
 
 ## Reading further

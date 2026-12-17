@@ -10,7 +10,7 @@ const CACHE = 'private, max-age=31536000, immutable';
 const GZIP = /(?:^|,)\s*gzip\b/i;
 
 /**
- * The reader's page plan, projected and precompressed at publish (ADR-0196).
+ * The reader's page plan, projected and precompressed at publish (ADR-0197).
  *
  * The reader draws one slice at a time (`?page=1`, then `?page=2`, …) from this url.
  * The internal API serves the gzip-9 bytes stored with the edition (`/plan/wire`),

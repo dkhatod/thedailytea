@@ -1,4 +1,4 @@
-"""Turning a decided paper into rows (docs/composition.md §7; ADR-0196).
+"""Turning a decided paper into rows (docs/composition.md §7; ADR-0197).
 
 `ComposeService` decides; this module writes what it decided, in the one order that
 keeps an edition readable at every instant: the edition (counters and geometry
@@ -34,7 +34,7 @@ async def write_edition(
     `composed.page_plans` is a curated edition's per-frame plans (ADR-0089 §3). They are
     written in this same transaction and in this same call, so an edition can never exist
     with a `curated` version and no plan to draw. The gzip-9 bytes and strong ETags the
-    reader fetches (`edition_plan_wire`, ADR-0196) are computed here, once at publish.
+    reader fetches (`edition_plan_wire`, ADR-0197) are computed here, once at publish.
     """
     check_binding(composed.composer_version, composed.composer_plan, composed.page_plans)
     await writes.insert_edition(

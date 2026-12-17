@@ -1,6 +1,6 @@
 """The page-plan route's answer: one slice of one frame of one curated edition.
 
-The wire is the reader's projection (`app.services.reader_plan`, ADR-0196): only the
+The wire is the reader's projection (`app.services.reader_plan`, ADR-0197): only the
 fields `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings,
 score, provenance or fit records those belong to the judge/critic view. The schema is
 what the route documents in `openapi.json`; `page_plan` is the projected document and

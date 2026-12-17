@@ -315,7 +315,7 @@ The reader is the only surface that draws a curated paper. Its split:
 `a4` (`frontend/src/lib/reader/state.svelte.ts:839`). The plan is not inlined; the edition payload
 carries only its url (`frontend/src/lib/server/editions.ts:164`), which is
 `/api/editions/<id>/plan/a4`. The first open reads `?page=1`, draws that sheet, then reads
-`?page=2..page_count` one page at a time (ADR-0196). A phone request that answers 404 falls back to
+`?page=2..page_count` one page at a time (ADR-0197). A phone request that answers 404 falls back to
 the A4 plan with a stated notice, and a frame switch reads the whole plan so the reader's place can
 be matched; the A4 plan is also read whole for print. The 700 px breakpoint is a code constant
 today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
@@ -333,7 +333,7 @@ The two are different, and the difference is a decision, not drift.
 - **The writer is gated by the contract.** A plan is stored as the validated model's own JSON
   (`services/curated_record.py:24`), with the schema version and the four contract versions in its
   `provenance`. A plan that does not validate is not stored.
-- **The reader wire is the projection of the stored artifact (ADR-0196).** The stored row is the
+- **The reader wire is the projection of the stored artifact (ADR-0197).** The stored row is the
   judge/critic view and is never re-validated (`app.services.edition_plans.page_plan`). The reader
   fetches `GET /v1/editions/{id}/plan?frame=<frame>[&page=<n>]` (via the SvelteKit route): the
   projection in `app.services.reader_plan`, whose field sets are pinned to `page-plan.ts` and to

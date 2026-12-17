@@ -740,7 +740,7 @@ export interface paths {
         };
         /**
          * Get Edition Plan
-         * @description One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0196).
+         * @description One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0197).
          *
          *     The wire is the reader's projection (`app.services.reader_plan`): only the fields
          *     `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
@@ -768,7 +768,7 @@ export interface paths {
         };
         /**
          * Get Edition Plan Wire
-         * @description The reader's wire slice, precompressed at publish (ADR-0196).
+         * @description The reader's wire slice, precompressed at publish (ADR-0197).
          *
          *     This is the internal hop the SvelteKit plan route reads. The body is the
          *     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes

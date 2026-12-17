@@ -1847,7 +1847,7 @@ const server = http.createServer(async (req, res) => {
 	if ((plan || planWire) && req.method === 'GET') {
 		// Only the curated edition has a plan, and only one frame was composed: the API
 		// answers 404 for the other reader and for a frame that never existed. The wire
-		// is projected and split by page (ADR-0196); this stand-in serves its own fixture.
+		// is projected and split by page (ADR-0197); this stand-in serves its own fixture.
 		const editionId = (plan ?? planWire)[1];
 		const found = DETAILS[editionId];
 		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {

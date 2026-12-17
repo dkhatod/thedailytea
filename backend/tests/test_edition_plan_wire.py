@@ -3,7 +3,7 @@
 The stored plan stays the judge/critic artifact (`edition_page_plans.page_plan`);
 the reader wire carries only the reader's fields, one page at a time, and the
 gzip bytes + strong ETag are computed at publish and served from
-`edition_plan_wire` with no per-request compression (ADR-0196).
+`edition_plan_wire` with no per-request compression (ADR-0197).
 """
 
 from __future__ import annotations
@@ -255,7 +255,7 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
     (contracts/page_plan.py). The read must not re-validate the stored row into a 500
     (measured on the dev paper's edition No. 5: 477 primitives carried the removed
     hard_edge and 30 pages the removed continued_on). The reader wire projects both away
-    (ADR-0196); the stored row keeps them as the judge/critic view.
+    (ADR-0197); the stored row keeps them as the judge/critic view.
     """
     user = await make_user(session)
     profile_id = await seed_profile(session, user_id=user)

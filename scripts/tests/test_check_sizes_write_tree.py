@@ -15,7 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "2aa00bd12bfdbaed10628a33ebf04b603c7041c1c89455b1d8a31a60e02a0e20"
+PINNED_ROWS_50 = "6e3b228eaa0aaa8f35061f061e0f0319cb5fbd0fe6e6b8dcaaaf9d6b8371c34e"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -25,8 +25,9 @@ PINNED_ROWS_50 = "2aa00bd12bfdbaed10628a33ebf04b603c7041c1c89455b1d8a31a60e02a0e
 #: land_train.py, test_land_train*.py (land-train-pass2); projection_doc.py,
 #: projection_quotes.py, rederive_docs.py, test_land_train_derived_docs.py,
 #: test_projection_quotes.py, test_rederive_docs.py (land-train-derive-docs);
-#: worktree_provision.py, test_land_train_tree.py (land-train-tree-provision).
-PINNED_WRITTEN_50 = "6746fb814802ddc298c971ab643cf2d87eb651d4d65c77269f60bd722f4e59dc"
+#: worktree_provision.py, test_land_train_tree.py (land-train-tree-provision);
+#: the 11-lane landing (land-q70d) and scripts/concepts.py lowered to 688.
+PINNED_WRITTEN_50 = "f1d574cf4865ace5dab7278af39e2acec7daf329c7a1c0025e07d422244ff352"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

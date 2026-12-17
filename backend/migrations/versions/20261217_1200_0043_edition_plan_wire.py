@@ -1,4 +1,4 @@
-"""Precompressed reader page-plan slices, stored once with the edition (ADR-0196).
+"""Precompressed reader page-plan slices, stored once with the edition (ADR-0197).
 
 The reader wire is the projected plan (`app.services.reader_plan`), one page at a
 time, with gzip-9 bytes and a strong ETag computed once at publish instead of per

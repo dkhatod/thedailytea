@@ -3,7 +3,7 @@
 `scripts/gen_schema_doc.py` prints a “Review these tables” placeholder for any table not
 named in `GROUPS`; a new migration adds a table and the catalog silently grows an ungrouped
 row. This test reads the committed `docs/schema.md` DDL against the generator's own groups,
-and requires the generator's `edition_plan_wire` row to stay in the Editions group (ADR-0196).
+and requires the generator's `edition_plan_wire` row to stay in the Editions group (ADR-0197).
 """
 
 from __future__ import annotations

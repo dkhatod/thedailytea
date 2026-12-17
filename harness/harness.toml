@@ -7,6 +7,7 @@ corpus = "harness/corpus"
 # Display names for protected paths. The executable proof is per path.
 plugins     = ["backend/app/plugins/"]
 composition = ["backend/app/composition/"]
+curated     = ["backend/app/curated/"]
 api         = ["openapi.json"]
 schema      = ["backend/app/repositories/", "backend/migrations/"]
 
@@ -279,6 +280,7 @@ warn_paths = [
   "backend/app/plugins/",
   "backend/app/repositories/",
   "backend/app/composition/",
+  "backend/app/curated/",
   "backend/migrations/",
   "openapi.json",
 ]
@@ -295,6 +297,10 @@ warn_paths = [
   "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10",
 ]
 "backend/app/composition/" = ["uv run pytest backend/tests/test_composition_pipeline.py -q --durations=10"]
+"backend/app/curated/" = [
+  "uv run lint-imports",
+  "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q --durations=10",
+]
 "backend/migrations/"      = ["uv run pytest backend/tests/test_migration_graph.py -q --durations=10"]
 "openapi.json"             = ["uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"]
 
@@ -368,7 +374,7 @@ tier  = "gated"
 note  = "The curated engine's contracts (ADR-0088). A shape change → raise the schema version and amend the ADR."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/features/", "backend/app/decision/"]
+paths = ["backend/app/features/"]
 tier  = "spec"
 note  = "Touches a §12 seam. Requires ADR + human review; may amend ARCHITECTURE.md."
 
@@ -383,7 +389,7 @@ tier  = "gated"
 note  = "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema change → ADR."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/core/layout/", "frontend/src/lib/renderers/"]
+paths = ["frontend/src/lib/renderers/"]
 tier  = "gated"
 note  = "Layout or renderer contract. Review docs/composition-engine.md for the writer and reader contracts."
 

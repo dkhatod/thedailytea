@@ -1,4 +1,4 @@
-"""The reader's page-plan routes: projected, split per page, precompressed (ADR-0196).
+"""The reader's page-plan routes: projected, split per page, precompressed (ADR-0197).
 
 Included into `api/v1/editions.py`'s `/v1` router (like `pictures.py`), so the version
 prefix stays owned in one place:
@@ -79,7 +79,7 @@ async def get_edition_plan(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> Response:
-    """One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0196).
+    """One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0197).
 
     The wire is the reader's projection (`app.services.reader_plan`): only the fields
     `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
@@ -128,7 +128,7 @@ async def get_edition_plan_wire(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> Response:
-    """The reader's wire slice, precompressed at publish (ADR-0196).
+    """The reader's wire slice, precompressed at publish (ADR-0197).
 
     This is the internal hop the SvelteKit plan route reads. The body is the
     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes

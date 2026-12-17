@@ -236,7 +236,7 @@ async def test_the_preview_draws_the_page_the_compose_prints(
     await session.commit()
     detail = await client.get(f"/v1/editions/{edition_id}")
     assert detail.status_code == 200, detail.text
-    # The reader wire is projected (ADR-0196); the fidelity lock is against the stored row.
+    # The reader wire is projected (ADR-0197); the fidelity lock is against the stored row.
     plan = await stored_page_plan(session, user_id=user, edition_id=edition_id, frame_id="a4")
     assert plan is not None, "the compose stored the plan"
     assert _without_edition(previewed["page_plans"]["a4"]) == _without_edition(plan)

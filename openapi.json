@@ -2972,7 +2972,7 @@
           "editions"
         ],
         "summary": "Get Edition Plan",
-        "description": "One slice of a curated edition's reader page plan (ADR-0089 \u00a76, ADR-0196).\n\nThe wire is the reader's projection (`app.services.reader_plan`): only the fields\n`frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score\nor fit records \u2014 those stay on the stored row for the judge/critic view. `page`\nanswers one page of the plan (`1..page_count`); without it the whole projected plan\nis answered. The plan row is the artifact, so the read is the scope: another reader's\nedition has no plan and answers 404, exactly as an unknown frame or page does.\nNothing is composed here; the plan was frozen with its edition.",
+        "description": "One slice of a curated edition's reader page plan (ADR-0089 \u00a76, ADR-0197).\n\nThe wire is the reader's projection (`app.services.reader_plan`): only the fields\n`frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score\nor fit records \u2014 those stay on the stored row for the judge/critic view. `page`\nanswers one page of the plan (`1..page_count`); without it the whole projected plan\nis answered. The plan row is the artifact, so the read is the scope: another reader's\nedition has no plan and answers 404, exactly as an unknown frame or page does.\nNothing is composed here; the plan was frozen with its edition.",
         "operationId": "get_edition_plan_v1_editions__edition_id__plan_get",
         "parameters": [
           {
@@ -3060,7 +3060,7 @@
           "editions"
         ],
         "summary": "Get Edition Plan Wire",
-        "description": "The reader's wire slice, precompressed at publish (ADR-0196).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes\nstored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)\nor the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a\none-year private immutable cache and a 304 on a matching `If-None-Match`.",
+        "description": "The reader's wire slice, precompressed at publish (ADR-0197).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes\nstored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)\nor the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a\none-year private immutable cache and a 304 on a matching `If-None-Match`.",
         "operationId": "get_edition_plan_wire_v1_editions__edition_id__plan_wire_get",
         "parameters": [
           {

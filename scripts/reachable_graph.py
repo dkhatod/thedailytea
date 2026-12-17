@@ -363,7 +363,7 @@ def named_by_targets(root: Path | None = None, names: Name | None = None) -> dic
 #: What turns a file's mention of a module path into a *command* a human is told to run: a doc line
 #: that spells both. `backend/app/core/models/README.md` says "fetch them once with
 #: `uv run python scripts/fetch_models.py --all`" -- that is an invoker, and a person reads it.
-#: A doc that merely discusses the file ("`scripts/gen_font_metrics.py` emitted this table") is
+#: A doc that merely discusses the file ("`scripts/export_faces.py` emitted this sheet") is
 #: prose, and prose is not an edge -- which is the whole reason the two are told apart by a line.
 COMMAND_WORDS = ("python", "uv run", "make ", "bash ", "sh ")
 
