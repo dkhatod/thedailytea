@@ -280,7 +280,7 @@ def _session(path: str) -> object:
     import onnxruntime
 
     options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads = max(1, min(4, os.cpu_count() or 1))
+    options.intra_op_num_threads = max(1, min(8, os.cpu_count() or 1))
     options.enable_cpu_mem_arena = False
     return onnxruntime.InferenceSession(
         path, sess_options=options, providers=["CPUExecutionProvider"]

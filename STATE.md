@@ -1,29 +1,33 @@
-# STATE — lane land-q66 (landing lane/verify-changed-parallel onto land/final5)
+# STATE — lane/visuals-10x-1
 
-Base = `origin/land/final5` @ `3ba49ad90`; lane reviewed at `83a7078410a`; worktree `/tmp/wt-lq66`;
-branch `lane/land-q66` (rebased lane on `q66-rebased`); worklog
-`evidence/worklogs/lanes/land-q66.md`; review verdict
-`harness-local/agent-workflow/reviews/verify-changed-parallel.json` (0 blockers, 4 followups).
+## Last thing that worked
+Tip committed on `lane/visuals-10x-1` (base `90565a148`): probe (`make pictures-probe`), worker
+client + cheap/background passes, store-after-passes, Owed.lead + address dedupe, batched
+measure_owed, matte 8 threads; the budget decomposition (`picture_budgets`, `picture_decode`,
+`picture_slice` + moved tests) is finished, typed and green.
+Measured (probe JSONs + study in shared `records/studies/visuals-10x-2026-12-17.md`):
+- pictures stage 32.83 s -> 2.13 s (15.4x) frozen pool; 37.71 s -> 1.52 s (24.8x) cold first edition.
+- cold wall 104.27 s -> 68.32 s (production-as-shipped was 64.83 s with 0 pictures decoded).
+- edition_items + editorial equal on the frozen pool; plan_picture_digests equal; only
+  `.critic.phone` differs (badness 151477.4 -> 151105.4, room 4 -> 3); facts parity exact 8/8 +
+  matte plates + upscale; repeat run pictures 0.0 ms, 0 decoded.
+Owning tests: 310 passed / 18 skipped (picture files + matte_refusals + performance_telemetry +
+pictures_probe + explain_provenance/targets).
 
-## Rebase
+## Final checks at the tip (all green except the lander's suite receipt)
+- `make verify-changed BASE=90565a148`: green, 839 passed / 141 skipped / 0 failed, 78 files,
+  run 20261217T095903-8ba197b552.
+- `check_sizes --changed 90565a148`: exit 0, 0 over budget, 1 over ceiling named debt
+  (census.py 780/929 budget); `static_delta --base 90565a148`: PASS 0 introduced; seam: no
+  seam touches; `rederive.py`: exit 0 (census 96/88, EXPECTED 171, reachable 304, report
+  --check green, 0 walls to re-read); `tip-audit --require-tip`: 69/70, 1 red = suite receipt
+  (lander's), 0 of 4 walls STALE at 1af103337; walls read green at bfcd7152c (sabotage 47/47
+  BITE, parameter-proofs 17/17, scenarios 49, parity 76); `make log-lint`: this log green
+  (31 pre-existing reds unchanged).
+- Next: the lander's suite receipt and merge; no merge/push by this lane.
 
-- `git rebase --onto origin/land/final5 8abaa7ce6 83a7078410a`: 11 lane commits -> 6 kept, 5
-  derived-only dropped empty after resolving `scripts/tip_stamps.json` (twice), `census.json`,
-  `size_budgets.json` and `test_check_sizes_write_tree.py` to base (`--ours`).
-- Reconciled conflicts by keeping both sides: `scripts/tests/test_land_check.py` (HEAD's
-  review-gate tests + the lane's 3 worker-flag tests), `scripts/land_check.py` docstring (HEAD's
-  `--lane` paragraph + the lane's `worker_flags`/`clamped_workers` paragraph),
-  `docs/harness/HOWTO-tooling.md` (one paragraph: lane's selected-path sentence inserted before
-  HEAD's "**CI calls them**" sentence). `STATE.md` took the lane's version, then this landing's.
-- Derived at the rebased tip: sizes `tests_cmd 277`, `tests_record 64`, `test_tests_cmd_parallel
-  131`, `test_tool_inventory 170`, both >=50 name sets re-pinned; census 95 in universe
-  (land_check 583 lines + `tests` target, tests_cmd 277 prints 8 ir [], mem_profile targets
-  `cost`), EXPECTED 172 (tests_record.py), reachable live 304, tip-audit consumers
-  83|26|4|13|40, §3/§6 re-quoted (sum 296); report page re-derived; walls refreshed (sabotage
-  47/47 BITE, parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
-
-## Next command
-
-`make land-suite` ONCE on the clean tree, commit the receipt alone, then `make land-check
-BASE=3ba49ad90 LANE=verify-changed-parallel`, `make tip-audit ARGS=--require-tip`, merge
-`--no-ff`, push, re-run `--require-tip` + owning tests at the post-merge sha.
+## Open question
+- A page-owed cut-out pass (matte for pictures a plan clips) is deferred, not lost: facts stay
+  `cutout: null` and `DecodePasses(owed_cutouts=True).owes_cutout` is true (fixed this lane).
+- Census: `scripts/probes/pictures_probe.py` is classed `different`; `CLASSES` now lives in
+  `evidence/projection/census_classes.py` (census.py was at its 929-line budget).

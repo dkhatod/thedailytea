@@ -35,7 +35,7 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
-from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+from app.services.picture_owed import pay_background, pay_first_edition
 
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
@@ -438,7 +438,7 @@ async def _run_ingest(
     # raises for one picture, so this cannot fail the ingest.
     if job.trigger == "schedule":
         stage = time.monotonic()
-        await pay_owed_for_paper(session, user_id=user_id, http=http, limit=OWED_PER_INGEST)
+        await pay_background(session, user_id=user_id, http=http)
         if telemetry is not None:
             try:
                 telemetry.span(
@@ -531,10 +531,7 @@ async def _run_compose(
         if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()
-            # A first edition is the one compose on the reader's path with an empty pool, so it
-            # pays a bounded slice (ADR-0136). A repeat compose measures nothing: the store is
-            # warm from the background pass that ran a lead before it (ADR-0127).
-            await pay_owed_for_paper(session, user_id=user_id, http=http)
+            await pay_first_edition(session, user_id=user_id, http=http)
             record("pictures", stage_started, "ok")
         stage = "compose"
         stage_started = time.monotonic()
