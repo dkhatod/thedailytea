@@ -15,8 +15,26 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTLY = ROOT / ".github" / "workflows" / "nightly.yml"
+VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
+
+
+def _workflow_header(text: str) -> str:
+    """A workflow's prologue: everything above the top-level `jobs:` key.
+
+    The cut is the first line that *is* `jobs:` at column 0, never the first
+    substring `jobs:` — `verify.yml`'s own header comment says `# Seven jobs:` on
+    line 3, so `text.split("jobs:", 1)[0]` returned a 70-char, 3-line stub and
+    every doc assertion over it passed whether or not the old sentence came back
+    (review blocker, 16 Dec). A workflow with no top-level `jobs:` key fails
+    loudly instead of handing an assertion a stub to pass over.
+    """
+    match = re.search(r"^jobs:[ \t]*(?:#.*)?$", text, re.M)
+    assert match, "workflow has no top-level `jobs:` key"
+    return text[: match.start()]
 
 
 def _nightly_job(job: str) -> str:
@@ -68,7 +86,7 @@ def test_nightly_runs_the_slow_python_lane_against_postgres() -> None:
     assert "uv run python scripts/migrate.py" in section
     assert "uv sync --locked" in section
     assert "timeout-minutes:" in section
-    assert "contents: read" in NIGHTLY.read_text().split("jobs:", 1)[0]
+    assert "contents: read" in _workflow_header(NIGHTLY.read_text())
     # Migrations before the run, and the run before nothing that gates it: the
     # DB has to exist with the schema at head before a slow test connects.
     assert section.index("- name: Create disposable test database") < section.index(
@@ -77,8 +95,7 @@ def test_nightly_runs_the_slow_python_lane_against_postgres() -> None:
     assert section.index("- name: Apply migrations") < section.index("- name: Run slow tests")
     # Nightly-only by construction: a PR runs verify.yml's jobs and the floor,
     # never this lane, so it cannot become a second merge gate by accident.
-    verify = (ROOT / ".github" / "workflows" / "verify.yml").read_text()
-    assert "slow-tests" not in verify
+    assert "slow-tests" not in VERIFY.read_text()
 
 
 def test_the_docs_place_the_full_verification_in_nightly() -> None:
@@ -89,9 +106,9 @@ def test_the_docs_place_the_full_verification_in_nightly() -> None:
     agents = (ROOT / "AGENTS.md").read_text()
     assert "the weekly soak (`make verify-full` on the" not in agents
     # The workflow headers that named the machine making the change.
-    nightly_head = NIGHTLY.read_text().split("jobs:", 1)[0]
+    nightly_head = _workflow_header(NIGHTLY.read_text())
     assert "it runs on the machine\n# making the change" not in nightly_head
-    verify_head = (ROOT / ".github" / "workflows" / "verify.yml").read_text().split("jobs:", 1)[0]
+    verify_head = _workflow_header(VERIFY.read_text())
     assert "on the machine making the change" not in verify_head
     # Positive control: a header assertion over a stub proves nothing. Both cuts
     # must reach the `name:` line, which sits past the whole comment block —
@@ -100,6 +117,33 @@ def test_the_docs_place_the_full_verification_in_nightly() -> None:
     # sentence comes back.
     assert "name: nightly" in nightly_head, nightly_head
     assert "name: verify" in verify_head, verify_head
+
+
+def test_the_workflow_header_cuts_at_the_top_level_jobs_key_not_a_comment() -> None:
+    """The cut is the line that *is* `jobs:` at column 0.
+
+    A header comment that says `jobs:` — verify.yml's `# Seven jobs:` — does not
+    truncate it, a job body is not read as header, and a workflow with no
+    top-level `jobs:` key fails loudly rather than returning a stub.
+    """
+    header = _workflow_header(
+        "# Two jobs:\n"
+        "#   e2e  a header comment that mentions jobs: inside a sentence\n"
+        "name: demo\n"
+        "\n"
+        "jobs:\n"
+        "  e2e:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    steps:\n"
+        "      - run: echo jobs:\n"
+    )
+    assert "# Two jobs:" in header
+    assert "a header comment that mentions jobs: inside a sentence" in header
+    assert "name: demo" in header
+    assert "runs-on" not in header
+    assert "echo jobs:" not in header
+    with pytest.raises(AssertionError, match="no top-level"):
+        _workflow_header("  jobs:\n    e2e: {}\n")  # indented only: not the key
 
 
 def test_nightly_guards_job_has_history_and_ripgrep_for_make_selftest() -> None:
