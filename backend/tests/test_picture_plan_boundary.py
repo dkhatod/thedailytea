@@ -69,7 +69,7 @@ async def test_the_plan_stops_at_the_fill_limit_so_the_ceiling_matches_a_sequent
 
     control = Counting()
     control_budget = HeaderBudget(control, max_reads=12)
-    for row in rows:
+    for row in [six_picture_row(i) for i in range(3)]:
         await control_budget.fill(cast(Mapping[str, Any], row["payload"]))
     assert together == sorted(control.asked), "the ceiling landed on other pictures"
     assert len(together) == control_budget.stats()["reads"] == MAX_PICTURES * 3

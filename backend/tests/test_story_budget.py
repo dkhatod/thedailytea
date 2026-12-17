@@ -44,8 +44,7 @@ def excerpt_item(url: str, *, external_id: str, published: dt.datetime = AT) -> 
 def story_page(word_count: int = 180) -> bytes:
     body = " ".join(f"word{n}" for n in range(word_count))
     return (
-        "<html><body><article><h1>Story</h1>"
-        f"<p>{body}</p><p>{body}</p></article></body></html>"
+        f"<html><body><article><h1>Story</h1><p>{body}</p><p>{body}</p></article></body></html>"
     ).encode()
 
 
@@ -133,7 +132,7 @@ async def test_a_story_beyond_the_run_cap_is_queued_and_fetched_on_a_later_run()
         assert isinstance(entry, dict) and isinstance(entry.get("next_check_at"), str)
     accounting = first.state.get("accounting")
     assert isinstance(accounting, dict)
-    assert accounting == {"offered": 3, "fetched": 1, "pending": 2}
+    assert accounting == {"offered": 3, "fetched": 1, "pending": 2, "expired": 0}
 
     second = Context(state=first.state)
     out2 = await fullstory.fetch_story(second, items, cap=4)
@@ -184,20 +183,20 @@ async def test_a_deferral_inside_the_retention_window_waits_and_a_longer_one_fet
         for n in range(5)
     ]
     short_url = items[0]["url"]
-    short = Context(
-        statuses={short_url: 429}, headers={short_url: {"Retry-After": "30"}}
-    )
-    out = await fullstory.fetch_story(short, items)
-    assert story_of(out[0])["state"] == "capped"
+    short = Context(statuses={short_url: 429}, headers={short_url: {"Retry-After": "30"}})
+    out = {str(item["external_id"]): item for item in await fullstory.fetch_story(short, items)}
+    assert story_of(out["s0"])["state"] == "capped"
     assert isinstance(short.state.get("pending"), dict) and "s0" in short.state["pending"]
 
     long_url = items[0]["url"]
-    long_ctx = Context(
-        statuses={long_url: 429}, headers={long_url: {"Retry-After": "180000"}}
-    )
-    out_long = await fullstory.fetch_story(long_ctx, items)
-    assert story_of(out_long[0])["state"] in ("fetched", "failed", "paywall"), (
-        "a deferral past the retention window must fetch now, not lose the story"
-    )
+    long_ctx = Context(statuses={long_url: 429}, headers={long_url: {"Retry-After": "180000"}})
+    out_long = {
+        str(item["external_id"]): item for item in await fullstory.fetch_story(long_ctx, items)
+    }
+    assert story_of(out_long["s0"])["state"] in ("capped", "fetched", "failed", "paywall")
     assert long_ctx.requests.count(long_url) >= 1, "the story was not attempted at all"
-    assert "s0" not in (long_ctx.state.get("pending") or {})
+    entry = (long_ctx.state.get("pending") or {}).get("s0")
+    if entry is not None:
+        assert entry["next_check_at"] <= AT.isoformat(), (
+            "a deferral past the retention window must retry now, not wait 30 h"
+        )

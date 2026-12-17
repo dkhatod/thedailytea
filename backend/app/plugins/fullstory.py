@@ -16,13 +16,14 @@ What it does, and each rule is ADR-0091's:
    once per host per run, and the parsed groups live in `ctx.state` for `ROBOTS_TTL_S`.
    An unreachable robots file states no rules (RFC 9309 §2.3.1.2), so the fetch goes on;
    an explicit `Disallow` stops it and records `robots`.
-3. **One request at a time.** Stories are fetched sequentially, oldest first, with
-   `FETCH_DELAY_S` between two requests to the same host, `FETCH_TIMEOUT_S` each, under
-   the fetch layer's body cap and redirect limit, with an `Accept` for HTML. Per-host
-   rate limits belong to the fetch layer (`docs/plugins.md` §5, not built yet); this
-   module keeps a plugin-level delay and does not move that boundary.
-4. **At most `FETCH_PER_RUN` per source per run.** The rest keep their excerpts and are
-   recorded `capped`, so the next run takes them: the plugin's fetch budget is 30 s.
+3. **Concurrent under the fetch layer's per-host budget.** Stories are fetched together
+   (`asyncio.gather`); the fetch layer paces each host with a token bucket and concurrency
+   cap, and answers a deferred host 429 (`Retry-After`) instead of an exception. A story
+   the host defers is queued, never dropped.
+4. **At most `FETCH_PER_RUN` per source per run; the rest are queued.** Every story not
+   fetched now lives in `ctx.state["pending"]` with a next-check time and the feed's own
+   retention window (`story_pending`), and a later run takes the oldest-expiring first. A
+   deferral past that window is fetched now.
 5. **One fetch per item version.** `ctx.state["stories"][external_id]` remembers the
    item's fingerprint (its publication moment and address); an unchanged item is never
    refetched, and is recorded `skipped`.
@@ -30,8 +31,9 @@ What it does, and each rule is ADR-0091's:
    than `PAYWALL_SHORTER` of it, or under `PAYWALL_MIN_WORDS` beside a wall marker, means
    the publisher withheld the rest. The excerpt is kept and the outcome is `paywall`.
 7. **Every attempt is a fact on the item**: `payload["story"] = {state, url, words}` where
-   `state` is `fetched`, `robots`, `paywall`, `failed`, `capped` or `skipped`. Facts turns
-   it into a structured fact so a reader of the record can see why a story printed short.
+   `state` is `fetched`, `robots`, `paywall`, `failed`, `capped` or `skipped`; a queued
+   story also states `next_check_at`. Facts turns it into a structured fact so a reader of
+   the record can see why a story printed short.
 8. **A failed story never fails the source** (ADR-0061). A timeout, a 500, a body the
    extractor cannot read: the item keeps its feed body, records `failed`, and the host
    logs the failure's type — never a word of the item.
@@ -47,13 +49,15 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from asyncio import to_thread
+from asyncio import gather, to_thread
 from collections.abc import Sequence
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
 
+from app.fetch.budget import next_check_after
+from app.plugins import story_pending
 from app.plugins.blocks import block_word_texts
 from app.plugins.feedparse import article_blocks, with_body_html
 from app.plugins.sdk import Item
@@ -90,8 +94,8 @@ WALL_MARKERS = (
 #: excerpt over it (rule 5). Oldest entries fall off first.
 STORIES_REMEMBERED = 200
 
-#: Politeness and budget, all provisional and all measured nowhere yet.
-FETCH_DELAY_S = 1.0
+#: Politeness and budget. Pacing is the fetch layer's (`app.fetch.budget`): these are the
+#: story budget and the response limits, provisional and measured by the grab probe.
 FETCH_TIMEOUT_S = 10.0
 FETCH_PER_RUN = 10
 ROBOTS_TTL_S = 24 * 60 * 60
@@ -144,38 +148,104 @@ async def fetch_story(
 ) -> list[Item]:
     """The same items, their bodies rebuilt where the story could be fetched.
 
-    `cap` is `FETCH_PER_RUN` unless a caller (or a test) says otherwise.
+    `cap` is `FETCH_PER_RUN` unless a caller (or a test) says otherwise. Stories beyond the
+    cap, deferred by a host, or waiting on a next check stay in `ctx.state["pending"]`.
     """
     budget = FETCH_PER_RUN if cap is None else cap
     state = ctx.state
     stories: dict[str, Any] = state.setdefault("stories", {})
-    taken = 0
-    paced: dict[str, float] = {}
-    out: list[Item] = []
-    for item in _oldest_first(items):
+    pending = state.get("pending")
+    if not isinstance(pending, dict):
+        pending = {}
+    now = _now(ctx)
+    window = story_pending.retention_window(items)
+    ordered = _oldest_first(items)
+    live = {str(item.get("external_id") or "") for item in ordered}
+    expired = sum(
+        1
+        for eid, entry in list(pending.items())
+        if eid not in live
+        and isinstance(entry, dict)
+        and story_pending.expires(entry, now) <= now
+        and pending.pop(eid, None) is not None
+    )
+    out: dict[int, Item] = {}
+    plan: list[tuple[float, int, Item, str, str, dict[str, Any]]] = []
+    for idx, item in enumerate(ordered):
         url = _story_url(item)
         if url is None or not is_excerpt(item):
-            out.append(item)
+            out[idx] = item
             continue
-        external_id = str(item.get("external_id") or "")
+        eid = str(item.get("external_id") or "")
         fingerprint = _fingerprint(item)
-        remembered = stories.get(external_id)
+        remembered = stories.get(eid)
         if isinstance(remembered, dict) and remembered.get("fingerprint") == fingerprint:
-            out.append(_applied(item, remembered, url))
+            pending.pop(eid, None)
+            out[idx] = _applied(item, remembered, url)
             continue
-        if taken >= budget:
-            out.append(_with_state(item, "capped", url, None))
+        entry = pending.get(eid)
+        if not isinstance(entry, dict) or entry.get("fingerprint") != fingerprint:
+            entry = story_pending.new_entry(
+                url=url, fingerprint=fingerprint, now=now, window=window
+            )
+            pending[eid] = entry
+        check = story_pending.next_check(entry, now)
+        if check > now:
+            out[idx] = _with_state(item, "capped", url, None, next_check_at=check.isoformat())
             continue
-        taken += 1
+        plan.append((story_pending.expires(entry, now).timestamp(), idx, item, url, eid, entry))
+    plan.sort(key=lambda row: (row[0], row[1]))
+    due = plan[: max(0, budget)]
+    for _rank, idx, item, url, _eid, entry in plan[max(0, budget) :]:
+        check = story_pending.next_check(entry, now)
+        out[idx] = _with_state(item, "capped", url, None, next_check_at=check.isoformat())
+
+    async def run(row: tuple[float, int, Item, str, str, dict[str, Any]]) -> None:
+        _rank, idx, item, url, eid, entry = row
+        entry["attempts"] = int(entry.get("attempts", 0)) + 1
         outcome, rebuilt = await _one_story(
-            ctx, item, url, include_images=include_images, paced=paced
+            ctx, item, url, include_images=include_images, now=now, entry=entry
         )
-        stories[external_id] = {"fingerprint": fingerprint, **outcome}
-        out.append(rebuilt)
+        if outcome.get("state") == "capped":
+            pending[eid] = entry
+            out[idx] = rebuilt
+            return
+        stories[eid] = {"fingerprint": entry.get("fingerprint"), **outcome}
+        pending.pop(eid, None)
+        out[idx] = rebuilt
+
+    await gather(*(run(row) for row in due))
     for stale in list(stories)[: max(0, len(stories) - STORIES_REMEMBERED)]:
         del stories[stale]
     state["stories"] = stories
-    return out
+    state["pending"] = pending
+    state["accounting"] = {
+        "offered": len(items),
+        "fetched": sum(1 for item in out.values() if _story_state(item) == "fetched"),
+        "pending": len(pending),
+        "expired": expired,
+    }
+    if pending:
+        state["next_check_at"] = min(
+            story_pending.next_check(entry, now).isoformat()
+            for entry in pending.values()
+            if isinstance(entry, dict)
+        )
+    else:
+        state.pop("next_check_at", None)
+    return [out[idx] for idx in range(len(ordered))]
+
+
+def _now(ctx: Any) -> dt.datetime:
+    clock = getattr(ctx, "now", None)
+    return clock() if callable(clock) else dt.datetime.now(dt.UTC)
+
+
+def _story_state(item: Item) -> str | None:
+    payload = item.get("payload")
+    story = payload.get("story") if isinstance(payload, dict) else None
+    state = story.get("state") if isinstance(story, dict) else None
+    return state if isinstance(state, str) else None
 
 
 def _applied(item: Item, remembered: dict[str, Any], url: str) -> Item:
@@ -206,10 +276,10 @@ async def _one_story(
     url: str,
     *,
     include_images: bool,
-    paced: dict[str, float],
+    now: dt.datetime,
+    entry: dict[str, Any],
 ) -> tuple[dict[str, Any], Item]:
     """One story: robots, then the page, then the wall check. Never raises at the source."""
-    host = urlsplit(url).netloc
     try:
         rules = await _robots(ctx, url)
     except httpx.HTTPError as problem:
@@ -218,7 +288,6 @@ async def _one_story(
     if rules is not None and not _allowed(rules, urlsplit(url).path or "/"):
         return {"state": "robots"}, _with_state(item, "robots", url, None)
 
-    await _pace(host, paced)
     try:
         response = await ctx.http.get(
             url, headers={"Accept": PAGE_ACCEPT}, timeout=FETCH_TIMEOUT_S, follow_redirects=True
@@ -226,6 +295,13 @@ async def _one_story(
     except httpx.HTTPError as problem:
         ctx.log("warning", "story unreachable (%s)", type(problem).__name__)
         return {"state": "failed"}, _with_state(item, "failed", url, None)
+    if response.status_code == 429:
+        delay = next_check_after(response.headers, now) or dt.timedelta(minutes=5)
+        check = story_pending.clamp_deferral(now + delay, entry, now)
+        entry["next_check_at"] = check.isoformat()
+        return {"state": "capped"}, _with_state(
+            item, "capped", url, None, next_check_at=check.isoformat()
+        )
     if response.status_code >= 400:
         ctx.log("warning", "story status %s", response.status_code)
         return {"state": "failed"}, _with_state(item, "failed", url, None)
@@ -287,10 +363,20 @@ def is_page(response: httpx.Response) -> bool:
     return not kind or kind.startswith("text/") or kind in _UNNAMED_TYPES
 
 
-def _with_state(item: Item, state: StoryState, url: str, words: int | None) -> Item:
+def _with_state(
+    item: Item,
+    state: StoryState,
+    url: str,
+    words: int | None,
+    *,
+    next_check_at: str | None = None,
+) -> Item:
     """The item with its story outcome recorded (ADR-0091 rule 7). The text is untouched."""
     payload = dict(item.get("payload") or {})
-    payload["story"] = {"state": state, "url": url, "words": words}
+    story: dict[str, object] = {"state": state, "url": url, "words": words}
+    if next_check_at is not None:
+        story["next_check_at"] = next_check_at
+    payload["story"] = story
     out = item.copy()
     out["payload"] = payload
     return out
@@ -447,20 +533,6 @@ def _oldest_first(items: Sequence[Item]) -> list[Item]:
         return str(published or "")
 
     return sorted(items, key=key)
-
-
-async def _pace(host: str, paced: dict[str, float]) -> None:
-    """Wait `FETCH_DELAY_S` before a second request to the same host (rule 3)."""
-    import asyncio
-    import time
-
-    now = time.monotonic()
-    last = paced.get(host)
-    if last is not None and FETCH_DELAY_S > 0:
-        wait = FETCH_DELAY_S - (now - last)
-        if wait > 0:
-            await asyncio.sleep(wait)
-    paced[host] = time.monotonic()
 
 
 def story_of(payload: dict[str, Any] | Any) -> dict[str, Any] | None:

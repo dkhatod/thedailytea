@@ -2,8 +2,9 @@
 
 `scripts/probes/grab_probe.py` prints one issue's per-source stages and its network-floor vs
 local vs tail split. Those numbers are the evidence a 10x claim stands on, so the arithmetic is
-guarded here: concurrent requests count once inside the union, header reads are our own work and
-not the origin's, and the tail is the slowest source's share of the wall.
+guarded here: concurrent requests count once inside the union, the network floor is the slowest
+source's union over all its HTTP (ranged header reads included, as the review followup noted), and
+the tail is the slowest source's share of the wall.
 """
 
 from __future__ import annotations

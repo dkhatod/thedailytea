@@ -51,9 +51,7 @@ async def _drain_ingest(
         for _ in range(3):
             async with database.session_factory() as session:
                 pending = (
-                    await session.execute(
-                        text("SELECT count(*) FROM jobs WHERE state = 'pending'")
-                    )
+                    await session.execute(text("SELECT count(*) FROM jobs WHERE state = 'pending'"))
                 ).scalar_one()
             if not pending:
                 return

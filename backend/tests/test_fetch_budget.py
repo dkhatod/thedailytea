@@ -105,9 +105,7 @@ async def test_a_host_spends_its_concurrency_together_not_one_request_at_a_time(
     clock = Clock()
     budget = HostBudget(now=clock, rate=1000.0, burst=100)
     async with httpx.AsyncClient(transport=BudgetTransport(Slow(), budget=budget)) as http:
-        answers = await asyncio.gather(
-            *(http.get(f"https://news.test/{n}") for n in range(12))
-        )
+        answers = await asyncio.gather(*(http.get(f"https://news.test/{n}") for n in range(12)))
     assert all(answer.status_code == 200 for answer in answers)
     assert peak == HOST_CONCURRENCY, f"peak in flight was {peak}, the cap is {HOST_CONCURRENCY}"
     assert HOST_CONCURRENCY >= 4, "a per-host cap below the story fan-out would serialise it"

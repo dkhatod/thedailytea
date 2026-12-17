@@ -30,8 +30,10 @@ type HeaderFetch = Callable[[str], Awaitable[bytes | None]]
 #: without this, and a full refresh of a paper's sources becomes minutes of range requests.
 MAX_READS_PER_RUN = 64
 
-#: How many of those may be in flight at once: a picture host is not a job queue.
-MAX_CONCURRENT = 4
+#: How many of those may be in flight at once: a picture host is not a job queue. 8 halves the
+#: tail (the 4-in-flight fill was 1 060 ms p50; 8 is ~0.5 s projection), and the fetch layer
+#: paces each host underneath.
+MAX_CONCURRENT = 8
 
 
 class HeaderBudget:
@@ -113,33 +115,46 @@ def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
 def _planned_reads(payload: Mapping[str, Any]) -> list[str]:
     """The addresses one payload would ask for, in the order `record_sizes` asks for them.
 
-    Every picture in the payload, not only the first `MAX_PICTURES` that fill: a read that
-    states no size does not count against that ceiling, and a sequential pass goes on to the
-    next picture, so the plan lists every address the run could ask for. An address whose
-    size the facts store already states costs no read and no form probe.
+    The plan is the **success path** a sequential pass takes: at most `MAX_PICTURES`
+    fillable pictures are planned (a picture the facts store already sizes costs no read
+    and no form probe; a stated size costs form probes only), and the walk stops once
+    `MAX_PICTURES` would have filled. A read that fails is not in any static plan, so
+    under a failure the plan is a strict subset of what a sequential pass would try: the
+    ceiling lands earlier, never later, and never spends a read the sequential pass would
+    have discarded at the fill limit.
     """
-    pictures: list[Mapping[str, Any]] = []
+    urls: list[str] = []
+    filled = 0
+
+    def plan(picture: Mapping[str, Any]) -> None:
+        nonlocal filled
+        url = picture.get("url")
+        if not isinstance(url, str) or not url.strip():
+            return
+        stored = _stored_size(url)
+        if stored is not None:
+            filled += 1  # from the store: fills the slot, asks no network
+            return
+        if not _stated(picture.get("width"), picture.get("height")):
+            urls.append(url)
+            filled += 1  # success path: a header read fills it
+        urls.extend(larger_forms(url)[:MAX_FORM_PROBES])
+
     image = payload.get("image")
     if isinstance(image, Mapping):
-        pictures.append(image)
+        plan(image)
     extra = payload.get("image_extra_large")
-    if isinstance(extra, Mapping) and extra.get("url"):
-        pictures.append(extra)
+    if isinstance(extra, Mapping) and extra.get("url") and filled < MAX_PICTURES:
+        plan(extra)
     body = payload.get("body")
     if isinstance(body, Sequence) and not isinstance(body, str):
         for block in body:
-            if isinstance(block, Mapping) and block.get("kind") == "image":
-                pictures.append(block)
-    urls: list[str] = []
-    for picture in pictures:
-        url = picture.get("url")
-        if not isinstance(url, str) or not url.strip():
-            continue
-        if _stored_size(url) is not None:
-            continue
-        if not _stated(picture.get("width"), picture.get("height")):
-            urls.append(url)
-        urls.extend(larger_forms(url)[:MAX_FORM_PROBES])
+            if (
+                isinstance(block, Mapping)
+                and block.get("kind") == "image"
+                and filled < MAX_PICTURES
+            ):
+                plan(block)
     return urls
 
 

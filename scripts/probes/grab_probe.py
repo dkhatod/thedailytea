@@ -120,12 +120,16 @@ def install_wrappers() -> None:
             result = await orig_run_ingest(*a, **k)
         finally:
             _add("run_ingest.total", (time.perf_counter() - t0) * 1000.0)
+        next_check = getattr(result, "next_check_at", None)
         INGEST_RESULTS[str(source_id)] = {
             "status": result.status,
             "error_code": result.error_code,
             "items_seen": result.items_seen,
             "items_new": result.items_new,
             "items_invalid": result.items_invalid,
+            "items_pending": getattr(result, "items_pending", 0),
+            "pictures_skipped": getattr(result, "pictures_skipped", 0),
+            "next_check_at": next_check.isoformat() if next_check is not None else None,
         }
         return result
 
@@ -332,10 +336,12 @@ def union_ms(http: list[dict[str, Any]]) -> float:
 def decompose(per_source: dict[str, dict[str, Any]], wall_ms: float) -> dict[str, Any]:
     """Network floor vs local vs tail, in ms, from the per-source rows.
 
-    `net_union_ms` is the time the source had at least one request in flight (the origin's own
-    time, concurrent requests counted once); `net_sum_ms` is the sum of request latencies.
-    `own_http_ms` is the header-read time inside `store_batch` — our own work, not the origin's.
-    `feed_net_ms` = net_union minus header reads = the origin floor for the grab itself.
+    `net_union_ms` is the time the source had at least one request in flight (concurrent
+    requests counted once); `header_union_ms` is how much of that was ranged picture-header
+    reads. `network_floor_ms` is the slowest source's `net_union_ms` over **all** its HTTP,
+    ranged reads included: for the youtube tail (zero ranged reads) it is the origin floor,
+    and for a picture-bearing tail it also carries our own header-read time (the review's
+    followup named `feed_net_ms`, which this function does not compute or return).
     """
     if not per_source:
         return {}
@@ -539,6 +545,15 @@ async def main(args: argparse.Namespace) -> None:
             sum(v for k, v in row["phases_ms"].items() if k == "run_ingest.total"), 1
         )
         row["ingest_result"] = INGEST_RESULTS.get(sid)
+        result = row["ingest_result"] or {}
+        row["completeness"] = {
+            "offered": result.get("items_seen"),
+            "stored_new": result.get("items_new"),
+            "invalid": result.get("items_invalid"),
+            "pending": result.get("items_pending", 0),
+            "pictures_skipped": result.get("pictures_skipped", 0),
+            "next_check_at": result.get("next_check_at"),
+        }
     # The source span the worker measured (on_source) is the wall's own per-source total.
     for s in spans:
         if s["source_id"] in per_source and s["stage"] in ("source", "fetch", "store"):
@@ -559,6 +574,24 @@ async def main(args: argparse.Namespace) -> None:
             budgets[key] = budgets.get(key, 0) + value
     budgets["peak"] = max((b.peak for b in BUDGETS), default=0)
     header_events = list(HEADER_EVENTS)
+    deferred_sources = len(
+        [s for s in spans if s["stage"] == "source" and s.get("outcome") == "deferred"]
+    )
+    completeness = {
+        "sources_deferred": deferred_sources,
+        "offered": sum(
+            (row.get("completeness") or {}).get("offered") or 0 for row in per_source.values()
+        ),
+        "stored_new": sum(
+            (row.get("completeness") or {}).get("stored_new") or 0 for row in per_source.values()
+        ),
+        "pending": sum(
+            row.get("completeness", {}).get("pending", 0) for row in per_source.values()
+        ),
+        "pictures_skipped": sum(
+            row.get("completeness", {}).get("pictures_skipped", 0) for row in per_source.values()
+        ),
+    }
     record: dict[str, Any] = {
         "issue": args.issue,
         "warm": not args.cold,
@@ -584,6 +617,7 @@ async def main(args: argparse.Namespace) -> None:
             "hosts": sorted({e["host"] for e in header_events}),
         },
         "decomposition": decompose(per_source, wall_ms),
+        "completeness": completeness,
         "sources": per_source,
         "items": {"sha256": fp["sha256"], "rows": fp["rows"]},
         "telemetry_dropped": telemetry.dropped if telemetry is not None else None,
@@ -597,6 +631,7 @@ async def main(args: argparse.Namespace) -> None:
         f" floor={d.get('network_floor_ms')}ms slowest={d.get('slowest_source')}"
         f"({d.get('slowest_source_ms')}ms) tail_share={d.get('tail_share')}"
         f" local_sum={d.get('local_sum_ms')}ms items={fp['rows']} fp={fp['sha256'][:12]}"
+        f" owed={completeness['pending']} deferred_sources={completeness['sources_deferred']}"
     )
     for _sid, row in sorted(per_source.items(), key=lambda kv: -kv[1]["source_ms"]):
         print(
@@ -604,6 +639,8 @@ async def main(args: argparse.Namespace) -> None:
             f" net={row['net_ms']:>6} local={row['local_ms']:>6}"
             f" hdr={row['header_reads']}({row['header_ms']}ms)"
             f" new={row.get('items_new')} seen={row.get('items_seen')}"
+            f" pending={(row.get('completeness') or {}).get('pending', 0)}"
+            f" hdr_skipped={(row.get('completeness') or {}).get('pictures_skipped', 0)}"
             f" err={row.get('error_code')}"
         )
 

@@ -40,9 +40,7 @@ def feed(n: int) -> bytes:
         ' xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">'
         f'<link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL}"/>'
         f"<id>yt:channel:{CHANNEL}</id><yt:channelId>{CHANNEL}</yt:channelId>"
-        "<title>Channel</title>"
-        + "".join(entries)
-        + "</feed>"
+        "<title>Channel</title>" + "".join(entries) + "</feed>"
     ).encode()
 
 
@@ -71,7 +69,7 @@ class Web:
             try:
                 if self.head_delay:
                     await asyncio.sleep(self.head_delay)
-                return httpx.Response(303, headers={"Location": "https://www.youtube.com/watch"})
+                return httpx.Response(200)
             finally:
                 self.in_flight -= 1
         return httpx.Response(404)

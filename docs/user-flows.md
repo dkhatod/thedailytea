@@ -117,9 +117,9 @@ otherwise, and sets `onboarded_at` in the same transaction. The onboarding
 job's dedupe key carries `slot=onboarding`
 (`compose:{user}:{profile}:onboarding`); its payload carries only `profile_id`,
 `trigger=manual` and `first_edition=true` — the worker would parse a payload
-`slot` as an ISO datetime. Because of the manual trigger the worker refreshes
-before composing, and the edition's date is the paper's local calendar day at
-compose time, not the request time. Test the
+`slot` as an ISO datetime. The first edition's pool is empty, so the worker
+refreshes before composing (ADR-0009 am. 01), and the edition's date is the
+paper's local calendar day at compose time, not the request time. Test the
 prepare/creation split, retry idempotency, the selection bounds (a selected id
 outside `shown`, or a shown id not on the paper, is a 404), user scoping, and
 that a failing or slow source leaves its own run row and still lets the edition
@@ -183,8 +183,12 @@ docs/composition.md §5; decision: ADR-0044.
 ## 2a. Add a Substack, then generate now
 
 Adding a source writes configuration only; the API never fetches. The fetch
-happens in the worker when the user asks for an edition. See ADR-0009. The
-compose job, its queue and the edition endpoints are TASK-DK0003's.
+happens in the worker: a manual press on an **empty** pool refreshes first (an
+empty edition must never print), a press on a non-empty pool composes the pool
+as it stands and queues a background `ingest` job for the refresh (ADR-0009
+am. 01). The edition names sources whose stories or pictures are still owed in
+`frozen_sources`. The compose job, its queue and the edition endpoints are
+TASK-DK0003's.
 On Sources, the settings card remains interactive without JavaScript. Its native
 form posts changes for server validation.
 
@@ -210,10 +214,15 @@ sequenceDiagram
     W-->>B: 303 /home?job=<id> (meta refresh while pending)
 
     Wk->>DB: claim compose job
-    Wk->>P:  refresh_profile_sources: fetch each source (deadline 20 s)
-    P-->>Wk: items or typed failure
-    Wk->>DB: per source: INSERT items, item_versions (on change), source_runs
+    alt pool is empty (first edition) or first_edition job
+        Wk->>P:  refresh_profile_sources: fetch each source (deadline 300 s, no grace)
+        P-->>Wk: items or typed failure
+        Wk->>DB: per source: INSERT items, item_versions (on change), source_runs
+    else pool holds items (ADR-0009 am. 01)
+        Wk->>DB: enqueue background ingest job (slot "manual")
+    end
     Wk->>DB: ComposeService.compose: edition, items, cuts, seen (one tx)
+    Note over Wk,DB: the background ingest job then fetches due sources, skips source_state.next_fetch_at deferrals, and its failures stay on the source
 
     B->>W:  GET /home?job=<id>
     W->>A:  GET /v1/jobs/{id}, GET /v1/profiles/{id}/editions

@@ -19,7 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -30,11 +30,14 @@ from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
+from app.plugins.sdk import RenderedPage, TypedFailure
+from app.repositories.errors import NotFoundError
 from app.repositories.pool import PoolRepository
+from app.repositories.source_defer import SourceDeferRepository
 from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
+from app.services.ingest_context import HostContext, _plugin_log
 from app.services.ingest_store import store_batch, version_row
 from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
@@ -42,49 +45,6 @@ from app.services.plugin_fetch import fetch_with_auth_retry
 
 logger = logging.getLogger("app.ingest")
 _DETAIL_MAX = 200
-
-_LOG_LEVELS = {
-    "debug": logging.DEBUG,
-    "info": logging.INFO,
-    "warning": logging.WARNING,
-    "error": logging.ERROR,
-}
-
-
-def _no_log(*_: object, **__: object) -> None:
-    return None
-
-
-def _plugin_log(source_id: uuid.UUID, plugin_id: str) -> Callable[..., None]:
-    """`ctx.log`, bound to one source, so a plugin's own note reaches the log.
-
-    The plugin chooses the words, so §13 (no item content, no secrets) is the
-    plugin's rule; the host adds which source and plugin said it, and refuses a
-    level it does not know rather than failing the fetch.
-    """
-
-    def log(level: str, message: str, *args: object) -> None:
-        logger.log(
-            _LOG_LEVELS.get(str(level).lower(), logging.INFO),
-            "plugin=%s source=%s " + message,
-            plugin_id,
-            source_id,
-            *args,
-        )
-
-    return log
-
-
-@dataclass
-class HostContext:
-    """The `FetchContext` the host hands a plugin (app.plugins.sdk)."""
-
-    http: httpx.AsyncClient
-    render: Callable[[str], Awaitable[RenderedPage]] | None = None
-    scrape: Callable[[ScrapeRecipe], Awaitable[ScrapedPage]] | None = None
-    state: dict[str, object] = field(default_factory=dict)
-    log: Callable[..., None] = _no_log
-    now: Callable[[], dt.datetime] = utcnow
 
 
 @dataclass(frozen=True)
@@ -95,6 +55,11 @@ class IngestResult:
     items_seen: int
     items_new: int
     items_invalid: int
+    #: Completeness accounting (ADR-0091 am. 03): offered but queued, and pictures whose
+    #: header read the run's allowance skipped (they stay owed to the decode pass).
+    items_pending: int = 0
+    pictures_skipped: int = 0
+    next_check_at: dt.datetime | None = None
 
 
 def _valid(item: object) -> bool:
@@ -275,8 +240,19 @@ async def run_ingest(
             raise
         report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
+        accounting = context.state.get("accounting")
+        pending = int(accounting.get("pending", 0)) if isinstance(accounting, dict) else 0
+        next_check = _when(context.state.get("next_check_at"))
+    try:
+        await SourceDeferRepository(session, user_id=user_id).set_next_fetch_at(
+            source_id, next_check
+        )
+    except NotFoundError:  # a stand-in session in a test, or a source removed mid-run
+        logger.warning("next-check not stored: source=%s", source_id)
 
     seen = new = invalid = 0
+    pending = pictures_skipped = 0
+    next_check: dt.datetime | None = None
     error_code: str | None = None
     error_detail: str | None = None
     if isinstance(outcome, TypedFailure):
@@ -318,6 +294,7 @@ async def run_ingest(
             )
             raise
         report("store", store_started, "ok")
+        pictures_skipped = int(pictures.stats().get("skipped", 0))
         # The host owns the row: the run's first stated name refreshes the source's.
         if stated_name is not None:
             await names.set_stated_name(source_id=source_id, stated_name=stated_name)
@@ -336,12 +313,35 @@ async def run_ingest(
     )
     await sources.record_outcome(source_id, ok=status != "failed")
     logger.info(
-        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d",
+        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d pending=%d hdr_skipped=%d",
         source_id,
         status,
         error_code,
         seen,
         new,
         invalid,
+        pending,
+        pictures_skipped,
     )
-    return IngestResult(source_id, status, error_code, seen, new, invalid)
+    return IngestResult(
+        source_id,
+        status,
+        error_code,
+        seen,
+        new,
+        invalid,
+        items_pending=pending,
+        pictures_skipped=pictures_skipped,
+        next_check_at=next_check,
+    )
+
+
+def _when(value: object) -> dt.datetime | None:
+    """An ISO instant from plugin state, or `None` when it is not one."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=dt.UTC)

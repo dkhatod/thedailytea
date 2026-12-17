@@ -377,13 +377,17 @@ plugin with its name, version, config schema, `timeout_s` and `auth_provider`
 The shared fetch layer is the only route to the network. It does the
 following:
 
-- Sets timeouts, response size caps, and per-host rate and concurrency limits.
+- Sets timeouts, response size caps, and a **per-host budget** (ADR-0091 am. 03):
+  a token bucket (`HOST_BURST = 4`, `HOST_RATE_PER_S = 8`), a concurrency cap
+  (`HOST_CONCURRENCY = 4`), and a deferral window from `Retry-After`
+  (seconds or HTTP-date) or `Cache-Control: max-age`. A deferred request is
+  answered `429` with `Retry-After` and `X-Tea-Host-Budget: deferred` — a return
+  flag, never an exception; the plugin queues the work, nothing is dropped.
 - Blocks SSRF. It rejects private, loopback and link-local ranges. It checks
   after DNS resolution and again on every redirect.
-- Uses conditional GETs (ETag, `If-Modified-Since`) and retry with backoff.
-- Caches unauthenticated GET responses by URL, with a short TTL. A request from
-  a source with secrets **bypasses the cache**, so private content cannot leak
-  across users.
+- Conditional GETs are a plugin's own `ctx.state` (store the exact `ETag` /
+  `Last-Modified` bytes, send `If-None-Match` / `If-Modified-Since`); retry with
+  backoff and a shared response cache are not built yet.
 
 ## 6. Failure handling
 
