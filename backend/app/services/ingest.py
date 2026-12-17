@@ -274,7 +274,11 @@ async def run_ingest(
             )
             raise
         report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
-        await _save_plugin_state(sources, source_id, context.state)
+        # A run that left the plugin's state as it found it writes no row: the state is the
+        # plugin's own memory, and rewriting 229 kB of jsonb that did not change cost up to
+        # 0.7 s of one source's run on the 16-source pool.
+        if context.state != plugin_state:
+            await _save_plugin_state(sources, source_id, context.state)
 
     seen = new = invalid = 0
     error_code: str | None = None

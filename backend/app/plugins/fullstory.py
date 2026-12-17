@@ -45,6 +45,7 @@ The module imports the SDK and `httpx` only; a plugin imports this, never the ot
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import re
 from collections.abc import Sequence
@@ -323,7 +324,8 @@ async def _one_story(
 
     html = response.text
     try:
-        blocks = article_blocks(html, url=url, page=True)
+        # The page's extraction is CPU: off the loop so the run's other sources keep moving.
+        blocks = await asyncio.to_thread(article_blocks, html, url=url, page=True)
     except Exception:  # an unreadable page is a proof lost, not a crash
         ctx.log("warning", "story extraction failed")
         return {"state": "failed"}, _with_state(item, "failed", url, None)
@@ -335,7 +337,9 @@ async def _one_story(
     if _walled(blocks, words, html, feed_words):
         return {"state": "paywall", "words": words}, _with_state(item, "paywall", url, words)
 
-    rebuilt = with_body_html(item, html, include_images=include_images, page=True)
+    rebuilt = await asyncio.to_thread(
+        with_body_html, item, html, include_images=include_images, page=True
+    )
     if rebuilt is item:  # the extractor found nothing to print: keep the feed's body
         return {"state": "failed"}, _with_state(item, "failed", url, None)
     rebuilt = _tidy(rebuilt, url)

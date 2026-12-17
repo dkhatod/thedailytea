@@ -328,3 +328,72 @@ async def test_missing_url_is_a_schema_violation(rss) -> None:
     result = await rss.fetch(_ctx(lambda r: httpx.Response(200)), {})
     assert isinstance(result, TypedFailure)
     assert result.kind == "schema_violation"
+
+
+def _heavy_feed(items: int = 40, paragraphs: int = 40) -> bytes:
+    """A feed large enough that parsing it takes a measurable slice of CPU (a busy publication)."""
+    para = "<p>" + "word " * 60 + "<b>bold</b> &amp; more.</p>"
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel>',
+        "<title>Heavy</title><link>https://heavy.test</link>",
+    ]
+    for i in range(items):
+        parts.append(
+            f"<item><title>Post {i}</title><link>https://heavy.test/p/{i}</link>"
+            f"<guid>heavy-{i}</guid><pubDate>Sat, 10 Oct 2026 12:00:00 GMT</pubDate>"
+            f"<content:encoded><![CDATA[{'<div>' + para * paragraphs + '</div>'}]]>"
+            f"</content:encoded></item>"
+        )
+    parts.append("</channel></rss>")
+    return "".join(parts).encode()
+
+
+@pytest.mark.asyncio()
+async def test_parsing_a_feed_does_not_stall_the_event_loop(rss) -> None:
+    """A busy publication's feed is parsed off the event loop, so other sources keep moving.
+
+    Measured on the 16-source dev pool: six substack feeds' `parse_feed` cost 50-290 ms of CPU
+    each on the worker's one loop, and every other source's database write waited behind it
+    (event-loop stalls of 1.0-1.6 s a run; 12.2-13.0 s of a 12.4-12.7 s warm grab).
+    """
+    import asyncio
+    import time
+
+    body = _heavy_feed()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.02)  # a real fetch waits on the network; the loop must keep serving
+        return httpx.Response(200, content=body)
+
+    ctx = _ctx(handler)
+    # The parse this test guards is a real slice of CPU: below ~100 ms a blocking parse would
+    # hide inside the ticker's own granularity and the test would pass for the wrong reason.
+    started = time.perf_counter()
+    parsed = rss.parse_feed(body)
+    parse_ms = (time.perf_counter() - started) * 1000.0
+    assert isinstance(parsed, list) and len(parsed) == 40
+    assert parse_ms > 100.0, f"fixture too light to detect a stall: {parse_ms:.0f} ms"
+
+    gaps: list[float] = []
+    stop = asyncio.Event()
+
+    async def ticker() -> None:
+        last = time.perf_counter()
+        while True:
+            await asyncio.sleep(0.005)
+            now = time.perf_counter()
+            gaps.append((now - last) * 1000.0)
+            last = now
+            if stop.is_set():
+                break
+
+    task = asyncio.create_task(ticker())
+    try:
+        items = await rss.fetch(ctx, {"url": "https://heavy.test/feed"})
+    finally:
+        stop.set()
+        await task
+    assert isinstance(items, list) and len(items) == 40
+    assert gaps, "the ticker never ran: the loop was blocked from the start"
+    assert max(gaps) < 60.0, f"the loop stalled {max(gaps):.0f} ms while a feed parsed ({parse_ms:.0f} ms of parse)"

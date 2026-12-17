@@ -128,3 +128,35 @@ async def test_plugin_state_round_trips_between_runs(session: AsyncSession) -> N
     )
     await _run(session, user_id, source_id, second)
     assert seen["cursor"] == "abc"
+
+
+async def test_an_unchanged_plugin_state_is_not_written_again(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that leaves the plugin's state as it found it writes no row.
+
+    Measured on the 16-source pool: writing `source_state` back on every run cost up to
+    0.7 s of one source's run (the full-story fetcher remembers up to 200 story bodies,
+    229 kB of jsonb after five runs) while most runs changed nothing.
+    """
+    from app.repositories.sources import SourceRepository
+
+    user_id = await make_user(session)
+    source_id = await _source(session, user_id)
+    await _run(session, user_id, source_id, _plugin(_item(), state={"cursor": "abc"}))
+
+    writes: list[dict[str, object]] = []
+    original = SourceRepository.set_plugin_state
+
+    async def counting(self, source_id, state):  # type: ignore[no-untyped-def]
+        writes.append(dict(state))
+        return await original(self, source_id, state)
+
+    monkeypatch.setattr(SourceRepository, "set_plugin_state", counting)
+    # The second run's plugin reads the state and changes nothing.
+    await _run(session, user_id, source_id, _plugin(_item()))
+    assert writes == [], "an unchanged state was written back"
+    rows = await session.execute(
+        text("SELECT state FROM source_state WHERE source_id = :id"), {"id": source_id}
+    )
+    assert rows.scalar_one() == {"cursor": "abc"}

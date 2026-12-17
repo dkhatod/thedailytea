@@ -23,6 +23,8 @@ every plugin.
 
 from __future__ import annotations
 
+import asyncio
+
 from app.plugins.feedparse import (
     FEED_ACCEPT,
     article_blocks,
@@ -49,7 +51,10 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     if failure is not None:
         return failure
 
-    items = parse_feed(
+    # The parse is CPU: on the worker's one event loop a busy publication's feed (0.3-1.3 MB)
+    # held every other source's progress for 50-290 ms (a run's stalls added up to 1.0-1.6 s).
+    items = await asyncio.to_thread(
+        parse_feed,
         response.content,
         full_text=bool(full_text),
         include_images=bool(include_images),

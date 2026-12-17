@@ -190,11 +190,18 @@ async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict
     A version that is not being inserted is a version whose payload already states what its
     pictures are, so an unchanged item costs nothing on the next run — which is the whole
     reason this runs after the version diff rather than on every fetched item.
+
+    The rows are read *together*: the budget's `concurrency` is the run's, and a row awaited
+    one after another spent one read at a time whatever the budget said. Every row's picture
+    dict is own state, so gathering changes no value the payload gets.
     """
-    for row in rows:
+
+    async def one(row: dict[str, Any]) -> None:
         payload = row.get("payload")
         if isinstance(payload, dict):
             row["payload"], _filled = await budget.fill(payload)
+
+    await asyncio.gather(*(one(row) for row in rows))
     return budget.stats()
 
 

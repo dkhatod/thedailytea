@@ -221,6 +221,34 @@ async def test_only_a_few_reads_are_in_flight_at_once() -> None:
 
 
 @pytest.mark.asyncio()
+async def test_a_runs_rows_spend_the_budgets_concurrency_together() -> None:
+    """The rows a run is about to insert are sized concurrently, not one after another.
+
+    The budget asks for four reads at once and keeps one read per address; `fill_changed` used
+    to await each row in turn, so a run's peak was one and a busy feed paid every range read
+    in sequence (measured: 24-36 reads, 2.0-4.3 s of one source's run).
+    """
+    import time
+
+    from app.services.picture_sizes import MAX_CONCURRENT, fill_changed
+
+    fetch = Counting(delay=0.03)
+    budget = HeaderBudget(fetch, max_reads=64)
+    rows: list[dict[str, object]] = [
+        {"payload": {"image": {"url": f"https://example.test/{i}.png"}}} for i in range(8)
+    ]
+    started = time.perf_counter()
+    stats = await fill_changed(cast(list[dict[str, object]], rows), budget)
+    elapsed = time.perf_counter() - started
+    assert stats["reads"] == 8
+    assert fetch.peak == MAX_CONCURRENT, "the run never spent the budget's concurrency"
+    assert elapsed < 8 * 0.03 / 2, f"eight 30 ms reads took {elapsed:.2f} s: they ran in sequence"
+    # The values are the sequential pass's values: the same size on every row, same order of URLs.
+    assert [r["payload"]["image"]["width"] for r in rows] == [10] * 8  # type: ignore[index]
+    assert sorted(fetch.asked) == sorted(f"https://example.test/{i}.png" for i in range(8))
+
+
+@pytest.mark.asyncio()
 async def test_an_item_that_states_its_size_costs_nothing() -> None:
     """The second run of an unchanged item reads nothing: its payload already states the size."""
     from app.services.picture_sizes import HeaderBudget
