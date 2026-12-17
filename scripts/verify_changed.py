@@ -17,8 +17,13 @@ This target is the composition, in one order, with one selection:
    what was left out and why. The selected pytest runs through `observe run verify-changed`
    (`TDTOBS_TESTS_OBSERVE`), so the lake holds a **test-bearing** run with `test_results`; the
    gate records `selection_runs.run_id` as that run's id (the fallback joins the inner
-   `verify-fast` run), and a stage whose observed run never started records a `sel-…` selection
-   id the report shows as *not measured*. `make tests` on its own stays receipt-only.
+   `verify-fast` run; a run id the lake does not hold yet is not claimed — a `sel-…` id is
+   recorded and the report shows it *not measured*). `make tests` on its own stays receipt-only.
+   **Every run also records the nodeid-level shadow selection**, default on, from the same
+   `selector.select_tests` the landing reads: the escape loop's denominator is a nodeid-level row
+   at `head_sha`, and this lights it on every lane and PR, not only at landings. Recording is
+   telemetry: a lake problem prints `selection NOT recorded: <reason>` (or `shadow selection NOT
+   recorded: <reason>`) and **never changes the gate's exit code**.
 
 **The base is the resolver's, not a default.** `scripts/verdict_base.py` owns "which commit this
 lane diffs against" — `--base`, else the sha this checkout's claim recorded, else the merge base
@@ -236,33 +241,55 @@ def _child_env(run_file: Path) -> dict[str, str]:
     return {RUN_ID_OUT_ENV: str(run_file), OBSERVE_ENV: OBSERVE_STAGE}
 
 
-def _record_selection(found: Selection, kind: str, run_file: Path) -> None:
-    """Log what this stage selected against the observed test-bearing run it performed.
+def _record_selection(found: Selection, kind: str, run_file: Path, base: str, pr: str) -> None:
+    """Log what this stage selected, then the nodeid-level shadow selection — default on.
 
-    `scripts/impact.py` selects test *files*, so the row's `selected_nodeids` carries them with
-    their rule as the reason, and `mode` names the route (`verify-changed:selected` or
-    `verify-changed:fallback`) so nodeid-level escape scoring never reads it. A stage whose
-    observed run never started records a `sel-…` selection id: the report shows it as *not
-    measured* and never invents a join. Recording is telemetry: a failure is printed and never
-    changes the gate's exit code.
+    `scripts/impact.py` selects test *files*, so the file-level row's `selected_nodeids` carries
+    them with their rule as the reason (empty on a fallback: the whole suite ran), and `mode`
+    names the route (`verify-changed:selected` or `verify-changed:fallback`) so nodeid-level
+    escape scoring never reads it. A stage whose observed run never started, or whose run is not
+    in the lake yet, records a `sel-…` selection id: the report shows it as *not measured* and
+    never invents a join. Recording is telemetry: a failure is printed and never changes the
+    gate's exit code. `_record_shadow` is recorded whether or not the file-level row landed.
     """
     mode = "verify-changed:selected" if kind == SELECTED else "verify-changed:fallback"
     try:
         from tdt_test_visibility import verify_selection
 
-        run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT)
+        run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT, pr=pr)
     except Exception as exc:  # telemetry may never fail the gate
-        print(f"verify-changed: selection not recorded ({type(exc).__name__}: {exc})")
-        return
-    if run_id.startswith("sel-"):
-        print(
-            f"verify-changed: selection recorded · not measured (selection id {run_id})"
-            f" · mode {mode} · {len(found.tests)} test file(s)"
-        )
+        print(f"verify-changed: selection NOT recorded: {type(exc).__name__}: {exc}")
+    else:
+        if run_id.startswith("sel-"):
+            print(
+                f"verify-changed: selection recorded · not measured (selection id {run_id})"
+                f" · mode {mode} · {len(found.tests)} test file(s)"
+            )
+        else:
+            print(
+                f"verify-changed: selection recorded · run {run_id} · mode {mode}"
+                f" · {len(found.tests)} test file(s) joined to the run"
+            )
+    _record_shadow(base, pr)
+
+
+def _record_shadow(base: str, pr: str) -> None:
+    """Record the shadow selector's nodeid-level selection at `head_sha` — default on.
+
+    The escape loop's denominator is a nodeid-level `selection_runs` row; `observe affected
+    --record` writes one at the landing and this writes one on every `verify-changed` run.
+    Best-effort by contract: a lake problem prints why and never reddens a green change.
+    """
+    try:
+        from tdt_test_visibility import verify_selection
+
+        row = verify_selection.record_shadow(base, root=ROOT, pr=pr)
+    except Exception as exc:  # telemetry may never fail the gate
+        print(f"verify-changed: shadow selection NOT recorded: {type(exc).__name__}: {exc}")
         return
     print(
-        f"verify-changed: selection recorded · run {run_id} · mode {mode}"
-        f" · {len(found.tests)} test file(s) joined to the run"
+        f"verify-changed: shadow selection recorded · mode {row.mode}"
+        f" · {row.nodeids} nodeid(s) · selection id {row.run_id}"
     )
 
 
@@ -273,6 +300,8 @@ def _run_stage(
     run: Runner,
     started: float,
     run_file: Path,
+    base: str,
+    pr: str,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -285,7 +314,7 @@ def _run_stage(
                 " and are NOT selected: " + ", ".join(found.cap_hit[:MAX_LIST])
             )
         code, seconds = _run([_suite_target(found)], run, env=_child_env(run_file))
-        _record_selection(found, kind, run_file)
+        _record_selection(found, kind, run_file, base, pr)
         print(
             f"verify-changed: whole suite {verdict(code)}"
             f" · static {static_seconds:.1f} s + suite {seconds:.1f} s"
@@ -304,7 +333,7 @@ def _run_stage(
         run,
         env=_child_env(run_file),
     )
-    _record_selection(found, kind, run_file)
+    _record_selection(found, kind, run_file, base, pr)
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
     # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
@@ -338,6 +367,12 @@ def main(
         action="store_true",
         help="print only the plan -- the test files this diff is attributable to and the one "
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
+    )
+    parser.add_argument(
+        "--pr",
+        default="local",
+        metavar="LABEL",
+        help="the PR/label written on the recorded selection rows (default: local)",
     )
     args = parser.parse_args(argv)
     # The base is resolved, not defaulted. `origin/main` used to be the default here while the
@@ -384,7 +419,7 @@ def main(
     with tempfile.TemporaryDirectory(prefix="tdt-vc-") as tmp:
         run_files = [Path(tmp) / f"run-{i}.json" for i in range(len(active))]
         codes = [
-            _run_stage(found, kind, static_seconds, run, started, run_file)
+            _run_stage(found, kind, static_seconds, run, started, run_file, base, args.pr)
             for (found, kind), run_file in zip(active, run_files, strict=True)
         ]
     code = next((one for one in codes if one), 0)
