@@ -14,5 +14,5 @@ final commit.
 Open question: one-off count — merged+clean candidates minus recent/protected; verify the plan
 names every live lane (`/tmp/wt-plb` recent, `lane/reachable`, queued verdicts).
 
-Last thing that worked: `uv run pytest scripts/tests/test_worktree_prune.py
-scripts/tests/test_script_cli_imports.py scripts/tests/test_explain_targets.py -q` → 49 passed.
+Last thing that worked: `uv run pytest scripts/tests/test_projection_census.py -q` → 10 passed
+(census 96 universe / 88 orphans / 24 views / 14 groups; projection doc and view budget re-derived).

@@ -1772,6 +1772,26 @@
    "why": "gate: make targets named by pages exist"
   },
   {
+   "module": "scripts/worktree_prune.py",
+   "found_by": "renderer",
+   "functions": [
+    "render_view",
+    "render_plan"
+   ],
+   "prints": 7,
+   "targets": [
+    "worktrees"
+   ],
+   "importers": [],
+   "ir": [
+    "worktrees"
+   ],
+   "lines": 531,
+   "tool": "",
+   "cls": "view",
+   "why": "git worktree list + refs -> one row per worktree and its prune decision"
+  },
+  {
    "module": "harness/bin/claims.py",
    "found_by": "printer",
    "functions": [],
@@ -1922,9 +1942,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
+   "total": 84,
    "code": 40,
-   "docs": 11,
+   "docs": 12,
    "tests": 20,
    "records": 12,
    "code_files": [
@@ -2397,8 +2417,8 @@
   },
   "fold": {
    "views": {
-    "modules": 17,
-    "render": 831
+    "modules": 18,
+    "render": 863
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2409,8 +2429,8 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1800,
-   "distinct": 22,
+   "total": 1832,
+   "distinct": 23,
    "page_formatting_logic": 810,
    "different_renderers": {
     "modules": 4,
@@ -2424,7 +2444,7 @@
   }
  },
  "view_groups": {
-  "count": 13,
+  "count": 14,
   "groups": {
    "walls": {
     "reads": [
@@ -2576,6 +2596,19 @@
     ],
     "labels": [
      "upkeep"
+    ],
+    "folded": 1
+   },
+   "worktrees": {
+    "reads": [
+     "git worktree list",
+     "refs/heads"
+    ],
+    "modules": [
+     "scripts/worktree_prune.py"
+    ],
+    "labels": [
+     "worktree_prune"
     ],
     "folded": 1
    },
@@ -2946,7 +2979,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 21,
+  "json": 22,
   "brief": 0
  },
  "byte_baselines": {
@@ -2977,32 +3010,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18349,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 111,
+  "targets": 112,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 74,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
-  "views": 23,
+  "orphans": 88,
+  "views": 24,
   "one_off": 27,
   "different": 37,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.273,
   "found_by": {
-   "renderer": 34,
+   "renderer": 35,
    "printer": 53
   },
-  "orphan_lines": 38982,
+  "orphan_lines": 39513,
   "views_without_ir": 0
  }
 }

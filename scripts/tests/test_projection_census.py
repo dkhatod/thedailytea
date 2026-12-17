@@ -177,7 +177,7 @@ def test_the_doc_groups_the_views_the_census_groups() -> None:
     text = _doc()
     groups = data["view_groups"]
     counts = data["counts"]
-    assert groups["count"] == 13
+    assert groups["count"] == 14
     heading = re.search(r"^## 4\. The named views they really are \((\d+)\)", text, re.M)
     assert heading, "§4's heading is gone or reworded"
     assert int(heading.group(1)) == groups["count"]

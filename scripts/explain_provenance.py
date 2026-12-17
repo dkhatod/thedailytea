@@ -696,4 +696,14 @@ PROVENANCE: tuple[Provenance, ...] = (
         "pressure, and `--record` alone certifies walls nobody read",
     ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+    Provenance(
+        "worktrees",
+        "none",
+        0,
+        "manual",
+        declared="a view and pruner for this machine's worktrees, not a product invariant: no "
+        "gate and no workflow runs it, and its `--apply` arm removes directories and branches, "
+        "so it is manual with 0 code readers and sits in the deletion queue like `upkeep` - the "
+        "answer is the plan it prints, and `scripts/tests/test_worktree_prune.py` is its proof",
+    ),
 )

@@ -137,6 +137,7 @@ IR: dict[str, str] = {
     "escalation": r"escalation_paths\.json|verdict_sources",
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
+    "worktrees": r"worktree list --porcelain",
     "card_doc": r"HEAD_DOC\s*=",
 }
 
@@ -179,6 +180,7 @@ CLASSES: dict[str, tuple[str, str]] = {
         "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "
         "tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)",
     ),
+    "scripts/worktree_prune.py": ("view", "git worktree list + refs -> one row per worktree and its prune decision"),
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (
         "one-off",
@@ -341,6 +343,10 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "modules": ["scripts/concepts.py", "scripts/reachable.py"],
     },
     "upkeep": {"reads": ["size_budgets.json"], "modules": ["scripts/upkeep.py"]},
+    "worktrees": {
+        "reads": ["git worktree list", "refs/heads"],
+        "modules": ["scripts/worktree_prune.py"],
+    },
     "facts": {"reads": ["evidence/facts.jsonl"], "modules": ["scripts/facts.py"]},
     "verdict": {"reads": ["escalation_paths.json"], "modules": ["scripts/verdict_answer.py"]},
     "report": {
