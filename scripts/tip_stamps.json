@@ -8,9 +8,9 @@
     },
     "parity": {
       "inputs": "55b046b5a1ddbc5b",
-      "seconds": 10.2,
-      "sha": "72239b099",
-      "state": "red"
+      "seconds": 10.9,
+      "sha": "ff7fe7bb0",
+      "state": "green"
     },
     "sabotage": {
       "inputs": "c01f8326bd372b1a",
