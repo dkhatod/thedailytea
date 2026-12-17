@@ -185,7 +185,7 @@ named patterns.
 | `scripts/check_doc_citations.py` | 412 | printer | verify-docs | explain_tables | gate: citations name code that is still there; exit is the verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
-| `scripts/check_perf.py` | 455 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |
+| `scripts/check_perf.py` | 389 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |
 | `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
 | `scripts/check_sizes.py` | 439 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
@@ -203,7 +203,7 @@ named patterns.
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
 | `scripts/probes/compose_bench.py` | 684 | printer | bench | — | compose bench: median compose ms over a frozen pool on a throwaway DB |
 | `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
-| `scripts/probes/eval.py` | 299 | printer | eval | — | eval loop: scorecard, leaderboard, 10x ladder |
+| `scripts/probes/eval.py` | 197 | printer | eval | — | eval loop: scorecard, leaderboard, 10x ladder |
 | `scripts/quarantine.py` | 316 | renderer | flake-quarantine, verdict | collected | writes a flaky test into quarantine.toml |
 | `scripts/quick.py` | 691 | printer | quick | escalation, explain_tables | driver of the quick page; the page is quick_page.py |
 | `scripts/repo_search.py` | 299 | printer | search | — | wraps an external search binary; not a store projection |

@@ -415,7 +415,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 455,
+   "lines": 389,
    "tool": "",
    "cls": "different",
    "why": "gate: perf pin vs snapshot; exit is the verdict"
@@ -1184,13 +1184,13 @@
    "module": "scripts/probes/eval.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 13,
+   "prints": 3,
    "targets": [
     "eval"
    ],
    "importers": [],
    "ir": [],
-   "lines": 299,
+   "lines": 197,
    "tool": "",
    "cls": "different",
    "why": "eval loop: scorecard, leaderboard, 10x ladder"
@@ -3102,7 +3102,7 @@
    "renderer": 34,
    "printer": 57
   },
-  "orphan_lines": 41482,
+  "orphan_lines": 41314,
   "views_without_ir": 0
  }
 }
