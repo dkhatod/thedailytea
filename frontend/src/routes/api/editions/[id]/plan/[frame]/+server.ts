@@ -1,6 +1,12 @@
 import { error } from '@sveltejs/kit';
 import { gzipSync } from 'node:zlib';
 import { apiFetch } from '#lib/server/api.js';
+import {
+	acceptsGzip,
+	etagFor,
+	ifNoneMatchMatches,
+	PLAN_CACHE_CONTROL
+} from '#lib/server/httpCache.js';
 import type { RequestHandler } from './$types';
 
 /** A frame id is a short lowercase token (`a4`, `phone`): never a path or a query. */
@@ -14,9 +20,10 @@ const FRAME = /^[a-z0-9-]{1,16}$/;
  * mounted, on the same origin. The browser still never calls FastAPI: this route asks the internal
  * API as the signed-in reader, which is what makes another reader's edition a 404.
  *
- * Compressed by hand because the plan is JSON the server builds, not a stream to pass through, and
- * the reader's own middleware does not compress a route's response. A request that does not accept
- * gzip gets the plan itself.
+ * A composed frame is immutable, so the route names its ETag over the plan bytes, answers a
+ * matching `If-None-Match` with a bodiless 304, and tells the browser it may keep the bytes for
+ * a year (`private, max-age=31536000, immutable`). Gzip runs at the default level (read-path-1):
+ * level 9 was 14 ms per request on the big plan and saved almost nothing over level 6.
  */
 export const GET: RequestHandler = async (event) => {
 	const frame = event.params.frame;
@@ -28,16 +35,22 @@ export const GET: RequestHandler = async (event) => {
 	if (!result.ok) error(result.status, 'the page plan could not be read');
 	if (!result.data?.page_plan) error(502, 'the page plan is not in the answer');
 	const json = JSON.stringify(result.data.page_plan);
+	const bytes = Buffer.from(json);
+	const etag = etagFor(bytes);
 	const headers = {
 		'content-type': 'application/json; charset=utf-8',
 		// The plan belongs to one reader's edition and is immutable once composed.
-		'cache-control': 'private, max-age=3600',
+		'cache-control': PLAN_CACHE_CONTROL,
+		etag,
 		vary: 'accept-encoding'
 	};
-	if (!event.request.headers.get('accept-encoding')?.includes('gzip')) {
+	if (ifNoneMatchMatches(event.request.headers.get('if-none-match'), etag)) {
+		return new Response(null, { status: 304, headers });
+	}
+	if (!acceptsGzip(event.request.headers.get('accept-encoding'))) {
 		return new Response(json, { headers });
 	}
-	return new Response(gzipSync(Buffer.from(json), { level: 9 }), {
+	return new Response(gzipSync(bytes, { level: 6 }), {
 		headers: { ...headers, 'content-encoding': 'gzip' }
 	});
 };
