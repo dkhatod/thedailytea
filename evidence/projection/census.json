@@ -1539,7 +1539,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 693,
+   "lines": 692,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -1901,9 +1901,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 78,
+   "total": 77,
    "code": 37,
-   "docs": 11,
+   "docs": 10,
    "tests": 18,
    "records": 12,
    "code_files": [
@@ -2027,9 +2027,9 @@
    ]
   },
   "tip-audit": {
-   "total": 63,
+   "total": 64,
    "code": 25,
-   "docs": 1,
+   "docs": 2,
    "tests": 11,
    "records": 26,
    "code_files": [
@@ -2949,7 +2949,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38843,
+  "orphan_lines": 38842,
   "views_without_ir": 0
  }
 }
