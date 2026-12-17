@@ -106,14 +106,18 @@ def graph_line(size: dict[str, Any]) -> str:
 
 
 def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = False) -> dict:
-    """Score the most recent recorded selections against the runs after them.
+    """Score the most recent recorded selections against the truth run at their sha.
 
-    ``scored`` counts the selections a later failing run could judge at all --
-    a selection with no later failure pair is not evidence either way -- so
-    the printed rate always carries the denominator it came from. ``persist``
-    writes each score back onto its selection row (the writable path, used by
-    the selection command when it records); scoring in a read-only lake is the
-    default because that is how the command opens it.
+    A selection is *judged* only when a trusted observed run measured the same
+    clean tree (``git_snapshots.sha == selection_runs.head_sha``, ``dirty =
+    false``). ``judged`` is the rate's denominator: a selection with no truth
+    run at its sha is not measured (zero judged, zero pairs), while a judged
+    selection with no not-selected failure pair is zero escapes -- two
+    different answers the old ``scored`` counter collapsed into NOT REPORTED.
+    ``pairs`` is the not-selected failure pairs (escaped + excused +
+    pre-existing); ``selected_in_run`` / ``selected_passed`` the over-selection.
+    ``persist`` writes each judged score back onto its selection row; scoring
+    in a read-only lake is the default because that is how the command opens it.
     """
     run_ids = [
         str(row[0])
@@ -126,33 +130,60 @@ def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = 
     ]
     totals: dict[str, int | float] = {
         "selections": len(run_ids),
-        "scored": 0,
+        "judged": 0,
         "pairs": 0,
         "escaped": 0,
         "excused": 0,
+        "pre_existing": 0,
+        "selected_in_run": 0,
+        "selected_passed": 0,
     }
     for run_id in run_ids:
         scored = compute_escapes(conn, run_id, persist=persist)
+        if not scored["judged"]:
+            continue
+        totals["judged"] += 1
         totals["pairs"] += scored["failures"]
         totals["escaped"] += scored["escaped"]
         totals["excused"] += scored["excused"]
-        totals["scored"] += 1 if scored["failures"] else 0
+        totals["pre_existing"] += scored["pre_existing"]
+        totals["selected_in_run"] += scored["selected_in_run"]
+        totals["selected_passed"] += scored["selected_passed"]
     totals["rate"] = (totals["escaped"] / totals["pairs"]) if totals["pairs"] else 0.0
     return totals
 
 
 def escape_line(report: dict) -> str:
-    """One printed line: ``NOT REPORTED`` rather than ``0 %`` when nothing was scored.
+    """One printed line with three distinct states, never a bare ``0 %``.
 
-    A 0 % escape rate from zero scored selections is a lie with good manners;
-    the line names the command that would produce a real one instead.
+    * ``NOT MEASURED`` -- no recorded selection, or none with a truth run at
+      its sha: there is nothing to judge, so no rate exists.
+    * ``judged — 0 not-selected failure pairs`` -- a truth run judged the
+      selection and every failure it had was inside the selection: zero
+      escapes, a fact rather than an absence.
+    * ``pairs`` -- escaped K over the N not-selected failure pairs, with the
+      excused/pre-existing split and the over-selection fraction.
     """
-    if not report["scored"]:
+    if not report["judged"]:
+        if not report["selections"]:
+            return (
+                "escapes: NOT MEASURED (n=0 selections judged) — no recorded selection;"
+                " record one (`observe affected --record`) and run a truth run at its sha"
+            )
         return (
-            "escapes: NOT REPORTED (n=0 selections scored) — needs a recorded selection"
-            " (`observe affected --record`) and a later failing run in the lake"
+            f"escapes: NOT MEASURED (n=0 selections judged of {report['selections']} recorded)"
+            " — no truth run at a recorded selection's sha (`git_snapshots.sha == head_sha`,"
+            " dirty=false)"
+        )
+    over = f"over-selection {report['selected_passed']}/{report['selected_in_run']}"
+    if not report["pairs"]:
+        return (
+            "escapes: judged — 0 not-selected failure pairs ·"
+            f" {report['judged']} selection(s) judged · {over}"
         )
     return (
-        f"escapes: {report['escaped']}/{report['pairs']} pairs"
-        f" ({100 * report['rate']:.1f} %) · {report['scored']} selection(s) scored"
+        f"escapes: {report['escaped']}/{report['pairs']} not-selected failure pairs"
+        f" ({100 * report['rate']:.1f} %) · excused {report['excused']}"
+        f" · pre-existing {report['pre_existing']}"
+        f" · {report['judged']} selection(s) judged · {over}"
     )

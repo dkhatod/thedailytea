@@ -127,17 +127,17 @@ def _conn() -> Any:
     return seed_conn()
 
 
-def _seed_run(conn: Any, run_id: str, started: datetime) -> None:
+def _seed_run(conn: Any, run_id: str, started: datetime, *, verdict: str = "green") -> None:
     insert_run(
         conn,
         run_id=run_id,
         started_at=started,
         finished_at=started,
         stage="verify",
-        exit_code=0,
-        verdict="green",
+        exit_code=0 if verdict == "green" else 1,
+        verdict=verdict,
         passed=1,
-        failed=0,
+        failed=0 if verdict == "green" else 1,
         skipped=0,
         xfail=0,
         host="test-host",
@@ -347,7 +347,11 @@ def test_safety_valve_selects_all(tmp_path: Path) -> None:
     assert sel.stats["safety_valve"] is True
 
 
-# E: escapes — later failures not selected, excluding flaky / seen signatures.
+# E: escapes — truth-run failures not selected, excluding pre-existing / flaky / seen signatures.
+def _snapshot_at(conn: Any, run_id: str, sha: str, *, dirty: bool = False) -> None:
+    insert_row(conn, "git_snapshots", run_id=run_id, sha=sha, branch="main", dirty=dirty)
+
+
 def test_record_and_compute_escapes(tmp_path: Path) -> None:
     root, base = _repo(tmp_path)
     conn = _conn()
@@ -370,17 +374,22 @@ def test_record_and_compute_escapes(tmp_path: Path) -> None:
     assert "backend/app/composition/walk.py" in row[4]
 
     later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
-    _seed_run(conn, "later-1", later)
+    _seed_run(conn, "later-1", later, verdict="red")
+    _snapshot_at(conn, "later-1", head)
     _seed_result(conn, "later-1", PLUG, "failed", "sigP1")  # flaky + seen -> excused
     _seed_result(conn, "later-1", API, "failed", "sigNEW")  # new sig -> escape
     _seed_result(conn, "later-1", WALK, "failed", "sigZ")  # selected -> not escape
 
     result = selector.compute_escapes(conn, run_id)
+    assert result["judged"] is True
     assert result["escaped_nodeids"] == [API]
     assert result["escaped_signatures"] == ["sigNEW"]
     assert result["escaped"] == 1 and result["excused"] == 1
     assert result["failures"] == 2  # not-selected failure pairs considered
     assert result["rate"] == 0.5
+    # Over-selection: only WALK of the selected nodeids was in the truth run, and
+    # it failed -- so one selected test ran and none passed.
+    assert result["selected_in_run"] == 1 and result["selected_passed"] == 0
     persisted = conn.execute(
         "SELECT escaped_nodeids, escaped_signatures FROM selection_runs WHERE run_id = ?",
         [run_id],
@@ -392,6 +401,104 @@ def test_compute_escapes_unknown_run_raises(tmp_path: Path) -> None:
     conn = _conn()
     with pytest.raises(ValueError, match="unknown selection run"):
         selector.compute_escapes(conn, "sel-missing")
+
+
+def test_compute_escapes_counts_only_a_clean_run_at_the_selection_sha(tmp_path: Path) -> None:
+    """A run at another sha, or a dirty tree, is not a truth run: it never counts,
+    and an unjudged selection stays unscored (NULL), not zero escapes."""
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    run_id = selector.record_selection(conn, sel, "43")
+
+    later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
+    _seed_run(conn, "other-sha", later, verdict="red")
+    _snapshot_at(conn, "other-sha", "f" * 40)
+    _seed_result(conn, "other-sha", API, "failed", "sigNEW")
+    _seed_run(conn, "dirty-tree", later, verdict="red")
+    _snapshot_at(conn, "dirty-tree", head, dirty=True)
+    _seed_result(conn, "dirty-tree", API, "failed", "sigNEW")
+
+    result = selector.compute_escapes(conn, run_id)
+    assert result["judged"] is False
+    assert result["failures"] == 0 and result["escaped"] == 0
+    assert result["escaped_nodeids"] == []
+    persisted = conn.execute(
+        "SELECT escaped_nodeids FROM selection_runs WHERE run_id = ?", [run_id]
+    ).fetchone()[0]
+    assert persisted is None
+
+
+def test_compute_escapes_a_repeat_signature_moves_to_excused(tmp_path: Path) -> None:
+    """A failure whose signature was seen before the selection is excused, not escaped."""
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    run_id = selector.record_selection(conn, sel, "44")
+
+    truth = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
+    _seed_run(conn, "truth-1", truth, verdict="red")
+    _snapshot_at(conn, "truth-1", head)
+    _seed_result(conn, "truth-1", API, "failed", "sigA")  # sigA seen twice in history
+    _seed_result(conn, "truth-1", WALK, "passed")
+
+    result = selector.compute_escapes(conn, run_id)
+    assert result["judged"] is True
+    assert result["failures"] == 1  # the not-selected pair stays in the denominator
+    assert result["excused"] == 1 and result["escaped"] == 0
+    assert result["escaped_nodeids"] == []
+    assert result["selected_in_run"] == 1 and result["selected_passed"] == 1
+
+
+def test_compute_escapes_a_base_sha_failure_is_pre_existing(tmp_path: Path) -> None:
+    """A not-selected test already failing at the selection's base_sha is
+    pre-existing, not an escape; the denominator still carries the pair."""
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    run_id = selector.record_selection(conn, sel, "45")
+
+    earlier = datetime(2026, 6, 1)
+    insert_run(
+        conn,
+        run_id="base-1",
+        started_at=earlier,
+        finished_at=earlier,
+        stage="verify",
+        exit_code=1,
+        verdict="red",
+        passed=0,
+        failed=1,
+        skipped=0,
+        xfail=0,
+        host="test-host",
+    )
+    _snapshot_at(conn, "base-1", base)
+    _seed_result(conn, "base-1", API, "failed", "sigBASE")
+    truth = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
+    _seed_run(conn, "truth-1", truth, verdict="red")
+    _snapshot_at(conn, "truth-1", head)
+    _seed_result(conn, "truth-1", API, "failed", "sigNEW")
+
+    result = selector.compute_escapes(conn, run_id)
+    assert result["judged"] is True
+    assert result["failures"] == 1 and result["pre_existing"] == 1
+    assert result["escaped"] == 0 and result["excused"] == 0
 
 
 def test_bad_base_ref_fails_soft_to_core_only(tmp_path: Path) -> None:
