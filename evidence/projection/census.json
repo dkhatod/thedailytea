@@ -395,7 +395,8 @@
    "importers": [],
    "ir": [
     "explain_tables",
-    "receipts"
+    "receipts",
+    "visibility_lake"
    ],
    "lines": 679,
    "tool": "",
@@ -525,7 +526,8 @@
     "scripts/tests_cap.py"
    ],
    "ir": [
-    "explain_tables"
+    "explain_tables",
+    "visibility_lake"
    ],
    "lines": 659,
    "tool": "",
@@ -577,7 +579,8 @@
     "claims",
     "receipts",
     "report_sources",
-    "reviews"
+    "reviews",
+    "visibility_lake"
    ],
    "lines": 619,
    "tool": "",
@@ -622,6 +625,25 @@
    "tool": "",
    "cls": "different",
    "why": "builds, serves and warms the edition reel"
+  },
+  {
+   "module": "scripts/escape_rate.py",
+   "found_by": "renderer",
+   "functions": [
+    "render"
+   ],
+   "prints": 8,
+   "targets": [
+    "escape-rate"
+   ],
+   "importers": [],
+   "ir": [
+    "visibility_lake"
+   ],
+   "lines": 149,
+   "tool": "",
+   "cls": "view",
+   "why": "selection_runs + land-suite truth runs -> the landing's escape rate"
   },
   {
    "module": "scripts/escapes.py",
@@ -835,7 +857,7 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 10,
+   "prints": 16,
    "targets": [
     "land-check",
     "land-suite",
@@ -846,7 +868,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 403,
+   "lines": 641,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1922,8 +1944,8 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
-   "code": 40,
+   "total": 84,
+   "code": 41,
    "docs": 11,
    "tests": 20,
    "records": 12,
@@ -1948,6 +1970,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
+    "scripts/explain_shape_ci.py",
     "scripts/explain_shape_steps.py",
     "scripts/explain_shapes.py",
     "scripts/explain_targets.py",
@@ -2054,11 +2077,11 @@
    ]
   },
   "tip-audit": {
-   "total": 68,
-   "code": 25,
+   "total": 73,
+   "code": 26,
    "docs": 3,
-   "tests": 11,
-   "records": 29,
+   "tests": 12,
+   "records": 32,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2068,6 +2091,7 @@
     "scripts/brief_check.py",
     "scripts/check_doc_citations.py",
     "scripts/explain_gate_instruments.py",
+    "scripts/explain_gate_lane.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
@@ -2087,6 +2111,7 @@
     "scripts/view.py"
    ],
    "test_files": [
+    "harness/tests/test_ci_names_the_size_gate.py",
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
@@ -2398,8 +2423,8 @@
   },
   "fold": {
    "views": {
-    "modules": 17,
-    "render": 831
+    "modules": 18,
+    "render": 840
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2410,8 +2435,8 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1800,
-   "distinct": 22,
+   "total": 1809,
+   "distinct": 23,
    "page_formatting_logic": 810,
    "different_renderers": {
     "modules": 4,
@@ -2425,7 +2450,7 @@
   }
  },
  "view_groups": {
-  "count": 13,
+  "count": 14,
   "groups": {
    "walls": {
     "reads": [
@@ -2617,6 +2642,18 @@
      "scorecard"
     ],
     "folded": 2
+   },
+   "escape-rate": {
+    "reads": [
+     "visibility.duckdb"
+    ],
+    "modules": [
+     "scripts/escape_rate.py"
+    ],
+    "labels": [
+     "escape_rate"
+    ],
+    "folded": 1
    }
   }
  },
@@ -2755,7 +2792,7 @@
    ]
   },
   "scenarios": {
-   "paths": 119,
+   "paths": 121,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2800,6 +2837,7 @@
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
+    "harness/bin/tdt_test_visibility/escape_scoring.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
@@ -2814,6 +2852,7 @@
     "harness/bin/tdt_test_visibility/schema.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
+    "harness/bin/tdt_test_visibility/selector_common.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
@@ -2974,32 +3013,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 19862,
   "explain one gate": 1337
  },
  "explain_catalogue": {
-  "gates": 45,
-  "targets": 111,
+  "gates": 48,
+  "targets": 112,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 74,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
-  "views": 23,
+  "orphans": 88,
+  "views": 24,
   "one_off": 27,
   "different": 37,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.273,
   "found_by": {
-   "renderer": 34,
+   "renderer": 35,
    "printer": 53
   },
-  "orphan_lines": 39188,
+  "orphan_lines": 39575,
   "views_without_ir": 0
  }
 }

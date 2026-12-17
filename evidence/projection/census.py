@@ -138,6 +138,7 @@ IR: dict[str, str] = {
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
     "card_doc": r"HEAD_DOC\s*=",
+    "visibility_lake": r"visibility\.duckdb|escape_scores|escape_totals",
 }
 
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
@@ -147,6 +148,10 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/concepts.py": ("view", "docs/concepts.md ledger -> one row per concept"),
     "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
+    "scripts/escape_rate.py": (
+        "view",
+        "selection_runs + land-suite truth runs -> the landing's escape rate",
+    ),
     "scripts/escapes.py": (
         "view",
         "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
@@ -346,6 +351,10 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
     "report": {
         "reads": ["harness/report/sources"],
         "modules": ["scripts/report.py", "harness/scorecard/__init__.py"],
+    },
+    "escape-rate": {
+        "reads": ["visibility.duckdb"],
+        "modules": ["scripts/escape_rate.py"],
     },
 }
 
