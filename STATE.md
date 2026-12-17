@@ -75,12 +75,17 @@ Review: `harness-local/agent-workflow/reviews/agent-docs-2-trim.json` (0 blocker
   `test_land_train_derived_docs.py` and `test_projection_census.py`, including the new guard).
 - Sizes: `check_sizes.py --changed 682f0295c` — 11 changed files, 0 over budget, 1 over ceiling
   named debt (`evidence/projection/census.py` 778 at recorded budget).
-- Static delta: PASS 0 introduced (base `682f0295c`).
-- Seam: `harness.py check --fail-on-seam --base 682f0295c` passed.
-- `verify-changed BASE=682f0295c`: <pending receipt — filled at completion>.
-- `rederive.py`: every pin matches, 0/4 walls stale; all four walls re-read green at `8b07c7e7b`
-  (sabotage 55/55 BITE, parameter proofs 17/17, scenarios 49 cases, parity 76 passed).
-- `tip-audit --require-tip`: 77/78 checks pass at `8f260c28c`, 1 red = the lander's suite
+- Static delta: PASS — 0 introduced, 0 pre-existing, 0 fixed; sizes delta 0 (base `682f0295c`).
+- Seam: `harness.py check --fail-on-seam --base 682f0295c` passed — executed 4 seam checks
+  for touched seam domains composition, curated and schema.
+- `verify-changed BASE=682f0295c`: **green** at `0d6351997` — 24 selected test files,
+  **309 passed, 1 skipped, 0 failed**; static 15.0 s + tests 328.0 s = 348.9 s (run
+  `20261217T233427-7f3a7befec`). The final commit after it changes only `STATE.md` and the two
+  context evidence JSONs (no Python, no test, no wall input).
+- `rederive.py`: every pin matches, 0 of 4 walls to re-read at the final tip; all four walls
+  re-read green at `8b07c7e7b` (sabotage 55/55 BITE, parameter proofs 17/17, scenarios 49
+  cases, parity 76 passed).
+- `tip-audit --require-tip`: 77/78 checks pass at the final tip, 1 red = the lander's suite
   receipt stale at `219ba1e75cca`, 0 of 4 walls STALE.
 - `log-lint`: own log green (repo-wide lint reports 21 pre-existing red logs in other lanes).
 - Worklog: `evidence/worklogs/lanes/agent-docs-2-trim.md` (§10 added, numbers corrected,
