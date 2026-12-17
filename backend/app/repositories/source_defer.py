@@ -31,6 +31,39 @@ class SourceDeferRepository(BaseRepository):
         if rowcount(result) == 0:
             raise NotFoundError("source")
 
+    async def recent_published(
+        self, source_ids: list[uuid.UUID], *, limit: int = 50
+    ) -> dict[uuid.UUID, list[dt.datetime]]:
+        """Each source's newest `limit` dated item moments, newest first (its feed window).
+
+        The latest version of each item is the one the pool holds; a source with fewer
+        than two dated items answers a short list, and the caller treats that as unknown.
+        """
+        if not source_ids:
+            return {}
+        rows = await self._session.execute(
+            text(
+                "SELECT source_id, published_at FROM ("
+                "  SELECT i.source_id, v.published_at,"
+                "    row_number() OVER (PARTITION BY i.source_id"
+                "      ORDER BY v.published_at DESC) AS rank"
+                "  FROM items i"
+                "  JOIN LATERAL ("
+                "    SELECT published_at FROM item_versions iv"
+                "    WHERE iv.item_id = i.id AND iv.user_id = :user_id"
+                "    ORDER BY iv.revision DESC LIMIT 1"
+                "  ) v ON true"
+                "  WHERE i.user_id = :user_id AND i.source_id = ANY(:ids)"
+                "    AND v.published_at IS NOT NULL"
+                ") ranked WHERE rank <= :limit ORDER BY source_id, published_at DESC"
+            ),
+            {"user_id": self.user_id, "ids": list(source_ids), "limit": limit},
+        )
+        out: dict[uuid.UUID, list[dt.datetime]] = {sid: [] for sid in source_ids}
+        for source_id, published_at in rows.all():
+            out[source_id].append(published_at)
+        return out
+
     async def next_fetch_at_map(self) -> dict[uuid.UUID, dt.datetime]:
         """This owner's sources that carry a next-attempt time, by source id."""
         rows = await self._session.execute(

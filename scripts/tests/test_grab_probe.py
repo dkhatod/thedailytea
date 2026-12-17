@@ -61,3 +61,69 @@ def test_decomposition_names_the_floor_the_tail_and_our_own_header_time() -> Non
 
 def test_decomposition_is_empty_without_sources() -> None:
     assert gp.decompose({}, 10.0) == {}
+
+
+# --- Completeness scorecard (brief grab-completeness-2) ------------------------------------
+
+
+def test_the_completeness_scorecard_states_each_source_and_the_paper() -> None:
+    """Per source offered/stored/invalid/skipped/owed/deferred/next_check; paper completeness."""
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    when = now + timedelta(seconds=30)
+    per_source = {
+        "a": {
+            "offered": 10,
+            "stored_new": 8,
+            "invalid": 1,
+            "skipped_by_budget": 2,
+            "owed": 2,
+            "next_check_at": when.isoformat(),
+            "status": "ok",
+            "cadence_s": 3600.0,
+            "last_ok_age_s": 100.0,
+        },
+        "b": {
+            "offered": 5,
+            "stored_new": 0,
+            "invalid": 0,
+            "skipped_by_budget": 0,
+            "owed": 0,
+            "next_check_at": None,
+            "status": "failed",
+            "cadence_s": 600.0,
+            "last_ok_age_s": 2000.0,
+        },
+        "c": {
+            "offered": 0,
+            "stored_new": 0,
+            "invalid": 0,
+            "skipped_by_budget": 0,
+            "owed": 0,
+            "next_check_at": None,
+            "status": "ok",
+            "cadence_s": None,
+            "last_ok_age_s": None,
+        },
+    }
+    score = gp.completeness_scorecard(per_source, now=now, cancelled_sources=1)
+    assert score["sources"]["a"] == {
+        "offered": 10,
+        "stored_new": 8,
+        "invalid": 1,
+        "skipped_by_budget": 2,
+        "owed": 2,
+        "deferred_s": 30,
+        "next_check_at": when.isoformat(),
+        "completeness": 0.8,
+    }
+    assert score["sources"]["c"]["completeness"] == 1.0
+    assert score["paper"] == {
+        "offered": 15,
+        "stored": 8,
+        "owed": 2,
+        "completeness": 0.8,
+        "cancelled_sources": 1,
+        "sources_failed_past_2x_cadence": ["b"],
+    }

@@ -21,10 +21,7 @@ Rules:
 
 from __future__ import annotations
 
-import asyncio
 import datetime as dt
-import logging
-import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 
@@ -37,11 +34,9 @@ from app.plugins.sdk import RenderedPage
 from app.repositories.source_defer import SourceDeferRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
-from app.services.ingest import IngestResult, run_ingest
-from app.services.refresh_defer import due_source_ids, record_deferrals
-from app.services.refresh_wait import wait_for_sources
-
-logger = logging.getLogger("app.refresh")
+from app.services.ingest_result import IngestResult
+from app.services.refresh_batch import run_with_backfill
+from app.services.refresh_defer import due_source_ids
 
 DEFAULT_DEADLINE_S = 20.0
 
@@ -76,55 +71,21 @@ async def refresh_profile_sources(
         linked = await SourceRepository(session, user_id=user_id).list_for_profile(profile_id)
         not_before = await SourceDeferRepository(session, user_id=user_id).next_fetch_at_map()
     source_ids = due_source_ids(linked, fresh_since, now=now(), not_before=not_before)
-    deferred: list[uuid.UUID] = []
-
-    async def one(source_id: uuid.UUID) -> IngestResult | None:
-        started = time.monotonic()
-        outcome = "failed"
-        async with session_factory() as session:
-            try:
-                result = await run_ingest(
-                    session,
-                    user_id=user_id,
-                    source_id=source_id,
-                    plugins=plugins,
-                    http=http,
-                    now=now,
-                    secrets_key=secrets_key,
-                    render=render,
-                    provider_apps=provider_apps,
-                    on_stage=(
-                        (
-                            lambda stage, duration, status: on_stage(
-                                source_id, stage, duration, status
-                            )
-                        )
-                        if on_stage is not None
-                        else None
-                    ),
-                    fence=fence,
-                )
-                await session.commit()
-                outcome = result.status
-                return result
-            except asyncio.CancelledError:
-                outcome = "deferred"
-                deferred.append(source_id)
-                raise
-            except Exception as exc:  # a database error on one source stays there
-                await session.rollback()
-                logger.warning("refresh source=%s error=%s", source_id, type(exc).__name__)
-                return None
-            finally:
-                if on_source is not None:
-                    try:
-                        on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
-                    except Exception as exc:
-                        logger.warning("source telemetry failed: %s", type(exc).__name__)
-
-    tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
-    if not tasks:
+    if not source_ids:
         return []
-    results = await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)
-    await record_deferrals(session_factory, user_id=user_id, source_ids=deferred, now=now())
-    return results
+    return await run_with_backfill(
+        session_factory,
+        user_id=user_id,
+        source_ids=source_ids,
+        plugins=plugins,
+        http=http,
+        deadline_s=deadline_s,
+        settle_after_s=settle_after_s,
+        now=now,
+        secrets_key=secrets_key,
+        render=render,
+        provider_apps=provider_apps,
+        on_source=on_source,
+        on_stage=on_stage,
+        fence=fence,
+    )

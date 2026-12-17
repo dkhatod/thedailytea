@@ -50,7 +50,6 @@ from __future__ import annotations
 import datetime as dt
 import re
 from asyncio import gather, to_thread
-from collections.abc import Sequence
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -159,7 +158,7 @@ async def fetch_story(
         pending = {}
     now = _now(ctx)
     window = story_pending.retention_window(items)
-    ordered = _oldest_first(items)
+    ordered = story_pending.oldest_first(items)
     live = {str(item.get("external_id") or "") for item in ordered}
     expired = sum(
         1
@@ -196,35 +195,53 @@ async def fetch_story(
         plan.append((story_pending.expires(entry, now).timestamp(), idx, item, url, eid, entry))
     plan.sort(key=lambda row: (row[0], row[1]))
     due = plan[: max(0, budget)]
+    overflow = len(plan) - len(due)
     for _rank, idx, item, url, _eid, entry in plan[max(0, budget) :]:
         check = story_pending.next_check(entry, now)
         out[idx] = _with_state(item, "capped", url, None, next_check_at=check.isoformat())
+    evicted_before = state.get("evicted_ids")
+    evicted_ids = list(evicted_before) if isinstance(evicted_before, list) else []
+    refetched = 0
 
     async def run(row: tuple[float, int, Item, str, str, dict[str, Any]]) -> None:
+        nonlocal refetched
         _rank, idx, item, url, eid, entry = row
-        entry["attempts"] = int(entry.get("attempts", 0)) + 1
+        attempts_before = int(entry.get("attempts", 0))
+        entry["attempts"] = attempts_before + 1
         outcome, rebuilt = await _one_story(
             ctx, item, url, include_images=include_images, now=now, entry=entry
         )
         if outcome.get("state") == "capped":
+            # A host deferral (429 + Retry-After) never reached the page: it does not spend
+            # the story's attempt, so the budget cannot starve a story by deferring it.
+            if outcome.get("deferred"):
+                entry["attempts"] = attempts_before
             pending[eid] = entry
             out[idx] = rebuilt
             return
+        if eid in evicted_ids:
+            evicted_ids.remove(eid)
+            refetched += 1
         stories[eid] = {"fingerprint": entry.get("fingerprint"), **outcome}
         pending.pop(eid, None)
         out[idx] = rebuilt
 
     await gather(*(run(row) for row in due))
-    for stale in list(stories)[: max(0, len(stories) - STORIES_REMEMBERED)]:
-        del stories[stale]
+    evicted, evicted_ids = story_pending.evict_overflow(stories, evicted_ids, STORIES_REMEMBERED)
     state["stories"] = stories
     state["pending"] = pending
-    state["accounting"] = {
-        "offered": len(items),
-        "fetched": sum(1 for item in out.values() if _story_state(item) == "fetched"),
-        "pending": len(pending),
-        "expired": expired,
-    }
+    state["evicted_ids"] = evicted_ids
+    prior = state.get("accounting")
+    state["accounting"] = story_pending.run_accounting(
+        prior if isinstance(prior, dict) else {},
+        offered=len(items),
+        fetched=sum(1 for item in out.values() if _story_state(item) == "fetched"),
+        pending=len(pending),
+        expired=expired,
+        overflow=overflow,
+        evicted=evicted,
+        refetched=refetched,
+    )
     if pending:
         state["next_check_at"] = min(
             story_pending.next_check(entry, now).isoformat()
@@ -299,7 +316,7 @@ async def _one_story(
         delay = next_check_after(response.headers, now) or dt.timedelta(minutes=5)
         check = story_pending.clamp_deferral(now + delay, entry, now)
         entry["next_check_at"] = check.isoformat()
-        return {"state": "capped"}, _with_state(
+        return {"state": "capped", "deferred": True}, _with_state(
             item, "capped", url, None, next_check_at=check.isoformat()
         )
     if response.status_code >= 400:
@@ -523,16 +540,6 @@ def _walled(blocks: list[dict[str, object]], words: int, html: str, feed_words: 
         low = html.casefold()
         return any(marker in low for marker in WALL_MARKERS)
     return False
-
-
-def _oldest_first(items: Sequence[Item]) -> list[Item]:
-    """The order the fetch runs in: what has waited longest goes first (rule 4)."""
-
-    def key(item: Item) -> str:
-        published = item.get("published_at")
-        return str(published or "")
-
-    return sorted(items, key=key)
 
 
 def story_of(payload: dict[str, Any] | Any) -> dict[str, Any] | None:

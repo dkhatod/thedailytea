@@ -69,6 +69,11 @@ async def test_the_deadline_cut_writes_a_next_attempt_for_each_source(monkeypatc
             assert when is not None
             recorded.append((source_id, when))
 
+        async def recent_published(
+            self, source_ids: list[uuid.UUID], *, limit: int = 50
+        ) -> dict[uuid.UUID, list[dt.datetime]]:
+            return {sid: [] for sid in source_ids}
+
     class FakeSession:
         async def __aenter__(self) -> FakeSession:
             return self
