@@ -1,6 +1,6 @@
 ---
 governs: Makefile .github/workflows/ conftest.py scripts/verify_tally.py
-verified: 2026-12-16
+verified: 2026-12-17
 ---
 
 # Testing, deployment, observability
@@ -31,7 +31,11 @@ verified: 2026-12-16
   new-branch push has `before` = `0000…`, which the floor refuses exit 2 NOT MEASURED,
   never guesses; a force-push's old `before` sha may be absent from a fetch-depth: 0
   checkout, which fetches refs and not unreachable objects, so that push also refuses
-  exit 2 until the next push). `verify.yml` no longer spells `ruff`, `pyrefly`, `check_sizes` or
+  exit 2 until the next push). On a pull request the `backend` job checks out the head commit
+  (`ref: github.event.pull_request.head.sha || github.sha`), not GitHub's merge commit, so the
+  floor tests the tree the author committed and the committed `evidence/suite_green.json`
+  receipt stays valid when the base moves; pushes keep `github.sha` and `land-suite` re-earns
+  the receipt on the pushed merge candidate. `verify.yml` no longer spells `ruff`, `pyrefly`, `check_sizes` or
   `tip-audit` in a step of its own: the floor owns them, and
   `harness/tests/test_ci_names_the_size_gate.py` parses the workflow and refuses a
   re-spelled copy. The
@@ -43,7 +47,15 @@ verified: 2026-12-16
   seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),
   `svelte-check`, Vitest, a Playwright **smoke subset**, the OpenAPI and client drift
   check (`make docs-drift`), and a **Docker build-and-boot check** (builds the images,
-  starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`.
+  starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`. Both jobs
+  that run `scripts/tests` (`backend`'s owner tests and whole-suite fallback, and `land-suite`)
+  install ripgrep (`ubuntu-latest` ships none and `scripts/check_search_truth.py` shells `rg`),
+  and the `backend` job installs the frontend tree before the floor because the floor's
+  `verify-changed` fallback runs `make tests-fe`. verify.yml sets workflow-level
+  `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's sub-make directory banner is off in every
+  child (it broke `test_first_minute`'s 18-line `make help` cap and `test_ops_verdicts`), and
+  `scripts/verify_stages.py::stage_env` sets the same flag after its jobserver scrub;
+  `harness/tests/test_verify_jobs.py` parses the workflow and probes `make` with that env.
   The `backend` job's `timeout-minutes` is **40**: a diff the import graph cannot attribute
   makes the floor's owner-tests stage fall back to `make verify-fast` (1 364 s measured),
   which alone exceeds the old 20-min (1 200 s) budget — worst case is ~1 400 s floor +

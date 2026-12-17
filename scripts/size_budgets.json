@@ -1501,6 +1501,7 @@
   "harness/tests/test_seams_receipt.py": 253,
   "harness/tests/test_selftest.py": 715,
   "harness/tests/test_verification_workflow.py": 782,
+  "harness/tests/test_verify_jobs.py": 151,
   "harness/tests/test_visibility_agentloop.py": 554,
   "harness/tests/test_visibility_cli.py": 696,
   "harness/tests/test_visibility_coverage.py": 766,
@@ -1646,6 +1647,7 @@
   "scripts/tests/test_verdict.py": 674,
   "scripts/tests/test_verdict_sources.py": 616,
   "scripts/tests/test_verify_commit.py": 471,
+  "scripts/tests/test_verify_stages.py": 175,
   "scripts/tests/test_verify_tally.py": 362,
   "scripts/tests_cmd.py": 287,
   "scripts/tip_audit.py": 613,
@@ -1657,5 +1659,6 @@
   "scripts/verdict_lake.py": 423,
   "scripts/verdict_sources.py": 537,
   "scripts/verify_commit.py": 565,
+  "scripts/verify_stages.py": 147,
   "scripts/verify_tally.py": 572
 }

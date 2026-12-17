@@ -150,6 +150,25 @@ def test_the_gate_attributes_its_stages_and_keeps_the_lake_label() -> None:
     )
 
 
+def test_stage_env_turns_off_the_make_directory_banner_and_drops_jobserver_flags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GNU Make 4.3 prints `Entering directory` for any sub-make under MAKELEVEL > 0.
+
+    `stage_env` pops MAKEFLAGS/MFLAGS so a nested make does not warn about missing jobserver
+    descriptors, but `--no-print-directory` is not a jobserver flag: dropping it (or never
+    setting it) turned the suite's `make help` (test_first_minute's line cap) and `make selftest`
+    (test_ops_verdicts' empty-output assertion) red under `make verify-fast` on GNU Make 4.3.
+    """
+    monkeypatch.setenv("MAKEFLAGS", "w --jobserver-auth=3,4 ARGS=--lane\\ x")
+    monkeypatch.setenv("MFLAGS", "-w")
+    env = verify_stages.stage_env()
+    flags = env.get("MAKEFLAGS")
+    assert flags == "--no-print-directory", flags
+    assert "MFLAGS" not in env, "MFLAGS"
+    assert "jobserver" not in flags, flags
+
+
 @pytest.mark.parametrize("spec", ["noequals", "=orphan", "lonely="])
 def test_a_malformed_spec_is_refused(spec: str) -> None:
     with pytest.raises(ValueError, match="LABEL=COMMAND"):
