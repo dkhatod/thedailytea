@@ -18,10 +18,12 @@ rows into a temp `VISIBILITY_HOME` lake.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -37,7 +39,13 @@ for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
 
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
-from tdt_test_visibility import impact_numbers, lake, reports  # noqa: E402
+from tdt_test_visibility import (  # noqa: E402
+    impact_numbers,
+    lake,
+    reports,
+    selector,
+    verify_selection,
+)
 
 
 def _no_fe(_root: Path, _base: str) -> Selection:
@@ -166,9 +174,10 @@ class FakeRunner:
 
 
 def test_a_selected_run_joins_its_test_bearing_run_and_the_report_measures_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow())
     rel, folder = _repo_probe()
     try:
         run = RealSelectedRun()
@@ -180,6 +189,7 @@ def test_a_selected_run_joins_its_test_bearing_run_and_the_report_measures_it(
             select=lambda _root, _base: selection,
         )
         assert code == 0, run.calls
+        out = capsys.readouterr().out
         joined = _rows(
             "SELECT s.run_id, s.mode, s.selected_nodeids, s.reasons, s.changed_files,"
             " r.stage, (SELECT count(*) FROM test_results tr WHERE tr.run_id = s.run_id)"
@@ -194,6 +204,7 @@ def test_a_selected_run_joins_its_test_bearing_run_and_the_report_measures_it(
         assert nodeids == [rel]
         assert reasons == ["imports"] and len(reasons) == len(nodeids)
         assert changed_files == ["scripts/mod.py"]
+        assert f"selection recorded · run {run_id}" in out, out
 
         md = _report_md(tmp_path)
         assert "0 rows matched" not in md, md
@@ -213,6 +224,7 @@ def test_a_fallback_run_joins_the_inner_verify_fast_test_bearing_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=()))
     probe = tmp_path / "test_probe.py"
     probe.write_text("def test_ok():\n    assert True\n")
     run = RealFallbackRun(probe)
@@ -246,6 +258,7 @@ def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=()))
     run = FakeRunner()
     code = verify_changed.main(
         ["--base", "HEAD"],
@@ -254,16 +267,254 @@ def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
         select=lambda _root, _base: _selection(),
     )
     assert code == 0, run.calls
-    recorded = _rows("SELECT run_id, mode FROM selection_runs")
+    recorded = _rows(
+        "SELECT run_id, mode FROM selection_runs WHERE mode LIKE 'verify-changed:%'"
+    )
     assert len(recorded) == 1, recorded
     run_id, mode = recorded[0]
     assert run_id.startswith("sel-"), run_id
     assert mode == "verify-changed:selected"
     assert _rows("SELECT 1 FROM runs WHERE run_id = ?", [run_id]) == [], "no fabricated run"
+    # The shadow row is recorded too, under its own selection id: no observed run, no fabricated join.
+    shadow = _shadow_rows()
+    assert len(shadow) == 1 and shadow[0][0].startswith("sel-"), shadow
     md = _report_md(tmp_path)
     row = _report_row(md, run_id)
     assert row["status"] == "not measured"
     assert row["selected_ms"] == "" and row["suite_ms"] == ""
+
+
+def _head_sha() -> str:
+    """The commit `git rev-parse HEAD` names here: what a shadow row's `head_sha` must be."""
+    done = proc_run(("git", "rev-parse", "HEAD"), cwd=REPO, timeout=10)
+    return (done.stdout.decode() if isinstance(done.stdout, bytes) else done.stdout).strip()
+
+
+def _shadow(
+    *,
+    mode: str = "coverage",
+    nodeids: tuple[str, ...] = ("scripts/tests/test_mod.py::test_ok",),
+) -> selector.Selection:
+    """One shadow-selector answer: its nodeids and its post-fallback mode, as `select_tests` returns."""
+    found = selector.Selection(
+        mode=mode, base="HEAD", head=_head_sha(), changed_files=["scripts/mod.py"]
+    )
+    for nodeid in nodeids:
+        found.add(nodeid, "direct:scripts/mod.py:1-2")
+    return found
+
+
+def _shadow_rows() -> list[tuple[Any, ...]]:
+    return _rows(
+        "SELECT run_id, pr, mode, selected_nodeids, reasons, changed_files, head_sha"
+        " FROM selection_runs WHERE mode IN ('coverage', 'fallback', 'all')"
+    )
+
+
+def test_a_selected_run_records_the_nodeid_level_shadow_selection_at_head(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Default on: every `verify-changed` selection run logs the shadow selector's nodeids at HEAD.
+
+    The escape loop's denominator is a nodeid-level row at `head_sha` (a file-level
+    `verify-changed:*` row must not score). `observe affected --record` writes one at the landing;
+    this proves the gate writes one on every run with no flag.
+    """
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow())
+    rel, folder = _repo_probe()
+    try:
+        run = RealSelectedRun()
+        code = verify_changed.main(
+            ["--base", "HEAD"],
+            run=run,
+            select_fe=_no_fe,
+            select=lambda _root, _base: _selection(tests=(rel,)),
+        )
+        assert code == 0, run.calls
+        rows = _shadow_rows()
+        assert len(rows) == 1, rows
+        run_id, pr, mode, nodeids, reasons, changed_files, head_sha = rows[0]
+        assert run_id.startswith("sel-"), run_id
+        assert pr == "local"
+        assert mode == "coverage"
+        assert nodeids == ["scripts/tests/test_mod.py::test_ok"]
+        assert reasons == ["direct:scripts/mod.py:1-2"]
+        assert changed_files == ["scripts/mod.py"]
+        assert head_sha == _head_sha()
+        out = capsys.readouterr().out
+        assert "shadow selection recorded" in out, out
+        assert "1 nodeid(s)" in out or "1 nodeids" in out, out
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_fallback_run_records_shadow_mode_fallback_and_the_post_fallback_nodeids(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a fallback the shadow row carries the selector's own post-fallback mode and nodeids."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(
+        selector,
+        "select_tests",
+        lambda *_a, **_k: _shadow(
+            mode="fallback", nodeids=("scripts/tests/test_mod.py::test_fb",)
+        ),
+    )
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=FakeRunner(),
+        select_fe=_no_fe,
+        select=lambda _r, _b: _selection(tests=(), fallback="no importer: scripts/mod.py"),
+    )
+    assert code == 0
+    rows = _shadow_rows()
+    assert len(rows) == 1, rows
+    _run_id, _pr, mode, nodeids, _reasons, _changed, _head = rows[0]
+    assert mode == "fallback"
+    assert nodeids == ["scripts/tests/test_mod.py::test_fb"]
+
+
+def test_a_fallback_row_never_stores_the_pre_fallback_candidate_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """followup 4: a fallback runs the whole suite; `selected_nodeids` must not name a subset."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=()))
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=FakeRunner(),
+        select_fe=_no_fe,
+        select=lambda _r, _b: _selection(
+            tests=("scripts/tests/test_mod.py",), fallback="no importer: scripts/mod.py"
+        ),
+    )
+    assert code == 0
+    rows = _rows(
+        "SELECT mode, selected_nodeids FROM selection_runs WHERE mode LIKE 'verify-changed:%'"
+    )
+    assert rows == [("verify-changed:fallback", [])], rows
+
+
+def test_a_published_run_id_must_exist_in_the_lake_to_be_joined(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """followup 2: a run id published but never ingested is not a join — record a sel-… id."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    pointer = tmp_path / "run.json"
+    pointer.write_text(json.dumps({"schema": 1, "run": "ghost-run"}), encoding="utf-8")
+    conn = lake.connect()  # schema only: no `runs` row carries ghost-run
+    conn.close()
+    run_id = verify_selection.record(
+        _selection(tests=()), pointer, mode="verify-changed:selected", root=REPO
+    )
+    assert run_id.startswith("sel-"), run_id
+    assert _rows("SELECT 1 FROM runs WHERE run_id = ?", [run_id]) == []
+
+
+def test_a_lake_failure_is_printed_and_never_changes_the_exit_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Telemetry: a lake problem prints why and leaves the gate's own exit code alone."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+
+    def refuse(*_a: Any, **_k: Any) -> Any:
+        raise RuntimeError("lake is unavailable")
+
+    monkeypatch.setattr(lake, "connect", refuse)
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=FakeRunner(),
+        select_fe=_no_fe,
+        select=lambda _r, _b: _selection(),
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "NOT recorded" in out and "lake is unavailable" in out, out
+
+
+def test_a_locked_lake_is_retried_so_the_selection_row_lands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """followup 3's root cause: another lane holds the DuckDB write lock; the row must still land."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    real = lake.connect
+    calls = {"n": 0}
+
+    def contended(read_only: bool = False) -> Any:
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise RuntimeError(
+                'IO Error: Could not set lock on file "visibility.duckdb":'
+                " Conflicting lock is held in python3.13 (PID 1) by user x"
+            )
+        return real(read_only=read_only)
+
+    monkeypatch.setattr(lake, "connect", contended)
+    run_id = verify_selection.record(
+        _selection(tests=()), tmp_path / "missing.json", mode="verify-changed:selected", root=REPO
+    )
+    assert run_id.startswith("sel-")
+    assert _rows("SELECT mode FROM selection_runs WHERE run_id = ?", [run_id]) == [
+        ("verify-changed:selected",)
+    ]
+
+
+_CONCURRENT_CHILD = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, {tool!r})
+sys.path.insert(0, {repo!r})
+from tdt_test_visibility import verify_selection
+from scripts.impact import Selection
+ready, go, pointer, pr = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+Path(ready).write_text("1")
+while not Path(go).exists():
+    time.sleep(0.002)
+sel = Selection(base="HEAD", changed=("scripts/mod.py",), tests=(), universe=0, importers=0)
+run_id = verify_selection.record(
+    sel, Path(pointer), mode="verify-changed:selected", root=Path({repo!r}), pr=pr
+)
+print(run_id, flush=True)
+"""
+
+
+def test_two_concurrent_selection_writers_both_land_a_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """followup 3: two lanes sharing VISIBILITY_HOME write at once — neither row is lost."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    conn = lake.connect()  # the lake exists; both children then collide on its write lock
+    conn.close()
+    code = _CONCURRENT_CHILD.format(tool=str(TOOL_DIR), repo=str(REPO))
+    go = tmp_path / "go"
+    kids = []
+    for pr in ("one", "two"):
+        ready = tmp_path / f"ready-{pr}"
+        kid = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                code,
+                str(ready),
+                str(go),
+                str(tmp_path / f"missing-{pr}.json"),
+                pr,
+            ],
+            cwd=REPO,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        kids.append((kid, ready))
+    deadline = time.time() + 90
+    while time.time() < deadline and not all(ready.exists() for _kid, ready in kids):
+        time.sleep(0.02)
+    go.write_text("1")
+    outs = [kid.communicate(timeout=120) for kid, _ready in kids]
+    assert [kid.returncode for kid, _ready in kids] == [0, 0], outs
+    rows = _rows("SELECT run_id, pr FROM selection_runs ORDER BY pr")
+    assert sorted(pr for _id, pr in rows) == ["one", "two"], rows
 
 
 def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:
