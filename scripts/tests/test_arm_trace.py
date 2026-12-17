@@ -263,3 +263,23 @@ def test_render_names_every_unscorable_lane_with_its_reason() -> None:
     assert "discovery: 0 of 1 scorable lane(s) discovered" in out
     assert "unscorable: blind-14 (no first-move record (diff names no scoped tool)), " in out
     assert "blind-18 (no commits and no first-move record)" in out
+
+
+def test_the_cli_validates_the_resolved_origin_first_anchor(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A detached checkout has only `origin/land/final5`; the default `--base` is a fallback."""
+
+    def fake_git(*args: str) -> tuple[int, str]:
+        if args[:2] == ("rev-parse", "--verify") and args[-1].startswith("origin/"):
+            return 0, ""
+        if args[0] in ("rev-parse", "show-ref"):
+            return 1, ""
+        if args[0] == "merge-base":
+            return 0, "ffff\n"
+        return 0, "" if args[0] != "rev-list" else "0\n"
+
+    monkeypatch.setattr(arm_trace, "git", fake_git)
+    assert arm_trace.main(["--lanes", "blind-1"]) == 0
+    out = capsys.readouterr().out
+    assert "anchor: merge-base(branch, origin/land/final5)" in out

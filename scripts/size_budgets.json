@@ -1653,7 +1653,7 @@
   "scripts/tests/test_verify_commit.py": 471,
   "scripts/tests/test_verify_stages.py": 175,
   "scripts/tests/test_verify_tally.py": 362,
-  "scripts/tests_cmd.py": 277,
+  "scripts/tests_cmd.py": 276,
   "scripts/tests_record.py": 64,
   "scripts/tip_audit.py": 613,
   "scripts/tip_inputs.py": 295,

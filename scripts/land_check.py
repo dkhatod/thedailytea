@@ -262,7 +262,10 @@ def _summary(kind: str, ran: Ran) -> str:
     lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
     lines = [line for line in lines if line]
     patterns = {
-        "owner-tests": r"\d+ of \d+|no python changed|whole suite|verify-changed: base",
+        "owner-tests": (
+            r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
+            r"|no python changed|whole suite|verify-changed: base"
+        ),
         "parity": r"\d+ (?:passed|failed)",
         "sizes": r"changed file\(s\) checked|over budget|green",
         "static-delta": r"static-delta|failing|introduced",
