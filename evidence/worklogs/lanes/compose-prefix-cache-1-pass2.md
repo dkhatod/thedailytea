@@ -17,7 +17,7 @@
 {"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=0ddc4e9c1", "exit": 0, "why": "109 changed files, 0 over budget, 1 over ceiling (named debt test_visibility_lake.py, not ours)"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=0ddc4e9c1", "exit": 1, "why": "1 introduced format red in test_curated_flow_memo.py -> ruff format -> re-run PASS"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "no seam touches"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 2, "why": "static-changed green on 109 files; tests waited in the capacity queue (4/4 held by two observe runs), memguard cap / owning+static stand in as the brief allows"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 2, "why": "static-changed green; the pytest stage (7311 selected nodes, 2 workers under host load) did not finish in the lane's window — recorded; owning tests + static stand in as the brief allows"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (mid-tree)", "exit": 1, "why": "6 red: reachable pin 309 vs 316 (re-derived), suite green stale (lander's), 4 walls stale vs 6c405e8cd (refreshed at the final commit)"}
 ```
 
@@ -58,14 +58,25 @@
   moved to `test_curated_flow_memo.py`); red-first at `92bc9d187` recorded above.
 - Identity: `edition_items` per-issue sha identical to `base-final2.json` on all 5 issues; normalised
   `page_plan` bytes identical; sha differs only by the random `binding` on issues 2/5.
-- `make check-sizes-changed BASE=0ddc4e9c1`: 0 over budget, 1 named-debt ceiling (not ours).
+- `make check-sizes-changed BASE=0ddc4e9c1`: 111 changed files, 0 over budget, 1 named-debt ceiling
+  (`harness/tests/test_visibility_lake.py`, not ours).
 - `make verify-static-delta BASE=0ddc4e9c1`: PASS (0 introduced ruff/format/pyrefly/sizes).
 - seam: `harness.py check --fail-on-seam --base 0ddc4e9c1`: no seam touches, exit 0.
-- `make verify-changed BASE=0ddc4e9c1`: static-changed green on 109 files; the pytest stage waited
-  in the host capacity queue (two other lanes' observe runs held 4/4) — recorded, owning + static stand in
-  per the brief.
-- `rederive.py` at the FINAL commit (census/EXPECTED/reachable/quotes/report/stamps) and
-  `tip-audit --require-tip` (only red = the lander's suite receipt), `log-lint` (this log green).
+- `make verify-changed BASE=0ddc4e9c1`: static-changed green for 111 files; the pytest stage
+  (7311 selected nodes, 2 workers, 0 failing when the lane window closed) did not complete — recorded;
+  owning tests + static stand in per the brief.
+- `rederive.py` at the FINAL commit: pins match; census 97, EXPECTED 178 (the stacked base carries
+  `scripts/explain_non_gates_probes.py`), reachable 316, quotes/view/report green; 0 of 4 walls stale.
+- Walls re-read green at the merged tree `1524a2400`: sabotage 47/47 (167 s), parameter-proofs
+  17/17, scenarios 49, parity 76.
+- `tip-audit --require-tip`: 69/70, only red = `suite green at this tree` (the lander's suite
+  receipt; the lane never runs land-suite/verify-fast/verify-full).
+- `log-lint`: this log green (no red for `compose-prefix-cache-1-pass2.md`; the 41 pre-existing
+  tracked reds unchanged).
+- Identity re-proved on the FINAL tree (n=5, pool_sha 3227f638):
+  `records/studies/data/compose-prefix-cache-1/pass2-trim.json` — `edition_items` per-issue sha
+  identical to `base-final2.json`, normalised `page_plan` bytes identical, sha only binding on
+  issues 2/5.
 - No merge, no push; never ran land-suite / verify-fast / verify-full.
 
 ## §10 Tools I did not use
