@@ -159,9 +159,25 @@ def furniture_area(frame: Frame) -> Box:
     return Box(frame.margin_left_px, 0, frame.content_px, frame.height_px)
 
 
+#: Bounded identity memo: the critic asks one page for its boxes from many rules (the rhythm
+#: judge, the art law, the badness tally). The page is immutable; the weak reference keeps no
+#: page alive, and the list is copied out so a caller cannot reorder the cache.
+_BOXES: dict[int, tuple[object, tuple[Box, ...]]] = {}
+_BOXES_MAX = 4096
+
+
 def boxes_of(page: Page) -> list[Box]:
     """One page's primitives, as the rectangles the reader paints into (transform bounds)."""
-    return [Box(*drawn_box(p), p) for p in page.primitives]
+    hit = _BOXES.get(id(page))
+    if hit is not None and hit[0]() is page:  # type: ignore[operator]
+        return list(hit[1])
+    boxes = tuple(Box(*drawn_box(p), p) for p in page.primitives)
+    if len(_BOXES) >= _BOXES_MAX:
+        _BOXES.clear()
+    import weakref
+
+    _BOXES[id(page)] = (weakref.ref(page), boxes)
+    return list(boxes)
 
 
 #: The pages that print a running head: a body page and the contents. The cover and the back
