@@ -129,8 +129,8 @@ def install_wrappers() -> None:
         }
         return result
 
-    ingest_mod.run_ingest = run_ingest_probe  # type: ignore[assignment]
-    refresh_mod.run_ingest = run_ingest_probe  # type: ignore[assignment]
+    ingest_mod.run_ingest = run_ingest_probe
+    refresh_mod.run_ingest = run_ingest_probe
 
     # Repository and service phases, in the order run_ingest calls them.
     _wrap(SourceRepository, "get", "db.source_get")
@@ -206,7 +206,7 @@ def install_wrappers() -> None:
             HEADER_EVENTS.append(event)
         return response
 
-    httpx.AsyncClient.send = send_probe  # type: ignore[method-assign]
+    httpx.AsyncClient.send = send_probe
 
     # The commit and the wait are per source / the whole run.
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -229,7 +229,7 @@ def install_wrappers() -> None:
         )
         return out
 
-    refresh_mod.wait_for_sources = wait_probe  # type: ignore[assignment]
+    refresh_mod.wait_for_sources = wait_probe
 
     orig_list = SourceRepository.list_for_profile
 
@@ -239,7 +239,7 @@ def install_wrappers() -> None:
         _add("db.list_for_profile", (time.perf_counter() - t0) * 1000.0)
         return out
 
-    SourceRepository.list_for_profile = list_probe  # type: ignore[method-assign]
+    SourceRepository.list_for_profile = list_probe
 
 
 def _capture(value: Any, sink: Any) -> Any:
@@ -398,7 +398,7 @@ async def main(args: argparse.Namespace) -> None:
         async def stub_compose(self: Any, *a: Any, **k: Any) -> uuid.UUID:
             return stub_id
 
-        ComposeService.compose = stub_compose  # type: ignore[method-assign]
+        ComposeService.compose = stub_compose
 
     settings = load_settings()
     perf_dir = settings.performance_dir
