@@ -1,7 +1,7 @@
 # repo-context-layers — work log
 
-**Wall clock:** 2026-12-17T03:52:35-05:00 → 2026-12-17T04:03:02-05:00 (10.5 min)   **Commands:** 22   **Guarded seconds:** 83.5 s (verify-changed) + seam gate
-**Tip at start:** 90565a148   **Tip at end:** (see report)   **Files touched:** 15
+**Wall clock:** 2026-12-17T03:52:35-05:00 → 2026-12-17T04:08:50-05:00 (16.3 min)   **Commands:** 26   **Guarded seconds:** 83.1 s (verify-changed) + 119.1 s sabotage wall + seam gate
+**Tip at start:** 90565a148   **Tip at end:** (see report)   **Files touched:** 18
 
 ## LOG
 
@@ -19,6 +19,12 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=90565a148", "exit": 0, "why": "0 introduced after pyrefly narrowing fix"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 90565a148", "exit": 0, "why": "seam gate executed 3 checks for composition + schema"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=90565a148", "exit": 0, "why": "47 passed, 1 skipped, 83.5 s, peak 498 MB, 3 selected test files"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "work-log tip-audit mention moved records 33->34 (total 75->76); §6 re-quoted 86+84+76+44=290"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "1 of 4 walls stale at 61246f021: sabotage re-read 47/47 BITE, 119.1 s; tip_stamps.json committed"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 pass at 60889d408 clean; 1 red = suite green at this tree (lander's land-suite receipt, expected in a lane)"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "30 pre-existing red tracked logs at the base; repo-context-layers.md is not among them (0 matches)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=90565a148", "exit": 0, "why": "final clean commit: 47 passed, 1 skipped, 83.1 s (static 8.1 s + tests 73.5 s), peak 121 MB"}
+{"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=90565a148; make verify-static-delta BASE=90565a148", "exit": 0, "why": "1 changed file 0 over; static delta PASS 0 introduced"}
 ```
 
 ## 1. Where I started, and why there
@@ -103,10 +109,12 @@ path: `records/studies/` is not a tracked directory here; the shared study tree 
 
 ## 9. Honest numbers
 
-- Test gate: 159 lines, 3 tests, 0.97 s warm — **evidenced** (pytest output).
-- `verify-changed`: 83.5 s, 47 passed / 1 skipped, peak 498 MB — **evidenced** (receipt
-  `20261217T090114-7073c15430`).
-- Work time ~10.5 min to first complete tree (03:52:35 -> 04:03:02) — **evidenced** (clock readings).
+- Test gate: 149 lines, 3 tests, 0.97 s warm — **evidenced** (pytest output).
+- `verify-changed`: 83.1 s, 47 passed / 1 skipped, peak 121 MB at the final commit — **evidenced**
+  (receipt `20261217T090734-7855c4ad71`; first run 83.5 s / 498 MB cold).
+- Work time 16.3 min to final checks (03:52:35 -> 04:08:50) — **evidenced** (clock readings).
+- Wall stamps: sabotage re-read at 61246f021, 47/47 BITE in 119.1 s — **evidenced**
+  (`scripts/tip_stamps.json`, rederive output).
 - "Eight context files answer the owner ask" — **unevidenced** until a reader tries the path; the
   mechanical half (headings/paths/index) is evidenced by the test.
 - Brief premise "54 unlanded branches" vs 23 active `origin/lane/*` — **evidenced** by branch
