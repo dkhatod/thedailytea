@@ -1,6 +1,6 @@
 # compose-walk-speed-1-pass2 — work log
 
-**Wall clock:** 2026-12-17T11:11:50-05:00 → 2026-12-17T11:30:00-05:00   **Commands:** ~40   **Guarded seconds:** unknown
+**Wall clock:** ~2026-12-17T10:45:00-05:00 (derived; `lane-start` stamped 11:11:50 late) → 2026-12-17T11:17:06-05:00   **Commands:** ~45   **Guarded seconds:** unknown
 **Tip at start:** 4be8047f5   **Tip at end:** see `git log -1`   **Files touched:** 107 changed vs base (merge + fixes)
 
 ## LOG
@@ -16,6 +16,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 4be8047f5", "exit": 0, "why": "PASS: new 0; ruff/format/pyrefly clean"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 4be8047f5", "exit": 0, "why": "no seam touches"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=4be8047f5", "exit": 2, "why": "static green for 107 files (9.5 s); tests selected 642 files, killed at 4000 MB memguard cap (peak 4002 MB, exit 137, 220 s) — owning suites run instead"}
+{"t": "2026-12-17T11:15:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py (clean tree, twice)", "exit": 0, "why": "census 96, EXPECTED 173, reachable 311; report --check green; walls recorded at 9102733c5: sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76"}
+{"t": "2026-12-17T11:16:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 at 9951d58b5 clean tree; only red is the lander's suite receipt (evidence/suite_green.json stale at 770cb1ef6320)"}
+{"t": "2026-12-17T11:16:30-05:00", "stamp": "observed", "cmd": "make log-lint", "exit": 1, "why": "our log not among the 39 pre-existing history reds (§10 0 unknown; 56 of 99 carry LOG)"}
 ```
 
 ## 1. Where I started, and why there
