@@ -28,8 +28,8 @@ PINNED_ROWS_50 = "5f0f7d5c60c8211e165badc318005d95a624423f965754e405730a53bbd00f
 #: escape_scoring.py and splits selector/escape tests into their own modules;
 #: lane/escape-at-landing adds scripts/escape_rate.py, scripts/tests/test_escape_rate.py,
 #: scripts/parameter_inputs_escape_rate.py and evidence/projection/census_tables.py, and
-#: re-records evidence/projection/census.py 929 -> 645 after that split.
-PINNED_WRITTEN_50 = "72a89c18abd1172cd55da8d21aa7daaad4542f7c3c8ce37468c86b4c2a866bf7"
+#: re-records census.py 929 -> 645; pass2 adds land_rows.py and test_escape_rate_json.py.
+PINNED_WRITTEN_50 = "67677a6fa71c61028c2bcc97c011a37467265097ac1495adb1f0909022d7d1e9"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
