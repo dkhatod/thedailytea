@@ -15,7 +15,7 @@ Both legs are needed and nothing else is: the previous `residual` declaration (`
 `scripts/reachable.py`, which print through `lanes_leases` / `report_lines`) is gone because the
 printer leg now reaches both -- they are named by `make lanes` and `make reachable`.
 
-**The one carved-out path is `harness/bin/tdt_test_visibility/` (72 modules).** It is a tooling
+**The one carved-out path is `harness/bin/tdt_test_visibility/` (70 modules).** It is a tooling
 package, not a set of pages: no Makefile recipe names it (the recipes reach it through
 `harness/bin/observe`: `test-visible`, `visibility-report`, `visibility-ingest`, `mttc`), and its 6
 renderer-named modules (`render_markdown.py`, `summary.py`, `vtsummary.py`, `mttc.py`,
