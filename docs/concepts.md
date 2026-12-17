@@ -8,8 +8,8 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1442 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2607 either way.
+- **1443 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2608 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
