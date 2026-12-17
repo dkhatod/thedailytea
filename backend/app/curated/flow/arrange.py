@@ -144,24 +144,39 @@ def walked(
         cuts: Mapping[str, Cut],
         frame: Frame,
         step_list: Sequence[float],
-    ) -> list[PagePlan]:
-        """A scale walk's composes in one batch: the same count and cost identity as serial.
+        _ignored_cost: Callable[[PagePlan, float, Style, Frame], float],
+    ) -> tuple[list[tuple[float, float]], PagePlan, float, float]:
+        """A scale walk's composes in one batch: the same count and cost ledger as serial.
 
-        `best_at` costs the returned papers in its own step order after the batch; every
-        one belongs to `chosen`, so the identity `counted_cost` records is set once, and the
-        allowance is charged one call per step exactly as a serial walk charged it.
+        The batch measures every step with the pure `cost` the walk was handed (never the
+        counting wrapper, whose state lives in this process), and this records the charges
+        under the candidate's identity in the style's step order, charges the allowance once
+        per step, and returns the winner's paper — every side effect a serial walk made.
         """
         nonlocal composed_calls
         raw_batch = getattr(compose_at, "batch", None)
         if raw_batch is not None:
-            papers = raw_batch(style, chosen, facts, cuts, frame, step_list)
-        else:
-            papers = [
-                compose_at(style, chosen, facts, cuts, frame, step) for step in step_list
-            ]
-        composed_calls += len(papers)
-        last_identity[0] = identity_of(chosen)
-        return papers
+            charges, paper, step, charged = raw_batch(
+                style, chosen, facts, cuts, frame, step_list, cost
+            )
+        else:  # pragma: no cover - the drawer always carries a batch
+            charges = []
+            paper = None
+            step, charged = step_list[0], 0.0
+            for one in step_list:
+                made = compose_at(style, chosen, facts, cuts, frame, one)
+                value = cost(made, one, style, frame)
+                charges.append((one, value))
+                if paper is None or value < charged:
+                    paper, step, charged = made, one, value
+            paper = paper  # type: ignore[assignment]
+        composed_calls += len(step_list)
+        identity = identity_of(chosen)
+        last_identity[0] = identity
+        bucket = step_costs.setdefault(identity, {})
+        for one, value in charges:
+            bucket[one] = value
+        return charges, paper, step, charged  # type: ignore[return-value]
 
     setattr(counted_compose, "batch", counted_batch)
 

@@ -357,13 +357,10 @@ def best_at(
     picked = (pinned_step,) if pinned_step is not None else tuple(steps)
     batch = getattr(compose_at, "batch", None) if pinned_step is None else None
     if batch is not None and len(picked) > 1:
-        papers = batch(style, candidate, facts, cuts, frame, picked)
-        pairs = list(zip(picked, papers, strict=True))
-    else:
-        pairs = [
-            (step, compose_at(style, candidate, facts, cuts, frame, step)) for step in picked
-        ]
-    for step, composed in pairs:
+        _charges, composed, step, _charged = batch(style, candidate, facts, cuts, frame, picked, cost)
+        return composed, step
+    for step in picked:
+        composed = compose_at(style, candidate, facts, cuts, frame, step)
         charged = cost(composed, step, style, frame)
         if best is None or charged < best[0]:
             best = (charged, step, composed)
