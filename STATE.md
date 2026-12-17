@@ -33,16 +33,18 @@ Spec: harness-local/agent-workflow/reviews/grab-completeness-2.json.
 - **Merge hygiene**: `test_refresh_defer_db.py` patch also repointed to `refresh_batch.run_ingest`;
   `size_budgets.json` reconciled to merged actual sizes (fullstory 556, substack 385, lowered split
   rows, `edition_header` dropped under 50) and both >=50 pins re-derived;
-  `test_projection_quotes` reads its explain-map baseline from `census.json`.
+  `test_projection_quotes` and `test_land_train_derived_docs` read the explain-map baseline from
+  the census instead of a hardcoded number; `docs/data-model.md`, `docs/postgres-architecture.md`,
+  `docs/user-flows.md` re-read and verified 2026-12-17 after `repositories/` and `worker.py` moved.
 
 ## Checks at the final tree
 - Owning fast tests: 185 passed (21.4 s, 29 files); slow Postgres proofs: 11 passed (7.8 s,
-  5 files, fresh scratch DB `dailytea_gc2b_test` with `alembic upgrade head`).
+  5 files, fresh scratch DB `dailytea_gc2b_test` with `alembic upgrade head`); doc freshness green.
 - `scripts/tests/test_projection_census.py`, `test_concepts.py`, `test_projection_quotes.py`,
   `test_grab_probe.py`, `test_check_sizes_write_tree.py`, `test_static_argv_parity.py`: 70 passed.
 - `check_doc_citations.py`: exit 0 (0 bad citations); `sabotage --strict-coverage`: 47/47 BITE
   (read by rederive at 36ff04791); parameter-proofs 17/17; scenarios 49; parity 76.
-- `check_sizes --changed --base 0d0687fbb`: 72 changed, 0 over budget, 0 over ceiling.
+- `check_sizes --changed --base 0d0687fbb`: 74 changed, 0 over budget, 0 over ceiling.
 - `static_delta --base 0d0687fbb`: PASS (ruff 0, format 0, pyrefly 0 introduced).
 - Seam gate `harness.py check --fail-on-seam --base origin/land/final5`: passed, 3 checks
   (plugins, schema).

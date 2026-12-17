@@ -1,7 +1,7 @@
 # grab-completeness-2-pass2 — work log
 
 **Wall clock:** 2026-12-17T13:10:00-05:00 → 2026-12-17T14:40:00-05:00 (~90 min)   **Commands:** 38   **Guarded seconds:** ~770 (rederive walls 330 s, view test 70 s)
-**Tip at start:** origin/land/final5 @ 0d0687fbb   **Tip at end:** pending   **Files touched:** 74
+**Tip at start:** origin/land/final5 @ 0d0687fbb   **Tip at end:** 36f7b4a16   **Files touched:** 74
 
 ## LOG
 
@@ -27,6 +27,8 @@
 {"t": "~14:30", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "69/70 · 1 red · 0/4 walls STALE at 98091c6b7; only RED is the lander's suite receipt"}
 {"t": "~14:34", "stamp": "derived", "cmd": "uv run pytest <29 owning fast files> -q", "exit": 0, "why": "185 passed in 21.4 s"}
 {"t": "~14:36", "stamp": "derived", "cmd": "TEST_DATABASE_URL=... uv run pytest <5 slow DB files> -q", "exit": 0, "why": "11 passed in 7.8 s (alembic upgrade head applied to a fresh scratch DB first)"}
+{"t": "~14:52", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_check_doc_freshness.py scripts/tests/test_land_train_derived_docs.py", "exit": 1, "why": "two stack reds found: docs/data-model, postgres-architecture, user-flows verified date behind moved repositories/worker; land_train synthetic test hardcoded the old explain-map baseline 19861"}
+{"t": "~14:58", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_check_doc_freshness.py::test_this_tree_is_green_and_measures_the_dozen scripts/tests/test_land_train_derived_docs.py::test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_checks -q", "exit": 0, "why": "green: verified bumped to 2026-12-17; the test reads the census baseline from view.py"}
 ```
 
 ## 1. Where I started, and why there
@@ -125,7 +127,12 @@ re-quoted; taking `--ours` lost them, so I restored pass2's file and re-ran `red
 - **Stack merge + conflict resolution:** 21 conflicts across two merges (evidenced: merge commits
   `dc4c0c22e`, `aed06add0`) — ~25 min.
 - **Walls re-read:** 4 green at `36ff04791` (evidenced: tip_stamps commit) — ~6 min.
-- **Unmeasured:** live dev-pool `make grab-probe` (unevidenced, left for the lander).
+- **Stack reds found and fixed after the first green pass:** `test_refresh_defer_db.py` patched
+  `app.services.refresh.run_ingest`; `test_check_doc_freshness` named three pages whose governed
+  paths moved today (`repositories/`, `worker.py`); `test_land_train_derived_docs` hardcoded the
+  old explain-map baseline `19861`.
+- **Unmeasured:** live dev-pool `make grab-probe` (unevidenced, left for the lander); the whole
+  suite (`verify-fast` fallback) is the lander's receipt.
 
 ## 10. Tools I did not use, and why
 
