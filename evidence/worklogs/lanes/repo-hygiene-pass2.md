@@ -165,9 +165,11 @@ Nothing blocked. Two tools would have saved a loop:
 
 - Red reproduced at the base tip: 1 failed in 2.55 s (`evidenced`). Final-commit owning selection:
   63 passed in 18.26 s; 7-file owning set 100 passed, 1 skipped in 101.57 s (`evidenced`).
-- Census delta at the final tree: `explain` 83 -> 84 total, records 12 -> 13; `tip-audit` docs
-  3 -> 2 (STATE.md rewritten), records 24 -> 25 (this worklog), total unchanged 63; sum 271 -> 272;
-  `census.json` diff 2 values, doc §6 three values (`evidenced`).
+- Census delta at the final tree: `explain` 83 -> 85 total, records 12 -> 14 (one from the
+  repo-hygiene worklog row, one from THIS worklog's own 7-file owning-tests row — the rule catching
+  itself); `tip-audit` docs 3 -> 2 (STATE.md rewritten), records 24 -> 25 (this worklog), total
+  unchanged 63; sum 271 -> 273; `census.json` diff 2 values in each of two passes, doc §6 three
+  values (`evidenced`).
 - `mine` (this lane's diff): 10 files, 7 commits; `verify-changed` 12.1 s green; `static_delta`
   PASS; `check-sizes-changed` 1 file 0 over; `walls` 1 of 4 re-read in 53.6 s (`evidenced`).
 - Pre-existing reds reported, not mine: `make verdict` UNKNOWN (exit 2 — no verify-fast run in the
