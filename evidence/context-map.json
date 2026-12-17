@@ -7,8 +7,7 @@
         "backend/tests/test_migration_substack.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
-      ],
-      "why": "loaded by spec_from_file_location; deferred so alembic never walks it"
+      ]
     },
     {
       "glob": "backend/migrations/env.py",
@@ -22,8 +21,7 @@
         "backend/tests/test_test_database_head_guard.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
-      ],
-      "why": "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
+      ]
     },
     {
       "glob": "backend/migrations/versions/*.py",
@@ -38,16 +36,14 @@
         "backend/tests/test_test_database_head_guard.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
-      ],
-      "why": "alembic loads a version file by filename, not by import; the graph test walks every revision and the migration DB tests apply head"
+      ]
     },
     {
       "glob": "evidence/projection/census.json",
       "tests": [
         "scripts/tests/test_projection_census.py",
         "scripts/tests/test_view.py"
-      ],
-      "why": "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
+      ]
     },
     {
       "glob": "evidence/projection/census.py",
@@ -55,8 +51,7 @@
         "scripts/tests/test_projection_census.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
-      ],
-      "why": "the test launches evidence/projection/census.py by argv; no import statement names it"
+      ]
     },
     {
       "glob": "evidence/projection/census_classes.py",
@@ -64,8 +59,7 @@
         "scripts/tests/test_projection_census.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
-      ],
-      "why": "the CLASSES table split out of evidence/projection/census.py; test_projection_census re-derives every class"
+      ]
     },
     {
       "glob": "harness/bin/harness.py",
@@ -80,16 +74,14 @@
         "harness/tests/test_scrub_reserved.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
-      ],
-      "why": "the CLI entry point tests spawn as a child (two through scrub_support.run); no import names it"
+      ]
     },
     {
       "glob": "harness/tests/fixtures/p8-toy/*.py",
       "tests": [
         "harness/tests/test_p8_toy.py",
         "harness/tests/test_primitive_duplication.py"
-      ],
-      "why": "the test copies the toy fixture and runs app.py and check.py as children"
+      ]
     },
     {
       "glob": "scripts/brief_check.py",
@@ -98,8 +90,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/check_doc_freshness.py",
@@ -108,8 +99,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/check_doc_headings.py",
@@ -118,8 +108,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/export_faces.py",
@@ -128,8 +117,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/export_tokens.py",
@@ -138,8 +126,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/gen_page_roles.py",
@@ -148,8 +135,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "the test runs `scripts/gen_page_roles.py --check` as a subprocess"
+      ]
     },
     {
       "glob": "scripts/instance_curated_fonts.py",
@@ -158,8 +144,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/migrate.py",
@@ -168,8 +153,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "the test runs it as a subprocess (`--help`, `--check`); no import statement names it"
+      ]
     },
     {
       "glob": "scripts/pytest_counts.py",
@@ -178,8 +162,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "the test runs it through proc_run argv; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/repo_search.py",
@@ -188,8 +171,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by spec_from_file_location in the test; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/review_verdict.py",
@@ -198,8 +180,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "the test drives its CLI through subprocess argv; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/seam_impact.py",
@@ -208,8 +189,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "the test drives its CLI through subprocess argv; no import statement names it"
+      ]
     },
     {
       "glob": "scripts/setup.py",
@@ -218,8 +198,7 @@
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py",
         "scripts/tests/test_script_cli_imports.py"
-      ],
-      "why": "loaded by path and driven as a subprocess in the test; no import statement names it"
+      ]
     }
   ],
   "doc_triggers": [

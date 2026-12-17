@@ -167,8 +167,10 @@ def _harness(root: Path) -> dict[str, Any]:
         return {"data_edges": [], "seam_checks": {}, "doc_triggers": []}
     parsed = tomllib.loads(path.read_text(encoding="utf-8"))
     visibility = parsed.get("visibility", {})
+    # The `why` prose is the harness seam's own; the map stores only the routable fields (a
+    # generated map that echoed the prose counted as a consumer in the projection census).
     edges = [
-        {"glob": row["glob"], "tests": list(row.get("tests", [])), "why": row.get("why", "")}
+        {"glob": row["glob"], "tests": list(row.get("tests", []))}
         for row in visibility.get("data_edges", [])
         if "glob" in row
     ]

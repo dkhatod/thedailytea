@@ -362,7 +362,10 @@
    "targets": [
     "verify-static-changed"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/context_budget.py",
+    "scripts/context_map.py"
+   ],
    "ir": [
     "concepts"
    ],
@@ -1945,11 +1948,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 85,
+   "total": 86,
    "code": 41,
    "docs": 11,
    "tests": 20,
-   "records": 13,
+   "records": 14,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2134,11 +2137,11 @@
    ]
   },
   "scorecard": {
-   "total": 44,
+   "total": 45,
    "code": 19,
    "docs": 11,
    "tests": 2,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2976,7 +2979,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 21,
+  "json": 25,
   "brief": 0
  },
  "byte_baselines": {
