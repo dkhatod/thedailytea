@@ -244,3 +244,65 @@ anyOf fields). Guarded by `test_reader_plan.py::test_the_reader_schema_marks_abs
 2 source-plugin failures reproduced at base ab6df69e9: 2 failed in 4.11 s). The final commit's rederive, wall refresh,
 tip-audit and log-lint results are cited in the lane report.
 
+
+## 12. Pass 3 — merge onto the landed read path (682f0295c)
+
+**Merge (`origin/land/final5`, 682f0295c)** into `lane/page-plan-wire-1-pass2` → `lane/page-plan-wire-1-pass3`:
+13 conflicts, 4 semantic code collisions, resolved as one design:
+
+1. **Both edition routers.** `backend/app/api/v1/editions.py` includes `edition_lookup_router` (land's by-number
+   open path) **and** `edition_plan_router` (this lane). Land's stored-plan `GET /editions/{id}/plan` is dropped: the
+   lane's projected/split `/plan` supersedes it, and the stored row stays the judge view
+   (`services.edition_plans.page_plan`). Plan conditional tests were rewritten and the wire tests extended; the
+   lookup route's tests stay.
+2. **Reader state + scope.** `frontend/src/lib/reader/state.svelte.ts` keeps **both** land's
+   `credentials: 'include'` and the lane's per-page `url(name, page?)`. The head preload (`readPathHints.ts`) now
+   points at `${planUrl}?page=1` — the reader's first request (a frame switch still reads the whole plan explicitly,
+   as the comment says); `readPathHints.test.ts`, `read-path.e2e.ts` (first plan request is `?page=1`, reused once,
+   one request per slice) and `state.test.ts` (first request equals the head preload's href and `credentials:
+   'include'`) assert the reuse.
+3. **ETag/encoding — one rule: a strong ETag names the exact bytes of the representation sent** (RFC 9110
+   §8.8.3.3), so gzip and identity carry **distinct strong tags**; `Vary: Accept-Encoding`; `If-None-Match` compares
+   weakly over a tag, a comma list or `*`; a match is a bodiless 304 keeping ETag/Cache-Control/Vary; cache
+   `private, max-age=31536000, immutable`. The precompressed stored-bytes stream stays (zero read-time compression):
+   - API `/plan`: gzip-9 explicitly when `Accept-Encoding` names gzip (the same test its GZipMiddleware uses, so the
+     middleware leaves the body alone) with `Content-Encoding: gzip` on the 200 and a strong ETag over the gzip
+     bytes; identity gets a strong ETag over the canonical JSON; 304 has no Content-Encoding and keeps Vary.
+   - API `/plan/wire`: stored gzip bytes as `application/gzip` (excluded by the gzip middleware, so untouched), the
+     stored strong ETag, `X-Plan-Encoding: gzip`, no Content-Encoding; identity canonical JSON with its own strong
+     ETag; uses `app.http_caching.if_none_match_matches` for the weak conditional comparison.
+   - SvelteKit plan route: streams those bytes, asks the internal hop with `Accept-Encoding: identity` so the
+     middleware never re-compresses the stored artifact, sets `Content-Encoding: gzip` only on a gzip 200, passes
+     `If-None-Match` through and returns the API's bodiless 304 with `httpCache`'s `PLAN_CACHE_CONTROL`, `Vary` and
+     strong ETag; `acceptsGzip` honours `q=0` at the browser hop.
+   - `httpCache.ts`: `weakEtagFor` removed (no weak plan tag is minted); `etagFor` is strong over sent bytes;
+     `ifNoneMatchMatches` unchanged. Generic JSON reads the API's gzip middleware compresses after the route returns
+     (detail/list/cuts/lookup) keep `http_caching.etag_body`'s weak tag shared across codings — stated in
+     `docs/auth-and-api.md` §3 and `docs/composition-engine.md`.
+   - Tests: `test_edition_read_path.py::test_conditional_plan_answers_304_per_coding_with_a_strong_etag` (strong, hash
+     of exact bytes per coding, per-coding 304, list, `*`, weak-form `W/`, stale 200, other frame 200),
+     `::test_a_gzip_tag_does_not_answer_an_identity_conditional`, the wire route test (sha256 ETag over stored bytes,
+     `application/gzip`, list/`*`/`W/`, cross-coding 200, Vary, bodiless 304) and `server.test.ts` (7 tests: stream,
+     identity, `q=0`, distinct strong tags, 304 list/`*`, validation, 404/502).
+4. **Derived/generated + hand docs.** Took land's side of the derived ledgers, then `rederive.py` rewrote every pin
+   (size pins, ADR index, concepts, census 96, projection quotes/`scripts/view.py`, EXPECTED 184, reachable);
+   `openapi.json` and `client.ts` regenerated (`export_openapi.py`, `openapi-typescript@7.13.0`). `docs/auth-and-api.md`,
+   `docs/composition-engine.md`, `STATE.md` hand-resolved to the one ETag rule and both routers.
+
+**Minor followups.** Owning backend test population named, 11 files: `test_edition_read_path.py`,
+`test_edition_plan_api.py`, `test_edition_plan_wire.py`, `test_reader_plan.py`, `test_plan_wire_repo.py`,
+`test_edition_preview_curated.py`, `test_curated_page_plans_repo.py`, `test_openapi_edition_fields.py`,
+`test_edition_api.py`, `test_migration_graph.py`, `test_repositories.py` — **83 passed** (15 + 68; supersedes pass 2's
+"54"). The scout study note under `harness-local/` is a **local, untracked record only**; ADR-0197 and §9 carry the
+numbers.
+
+**Mutations (pass 3).** M1 remove `user_id` from the `_WIRE_CACHE` key →
+`test_an_older_editions_on_demand_wire_is_scoped_to_its_reader` 1 failed (stranger 200), restored. M2
+`reader_plan.etag_for` returns `W/"…"` → `test_conditional_plan_answers_304_per_coding_with_a_strong_etag` failed,
+restored. M3 drop `credentials: 'include'` → `state.test.ts` 1 failed, restored.
+
+**Checks (pass 3).** Owning backend 83 passed; owning frontend vitest 5 files / 48 passed (state, readPathHints,
+plan server, httpCache, hooks.server) + identity/Print 2 files / 7 passed + `read-path.e2e.ts` 3 passed after the
+per-slice assertion; `npm run check` 0 errors / 3 pre-existing warnings; sizes 0 over (20 changed files); seam gate;
+static delta; rederive clean (walls refreshed, every pin matches, 0/4 stale); tip-audit; log-lint; verify-changed —
+results at the final commit in the lane report.
