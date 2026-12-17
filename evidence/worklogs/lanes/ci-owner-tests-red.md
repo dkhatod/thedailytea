@@ -24,6 +24,8 @@
 {"t": "2026-12-17T12:00:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=4be8047f5", "exit": 0, "why": "green: 15 of 828 selected, static 8.6 s + tests 114.4 s = 125.2 s; the 4000 MB cap was not hit"}
 {"t": "2026-12-17T12:03:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70, 0 of 4 walls stale; only red is the lander's suite receipt (evidence/suite_green.json read at 770cb1ef6)"}
 {"t": "2026-12-17T12:03:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/static_delta.py --base 4be8047f5; uv run python scripts/check_sizes.py --changed 4be8047f5", "exit": 0, "why": "static_delta PASS (0 introduced in ruff/format/pyrefly); sizes 0 over budget, 0 over ceiling; no seam touches"}
+{"t": "2026-12-17T12:12:00-05:00", "stamp": "observed", "cmd": "mutation 1: restore land_check._summary's old owner-tests pattern -> pytest -k owner_tests_summary", "exit": 1, "why": "red-proof: 1 failed (`_summary` back to `selected 20 of 827`); restored"}
+{"t": "2026-12-17T12:13:00-05:00", "stamp": "observed", "cmd": "mutation 2: `reds = []` in tests_cmd.main -> pytest scripts/tests/test_tests_reds.py", "exit": 1, "why": "red-proof: 1 failed of 3 (the real pytest child printed no FAILED nodeid); restored, tree clean"}
 ```
 
 ## 1. Where I started, and why there
