@@ -848,7 +848,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 583,
+   "lines": 586,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1514,7 +1514,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 277,
+   "lines": 276,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -3005,7 +3005,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39363,
+  "orphan_lines": 39365,
   "views_without_ir": 0
  }
 }
