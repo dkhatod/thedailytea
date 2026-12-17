@@ -127,8 +127,8 @@ def _render_key(
             memo.slots[(sid, block_name)] = (style, used)
     if used is None:
         return None
-    values = tuple(
-        (name, ctx.values[name]) if name in ctx.values else (name, _ABSENT) for name in sorted(used)
+    values = tuple((name, value) for name, value in ctx.values.items() if name in used) + tuple(
+        (name, _ABSENT) for name in sorted(used) if name not in ctx.values
     )
     try:
         hash(values)
