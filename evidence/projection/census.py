@@ -137,7 +137,6 @@ IR: dict[str, str] = {
     "escalation": r"escalation_paths\.json|verdict_sources",
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
-    "card_doc": r"HEAD_DOC\s*=",
 }
 
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
@@ -173,7 +172,6 @@ CLASSES: dict[str, tuple[str, str]] = {
     ),
     "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
     "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
-    "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
     "scripts/view.py": (
         "view",
         "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "
@@ -307,7 +305,6 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "reads": ["Makefile", "selftest.toml", "explain_*"],
         "modules": [
             "scripts/denominator.py",
-            "scripts/toolbelt_card.py",
             "scripts/explain.py",
             "scripts/view.py",
             "harness/core/selftest.py",

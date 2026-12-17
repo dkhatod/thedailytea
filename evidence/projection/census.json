@@ -1071,7 +1071,7 @@
     "parameter_proofs",
     "registry"
    ],
-   "lines": 481,
+   "lines": 480,
    "tool": "",
    "cls": "view",
    "why": "proofs registry + selftest -> per-number proof"
@@ -1521,27 +1521,6 @@
    "why": "runs one pytest selection under memguard; summary echo"
   },
   {
-   "module": "scripts/toolbelt_card.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 8,
-   "targets": [
-    "card",
-    "help"
-   ],
-   "importers": [
-    "scripts/parameter_inputs.py"
-   ],
-   "ir": [
-    "card_doc",
-    "explain_tables"
-   ],
-   "lines": 202,
-   "tool": "",
-   "cls": "view",
-   "why": "explain_tables PROVENANCE -> the toolbelt card"
-  },
-  {
    "module": "scripts/trial_report.py",
    "found_by": "renderer",
    "functions": [
@@ -1922,10 +1901,10 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
-   "code": 40,
+   "total": 78,
+   "code": 37,
    "docs": 11,
-   "tests": 20,
+   "tests": 18,
    "records": 12,
    "code_files": [
     "Makefile",
@@ -1955,15 +1934,12 @@
     "scripts/instruments.py",
     "scripts/land_gate.py",
     "scripts/makefile_census.py",
-    "scripts/parameter_inputs.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/report_facts.py",
-    "scripts/sabotage_catalogue_gates.py",
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
-    "scripts/toolbelt_card.py",
     "scripts/verdict.py",
     "scripts/verdict_answer.py",
     "scripts/verify_commit.py",
@@ -1980,12 +1956,10 @@
     "scripts/tests/test_explain_targets.py",
     "scripts/tests/test_facts.py",
     "scripts/tests/test_piped.py",
-    "scripts/tests/test_reader_floor.py",
     "scripts/tests/test_scripts_package.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_inputs.py",
     "scripts/tests/test_tool_inventory.py",
-    "scripts/tests/test_toolbelt_card.py",
     "scripts/tests/test_verdict.py",
     "scripts/tests/test_verdict_sources.py",
     "scripts/tests/test_verify_commit.py",
@@ -1993,9 +1967,9 @@
    ]
   },
   "selftest": {
-   "total": 82,
-   "code": 29,
-   "docs": 7,
+   "total": 80,
+   "code": 28,
+   "docs": 6,
    "tests": 21,
    "records": 25,
    "code_files": [
@@ -2025,7 +1999,6 @@
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
     "scripts/static_changed.py",
-    "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
     "scripts/vocab.py"
    ],
@@ -2054,9 +2027,9 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
+   "total": 63,
    "code": 25,
-   "docs": 3,
+   "docs": 1,
    "tests": 11,
    "records": 26,
    "code_files": [
@@ -2462,19 +2435,17 @@
     ],
     "modules": [
      "scripts/denominator.py",
-     "scripts/toolbelt_card.py",
      "scripts/explain.py",
      "scripts/view.py",
      "harness/core/selftest.py"
     ],
     "labels": [
      "denominator",
-     "toolbelt_card",
      "explain",
      "view",
      "selftest"
     ],
-    "folded": 5
+    "folded": 4
    },
    "failures": {
     "reads": [
@@ -2621,7 +2592,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 33,
+   "paths": 32,
    "universe": 5,
    "command": "make sabotage",
    "declared": [
@@ -2654,7 +2625,6 @@
     "pyproject.toml",
     "scripts/__init__.py",
     "scripts/check_doc_citations.py",
-    "scripts/explain_provenance.py",
     "scripts/impact.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
@@ -2669,8 +2639,8 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
-   "universe": 22,
+   "paths": 53,
+   "universe": 21,
    "command": "make parameter-proofs",
    "declared": [
     "harness/parameter_proofs.toml",
@@ -2682,12 +2652,8 @@
     "Makefile",
     "backend/app/core/upscale.py",
     "claims.jsonl",
-    "docs/concepts.md",
-    "docs/harness/HEAD.md",
-    "evidence/facts.jsonl",
+    "docs/",
     "evidence/reds.jsonl",
-    "evidence/reviews.jsonl",
-    "evidence/session/aggregate.json",
     "evidence/tier/counts.py",
     "evidence/tier/table.tsv",
     "harness/__init__.py",
@@ -2711,8 +2677,6 @@
     "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/parameter_proofs.toml",
-    "harness/quarantine.toml",
-    "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
     "harness/selftest.toml",
     "harness/session/__init__.py",
@@ -2727,25 +2691,16 @@
     "scripts/denominator.py",
     "scripts/escapes.py",
     "scripts/evidence.py",
-    "scripts/explain_discovery_pages.py",
-    "scripts/explain_non_gates.py",
-    "scripts/explain_non_gates_lane.py",
-    "scripts/explain_provenance.py",
-    "scripts/explain_queue.py",
-    "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
     "scripts/lanes.py",
     "scripts/law_check.py",
-    "scripts/makefile_census.py",
     "scripts/owns.py",
     "scripts/parameter_inputs.py",
     "scripts/parameter_inputs_pages.py",
     "scripts/parameter_proofs.py",
     "scripts/quick.py",
-    "scripts/reader_floor.py",
     "scripts/size_budgets.json",
-    "scripts/toolbelt_card.py",
     "scripts/trial_report.py"
    ]
   },
@@ -2935,7 +2890,7 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 34
+  "universe_in_any": 33
  },
  "flags": {
   "json": 21,
@@ -2969,32 +2924,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18321,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 111,
+  "targets": 110,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 72,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 94,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
-  "views": 23,
+  "orphans": 86,
+  "views": 22,
   "one_off": 27,
   "different": 37,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.256,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 52
   },
-  "orphan_lines": 39046,
+  "orphan_lines": 38843,
   "views_without_ir": 0
  }
 }
