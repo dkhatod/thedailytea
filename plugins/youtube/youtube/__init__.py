@@ -216,19 +216,17 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
 
 
 async def _via_feed(
-    ctx, config: Config, now: datetime, *, retried: bool = False
+    ctx, config: Config, now: datetime, *, fresh: bool = False
 ) -> list[dict] | TypedFailure:
-    key = _channel_cache_key(config.link)
-    cached = key is not None and _cached_channel(ctx, config.link) is not None
-    target = await _feed_url(ctx, config.link)
+    target = await _feed_url(ctx, config.link, fresh=fresh)
     if isinstance(target, TypedFailure):
         return target
     response = await ctx.http.get(target, headers={"Accept": "application/atom+xml"})
     if response.status_code == 404:
-        if not retried and cached and key is not None:
-            # A cached channel id can go stale: drop it and read the page once for the new id.
-            ctx.state["channels"].pop(key, None)
-            return await _via_feed(ctx, config, now, retried=True)
+        cache, key = ctx.state.get("channels"), f"{config.link.kind}:{config.link.value}"
+        if not fresh and isinstance(cache, dict) and key in cache:
+            cache.pop(key)
+            return await _via_feed(ctx, config, now, fresh=True)
         # YouTube's feed endpoint answers 404 to everyone for hours at a time
         # (seen 2026-11-09, and reported since 2024): retry, never "not found".
         return TypedFailure("unreachable", "youtube feed answered 404")
@@ -241,52 +239,36 @@ async def _via_feed(
     return videos[: config.limit]
 
 
-async def _feed_url(ctx, link: Link) -> str | TypedFailure:
+async def _feed_url(ctx, link: Link, *, fresh: bool = False) -> str | TypedFailure:
     """The `videos.xml` address for a link, looking a page up when needed."""
     if link.kind == "channel":
         return f"{SITE}/feeds/videos.xml?channel_id={link.value}"
     if link.kind == "playlist":
         return f"{SITE}/feeds/videos.xml?playlist_id={link.value}"
-    channel = await channel_from_page(ctx, link)
+    channel = await channel_from_page(ctx, link, fresh=fresh)
     if isinstance(channel, TypedFailure):
         return channel
     return f"{SITE}/feeds/videos.xml?channel_id={channel}"
 
 
-def _channel_cache_key(link: Link) -> str | None:
-    """The `ctx.state["channels"]` key for a link that needs a page lookup, else `None`."""
-    if link.kind in ("channel", "playlist"):
-        return None
-    return f"{link.kind}:{link.value}"
-
-
-def _cached_channel(ctx, link: Link) -> str | None:
-    cache = ctx.state.get("channels")
-    if not isinstance(cache, dict):
-        return None
-    remembered = cache.get(_channel_cache_key(link) or "")
-    if isinstance(remembered, dict) and isinstance(remembered.get("id"), str):
-        return str(remembered["id"])
-    return None
-
-
-async def channel_from_page(ctx, link: Link) -> str | TypedFailure:
+async def channel_from_page(ctx, link: Link, *, fresh: bool = False) -> str | TypedFailure:
     """The channel id behind a handle, `/c/` or `/user/` name or video, from its page.
 
     A `/user/` name has a feed of its own (`videos.xml?user=`), but it answers
     404 while channel feeds answer (checked 2026-11-09), so it goes through
-    its page like the others. A cached id is returned at once; the feed path
-    drops that cache entry and calls back here when its feed answers 404
-    (`_via_feed`), so a stale id is refreshed.
+    its page like the others; a cached id is returned at once and `fresh=True`
+    (after a feed 404 in `_via_feed`) re-reads the page for a new one.
     """
     cache = ctx.state.get("channels")
     if not isinstance(cache, dict):
         cache = {}
         ctx.state["channels"] = cache
-    key = _channel_cache_key(link) or f"{link.kind}:{link.value}"
-    remembered = _cached_channel(ctx, link)
-    if remembered is not None:
-        return remembered
+    key = f"{link.kind}:{link.value}"
+    if fresh:
+        cache.pop(key, None)
+    remembered = cache.get(key)
+    if isinstance(remembered, dict) and isinstance(remembered.get("id"), str):
+        return str(remembered["id"])
     if link.kind == "video":
         url = f"{SITE}/watch?v={link.value}"
     elif link.kind == "handle":

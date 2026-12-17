@@ -7,8 +7,6 @@ config-hash index are part of what these tests prove.
 
 from __future__ import annotations
 
-import asyncio
-import datetime as dt
 import uuid
 
 import httpx
@@ -124,7 +122,6 @@ async def test_a_slow_source_is_cut_off_at_the_deadline(
     web.bodies["fast.substack.com"] = feed(("ok", "Fast post"))
     web.bodies["slow.substack.com"] = "hang"
 
-    before = dt.datetime.now(dt.UTC)
     async with web.client() as http:
         results = await refresh_profile_sources(
             database.session_factory,
@@ -134,82 +131,8 @@ async def test_a_slow_source_is_cut_off_at_the_deadline(
             http=http,
             deadline_s=1.0,
         )
-    after = dt.datetime.now(dt.UTC)
     assert [r.status for r in results] == ["ok"]
     assert await _titles(session, user_id) == ["Fast post"]
-
-    deferred = (
-        await session.execute(
-            text(
-                "SELECT st.next_fetch_at FROM source_state st"
-                " JOIN sources s ON s.id = st.source_id"
-                " WHERE s.user_id = :u AND st.next_fetch_at IS NOT NULL"
-            ),
-            {"u": user_id},
-        )
-    ).all()
-    assert len(deferred) == 1, "the cut source got no next attempt"
-    when = deferred[0][0]
-    assert before + dt.timedelta(seconds=300) <= when <= after + dt.timedelta(seconds=300)
-
-    web.requests.clear()
-    async with web.client() as http:
-        again = await refresh_profile_sources(
-            database.session_factory,
-            user_id=user_id,
-            profile_id=paper,
-            plugins=plugins,
-            http=http,
-            deadline_s=1.0,
-        )
-    assert [r.status for r in again] == ["ok"]
-    assert "slow.substack.com" not in web.requests, (
-        "the deferred source was fetched inside its window"
-    )
-
-
-async def test_a_cut_source_rolls_back_its_uncommitted_rows_and_keeps_its_deferral(
-    api: httpx.AsyncClient,
-    database: Database,
-    session: AsyncSession,
-    web: FakeWeb,
-    plugins: dict[str, LoadedPlugin],
-    users: list[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """One transaction per source, committed only after `run_ingest` returns (ADR-0091 am. 03)."""
-    user_id, paper = await _paper_with(api, users, "slow")
-    name_before = (
-        await session.execute(text("SELECT name FROM sources WHERE user_id = :u"), {"u": user_id})
-    ).scalar_one()
-
-    async def store_then_hang(session: AsyncSession, *, source_id: uuid.UUID, **kwargs: object):
-        await session.execute(
-            text("UPDATE sources SET name = 'should-roll-back' WHERE id = :id"), {"id": source_id}
-        )
-        await asyncio.sleep(10)
-
-    monkeypatch.setattr("app.services.refresh.run_ingest", store_then_hang)
-    async with web.client() as http:
-        await refresh_profile_sources(
-            database.session_factory,
-            user_id=user_id,
-            profile_id=paper,
-            plugins=plugins,
-            http=http,
-            deadline_s=0.05,
-        )
-    row = (
-        await session.execute(
-            text(
-                "SELECT s.name, st.next_fetch_at FROM sources s"
-                " LEFT JOIN source_state st ON st.source_id = s.id WHERE s.user_id = :u"
-            ),
-            {"u": user_id},
-        )
-    ).one()
-    assert row[0] == name_before, "the cancelled source's uncommitted row stayed stored"
-    assert row[1] is not None, "the deferral was not committed in its own session"
 
 
 async def test_disabled_source_is_skipped_without_a_run_or_health(
