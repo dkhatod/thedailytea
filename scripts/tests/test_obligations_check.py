@@ -292,7 +292,10 @@ def test_freeze_preserves_trailing_whitespace_on_the_sha_line(
 
 SHIPPED_CHECKER_INPUTS = {
     "blind-inventory-pinned": ["evidence/projection/census.json", "harness/harness.toml"],
-    "size-budgets-never-raised": ["backend/tests/test_layout_pages.py", "evidence/projection/census.py"],
+    "size-budgets-never-raised": [
+        "backend/tests/test_layout_pages.py",
+        "evidence/projection/census.py",
+    ],
     "lint-imports-clean": ["backend/app/core/x.py", "pyproject.toml"],
     "parameter-guards-hold": ["backend/tests/test_zz_scope_probe.py"],
     "doc-citations-resolve": [
