@@ -13,7 +13,10 @@ from app.curated.contracts.style import Style
 
 from .desks import DeskRecord
 
-_OPEN: dict[tuple[object, ...], tuple[object, object, object, object, tuple[DeskRecord, ...]]] = {}
+_OPEN: dict[
+    tuple[object, ...],
+    tuple[weakref.ReferenceType[Style], object, object, object, tuple[DeskRecord, ...]],
+] = {}
 _OPEN_MAX = 256
 
 
@@ -54,7 +57,7 @@ def open_desks(
     order_key = key[3]
     if (
         hit is not None
-        and hit[0]() is style  # type: ignore[operator]
+        and hit[0]() is style
         and hit[1] == rooms_key
         and hit[2] == hidden_key
         and hit[3] == order_key

@@ -11,7 +11,7 @@ import weakref
 
 from app.curated.contracts.page_plan import Page, drawn_box
 
-_BOXES: dict[int, tuple[object, tuple[object, ...]]] = {}
+_BOXES: dict[int, tuple[weakref.ReferenceType[Page], tuple[object, ...]]] = {}
 _BOXES_MAX = 4096
 
 
@@ -20,7 +20,7 @@ def boxes_of(page: Page) -> list:
     from .geometry import Box
 
     hit = _BOXES.get(id(page))
-    if hit is not None and hit[0]() is page:  # type: ignore[operator]
+    if hit is not None and hit[0]() is page:
         return list(hit[1])
     boxes = tuple(Box(*drawn_box(p), p) for p in page.primitives)
     if len(_BOXES) >= _BOXES_MAX:

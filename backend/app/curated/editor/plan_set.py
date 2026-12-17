@@ -10,6 +10,7 @@ from collections.abc import Collection, Mapping
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.style import Style
+from app.curated.fanout import Executor
 
 from .direction import printed_items
 from .lead import eligible_leads
@@ -33,7 +34,7 @@ def make_plan_set(
     cadence: Mapping[str, int] | None = None,
     no_fit_ids: Collection[str] = (),
     style: Style | None = None,
-    executor: object | None = None,
+    executor: Executor | None = None,
 ) -> PlanSet:
     """Build the incumbent and one whole plan per admissible form and lead.
 
@@ -103,7 +104,7 @@ def make_plan_set(
         for decision in decisions
     ]
     if len(tasks) > 1 and executor is not None:
-        alternates = executor.map(tasks)  # type: ignore[attr-defined]
+        alternates = executor.map(tasks)
     else:
         alternates = [task() for task in tasks]
     for index, choice in enumerate(lead_choices):

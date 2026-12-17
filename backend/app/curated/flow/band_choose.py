@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.edition_shape import BandForm, EditionShape
+from app.curated.contracts.edition_shape import EditionShape
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut

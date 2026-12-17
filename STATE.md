@@ -1,22 +1,32 @@
 # STATE — lane compose-walk-speed-1
 
 **Lane:** `lane/compose-walk-speed-1` @ base `origin/land/final5` = `90565a148`.
-**Worktree:** `/tmp/wt-cws1`.
+**Worktree:** `/tmp/wt-cws1`. Stack tip `3b223b1d2` (merged templates, levers-2,
+axes-trials-pass2, perf-loop-b-bench-followups).
 
-## Stack merged (done)
-- `lane/curated-prune-templates` (`5849a1a17`)
-- `lane/curated-prune-levers-2` (`4c17a7db4`)
-- `lane/curated-prune-axes-trials-pass2` (`11192737a`)
-- `lane/perf-loop-b-bench-followups` (`3b223b1d2`) — arrange.py conflict resolved: prune
-  semantics + stage timers + arrange_compat; derived pins resolved to ours, rederive later.
+## Done
+- Stack merged + `arrange.py` conflict resolved (prune semantics + stage timers + compat).
+- Tip: compose p50 **4.469 s** on the frozen bench pool (`pool_sha 3227f638`, n=5 warm,
+  laptop-shared 2 workers, load 6.7) vs stacked **12.741 s** and base floor **55.227 s**; target
+  ≤ 4.70 s (10× study baseline 47.12 s). `edition_items` identical on all 5 issues; normalized
+  `page_plan` byte lengths identical (sha equal except the per-run `binding` digest).
+- Levers: facts memo (2 227→43 ms), request `MeasureMemo` (brief/render/band/identity/compose
+  key/state_breaks/boxes_of), critic once on the printing paper (1 631→122 ms), colophon once on
+  the settled paper, editorial fast paths + parallel alternates (813→306 ms), fork fan-out
+  (`app/curated/fanout.py`; scale steps / fill rungs / axis trials / editor alternates) driven by
+  the capacity rung with `TDT_COMPOSE_WORKERS` override.
+- Study `records/studies/compose-walk-10x-2026-12-17.md` + data dir; worklog
+  `evidence/worklogs/lanes/compose-walk-speed-1.md`; docs in `.env.example` and
+  `docs/composition-engine-operating.md`.
+- Splits keep every changed file on its `size_budgets.json` budget (`check_sizes --changed
+  3b223b1d2` exit 0); ruff check/format clean.
+- Pins re-derived (census 96, EXPECTED 172, reachable 310, report page).
 
 ## Next command
-Freeze bench pool (`uv run python scripts/probes/compose_bench.py --freeze-pool`), then
-`make bench` at the stacked tip (1 warm-up + 5 issues) and profile one compose.
+`make walls-refresh` (in flight), then `make verify-changed BASE=3b223b1d2`,
+`make tip-audit ARGS=--require-tip` (expect 69/70, the suite receipt is the lander's),
+`make log-lint`; commit stamps/worklog/STATE; do not merge or push.
 
 ## Open question
-Whether the bench's `compose_bench` reads the dev DB profile 8eb9da88 (16 sources) and the
-merged prune tip composes cleanly after the conflict resolution.
-
-## Last thing that worked
-Merges committed, `arrange.py` compiles (py_compile).
+None blocking. Under load 8–10 the same tip measures 4.81–5.02 s — the machine is shared; report
+the load beside the p50. Next lever is the sequential settle ratchet (~40 % of the tip).

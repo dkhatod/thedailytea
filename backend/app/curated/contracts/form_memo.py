@@ -20,7 +20,7 @@ _FORM_MAX = 4096
 _FORMS: dict[tuple[object, ...], Form] = {}
 #: Fast path by the item object itself: the same immutable facts object asks for its form
 #: many times in one editorial pass (a weak reference, so no facts are kept alive here).
-_ITEM_FORMS: dict[int, tuple[object, Form]] = {}
+_ITEM_FORMS: dict[int, tuple[weakref.ReferenceType[ItemFacts], Form]] = {}
 
 
 def _form_key(item: ItemFacts) -> tuple[object, ...]:
@@ -45,7 +45,7 @@ def form_of(item: ItemFacts) -> Form:
     names the same form on a printed row. One function keeps them from disagreeing.
     """
     hit = _ITEM_FORMS.get(id(item))
-    if hit is not None and hit[0]() is item:  # type: ignore[operator]
+    if hit is not None and hit[0]() is item:
         return hit[1]
     key = _form_key(item)
     form = _FORMS.get(key)

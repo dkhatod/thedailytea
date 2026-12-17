@@ -10,8 +10,11 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import OrderedDict
+from collections.abc import Mapping
 
+from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts.dividers import SourcePictures
 from app.repositories.editions import PoolCandidate
 
 #: How many built item facts one worker keeps: one issue's capped pool (`SOURCE_POOL_CAP`
@@ -48,7 +51,7 @@ _FACTS = _FactsMemo()
 
 
 def facts_context_key(
-    source_pictures: object, named_hosts: object, siblings: tuple[str, ...]
+    source_pictures: SourcePictures, named_hosts: Mapping[str, str], siblings: tuple[str, ...]
 ) -> str:
     """One digest of the cross-item context `build_facts` reads beside the version itself."""
     payload = json.dumps(
@@ -92,10 +95,10 @@ def facts_with_memo(
     stored: StoredVersion,
     *,
     siblings: tuple[str, ...],
-    source_pictures: object,
-    named_hosts: object,
+    source_pictures: SourcePictures,
+    named_hosts: Mapping[str, str],
     context_key: str,
-):
+) -> ItemFacts:
     """`build_facts` through the bounded content memo (a refusal is remembered too)."""
     key = facts_key(stored, siblings=siblings, context_key=context_key)
     hit = _FACTS.get(key)
@@ -108,8 +111,8 @@ def facts_with_memo(
         built = build_facts(
             stored,
             siblings=siblings,
-            source_pictures=source_pictures,  # type: ignore[arg-type]
-            named_hosts=named_hosts,  # type: ignore[arg-type]
+            source_pictures=source_pictures,
+            named_hosts=named_hosts,
         )
     except FactsError as error:
         _FACTS.put(key, (False, str(error)))

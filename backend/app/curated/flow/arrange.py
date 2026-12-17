@@ -156,28 +156,18 @@ def walked(
         """
         nonlocal composed_calls
         raw_batch = getattr(compose_at, "batch", None)
-        if raw_batch is not None:
-            charges, paper, step, charged = raw_batch(
-                style, chosen, facts, cuts, frame, step_list, cost
-            )
-        else:  # pragma: no cover - the drawer always carries a batch
-            charges = []
-            paper = None
-            step, charged = step_list[0], 0.0
-            for one in step_list:
-                made = compose_at(style, chosen, facts, cuts, frame, one)
-                value = cost(made, one, style, frame)
-                charges.append((one, value))
-                if paper is None or value < charged:
-                    paper, step, charged = made, one, value
-            paper = paper  # type: ignore[assignment]
+        if raw_batch is None:  # pragma: no cover - the drawer always carries a batch
+            raise FlowError("the scale walk has no compose batch")
+        charges, paper, step, charged = raw_batch(
+            style, chosen, facts, cuts, frame, step_list, cost
+        )
         composed_calls += len(step_list)
         identity = identity_of(chosen)
         last_identity[0] = identity
         bucket = step_costs.setdefault(identity, {})
         for one, value in charges:
             bucket[one] = value
-        return charges, paper, step, charged  # type: ignore[return-value]
+        return charges, paper, step, charged
 
     counted_compose.batch = counted_batch
 

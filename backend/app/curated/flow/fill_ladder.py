@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
+from app.curated.fanout import Executor
 
 from .settle_ends import FILL_TARGET, _fill_kept, _fill_openings
 
@@ -22,7 +23,7 @@ def _fill_settled(
     paper: PagePlan,
     again: Callable[[Mapping[str, int] | None], PagePlan],
     tried: set[str],
-    executor: object | None = None,
+    executor: Executor | None = None,
 ) -> tuple[dict[str, int], PagePlan]:
     """Move each underfilled main to the ending that prints the fullest last page.
 
@@ -46,7 +47,7 @@ def _fill_settled(
             while searched < len(ends):
                 window = ends[searched : searched + width]
                 if executor is not None and len(window) > 1:
-                    papers = executor.map(  # type: ignore[attr-defined]
+                    papers = executor.map(
                         [
                             (
                                 lambda end=end, caps=caps, item_id=item_id: again(

@@ -47,7 +47,11 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
         return abs(step - 0.5)  # 0.5 fills best
 
     fake = PlainExecutor()
-    serial = search.best_at(None, None, {}, {}, None, steps, object(), compose_at, cost)  # type: ignore[arg-type]
+    style_any: Any = None
+    frame_any: Any = None
+    serial = search.best_at(
+        style_any, style_any, {}, {}, frame_any, steps, object(), compose_at, cost
+    )
     made.clear()
 
     def batch(style, candidate, facts, cuts, frame, step_list, cost_fn):
@@ -69,7 +73,9 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
         return charges, chosen[1], chosen[0], chosen[2]
 
     compose_at.batch = batch
-    batched = search.best_at(None, None, {}, {}, None, steps, object(), compose_at, cost)  # type: ignore[arg-type]
+    batched = search.best_at(
+        style_any, style_any, {}, {}, frame_any, steps, object(), compose_at, cost
+    )
     assert serial == batched == (0.5, 0.5)
     assert fake.batches == [1], "one batch carried every step"
     assert sorted(made) == sorted(steps), "every step was composed once"
@@ -117,27 +123,25 @@ def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatc
     monkeypatch.setattr(fill_ladder, "_fill_openings", openings)
     monkeypatch.setattr(fill_ladder, "_fill_kept", kept)
     caps_out: dict[str, int] = {}
+    plan_any: Any = None
+    style_any: Any = None
+    paper_any: Any = Dummy({"body": object()})
 
     def run(executor) -> tuple[int, list[int], list[int]]:
         caps_out.clear()
         called: list[int] = []
 
-        def again(caps):
+        def again(caps: dict[str, int]) -> Any:
             end = int(caps["body"])
             called.append(end)
-            return PagePlanStub(end)  # type: ignore[return-value]
+            return PagePlanStub(end)
 
-        caps, paper = fill_ladder._fill_settled(
-            None,  # type: ignore[arg-type]
-            None,  # type: ignore[arg-type]
-            {"body": 0},
-            Dummy({"body": object()}),  # type: ignore[arg-type]
-            again,
-            set(),
-            executor=executor,
+        result: Any = fill_ladder._fill_settled(
+            plan_any, style_any, {"body": 0}, paper_any, again, set(), executor=executor
         )
+        caps, paper = result
         caps_out.update(caps)
-        return paper.size, called, [caps["body"]]  # type: ignore[attr-defined]
+        return int(paper.size), called, [int(caps["body"])]
 
     serial = run(fanout.SerialExecutor())
     fake_one = run(PlainExecutor(width=1))
@@ -176,7 +180,7 @@ def test_arrange_identity_is_asked_once_per_request(monkeypatch) -> None:
     calls: list[int] = []
     real = Candidate.identity
 
-    def counting(self):  # type: ignore[no-untyped-def]
+    def counting(self: Any) -> str:
         calls.append(1)
         return real(self)
 

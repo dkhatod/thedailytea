@@ -11,13 +11,13 @@ import weakref
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts.form import judge_form
 
-_COMMERCE: dict[int, tuple[object, bool]] = {}
+_COMMERCE: dict[int, tuple[weakref.ReferenceType[ItemFacts], bool]] = {}
 
 
 def is_commerce(item: ItemFacts) -> bool:
     """Whether the facts state that this item sells something (owner decision 24)."""
     hit = _COMMERCE.get(id(item))
-    if hit is not None and hit[0]() is item:  # type: ignore[operator]
+    if hit is not None and hit[0]() is item:
         return hit[1]
     answer = (
         judge_form(

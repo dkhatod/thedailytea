@@ -13,6 +13,7 @@ decision rather than two authorities that can disagree.
 
 from __future__ import annotations
 
+import weakref
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
@@ -37,7 +38,7 @@ class Eligibility:
 
 #: Bounded identity fast path: the same immutable item and rule object asked first by the
 #: form check and then by every desk's selection pass. Weak to the item, so nothing leaks.
-_ELIGIBLE: dict[tuple[int, int], tuple[object, object, Eligibility]] = {}
+_ELIGIBLE: dict[tuple[int, int], tuple[weakref.ReferenceType[ItemFacts], object, Eligibility]] = {}
 _ELIGIBLE_MAX = 4096
 
 
@@ -53,13 +54,11 @@ def eligibility_of(item: ItemFacts, rules: EligibilityRules | None = None) -> El
     carry one reason each, so no caller has to invent a sentence.
     """
     hit = _ELIGIBLE.get((id(item), id(rules)))
-    if hit is not None and hit[0]() is item and hit[1] is rules:  # type: ignore[operator]
+    if hit is not None and hit[0]() is item and hit[1] is rules:
         return hit[2]
     verdict = _eligibility(item, rules)
     if len(_ELIGIBLE) >= _ELIGIBLE_MAX:
         _ELIGIBLE.clear()
-    import weakref
-
     _ELIGIBLE[(id(item), id(rules))] = (weakref.ref(item), rules, verdict)
     return verdict
 
