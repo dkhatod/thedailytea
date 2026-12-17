@@ -256,7 +256,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         assert "full_budget_bytes=19861" in (train / view).read_text(encoding="utf-8")
         assert "# Concepts\n" in (train / concepts).read_text(encoding="utf-8")
         final_readme = (train / readme).read_text(encoding="utf-8")
-        assert "9998-probe-alpha.md" in final_readme and "9999-probe-beta.md" in final_readme
+        assert "probe alpha" in final_readme and "probe beta" in final_readme
         for argv, tail in (
             (
                 [sys.executable, "-m", "pytest", "scripts/tests/test_projection_census.py", "-q"],
