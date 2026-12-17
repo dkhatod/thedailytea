@@ -7,8 +7,8 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1176 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1460 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+- **1177 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1459 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
   until a second consumer appears; `make find TERM=<term>` searches all 2636 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
@@ -42,17 +42,17 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 33 | 278 |
 | `create_app` | `backend/app/main.py::create_app` | — | 16 | 94 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
-| `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 8 | 288 |
+| `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 9 | 288 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
 | `_Job` | `backend/app/worker.py::_Job` | — | 6 | 9 |
-| `_run_compose` | `backend/app/worker.py::_run_compose` | — | 5 | 138 |
+| `_run_compose` | `backend/app/worker.py::_run_compose` | — | 5 | 134 |
 | `create_sync_engine_from_settings` | `backend/app/db.py::create_sync_engine_from_settings` | Build a sync engine for migrations and scripts. | 5 | 24 |
 | `to_sync_url` | `backend/app/db.py::to_sync_url` | Return `url` with the sync psycopg driver explicit. | 5 | 6 |
 | `alembic_config` | `backend/app/migrations.py::alembic_config` | Build the Alembic config. | 3 | 12 |
 | `parse_kinds` | `backend/app/telemetry_kinds.py::parse_kinds` | The kinds a comma-separated setting names; empty means every known kind. | 3 | 18 |
 | `query_report` | `backend/app/telemetry_cli.py::query_report` | Return the fixed report for a job over the owner's local socket. | 3 | 21 |
 | `safe_exception` | `backend/app/logging_utils.py::safe_exception` | — | 3 | 13 |
-| `JobTelemetry` | `backend/app/worker_telemetry.py::JobTelemetry` | Best-effort spans for one job; errors are logged, never raised. | 2 | 10 |
+| `JobTelemetry` | `backend/app/worker_telemetry.py::JobTelemetry` | Best-effort spans for one job; errors are logged, never raised. | 2 | 27 |
 | `SignupMode` | `backend/app/config.py::SignupMode` | §10 signup modes, the first-start default for `instance_settings`. | 2 | 6 |
 | `_JsonFormatter` | `backend/app/main.py::_JsonFormatter` | — | 2 | 15 |
 | `_job` | `backend/app/worker.py::_job` | A claimed job's kind and payload: the paper, the trigger, the slot. | 2 | 25 |
@@ -498,6 +498,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `state_breaks` | `backend/app/curated/contracts/breaks.py::state_breaks` | Every legal break in a body, in body order, each with its score and reasons. | 4 | 46 |
 | `stem` | `backend/app/curated/contracts/absence.py::stem` | The identity of one photograph across the widths its host serves it at (`renditions`). | 4 | 3 |
 | `summary_of` | `backend/app/curated/facts/body_summary.py::summary_of` | `payload.summary` as a string: the source's own card copy, or nothing. | 4 | 4 |
+| `timed` | `backend/app/curated/flow/stage_timer.py::timed` | Report how long the wrapped work took; never changes what it did. | 4 | 10 |
 | `title_key` | `backend/app/curated/contracts/titles.py::title_key` | The form of `title` that two spellings of one story share. | 4 | 16 |
 | `token_for` | `backend/app/curated/flow/composition_facts.py::token_for` | The plane token the route names: one style-owned home for composition values. | 4 | 3 |
 | `trim_title` | `backend/app/curated/facts/titles.py::trim_title` | The title with a series prefix, trailing hashtags and repeated names removed. | 4 | 47 |
@@ -633,7 +634,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `story_exhibit` | `backend/app/curated/flow/exhibit.py::story_exhibit` | The story's plate, when it has `frames` undrawn distinct pictures; else None. | 3 | 18 |
 | `survives` | `backend/app/curated/flow/stills.py::survives` | Whether a cell's shape keeps the picture's envelope: its own aspect, within tolerance. | 3 | 10 |
 | `text_run` | `backend/app/curated/editor/direction.py::text_run` | The longest run of consecutive printed full articles in reading order, or None. | 3 | 38 |
-| `timed` | `backend/app/curated/flow/stage_timer.py::timed` | Report how long the wrapped work took; never changes what it did. | 3 | 10 |
 | `wall` | `backend/app/curated/flow/wall.py::wall` | The wall: every item that earns a screen, sized by the spec's weight fact. | 3 | 247 |
 | `weights_for` | `backend/app/curated/critic/badness.py::weights_for` | The weight of each rule, with the style's own penalties over the provisional ones. | 3 | 6 |
 | `widget_join` | `backend/app/curated/facts/frame_signals.py::widget_join` | Whether a line carries two labels welded by the page: a widget, never a sentence. | 3 | 19 |
@@ -683,6 +683,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Sections` | `backend/app/curated/flow/section_types.py::Sections` | The edition's sections, and the reasons its build learned that belong to no one page. | 2 | 11 |
 | `ShapeRule` | `backend/app/curated/contracts/form_route.py::ShapeRule` | A rung's alternative page shape, and the fact that earns it. | 2 | 22 |
 | `Signature` | `backend/app/curated/critic/variety.py::Signature` | One edition, as the five facts a variety measure compares. | 2 | 9 |
+| `StageTotals` | `backend/app/curated/flow/stage_timer.py::StageTotals` | Sum one compose job's family timings across calls and frames, then report each once. | 2 | 23 |
 | `Story` | `backend/app/curated/editor/stories.py::Story` | One story: its members, the principal among them, and why the others joined. | 2 | 11 |
 | `TransformRow` | `backend/app/curated/contracts/page_draw.py::TransformRow` | A rotation and a skew about a stated origin, as the style states them. | 2 | 25 |
 | `Zone` | `backend/app/curated/flow/templates.py::Zone` | One zone of a band: the block that prints it, its span, and what it needs. | 2 | 29 |
@@ -1274,6 +1275,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_refresh_signatures` | `harness/bin/tdt_test_visibility/lake_ingest.py::_refresh_signatures` | Recompute seen_count/first/last for many signatures in ONE grouped scan. | 3 | 29 |
 | `blind-spots` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot. | 3 | 28 |
 | `cache-hit` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Cache-stage spans by outcome (hit/miss effectiveness). | 3 | 13 |
+| `compose-families` | `harness/bin/tdt_test_visibility/reports_sql/families.py::REPORTS_FAMILIES` | Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition. | 3 | 30 |
 | `defect-density` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures. | 3 | 42 |
 | `hermeticity` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags. | 3 | 45 |
 | `lake_path_text` | `harness/bin/tdt_test_visibility/provenance.py::lake_path_text` | The lake file these commands read, resolved at call time. | 3 | 8 |
@@ -1292,7 +1294,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_module_of` | `harness/bin/tdt_test_visibility/selector_imports.py::_module_of` | Dotted import name for a python file, sys.path roots stripped. | 2 | 23 |
 | `_parse_ts` | `harness/bin/tdt_test_visibility/lake_ingest.py::_parse_ts` | Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns. | 2 | 17 |
 | `command_signature` | `harness/bin/tdt_test_visibility/vitest.py::command_signature` | — | 2 | 15 |
-| `compose-families` | `harness/bin/tdt_test_visibility/reports_sql/families.py::REPORTS_FAMILIES` | Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition. | 2 | 31 |
 | `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 11 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
 | `env-attributed` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift. | 2 | 40 |
