@@ -78,6 +78,12 @@ Bought nothing:
   own docstring says a rule moves to the CI block rather than the budget being raised) and three
   `(workflow, job, step)` rows in `scripts/explain_setup_prerequisites.py`. Price: one 4-minute
   `verify-changed` that I could not read in full (see below) + about 3 minutes of finding the owners.
+- **Editing `AGENTS.md` stale-ifies the `scenarios` wall.** `tip_audit --require-tip` after the doc commits:
+  "scenarios: its certificate was read at 3f7455e43 and this tree is 4b76578f7: 1 of 127 input(s) have changed
+  since (AGENTS.md)". The wall's input set includes `AGENTS.md`, so the last doc wording edit moves it; re-read
+  is 8.4 s (`make scenarios` → 49 cases), and `rederive.py` does it and stamps it. Cost: one stale red, found
+  only because I re-ran tip-audit after the doc commits — a lane that re-derives before its last doc edit ships
+  a stale wall.
 - **`make verify-changed | tail -40` loses the failure names.** verify-changed prints them above the
   summary; the names survive in `.cache/tdt-last-failures.txt` (3 lines). Cost: one `head` that would have
   been a re-run.
