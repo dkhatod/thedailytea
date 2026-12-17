@@ -1,23 +1,40 @@
-# Lane land-train-pass2 — state
+# STATE — lane land-q68 (landing lane/land-train-pass2 onto land/final5)
 
-Pass-2 on `lane/land-train` @ `4084304d0` (worktree `/tmp/wt-lt2`, branch `lane/land-train-pass2`).
-No merge, no push.
+Base = `origin/land/final5` @ `4be8047f5`; lane reviewed at `8b594c1a854`; worktree
+`/tmp/wt-lq68`; branch `lane/land-q68`; worklog `evidence/worklogs/lanes/land-q68.md`; review
+verdict `harness-local/agent-workflow/reviews/land-train-pass2.json` (0 blockers, 4 one-off
+followups).
 
-Done: `test_a_moved_remote_stops_without_force` asserts the exact stop line
-(`STOP: the remote origin/land/final5 moved: expected the floor <sha>`), not `"moved"` which the
-pytest tmp path satisfied. New `scripts/tests/test_land_train_refusals.py` covers per-branch proof
-exit 1, floor-check exit 1, tip-audit exit 1, push argv without `--force`/`-f`, and the moved
-remote issuing no push argv at all (recorded through the injected runner).
+## Already-landed check
 
-Next: final checks at this commit (`make verify-changed BASE=4084304d0`, `check_sizes --changed
-4084304d0`, `static_delta --base 4084304d0`, `make tip-audit ARGS=--require-tip`), worklog,
-report. No merge, no push.
+`8b594c1a854` is not on `origin/land/final5` (merge-base --is-ancestor exit 1, no
+`land_train.py` in `git ls-tree origin/land/final5`, 20 commits reachable only from pass2) —
+the landing was real work.
 
-Last thing that worked: mutation proofs red (guard removed -> 2 failed, 21 passed; `--force` added
--> test_the_push_argv_is_a_plain_fast_forward_push failed), `make verify-changed BASE=4084304d0`
-green (23 passed, static 7.7 s + tests 14.8 s).
+## Rebase
 
-Worklog: `evidence/worklogs/lanes/land-train-pass2.md` (lint-clean for this lane; repo `make
-log-lint` stays red on 25 pre-existing tracked logs). Checks at 281694196: verify-changed green
-(23 passed, 26.2 s), check_sizes 0 over, static_delta PASS, tip-audit 65/66 (suite receipt stale,
-the lander's).
+- `git rebase --onto origin/land/final5 c7178e1f5 lane/land-q68`: 20 lane commits -> 12 kept,
+  8 derived-only dropped empty. Conflicts resolved `--ours` for derived pins/receipts/report
+  (`census.json`, `reachable_pins.json`, `test_script_cli_imports.py`, report page,
+  `tip_stamps.json`, `suite_green.json`, `size_budgets.json`, `test_check_sizes_write_tree.py`,
+  `view.py` budget, `docs/projection-layer-design.md`), lane's for `STATE.md` then rewritten.
+- Kept both sides in `scripts/explain_provenance.py` as the lane's one-line `land-train` row
+  (700/700; the detailed block hit 707 and redded check_sizes).
+- `harness/harness.toml`: declared `evidence/projection/census_classes.py` → `test_projection_
+  census.py` (+ primitive_duplication, named_paths) as a data edge; clears the sabotage
+  BASELINE RED on `test_no_new_blind_python_file_arrives_unpinned` without raising
+  BLIND_PINNED.
+- Derived at the rebased tip: census 96 universe (88 orphans: 34 renderer + 54 printer,
+  23 view / 27 one-off / 38 different), EXPECTED 173, reachable live 305, projection doc
+  §1/§2/§3/§6 re-quoted (explain map 19 861 B, consumers 85|41|11|20|13 · 85|30|7|23|25 ·
+  90|27|5|15|43 · 44|19|11|2|12, sum 304), sizes `land_train.py` 685,
+  `test_land_train_refusals.py` 149, both >=50 name sets re-pinned, view census baseline
+  19 861 B, concepts ledger green (`make concepts ARGS=--check`).
+
+## Next command
+
+`rederive.py` on the clean tree after this worklog/STATE commit (census consumers + report +
+walls refresh), re-quote §6 if a consumer row moved, owning tests clean, then `make land-suite`
+ONCE (receipt alone), `make land-check BASE=4be8047f5 LANE=land-train-pass2`,
+`make tip-audit ARGS=--require-tip`, merge `--no-ff`, push, ls-remote == merge sha, re-run
+`--require-tip` + owning tests at the post-merge sha, remove worktree + branch, report PR #129.
