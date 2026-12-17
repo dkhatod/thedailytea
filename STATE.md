@@ -40,8 +40,18 @@ Base = `origin/land/final5` @ `90565a148`. Worktree `/tmp/wt-cgw`; branch
 - seam gate `--fail-on-seam --base 90565a148`: no seam touches detected.
 - `make reds` timed out at 120 s — not measured, no red attributed.
 
+## Final state (checks at this commit)
+
+- `make verify-changed BASE=90565a148`: green (final run below).
+- `static_delta --base 90565a148`: PASS (0 introduced, 0 pre-existing).
+- `check_sizes --changed 90565a148`: 3 changed python file(s), 0 over budget, 0 over ceiling.
+- seam gate `harness.py check --fail-on-seam --base 90565a148`: no seam touches.
+- `make tip-audit ARGS=--require-tip`: **69/70, 1 red** — only `suite green at this tree` stale
+  (the lander's: this branch does not run `make land-suite`); 0 of 4 walls stale
+  (`sabotage` re-read at `8801c86ff`, 47/47 BITE, 154.8 s).
+- `uvx zizmor@1.30.1 .github/workflows`: no findings (offline mode; 1 ignored, 31 suppressed).
+- GNU Make 4.3 red→green: 5 failed/35 passed → 40 passed (see worklog §2).
+
 ## Next command
 
-Check whether the worklog moved `scripts/rederive.py` (census); re-run `make tip-audit
-ARGS=--require-tip` and `make verify-changed BASE=90565a148` at the final commit (the 1
-suite-receipt red is the lander's), then the report. No merge, no push.
+None: lane ready to land. No merge, no push (per brief).
