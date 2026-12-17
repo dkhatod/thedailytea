@@ -50,90 +50,30 @@ import os
 import re
 import sys
 import time
+import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from compose_bench_pool import freeze_pool as freeze_pool  # pyrefly: ignore[missing-import]
+from compose_bench_pool import freeze_pool  # pyrefly: ignore[missing-import]
 from compose_bench_summary import (  # pyrefly: ignore[missing-import]
-    BAND as BAND,
-)
-from compose_bench_summary import (
-    DEFAULT_RECORD as DEFAULT_RECORD,
-)
-from compose_bench_summary import (
-    FAMILY_STAGES as FAMILY_STAGES,
-)
-from compose_bench_summary import (
-    HEADER_RE as HEADER_RE,
-)
-from compose_bench_summary import (
-    MIN_N as MIN_N,
-)
-from compose_bench_summary import (
-    POOL_MAGIC as POOL_MAGIC,
-)
-from compose_bench_summary import (
-    SCHEMA as SCHEMA,
-)
-from compose_bench_summary import (
-    SNAPSHOT_RE as SNAPSHOT_RE,
-)
-from compose_bench_summary import (
-    Refusal as Refusal,
-)
-from compose_bench_summary import (
-    _pool_meta as _pool_meta,
-)
-from compose_bench_summary import (
-    band as band,
-)
-from compose_bench_summary import (
-    build_record as build_record,
-)
-from compose_bench_summary import (
-    edition_items_sha256 as edition_items_sha256,
-)
-from compose_bench_summary import (
-    frames_plan_digest as frames_plan_digest,
-)
-from compose_bench_summary import (
-    median as median,
-)
-from compose_bench_summary import (
-    normalize_page_plan as normalize_page_plan,
-)
-from compose_bench_summary import (
-    page_plan_digest as page_plan_digest,
-)
-from compose_bench_summary import (
-    pool_header as pool_header,
-)
-from compose_bench_summary import (
-    pool_sha256 as pool_sha256,
-)
-from compose_bench_summary import (
-    pool_snapshot_at as pool_snapshot_at,
-)
-from compose_bench_summary import (
-    record_text as record_text,
-)
-from compose_bench_summary import (
-    redate_delta as redate_delta,
-)
-from compose_bench_summary import (
-    redate_sql as redate_sql,
-)
-from compose_bench_summary import (
-    summarize as summarize,
-)
-from compose_bench_summary import (
-    validate_record as validate_record,
-)
-from compose_bench_summary import (
-    write_record as write_record,
+    DEFAULT_RECORD,
+    MIN_N,
+    SCHEMA,
+    Refusal,
+    _pool_meta,
+    build_record,
+    edition_items_sha256,
+    frames_plan_digest,
+    pool_header,
+    pool_sha256,
+    pool_snapshot_at,
+    redate_delta,
+    redate_sql,
+    summarize,
+    write_record,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -214,13 +154,13 @@ def _seed_pool(scratch_url: str, pool_text: str, snapshot_at: datetime, run_now:
 
     delta = redate_delta(snapshot_at, run_now)
     with psycopg.connect(scratch_url) as conn:
-        conn.execute(pool_text)
+        conn.execute(pool_text.encode("utf-8"))
         for statement in redate_sql(delta):
-            conn.execute(statement)
+            conn.execute(statement.encode("utf-8"))
         conn.commit()
 
 
-def _profile_from_pool(scratch_url: str, pool_text: str) -> tuple[str, str]:
+def _profile_from_pool(scratch_url: str, pool_text: str) -> tuple[uuid.UUID, uuid.UUID]:
     """The pool's own profile and user ids (its header names the profile when present)."""
     profile = pool_header(pool_text).get("profile")
     if not profile:
@@ -231,7 +171,7 @@ def _profile_from_pool(scratch_url: str, pool_text: str) -> tuple[str, str]:
         row = conn.execute("select user_id from profiles where id=%s", (profile,)).fetchone()
     if row is None:
         raise Refusal(f"pool's profile {profile} is not in the seeded database")
-    return profile, str(row[0])
+    return uuid.UUID(profile), uuid.UUID(str(row[0]))
 
 
 def _read_stage_ms(perf_dir: Path, worker_id: str, job_id: int) -> dict[str, float]:
@@ -259,8 +199,8 @@ async def _one_issue(
     session_factory: Any,
     settings: Any,
     plugins: Mapping[str, Any],
-    profile: str,
-    user: str,
+    profile: uuid.UUID,
+    user: uuid.UUID,
     slot: str,
     perf_dir: Path,
     issue_cap: float,
@@ -388,8 +328,8 @@ async def _measure_issue(
 
 async def _drive(
     *,
-    profile: str,
-    user: str,
+    profile: uuid.UUID,
+    user: uuid.UUID,
     slots: Sequence[str],
     perf_dir: Path,
     issue_cap: float,

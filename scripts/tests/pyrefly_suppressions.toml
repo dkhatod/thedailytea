@@ -86,6 +86,13 @@ count = 1
 reason = "`measure_pages` returns `dict[str, object]`, so `pages[\"bytes\"]` is typed `object`; at run time it is the measured `dict[str, int]` byte table, and removing this ignore gives 1 pyrefly error at :884, `Expected a mapping, got object`, which is a typing artifact over a correct merge."
 
 [[suppression]]
+file = "evidence/projection/census.py"
+tool = "pyrefly"
+kind = "missing-import"
+count = 1
+reason = "`census_classes` is a sibling module imported by path: `census.py` runs as `python evidence/projection/census.py` (its own directory on sys.path), and the hand CLASSES table was split out when the file hit its recorded budget"
+
+[[suppression]]
 file = "harness/bin/tdt_test_visibility/agentloop_sections.py"
 tool = "type"
 kind = "no-redef"

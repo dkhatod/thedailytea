@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from compose_bench_summary import POOL_MAGIC, Refusal
+from compose_bench_summary import POOL_MAGIC, Refusal  # pyrefly: ignore[missing-import]
 
 
 def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:

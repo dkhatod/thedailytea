@@ -1118,7 +1118,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 690,
+   "lines": 630,
    "tool": "",
    "cls": "different",
    "why": "compose bench: median compose ms over a frozen pool on a throwaway DB"
@@ -3020,7 +3020,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39672,
+  "orphan_lines": 39612,
   "views_without_ir": 0
  }
 }
