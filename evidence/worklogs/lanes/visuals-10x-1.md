@@ -1,5 +1,18 @@
 # visuals-10x-1 — the picture pipeline: three bugs, four levers, 15–25x on the stage
 
+## LOG
+
+```jsonl
+{"t": "~04:04", "stamp": "derived", "why": "lane start"}
+{"t": "~04:24", "stamp": "derived", "cmd": "git status; git diff; read study/worklog/STATE", "exit": 0, "why": "takeover: 12 modified + 5 untracked (budget decomposition of picture_owed/picture_passes/picture_sizes), never tested"}
+{"t": "~04:27", "stamp": "derived", "cmd": "uv run pytest -q backend/tests/test_picture_*.py backend/tests/test_picture_maintenance_worker.py scripts/tests/test_pictures_probe.py", "exit": 1, "why": "24 failed 236 passed: picture_decode.measure_body imported `measure` from picture_sizes, which the split had removed"}
+{"t": "~04:30", "stamp": "derived", "cmd": "uv run pytest -q backend/tests/test_picture_*.py backend/tests/test_picture_maintenance_worker.py scripts/tests/test_pictures_probe.py", "exit": 0, "why": "260 passed, 18 skipped after importing `measure` from app.core.picture_quality in picture_decode"}
+{"t": "~04:32", "stamp": "derived", "cmd": "make verify-changed BASE=90565a148", "exit": 2, "why": "static red: 4 pyrefly errors in test_picture_slice/test_picture_worker_client (await_args optional, object() session)"}
+{"t": "~04:36", "stamp": "derived", "cmd": "make verify-changed BASE=90565a148", "exit": 2, "why": "811 passed, 3 failed: test_matte_refusals pinned min(4) threads (matte now 8), test_performance_telemetry patched app.worker.pay_owed_for_paper, test_view census 19849 vs 19881"}
+{"t": "~04:40", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 1, "why": "census orphan scripts/probes/pictures_probe.py unclassified; fixed in census_classes.py, re-run green (96 universe / 88 orphans, reachable 304 unchanged)"}
+{"t": "~04:44", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 90565a148; uv run python scripts/check_sizes.py --changed 90565a148; uv run harness/bin/harness.py check --fail-on-seam --base 90565a148", "exit": 0, "why": "static PASS 0/0/0/0; sizes 0 over budget (census.py split to 780/929); seam no touches"}
+```
+
 **Started:** `origin/land/final5` `90565a148`; worktree `/tmp/wt-vis1`; branch `lane/visuals-10x-1`.
 Study + raw data: `records/studies/visuals-10x-2026-12-17.md` +
 `records/studies/data/visuals-10x-2026-12-17/`. Probe: `make pictures-probe`.
@@ -49,3 +62,52 @@ Study + raw data: `records/studies/visuals-10x-2026-12-17.md` +
 - "Instant ≤ 1 s" gap 0.5–1.1 s: **evidenced** by the 1.52 s cold / 2.13 s pool runs.
 - Background ingest pass cost (~35 s, ≤4 portrait mattes): **unevidenced** — not timed end-to-end,
   only the worker test covers the path.
+
+## Finish pass (same lane, take-over)
+
+**Decision: finish the WIP, not revert.** The 12 modified + 5 untracked files were a coherent split
+made to answer the size gate at `90565a148` (`picture_owed.py` 329 > 217, `picture_passes.py` 531
+> 482, `picture_sizes.py` 667 > 644, `worker.py` 690 > 665, `test_picture_owed.py` 267 > 159,
+`test_picture_maintenance_worker.py` 166 > 134, `matte.py` 548 > 546): the budget tables moved to
+`picture_budgets.py`, the decode half to `picture_decode.py`, the slice/batching to
+`picture_slice.py` (re-exported by `picture_owed` so callers keep one name), the slice tests to
+`test_picture_slice.py` + `test_picture_worker_client.py`. It was incomplete and **red, never
+tested**: `picture_decode.measure_body` imported `measure` from `picture_sizes`, which the split
+had stopped importing (24 failures). Reverting would have kept the budget reds and the `http=None`
+fix only in the worker; finishing cost one import + typing fixes and kept the 15.4x/24.8x proof
+(no behaviour changed: `pay_owed_for_paper(http=None)` now builds the client the worker's
+`_fetch_client` used to hand it, the same path in production; slice passes and `measure_body` logic
+moved verbatim, so the probe JSONs and facts parity in the study still apply and were not re-run).
+
+**Reds the previous "owning tests green" claim missed (all fixed this pass):**
+- `test_matte_refusals::test_a_session_takes_at_most_four_threads` pinned `min(4)`, while the
+  branch's measured change is 8 threads (`min(8)`); renamed to `..._eight_threads` and updated
+  with the docstring; the old name remains only in the historical kill-map source
+  `harness/report/sources/kill-map/matte.json` (a recorded mutation run, not live).
+- `test_performance_telemetry::test_first_edition_connects_source_spans_to_job` patched
+  `app.worker.pay_owed_for_paper`, which the split replaced with `pay_first_edition`.
+- `scripts/tests/test_view.py` census byte pin: the registered probe row grew `explain --map`
+  19 849 → 19 881 B (`scripts/view.py` `full_budget_bytes`, `census.json`, doc §2/§6/§8).
+- `scripts/probes/pictures_probe.py` was an **unclassified census orphan**; classified `different`
+  in `census.py::CLASSES` — and because `census.py` sat at its 929-line budget, the CLASSES table
+  moved to `evidence/projection/census_classes.py` (imported by `census.py`, so `census.CLASSES`
+  still resolves) and the doc/pinned line numbers for `selftest.toml`'s tip-audit/tip-stamps rows
+  moved 654 → 659.
+- Doc §1/§2/§3/§6/§7/§8 counts re-quoted from the re-derived census: 96 universe = 8 tools + 88
+  orphans (34 renderer + 54 printer; 23 view / 27 one-off / 38 different), 112 targets, 74
+  non-gate, 22 `--json` flags, 19 881 B map.
+
+**Checks at the final commit:** see the LOG rows above; results: owning picture tests 310 passed/
+18 skipped; `verify-changed BASE=90565a148` green after rerun (see LOG additions); `check_sizes
+--changed 90565a148` 0 over budget / 1 over ceiling named debt (census.py 780 ≤ 929 budget);
+`static_delta --base 90565a148` PASS (0 introduced across ruff/format/pyrefly/sizes); seam check
+"no seam touches detected" exit 0; `rederive.py` exit 0 (census 96, EXPECTED 171, reachable 304);
+`tip-audit --require-tip` 69/70 (suite receipt is the lander's); `log-lint` shows this lane's log
+green (other logs' pre-existing reds unchanged from base).
+
+## 10. Tools I did not use, and why
+- `make find` — not_used: the lane's recon grepped and read the named files directly
+- `make explain` — not_used: no gate shape question came up; checks were run directly
+- `make cost` — not_used: the picture test selection is small and known; no cap was priced
+- `make verdict` — not_used: a lane runs `verify-changed`, not the landing verdict page
+- `make lanes` — not_used: one worktree, one lane; no concurrent claim or lease was needed

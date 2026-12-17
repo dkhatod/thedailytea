@@ -210,14 +210,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
-    Provenance(
-        "pictures-probe",
-        "harness-local/cache/pictures-probe",
-        0,
-        "manual",
-        declared="it writes its raw JSON under --out for a lane to compare, and nothing reads it "
-        "as a gate: the leaderboard is the answer and the exit code only reports a raised job",
-    ),
+    Provenance("pictures-probe", "harness-local/cache/pictures-probe", 0, "manual"),
     Provenance(
         "evidence",
         "none",

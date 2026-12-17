@@ -31,6 +31,17 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 #: the premise check and the report over the harness's own test measurements.
 LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
+        target="pictures-probe",
+        does=(
+            "drives one issue through the worker path on a scratch pool and prints the picture "
+            "pipeline's worst-first leaderboard: stage ms, per-model ms, decoded vs placed"
+        ),
+        because=(
+            "an evidence run on a seeded pool, not a verdict: the answer is the leaderboard and "
+            "its raw JSON, and the exit only says whether the worker job raised"
+        ),
+    ),
+    NonGate(
         target="concepts",
         does=(
             "checks the ledger against the tree it renders (`--check` is the default); "

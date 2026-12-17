@@ -56,14 +56,18 @@ def test_plan_digest_ignores_run_local_ids_and_nothing_measured() -> None:
     plan = {
         "edition_id": "11111111-1111-1111-1111-111111111111",
         "editorial": {
-            "features": [{"item_id": "a", "cut": {"blocks": [{"picture": {"url": "u", "facts": 1}}]}}]
+            "features": [
+                {"item_id": "a", "cut": {"blocks": [{"picture": {"url": "u", "facts": 1}}]}}
+            ]
         },
         "critic": {"a4": {"badness": 0.1}},
     }
     moved = {
         "edition_id": "22222222-2222-2222-2222-222222222222",
         "editorial": {
-            "features": [{"item_id": "a", "cut": {"blocks": [{"picture": {"url": "u", "facts": 1}}]}}]
+            "features": [
+                {"item_id": "a", "cut": {"blocks": [{"picture": {"url": "u", "facts": 1}}]}}
+            ]
         },
         "critic": {"a4": {"badness": 0.1}},
     }
@@ -130,9 +134,8 @@ def test_the_probe_refuses_a_database_that_is_not_a_scratch_pool() -> None:
     with pytest.raises(SystemExit) as stopped:
         pictures_probe._guard_db("postgresql://dailytea:pw@localhost:5432/dailytea")
     assert "_vis_" in str(stopped.value)
-    assert pictures_probe._guard_db("postgresql://dailytea:pw@localhost:5432/dailytea_vis_pool") == (
-        "dailytea_vis_pool"
-    )
+    scratch = "postgresql://dailytea:pw@localhost:5432/dailytea_vis_pool"
+    assert pictures_probe._guard_db(scratch) == "dailytea_vis_pool"
 
 
 def test_registered_as_a_non_gate_verb() -> None:
@@ -142,7 +145,7 @@ def test_registered_as_a_non_gate_verb() -> None:
     assert "scripts/probes/pictures_probe.py" in makefile
     selftest = (REPO / "harness" / "selftest.toml").read_text()
     assert 'entry = "scripts/probes/pictures_probe.py"' in selftest
-    non_gates = (SCRIPTS / "explain_non_gates.py").read_text()
+    non_gates = (SCRIPTS / "explain_non_gates_lane.py").read_text()
     assert 'target="pictures-probe"' in non_gates
     provenance = (SCRIPTS / "explain_provenance.py").read_text()
     assert '"pictures-probe"' in provenance

@@ -35,12 +35,7 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
-from app.services.picture_owed import (
-    OWED_PER_COMPOSE,
-    OWED_PER_INGEST,
-    pay_owed_for_paper,
-)
-from app.services.picture_passes import background_passes, cheap_passes
+from app.services.picture_owed import pay_background, pay_first_edition
 
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
@@ -443,18 +438,7 @@ async def _run_ingest(
     # raises for one picture, so this cannot fail the ingest.
     if job.trigger == "schedule":
         stage = time.monotonic()
-        # The tick's own fetch client when one was handed in, else a fresh one: the pass pays a
-        # slice of the debt into the address-keyed store, so it needs a client even when the
-        # refresh beside it built and closed its own (measured 2026-12-17: the pass was handed
-        # `http=None` and returned before reading a single picture).
-        async with _fetch_client(http) as client:
-            await pay_owed_for_paper(
-                session,
-                user_id=user_id,
-                http=client,
-                limit=OWED_PER_INGEST,
-                passes=background_passes(limit=OWED_PER_INGEST),
-            )
+        await pay_background(session, user_id=user_id, http=http)
         if telemetry is not None:
             try:
                 telemetry.span(
@@ -547,19 +531,7 @@ async def _run_compose(
         if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()
-            # A first edition is the one compose on the reader's path with an empty pool, so it
-            # pays a bounded slice (ADR-0136). The reader waits, so the slice spends the cheap
-            # facts only — decode at the picture's own size, measure, text, subject mask — and
-            # leaves the matting cut-out and the enlargement to the background pass. A repeat
-            # compose measures nothing: the store is warm from the background pass that ran a
-            # lead before it (ADR-0127).
-            async with _fetch_client(http) as client:
-                await pay_owed_for_paper(
-                    session,
-                    user_id=user_id,
-                    http=client,
-                    passes=cheap_passes(limit=OWED_PER_COMPOSE),
-                )
+            await pay_first_edition(session, user_id=user_id, http=http)
             record("pictures", stage_started, "ok")
         stage = "compose"
         stage_started = time.monotonic()

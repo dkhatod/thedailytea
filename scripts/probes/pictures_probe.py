@@ -98,7 +98,7 @@ def _instrument_onnx() -> None:
     orig_run = onnxruntime.InferenceSession.run
     sess_model: dict[int, str] = {}
 
-    def init(self: Any, path_or_bytes: Any, *a: Any, **k: Any) -> Any:  # noqa: ANN401
+    def init(self: Any, path_or_bytes: Any, *a: Any, **k: Any) -> Any:
         t0 = time.perf_counter()
         try:
             return orig_init(self, path_or_bytes, *a, **k)
@@ -113,7 +113,7 @@ def _instrument_onnx() -> None:
             ms["session_create"] += (time.perf_counter() - t0) * 1000.0
             calls["session_create"] += 1
 
-    def run(self: Any, *a: Any, **k: Any) -> Any:  # noqa: ANN401
+    def run(self: Any, *a: Any, **k: Any) -> Any:
         t0 = time.perf_counter()
         try:
             return orig_run(self, *a, **k)
@@ -136,9 +136,11 @@ def install() -> None:
     import app.core.text_detect as td
     import app.core.upscale as up
     import app.services.compose as cs
+    import app.services.picture_decode as pd
     import app.services.picture_owed as po
     import app.services.picture_passes as pp
     import app.services.picture_sizes as ps
+    import app.services.picture_slice as psl
     import app.services.refresh as rf
 
     _wrap("measure", pq, "core.measure")
@@ -149,11 +151,12 @@ def install() -> None:
     _wrap("boxes_of", td, "text_detect")
     _wrap("boxes_in", pt, "picture_text.boxes_in")
     _wrap("record_quality", ps, "record_quality")
-    _wrap("measure_body", ps, "measure_body")
-    # `picture_owed` imported `measure_body` by name before this wrap: rebind its reference so
-    # the leaderboard sees the CPU half of the slice.
-    if hasattr(ps, "measure_body"):
-        po.measure_body = ps.measure_body
+    _wrap("measure_body", pd, "measure_body")
+    # Modules that imported `measure_body` by name before this wrap: rebind so the leaderboard
+    # sees the CPU half of the slice.
+    if hasattr(pd, "measure_body"):
+        ps.measure_body = pd.measure_body
+        psl.measure_body = pd.measure_body
     _wrap("pay_owed_for_paper", po, "pay_owed_for_paper")
     _wrap("measure_owed", po, "measure_owed")
     _wrap("state_poster_facts", pp, "state_poster_facts")
@@ -163,10 +166,10 @@ def install() -> None:
     # Time the whole-file decode fetch: bytes, latency, outcome per address.
     orig_whole = ps._whole_from
 
-    def whole_from(http: Any) -> Any:  # noqa: ANN401
+    def whole_from(http: Any) -> Any:
         fetch = orig_whole(http)
 
-        async def timed_fetch(url: str) -> Any:  # noqa: ANN401
+        async def timed_fetch(url: str) -> Any:
             t0 = time.perf_counter()
             out = await fetch(url)
             pictures.append(
@@ -221,6 +224,13 @@ def _plan_facts(plan: Any) -> tuple[set[str], set[str]]:
     return places, measured
 
 
+def prepare_out(path: str) -> Path:
+    """The probe's output directory, made before the event loop starts."""
+    out_dir = Path(path).expanduser()
+    (out_dir / "perf").mkdir(parents=True, exist_ok=True)
+    return out_dir
+
+
 def normalise_plan(plan: Any) -> Any:
     """The page plan with run-local stamps dropped, so two runs of one pool are comparable.
 
@@ -256,7 +266,8 @@ def _guard_db(url: str) -> str:
     if not any(marker in name for marker in SCRATCH_MARKERS):
         raise SystemExit(
             f"refusing to run the probe against database {name!r}: it writes editions and jobs. "
-            "Point DATABASE_URL at a scratch pool (a name carrying '_vis_' or 'dailytea_pic_probe')."
+            "Point DATABASE_URL at a scratch pool (a name carrying '_vis_' or"
+            " 'dailytea_pic_probe')."
         )
     return name
 
@@ -277,15 +288,13 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     _guard_db(os.environ.get("DATABASE_URL", ""))
     install()
     settings = load_settings()
-    loaded, failed = register_plugins(WT / "plugins", settings.plugins_dir)
+    loaded, _failed = register_plugins(WT / "plugins", settings.plugins_dir)
     plugins = {p.manifest.id: p for p in loaded}
     engine = db.create_async_engine_from_settings(settings)
     sf = async_sessionmaker(engine, expire_on_commit=False)
     wid = f"pic-probe-{os.getpid()}"
-    out_dir = Path(args.out).expanduser()
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = args.out_dir
     perf_dir = out_dir / "perf"
-    perf_dir.mkdir(exist_ok=True)
 
     async with sf() as session:
         shelf = (await session.execute(sql("select id, user_id from profiles limit 1"))).one()
@@ -371,7 +380,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
                 telemetry=telemetry,
                 http=holder.get("http"),
             )
-    except Exception as exc:  # noqa: BLE001 - the probe reports a failed run, never hides it
+    except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:
         if telemetry is not None:
@@ -516,7 +525,7 @@ def _edition_item_digests(edition_items: list[str]) -> list[str]:
 
 
 def leaderboard(result: dict[str, Any]) -> str:
-    """The worst-first leaderboard: every measured function by ms, then the model runs, then counts."""
+    """The worst-first leaderboard: each measured function by ms, then the models, then counts."""
     lines: list[str] = []
     stage = result["ms"].get("ComposeService.compose", 0.0) + result["ms"].get(
         "refresh_profile_sources", 0.0
@@ -591,7 +600,8 @@ def compare(base: dict[str, Any], tip: dict[str, Any]) -> str:
             f" decoded_placed={row['decoded_placed']}"
         )
     identity = []
-    identity.append("plan_digest " + ("EQUAL" if base["plan_digest"] == tip["plan_digest"] else "DIFFERS"))
+    plan_same = base["plan_digest"] == tip["plan_digest"]
+    identity.append("plan_digest " + ("EQUAL" if plan_same else "DIFFERS"))
     if base.get("editorial_digest") or tip.get("editorial_digest"):
         same = base.get("editorial_digest") == tip.get("editorial_digest")
         identity.append("editorial (the paper) " + ("EQUAL" if same else "DIFFERS"))
@@ -607,7 +617,9 @@ def compare(base: dict[str, Any], tip: dict[str, Any]) -> str:
     )
     lines.append("")
     lines.append("identity: " + " · ".join(identity))
-    lines.append("  plan_digest base=" + str(base["plan_digest"]) + " tip=" + str(tip["plan_digest"]))
+    lines.append(
+        "  plan_digest base=" + str(base["plan_digest"]) + " tip=" + str(tip["plan_digest"])
+    )
     return "\n".join(lines)
 
 
@@ -623,6 +635,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="write the raw result beside the dir")
     parser.add_argument("--compare", default=None, help="a base run's raw JSON to compare against")
     args = parser.parse_args(argv)
+    args.out_dir = prepare_out(args.out)
     result = asyncio.run(run(args))
     print(leaderboard(result))
     if args.compare:

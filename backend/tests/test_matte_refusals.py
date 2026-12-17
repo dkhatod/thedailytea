@@ -321,8 +321,8 @@ def test_a_picture_with_no_pixels_is_refused_not_divided_by(
     assert matte.matte_of(matte.tools().rows[0], b"the decoder's own bytes") is None
 
 
-def test_a_session_takes_at_most_four_threads(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`minmax@283#0`, `minmax@283#1`: the bound is `max(1, min(4, cpus))`, not the machine.
+def test_a_session_takes_at_most_eight_threads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`minmax@283#0`, `minmax@283#1`: the bound is `max(1, min(8, cpus))`, not the machine.
 
     The runtime is faked here (a stub in `sys.modules`), so this proves the bound we state to
     onnxruntime, not that onnxruntime honours it.
@@ -345,5 +345,5 @@ def test_a_session_takes_at_most_four_threads(monkeypatch: pytest.MonkeyPatch) -
         matte._session("a-model.onnx")
     finally:
         matte.release()
-    assert seen["threads"] == max(1, min(4, os.cpu_count() or 1))
+    assert seen["threads"] == max(1, min(8, os.cpu_count() or 1))
     assert seen["arena"] is False, "one matte's arena must not stack behind the next"

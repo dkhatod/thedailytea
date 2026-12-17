@@ -280,8 +280,6 @@ def _session(path: str) -> object:
     import onnxruntime
 
     options = onnxruntime.SessionOptions()
-    # One matte runs at a time in a process (13.6 GB peak), so it may use more of the machine:
-    # measured 5.55 s at 4 threads vs 4.3 s at 8 on the 18-core box, 4.7 s at 18.
     options.intra_op_num_threads = max(1, min(8, os.cpu_count() or 1))
     options.enable_cpu_mem_arena = False
     return onnxruntime.InferenceSession(
