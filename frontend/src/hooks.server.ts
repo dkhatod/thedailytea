@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
-import type { Handle } from '@sveltejs/kit';
-import { recordWebSpan, routeTemplate } from '#lib/server/webTelemetry';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { recordWebSpan, routeTemplate } from '#lib/server/webTelemetry.js';
 
 /**
  * The web-tier span for the open-edition eval row: route template, ms and outcome

@@ -1,21 +1,33 @@
-# Lane `land-train-derive-docs` — state
+# Lane `open-edition-eval-1` — state
 
-**Done on this branch.** The three doc writers are mechanical and in `rederive` + `land_train.DERIVED`:
-- `docs/adr/README.md` — `scripts/adr_index.py --write` via `scripts/rederive_docs.py`
-- `docs/concepts.md` — `scripts/concepts.py --write` via `scripts/rederive_docs.py`
-- `docs/projection-layer-design.md` + `scripts/view.py` census `full_budget_bytes` — `scripts/projection_quotes.py --write`
-  (with `scripts/projection_doc.py`)
-`rederive.py` order: adr index + concepts (census counts those docs as consumers) → census → EXPECTED →
-reachable → projection quotes → report → stamps. `land_train.DERIVED` includes `rederive.DOC_PINS`.
-`rederive.py` 214/214 and `land_train.py` 685/685 (no ceiling raised).
+**Done on this branch.** The open-edition eval row measures the reader's real open:
+- `harness/perf/journeys.toml`: `open_edition` is `source = browser_journey`, metric `first_sheet_ms`,
+  mode `warm`, pin `open_edition_p50_ms`, target 1000; children `open_edition.ttfb` (target 200),
+  `open_edition.lcp`, `open_edition.plan`, `open_edition.plan_bytes` (`unit = bytes`, pin
+  `open_edition_plan_gzip_bytes`, target 45000), plus the real FastAPI `product_span` rows
+  `/v1/editions/{edition_id}` and `/v1/editions/{edition_id}/plan` and the SvelteKit
+  `web_span` row `/papers/[slug]/editions/[number]`. No row names `/cuts`.
+- `frontend/src/hooks.server.ts` (+ `src/lib/server/webTelemetry.ts`): route-template, method, ms,
+  outcome and status appended to `TDT_TELEMETRY_DIR/web_spans.jsonl`; no content, no URL params.
+- `scripts/probes/open_edition_probe.py`: Playwright probe (cold/warm/both; default warm, runs 10,
+  warmup 1; JSON to the shared records data dir; refuses a missing plan request or non-200 open;
+  reads SQL/API deltas from a private copy of `product_spans` so a live DuckDB lock is not hidden).
+- `scripts/probes/eval_sources.py` + `eval_readers.py` + `eval_render.py`: `browser_journey` and
+  `web_span` sources, unit-aware rows (ms/bytes) and a `bytes` pin map; `check_perf.py` +
+  `check_perf_rules.py` gate bytes with the same tolerance, only-falls and raise door.
+- Baseline measured on this tree (local adapter-node + API on disposable Postgres, 7-page curated
+  edition, 8 items, warm open n=10): `open_edition_p50_ms 120.0` (first sheet p50; TTFB p50 33.8,
+  LCP p50 114, plan p50 0.7 cached, DOM 938, 9 API calls / 22 SQL warm) and
+  `bytes.open_edition_plan_gzip_bytes 13301` (224 355 B decoded). Raw samples:
+  `harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json` (shared
+  source checkout too).
 
-**Tests:** `scripts/tests/test_projection_quotes.py` (7), `scripts/tests/test_land_train_derived_docs.py`
-(9 synthetic + 1 real-train integration), `scripts/tests/test_rederive_docs.py` (8); `verify-changed` green
-102 passed / 1 skipped / 98 s.
+**Tests:** `scripts/tests/test_eval.py`, `test_eval_open_edition.py`, `test_eval_readers.py`,
+`test_check_perf.py`, `test_check_perf_bytes.py`, `test_open_edition_probe.py`,
+`test_check_sizes_write_tree.py`, plus `frontend/src/hooks.server.test.ts` (4) and existing
+projection/census/quote tests updated for the new derived budget (20160).
 
-**Checks run:** rederive clean; check_sizes 0 over; static_delta PASS; seam gate 0 seams; verify-changed green;
-tip-audit 69/70 (1 red = lander's suite receipt); log-lint this lane green (36 pre-existing reds); verify-docs
-blocked only by pre-existing scrub findings (same 6 at base). No merge, no push.
+**Next:** run `make verify-changed BASE=ae7b5ffea`, `make check-sizes-changed BASE=ae7b5ffea`,
+static/seam, `rederive` (report/stamps at final commit), `tip-audit --require-tip`, `log-lint`.
+Do NOT fix the read path (targets are reported, not met).
 
-**Next:** land `lane/land-train-derive-docs`; QUEUE-PLAN.md (shared) updated: 14 of 45 trainable (was 4),
-31 keep a source conflict (live queue 18 of 50).
