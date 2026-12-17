@@ -308,9 +308,3 @@ tool = "type"
 kind = "attr-defined"
 count = 1
 reason = "`_rows` takes `conn: object`, so its `.execute` is an unknown attribute to pyrefly; every caller passes a duckdb connection"
-
-[[suppression]]
-file = "evidence/projection/census.py"
-kind = "missing-import"
-count = 1
-reason = "the writer imports its hand class map from evidence/projection, which is no package; the module is census_classes.py, read by scripts/tests/test_census_classes.py"

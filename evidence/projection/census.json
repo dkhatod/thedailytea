@@ -2032,8 +2032,8 @@
    ]
   },
   "selftest": {
-   "total": 85,
-   "code": 30,
+   "total": 84,
+   "code": 29,
    "docs": 7,
    "tests": 23,
    "records": 25,
@@ -2050,7 +2050,6 @@
     "scripts/explain_gate_instruments.py",
     "scripts/explain_gate_selfaudit.py",
     "scripts/explain_non_gates_lane.py",
-    "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
@@ -2096,8 +2095,8 @@
    ]
   },
   "tip-audit": {
-   "total": 94,
-   "code": 27,
+   "total": 93,
+   "code": 26,
    "docs": 5,
    "tests": 15,
    "records": 47,
@@ -2112,7 +2111,6 @@
     "scripts/explain_gate_instruments.py",
     "scripts/explain_gate_lane.py",
     "scripts/explain_non_gates_lane.py",
-    "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
@@ -2149,8 +2147,8 @@
    ]
   },
   "scorecard": {
-   "total": 44,
-   "code": 19,
+   "total": 43,
+   "code": 18,
    "docs": 11,
    "tests": 2,
    "records": 12,
@@ -2168,7 +2166,6 @@
     "harness/session/utilization.py",
     "scripts/blind_pins.json",
     "scripts/explain_non_gates.py",
-    "scripts/explain_provenance.py",
     "scripts/fact_seeds.py",
     "scripts/ops.py",
     "scripts/reachable_pins.json",

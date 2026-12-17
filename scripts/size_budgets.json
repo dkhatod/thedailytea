@@ -1573,6 +1573,7 @@
   "scripts/edition_reel/verdict_server.py": 120,
   "scripts/explain.py": 503,
   "scripts/explain_gates.py": 935,
+  "scripts/explain_provenance_rows.py": 696,
   "scripts/explain_queue.py": 130,
   "scripts/explain_shape_setup.py": 68,
   "scripts/explain_shape_steps.py": 74,
