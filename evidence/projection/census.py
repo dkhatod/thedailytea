@@ -365,7 +365,8 @@ EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
 #: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B,
-#: 66 checks) is exact where the tree is clean; **four** entries below are **observed ranges
+#: 64 checks after the 16 Dec card deletion; 66 before it) is exact where the tree is clean;
+#: **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes a coworktree
 #: clean worktree that carries `harness-local/`; a bare `git worktree add` gives 7 904 B, below
@@ -381,7 +382,7 @@ RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 413,
-    "tip-audit checks": 66,
+    "tip-audit checks": 64,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
     "quick": {"min": 35900, "max": 36400},
