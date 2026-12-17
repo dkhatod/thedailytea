@@ -7,7 +7,7 @@ Relevant code: `backend/app/curated/contracts/` · `backend/app/curated/facts/` 
 - The directory name is the stage's role: contracts describe the four shapes, facts read one item, editor chooses the edition, typeset measures text, flow pours pages, critic reports defects; `backend/app/curated/styles/magazine/` is designer data, not code.
 - The engine is procedural and deterministic: same facts + editorial plan + style -> same page plan bytes. It is specified by `docs/adr/0088-the-curated-engine.md` (with amendments) and the live stage contract in `docs/composition-engine.md`; `docs/curated-edition-design.md` is a November proposal, not a contract.
 - A failure is one type, `backend/app/curated/errors.py::Refusal` (a `ValueError`); callers catch it, never an internal error list. A choice's reason is the type `backend/app/curated/contracts/common.py::Reason` (the reasons contract itself is `AGENTS.md`'s).
-- Enforceable boundaries for this directory live in `pyproject.toml` `[tool.importlinter]` (the curated contracts) and `harness/harness.toml` (the gated curated doc trigger and the seam check); they are read there, never restated here.
+- Enforceable boundaries for this directory live in `pyproject.toml` `[tool.importlinter]` (the curated contracts) and `harness/harness.toml` (the gated curated doc trigger); they are read there, never restated here.
 
 ## Call/data flow
 - `backend/app/services/curated_compose.py` owns the product path: a paper's scoped pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` per declared frame -> `critic.critique` -> `edition_writer` stores the plans.

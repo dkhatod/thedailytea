@@ -7,7 +7,7 @@ Relevant code: `backend/app/composition/pipeline.py` · `backend/app/composition
 - `docs/composition-engine.md` notes this is the older pipeline; it still has live callers for legacy editions and is not dead. `docs/composition.md` is superseded for the page model (ADR-0073) but its pipeline and ranker interface still ship.
 - Composition is a deterministic function: no I/O, no database, no clock of its own (the clock is injected); the same inputs always produce the same edition. It writes a frozen edition; opening one reads the frozen publication.
 - Every exclusion carries a structured reason and an unreasoned ranking is rejected — the reasons contract is `AGENTS.md`'s ("Non-negotiable contracts"); the vocabulary this legacy pipeline emits is `docs/composition.md` §5.
-- `harness/harness.toml` owns this layer's seam check (`backend/app/composition/` -> `backend/tests/test_composition_pipeline.py`) and its gated doc trigger (new reason code or ranker -> contract test, reason-code appendix, ADR). Do not restate them here.
+- `harness/harness.toml` owns this layer's seam check and its gated doc trigger; both are read there, never restated here.
 
 ## Call/data flow
 - `pipeline.py` selects per section in layout order: feed match -> window -> seen filter -> duplicate check -> cap -> returns survivors; the pluggable ranker (`backend/app/rankers/`) is a separate step.
