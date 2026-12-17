@@ -7,6 +7,22 @@
 
 ```jsonl
 {"t": "2026-12-17T15:33:00-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "~14:40", "stamp": "derived", "cmd": "git coworktree add -b lane/page-plan-wire-1 /tmp/wt-ppw1 origin/land/final5", "exit": 0, "why": "worktree at 0ddc4e9c1 after fetch"}
+{"t": "~14:45", "stamp": "derived", "cmd": "psql dev DB (read-only): edition_page_plans sizes; 799d65e3 no1-60 and f7bbd432 huge-263", "exit": 0, "why": "reproduced scout before bytes: 954,783/92,251 and 6,520,504/913,313 gzip-9"}
+{"t": "~14:50", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_reader_plan.py -q", "exit": 4, "why": "red-first: cannot import app.services.reader_plan"}
+{"t": "~15:00", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_edition_plan_wire.py -q -x", "exit": 1, "why": "red-first: plan route still served stored row (set(plan) != READER_PLAN_FIELDS)"}
+{"t": "~15:02", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_edition_plan_wire.py tests/test_edition_plan_api.py tests/test_curated_page_plans_repo.py -q", "exit": 0, "why": "green after projection, split, migration 0043, /plan/wire, 304/ETag (27 passed)"}
+{"t": "~15:06", "stamp": "derived", "cmd": "npx vitest run 'src/routes/api/editions/[id]/plan/[frame]/server.test.ts'", "exit": 1, "why": "red-first: 5/5 failed against the old gzipSync proxy"}
+{"t": "~15:12", "stamp": "derived", "cmd": "npx vitest run src/lib/reader src/lib/curated src/routes/api/editions", "exit": 0, "why": "green: 49 files / 445 tests incl wire-identity.render.test.ts and split state tests"}
+{"t": "~15:20", "stamp": "derived", "cmd": "make verify-static-changed BASE=0ddc4e9c1; uv run python scripts/check_sizes.py --changed 0ddc4e9c1", "exit": 0, "why": "static green 14 files; 0 over budget after splits (editions 494/529, page_plans 84/84, edition_publish new)"}
+{"t": "~15:25", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 1084f1eaa", "exit": 0, "why": "PASS — 0 introduced"}
+{"t": "~15:26", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "seam gate passed: 4 checks, api + schema domains"}
+{"t": "~15:28", "stamp": "derived", "cmd": "npx vitest run (frontend all)", "exit": 0, "why": "173 files / 1,720 tests passed; npm run check 0 errors"}
+{"t": "~15:30", "stamp": "derived", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 1, "why": "1215 passed / 2 skipped / 7 failed: 3 ours (preview test + stale census/view pins), 2 duckdb lock contention, 2 source-plugin reds reproduced on base worktree"}
+{"t": "~15:40", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_edition_preview_curated.py::test_the_preview_draws_the_page_the_compose_prints -q", "exit": 0, "why": "green after comparing preview to stored plan, not projected wire"}
+{"t": "~15:44", "stamp": "derived", "cmd": "uv run pytest tests/test_source_plugin_add_db.py::test_an_anilist_user_is_added_and_prints_in_the_paper tests/test_source_plugin_add_media_db.py::test_a_google_news_search_is_added_and_its_headlines_print -q (base 0ddc4e9c1 worktree)", "exit": 1, "why": "same 2 failures at base: pre-existing, not this lane"}
+{"t": "~15:45", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "updated census/concepts/projection quotes; report + stamps skipped on the dirty tree it had just made"}
+{"t": "~15:56", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now -q", "exit": 0, "why": "green after rederive (census fixed)"}
 ```
 
 ## 1. Where I started, and why there
