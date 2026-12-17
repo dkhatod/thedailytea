@@ -57,3 +57,15 @@
   floor is still the open question.
 - Sizes/static/seam/verify-changed/rederive/tip-audit/log-lint receipts: see final commit and
   STATE.md.
+
+## LOG
+
+```jsonl
+{"t": "~15:45", "stamp": "derived", "why": "lane start", "cmd": "git coworktree add -b lane/agent-docs-2-trim /tmp/wt-ad2 origin/land/final5 + stack both lanes"}
+{"t": "~15:52", "stamp": "derived", "cmd": "uv run python scripts/concepts.py --write; context_budget --write; context_map --write; docs_dupes --write-baseline; check_read_cut --write-baseline", "exit": 0, "why": "re-measured base and refreshed derived evidence"}
+{"t": "~16:02", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_context_budget.py::test_one_owner_page_over_cut_without_tldr_is_red scripts/tests/test_context_map.py::test_output_over_the_cap_is_truncated_with_a_marker_and_the_cap_holds -q", "exit": 1, "why": "red-first: L3 denominator wording and the 2 KB truncation fixture"}
+{"t": "~16:20", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_concepts.py scripts/tests/test_rederive_docs.py scripts/tests/test_context_budget.py scripts/tests/test_context_map.py scripts/tests/test_check_read_cut.py scripts/tests/test_docs_dupes.py scripts/tests/test_check_doc_citations.py scripts/tests/test_reader_floor.py scripts/tests/test_agent_context_layers.py scripts/tests/test_projection_quotes.py -q", "exit": 0, "why": "140 passed"}
+{"t": "~16:31", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_land_train_derived_docs.py scripts/tests/test_projection_census.py -q", "exit": 0, "why": "22 passed after excluding mutable STATE.md from census consumers"}
+{"t": "~16:44", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 0ddc4e9c1; uv run python scripts/static_delta.py --base 0ddc4e9c1; uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "sizes 0 over budget; static PASS; seam passed (3 checks)"}
+{"t": "~16:48", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (background) + gates", "exit": 0, "why": "final derived pins and wall refresh; receipts in STATE"}
+```

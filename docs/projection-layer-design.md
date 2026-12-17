@@ -122,7 +122,7 @@ named patterns.
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | land-train, report, session-report | receipts | session lake -> aggregate |
 | `scripts/adoption.py` | 588 | renderer | adoption, lake | receipts | receipts lake -> per-session adoption rate |
-| `scripts/concepts.py` | 716 | renderer | concepts, find, upkeep | concepts | scripts/concepts.json ledger -> one row per concept |
+| `scripts/concepts.py` | 692 | renderer | concepts, find, upkeep | concepts | scripts/concepts.json ledger -> one row per concept |
 | `scripts/config_explain.py` | 216 | renderer | config | settings_model | backend/app/config.py Settings -> one row per key |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims, receipts, report_sources, reviews | instrument registry -> rate/population census |
 | `scripts/escapes.py` | 700 | renderer | escapes, view | explain_tables, reds, reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
@@ -184,7 +184,7 @@ named patterns.
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is the verdict |
 | `scripts/check_dead_names.py` | 528 | printer | dead-names | — | gate: triage table over an AST scan, exit 1 is verdict |
-| `scripts/check_doc_citations.py` | 415 | printer | verify-docs | concepts, explain_tables | gate: citations name code that is still there; exit is the verdict |
+| `scripts/check_doc_citations.py` | 412 | printer | verify-docs | concepts, explain_tables | gate: citations name code that is still there; exit is the verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
 | `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
@@ -333,12 +333,12 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 
 | Fold item | Modules | Lines |
 |---|---:|---:|
-| View `render` functions of the 17 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 6 printer-leg views have no `render` | 17 | **844** |
+| View `render` functions of the 17 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 6 printer-leg views have no `render` | 17 | **828** |
 | `test_taxonomy_report.py` non-render page formatting (whole-file fold, minus its 89 render lines already counted) | (same 1) | **479** |
 | `explain_brief.py` whole file (render 19 + dispatch 15 + overhead 28) | 1 | **62** |
 | `selftest_page.py` render (`Report` 29 + overhead stay) | 1 | **110** |
 | Tool renderers `explain.py` 214, `tip_audit.py` 19, `scorecard/__init__.py` 85 | 3 | **318** |
-| **total foldable if every `--full` is byte-identical first** | **22 distinct** | **1 813** |
+| **total foldable if every `--full` is byte-identical first** | **22 distinct** | **1 797** |
 
 Not bought: the **4 one-off page halves** (754 lines total; 198 render lines — they stay with their
 one-offs), the **4 different-things' renderers** (223 lines), and the **1093 logic lines** inside the
@@ -424,7 +424,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 - **Proved here:** population 96 = 8 tool modules + 88 orphans (34 renderer + 54 printer);
   classes 23 view / 27 one-off / 38 different, `unclassified: 0`, `views_without_ir: 0`;
   the 13-view grouping; four tools' shapes and measured page bytes; 25 `--json` flags, no
-  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 813 foldable lines before byte-identity; live wall-input
+  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 797 foldable lines before byte-identity; live wall-input
   membership (34 of the 96 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of

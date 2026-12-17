@@ -350,7 +350,7 @@
     "concepts",
     "explain_tables"
    ],
-   "lines": 415,
+   "lines": 412,
    "tool": "",
    "cls": "different",
    "why": "gate: citations name code that is still there; exit is the verdict"
@@ -493,7 +493,7 @@
    "ir": [
     "concepts"
    ],
-   "lines": 716,
+   "lines": 692,
    "tool": "",
    "cls": "view",
    "why": "scripts/concepts.json ledger -> one row per concept"
@@ -2448,7 +2448,7 @@
   "fold": {
    "views": {
     "modules": 17,
-    "render": 844
+    "render": 828
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2459,7 +2459,7 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1813,
+   "total": 1797,
    "distinct": 22,
    "page_formatting_logic": 810,
    "different_renderers": {
@@ -3048,7 +3048,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 40065,
+  "orphan_lines": 40038,
   "views_without_ir": 0
  }
 }
