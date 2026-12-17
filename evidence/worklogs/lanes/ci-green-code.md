@@ -47,6 +47,10 @@ Paid: `python scripts/rederive.py` found `test_projection_census` §3 drift (lan
 Bought nothing: reading all of `worklog_lint.py` to write §10 (the template row shape
 was enough); a second full `test_tip_audit.py` run (121 s) after the walls refresh — the
 two targeted tests were the answer.
+Paid, late: committing this worklog made it a tracked file naming `tip-audit`, so the
+next `rederive.py` moved the projection census's tip-audit consumers 75→76 mentions
+(records 33→34) and `test_projection_census` reddened on §6's quote; §6 and its
+84+82+75+44=285 sum were re-quoted to 76/286.
 
 ## 3. Decisions, and what decided them
 
