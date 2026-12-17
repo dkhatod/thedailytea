@@ -406,7 +406,7 @@ def test_an_observed_parallel_selection_still_records_one_test_bearing_run(
     assert lines[0].startswith("tests: 6 passed, 0 failed"), lines
 
     sys.path.insert(0, str(REPO / "harness" / "bin"))
-    from tdt_test_visibility import lake  # noqa: PLC0415  # pyrefly: ignore[missing-import]
+    from tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
 
     conn = lake.connect(read_only=True)
     try:

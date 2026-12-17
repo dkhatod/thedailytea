@@ -22,6 +22,12 @@ import pytest
 
 #: This checkout, from this file: `scripts/` is a package, and importing it needs the root.
 ROOT = Path(__file__).resolve().parent
+#: This checkout on `sys.path` at conftest import, not only inside the capacity hook: pytest's
+#: importlib mode does not add the rootdir, and an xdist worker skips `_clamp_xdist` (the hook
+#: that used to insert it), so a module with a top-level `from harness...`/`from scripts...`
+#: died in collection under `-n` while passing serially (measured 17 Dec: test_known_reds.py).
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
 #: Per-test guard: an xdist worker pays one ~60 s corpus read plus a heavy compose;

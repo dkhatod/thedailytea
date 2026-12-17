@@ -21,6 +21,9 @@ The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randoml
 caps the width (`auto` default, `logical`, or a positive whole number; anything else is refused
 with exit 2 before pytest starts). `-n auto` still obeys the root `conftest.py` capacity-profile
 clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not the resolved width.
+`worker_flags` and `clamped_workers` are the one owner of the xdist flags and that clamp:
+`suite_argv` passes the knob text through, and `scripts/tests_cmd.py`'s selected run states the
+clamped width in its argv (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`).
 """
 
 from __future__ import annotations
@@ -43,12 +46,17 @@ for _path in (str(ROOT),):
         sys.path.insert(0, _path)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
 WORKERS_ENV = "LAND_SUITE_WORKERS"
 DEFAULT_WORKERS = "auto"
+#: The one spelling of the parallel pytest flags beside the width: `--dist loadfile` keeps one
+#: test file's tests on one worker (a module fixture is built once), and `-p no:randomly` is the
+#: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.
+DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
 
 Runner = Callable[..., Ran]
@@ -73,13 +81,42 @@ def suite_workers(value: str | None = None) -> str:
     )
 
 
+def worker_flags(width: str) -> tuple[str, ...]:
+    """The parallel pytest flags: `-n <width> --dist loadfile -p no:randomly`, one owner.
+
+    The full suite (`suite_argv`) and the selected path (`scripts/tests_cmd.py`'s child) both name
+    these flags through this function, so the two paths cannot drift apart (`-p no:randomly` is
+    the repo's standard guard: a ratchet reads a set, and a frozen test whose verdict depended on
+    which test ran before it would flip between nights, measured 16 Dec).
+    """
+    return ("-n", width, *DIST_FLAGS)
+
+
+def clamped_workers(workers: str | None = None) -> str:
+    """The `-n` width a parallel run gets: the `LAND_SUITE_WORKERS` knob at the profile clamp.
+
+    The root `conftest.py` clamps `pytest -n` at the profile's `max_njobs` after the child starts,
+    but a selected run also states the width in its argv -- so a run whose rootdir has no root
+    `conftest.py` is still bounded, and the observer's binding records the width it ran at. The
+    rungs: `laptop-shared` 2, `laptop-solo` 4, and `ci` names no width, so the knob is kept as
+    asked (`auto` stays `auto`: xdist's own one-per-core). An explicit count is clamped by
+    `capacity_profile.clamp_workers`, the same owner the pytest hook uses.
+    """
+    knob = suite_workers(workers)
+    profile = load_profile()
+    if knob in {"auto", "logical"}:
+        return str(profile.width) if profile.width is not None else knob
+    return str(clamp_workers(int(knob), profile)[0])
+
+
 def suite_argv(
     python: str, junit: Path | str, *, tests: str = "scripts/tests", workers: str | None = None
 ) -> tuple[str, ...]:
     """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share.
 
-    `-p no:randomly` is the repo's standard guard: a ratchet reads a set, and a frozen test whose
-    verdict depended on which test ran before it would flip between nights (measured 16 Dec).
+    The knob text is passed through (`-n auto` by default) because `workers` in the receipt
+    records the knob; `conftest.py` clamps the width at the profile rung, and `clamped_workers` is
+    the same clamp resolved to a number when a caller wants the width in the argv.
     """
     return (
         python,
@@ -87,12 +124,7 @@ def suite_argv(
         "pytest",
         tests,
         "-q",
-        "-n",
-        suite_workers(workers),
-        "--dist",
-        "loadfile",
-        "-p",
-        "no:randomly",
+        *worker_flags(suite_workers(workers)),
         f"--junitxml={junit}",
     )
 
