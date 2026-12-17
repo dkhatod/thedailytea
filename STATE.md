@@ -1,37 +1,33 @@
-# STATE — lane extraction-probes-1 (alternative ways to get a site's data; adopt only what proves better)
+# STATE — lane extraction-probes-1-pass2 (close the census blocker, followups, merge onto final5)
 
-Base = `origin/land/final5` @ `34d5c55b4`; stacked merge `lane/refresh-decisions-1` @ `0b368a6c6` (`dd7302382`,
-conflicts resolved to base and re-derived at the final commit). Worktree `/tmp/wt-ep1`; branch
-`lane/extraction-probes-1`; worklog `evidence/worklogs/lanes/extraction-probes-1.md`; raw data
+Base = `lane/extraction-probes-1` @ `34aa4e13f` merged with `origin/land/final5` @ `0ddc4e9c1`
+(merge commit; 10 derived/docs/pins conflicts resolved to final5, `STATE.md` kept --ours), then
+re-derived at the final commit. Worktree `/tmp/wt-ep1p2`; branch `lane/extraction-probes-1-pass2`;
+worklogs `evidence/worklogs/lanes/extraction-probes-1.md` (pass 1) and
+`evidence/worklogs/lanes/extraction-probes-1-pass2.md`; raw data
 `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/records/studies/data/extraction-probes-1/`;
-study `records/studies/extraction-probes-1-2026-12-17.md`; ledger `records/studies/library-decisions-2026-12-17.md`.
-No merge, no push; commit on the branch; land-suite/verify-fast/verify-full never run.
+study `records/studies/extraction-probes-1-2026-12-17.md`; ledger
+`records/studies/library-decisions-2026-12-17.md`. No merge, no push; commit on the branch;
+land-suite/verify-fast/verify-full never run.
 
-## Decisions (13 candidates; probe → number → decision)
-- **ADOPT:** YouTube + fetch-layer concurrency 8 → 16 (`HOST_CONCURRENCY`, `SHORTS_CONCURRENCY`):
-  app-path p50 3 570 → 2 161 ms (−39.5 %), same `is_short` 15/15; red-first tests failed at 8, green at 16.
-- **REJECT with numbers:** YouTube oEmbed/Atom-only (loses is_short 15/15, durations), InnerTube
-  (private API, cold-only), Substack fetch_story on free posts (0 truncated; feed=API=page), archive
-  >25 (no pagination, 25/25 overlap), JSON-LD articleBody (0/55), srcset at ingest (velvet 215→28
-  reads but 3/24 lose the 1600 px form), Wayback (0 bodies; 300–4 809 ms), Google News decode (19/20
-  resolve, 40 req / 7 128 ms vs 0 today), WordPress REST (2/16 hosts; 954 vs 485 ms), selectolax
-  (−86 % parse, 0 ms off wall < 100 ms), readability/newspaper (F1 0.685/0.798 vs 1.0), aiolimiter
-  (story stage already concurrent + paced), ORT batching (fixed batch 1; dynamic copy +56 % slower,
-  masks not equal), libvips (absent; pictures 2.2 % < 5 % wall).
-- **Merge re-derivation:** `explain_provenance` rows → JSON (700-line budget); 5 stack type ignores
-  paid down (380 == frozen); `census_classes` grab-probe class + within 167; projection doc §1/§2/
-  §3/§6 re-quoted (97 universe / 89 orphans; 23/27/39; 34+55; map 19 885 B; consumers
-  86+87+94+45=312; wall inputs 37/62/111/40); `size_budgets.json` --write (14 lowered, 366 new);
-  view baseline 19 885 B; wall stamps re-read (sabotage 46/47 1 baseline red, parameter-proofs 17/17 green,
-  scenarios 49 green, parity 76 green).
+## Decisions
+- **Blocker closed:** pass-1's worklog line 144 names `test_explain_targets.py`, which the explain
+  consumer grep matches; after merging final5 and committing this pass's worklog, `census.py` is
+  re-derived at the final commit (explain records 15, total 90; selftest 88; tip-audit 100;
+  scorecard 45; sum 323) and `docs/projection-layer-design.md` §6 / `scripts/view.py` re-quoted by
+  `rederive.py`. `test_projection_census.py` is green at the final commit.
+- **Concurrency adoption stands:** `HOST_CONCURRENCY = 16`, `SHORTS_CONCURRENCY = 16`; app-path p50
+  3 570 → 2 161 ms, per-video `is_short` map identical 15/15 (`yt_app_probe.json`).
+- **Followups taken:** `test_fetch_budget.py` now asserts `HOST_BURST == 8` and
+  `HOST_RATE_PER_S == 32.0` (mutations 8→16, 32→64 red); `yt_app_probe.json` stores the
+  per-video `id → is_short` map (15/15 live re-run); study/ledger cite `srcset_probe3.json` rows
+  (1456×1456→1600×1600, 1456×1007→1600×1106, 1456×983→1600×1080) instead of the unsaved theankler
+  example; selectolax rejection cites article_blocks p50 22.8 ms + off-loop parse (no wall delta
+  claimed); `substack_probe2.json` stores the returned slug lists (25/25 overlap on page2/before).
+- **Merge re-derivation:** `check_sizes --write` filtered to the 50 touched code paths (14 lowered,
+  28 added; the 247 sub-50 rows kept), both ≥50 pins moved (`PINNED_ROWS_50`, `PINNED_WRITTEN_50`);
+  report and wall stamps refreshed at the committed tree.
 
 ## Next command
-Nothing pending: lane is at its final commit; review/land is the manager's (`make land-suite` is the lander's).
-
-## Last thing that worked
-`make tip-audit ARGS=--require-tip`: 69/70 pass, 0 of 4 walls STALE; the single red is the expected
-suite receipt at 99eede796287 (never run land-suite in a lane). `make verify-static-delta BASE=34d5c55b4`
-PASS; seams passed; `extraction-probes-1.md` log green; owning tests passed. `verify-changed BASE=34d5c55b4`
-refuses to scope (merged plugin load sites opened by path → whole-suite fallback, skipped per standard);
-scoped `--base dd7302382`: 117 test files, 924 passed, 1 failed (`edition_reel test_scenarios` needs the
-gitignored `anilist-art/round5-source.json`, absent in the main checkout too — pre-existing).
+Nothing pending: lane at its final commit; re-review and landing are the manager's (`make land-suite`
+is the lander's).

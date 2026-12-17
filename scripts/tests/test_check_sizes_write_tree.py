@@ -15,7 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "2aa00bd12bfdbaed10628a33ebf04b603c7041c1c89455b1d8a31a60e02a0e20"
+PINNED_ROWS_50 = "4e1bd4b3775aee12631d3ab071756edcdb77e81de40c2f9de8a721ebbc39937b"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -25,8 +25,10 @@ PINNED_ROWS_50 = "2aa00bd12bfdbaed10628a33ebf04b603c7041c1c89455b1d8a31a60e02a0e
 #: land_train.py, test_land_train*.py (land-train-pass2); projection_doc.py,
 #: projection_quotes.py, rederive_docs.py, test_land_train_derived_docs.py,
 #: test_projection_quotes.py, test_rederive_docs.py (land-train-derive-docs);
-#: worktree_provision.py, test_land_train_tree.py (land-train-tree-provision).
-PINNED_WRITTEN_50 = "6746fb814802ddc298c971ab643cf2d87eb651d4d65c77269f60bd722f4e59dc"
+#: worktree_provision.py, test_land_train_tree.py (land-train-tree-provision); the
+#: extraction-probes-1 stack merged onto final5 — fetch/budget.py, story/ingest split,
+#: picture_headers, shorts, grab_probe, explain_provenance and its neighbours (pass2).
+PINNED_WRITTEN_50 = "7164512cbadf5012015664041b26aaf50e951632cd99caef4ea29522191144da"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
