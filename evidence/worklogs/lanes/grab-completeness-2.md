@@ -6,6 +6,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T12:15:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~12:15", "stamp": "derived", "cmd": "git coworktree add -b lane/grab-completeness-2 /tmp/wt-gc2 origin/land/final5 && git merge lane/refresh-decisions-1", "exit": 0, "why": "worktree + stack merge; conflicts in census.py/census_classes/view/tip_stamps/projection doc resolved, generated pins re-derived"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_refresh_defer_window.py (new)", "exit": 1, "why": "red: window_for_moments/deferral_plan missing, MIN_WINDOW_S clamped 5 min to 1 h"}
 {"t": null, "stamp": "none", "cmd": "TEST_DATABASE_URL=.../dailytea_gc2_test pytest backend/tests/test_refresh_defer_window_db.py (old refresh_defer.py restored)", "exit": 1, "why": "red on the forgetting-feed stub: next_fetch_at 12:05:30 outlived the 150 s window"}
@@ -138,3 +139,14 @@ old `x = {k: v for k, v in ...}`-style copy of `accounting` keys in ingest is re
 - Remaining risk (unevidenced): a live `make grab-probe` against the dev pool may show a
   `deferred_s`/`owed` shape the probe's pool read counts differently (e.g. a source with no stored
   items yet → `owed` 0 while a deferral is pending); the state word (`deferred`) still names it.
+
+
+## 10. Tools I did not use, and why
+
+| verb | why |
+|---|---|
+| `make find TERM=...` | not_needed — the brief and scout study named the owning files directly (refresh_defer, story_pending, fullstory, rss, substack, youtube, grab_probe) |
+| `make explain ARGS=...` | not_needed — brief waived the DESIGN exit and named the output shape; no gate needed explaining |
+| `make cost CMD='...'` | not_run — the heaviest run was the Postgres slow subset (8 files, 8.3 s) and one `rederive` wall re-read (176 s); no run threatened the machine |
+| `make verdict` | not_run — the lane ends with `tip-audit --require-tip` and the owning tests; `make verdict` reads the land-suite receipt the lander owns |
+| `make lanes CLAIM=...` | not_used — single-lane worktree, no shared-file question arose |
