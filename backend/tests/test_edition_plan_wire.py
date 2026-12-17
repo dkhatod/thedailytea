@@ -49,8 +49,14 @@ async def test_the_plan_route_serves_the_reader_projection(
     edition_id, _ = await composed_edition(session, user_id=user)
     await auth(client, session, user)
 
-    response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    response = await client.get(
+        f"/v1/editions/{edition_id}/plan",
+        params={"frame": "a4"},
+        headers={"accept-encoding": "identity"},
+    )
     assert response.status_code == 200, response.text
+    assert response.headers.get("content-encoding") is None
+    assert "accept-encoding" in response.headers.get("vary", "").lower()
     plan = response.json()["page_plan"]
     assert set(plan) == set(reader_plan.READER_PLAN_FIELDS)
     assert plan["page_count"] == len(plan["pages"]) >= 1
@@ -70,17 +76,22 @@ async def test_the_plan_route_serves_the_reader_projection(
     assert stored is not None
     assert "provenance" in stored and "ledger" in stored and "findings" in stored
 
-    unchanged = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    unchanged = await client.get(
+        f"/v1/editions/{edition_id}/plan",
+        params={"frame": "a4"},
+        headers={"accept-encoding": "identity"},
+    )
     assert unchanged.status_code == 200
     not_modified = await client.get(
         f"/v1/editions/{edition_id}/plan",
         params={"frame": "a4"},
-        headers={"if-none-match": response.headers["etag"]},
+        headers={"accept-encoding": "identity", "if-none-match": response.headers["etag"]},
     )
     assert not_modified.status_code == 304
     assert not_modified.content == b""
     assert not_modified.headers["etag"] == response.headers["etag"]
     assert not_modified.headers["cache-control"] == PLAN_CACHE
+    assert "accept-encoding" in not_modified.headers.get("vary", "").lower()
 
 
 async def test_the_plan_route_answers_one_page_when_asked(
@@ -123,16 +134,23 @@ async def test_the_wire_route_serves_precompressed_bytes_and_304(
     await auth(client, session, user)
 
     for params in ({"frame": "a4"}, {"frame": "a4", "page": 1}):
-        envelope = await client.get(f"/v1/editions/{edition_id}/plan", params=params)
+        envelope = await client.get(
+            f"/v1/editions/{edition_id}/plan",
+            params=params,
+            headers={"accept-encoding": "identity"},
+        )
         assert envelope.status_code == 200
         page_plan = envelope.json()["page_plan"]
         identity = await client.get(
             f"/v1/editions/{edition_id}/plan/wire",
             params={**params, "encoding": "identity"},
+            headers={"accept-encoding": "identity"},
         )
         assert identity.status_code == 200, identity.text
         assert identity.headers["x-plan-encoding"] == "identity"
+        assert identity.headers.get("content-encoding") is None
         assert identity.headers["cache-control"] == PLAN_CACHE
+        assert "accept-encoding" in identity.headers.get("vary", "").lower()
         assert identity.headers["etag"] == '"' + hashlib.sha256(identity.content).hexdigest() + '"'
         assert json.loads(identity.content) == page_plan
         assert identity.headers["etag"] != envelope.headers["etag"]
@@ -140,21 +158,37 @@ async def test_the_wire_route_serves_precompressed_bytes_and_304(
         response = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
         assert response.status_code == 200, response.text
         assert response.headers["x-plan-encoding"] == "gzip"
+        assert response.headers["content-type"] == "application/gzip"
+        assert response.headers.get("content-encoding") is None, "stored bytes cross untouched"
         assert response.headers["cache-control"] == PLAN_CACHE
+        assert "accept-encoding" in response.headers.get("vary", "").lower()
         assert response.headers["etag"] == '"' + hashlib.sha256(response.content).hexdigest() + '"'
         assert gzip.decompress(response.content) == identity.content
-        assert response.headers["etag"] != identity.headers["etag"]
+        assert response.headers["etag"] != identity.headers["etag"], "strong per coding"
         assert len(response.content) < len(identity.content)
 
         for version in (response, identity):
-            not_modified = await client.get(
-                f"/v1/editions/{edition_id}/plan/wire",
-                params={**params, "encoding": version.headers["x-plan-encoding"]},
-                headers={"if-none-match": version.headers["etag"]},
-            )
-            assert not_modified.status_code == 304
-            assert not_modified.content == b""
-            assert not_modified.headers["etag"] == version.headers["etag"]
+            etag = version.headers["etag"]
+            for if_none_match in (etag, f"W/{etag}", f'"other", {etag}', "*"):
+                not_modified = await client.get(
+                    f"/v1/editions/{edition_id}/plan/wire",
+                    params={**params, "encoding": version.headers["x-plan-encoding"]},
+                    headers={"accept-encoding": "identity", "if-none-match": if_none_match},
+                )
+                assert not_modified.status_code == 304, if_none_match
+                assert not_modified.content == b""
+                assert not_modified.headers["etag"] == etag
+                assert not_modified.headers["cache-control"] == PLAN_CACHE
+                assert "accept-encoding" in not_modified.headers.get("vary", "").lower()
+
+        # The gzip tag names the gzip bytes alone: an identity conditional is served the JSON.
+        other_coding = await client.get(
+            f"/v1/editions/{edition_id}/plan/wire",
+            params={**params, "encoding": "identity"},
+            headers={"accept-encoding": "identity", "if-none-match": response.headers["etag"]},
+        )
+        assert other_coding.status_code == 200
+        assert other_coding.content == identity.content
 
 
 async def test_publish_stores_the_wire_artifacts_and_leaves_edition_items_alone(

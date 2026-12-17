@@ -19,7 +19,6 @@
 	}
 
 	let { primitive, palette, eager = false }: Props = $props();
-
 	const pictures = pictureMode();
 	const drawn = $derived(drawingStyle(primitive, pictures));
 	let broken = $state(false);
@@ -178,6 +177,7 @@
 			src={pictureSrc(primitive, pictures) ?? ''}
 			alt={primitive.alt ?? ''}
 			loading={eager ? 'eager' : 'lazy'}
+			fetchpriority={eager ? 'high' : undefined}
 			decoding="async"
 			onerror={() => (broken = true)}
 		/>

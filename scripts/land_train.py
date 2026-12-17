@@ -21,7 +21,7 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
   --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
 - a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs, the
-  `rederive.DOC_PINS` generated docs, and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
+  `rederive.DOC_PINS` docs+budgets and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
   mechanically (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and
   the train commits them; the train writes its own `STATE.md` at the tip;
 - a conflict with **any** other path **stops**, names the lane and the files, and leaves the
@@ -31,8 +31,8 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 **Measured on the 45 reviewed-clean lanes unlanded at `34d5c55b4`** (`--dry-run` conflict sim):
 36 conflict on `docs/projection-layer-design.md`, 17 on `scripts/view.py`'s census baselines, 17 on
 `docs/concepts.md`, 4 on `docs/adr/README.md`, 16 on `scripts/tests/test_check_sizes_write_tree.py`
-(recorded budgets) and 15 on `scripts/size_budgets.json` -- the docs are `rederive.DOC_PINS` now;
-sizes, `harness.toml` and code stay pass-2 lane work and stop the train by name.
+and 15 on `scripts/size_budgets.json` -- docs and both budget files are in `rederive.DOC_PINS` now
+(size_pins lowers a stale row, refuses a raise); `harness.toml`, `census*.py` and code stay pass-2.
 
 **At the tip.** `scripts/rederive.py` on the clean tree (commit what it rewrote, derived only) ->
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the

@@ -144,8 +144,8 @@ class DataEdge:
     """A file a test opens or launches by path: declared in `[[visibility.data_edges]]`.
 
     `selector_closure` answers static AST imports only, so a data file a test opens by path
-    (`evidence/projection/census.json`) or a python writer it launches (`census.py`) has no
-    import edge and `scripts/impact.py` cannot attribute a change to it. The row is **declared**
+    (a projection's `census.json`, say) or a python writer it launches (`census.py`) has no
+    import edge and the impact graph cannot attribute a change to it. The row is **declared**
     in `harness/harness.toml`, the checkout's data like `path_roots`, never inferred: `glob`
     matches the whole repo-relative path (`Path.full_match`, as `LoadSite.glob` does), `tests`
     are the test files that consume the file, and `why` says why the edge is a declaration.
@@ -161,7 +161,7 @@ def data_edges(root: str | Path) -> tuple[DataEdge, ...]:
 
     The same posture as :func:`layout_of`: a missing file, table or malformed row answers empty,
     because this library has no opinion about a tree it was not told about. A malformed or stale
-    row in *this* repository is loud in `scripts/tests/test_blind_inventory.py`, which pins it.
+    row in *this* repository is loud in the blind-inventory pinning test, which pins it.
     """
     try:
         import tomllib
@@ -342,8 +342,17 @@ def imports_split(root: Path, rel_file: str) -> tuple[set[str], set[str]]:
     but it is not a runtime consumer, and the two are printed differently.
     """
     try:
-        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError, ValueError):
+        text = (root / rel_file).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return set(), set()
+    return imports_from_text(text, rel_file)
+
+
+def imports_from_text(text: str, rel_file: str) -> tuple[set[str], set[str]]:
+    """`imports_split` over text read elsewhere (the base tree, via `git cat-file`)."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
         return set(), set()
     module = _module_of(rel_file)
     package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]

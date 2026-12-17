@@ -3,13 +3,17 @@
 Included into `api/v1/editions.py`'s `/v1` router (like `pictures.py`), so the version
 prefix stays owned in one place:
 
-- `GET /editions/{id}/plan?frame=[&page=]` answers the projected plan as canonical JSON
-  in the API envelope, with its own strong ETag, one-year private immutable cache and a
-  304 on `If-None-Match`.
+- `GET /editions/{id}/plan?frame=[&page=]` answers the projected plan in the API
+  envelope: gzip-9 bytes with `Content-Encoding: gzip` when the client accepts gzip, or
+  canonical JSON otherwise. Each coding carries its own strong ETag over the exact bytes
+  sent, `Vary: Accept-Encoding`, a one-year private immutable cache and a bodiless 304 on
+  a matching `If-None-Match` (tag, list or `*`, compared weakly).
 - `GET /editions/{id}/plan/wire?frame=[&page=][&encoding=gzip|identity]` answers the
   `page_plan` document alone for the SvelteKit plan route: the gzip-9 bytes stored at
-  publish (default) or canonical JSON, named in `X-Plan-Encoding` so the route can set
-  `Content-Encoding` itself (Node fetch decodes a gzip body but keeps the header).
+  publish (default, `application/gzip` so the app's gzip middleware leaves them untouched)
+  or canonical JSON, named in `X-Plan-Encoding` so the route can set `Content-Encoding`
+  itself (Node fetch decodes a gzip body but keeps the header). The route asks with
+  `Accept-Encoding: identity` so the internal hop never re-compresses the stored artifact.
 
 The stored plan row stays the judge/critic view (`app.services.edition_plans.page_plan`);
 the reader never fetches it. Nothing is composed or compressed per request here.
@@ -28,9 +32,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session, require_same_origin, require_user
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
+from app.http_caching import if_none_match_matches
 from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services.edition_plans import reader_page_plan, reader_plan_wire
-from app.services.reader_plan import etag_for, json_bytes
+from app.services.reader_plan import etag_for, gzip_bytes, json_bytes
 
 # No prefix or tag of its own: `api/v1/editions.py` includes this router under `/v1`
 # with the `editions` tag, so repeating it here emitted `["editions", "editions"]`.
@@ -51,20 +56,41 @@ class PlanNotFound(AppError):
         self.resource = resource
 
 
-def _etag_matches(header: str | None, etag: str) -> bool:
-    """A conditional read matches one of its sent strong ETags (or `*`)."""
-    if not header:
-        return False
-    return any(token.strip() in {"*", etag} for token in header.split(","))
+def _wants_gzip(header: str | None) -> bool:
+    """Whether the plan route sends gzip: the same test as the API's gzip middleware.
+
+    `app/http_compression.py` treats any `Accept-Encoding` naming gzip as gzip, so the route
+    decides the same way and sets `Content-Encoding` itself; the middleware then leaves the
+    body alone and the strong ETag names the exact bytes sent.
+    """
+    return "gzip" in (header or "").lower()
 
 
 def _plan_slice_response(
-    request: Request, body: bytes, etag: str, media_type: str, extra: Mapping[str, str]
+    request: Request,
+    body: bytes,
+    etag: str,
+    media_type: str,
+    extra: Mapping[str, str] | None = None,
+    content_encoding: str | None = None,
 ) -> Response:
-    """One plan representation: private immutable cache, strong ETag, 304 on a match."""
-    headers = {"ETag": etag, "Cache-Control": _PLAN_CACHE, **extra}
-    if _etag_matches(request.headers.get("if-none-match"), etag):
+    """One plan representation: strong ETag of the exact bytes, Vary, immutable cache, 304.
+
+    The validator rule is one: a strong ETag naming the exact bytes of this coding (RFC
+    9110 §8.8.3.3), so the gzip and identity tags differ. `If-None-Match` compares weakly
+    over a tag, a list or `*` (RFC 9110 §13.1.2); a matching conditional is a bodiless 304
+    that keeps ETag, Cache-Control and Vary.
+    """
+    headers = {
+        "ETag": etag,
+        "Cache-Control": _PLAN_CACHE,
+        "Vary": "Accept-Encoding",
+        **(extra or {}),
+    }
+    if if_none_match_matches(request.headers.get("if-none-match"), etag):
         return Response(status_code=304, headers=headers)
+    if content_encoding is not None:
+        headers["Content-Encoding"] = content_encoding
     return Response(content=body, media_type=media_type, headers=headers)
 
 
@@ -103,9 +129,16 @@ async def get_edition_plan(
         "page_plan": sliced,
     }
     body = json_bytes(envelope)
-    return _plan_slice_response(
-        request, body, etag_for(body), "application/json; charset=utf-8", {}
-    )
+    if _wants_gzip(request.headers.get("accept-encoding")):
+        sent = gzip_bytes(body)
+        return _plan_slice_response(
+            request,
+            sent,
+            etag_for(sent),
+            "application/json; charset=utf-8",
+            content_encoding="gzip",
+        )
+    return _plan_slice_response(request, body, etag_for(body), "application/json; charset=utf-8")
 
 
 @router.get(
@@ -115,7 +148,8 @@ async def get_edition_plan(
         200: {
             "description": "The page_plan document as precompressed gzip bytes or canonical JSON.",
             "content": {
-                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+                "application/gzip": {"schema": {"type": "string", "format": "binary"}},
+                "application/json": {"schema": {"type": "object"}},
             },
         }
     },
@@ -144,9 +178,9 @@ async def get_edition_plan_wire(
         )
         if wire is None:
             raise PlanNotFound()
-        return _plan_slice_response(
-            request, wire.gzip, wire.etag, "application/octet-stream", extra
-        )
+        # `application/gzip` keeps gzip middleware from re-compressing the stored bytes;
+        # the bytes cross as stored with their own strong ETag and no Content-Encoding.
+        return _plan_slice_response(request, wire.gzip, wire.etag, "application/gzip", extra)
     answer = await reader_page_plan(
         session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
     )

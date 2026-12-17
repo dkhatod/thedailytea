@@ -345,10 +345,17 @@ The two are different, and the difference is a decision, not drift.
 - **The read is scoped.** The plan read takes `user_id`; another reader's edition has no plan and
   answers 404, exactly as an unknown frame does (`services/edition_plans.py:17`).
 - **The browser never calls FastAPI.** The SvelteKit route reads `/plan/wire` as the signed-in
-  reader and streams the gzip-9 bytes stored at publish with `Content-Encoding: gzip`, the stored
-  strong ETag, a 304 on `If-None-Match` and `Cache-Control: private, max-age=31536000, immutable`
-  (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). `edition_plan_wire` (migration
-  0043) holds one row per frame (`page_n = 0`) and per page; the read never compresses.
+  reader (asking the internal hop with `Accept-Encoding: identity`) and streams the gzip-9 bytes
+  stored at publish with `Content-Encoding: gzip`, the stored strong ETag, a bodiless 304 on
+  `If-None-Match` (tag, list or `*`) and `Cache-Control: private, max-age=31536000, immutable`,
+  `Vary: Accept-Encoding` (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). A
+  browser without gzip gets the canonical JSON bytes with their own strong ETag. The validator
+  rule is one: a strong ETag names the exact bytes of the representation sent (RFC 9110
+  §8.8.3.3), so the gzip and identity tags differ. The API's `/plan` route also names a strong
+  per-coding ETag (it compresses explicitly); generic JSON reads compressed by the gzip
+  middleware keep a weak tag shared across codings (`app/http_caching.py`). `edition_plan_wire`
+  (migration 0043) holds one row per frame (`page_n = 0`) and per page; the read never
+  compresses.
 
 ## The style as data
 

@@ -1668,6 +1668,26 @@ const server = http.createServer(async (req, res) => {
 		}
 	}
 	const list = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions$/);
+	// The reader's open path resolves its edition by number (read-path-1).
+	const byNumber = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/by-number\/(\d+)$/);
+	if (byNumber && req.method === 'GET') {
+		const rows = Object.values(DETAILS)
+			.filter((detail) => detail?.profile_id === byNumber[1])
+			.map(summary)
+			.sort((a, b) => b.number - a.number);
+		const number = Number(byNumber[2]);
+		const edition = rows.find((row) => row.number === number);
+		if (!edition) return send(res, 404, { code: 'not_found' });
+		const older = rows.filter((row) => row.number < number).sort((a, b) => b.number - a.number);
+		const newer = rows.filter((row) => row.number > number).sort((a, b) => a.number - b.number);
+		return send(res, 200, {
+			edition,
+			previous: older[0] ?? null,
+			next: newer[0] ?? null,
+			recent: rows,
+			has_more: false
+		});
+	}
 	if (list && req.method === 'POST') {
 		// "Generate my paper": a fresh job id per press, so the tick fixture gives
 		// it two `running` polls and then success, like a real compose.

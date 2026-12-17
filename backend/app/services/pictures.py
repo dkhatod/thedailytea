@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import time
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -154,14 +153,6 @@ def resize(body: bytes, width: int) -> bytes:
         out = BytesIO()
         image.save(out, format="WEBP", quality=QUALITY, method=4)
         return out.getvalue()
-
-
-def age_seconds(path: Path) -> float:
-    """How long ago a cache file was written, for a test that must not sleep on a clock."""
-    try:
-        return max(0.0, time.time() - path.stat().st_mtime)
-    except OSError:
-        return 0.0
 
 
 #: What one fetch of a picture may cost: the fetch layer's own cap, tightened for images.

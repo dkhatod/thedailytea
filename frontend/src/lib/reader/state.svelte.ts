@@ -9,8 +9,8 @@
  */
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
-	import { planFrame, planPages } from '../curated/reader';
-	import type { PagePlan } from '../curated/page-plan';
+import { planFrame, planPages } from '../curated/reader';
+import type { PagePlan } from '../curated/page-plan';
 import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
 import { deskLayout, type Desk } from './desk';
@@ -848,7 +848,9 @@ export class ReaderState {
   this.frameNotice = null;
   const url = (name: string, page?: number) => `${base.replace(/[^/]+$/, name)}${page === undefined ? '' : `?page=${page}`}`;
   const read = async (name: string, page?: number) => {
-   const response = await fetch(url(name, page));
+   // `include` matches the head preload's `crossorigin="use-credentials"` so the
+   // preloaded plan is reused instead of fetched a second time (read-path-1).
+   const response = await fetch(url(name, page), { credentials: 'include' });
    if (!response.ok) return { status: response.status, plan: null };
    const plan = await response.json() as PagePlan;
    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
