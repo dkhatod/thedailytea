@@ -2058,11 +2058,11 @@
    ]
   },
   "tip-audit": {
-   "total": 81,
+   "total": 82,
    "code": 26,
    "docs": 4,
    "tests": 13,
-   "records": 38,
+   "records": 39,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
