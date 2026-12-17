@@ -30,16 +30,23 @@ QUOTES_WRITER = "scripts/projection_quotes.py"
 #: Every path the doc writers own; the train treats a conflict on one as mechanical.
 PATHS = frozenset({ADR_README, CONCEPTS_MD, projection_quotes.DOC, projection_quotes.VIEW})
 
-#: (step name, writer script, paths the writer owns), in the order they run after the census.
-STEPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("adr index", ADR_WRITER, (ADR_README,)),
-    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD,)),
-    ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW)),
+#: (step name, writer script, paths the writer owns, verify args). `concepts.py --check` reads
+#: `HEAD`'s ledger by default, so the post-write check measures the working copy it just wrote;
+#: the other two checks already read the files on disk.
+STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("adr index", ADR_WRITER, (ADR_README,), ()),
+    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD,), ("--worktree",)),
+    ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
 
 
 def _step(
-    root: Path, say: Callable[[str, str], None], name: str, script: str, paths: tuple[str, ...]
+    root: Path,
+    say: Callable[[str, str], None],
+    name: str,
+    script: str,
+    paths: tuple[str, ...],
+    verify: tuple[str, ...] = (),
 ) -> int:
     """`--check` first, `--write` only on drift (exit 1), then `--check` again; refusals are 2."""
     checked = proc.run([sys.executable, script, "--check"], cwd=root, timeout=300)
@@ -55,7 +62,7 @@ def _step(
         detail = str(ran.stderr).strip()[-400:] or str(ran.stdout).strip()[-400:]
         say(name, f"writer failed (exit {ran.code}): {detail}")
         return 2
-    again = proc.run([sys.executable, script, "--check"], cwd=root, timeout=300)
+    again = proc.run([sys.executable, script, "--check", *verify], cwd=root, timeout=300)
     if again.code != 0:
         say(name, f"still drifted after writing (--check exit {again.code})")
         return 2
@@ -65,4 +72,6 @@ def _step(
 
 def run(root: Path, say: Callable[[str, str], None]) -> int:
     """Run the three doc writers in order; return the worst exit: 0 ok · 2 a writer refused."""
-    return max([_step(root, say, name, script, paths) for name, script, paths in STEPS])
+    return max(
+        [_step(root, say, name, script, paths, verify) for name, script, paths, verify in STEPS]
+    )
