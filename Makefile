@@ -170,8 +170,9 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # recipe line, so the next command would run in a fresh shell with the file list
 # empty and check the whole repo instead. Chained with && so the first red step
 # stops the lane.
-# Last: two doc sweeps, and neither takes a file list, because a doc's loss is a fact about a base
-# and a tree and a page's freshness is a fact about a commit date, not about a path (2026-12-14: a
+# Last: three doc sweeps, and none takes a file list, because a doc's loss is a fact about a base
+# and a tree, a page's freshness is a fact about a commit date and a citation's target is a fact
+# about the whole tree, not about a path (2026-12-14: a
 # stale whole-file copy took two sections out of `harness/README.md`, 46 lines, and nothing was red;
 # a section documenting a live `make verdict` target was deleted and no doc mentioned it for hours).
 # The heading sweep reads its recorded corrections from `scripts/doc_heading_allows.toml`, which is
@@ -180,12 +181,18 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # dies with the invocation that typed it (16 Dec: one lane green, the tip red for everyone).
 # And `vocab.py` for the same reason: whether a target exists is a fact about the Makefile and the
 # pages, not about the files you listed. 0.2 s, so the scoped form can afford it.
+# And `scripts/check_doc_citations.py` for the same reason, with the number that makes a
+# changed-paths form the wrong shape: its floor (`FLOOR_CITATIONS`) is a whole-tree count per
+# population, so a subset run is NOT_MEASURED rather than faster. Measured 17 Dec, warm, 3 runs:
+# 2.72 / 2.36 / 2.78 s whole-tree. It joined both arms after a review measured
+# `verify-static-changed BASE=0ddc4e9c1` green over 51 files while `check_doc_citations.py` exited
+# 1 on a root page's citation (`STATE.md:31`, `explain_provenance.py:569` - range past the file).
 # And `harness/tests/test_primitive_duplication.py`, the one place the other two differ: the spawn
 # pin's subject is the *tree*, and its whole point is a raw runner added to a file nothing imports --
 # exactly what an import-closure selection cannot see. Two lanes did that on 15 Dec (117 sites against
 # a pin of 115, plus one under `scripts/`) and only the whole suite said so. 2.3 s, both arms, because
 # the 0-changed arm returns early and a fixture is a file no change selects.
-SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py && uv run python scripts/check_doc_citations.py
 
 # The card's currency check, in one place for the four arms that run it: both forms of
 # `verify-static` and both branches of `verify-static-changed` (see the comment at the first call
@@ -312,6 +319,7 @@ verify-static-changed:
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
+		uv run python scripts/check_doc_citations.py || exit $$?; \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
