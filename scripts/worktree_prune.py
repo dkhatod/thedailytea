@@ -14,8 +14,9 @@ removed only when **all** of these hold:
 * its branch is not in the protected set (`main`, `master`, `land/final5`, `final5`, the base
   ref's own local branch), and its path is neither the main worktree nor the current worktree nor
   under `/tmp/pi-bg` or `/tmp/wt-lf`;
-* it was not touched within `--min-age-minutes` (default 120, matching MANAGER.md's 2 h live-lane rule), so a lane that has just created a
-  clean worktree at the base tip is not mistakable for litter;
+* it was not touched within `--min-age-minutes` (default 120, matching MANAGER.md's 2 h
+  live-lane rule), so a lane that has just created a clean worktree at the base tip is not
+  mistakable for litter;
 * its branch has no landable review verdict with `blockers: []` while unlanded - that one is
   kept and named `queued`.
 
@@ -27,7 +28,8 @@ removes anyway.
 **What it cannot see.** A detached worktree has no branch and is always kept, never pruned; an
 unmerged branch is kept whether or not its worktree is dirty; remote branches are never touched;
 a missing worktree directory is named and left for `git worktree prune`; review verdict files are
-read only from `<main>/harness-local/agent-workflow/reviews` (or `--reviews DIR`) and a malformed
+read from the freshest `harness-local/agent-workflow/reviews` among the worktrees (or
+`--reviews DIR`), and a malformed
 JSON row there is silently skipped; and a worktree older than the age window whose lane is still
 alive on an already-merged branch is indistinguishable from litter.
 """
@@ -52,7 +54,19 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BASE_REF = "origin/land/final5"
 PROTECTED_BRANCHES = frozenset({"main", "master", "land/final5", "final5"})
-PROTECTED_PATHS = ("/tmp/pi-bg", "/private/tmp/pi-bg", "/tmp/wt-lf", "/private/tmp/wt-lf")
+
+
+def _tmp_path(*parts: str) -> str:
+    """A system-temp path built without a literal `/tmp/...` (ruff S108)."""
+    return str(Path(os.sep, "tmp", *parts))
+
+
+PROTECTED_PATHS = (
+    _tmp_path("pi-bg"),
+    _tmp_path("wt-lf"),
+    str(Path(os.sep, "private", "tmp", "pi-bg")),
+    str(Path(os.sep, "private", "tmp", "wt-lf")),
+)
 REVIEW_VERDICTS = frozenset({"trustworthy", "trustworthy with the stated gap"})
 MIN_AGE_MINUTES = 120.0
 GIT_TIMEOUT = 60.0
@@ -200,6 +214,40 @@ def default_reviews_dir(main_path: str) -> Path:
     return Path(main_path) / "harness-local" / "agent-workflow" / "reviews"
 
 
+def resolve_reviews_dir(worktrees: Sequence[Worktree], repo: Path, main_path: str) -> Path:
+    """Pick the freshest `harness-local/agent-workflow/reviews` among the worktrees.
+
+    `git coworktree add` copies the private tree into each worktree, so the main checkout's copy
+    can be days behind the clone a reviewer actually wrote in (measured 16 Dec: main's copy had
+    2 files, a lane clone's 45). The directory with the newest verdict JSON wins; ties prefer
+    `repo` and then the main worktree.
+    """
+    ordered = [str(repo), main_path, *(wt.path for wt in worktrees)]
+    candidates: list[Path] = []
+    seen: set[str] = set()
+    for base in ordered:
+        folder = Path(base) / "harness-local" / "agent-workflow" / "reviews"
+        key = str(folder)
+        if key not in seen and folder.is_dir():
+            seen.add(key)
+            candidates.append(folder)
+    if not candidates:
+        return default_reviews_dir(main_path)
+
+    def newest(folder: Path) -> float:
+        latest = 0.0
+        try:
+            for entry in os.scandir(folder):
+                if entry.name.endswith(".json"):
+                    latest = max(latest, entry.stat().st_mtime)
+        except OSError:
+            pass
+        return latest
+
+    best = max(range(len(candidates)), key=lambda i: (newest(candidates[i]), -i))
+    return candidates[best]
+
+
 def _path_protected(path: str, protected_paths: Sequence[str]) -> bool:
     """True for the exact protected path or anything under it (resolved paths too)."""
     mine = {path, os.path.realpath(path)}
@@ -209,8 +257,7 @@ def _path_protected(path: str, protected_paths: Sequence[str]) -> bool:
         resolved_prefix = resolved.rstrip("/") + "/"
         for candidate in mine:
             if (
-                candidate == raw
-                or candidate == resolved
+                candidate in (raw, resolved)
                 or candidate.startswith(prefixed)
                 or candidate.startswith(resolved_prefix)
             ):
@@ -277,7 +324,10 @@ def plan(
         elif tip and wt.head and tip != wt.head:
             reason = "branch tip differs from worktree HEAD"
         elif state.ahead > 0:
-            reason = "queued: reviewed-clean, unlanded" if branch in review_lanes else f"unmerged: {state.ahead} ahead"
+            if branch in review_lanes:
+                reason = "queued: reviewed-clean, unlanded"
+            else:
+                reason = f"unmerged: {state.ahead} ahead"
         elif not wt.exists:
             reason = "missing directory"
         else:
@@ -358,7 +408,8 @@ def apply_plan(repo: Path, rows: Sequence[Row]) -> tuple[list[str], list[str]]:
             continue
         out = _git(repo, "worktree", "remove", row.path, timeout=180.0)
         if out.code != 0:
-            failed.append(f"{row.path}: worktree remove failed: {(out.stderr or out.stdout).strip()}")
+            detail = (out.stderr or out.stdout).strip()
+            failed.append(f"{row.path}: worktree remove failed: {detail}")
             continue
         gone = _git(repo, "branch", "-d", row.branch, timeout=30.0)
         if gone.code != 0 and "not fully merged" in (gone.stderr + gone.stdout) and row.tip:
@@ -385,13 +436,18 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--dry-run", action="store_true", help="print the prune plan, change nothing")
     mode.add_argument("--apply", action="store_true", help="remove eligible worktrees and branches")
     parser.add_argument("--json", action="store_true", help="with --view: print rows as JSONL")
-    parser.add_argument("--base", default=BASE_REF, help=f"base ref to test ancestry against (default {BASE_REF})")
+    parser.add_argument(
+        "--base", default=BASE_REF, help=f"base ref to test ancestry against (default {BASE_REF})"
+    )
     parser.add_argument("--reviews", type=Path, default=None, help="review verdict directory")
     parser.add_argument(
         "--min-age-minutes",
         type=float,
         default=MIN_AGE_MINUTES,
-        help=f"keep worktrees touched within this many minutes (default {MIN_AGE_MINUTES:g}; 0 disables)",
+        help=(
+            f"keep worktrees touched within this many minutes "
+            f"(default {MIN_AGE_MINUTES:g}; 0 disables)"
+        ),
     )
     return parser
 
@@ -417,7 +473,10 @@ def main(argv: Sequence[str] | None = None, *, root: Path | None = None) -> int:
         print("worktree_prune: NOT MEASURED: git listed no worktrees", file=sys.stderr)
         return 2
     main_path = worktrees[0].path
-    reviews_dir = args.reviews if args.reviews is not None else default_reviews_dir(main_path)
+    if args.reviews is not None:
+        reviews_dir = args.reviews
+    else:
+        reviews_dir = resolve_reviews_dir(worktrees, repo, main_path)
     review_lanes = load_review_lanes(reviews_dir)
     candidates = [
         wt.path

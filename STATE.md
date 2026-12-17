@@ -7,8 +7,9 @@ Built `scripts/worktree_prune.py` (view + `--dry-run` / `--apply` pruner, pure `
 `scripts/tests/test_worktree_prune.py`, `make worktrees`, census row, selftest registration,
 docs (`HOWTO-change.md`, `MAP.md`, `MANAGER.md`).
 
-Next command: run `make worktrees` and `make worktrees ARGS=--dry-run` on the real repo, inspect the
-plan, then `--apply` once; re-derive checks at final commit.
+Next command: wait for the background `--apply` one-off to finish, record before/after counts, then
+run `make verify-changed BASE=c7178e1f5`, `make tip-audit ARGS=--require-tip` and re-derive at the
+final commit.
 
 Open question: one-off count — merged+clean candidates minus recent/protected; verify the plan
 names every live lane (`/tmp/wt-plb` recent, `lane/reachable`, queued verdicts).

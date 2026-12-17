@@ -113,15 +113,16 @@ def snapshot(repo: Path, paths: dict[str, Path]) -> tuple[str, str, dict[str, bo
     return listing, branches, present
 
 
-def test_the_planner_is_pure_and_protects_paths_and_current_worktree() -> None:
+def test_the_planner_is_pure_and_protects_paths_and_current_worktree(tmp_path: Path) -> None:
     old = time.time() - 10 * 3600.0
+    protected = (str(tmp_path / "pi-bg"), str(tmp_path / "wt-lf"))
     worktrees = (
-        wp.Worktree("/tmp/wt-ok", "abc", "lane/ok", mtime=old),
-        wp.Worktree("/tmp/pi-bg/job", "abc", "lane/bg", mtime=old),
-        wp.Worktree("/tmp/wt-lf", "abc", "lane/lf", mtime=old),
-        wp.Worktree("/tmp/wt-current", "abc", "lane/cur", mtime=old),
-        wp.Worktree("/tmp/wt-main", "abc", "lane/main", mtime=old),
-        wp.Worktree("/tmp/wt-back", "abc", "main", mtime=old),
+        wp.Worktree(str(tmp_path / "wt-ok"), "abc", "lane/ok", mtime=old),
+        wp.Worktree(str(tmp_path / "pi-bg" / "job"), "abc", "lane/bg", mtime=old),
+        wp.Worktree(str(tmp_path / "wt-lf"), "abc", "lane/lf", mtime=old),
+        wp.Worktree(str(tmp_path / "wt-current"), "abc", "lane/cur", mtime=old),
+        wp.Worktree(str(tmp_path / "wt-main"), "abc", "lane/main", mtime=old),
+        wp.Worktree(str(tmp_path / "wt-back"), "abc", "main", mtime=old),
     )
     branches = {
         name: wp.BranchState(name=name, tip="abc", ahead=0, behind=0, last_commit="2026-12-16")
@@ -129,21 +130,22 @@ def test_the_planner_is_pure_and_protects_paths_and_current_worktree() -> None:
     }
     dirty = {wt.path: () for wt in worktrees}
     kwargs = {
-        "main_path": "/tmp/wt-main",
-        "current_path": "/tmp/wt-current",
+        "main_path": str(tmp_path / "wt-main"),
+        "current_path": str(tmp_path / "wt-current"),
         "now": time.time(),
+        "protected_paths": protected,
     }
     first = wp.plan(worktrees, branches, dirty, **kwargs)
     second = wp.plan(worktrees, branches, dirty, **kwargs)
     assert first == second, "the planner must be deterministic and pure"
     by_path = {row.path: row for row in first}
-    assert by_path["/tmp/wt-ok"].action == "prune"
+    assert by_path[str(tmp_path / "wt-ok")].action == "prune"
     for path, word in (
-        ("/tmp/pi-bg/job", "protected: path"),
-        ("/tmp/wt-lf", "protected: path"),
-        ("/tmp/wt-current", "protected: current worktree"),
-        ("/tmp/wt-main", "protected: main worktree"),
-        ("/tmp/wt-back", "protected: branch main"),
+        (str(tmp_path / "pi-bg" / "job"), "protected: path"),
+        (str(tmp_path / "wt-lf"), "protected: path"),
+        (str(tmp_path / "wt-current"), "protected: current worktree"),
+        (str(tmp_path / "wt-main"), "protected: main worktree"),
+        (str(tmp_path / "wt-back"), "protected: branch main"),
     ):
         assert by_path[path].action == "keep", path
         assert by_path[path].reason.startswith(word), (path, by_path[path].reason)
@@ -226,7 +228,10 @@ def test_recent_clean_worktree_is_kept_unless_the_age_guard_is_disabled(
     assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
     kept = capsys.readouterr().out
     assert f"KEEP {paths['recent']} [lane/recent] protected: recent" in kept
-    assert wp.main(["--dry-run", "--reviews", str(reviews), "--min-age-minutes", "0"], root=repo) == 0
+    relaxed_run = wp.main(
+        ["--dry-run", "--reviews", str(reviews), "--min-age-minutes", "0"], root=repo
+    )
+    assert relaxed_run == 0
     relaxed = capsys.readouterr().out
     assert f"REMOVE {paths['recent']} [lane/recent] merged, clean" in relaxed
 
@@ -243,3 +248,22 @@ def test_a_missing_base_ref_is_not_measured(
     assert wp.main(["--view"], root=repo) == 2
     assert "NOT MEASURED" in capsys.readouterr().err
     assert wp.main(["--dry-run"], root=tmp_path / "not-a-repo") == 2
+
+
+def test_the_freshest_reviews_dir_wins_over_a_stale_copy(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    main = tmp_path / "main"
+    other = tmp_path / "other"
+    for base, name, age in ((repo, "new", 0.0), (main, "old", 7200.0)):
+        folder = base / "harness-local" / "agent-workflow" / "reviews"
+        folder.mkdir(parents=True)
+        verdict = folder / f"{name}.json"
+        verdict.write_text("{}", encoding="utf-8")
+        old = time.time() - age
+        os.utime(verdict, (old, old))
+    worktrees = (
+        wp.Worktree(str(main), "abc", "main"),
+        wp.Worktree(str(other), "abc", "lane/other"),
+    )
+    chosen = wp.resolve_reviews_dir(worktrees, repo, str(main))
+    assert chosen == repo / "harness-local" / "agent-workflow" / "reviews"
