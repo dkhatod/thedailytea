@@ -1,24 +1,31 @@
 # STATE — lane repo-context-layers
 
-Building `docs/agent-context/` (the repo tree as a context layer): additive per-directory `CONTEXT.md`
-files at eight layer boundaries, one index with the `path = <layer>/<role>` convention, cheap deletes
-of the three "Expired." tombstones (queue untouched), and a red-first test
-`scripts/tests/test_agent_context_layers.py`. Worktree `/tmp/wt-rcl`; branch `lane/repo-context-layers`;
-base `origin/land/final5` = `90565a148`.
+Building `docs/agent-context/` (the repo tree as a context layer): eight per-directory `CONTEXT.md`
+files at layer boundaries, one index (`path = <layer>/<role>`), the three "Expired." tombstone
+deletes, a red-first test, a short study and this work log. Worktree `/tmp/wt-rcl`; branch
+`lane/repo-context-layers`; base `origin/land/final5` = `90565a148`.
 
 ## Last thing that worked
 
-Eight `CONTEXT.md` files (curated, composition, core, services, repositories, scripts, harness, docs)
-and the index landed; `uv run pytest scripts/tests/test_agent_context_layers.py -q` -> **3 passed**;
-`uv run python scripts/check_doc_citations.py` -> exit 0; `vocab.py` -> 0 reds.
+- Red-first: `uv run pytest scripts/tests/test_agent_context_layers.py -q` -> 3 failed at `3c62a59f7`;
+  3 passed after the context files + index (`937acbd13`).
+- Deletes + census re-quote (`e6e2963e5`): `check_doc_citations.py` exit 0; `check_doc_headings.py`
+  exit 0; `scripts/tests/test_projection_census.py` 10 passed; `rederive.py` census 95.
+- `make verify-changed BASE=90565a148`: green, 47 passed / 1 skipped, 83.5 s, peak 498 MB (3
+  selected test files, receipt `20261217T090114-7073c15430`).
+- `make check-sizes-changed BASE=90565a148`: 1 changed file, 0 over budget/ceiling.
+- `make verify-static-delta BASE=90565a148`: 0 introduced (after the pyrefly narrowing fix).
+- `uv run harness/bin/harness.py check --fail-on-seam --base 90565a148`: passed, 3 seam checks
+  (composition, schema).
 
 ## Next command
 
-Delete `docs/composer-design.md`, `docs/layout-and-rendering.md`, `docs/paper-page-design.md` (checked:
-no active `origin/lane/*` branch touches or cites them; only the old 24694bc79 tombstone commit did).
-Then run `make verify-changed BASE=90565a148`, `check_sizes --changed`, `static_delta --base`,
-seam gate, `rederive.py`, `tip-audit --require-tip`, `make log-lint`, worklog + study.
+Commit the work log/STATE, run `uv run python scripts/rederive.py` on the clean tree and re-quote
+`docs/projection-layer-design.md` §6 if the work log moves consumer counts; then run
+`make tip-audit ARGS=--require-tip` (expect 69/70; the lander's suite receipt is the one red),
+`make log-lint` (our log green; base carries 30 pre-existing reds), and the owning tests at the
+final commit. No merge, no push, no land-suite/verify-fast/verify-full.
 
 ## Open question
 
-Whether the delete moves any census/concept pin — re-derived with `rederive.py` at the final commit.
+None open; the re-derive after the work log commit is mechanical.

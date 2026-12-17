@@ -52,9 +52,11 @@ def _index_rows() -> list[tuple[str, str]]:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) < 2 or set(cells[0]) <= {"-", ":"} or cells[0].lower().startswith("layer"):
             continue
-        row = [BACKTICK.search(cell) for cell in cells[:2]]
-        assert all(row), f"index row must name its layer and context file in backticks: {line}"
-        rows.append((row[0].group(1), row[1].group(1)))
+        layer, context = (BACKTICK.search(cell) for cell in cells[:2])
+        assert layer and context, (
+            f"index row must name its layer and context file in backticks: {line}"
+        )
+        rows.append((layer.group(1), context.group(1)))
     return rows
 
 
