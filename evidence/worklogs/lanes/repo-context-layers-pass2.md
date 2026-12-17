@@ -122,7 +122,7 @@ gitignored `harness-local/agent-workflow/reviews/`, not `reviews/`.
 
 ## 9. Honest numbers
 
-- Gate: 149 → 190 lines, 4 tests, 1.45 s warm — **evidenced** (pytest output).
+- Gate: 149 → 184 lines, 4 tests, 1.45 s warm — **evidenced** (pytest output).
 - `verify-changed`: 48 passed, 1 skipped, 96.7 s, peak 156 MB, 3 selected test files at `c7a8b0e96`
   — **evidenced** (run `20261217T092845-be4edac091`).
 - Sabotage wall re-read by `rederive.py`: 47/47 BITE, 134.1 s at `c7a8b0e96` — **evidenced**
