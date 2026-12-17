@@ -47,8 +47,6 @@ Exit: the child's own, as above; 2 for a usage error (no FILES, or a deselect wi
 from __future__ import annotations
 
 import argparse
-import contextlib
-import json
 import os
 import subprocess
 import sys
@@ -60,9 +58,17 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
-import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
-from land_check import SuiteConfigError, clamped_workers, worker_flags  # noqa: E402
+from land_check import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+    SuiteConfigError,
+    clamped_workers,
+    worker_flags,
+)
 from tests_cap import cap_line  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from tests_record import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+    counts_of,
+    fold_receipt,
+    guard_of,
+)
 
 GUARD = REPO / "scripts" / "memguard.sh"
 RUNNER = ("uv", "run", "python", "scripts/pytest_counts.py")
@@ -209,46 +215,6 @@ def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
             sys.stderr.write(line)
     sys.stderr.flush()
     return done.wait()
-
-
-def counts_of(receipt: Path) -> dict[str, int] | None:
-    """The runner's counts, or ``None`` when it wrote none (killed, crashed, usage error)."""
-    path = receipt.with_suffix(".counts.json")
-    if not path.is_file():
-        return None
-    with contextlib.suppress(ValueError, OSError):
-        got = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(got, dict):
-            return {str(key): int(value) for key, value in got.items() if isinstance(value, int)}
-    return None
-
-
-def guard_of(receipt: Path) -> mem_profile.Receipt | None:
-    """The guard's own verdict line: peak, seconds and the exit it saw. `None` = not measured."""
-    if not receipt.is_file():
-        return None
-    with contextlib.suppress(ValueError):
-        return mem_profile.parse_receipt(receipt.read_text(errors="replace"))
-    return None
-
-
-def fold_receipt() -> str:
-    """Fold every unread receipt into the lake; a failure is a warning, never the run's exit.
-
-    The lake is the merge question's input, so a receipt that never lands is a run `make verdict`
-    calls UNKNOWN -- but the run itself already happened, and its exit code is the runner's.
-    """
-    try:
-        sys.path.append(str(REPO / "harness" / "bin"))
-        from tdt_test_visibility import lake, lake_receipts
-
-        conn = lake.connect()
-        try:
-            return f"   lake: {lake_receipts.ingest_receipts(conn)} receipt(s) folded in"
-        finally:
-            conn.close()
-    except Exception as exc:  # the lake is a record, not the measurement
-        return f"   lake: not folded ({type(exc).__name__}: {exc})"
 
 
 def main(argv: list[str] | None = None) -> int:
