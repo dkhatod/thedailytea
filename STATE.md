@@ -1,36 +1,87 @@
-# STATE — lane agent-docs-2-trim
+# STATE — lane agent-docs-2-trim-pass2
 
-Base: `origin/land/final5` @ 0ddc4e9c1; stacked `lane/repo-context-layers-pass3` + `lane/agent-docs-1`;
-derived re-derived on every step; worktree `/tmp/wt-ad2`; branch `lane/agent-docs-2-trim`.
+**Status: complete on branch `lane/agent-docs-2-trim-pass2` (no merge, no push).**
+Base: `origin/land/final5` @ `682f0295c` (moved from the lane's original `0ddc4e9c1`); stack:
+`lane/agent-docs-2-trim` @ `ad8b10936` merged as `938c37d3d`; derived re-derived on the merged
+tree; worktree `/tmp/wt-ad2p2`.
+Brief: `harness-local/agent-workflow/briefs/agent-docs-2-trim-pass2.md`.
+Review: `harness-local/agent-workflow/reviews/agent-docs-2-trim.json` (0 blockers, 6 followups).
 
-**Done.**
-- `AGENTS.md` 8,046 -> **4,066 B**; `docs/README.md` 10,041 -> **6,132 B** (+ composition stage,
-  source plugin, review gate rows); all 8 `CONTEXT.md` <= 1,532 B; `context_budget --check`
-  violations **8 -> 5** (L3 31 of 91 L3 pages, always-read 13,431 B, T1/T2/T3). The 5 are the
-  remaining recorded floor below agent-docs-1's 7; owner acceptance is still open.
-- `docs/concepts.md` 180,195 B -> **1,514 B index** + `scripts/concepts.json` (332,180 B);
-  `concepts.py --write/--check` covers both; `rederive_docs.PATHS` owns both; census reads
-  `scripts/concepts.json` and ignores mutable `STATE.md`; citations floor 1740 -> 955 (785 rows
-  left the swept markdown, named in `check_doc_citations.py`).
-- Read-cut: design §13, GAP-09, plan §§1-10 archived; TL;DR signposts on the top three and
-  `decisions.md`/`projection-layer-design.md`; pinned offenders **101 -> 92** (baseline
-  lowered via `--write-baseline`); `docs_dupes` **77 -> 76** (baseline lowered).
-- Followups: context_map 2 KB truncation fixture test (constant mutation red); L3 denominator
-  wording ("31 of 91 L3 page(s)").
-- Gates green: context_budget --check-evidence, docs_dupes --check, check_read_cut --check,
-  context_map --check, concepts --check, check_doc_citations, check_doc_headings,
-  check_doc_freshness, vocab, adr_index --check, harness_docs, rederive (every pin matches at the
-  final commit, 0 of 4 walls stale). `context_budget --check` red by design: 5 violations.
-- Checks: verify-changed BASE=0ddc4e9c1 green (24 selected test files, 321 passed, 1 skipped,
-  static 8.1 s + tests 262.1 s = 273.6 s); sizes 18 changed files, 0 over budget (1 over ceiling
-  named debt: `evidence/projection/census.py` 778 at its recorded budget); `static_delta --base
-  0ddc4e9c1` PASS 0 introduced; seam gate passed (3 checks, composition + schema);
-  `tip-audit --require-tip` 69/70 (the one red is the lander's suite receipt, as briefed);
-  `log-lint` own worklog green.
-- Pre-existing note: `test_claim_kit.py::test_a_five_path_claim_reads_each_index_once` fails on
-  a cold `.cache/concepts.json` at 0ddc4e9c1 too (reproduced on the base); warm cache passes.
-- Deferred/hot: `docs/testing-visibility.md` is queued against by 3 lanes
-  (`selection-record-default`, `selection-shadow-dedupe`, `test-window-receipts`) — only the
-  TL;DR signpost was added, no section moves; Makefile not edited.
-- Worklog: `evidence/worklogs/lanes/agent-docs-2-trim.md`; study §12 + data under
-  `records/studies/data/agent-docs-2/` (shared workspace).
+## What pass 2 closed
+
+### The 13 conflicts on `origin/land/final5` @ `682f0295c`
+- **4 semantic, resolved as union:**
+  - `scripts/concepts.py` — the JSON ledger/index (`scripts/concepts.json`, short
+    `docs/concepts.md`) plus final5's `--families-py` usage, docstring and generated-index row;
+  - `scripts/rederive_docs.py` — `PATHS` keeps `CONCEPTS_JSON` and adds final5's
+    `SIZE_BUDGETS` + `SIZE_PINS_TEST`;
+  - `docs/README.md` — lane trim plus final5's review-rubric task wording; **6,142 B / 6,144 B**;
+  - `docs/harness/HOWTO-tooling.md` — "Ten pins" and `scripts/concepts.json` path in both blocks.
+- **9 derived/train-owned** kept `--ours` then re-derived: `STATE.md`,
+  `docs/concepts.md`, `docs/projection-layer-design.md`,
+  `evidence/projection/census.json`, `harness/report/report.{md,html}`,
+  `scripts/reachable_pins.json`, `scripts/tests/test_script_cli_imports.py`,
+  `scripts/tip_stamps.json`. Re-derive could not invent two hand decisions: the stale
+  `orphan` rows for `scripts/check_page_contract.py` and `scripts/gen_font_metrics.py`
+  (scripts gone at final5) were deleted, and the hand citation in
+  `docs/projection-layer-design.md` restored to `scripts/explain_provenance_rows.py:592`.
+- **Floor drift fixed around the merge:** 11 over-cut pages final5 added or grew lacked a TL;DR;
+  signposted each and shrank `evidence/read-cut-baseline.json` 92 -> 83 via `--write-baseline`
+  (it refuses adds/raises); final5's three new curated `CONTEXT.md` files were over L2
+  (1,564 / 1,663 / 1,714 B) and were trimmed to 1,528 / 1,508 / 1,535 B, restoring
+  `context_budget` violations 6 -> 5 (L3 23 of 92, always-read 13,441 B, T1/T2/T3).
+
+### The review's findings
+1. **§10 missing** — added `## 10. Tools I did not use, and why` with one row per kit verb to
+   `evidence/worklogs/lanes/agent-docs-2-trim.md`; `worklog_lint` own log has no reds.
+2. **Stale numbers corrected** — at `ad8b10936`: `docs/concepts.md` **1,501 B** (was 1,514;
+   **1,583 B** at the merged tip with 1,180 shared / 1,500 inline / 2,680 total),
+   `docs/testing-visibility.md` **87,609 B** (was 87,611; **88,928 B** at the merged tip),
+   tracked markdown **521 / 4,765,450 B** (was 520 / 4,756,618; base **506 / 4,864,716 B**;
+   merged-tip scoreboard lives in `evidence/context-budget.json`), owning tests **139** (was 140;
+   **167 passed** at the merged tip across the 12 owning/census files including the new guard).
+3. **Census STATE guard** — added
+   `scripts/tests/test_land_train_derived_docs.py::test_census_consumer_counts_never_count_mutable_state`;
+   removing `"STATE.md"` from `evidence/projection/census.py::consumers` fails it
+   (`assert 2 == 1`), restoring it passes.
+4. **`check_doc_headings` against the pre-trim base** — recorded 31 allow rows in
+   `scripts/doc_heading_allows.toml`: 28 moved `docs/concepts.md` headings (27 area rows + the
+   retitled limitations section now data in JSON), `STATE.md`'s train-owned heading, the ADR count
+   heading 199 -> 200, and TOOLBELT's retitled snapshot section (final5's edit); green against
+   both `--base 0ddc4e9c1` (31 decisions honoured) and default `origin/main`.
+5. **`concepts.py --check` vs `--worktree`** — left as designed: `tree_source` keeps `HEAD` the
+   default so a neighbour's uncommitted edit cannot enter a committed ledger; `--worktree` is the
+   uncommitted-tree check and `rederive_docs` passes it post-write. Noted, not aligned.
+
+## Measured at the merged tip
+| Item | Value |
+|---|---:|
+| `AGENTS.md` (L0) | 4,066 / 4,096 B |
+| `docs/README.md` (L1) | 6,142 / 6,144 B |
+| `docs/concepts.md` (index) | 1,583 B |
+| `scripts/concepts.json` (ledger) | 336,405 B |
+| `docs/testing-visibility.md` | 88,928 B |
+| `context_budget --check` | red by design, 5 violations: L3 23 of 92, always-read 13,441 B, T1/T2/T3 |
+| read-cut offenders | 83 pinned (baseline shrunk 92 -> 83) |
+| docs_dupes restatements | 76 |
+| census universe | 96 |
+
+## Gates and receipts
+- Gates green: `context_budget --check-evidence`, `docs_dupes --check`, `check_read_cut --check`,
+  `context_map --check`, `concepts --check` (and `--worktree`), `check_doc_citations`,
+  `check_doc_headings` (default and `--base 0ddc4e9c1`), `vocab`, `adr_index --check`,
+  `harness_docs`, `check_doc_freshness`, `lint-imports` (14 contracts kept, 0 broken).
+- Owning tests: **167 passed** in 101.86 s (12 files: the 10 owning files plus
+  `test_land_train_derived_docs.py` and `test_projection_census.py`, including the new guard).
+- Sizes: `check_sizes.py --changed 682f0295c` — 11 changed files, 0 over budget, 1 over ceiling
+  named debt (`evidence/projection/census.py` 778 at recorded budget).
+- Static delta: PASS 0 introduced (base `682f0295c`).
+- Seam: `harness.py check --fail-on-seam --base 682f0295c` passed.
+- `verify-changed BASE=682f0295c`: <pending receipt — filled at completion>.
+- `rederive.py`: every pin matches, 0/4 walls stale; all four walls re-read green at `8b07c7e7b`
+  (sabotage 55/55 BITE, parameter proofs 17/17, scenarios 49 cases, parity 76 passed).
+- `tip-audit --require-tip`: 77/78 checks pass at `8f260c28c`, 1 red = the lander's suite
+  receipt stale at `219ba1e75cca`, 0 of 4 walls STALE.
+- `log-lint`: own log green (repo-wide lint reports 21 pre-existing red logs in other lanes).
+- Worklog: `evidence/worklogs/lanes/agent-docs-2-trim.md` (§10 added, numbers corrected,
+  pass-2 section appended).
