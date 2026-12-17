@@ -2711,7 +2711,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 70,
+   "paths": 71,
    "universe": 23,
    "command": "make parameter-proofs",
    "declared": [
@@ -2784,6 +2784,7 @@
     "scripts/makefile_census.py",
     "scripts/owns.py",
     "scripts/parameter_inputs.py",
+    "scripts/parameter_inputs_escape_rate.py",
     "scripts/parameter_inputs_pages.py",
     "scripts/parameter_proofs.py",
     "scripts/quick.py",
