@@ -130,8 +130,8 @@ deletion I believe in: `test_check_sizes_write_tree.py` no longer computes the t
   rederive 214/214, check_sizes 439/439, size_pins 253/253, test_size_pins 339/339 (evidenced).
 - Static: `static_delta --base 34d5c55b4` PASS 0 introduced; seam `harness.py check --fail-on-seam --base 34d5c55b4`
   "no seam touches detected" (evidenced).
-- `rederive.py` at the FINAL commit: exit 0, byte-identical after its own refresh (evidenced in the final run).
-- `tip-audit --require-tip`: the only red is the suite receipt (the lander's); walls re-read green at this tree.
+- `rederive.py` at the FINAL commit: exit 0, 0 of 4 walls to re-read, no file written (byte-identical).
+- `tip-audit --require-tip`: 69/70 checks, 1 red = suite receipt (the lander's), 0 of 4 walls STALE, tree clean.
 - `make log-lint`: overall exit 1 from 36 pre-existing tracked-log reds; this log has the LOG block and §10 rows.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
