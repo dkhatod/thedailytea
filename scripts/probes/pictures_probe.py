@@ -62,7 +62,11 @@ pictures: list[dict[str, Any]] = []
 
 def _wrap(fn_name: str, mod: Any, label: str) -> None:
     """Time every call of `mod.fn_name` (sync or async) into the probe's counters."""
-    orig = getattr(mod, fn_name)
+    orig = getattr(mod, fn_name, None)
+    if orig is None:
+        # A tree before the probe's own commit may not carry a newer function; the leaderboard
+        # simply has no row for it.
+        return
     if asyncio.iscoroutinefunction(orig):
 
         async def timed(*a: Any, **k: Any) -> Any:
@@ -146,6 +150,10 @@ def install() -> None:
     _wrap("boxes_in", pt, "picture_text.boxes_in")
     _wrap("record_quality", ps, "record_quality")
     _wrap("measure_body", ps, "measure_body")
+    # `picture_owed` imported `measure_body` by name before this wrap: rebind its reference so
+    # the leaderboard sees the CPU half of the slice.
+    if hasattr(ps, "measure_body"):
+        po.measure_body = ps.measure_body
     _wrap("pay_owed_for_paper", po, "pay_owed_for_paper")
     _wrap("measure_owed", po, "measure_owed")
     _wrap("state_poster_facts", pp, "state_poster_facts")
@@ -232,6 +240,14 @@ def normalise_plan(plan: Any) -> Any:
 
 def plan_digest(plan: Any) -> str:
     payload = json.dumps(normalise_plan(plan), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def part_digest(plan: Any, key: str) -> str | None:
+    """One section of the plan as a digest: `editorial` is the paper, `critic` its proofing."""
+    if not isinstance(plan, dict) or key not in plan:
+        return None
+    payload = json.dumps(normalise_plan(plan[key]), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
@@ -455,6 +471,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         "per_picture": pictures,
         "decoded_urls": decoded_urls,
         "plan_digest": plan_digest(plan) if plan is not None else None,
+        "editorial_digest": part_digest(plan, "editorial") if plan is not None else None,
+        "critic_digest": part_digest(plan, "critic") if plan is not None else None,
         "plan_picture_digests": sorted(
             hashlib.sha256(json.dumps(pic, sort_keys=True).encode()).hexdigest()[:12]
             for pic in _plan_pictures(plan)
@@ -574,6 +592,11 @@ def compare(base: dict[str, Any], tip: dict[str, Any]) -> str:
         )
     identity = []
     identity.append("plan_digest " + ("EQUAL" if base["plan_digest"] == tip["plan_digest"] else "DIFFERS"))
+    if base.get("editorial_digest") or tip.get("editorial_digest"):
+        same = base.get("editorial_digest") == tip.get("editorial_digest")
+        identity.append("editorial (the paper) " + ("EQUAL" if same else "DIFFERS"))
+        same = base.get("critic_digest") == tip.get("critic_digest")
+        identity.append("critic (proofing) " + ("EQUAL" if same else "DIFFERS"))
     identity.append(
         "plan_picture_digests "
         + ("EQUAL" if base["plan_picture_digests"] == tip["plan_picture_digests"] else "DIFFERS")

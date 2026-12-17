@@ -74,6 +74,17 @@ def test_plan_digest_ignores_run_local_ids_and_nothing_measured() -> None:
     assert pictures_probe.plan_digest(plan) != pictures_probe.plan_digest(changed)
 
 
+def test_part_digest_separates_the_paper_from_its_proofing() -> None:
+    """The editorial plan is the edition; the critic is a judgement over it, reported apart."""
+    plan = {"editorial": {"features": []}, "critic": {"a4": {"badness": 1.0}}}
+    moved = {"editorial": {"features": []}, "critic": {"a4": {"badness": 2.0}}}
+    assert pictures_probe.part_digest(plan, "editorial") == pictures_probe.part_digest(
+        moved, "editorial"
+    )
+    assert pictures_probe.part_digest(plan, "critic") != pictures_probe.part_digest(moved, "critic")
+    assert pictures_probe.part_digest(plan, "absent") is None
+
+
 def test_compare_names_the_speedup_and_the_identity_failure() -> None:
     base = _row(plan_digest="base", edition_item_digests=["one"])
     tip = _row(

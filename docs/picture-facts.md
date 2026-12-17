@@ -226,3 +226,39 @@ minimum pixels, the material kind) is the fallback for a night with no plan yet.
 `isnet-general-use` 1.2 s and 2.2 GB; `birefnet-portrait` 5.7–7.7 s and 10.9–11.7 GB. A plate is
 40 KB–1.3 MB of lossless WebP. The models are 1.4 GB and are **not in git**: `scripts/fetch_models.py`
 fetches and verifies them by md5, and a machine without one states `model_absent`.
+
+## 9. How a first edition pays for its pictures (2026-12-17)
+
+The worker's picture pass measures a **bounded slice** of the paper's debt (ADR-0127, ADR-0136) in
+two shapes, and the difference between them is what a reader waits for:
+
+- **First edition (`cheap_passes`)** — on the reader's path: the decode, the measure (with the text
+  detector) and the subject mask. It spends **no matte and no upscaler**: a page prints a cut-out
+  only where a poster treatment clips one and an enlargement only where a plate needs it, so both
+  are owed by the picture, not by the slice. A picture the cheap slice measured states nothing about
+  its cut-out (`cutout` and `cutout_absent` both null), so `DecodePasses(owed_cutouts=True)` still
+  owes it the answer.
+- **Scheduled ingest (`background_passes`)** — off the reader's path: the full set including the
+  matte and the enlargement, slice-bounded (`OWED_PER_INGEST`).
+
+Rules, each one a test (measured on the 16-source dev pool, `records/studies/visuals-10x-2026-12-17.md`):
+
+- **The worker gives the pass a client.** `work_tick` may be called with `http=None` (as
+  `worker_cli` does); the pictures stage builds its own client through `_fetch_client` rather than
+  handing `None` to a pass that returns before reading a picture.
+- **The store is written after every pass has spoken.** `measure_body` runs the subject, the
+  cut-out and the enlargement, then `_remember_facts`: the address-keyed store is what the page
+  reads, and writing it early dropped what the models measured (4 mattes, 28 s, 0 facts).
+- **The debt is per address and states lead/body.** `owed_rows` dedupes addresses and
+  `Owed.lead` comes from the payload, so a body still never spends `lead_only`'s matte.
+- **A cheap slice batches; a matte slice does not.** `measure_owed` fetches and measures
+  `PICTURE_BATCH = min(4, cpu//2)` pictures in worker threads (Pillow and onnxruntime release the
+  GIL). A slice that may spend the matte is sequential: `birefnet-portrait` peaks at 13.6 GB
+  resident RSS measured (`ru_maxrss`), and `intra_op_num_threads` is 8 (5.55 s → 4.3 s a matte).
+
+To see it: `make pictures-probe` on a scratch pool seeded by
+`records/studies/data/visuals-10x-2026-12-17/seed.py`; it refuses the dev `dailytea` database and
+prints the worst-first leaderboard, the decoded-vs-placed counts and the plan digests
+(`--json` writes the raw result, `--compare BASE.json` the base → tip table). What it cannot see:
+the compose's own cost (another lane's), the rendered pixels, and a matte's memory in another
+process.
