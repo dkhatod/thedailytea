@@ -407,3 +407,56 @@ async def test_a_profile_that_names_no_publication_fails_typed(substack, answer,
     web = FakeProfile(answer)
     assert await substack.fetch(web.ctx(), {"url": "https://substack.com/@writer"}) == failure
     assert len(web.urls) == 1  # no feed is read for a profile with no publication
+
+
+# --- Archive pagination and stated unverified rows (grab-completeness-2) -----------------
+
+
+class _PagedArchive(FakeSubstack):
+    """Serves archive pages keyed by query string, recording every URL."""
+
+    def __init__(self, document: bytes, pages: dict[str, httpx.Response]) -> None:
+        super().__init__(document)
+        self.pages = pages
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/archive":
+            self.urls.append(str(request.url))
+            query = request.url.query.decode() or "page1"
+            return self.pages.get(query, self.pages.get("page1", httpx.Response(400)))
+        return super().handler(request)
+
+
+async def test_the_archive_pages_beyond_the_newest_25_to_classify_every_post(substack) -> None:
+    """A cursor page answers the posts the first 25 rows did not: all are classified."""
+    pages = {
+        "sort=new&limit=25": httpx.Response(
+            200, json={"posts": ARCHIVE[:1], "next_cursor": "cursor-2"}
+        ),
+        "sort=new&limit=25&cursor=cursor-2": httpx.Response(
+            200, json={"posts": ARCHIVE[1:], "next_cursor": None}
+        ),
+    }
+    web = _PagedArchive(feed(*POSTS, generator="Substack"), pages)
+    result = await substack.fetch(web.ctx(), {"url": FEED_URL, "include_paid": True})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    by_slug = {
+        item["url"].rsplit("/", 1)[-1]: claim(item)["state"] for item in result
+    }
+    assert by_slug == {"free-post": "free", "paid-post": "paid", "founders": "paid"}
+    assert any("cursor=cursor-2" in url for url in web.urls), web.urls
+
+
+async def test_unverified_archive_rows_are_stated_owed(substack) -> None:
+    """The archive stopped after one page: every post it could not classify is counted."""
+    web = _PagedArchive(
+        feed(*POSTS, generator="Substack"),
+        {"sort=new&limit=25": httpx.Response(200, json={"posts": ARCHIVE[:1]})},
+    )
+    ctx = web.ctx()
+    result = await substack.fetch(ctx, {"url": FEED_URL, "include_paid": True})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    accounting = ctx.state.get("accounting")
+    assert isinstance(accounting, dict)
+    assert accounting["unverified"] == 2
+    assert accounting["skipped_by_budget"] == 2

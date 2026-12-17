@@ -196,34 +196,59 @@ async def fetch_story(
         plan.append((story_pending.expires(entry, now).timestamp(), idx, item, url, eid, entry))
     plan.sort(key=lambda row: (row[0], row[1]))
     due = plan[: max(0, budget)]
+    overflow = len(plan) - len(due)
     for _rank, idx, item, url, _eid, entry in plan[max(0, budget) :]:
         check = story_pending.next_check(entry, now)
         out[idx] = _with_state(item, "capped", url, None, next_check_at=check.isoformat())
+    evicted_before = state.get("evicted_ids")
+    evicted_ids = list(evicted_before) if isinstance(evicted_before, list) else []
+    refetched = 0
 
     async def run(row: tuple[float, int, Item, str, str, dict[str, Any]]) -> None:
+        nonlocal refetched
         _rank, idx, item, url, eid, entry = row
-        entry["attempts"] = int(entry.get("attempts", 0)) + 1
+        attempts_before = int(entry.get("attempts", 0))
+        entry["attempts"] = attempts_before + 1
         outcome, rebuilt = await _one_story(
             ctx, item, url, include_images=include_images, now=now, entry=entry
         )
         if outcome.get("state") == "capped":
+            # A host deferral (429 + Retry-After) never reached the page: it does not spend
+            # the story's attempt, so the budget cannot starve a story by deferring it.
+            if outcome.get("deferred"):
+                entry["attempts"] = attempts_before
             pending[eid] = entry
             out[idx] = rebuilt
             return
+        if eid in evicted_ids:
+            evicted_ids.remove(eid)
+            refetched += 1
         stories[eid] = {"fingerprint": entry.get("fingerprint"), **outcome}
         pending.pop(eid, None)
         out[idx] = rebuilt
 
     await gather(*(run(row) for row in due))
+    evicted = 0
     for stale in list(stories)[: max(0, len(stories) - STORIES_REMEMBERED)]:
         del stories[stale]
+        evicted += 1
+        if stale not in evicted_ids:
+            evicted_ids.append(stale)
     state["stories"] = stories
     state["pending"] = pending
+    state["evicted_ids"] = evicted_ids[-max(1, STORIES_REMEMBERED) :]
+    prior = state.get("accounting")
+    prior = prior if isinstance(prior, dict) else {}
     state["accounting"] = {
+        **prior,
         "offered": len(items),
         "fetched": sum(1 for item in out.values() if _story_state(item) == "fetched"),
         "pending": len(pending),
         "expired": expired,
+        "capped": overflow,
+        "evicted": evicted,
+        "refetched": refetched,
+        "skipped_by_budget": int(prior.get("skipped_by_budget", 0)) + overflow,
     }
     if pending:
         state["next_check_at"] = min(
@@ -299,7 +324,7 @@ async def _one_story(
         delay = next_check_after(response.headers, now) or dt.timedelta(minutes=5)
         check = story_pending.clamp_deferral(now + delay, entry, now)
         entry["next_check_at"] = check.isoformat()
-        return {"state": "capped"}, _with_state(
+        return {"state": "capped", "deferred": True}, _with_state(
             item, "capped", url, None, next_check_at=check.isoformat()
         )
     if response.status_code >= 400:

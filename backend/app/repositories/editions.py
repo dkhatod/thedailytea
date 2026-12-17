@@ -134,8 +134,9 @@ class EditionReadRepo:
         rows = await self._session.execute(
             text(
                 "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
-                " ps.desk, ps.treatment"
+                " ps.desk, ps.treatment, st.next_fetch_at"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
+                " LEFT JOIN source_state st ON st.source_id = ps.source_id"
                 " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
                 " ORDER BY ps.alias"
@@ -152,6 +153,7 @@ class EditionReadRepo:
                 tags=tuple(r["tags"] or ()),
                 desk=r["desk"],
                 treatment=r["treatment"],
+                next_fetch_at=r["next_fetch_at"],
             )
             for r in rows.mappings()
         ]

@@ -25,7 +25,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html import unescape
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from app.plugins import feedpicture
 from app.plugins.blocks import block_word_texts, html_to_blocks
@@ -70,6 +70,30 @@ def http_failure(status: int) -> TypedFailure | None:
         return TypedFailure("unreachable", f"http {status}")
     if status >= 400:
         return TypedFailure("refused", f"http {status}")
+    return None
+
+
+def next_page_url(document: bytes, base_url: str) -> str | None:
+    """The feed's own `rel="next"` page address (Atom, RSS `atom:link`, WordPress), or `None`.
+
+    Paged feeds (WordPress `?paged=2` / `?after=<date>`, Atom RFC 5005 archives) state the
+    older page themselves; the plugin follows it rather than guessing an offset. A relative
+    href resolves against the page it came from.
+    """
+    if b"<!ENTITY" in document:
+        return None
+    try:
+        root = ET.fromstring(document)  # noqa: S314 - entities refused above
+    except ET.ParseError:
+        return None
+    for element in root.iter():
+        if element.tag.split("}")[-1] != "link":
+            continue
+        if element.get("rel") != "next":
+            continue
+        href = element.get("href")
+        if isinstance(href, str) and href.strip():
+            return urljoin(base_url, href.strip())
     return None
 
 

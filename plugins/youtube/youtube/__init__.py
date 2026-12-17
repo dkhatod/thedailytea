@@ -209,7 +209,26 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     await _mark_shorts(ctx, videos)
     if clean.duration_limit:
         await read_durations(ctx, videos, clean.duration_limit)
+        _state_duration_owed(ctx, videos, clean.duration_limit)
     return [video_item(v) for v in videos]
+
+
+def _state_duration_owed(ctx, videos: list[dict], limit: int) -> None:
+    """State every length the pass did not read as an owed entry with its reason.
+
+    The duration cap (`duration_limit`) is a budget, so what it skips is owed, not lost:
+    a row past the limit carries `duration_owed = "duration_limit"`, a page that gave no
+    length carries `duration_owed = "unreadable"`, and the run's accounting says how many.
+    With the pass off (`duration_limit = 0`) nothing is owed: that is the reader's setting.
+    """
+    owed = 0
+    for rank, video in enumerate(videos):
+        if video.get("duration_s") is not None:
+            continue
+        video["duration_owed"] = "duration_limit" if rank >= limit else "unreadable"
+        owed += 1
+    if owed:
+        ctx.state["accounting"] = {"skipped_by_budget": owed, "duration_absent": owed}
 
 
 # --- The public feed --------------------------------------------------------------

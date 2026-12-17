@@ -42,6 +42,7 @@ from app.services.ingest_store import store_batch, version_row
 from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
 from app.services.plugin_fetch import fetch_with_auth_retry
+from app.services.source_state import ingest_state
 
 logger = logging.getLogger("app.ingest")
 _DETAIL_MAX = 200
@@ -60,6 +61,12 @@ class IngestResult:
     items_pending: int = 0
     pictures_skipped: int = 0
     next_check_at: dt.datetime | None = None
+    #: Completeness state (ADR-0091 am. 03): a closed word plus its structured reason.
+    #: `skipped_by_budget` is header skipped pictures plus whatever the plugin's own
+    #: budget reported (capped stories, unverified archive rows, unread lengths).
+    skipped_by_budget: int = 0
+    state: str = "ok"
+    reason: dict[str, Any] | None = None
 
 
 def _valid(item: object) -> bool:
@@ -202,7 +209,7 @@ async def run_ingest(
     )
     run_id = await pool.start_run(source_id, started_at=now())
     seen = new = invalid = 0
-    pending = pictures_skipped = 0
+    pending = pictures_skipped = plugin_skipped = 0
     next_check: dt.datetime | None = None
     error_code: str | None = None
     error_detail: str | None = None
@@ -214,11 +221,14 @@ async def run_ingest(
     elif isinstance(config, TypedFailure):
         outcome = config
     else:
+        # `accounting` is this run's report, never last run's: carrying it over would count
+        # a debt twice (runs 1+2's pending shown again on run 3).
+        prior_state = {k: v for k, v in plugin_state.items() if k != "accounting"}
         context = HostContext(
             http=http,
             render=render or _no_render,
             scrape=scraper.scrape,
-            state=dict(plugin_state),
+            state=prior_state,
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
         )
@@ -246,7 +256,9 @@ async def run_ingest(
         report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
         accounting = context.state.get("accounting")
-        pending = int(accounting.get("pending", 0)) if isinstance(accounting, dict) else 0
+        if isinstance(accounting, dict):
+            pending = int(accounting.get("pending", 0))
+            plugin_skipped = int(accounting.get("skipped_by_budget", 0))
         next_check = _when(context.state.get("next_check_at"))
     try:
         await SourceDeferRepository(session, user_id=user_id).set_next_fetch_at(
@@ -312,16 +324,26 @@ async def run_ingest(
         error_detail=error_detail,
     )
     await sources.record_outcome(source_id, ok=status != "failed")
+    skipped_by_budget = pictures_skipped + plugin_skipped
+    state, reason, _ = ingest_state(
+        status=status,
+        error_code=error_code,
+        pending=pending,
+        skipped_by_budget=skipped_by_budget,
+        next_check_at=next_check,
+    )
     logger.info(
-        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d pending=%d hdr_skipped=%d",
+        "ingest source=%s status=%s state=%s error=%s seen=%d new=%d invalid=%d"
+        " pending=%d skipped_by_budget=%d",
         source_id,
         status,
+        state,
         error_code,
         seen,
         new,
         invalid,
         pending,
-        pictures_skipped,
+        skipped_by_budget,
     )
     return IngestResult(
         source_id,
@@ -333,6 +355,9 @@ async def run_ingest(
         items_pending=pending,
         pictures_skipped=pictures_skipped,
         next_check_at=next_check,
+        skipped_by_budget=skipped_by_budget,
+        state=state,
+        reason=reason,
     )
 
 

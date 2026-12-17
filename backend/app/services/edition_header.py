@@ -16,6 +16,7 @@ from app.composition.pipeline import ItemRef
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.services.edition_counts import source_counts
 from app.services.edition_day import local_date
+from app.services.source_state import persisted_state
 
 #: "Fresh" for the source snapshot: the source produced something within a day.
 FRESH_WINDOW = timedelta(hours=24)
@@ -44,8 +45,20 @@ async def edition_header(
     for candidate in pool:
         pool_by_source.setdefault(candidate.ref.source_alias, []).append(candidate.ref)
     pending, owed_pictures = source_counts(pool)
-    frozen_sources: dict[str, dict[str, object]] = {
-        source.alias: {
+
+    def source_row(source: Source) -> dict[str, object]:
+        waiting = pending.get(source.alias, 0)
+        owed = owed_pictures.get(source.alias, 0)
+        state, reason = persisted_state(
+            last_status=None,
+            last_error=None,
+            next_fetch_at=source.next_fetch_at,
+            pending=waiting,
+            owed_pictures=owed,
+            now=now,
+        )
+        due = source.next_fetch_at is not None and source.next_fetch_at > now
+        return {
             "source_id": str(source.source_id),
             "name": source.name,
             "priority": source.priority,
@@ -53,13 +66,18 @@ async def edition_header(
                 ref.clock >= now - FRESH_WINDOW for ref in pool_by_source.get(source.alias, [])
             ),
             **({"paywall": refused[source.alias]} if source.alias in refused else {}),
-            **({"pending": pending[source.alias]} if source.alias in pending else {}),
+            **({"pending": waiting} if waiting else {}),
+            **({"owed_pictures": owed} if owed else {}),
+            "state": state,
+            **({"reason": reason} if reason is not None else {}),
             **(
-                {"owed_pictures": owed_pictures[source.alias]}
-                if source.alias in owed_pictures
+                {"next_check_at": source.next_fetch_at.isoformat()}
+                if due and source.next_fetch_at is not None
                 else {}
             ),
         }
-        for source in sources
+
+    frozen_sources: dict[str, dict[str, object]] = {
+        source.alias: source_row(source) for source in sources
     }
     return number, local_date(now, profile.schedule), frozen_sources
