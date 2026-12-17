@@ -356,3 +356,6 @@ prints the scorecard, bottleneck leaderboard and 10x ladder (`ARGS=--json` raw s
 (exit 2 NOT MEASURED / NOT COMPARABLE, only-falls `--write`, raise door
 `scripts/perf_raise_reasons.json`). The journeys, their entry points, the loop and the limits are
 `docs/harness/PERF.md`; the rows are data in `harness/perf/journeys.toml`.
+Open-edition browser samples come from `scripts/probes/open_edition_probe.py` into the shared records data dir
+(`make eval ARGS="--journey-json PATH"` to point elsewhere); the SvelteKit web span is
+`frontend/src/hooks.server.ts` -> `TDT_TELEMETRY_DIR/web_spans.jsonl`.

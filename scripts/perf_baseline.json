@@ -1,6 +1,9 @@
 {
-  "command": "make eval ARGS=\"--bench-json harness-local/performance/bench/baseline.json --perf-dir /tmp/ev1-capture/perf --record\"",
-  "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
+  "bytes": {
+    "open_edition_plan_gzip_bytes": 13301.0
+  },
+  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf --record\"",
+  "commit": "dad2f9cb7c7a5574e684646dc172d229addea7f4",
   "family_share_pct": {
     "compose.arrangements": 13.5,
     "compose.axes_trials": 7.9,
@@ -15,7 +18,7 @@
     "cold_first_p50_ms": 65628.0,
     "compose_p50_ms": 38339.0,
     "grab_p50_ms": 15466.0,
-    "open_edition_p50_ms": null,
+    "open_edition_p50_ms": 120.0,
     "warm_build_p50_ms": 75503.0
   },
   "machine": {

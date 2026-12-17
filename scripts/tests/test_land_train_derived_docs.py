@@ -197,7 +197,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
                 readme: base_readme.replace(
                     "### Everything else (", "### Everything else (9998 probe,"
                 ),
-                view: base_view.replace("full_budget_bytes=19861", "full_budget_bytes=19999"),
+                view: base_view.replace("full_budget_bytes=20160", "full_budget_bytes=19999"),
                 "docs/adr/9998-probe-alpha.md": (
                     "# ADR-9998 — probe alpha\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
@@ -215,7 +215,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
                 readme: base_readme.replace(
                     "### Everything else (", "### Everything else (9997 probe,"
                 ),
-                view: base_view.replace("full_budget_bytes=19861", "full_budget_bytes=19998"),
+                view: base_view.replace("full_budget_bytes=20160", "full_budget_bytes=19998"),
                 "docs/adr/9999-probe-beta.md": (
                     "# ADR-9999 — probe beta\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
@@ -253,7 +253,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         assert "| `scripts/config_explain.py` | 217 |" in final_doc, (
             "re-quoted from the moved census"
         )
-        assert "full_budget_bytes=19861" in (train / view).read_text(encoding="utf-8")
+        assert "full_budget_bytes=20160" in (train / view).read_text(encoding="utf-8")
         assert "# Concepts\n" in (train / concepts).read_text(encoding="utf-8")
         final_readme = (train / readme).read_text(encoding="utf-8")
         assert "probe alpha" in final_readme and "probe beta" in final_readme

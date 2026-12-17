@@ -29,6 +29,14 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from check_perf_rules import (
+    byte_compare,
+    byte_merge,
+    byte_problems,
+    known_metrics,
+    raise_problems,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 PIN = ROOT / "scripts" / "perf_baseline.json"
 MEASURED = ROOT / "harness" / "perf" / "eval.json"
@@ -57,45 +65,6 @@ def _load(path: Path) -> dict[str, Any] | None:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
-
-def _known_metrics(pin: dict[str, Any] | None, measured: dict[str, Any] | None) -> set[str]:
-    keys: set[str] = {"pool_sha"}
-    for doc in (pin, measured):
-        if not doc:
-            continue
-        keys |= set(doc.get("journeys") or {})
-        keys |= set(doc.get("bytes") or {})
-        keys |= set(doc.get("family_share_pct") or {})
-    return keys
-
-
-def _raise_problems(raises: dict[str, Any], known: set[str], today: date) -> list[str]:
-    """Malformed, stale-key or expired rows in the raise door — every one is a red."""
-    problems: list[str] = []
-    for metric, row in sorted(raises.items()):
-        if metric not in known:
-            problems.append(f"raise reason names unknown metric {metric!r}")
-            continue
-        if not isinstance(row, dict):
-            problems.append(f"raise reason for {metric} is not a reason row")
-            continue
-        for field in ("reason", "owner", "expiry"):
-            if not str(row.get(field, "")).strip():
-                problems.append(f"raise reason for {metric} has no {field}")
-        raw_expiry = str(row.get("expiry", "")).strip()
-        if not raw_expiry:
-            continue
-        try:
-            expiry = date.fromisoformat(raw_expiry)
-        except ValueError:
-            problems.append(f"raise reason for {metric} has unreadable expiry {raw_expiry!r}")
-            continue
-        if today > expiry:
-            problems.append(
-                f"raise reason for {metric} expired on {raw_expiry} (owner {row.get('owner')})"
-            )
-    return problems
 
 
 def _measured_problems(measured: dict[str, Any], pin: dict[str, Any]) -> list[str]:
@@ -137,16 +106,7 @@ def _measured_problems(measured: dict[str, Any], pin: dict[str, Any]) -> list[st
                 journeys.get(key), (int, float)
             ):
                 problems.append(f"journey {key} is NOT MEASURED in this snapshot")
-        bytes_pins = pin.get("bytes") or {}
-        snapshot_bytes = measured.get("bytes")
-        if bytes_pins and not isinstance(snapshot_bytes, dict):
-            problems.append("snapshot has no bytes section for the pinned byte rows")
-        elif isinstance(snapshot_bytes, dict):
-            for key, pin_value in sorted(bytes_pins.items()):
-                if isinstance(pin_value, (int, float)) and not isinstance(
-                    snapshot_bytes.get(key), (int, float)
-                ):
-                    problems.append(f"bytes {key} is NOT MEASURED in this snapshot")
+        problems.extend(byte_problems(pin, measured))
     return problems
 
 
@@ -192,19 +152,7 @@ def _compare(measured: dict[str, Any], pin: dict[str, Any]) -> list[str]:
                 f"{key}: {float(current):.0f} ms > pin {float(pinned):.0f} ms"
                 f" x tolerance {tolerance:.2f} = {limit:.0f} ms"
             )
-    pin_bytes = pin.get("bytes") or {}
-    cur_bytes = measured.get("bytes") or {}
-    for key in sorted(pin_bytes):
-        pinned = pin_bytes[key]
-        current = cur_bytes.get(key)
-        if not isinstance(pinned, (int, float)) or not isinstance(current, (int, float)):
-            continue
-        limit = float(pinned) * tolerance
-        if float(current) > limit + 1e-9:
-            reds.append(
-                f"{key}: {float(current):,.0f} B > pin {float(pinned):,.0f} B"
-                f" x tolerance {tolerance:.2f} = {limit:,.0f} B"
-            )
+    reds.extend(byte_compare(pin, measured, tolerance))
     return reds
 
 
@@ -247,7 +195,7 @@ def check(
     if raises is not None and not isinstance(raises, dict):
         print(f"perf: RED — {raises_file} is not an object of reason rows")
         return 1
-    reasons = _raise_problems(raises or {}, _known_metrics(pin, measured), _today())
+    reasons = raise_problems(raises or {}, known_metrics(pin, measured), _today())
     if reasons:
         for line in reasons:
             print(f"perf: RED — {line}")
@@ -342,23 +290,9 @@ def _write_pin(
         elif old != value:
             changed.append(f"{key}: {old} -> {value}")
         new_journeys[key] = value
-    new_bytes: dict[str, Any] = dict(pin.get("bytes") or {})
-    for key, value in (measured.get("bytes") or {}).items():
-        if value is None:
-            continue
-        old = new_bytes.get(key)
-        if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:
-            if key not in raises:
-                refused.append(
-                    f"bytes {key}: pin {old} -> measured {value} (raise has no reason row)"
-                )
-            else:
-                changed.append(
-                    f"bytes {key}: {old} -> {value} (raised, reason: {raises[key]['reason'][:60]})"
-                )
-        elif old != value:
-            changed.append(f"bytes {key}: {old} -> {value}")
-        new_bytes[key] = value
+    new_bytes, byte_changes, byte_refused = byte_merge(pin, measured, raises)
+    changed.extend(byte_changes)
+    refused.extend(byte_refused)
     new_shares: dict[str, Any] = dict(pin.get("family_share_pct") or {})
     for key, value in (measured.get("family_share_pct") or {}).items():
         if value is None:
@@ -426,7 +360,7 @@ def write(
     if raises is not None and not isinstance(raises, dict):
         print(f"perf: RED — {raises_file} is not an object of reason rows")
         return 1
-    reasons = _raise_problems(raises or {}, _known_metrics(pin, measured), _today())
+    reasons = raise_problems(raises or {}, known_metrics(pin, measured), _today())
     if reasons:
         for line in reasons:
             print(f"perf: RED — {line}")

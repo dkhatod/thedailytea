@@ -415,7 +415,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 409,
+   "lines": 455,
    "tool": "",
    "cls": "different",
    "why": "gate: perf pin vs snapshot; exit is the verdict"
@@ -1190,7 +1190,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 256,
+   "lines": 299,
    "tool": "",
    "cls": "different",
    "why": "eval loop: scorecard, leaderboard, 10x ladder"
@@ -3102,7 +3102,7 @@
    "renderer": 34,
    "printer": 57
   },
-  "orphan_lines": 41393,
+  "orphan_lines": 41482,
   "views_without_ir": 0
  }
 }

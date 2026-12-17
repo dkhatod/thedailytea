@@ -15,7 +15,7 @@ the 10x ladder (baseline → 2x → 5x → 10x, ticked at the current reading). 
 | **compose** | `ComposeService.compose` → `curated_compose.run` → `compose_plans`; 8 nested family phases (`app.compose_families`) | `scripts/probes/compose_bench.py` (`make bench`): 1 warm-up + 5 issues on a frozen re-dated pool, throwaway DB, `compose.p50` + `compose.<family>` shares |
 | **grab** | `backend/app/worker_refresh.py::_refresh` → `services/refresh.py::refresh_profile_sources` (16 sources; `source`/`fetch`/`store` spans) | the `refresh` span and per-source spans in the telemetry dir |
 | **cold-first / pioneer** | onboarding compose: `payload.first_edition=true` → refresh with `FIRST_EDITION_DEADLINE_S = 300` + `pay_owed_for_paper` (`pictures`) + compose + persist | the `job` span of a job carrying a `pictures` span; **not run by default `make eval`** — it needs an empty pool and an onboarding compose, so the row prints NOT MEASURED with that reason when the telemetry dir has none |
-| **open-edition** | reader opens an existing edition: `GET /v1/editions/{edition_id}/cuts` (`backend/app/api/v1/editions.py`) | `product_spans` route match (200); NOT MEASURED when the dir holds none — the browser→SvelteKit wall is not recorded |
+| **open-edition** | reader opens an existing edition: `GET /papers/[slug]/editions/[number]` (SvelteKit SSR; `frontend/src/hooks.server.ts` writes the `web_spans.jsonl` route-template span) → `/v1/editions/{edition_id}`, `/v1/editions/{edition_id}/plan` (FastAPI) → first sheet painted | `scripts/probes/open_edition_probe.py` (Playwright) JSON samples in `harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json`; child rows read `product_spans` for the real detail/plan routes, `web_spans.jsonl` for the SvelteKit route template, and the probe's `plan_gzip_bytes` (`bytes` map pin); `open_edition_p50_ms` is the warm first-sheet wall |
 
 ## The loop and the commands
 
@@ -27,6 +27,30 @@ make eval ARGS=--record         # write harness/perf/eval.json (the measured sna
 make check-perf ARGS=--write    # record lower values into scripts/perf_baseline.json (only-falls)
 make check-perf                 # the gate (verify-static runs it; JSON vs JSON, ~0.05 s)
 ```
+
+## Measuring the browser open (`scripts/probes/open_edition_probe.py`)
+
+The open-edition row is the one wait the API and worker spans cannot see: the browser→SvelteKit
+SSR wall and the first sheet painted. `scripts/probes/open_edition_probe.py` opens one edition in
+Chromium against a local stack (a production adapter-node build + API, or the fake API) and writes
+JSON samples to the shared records data dir. It records TTFB (`responseStart`), the first-sheet mark
+(the first `.curated-page[data-page="1"]` visible, fonts ready or a 1 s bound, two frames), LCP, the
+plan resource's ms and transfer/decoded/gzip bytes, DOM nodes, and the API calls/SQL statements the
+backend's `product_spans` recorded during each load (null with the reason on a fake API — never 0).
+It refuses a missing plan request or a non-200 open. Manual command:
+
+    uv run python scripts/probes/open_edition_probe.py \
+      --base-url http://127.0.0.1:3000 \
+      --route /papers/<profile-id>/editions/<number> \
+      --cookie tdt_session=<session> --kind both --runs 10 \
+      --perf-dir harness-local/performance
+
+`make eval` reads `--journey-json` (default the shared records path above). The default is a warm
+open (`--kind warm`); `--kind cold` and `--kind both` add cold opens (fresh browser context) beside
+the warm reloads. `frontend/src/hooks.server.ts` writes one `web_spans.jsonl` line per request
+(route template, method, ms, outcome, status; never content or URL parameters) into
+`TDT_TELEMETRY_DIR` (default `harness-local/performance`; the web container mounts the same
+`performance-data` volume in `compose.yaml`).
 
 1. `make eval` (or `--fast` while iterating) → read the leaderboard's top row.
 2. Try **one lever** on the composer/grab/picture path; keep the paper identical (`make engine-ab
@@ -48,29 +72,53 @@ make check-perf                 # the gate (verify-static runs it; JSON vs JSON,
   with `measured: false` — never read as 0, never a silent pass.
 - **Red** (exit 1): a family `share_pct` above its pinned share (load-robust; no band), a journey
   p50 above `pin x tolerance`, or a malformed/expired row in `scripts/perf_raise_reasons.json`.
+- **Red (bytes)**: a pinned byte row (`bytes.open_edition_plan_gzip_bytes`) above its pin x
+  tolerance reds naming the byte counts and the limit, exactly like a journey p50.
 - **Raise door**: `--write` records lower values only. A raise (or a new pool) needs an unexpired
   row `{"<metric>": {"reason": ..., "owner": ..., "expiry": "YYYY-MM-DD"}}` in
   `scripts/perf_raise_reasons.json`; an expired row is red and `--write` refuses. Metric keys are
   the pin keys (`compose_p50_ms`, `warm_build_p50_ms`, `grab_p50_ms`, `cold_first_p50_ms`,
-  `compose.templates`, …, plus `pool_sha`).
+  `open_edition_p50_ms`, `open_edition_plan_gzip_bytes`, `compose.templates`, …, plus `pool_sha`).
 
 ### The pin (initial baseline at the joined stack tip, 17 Dec)
 
 `scripts/perf_baseline.json` (same values in `harness/perf/eval.json`; raw runs in the shared study
 data dir): `pool_sha 3227f638bae7cfbe…` (16 sources, 726 items), profile `laptop-shared`, `workers 2`
 of 18 cores, `n 5`; journeys `warm_build_p50_ms 75 503`, `compose_p50_ms 38 339`,
-`grab_p50_ms 15 466`, `cold_first_p50_ms 65 628`, `open_edition_p50_ms null` (NOT MEASURED);
-family shares `templates 53.0`, `critic 17.6`, `arrangements 13.5`, `settle_pinned 10.4`,
-`axes_trials 7.9`, `crowns 5.6`, `facts 5.4`, `editorial 2.1`. `tolerance 1.50` with
-`tolerance_basis`: three runs at the same pool (38 339 / 48 157 / 55 227 ms p50; max/min 1.44 under
-load 15–19) — a bare ×1.05 would have flapped.
+`grab_p50_ms 15 466`, `cold_first_p50_ms 65 628`; family shares `templates 53.0`, `critic 17.6`,
+`arrangements 13.5`, `settle_pinned 10.4`, `axes_trials 7.9`, `crowns 5.6`, `facts 5.4`,
+`editorial 2.1`. `tolerance 1.50` with `tolerance_basis`: three runs at the same pool
+(38 339 / 48 157 / 55 227 ms p50; max/min 1.44 under load 15–19) — a bare ×1.05 would have flapped.
+
+The open-edition rows were measured on the current tree at the local stack (adapter-node build +
+API on a disposable Postgres, one curated 7-page edition, 8 items; warm open, n=10 after 1 warm-up,
+`--kind both` also collected 10 cold opens): `open_edition_p50_ms 120` (warm first-sheet p50;
+TTFB p50 33.8 ms, LCP p50 114 ms, DOM 938 nodes, plan p50 0.7 ms cached), and
+`bytes.open_edition_plan_gzip_bytes 13 301` (224 355 B decoded; warm transfer 0 from memory cache,
+cold transfer 13 601 B). API/SQL per load: 9 calls / 22 statements warm (10 / 24 cold), 6 distinct
+FastAPI routes. Raw samples: `harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json`.
+
+## Read-path targets (the target row of the ladder)
+
+The scout study's targets are carried as `target` on the rows that measure them, and printed on the
+ladder line (`… → 10x … · target ≤ …`). They are the row's own unit, p50:
+
+| row | target (p50) | measured by |
+|---|---|---|
+| TTFB of `GET /papers/[slug]/editions/[number]` | ≤ 200 ms | `open_edition.ttfb` (`target 200`) |
+| first sheet painted | ≤ 1 s | `open_edition` (`target 1000`, journey pin `open_edition_p50_ms`) |
+| plan wire, first page of a 60-item edition | ≤ 5 KB gzip | `scripts/probes/open_edition_probe.py` plan bytes; a first-page slice is the `page-plan-wire-1` output — not yet a separate probe metric |
+| plan wire, 60-item frame | ≤ 45 KB gzip | `open_edition.plan_bytes` (`target 45000`, pin `open_edition_plan_gzip_bytes`) |
 
 ## How a later lane adds a row (data, not prose)
 
 Edit `harness/perf/journeys.toml`: add a `[[row]]` with `id`, `label`, `kind`
 (`journey|stage|family|source`), `parent` (the journey its share % is taken against), `source`
 (an existing kind: `bench`, `bench_family`, `span_job`, `span_job_first`, `span_stage`,
-`span_source`, `source_rows`, `product_span`), `stage`, `pin` (a pin key or `""`), and `why`.
+`span_source`, `source_rows`, `product_span`, `browser_journey`, `web_span`), `stage`, `pin` (a
+pin key or `""`), `why`, and for the new kinds `metric`/`mode` (browser_journey) or `route`
+(web_span), plus optional `unit` (`ms` default or `bytes`; a bytes pin lives in the baseline
+`bytes` map) and `target` (the read-path target in the row's unit).
 `scripts/tests/test_eval.py` fails if a listed row has no known source or no NOT MEASURED reason;
 every row is either measured or says why. A brand-new measurement kind (a pictures stage, a grab
 per-source table with names) is one reader branch in `eval_sources.py` plus that row.
@@ -96,7 +144,10 @@ measured wall, not refresh p50 + compose p50 + persist p50).
 - **Live grab variance**: refresh hits 16 live sources under a 20 s (300 s first-edition) deadline;
   its p50 carries the calibrated profile tolerance, shares are load-robust. On a fresh clone with no
   telemetry dir, grab/warm-build/cold-first print NOT MEASURED with that reason.
-- **`open-edition`** is NOT MEASURED until a product span for the read route exists; the eval does
-  not run the browser or the SvelteKit proxy.
+- **`open-edition`** is NOT MEASURED until the shared records data dir holds browser probe samples
+  (the eval does not run the browser; run `scripts/probes/open_edition_probe.py` first). The probe
+  measures one seeded edition on a local stack; the whole-frame plan bytes are for that fixture,
+  not a 60-item edition until the probe is pointed at one, and SQL is null on a fake API (never 0).
+  Cold and warm are separate sample kinds; the journey row reads `mode = "warm"`.
 - **Profiles**: tolerance is recorded per profile (`journeys.toml` `[tolerance]`); a profile with no
   repeat is provisional. Full eval costs ~4–5 min; `--fast` ~1.5–2 min and never records.

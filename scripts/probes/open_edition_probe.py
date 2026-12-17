@@ -26,8 +26,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -192,33 +194,45 @@ def read_product_spans(perf_dir: Path) -> list[dict[str, Any]] | None:
         return None
     rows: list[dict[str, Any]] = []
     readable = False
-    for path in sorted(directory.glob("*.duckdb")):
-        try:
-            con = duckdb.connect(str(path), read_only=True)
-        except Exception:  # noqa: S112 - a locked/foreign segment is skipped
-            continue
-        try:
-            cur = con.execute(
-                "select span_id, route, method, status, duration_ms, query_count, ended_unix_ms"
-                " from product_spans"
-            )
-            readable = True
-            for span_id, route, method, status, ms, queries, ended in cur.fetchall():
-                rows.append(
-                    {
-                        "span_id": str(span_id),
-                        "route": str(route or ""),
-                        "method": str(method or ""),
-                        "status": int(status or 0),
-                        "duration_ms": float(ms or 0.0),
-                        "query_count": int(queries or 0),
-                        "ended_unix_ms": int(ended or 0),
-                    }
+    # Copy the segment and its WAL into a private snapshot: the live recorder holds
+    # DuckDB's write lock on the original file.
+    with tempfile.TemporaryDirectory(prefix="open-edition-spans-") as scratch:
+        snapshot = Path(scratch)
+        for path in sorted(directory.glob("*.duckdb")):
+            target = snapshot / path.name
+            try:
+                shutil.copyfile(path, target)
+                wal = path.with_name(path.name + ".wal")
+                if wal.exists():
+                    shutil.copyfile(wal, snapshot / wal.name)
+            except OSError:
+                continue
+            try:
+                con = duckdb.connect(str(target))
+            except Exception:  # noqa: S112 - a locked/foreign segment is skipped
+                continue
+            try:
+                cur = con.execute(
+                    "select span_id, route, method, status, duration_ms, query_count, ended_unix_ms"
+                    " from product_spans"
                 )
-        except Exception:  # noqa: S110 - an old/foreign schema yields no spans
-            pass
-        finally:
-            con.close()
+                readable = True
+                for span_id, route, method, status, ms, queries, ended in cur.fetchall():
+                    rows.append(
+                        {
+                            "span_id": str(span_id),
+                            "route": str(route or ""),
+                            "method": str(method or ""),
+                            "status": int(status or 0),
+                            "duration_ms": float(ms or 0.0),
+                            "query_count": int(queries or 0),
+                            "ended_unix_ms": int(ended or 0),
+                        }
+                    )
+            except Exception:  # noqa: S110 - an old/foreign schema yields no spans
+                pass
+            finally:
+                con.close()
     return rows if readable else None
 
 
@@ -316,8 +330,7 @@ def run(args: argparse.Namespace) -> int:
                     _open_sample(
                         page, url, "warmup", args.perf_dir, args.timeout_ms, args.settle_ms
                     )
-                targets = range(args.runs) if args.kind == "warm" else range(0)
-                for _ in targets:
+                for _ in range(args.runs):
                     samples.append(
                         _open_sample(
                             page, url, "warm", args.perf_dir, args.timeout_ms, args.settle_ms
