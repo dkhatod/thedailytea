@@ -103,8 +103,9 @@ RUN apt-get update \
 # its default `.cache/pictures` resolves against `/app`, and without this line every picture
 # route answered `PermissionError` on a fresh self-host, so the first paper printed dashed
 # `NO PICTURE` boxes where its pictures belonged (a reader's instance, 8 Dec 2026).
-RUN mkdir -p /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars /var/lib/dailytea/pictures \
-    && chown 10001:10001 /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars /var/lib/dailytea/pictures
+RUN mkdir -p /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars /var/lib/dailytea/pictures /app/harness-local/performance \
+    && chown 10001:10001 /var/lib/dailytea/derived-pictures /var/lib/dailytea/avatars /var/lib/dailytea/pictures \
+    && chmod 0700 /app/harness-local/performance && chown 10001:10001 /app/harness-local/performance
 ENV DERIVED_PICTURE_DIR=/var/lib/dailytea/derived-pictures
 ENV PICTURE_CACHE_DIR=/var/lib/dailytea/pictures
 

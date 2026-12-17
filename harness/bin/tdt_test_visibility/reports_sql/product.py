@@ -1,6 +1,6 @@
 """Canned reports over the product's own runtime spans.
 
-`TDT_PERFORMANCE_DIR` on the API writes one `product_spans` row per HTTP
+`TDT_TELEMETRY_DIR` on the API writes one `product_spans` row per HTTP
 request; `observe ingest` copies them into the same lake as the test runs. So
 these two reports answer what a reader feels, not what a suite took:
 

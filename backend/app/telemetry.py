@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import errno
 import hashlib
-import json
 import logging
 import os
 import queue
@@ -33,6 +32,8 @@ from pathlib import Path
 import duckdb
 import psutil
 
+from app.telemetry_kinds import parse_kinds
+from app.telemetry_report import answer
 from app.telemetry_retention import acquire_lease, maintenance_lock, prune_inactive
 
 logger = logging.getLogger("app.telemetry")
@@ -77,8 +78,11 @@ def _create_tables(conn: duckdb.DuckDBPyConnection) -> None:
 class PerformanceRecorder:
     """A best-effort recorder; errors and overload never escape to the caller."""
 
-    def __init__(self, directory: Path, *, worker_id: str) -> None:
+    def __init__(
+        self, directory: Path, *, worker_id: str, kinds: str | frozenset[str] | None = None
+    ) -> None:
         self.directory = directory
+        self.kinds = kinds if isinstance(kinds, frozenset) else parse_kinds(kinds)
         name = hashlib.sha256(worker_id.encode()).hexdigest()[:16]
         self.database_path = directory / f"{name}.duckdb"
         self.socket_path = directory / f"{name}.sock"
@@ -107,6 +111,8 @@ class PerformanceRecorder:
         *,
         source_id: str | None = None,
     ) -> None:
+        if "jobs" not in self.kinds:
+            return
         if stage not in _ALLOWED or outcome not in _OUTCOMES:
             self.dropped += 1
             return
@@ -153,6 +159,8 @@ class PerformanceRecorder:
         The id is ours and random: it makes the row unique for the lake's
         dedupe and carries nothing a client chose.
         """
+        if "http" not in self.kinds:
+            return
         if (
             method not in _PRODUCT_METHODS
             or not isinstance(route, str)
@@ -263,7 +271,7 @@ class PerformanceRecorder:
                         max_bytes=_MAX_BYTES // 2,
                     )
                     next_prune = now + 60
-                if now >= next_sample:
+                if "resources" in self.kinds and now >= next_sample:
                     cpu_window_ms = round((now - cpu_sampled_at) * 1000)
                     cpu_sampled_at = now
                     latest_cpu = process.cpu_percent(interval=None)
@@ -331,95 +339,17 @@ class PerformanceRecorder:
                 except TimeoutError:
                     continue
                 with client:
-                    client.settimeout(0.2)
-                    try:
-                        data = client.recv(4096)
-                        query = json.loads(data)
-                        if not isinstance(query, dict):
-                            query = {}
-                        job = query.get("job_id", "")
-                        if (
-                            query.get("command") != "report"
-                            or not isinstance(job, str)
-                            or len(job) > 64
-                        ):
-                            result = {"error": "unsupported_command"}
-                        else:
-                            rows = conn.execute(
-                                "SELECT stage, duration_ms, outcome, source_id, ended_unix_ms "
-                                "FROM spans WHERE job_id = ? LIMIT 500",
-                                [job],
-                            ).fetchall()
-                            samples = conn.execute(
-                                "SELECT unix_ms, rss_bytes, cpu_percent, window_ms "
-                                "FROM resource_samples ORDER BY unix_ms DESC LIMIT 120"
-                            ).fetchall()
-                            with maintenance_lock(self.directory):
-                                for path in reversed(archived):
-                                    archive_lease = None
-                                    archive = None
-                                    try:
-                                        archive_lease = acquire_lease(self.directory, path.stem)
-                                        if not path.exists():
-                                            history_lost = True
-                                            continue
-                                        archive = duckdb.connect(str(path), read_only=True)
-                                        rows.extend(
-                                            archive.execute(
-                                                "SELECT stage, duration_ms, outcome, source_id, "
-                                                "ended_unix_ms FROM spans "
-                                                "WHERE job_id = ? LIMIT 500",
-                                                [job],
-                                            ).fetchall()
-                                        )
-                                        samples.extend(
-                                            archive.execute(
-                                                "SELECT unix_ms, rss_bytes, cpu_percent, window_ms "
-                                                "FROM resource_samples "
-                                                "ORDER BY unix_ms DESC LIMIT 120"
-                                            ).fetchall()
-                                        )
-                                    except (OSError, duckdb.Error):
-                                        history_lost = True
-                                    finally:
-                                        if archive is not None:
-                                            archive.close()
-                                        if archive_lease is not None:
-                                            archive_lease.close()
-                            rows = rows[:500]
-                            samples = sorted(samples, key=lambda sample: sample[0], reverse=True)[
-                                :120
-                            ]
-                            result = {
-                                "spans": [
-                                    {
-                                        "stage": r[0],
-                                        "duration_ms": r[1],
-                                        "outcome": r[2],
-                                        "source_id": r[3],
-                                        "ended_unix_ms": r[4],
-                                    }
-                                    for r in rows
-                                ],
-                                "dropped": self.dropped,
-                                "history_lost": history_lost,
-                                "resource_scope": "worker_process",
-                                "worker_rss_bytes": process.memory_info().rss,
-                                "worker_cpu_percent": latest_cpu,
-                                "cpu_window_ms": cpu_window_ms,
-                                "resource_samples": [
-                                    {
-                                        "unix_ms": sample[0],
-                                        "rss_bytes": sample[1],
-                                        "cpu_percent": sample[2],
-                                        "window_ms": sample[3],
-                                    }
-                                    for sample in samples
-                                ],
-                            }
-                        client.sendall(json.dumps(result, separators=(",", ":")).encode() + b"\n")
-                    except (OSError, ValueError, TypeError):
-                        pass
+                    history_lost = answer(
+                        client,
+                        conn=conn,
+                        archived=archived,
+                        directory=self.directory,
+                        dropped=self.dropped,
+                        history_lost=history_lost,
+                        process=process,
+                        latest_cpu=latest_cpu,
+                        cpu_window_ms=cpu_window_ms,
+                    )
         except Exception as exc:
             logger.warning("performance recorder unavailable: %s", type(exc).__name__)
         finally:
