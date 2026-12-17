@@ -204,7 +204,7 @@ def _without_line(text: str, pattern: str) -> str:
     ("rel", "pattern", "named"),
     [
         (DOC, r"^\| explain \| \d+ \| \d+ \| \d+ \| \d+ \| \d+ \|", "§6 explain consumer row"),
-        (VIEW, r"^\s*full_budget_bytes=19777,$", "no full_budget_bytes row for view 'census'"),
+        (VIEW, r"^\s*full_budget_bytes=19801,$", "no full_budget_bytes row for view 'census'"),
         (DOC, r"^### named views", "§3"),
     ],
 )

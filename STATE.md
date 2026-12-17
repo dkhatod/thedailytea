@@ -12,10 +12,10 @@ study `records/studies/extraction-probes-1-2026-12-17.md`; ledger
 land-suite/verify-fast/verify-full never run.
 
 ## Decisions
-- **Blocker closed:** pass-1's worklog line 144 names `test_explain_targets.py`, which the explain
-  consumer grep matches; after merging final5 and committing this pass's worklog, `census.py` is
-  re-derived at the final commit (explain 92 = 43 code + 12 docs + 21 tests + 16 records;
-  selftest 88; tip-audit 101; scorecard 45; sum 326), and `docs/projection-layer-design.md` §6 /
+- **Blocker closed:** pass-1's worklog line 144 names a test the explain consumer grep matches;
+  after merging final5 and committing this pass's worklog, the census is re-derived at the final
+  commit (universe 96; explain 102 = 43 code + 15 docs + 21 tests + 23 records; selftest 90;
+  tip-audit 114; the fourth tool 46; sum 352), and `docs/projection-layer-design.md` §6 /
   `scripts/view.py` re-quoted by `rederive.py`. `test_projection_census.py` is green at the final
   commit.
 - **Concurrency adoption stands:** `HOST_CONCURRENCY = 16`, `SHORTS_CONCURRENCY = 16`; app-path p50
