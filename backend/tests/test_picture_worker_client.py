@@ -181,3 +181,21 @@ async def test_a_compose_hands_the_plan_the_page_need_join_point(monkeypatch):
     hook = call.kwargs["after_plan"]
     assert callable(hook), "compose must be given the page-need hook"
     assert call.kwargs["request_key"] == "job:3"
+    # A warm (non-first) compose stays at 0 ms pictures: the background pass pays its debt.
+    compose.reset_mock()
+    warm = _Job(id=4, kind="compose", profile_id=uuid.uuid4(), trigger="schedule", slot=None)
+    await _run_compose(
+        MagicMock(),
+        cast("AsyncMock", AsyncMock()),
+        warm,
+        uuid.uuid4(),
+        "worker",
+        _now(),
+        None,
+        None,
+        datetime.timedelta(),
+        None,
+        1,
+    )
+    assert compose.await_args is not None
+    assert compose.await_args.kwargs.get("after_plan") is None

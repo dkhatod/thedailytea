@@ -158,7 +158,18 @@ def install() -> None:
         ps.measure_body = pd.measure_body
         psl.measure_body = pd.measure_body
     _wrap("pay_owed_for_paper", po, "pay_owed_for_paper")
-    _wrap("measure_owed", po, "measure_owed")
+    # `measure_owed` is owned by `picture_slice` and re-exported by `picture_owed`; wrapping the
+    # owner and rebinding every by-name importer counts BOTH passes' slices (measured 2026-12-18:
+    # wrapping only `picture_owed` missed the page-need pass, so its 18 pictures were paid but not
+    # timed in the `pictures` stage).
+    _wrap("measure_owed", psl, "measure_owed")
+    po.measure_owed = psl.measure_owed
+    try:
+        import app.services.picture_page_need as ppn
+    except ImportError:  # a tree before the page-need join point has no such module
+        ppn = None
+    if ppn is not None:
+        ppn.measure_owed = psl.measure_owed
     _wrap("state_poster_facts", pp, "state_poster_facts")
     _wrap("compose", cs.ComposeService, "ComposeService.compose")
     _wrap("refresh_profile_sources", rf, "refresh_profile_sources")
@@ -190,8 +201,8 @@ def install() -> None:
     # Modules that imported `_whole_from` by name before this wrap: rebind so the probe counts
     # every picture the pass reads (measured 2026-12-18: the wrap missed `picture_owed`, so a
     # tree that had just decoded 8 pictures reported `decoded=0`).
-    for module in (po, psl):
-        if hasattr(module, "_whole_from"):
+    for module in (po, psl, ppn):
+        if module is not None and hasattr(module, "_whole_from"):
             module._whole_from = whole_from
 
 

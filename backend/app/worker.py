@@ -496,7 +496,11 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
-        hook = page_need_hook(session, user_id=user_id, http=http, record=record)
+        hook = (
+            page_need_hook(session, user_id=user_id, http=http, record=record)
+            if job.first_edition
+            else None
+        )
         edition_id = await ComposeService(session).compose(
             job.profile_id,
             now=now,

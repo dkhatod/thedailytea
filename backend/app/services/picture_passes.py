@@ -290,14 +290,20 @@ def _state_cutout(
         from app.services.picture_admission import admit_peak
         from app.services.picture_owed_state import DEFER_SECONDS, OwedStateStore, cutout_params
 
+        owed_key = url if isinstance(url, str) and url else key
+        ledger = OwedStateStore.at()
+        prior = ledger.read(owed_key, cutout_params(row.model))
+        if prior is not None and not prior.may_attempt():
+            # A deferred or failed key waits for its retry clock: the reason is already stated,
+            # and a second attempt inside the clock would burn a run for the same answer.
+            return
         gate = admit_peak(row.peak_mb)
         if not gate.admitted:
             # The machine lacks the headroom this row's stated `peak_mb` budgets (12,000 MB for
             # a photograph, measured 13.6 GB RSS): defer before the forward instead of being
             # OOM-killed. Nothing is stated about the picture, so the cut-out stays owed and
             # the reason is recorded on the attempt ledger with a retry clock.
-            owed_key = url if isinstance(url, str) and url else key
-            OwedStateStore.at().record_deferred(
+            ledger.record_deferred(
                 owed_key,
                 cutout_params(row.model),
                 gate.reason or {"kind": "picture", "code": "memory_headroom", "params": {}},
@@ -311,7 +317,7 @@ def _state_cutout(
         if measured is None:
             passes.matte.spend(0.0, made=False)
             OwedStateStore.at().record_failure(
-                url if isinstance(url, str) and url else key,
+                owed_key,
                 cutout_params(row.model),
                 {"kind": "picture", "code": "no_subject", "params": {"model": row.model}},
             )

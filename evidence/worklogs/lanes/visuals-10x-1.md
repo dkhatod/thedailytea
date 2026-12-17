@@ -10,7 +10,7 @@
 {"t": "~04:32", "stamp": "derived", "cmd": "make verify-changed BASE=90565a148", "exit": 2, "why": "static red: 4 pyrefly errors in test_picture_slice/test_picture_worker_client (await_args optional, object() session)"}
 {"t": "~04:36", "stamp": "derived", "cmd": "make verify-changed BASE=90565a148", "exit": 2, "why": "811 passed, 3 failed: test_matte_refusals pinned min(4) threads (matte now 8), test_performance_telemetry patched app.worker.pay_owed_for_paper, test_view census 19849 vs 19881"}
 {"t": "~04:40", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 1, "why": "census orphan scripts/probes/pictures_probe.py unclassified; fixed in census_classes.py, re-run green (96 universe / 88 orphans, reachable 304 unchanged)"}
-{"t": "~04:44", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 90565a148; uv run python scripts/check_sizes.py --changed 90565a148; uv run harness/bin/harness.py check --fail-on-seam --base 90565a148", "exit": 0, "why": "static PASS 0/0/0/0; sizes 0 over budget (census.py split to 780/929); seam no touches"}
+{"t": "~04:44", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 90565a148; uv run python scripts/check_sizes.py --changed 90565a148; uv run harness/bin/harness.py check --fail-on-seam --base 90565a148", "exit": 0, "why": "static PASS 0/0/0/0; sizes 0 over budget (census.py split to 777/929 recorded debt; over the 700 hard ceiling); seam no touches"}
 {"t": "~04:46", "stamp": "derived", "cmd": "git commit 4d50990c9 + 555ecde0b (census consumer row 75->76 after the worklog names tip-audit)", "exit": 0, "why": "verified work committed; rederive then showed report --check green and 4/4 walls stale"}
 {"t": "~04:50", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (walls refresh at 555ecde0b)", "exit": 0, "why": "sabotage 45/47 (2 BASELINE RED: doc-citation-symbol + blind-inventory-unpinned-file), parity 2 failed / 74 passed; stamps recorded red"}
 {"t": "~04:55", "stamp": "derived", "cmd": "fix walls reds: census_classes doc citation paths; visibility data edge for census_classes.py; suppression row for probe method-assign; 4 backend type: ignores removed; test_pictures_probe dict[str, Any]", "exit": 0, "why": "parity 76 passed; blind inventory + projection census 24 passed; doc citations clean; static_delta PASS"}
@@ -117,9 +117,15 @@ moved verbatim, so the probe JSONs and facts parity in the study still apply and
 After the fixes at `bfcd7152c`: sabotage 47/47 BITEs green, parameter-proofs 17/17, scenarios 49,
 parity 76 passed; walls re-read and stamped at `bfcd7152c`, committed as `1af103337`.
 
-**Checks at the final commit:** see the LOG rows above; results: owning picture tests 310 passed/
-18 skipped; `verify-changed BASE=90565a148` green after rerun (see LOG additions); `check_sizes
---changed 90565a148` 0 over budget / 1 over ceiling named debt (census.py 780 ≤ 929 budget);
+**Checks at the final commit:** see the LOG rows above; results: owning picture tests **260
+passed / 18 skipped** for the documented command (`test_picture_*.py`, `test_picture_maintenance_worker.py`,
+`test_pictures_probe.py`; the wider set incl. worker/telemetry/census was 349 passed / 19 skipped —
+the 310 figure quoted here was not reproducible and is corrected in lane 2); `verify-changed
+BASE=90565a148` green after rerun (see LOG additions); `check_sizes --changed 90565a148` 0 over
+budget / 1 over ceiling named debt (census.py **777** lines, over the 700 hard ceiling at its 929
+budget; three changed files sat at 100 % of budget — `matte.py` 546/546, `explain_provenance.py`
+700/700, `test_performance_telemetry.py` 287/287 — and lane/visuals-10x-2 split `matte.py` into
+`matte.py` (446) + `matte_image.py` + `matte_process.py` + `matte_worker.py` before growing it);
 `static_delta --base 90565a148` PASS (0 introduced across ruff/format/pyrefly/sizes); seam check
 "no seam touches detected" exit 0; `rederive.py` exit 0 (census 96, EXPECTED 171, reachable 304);
 `tip-audit --require-tip` 69/70 (suite receipt is the lander's); `log-lint` shows this lane's log

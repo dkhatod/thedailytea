@@ -161,3 +161,31 @@ def test_enough_headroom_admits_the_matte(
     _state_cutout(picture, _png(), passes, lead=True)
     assert seen == {"model": "photo-light"}, "the model ran on a machine with headroom"
     assert picture["picture_facts"]["cutout_absent"] == "no_subject"
+
+
+def test_a_deferred_matte_waits_for_its_retry_clock(
+    matte_row: matte.MatteRow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A retry-after does not burn an attempt: inside the clock the model is not asked again."""
+    import app.services.picture_admission as admission
+
+    monkeypatch.setattr(admission, "available_mb", lambda: 2_000.0)
+    calls: list[int] = []
+
+    def fake_cut(*_a: Any, **_k: Any) -> None:
+        calls.append(1)
+        return None
+
+    monkeypatch.setattr(matte, "matte_of", fake_cut)
+    url = "https://img.test/deferred-lead.jpg"
+    picture = _picture(url)
+    passes = DecodePasses(owed_cutouts=True, matte=MatteBudget(max_per_row=4))
+    _state_cutout(picture, _png(), passes, lead=True)
+    assert calls == []
+    # Now the machine has the memory, but the clock has not elapsed: still deferred, no attempt.
+    monkeypatch.setattr(admission, "available_mb", lambda: 64_000.0)
+    _state_cutout(picture, _png(), passes, lead=True)
+    assert calls == [], "inside the retry clock the model is not asked again"
+    state = OwedStateStore.at().read(url, cutout_params("photo-light"))
+    assert state is not None and state.attempts == 0 and state.phase == "pending"
+    assert passes.owes_cutout(picture)

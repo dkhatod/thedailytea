@@ -243,22 +243,50 @@ two shapes, and the difference between them is what a reader waits for:
 
 Rules, each one a test (measured on the 16-source dev pool, `records/studies/visuals-10x-2026-12-17.md`):
 
-- **The worker gives the pass a client.** `work_tick` may be called with `http=None` (as
-  `worker_cli` does); the pictures stage builds its own client through `_fetch_client` rather than
-  handing `None` to a pass that returns before reading a picture.
+- **The pass builds its own client at the decode's ceiling.** `work_tick` may be called with
+  `http=None` (as `worker_cli` does); `pay_owed_for_paper` then opens `build_client(max_bytes=
+  MAX_DECODE_BYTES)` (8 MB, not the fetch layer's 5 MB default) rather than handing `None` to a
+  pass that returned before reading a picture. `_whole_from` maps the guarded client's
+  `ResponseTooLargeError` to `Decoded(refused=True)` — a cost decision, never a transport retry.
 - **The store is written after every pass has spoken.** `measure_body` runs the subject, the
   cut-out and the enlargement, then `_remember_facts`: the address-keyed store is what the page
   reads, and writing it early dropped what the models measured (4 mattes, 28 s, 0 facts).
-- **The debt is per address and states lead/body.** `owed_rows` dedupes addresses and
-  `Owed.lead` comes from the payload, so a body still never spends `lead_only`'s matte.
-- **A cheap slice batches; a matte slice does not.** `measure_owed` fetches and measures
-  `PICTURE_BATCH = min(4, cpu//2)` pictures in worker threads (Pillow and onnxruntime release the
-  GIL). A slice that may spend the matte is sequential: `birefnet-portrait` peaks at 13.6 GB
-  resident RSS measured (`ru_maxrss`), and `intra_op_num_threads` is 8 (5.55 s → 4.3 s a matte).
+- **The debt is per address, states lead/body, and is ordered by its age.** `owed_rows` dedupes
+  addresses, `Owed.lead` comes from the payload (a body still never spends `lead_only`'s matte),
+  and the slice is oldest owed first (`items.created_at` ASC, nulls first).
+- **A cheap slice batches with one thread per picture; a matte slice does not.** `measure_owed`
+  fetches `PICTURE_BATCH = min(4, cpu//2)` pictures at once and measures each picture in its own
+  thread (Pillow and onnxruntime release the GIL; 8 real pictures measured 798–931 ms sequential
+  vs 530–547 ms at 3 threads, facts byte-identical). A slice that may spend the matte is one
+  picture at a time: `birefnet-portrait` peaks at 13.6 GB resident RSS measured (`ru_maxrss`), and
+  `intra_op_num_threads` is 8 (5.55 s → 4.3 s a matte).
+- **The page-need join point pays what the plan prints.** On a first edition the cheap slice runs
+  before any plan exists. `ComposeService.compose(..., after_plan=page_need_hook(...))` then runs
+  once the plan is decided (and not for a retried publication) and pays **exactly the
+  printed-and-owed set**: `printed_addresses` reads the composer plan's `picture` dicts and the page
+  plans' `picture` primitives, and `pay_page_need` measures their intersection with the debt. No
+  recompose: the edition written is the plan already decided, byte-identical to the run without the
+  hook (edition items, plan digests and normalized page-plan bytes equal), and the next compose
+  reads the facts. A warm (non-first) compose pays nothing here.
+- **Admission before the matte.** `admit_peak(row.peak_mb)` checks available memory (+ 1 024 MB)
+  against the row's stated budget (`birefnet-portrait` `peak_mb: 12000`); a refusal defers — no
+  `cutout`/`cutout_absent` is stated, `{kind: picture, code: memory_headroom, params}` lands on the
+  attempt ledger with `retry_after`, no `MatteBudget` admission is spent and the model never runs.
+- **The matte runs in a child process.** `matte_of` spawns `python -m app.core.matte_worker`
+  (`core/matte_process.py`, `core/matte_worker.py`): the forward's 13.6 GB leaves with the child,
+  a hung child is killed by process group and reaped (no orphan), and the parent's RSS never holds
+  the model. The plate arithmetic lives in `core/matte_image.py` (pure functions of arrays/bytes).
+- **Owed states: pending / failure / success with reason, and a retry clock.** `picture_owed_state`
+  is a derived ledger keyed by **address + params** (`facts_params()` or `cutout_params(model)`
+  carry the fact-family version — the same gate `MEASURED_KEYS` is). A deferral records its reason
+  and `retry_after` without spending an attempt; a failure spends one attempt and a backoff (three
+  attempts max); success is terminal. `owed_rows` skips a key inside its clock or out of attempts.
+- **The reader sees the debt.** `GET /v1/editions/{id}` carries `owed_pictures`: distinct pictures
+  the edition's plan prints that still have no measured facts at the current version.
 
 To see it: `make pictures-probe` on a scratch pool seeded by
 `records/studies/data/visuals-10x-2026-12-17/seed.py`; it refuses the dev `dailytea` database and
 prints the worst-first leaderboard, the decoded-vs-placed counts and the plan digests
 (`--json` writes the raw result, `--compare BASE.json` the base → tip table). What it cannot see:
 the compose's own cost (another lane's), the rendered pixels, and a matte's memory in another
-process.
+process (the child's `peak_rss_mb` is in the worker's reply, not in the probe's JSON).
