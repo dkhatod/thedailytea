@@ -2720,7 +2720,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 39,
+   "paths": 40,
    "universe": 6,
    "command": "make sabotage",
    "declared": [
@@ -2764,6 +2764,7 @@
     "scripts/sabotage.py",
     "scripts/sabotage_catalogue.py",
     "scripts/sabotage_catalogue_gates.py",
+    "scripts/sabotage_catalogue_perf.py",
     "scripts/sabotage_discovery.py",
     "scripts/sabotage_selftest.py",
     "scripts/tests/test_blind_inventory.py",
@@ -2774,7 +2775,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 72,
+   "paths": 73,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2839,6 +2840,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
     "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
@@ -2859,7 +2861,7 @@
    ]
   },
   "scenarios": {
-   "paths": 127,
+   "paths": 128,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2963,6 +2965,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
     "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
