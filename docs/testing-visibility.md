@@ -365,8 +365,9 @@ size budgets. The gate is still **advisory** until the owner promotes it on a la
 **`verify-fast` is advisory for a change, and nothing was deleted.** The suite is not less run: CI
 (`verify.yml`) still runs the observed backend cut on a pull request and on a push to `main` (a
 branch push with no PR runs nothing); the nightly job runs
-`backend/tests -m "not slow"` with coverage, and the weekly soak (`make verify-full`) runs the slow
-marks and vitest. *Advisory is about blocking a merge, not about running* — the suite is what turns
+`backend/tests -m "not slow"` with coverage, `backend/tests harness/tests -m slow`, and vitest —
+the full verification is nightly's (16 Dec ruling), and `make verify-full` is its local
+one-command equivalent. *Advisory is about blocking a merge, not about running* — the suite is what turns
 a real assertion red (14 of the 19 replayed defects are caught by a test the fix had to write);
 this gate is what stops a merge that has no evidence at all, and what keeps somebody else's red
 from stopping yours.
