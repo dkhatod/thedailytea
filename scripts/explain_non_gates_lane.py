@@ -143,6 +143,22 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="obligations",
+        does=(
+            "runs the frozen plain-English obligations in `harness/obligations.toml` whose "
+            "`applies_to` matches the diff (or `--all`/no base), printing pass / VIOLATED / "
+            "NOT MEASURED + cost per rule; `ARGS=--verify-witnesses` checks every witness "
+            "exists, `ARGS='--freeze --version <N>'` is the owner action that bumps the version "
+            "and recomputes the digest"
+        ),
+        because=(
+            "a declared non-gate spike until a review decides whether it joins verify-static: "
+            "its exit 0 accept / 1 reject naming the broken rule ids / 2 NOT MEASURED or refused "
+            "is a verdict on the rule set, not yet a gate on the product tree; no CI workflow "
+            "runs it and its checkers are the existing owned gates, never a second copy of a rule"
+        ),
+    ),
+    NonGate(
         target="view",
         does=(
             "one read verb over the named views: brief by default (≤ 512 B), "
