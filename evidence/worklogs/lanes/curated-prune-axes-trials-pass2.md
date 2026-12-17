@@ -1,7 +1,7 @@
 # curated-prune-axes-trials-pass2 — work log
 
 **Wall clock:** 2026-12-17T01:58:22-05:00 → 02:02   **Commands:** ~30   **Guarded seconds:** unknown
-**Tip at start:** 5fac4f9a7   **Tip at end:** 2d3ed3339 (census commit) + this worklog edit   **Files touched:** 6 tracked
+**Tip at start:** 5fac4f9a7   **Tip at end:** 2d3ed3339 (census rederive) + the prose/worklog commits after it (`git log 5fac4f9a7..HEAD`)   **Files touched:** 6 tracked
 (STATE, docs/composition-engine.md, docs/decisions.md, the parent worklog, this worklog, evidence/projection/census.json
 — 0 python) + 3 untracked records copied into the shared data dir
 
