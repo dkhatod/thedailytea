@@ -158,7 +158,7 @@ def test_the_orphan_reds_by_page_and_by_slack_through_the_critic_and_the_ladder_
     assert page_holes(paper, FRAME, 0.18) == {}, "the ladder served a page nobody owns"
     assert unserved(paper, FRAME, 0.18) == {5: ORPHAN_BOTTOM_PX}
 
-    law = unstated_air(paper.model_dump(mode="json")["pages"], FRAME.height_px, law_share())
+    law = unstated_air(paper.model_dump(mode="json")["pages"], FRAME.height_px, law_share(STYLE))
     assert law == {5: (0.66, ORPHAN_SLACK_PX)}, f"the law reads {law}"
 
 
@@ -182,8 +182,8 @@ def test_the_style_row_alone_moves_the_law() -> None:
     accepts a quieter page moves one number.
     """
     pages = _orphan().model_dump(mode="json")["pages"]
-    assert law_share() == 0.25
-    assert set(unstated_air(pages, FRAME.height_px, law_share())) == {5}
+    assert law_share(STYLE) == 0.25
+    assert set(unstated_air(pages, FRAME.height_px, law_share(STYLE))) == {5}
 
     document: dict[str, Any] = style_document()
     document["labels"]["page.slack_max_share"] = "0.70"
@@ -201,7 +201,7 @@ def test_the_laws_floor_is_narrower_than_the_pours_trigger_and_the_band_is_43_px
     one-page disagreement `day-2026-12-01-refetched` p14 records (208 px, 0.278 of the sheet). A
     style that moves either number moves this assertion, and the page it names is the check.
     """
-    law_px = round(law_share() * FRAME.height_px) - FRAME.margin_bottom_px
+    law_px = round(law_share(STYLE) * FRAME.height_px) - FRAME.margin_bottom_px
     pour_px = int(STYLE.labels["pour.max_trailing_slack_px"])
     assert (law_px, pour_px) == (177, 220)
     assert pour_px - law_px == 43
