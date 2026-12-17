@@ -85,8 +85,9 @@ Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-pa
 - **Precompression at publish:** `edition_plan_wire` (migration `0043`, PK `(edition_id, frame_id, page_n)`,
   `page_n=0` whole frame) stores gzip-9 (mtime 0) + strong ETag per slice, written in the edition transaction by
   `edition_publish.write_edition` (the old `edition_writer.py` is a re-export shim because that module sat at its
-  72-line budget). Older editions without rows are projected + compressed on demand and cached in-process; plans are
-  write-once so the cache key is safe. No per-request compression; both JSON and gzip representations answer 304 and
+  72-line budget). Older editions without rows are projected + compressed on demand and cached in-process; pass2
+  keys that cache by `(user_id, edition_id, frame_id, page_n)` — the original key lacked the reader and answered a
+  stranger the owner's warmed gzip bytes. No per-request compression; both representations answer 304 and
   `Cache-Control: private, max-age=31536000, immutable`; each representation has its own ETag (sha256 of its bytes).
 - **Layering splits forced by budgets:** routes → `app/api/v1/edition_plan.py` (included by `editions.py` like
   `pictures.py`); wire SQL → `app/repositories/plan_wire.py`; wire write → `app/services/edition_publish.py`;
@@ -138,16 +139,19 @@ Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-pa
 
 ## 9. Honest numbers
 
-- **Dev DB, gzip-9 (mtime 0), measured by `/tmp/ppw1/measure_final.py` importing `app.services.reader_plan`:**
-  - no1-60 (`799d65e3…`, 20 pages): stored **954,783 B / 92,251 B gzip** → reader projection **563,982 B /
-    31,622 B gzip** (−66 % gzip, 2.9×); top+page-only without primitive projection 663,890 / 45,285; page-1 slice
-    **1,184 B gzip**; max page slice 5,640 B; median 2,341 B.
-  - huge-263 (`f7bbd432…`, 62 pages): stored **6,520,504 / 913,313** → **2,032,926 / 121,959** (−87 % gzip,
-    7.5×); page-1 slice **2,251 B gzip**; max page 5,845 B.
-  - no3-14 (`e74c2108…`, 25 pages): 820,724 / 67,578 → 550,956 / 36,430; page 1 1,863 B gzip.
-- **Publish cost:** `wire_artifacts` on the 20-page plan = **18.5 ms** for 21 gzip-9 calls (measured twice,
-  `/tmp/ppw1/time_wire.py`). Brotli was not stored or measured here; the study's 327.8 ms brotli-11 figure is why it
-  is publish-only.
+- **Dev DB, re-measured in pass2 with `reader_plan.wire_artifacts()` / `reader_plan.json_bytes` (canonical
+  sorted-key JSON, gzip-9 mtime 0 — the bytes the route serves; supersedes the pass1 insertion-order figures
+  92,251 / 913,313 / 67,578 and 31,622 / 121,959 / 36,430):**
+  - no1-60 (`799d65e3…`, 20 pages): stored 954,783 B / **84,628 B canonical gzip** → reader projection
+    **563,982 B / 31,724 B gzip** (−62.5 %, 2.7×); page-1 slice **1,184 B gzip**; max page 5,640 B; median
+    page 2,452 B.
+  - huge-263 (`f7bbd432…`, 62 pages): 6,520,504 / **746,562** → **2,032,926 / 122,251** (−83.6 %, 6.1×);
+    page-1 slice **2,251 B gzip**; max page 5,845 B; median 3,074 B.
+  - no3-14 (`e74c2108…`, 25 pages): 820,724 / **66,959** → 550,956 / **36,191**; page 1 1,863 B gzip; max page
+    3,841 B; median 2,550 B.
+- **Publish cost:** `wire_artifacts` on the 20-page plan = **20.5 ms median of 7 runs (20.2–22.2 ms)** for 21
+  gzip-9 calls. Brotli was not stored or measured here; the study's 327.8 ms brotli-11 figure is why it is
+  publish-only.
 - **Tests:** backend owning tests: `test_reader_plan.py` 5, `test_edition_plan_wire.py` 6, `test_plan_wire_repo.py`
   1, plus `test_edition_plan_api.py`, `test_curated_page_plans_repo.py`, `test_migration_graph.py`,
   `test_openapi_*` all green (42 passed before the split; re-run after: see report); frontend `npx vitest run` **173

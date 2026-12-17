@@ -246,3 +246,40 @@ def test_the_committed_reader_fixture_matches_the_projection() -> None:
         "lead-reader.json is stale; regenerate it with: "
         "uv run python backend/app/services/reader_plan.py --write"
     )
+
+
+def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
+    """OpenAPI documents absent fields as nullable, not as defaults the wire never sends."""
+    from app.schemas.page_plans import ReaderEditionPlanResponse, ReaderPage, ReaderPagePlan
+
+    minimal = {
+        "schema_version": "13",
+        "edition_id": "e",
+        "frame_id": "a4",
+        "palette": load_lead()["palette"],
+        "pages": [{"n": 1, "role": "body", "primitives": []}],
+    }
+    projected = reader_plan.reader_plan(minimal)
+    assert set(projected["pages"][0]) == {"n", "role", "primitives"}
+    envelope = {
+        "edition_id": "e",
+        "frame_id": "a4",
+        "schema_version": "13",
+        "page_plan": projected,
+    }
+    model = ReaderEditionPlanResponse.model_validate(envelope)
+    page = model.page_plan.pages[0]
+    assert page.model_dump(exclude_none=True) == projected["pages"][0]
+    for name in ("section", "stock", "palette", "blocks", "refs"):
+        field = ReaderPage.model_fields[name]
+        assert not field.is_required(), name
+        assert field.default is None, f"ReaderPage.{name} documents a default the projection omits"
+    order = ReaderPagePlan.model_fields["reading_order"]
+    assert not order.is_required() and order.default is None
+
+
+def test_the_plan_router_declares_no_duplicate_tag() -> None:
+    """The editions router adds the tag; repeating it here emitted ["editions", "editions"]."""
+    from app.api.v1.edition_plan import router as plan_router
+
+    assert all(not getattr(route, "tags", None) for route in plan_router.routes)
