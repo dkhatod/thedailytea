@@ -7,8 +7,115 @@ records own a small module; `curated_compose` imports both names back.
 
 from __future__ import annotations
 
-from app.curated.facts import StoredVersion
+import hashlib
+import json
+from collections import OrderedDict
+
+from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.repositories.editions import PoolCandidate
+
+#: How many built item facts one worker keeps: one issue's capped pool (`SOURCE_POOL_CAP`
+#: times the sources) plus a day's new items. Bounded so a long-lived worker's memory is a
+#: stated ceiling, never an unbounded growth; the facts are immutable (frozen models) and
+#: keyed by their whole content, so a hit is the same facts a rebuild would state.
+FACTS_MEMO_LIMIT = 512
+
+
+class _FactsMemo:
+    """A bounded per-process memo of `build_facts`, keyed by the exact content it reads."""
+
+    def __init__(self, limit: int = FACTS_MEMO_LIMIT) -> None:
+        self._limit = limit
+        self._items: OrderedDict[str, tuple[bool, object]] = OrderedDict()
+
+    def get(self, key: str) -> tuple[bool, object] | None:
+        hit = self._items.get(key)
+        if hit is not None:
+            self._items.move_to_end(key)
+        return hit
+
+    def put(self, key: str, value: tuple[bool, object]) -> None:
+        self._items[key] = value
+        self._items.move_to_end(key)
+        while len(self._items) > self._limit:
+            self._items.popitem(last=False)
+
+    def clear(self) -> None:
+        self._items.clear()
+
+
+_FACTS = _FactsMemo()
+
+
+def facts_context_key(
+    source_pictures: object, named_hosts: object, siblings: tuple[str, ...]
+) -> str:
+    """One digest of the cross-item context `build_facts` reads beside the version itself."""
+    payload = json.dumps(
+        [list(siblings), source_pictures, named_hosts],
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def facts_key(stored: StoredVersion, *, siblings: tuple[str, ...], context_key: str) -> str:
+    """The exact content identity of one `build_facts` call: the version and its context."""
+    digest = hashlib.sha256(
+        json.dumps(
+            stored.payload, sort_keys=True, separators=(",", ":"), default=str
+        ).encode("utf-8")
+    ).hexdigest()
+    return json.dumps(
+        [
+            "facts-v1",
+            stored.item_id,
+            stored.version_id,
+            stored.source_id,
+            stored.plugin_id,
+            stored.type,
+            stored.title or "",
+            stored.url or "",
+            stored.published_at.isoformat() if stored.published_at is not None else "",
+            stored.outlet or "",
+            stored.stated_name or "",
+            digest,
+            list(siblings),
+            context_key,
+        ],
+        separators=(",", ":"),
+    )
+
+
+def facts_with_memo(
+    stored: StoredVersion,
+    *,
+    siblings: tuple[str, ...],
+    source_pictures: object,
+    named_hosts: object,
+    context_key: str,
+):
+    """`build_facts` through the bounded content memo (a refusal is remembered too)."""
+    key = facts_key(stored, siblings=siblings, context_key=context_key)
+    hit = _FACTS.get(key)
+    if hit is not None:
+        ok, value = hit
+        if ok:
+            return value
+        raise FactsError(str(value))
+    try:
+        built = build_facts(
+            stored,
+            siblings=siblings,
+            source_pictures=source_pictures,  # type: ignore[arg-type]
+            named_hosts=named_hosts,  # type: ignore[arg-type]
+        )
+    except FactsError as error:
+        _FACTS.put(key, (False, str(error)))
+        raise
+    _FACTS.put(key, (True, built))
+    return built
 
 
 def _left_out(candidate: PoolCandidate, code: str, **params: object) -> dict[str, object]:

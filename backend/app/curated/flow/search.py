@@ -347,10 +347,23 @@ def best_at(
     *,
     pinned_step: float | None = None,
 ) -> tuple[PagePlan, float]:
-    """One candidate at the scale the style fills best (or the pinned crown scale)."""
+    """One candidate at the scale the style fills best (or the pinned crown scale).
+
+    The scale steps are independent composes: when the callback offers a `batch` (the
+    `book.compose` drawer, over the request's fan-out executor) they run in parallel and
+    are collected here in the style's own step order, so the winner is the same paper.
+    """
     best: tuple[float, float, PagePlan] | None = None
-    for step in (pinned_step,) if pinned_step is not None else steps:
-        composed = compose_at(style, candidate, facts, cuts, frame, step)
+    picked = (pinned_step,) if pinned_step is not None else tuple(steps)
+    batch = getattr(compose_at, "batch", None) if pinned_step is None else None
+    if batch is not None and len(picked) > 1:
+        papers = batch(style, candidate, facts, cuts, frame, picked)
+        pairs = list(zip(picked, papers, strict=True))
+    else:
+        pairs = [
+            (step, compose_at(style, candidate, facts, cuts, frame, step)) for step in picked
+        ]
+    for step, composed in pairs:
         charged = cost(composed, step, style, frame)
         if best is None or charged < best[0]:
             best = (charged, step, composed)

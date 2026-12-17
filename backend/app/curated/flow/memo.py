@@ -53,6 +53,7 @@ class MeasureMemo:
         self._digests: dict[int, tuple[object, str]] = {}
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
+        self._identities: dict[tuple[Any, ...], tuple[object, str]] = {}
         self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0}
         self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0}
 
@@ -90,6 +91,38 @@ class MeasureMemo:
         self._facts_digests[key] = (facts, value)
         return value
 
+    def identity_for(self, candidate: Any) -> str:
+        """`Candidate.identity()` once per distinct printed shape in this request.
+
+        The identity is a sha256 over the editorial plan's canonical JSON and the candidate's
+        axes; it is asked for several times per candidate (the allowance's cost ledger, the
+        compose memo's key, the flatplan record's binding). The cache names every field the
+        identity reads and holds the plan itself, so a hit is the same plan and same axes.
+        """
+        plan = candidate.plan
+        cover_findings = tuple(
+            sorted(
+                json.dumps(one.model_dump(mode="json"), sort_keys=True)
+                for one in candidate.reasons
+                if one.code == "layout.cover_admissible"
+            )
+        )
+        key = (
+            id(plan),
+            tuple(sorted(candidate.arrangements.items())),
+            tuple(sorted(candidate.templates.items())),
+            tuple(sorted(candidate.crowns.items())),
+            candidate.cover,
+            tuple(sorted(candidate.treatments.items())),
+            cover_findings,
+        )
+        hit = self._identities.get(key)
+        if hit is not None and hit[0] is plan:
+            return hit[1]
+        value = candidate.identity()
+        self._identities[key] = (plan, value)
+        return value
+
     def candidate_key(self, candidate: Any) -> str:
         """The candidate's printed-shape identity plus the reasons the compose carries."""
         key = id(candidate)
@@ -98,7 +131,7 @@ class MeasureMemo:
             return hit[1]
         reasons = tuple(one.model_dump_json() for one in candidate.reasons)
         value = hashlib.sha256(
-            (candidate.identity() + "\0" + "\0".join(reasons)).encode("utf-8")
+            (self.identity_for(candidate) + "\0" + "\0".join(reasons)).encode("utf-8")
         ).hexdigest()
         self._candidate_keys[key] = (candidate, value)
         return value

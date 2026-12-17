@@ -52,10 +52,11 @@ from app.curated.editor import (
 from app.curated.editor.desks import desk_items, stated_rooms
 from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
-from app.curated.facts import FactsError, build_facts
+from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
+from app.curated.flow import fanout as fanout_mod
 from app.curated.flow import memo as memo_mod
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
@@ -68,6 +69,7 @@ from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, S
 from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 from app.services.curated_facts import _left_out as _left_out
+from app.services.curated_facts import facts_context_key, facts_with_memo
 from app.services.curated_facts import _stored as _stored
 
 # The record this engine writes is derived in its own module; these names stay importable here
@@ -321,6 +323,7 @@ def compose_plans(
     goodbye: str = "",
     variants: tuple[PlanVariant, ...] = (),
     on_stage: OnStage | None = None,
+    executor: fanout_mod.Executor | None = None,
 ) -> CuratedPlans:
     """Compose and judge every frame the style declares, or the frames named here.
 
@@ -354,6 +357,7 @@ def compose_plans(
                     sequence_reason=sequence_reason,
                     cut_ends=words or None,
                     on_stage=stages.sink,
+                    executor=executor,
                 )
                 if not words:
                     words = printed_cut_ends(page_plan)
@@ -489,6 +493,7 @@ class CuratedComposeService:
                 goodbye=goodbye_words(getattr(profile, "schedule", None), now),
                 variants=variants.variants,
                 on_stage=on_stage,
+                executor=fanout_mod.executor(),
             ),
             left_out=tuple(left_out),
         )
@@ -528,13 +533,16 @@ class CuratedComposeService:
         ]
         source_pictures = source_picture_posts(versions)
         named = names_by_host(versions)
+        siblings = tuple(name for name in outlets.values() if name)
+        context_key = facts_context_key(source_pictures, named, siblings)
         for candidate, stored in zip(candidates, versions, strict=True):
             try:
-                facts = build_facts(
+                facts = facts_with_memo(
                     stored,
-                    siblings=tuple(name for name in outlets.values() if name),
+                    siblings=siblings,
                     source_pictures=source_pictures,
                     named_hosts=named,
+                    context_key=context_key,
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))

@@ -168,6 +168,7 @@ def _fill_settled(
     paper: PagePlan,
     again: Callable[[Mapping[str, int] | None], PagePlan],
     tried: set[str],
+    executor: object | None = None,
 ) -> tuple[dict[str, int], PagePlan]:
     """Move each underfilled main to the ending that prints the fullest last page.
 
@@ -176,21 +177,42 @@ def _fill_settled(
     page that can be full is not left merely acceptable. One move per body, because a body
     this round measured is in `tried`: the round count is the number of printed bodies, and
     the settle never hunts.
+
+    The rungs of one body are independent composes, so they are measured in windows as wide
+    as the fan-out executor and scanned in the editor's order; a window that reaches the
+    target still stops the search at that rung, the same ending the serial ladder kept.
     """
+    width = max(1, int(getattr(executor, "width", 1)))
     for _ in range(len(paper.printed_bodies) + 1):
         moved = False
         for item_id, ends in _fill_openings(style, paper, tried).items():
             tried.add(item_id)
             best: tuple[float, dict[str, int], PagePlan] | None = None
-            for end in ends:
-                filled = again({**caps, item_id: end})
-                share = _fill_kept(plan, paper, filled, {item_id: end}, style)
-                if share is None:
-                    continue
-                if best is None or share > best[0]:
-                    best = (share, {**caps, item_id: end}, filled)
-                if share >= FILL_TARGET:
+            searched = 0
+            while searched < len(ends):
+                window = ends[searched : searched + width]
+                if executor is not None and len(window) > 1:
+                    papers = executor.map(  # type: ignore[attr-defined]
+                        [
+                            (lambda end=end: again({**caps, item_id: end}))
+                            for end in window
+                        ]
+                    )
+                else:
+                    papers = [again({**caps, item_id: end}) for end in window]
+                reached = False
+                for end, filled in zip(window, papers, strict=True):
+                    share = _fill_kept(plan, paper, filled, {item_id: end}, style)
+                    if share is None:
+                        continue
+                    if best is None or share > best[0]:
+                        best = (share, {**caps, item_id: end}, filled)
+                    if share >= FILL_TARGET:
+                        reached = True
+                        break
+                if reached:
                     break
+                searched += len(window)
             if best is not None:
                 _, caps, paper = best
                 moved = True

@@ -23,6 +23,7 @@ from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
 from . import arrangement_offer, axes, search
+from . import memo as memo_mod
 from . import score as score_flow
 from .arrange_compat import (
     ComposeAt,
@@ -82,7 +83,9 @@ def scored(
     if style.score is None:
         return candidate
     record = score_flow.predict(seed, facts, style)
-    return replace(candidate, score=record.model_copy(update={"binding": candidate.identity()}))
+    memo = memo_mod.active()
+    binding = memo.identity_for(candidate) if memo is not None else candidate.identity()
+    return replace(candidate, score=record.model_copy(update={"binding": binding}))
 
 
 def walked(
@@ -115,19 +118,52 @@ def walked(
     composed_calls = 0
     last_identity = [""]
     step_costs: dict[str, dict[float, float]] = {}
+    memo = memo_mod.active()
+
+    def identity_of(chosen: Candidate) -> str:
+        """One candidate's identity per request: the cost ledger, the walk, the binding."""
+        return memo.identity_for(chosen) if memo is not None else chosen.identity()
 
     def counted_compose(
         used_style: Style, trial: Candidate, used_facts, used_cuts, used_frame, step
     ) -> PagePlan:
         nonlocal composed_calls
         composed_calls += 1
-        last_identity[0] = trial.identity()
+        last_identity[0] = identity_of(trial)
         return compose_at(used_style, trial, used_facts, used_cuts, used_frame, step)
 
     def counted_cost(paper: PagePlan, step: float, used_style: Style, used_frame: Frame) -> float:
         charged = cost(paper, step, used_style, used_frame)
         step_costs.setdefault(last_identity[0], {})[step] = charged
         return charged
+
+    def counted_batch(
+        style: Style,
+        chosen: Candidate,
+        facts: Mapping[str, ItemFacts],
+        cuts: Mapping[str, Cut],
+        frame: Frame,
+        step_list: Sequence[float],
+    ) -> list[PagePlan]:
+        """A scale walk's composes in one batch: the same count and cost identity as serial.
+
+        `best_at` costs the returned papers in its own step order after the batch; every
+        one belongs to `chosen`, so the identity `counted_cost` records is set once, and the
+        allowance is charged one call per step exactly as a serial walk charged it.
+        """
+        nonlocal composed_calls
+        raw_batch = getattr(compose_at, "batch", None)
+        if raw_batch is not None:
+            papers = raw_batch(style, chosen, facts, cuts, frame, step_list)
+        else:
+            papers = [
+                compose_at(style, chosen, facts, cuts, frame, step) for step in step_list
+            ]
+        composed_calls += len(papers)
+        last_identity[0] = identity_of(chosen)
+        return papers
+
+    setattr(counted_compose, "batch", counted_batch)
 
     reused_steps: list[int] = []
 
@@ -167,7 +203,7 @@ def walked(
             reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
         )
 
-    costs = step_costs.get(candidate.identity(), {})
+    costs = step_costs.get(identity_of(candidate), {})
     if style.score is not None and candidate.score is None:
         candidate = scored(style, candidate, seed, facts)
     pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)

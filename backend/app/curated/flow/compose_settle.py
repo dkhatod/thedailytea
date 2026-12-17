@@ -55,6 +55,7 @@ def settle_winner(
     pinned: Pinned,
     cut_ends: Mapping[str, int] | None = None,
     critique: Callable[[PagePlan], PagePlan] | None = None,
+    executor: Any | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
@@ -233,7 +234,7 @@ def settle_winner(
         # Only the frame that decides the words fills: a later frame lays the same words out,
         # so a rung it climbed would print a different story on the phone (ruling D134).
         if decides:
-            caps, paper = _fill_settled(plan, style, caps, paper, again, tried)
+            caps, paper = _fill_settled(plan, style, caps, paper, again, tried, executor=executor)
             # A cut story ends like a chapter, not like a truncation (owner, D138): among the
             # endings that print inside the cap, the deepest SECTION end wins over the deepest
             # paragraph, because a section end closes a thought. It runs last, so the fill
@@ -257,7 +258,7 @@ def settle_winner(
     # after the composed paper's own reasons and before the walk's trace (`winner.trace`),
     # which the pinned paper carries at its end. Every trial the settle discarded paid no
     # critic; the page the reader gets carries the same findings in the same order.
-    if critique is not None and recomposed:
+    if critique is not None and recomposed and winner.candidate is not None:
         paper = with_critique(paper, winner.trace, critique)
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
