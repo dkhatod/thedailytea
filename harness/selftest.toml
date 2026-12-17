@@ -736,6 +736,13 @@ existing verbs (owner tests, parity trio, sizes, static delta, rederive, tip-aud
 the suite-green receipt, so its answer is the steps' own exit codes and the receipt, not a probe
 a temp tree can plant; the unit tests in `scripts/tests/test_land_check.py` own its refusals."""
 
+[[excluded]]
+glob = "scripts/land_train.py"
+why = """the land train (`make land-train LANES="..."`): it merges k reviewed-clean branches in its
+own worktree, runs the floor verbs once at the tip and pushes fast-forward, so its answer is the
+steps' exit codes and the receipt it lands, not a probe a temp tree can plant; the unit tests in
+`scripts/tests/test_land_train.py` own its refusals on a temp git repo with a bare origin."""
+
 [[registered]]
 entry = "scripts/reachable.py"
 why = """`make reachable` — every module under `scripts/` and `harness/` classified live, manual, one-shot
