@@ -72,7 +72,7 @@ def test_old_heading_and_log_row_are_the_fallback() -> None:
     "value",
     [
         "read /tmp/x.md",
-        "read `/Users/dkat/.../blind-22.md`",
+        "read `~/.../blind-22.md`",
         "cat /tmp/x.md",
         "ls -la",
         "find . -maxdepth 2",

@@ -108,7 +108,7 @@ claimed dearest-first ranking. Fix:
   failed (`test_a_queue_built_without_the_cost_signal_reds`,
   `test_the_committed_queue_carries_measured_durations`).
 - Regenerated with `--lake .cache/tdt-visibility/visibility.duckdb --memory .../memory.jsonl`
-  from `/Users/dkat/Documents/cs/tea-pgstack`: **214 of 416 rows priced** (was 0/416), cost
+  from `~/Documents/cs/tea-pgstack`: **214 of 416 rows priced** (was 0/416), cost
   `present: true`, 135 272 lake rows / 3 112 tests with a duration; dearest-first 4.10 s, 1.82 s.
   `--check` green; 0/416 -> 214/416 durations.
 

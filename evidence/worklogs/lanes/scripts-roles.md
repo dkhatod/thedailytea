@@ -1,7 +1,7 @@
 # Worklog — lane/scripts-roles (pilot: scripts/probes/)
 
 Started 4faad4ca5 (`origin/land/final5`). Branch `lane/scripts-roles`. Worktree
-`/Users/dkat/Documents/cs/tea-pgstack-scripts-roles`.
+`~/Documents/cs/tea-pgstack-scripts-roles`.
 
 ## Where we started
 - Census (evidence/projection/census.py): 86 orphans = 23 view / 27 one-off / 36 different; 168 top-level
