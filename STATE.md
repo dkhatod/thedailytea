@@ -1,7 +1,7 @@
 # STATE — lane/escape-line-semantics
 
-**Next command:** `uv run pytest harness/tests/test_visibility_impact.py harness/tests/test_visibility_selector.py -q` (owning tests; baseline green 41 passed at 0aab0be8e).
+**Next command:** `make land-suite` on the clean tree, then commit `evidence/suite_green.json` alone, then `make tip-audit ARGS=--require-tip` (expect 66/66).
 
-**Open question:** none blocking — fixing `escape_report`/`escape_line` three states + sha-joined truth runs in `compute_escapes`.
+**Open question:** none blocking. `escape_report` three states + sha-joined truth scoring done; pins/report/walls re-derived.
 
-**Last thing that worked:** worktree at `origin/land/final5` = `0aab0be8e`; owning tests 41 passed.
+**Last thing that worked:** owning tests 80 passed; `static_delta --base 0aab0be8e` PASS; `verify-changed BASE=0aab0be8e` green (56 files, 240.0 s); `check_sizes --changed 0aab0be8e` 10 changed, 0 over.
