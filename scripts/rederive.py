@@ -88,7 +88,7 @@ def _census(root: Path) -> int:
     if unclassified:
         for module in unclassified:
             _say("census", f"cannot derive: {module} is a page-orphan with no CLASSES entry")
-        _say("census", "add a class and a reason in evidence/projection/census.py::CLASSES")
+        _say("census", "add a class and a reason in evidence/projection/census_classes.py::CLASSES")
         return UNDERIVED
     return 0
 
