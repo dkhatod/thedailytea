@@ -1,5 +1,7 @@
 # The composition engine as built
 
+**TL;DR:** what the curated composition engine does now — the ordered stages, what each stage decides and refuses, the contracts between them, style as data, and `PagePlan` with the reader that draws it.
+
 | | |
 |---|---|
 | **Status** | Current (2 December 2026). Describes the code on this branch, not the plan. |

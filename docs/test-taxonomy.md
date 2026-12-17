@@ -1,5 +1,7 @@
 # The deletion queue, its denominator, and the ratchet over it
 
+**TL;DR:** the deletion queue as a reviewed file, its headline read at its own denominator, and a ratchet over the queue; [Test value](test-value.md) owns the four-signal value model and five classes.
+
 <!-- Ready for the manager to place. Linked from docs/README.md's task table. -->
 
 [Test value](test-value.md) already owns the taxonomy and the rule: four measured signals — a

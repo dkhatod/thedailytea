@@ -1,5 +1,7 @@
 # Auth, roles and API
 
+**TL;DR:** source of truth for auth flow, roles, API conventions, endpoints and instance configuration — stored instance secrets win over environment values except the encryption key itself.
+
 > Source of truth for: auth flow, roles, API conventions, endpoints, instance
 > configuration.
 

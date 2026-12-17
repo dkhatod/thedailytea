@@ -11,14 +11,14 @@
 | `docs/README.md` (L1) | 10,041 B | **6,132 B** | `wc -c`; <= 6,144 budget; +3 task rows (composition stage, source plugin, review gate) |
 | `backend/app/core/CONTEXT.md` (L2 worst) | 3,746 B | **1,532 B** | all 8 CONTEXT.md now <= 1,536 B |
 | `context_budget --check` violations | 8 after stack (7 recorded floor) | **5** | L3 31 of 91, always-read 13,431, T1/T2/T3; L0/L1/L2 gone |
-| `docs/concepts.md` | 180,195 B markdown | **1,514 B index** + `scripts/concepts.json` 332,180 B data | `make concepts --write/--check` |
+| `docs/concepts.md` | 180,195 B markdown | **1,501 B index** + `scripts/concepts.json` 332,180 B data | `make concepts --write/--check` |
 | Top read-cut: `curated-edition-design.md` | 103,435 B | **71,923 B** (+ TL;DR; §13 32 KB archived) | `check_read_cut` |
 | Top read-cut: `composition-engine-gaps.md` | 87,478 B | **72,269 B** (+ TL;DR; GAP-09 16 KB archived) | `check_read_cut` |
-| Top read-cut: `testing-visibility.md` | 87,258 B | **87,611 B** (+ TL;DR signpost; live reference, not deleted) | `check_read_cut` |
+| Top read-cut: `testing-visibility.md` | 87,258 B | **87,609 B** (+ TL;DR signpost; live reference, not deleted) | `check_read_cut` |
 | Executed plan: `curated-edition-implementation-plan.md` | 62,409 B | **5,786 B** (§§1–10 58 KB archived, headings kept) | `check_read_cut` |
 | Read-cut pinned offenders | 101 of 114 | **92 of 114** | baseline lowered via `--write-baseline`; no add/grow |
 | docs_dupes restatements | 77 | **76** | baseline lowered |
-| Tracked markdown | 504 files / 4,837,214 B | **520 files / 4,756,618 B** | `context_budget` scoreboard |
+| Tracked markdown | 506 files / 4,864,716 B | **521 files / 4,765,450 B** | `context_budget` scoreboard |
 
 ## Decisions
 - **Concepts ledger is data**: `scripts/concepts.json` is the one owner (schema 1, counts + shared
@@ -41,7 +41,7 @@
   were shortened (a shrink), Makefile was not edited.
 
 ## Checks
-- Owning tests: 140 passed (test_concepts, test_rederive_docs, test_context_budget,
+- Owning tests: 139 passed (test_concepts, test_rederive_docs, test_context_budget,
   test_context_map, test_check_read_cut, test_docs_dupes, test_check_doc_citations,
   test_reader_floor, test_agent_context_layers, test_projection_quotes); 22 passed
   (test_land_train_derived_docs, test_projection_census); test_explain_targets/provenance green
@@ -71,8 +71,40 @@
 {"t": "~15:45", "stamp": "derived", "why": "lane start", "cmd": "git coworktree add -b lane/agent-docs-2-trim /tmp/wt-ad2 origin/land/final5 + stack both lanes"}
 {"t": "~15:52", "stamp": "derived", "cmd": "uv run python scripts/concepts.py --write; context_budget --write; context_map --write; docs_dupes --write-baseline; check_read_cut --write-baseline", "exit": 0, "why": "re-measured base and refreshed derived evidence"}
 {"t": "~16:02", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_context_budget.py::test_one_owner_page_over_cut_without_tldr_is_red scripts/tests/test_context_map.py::test_output_over_the_cap_is_truncated_with_a_marker_and_the_cap_holds -q", "exit": 1, "why": "red-first: L3 denominator wording and the 2 KB truncation fixture"}
-{"t": "~16:20", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_concepts.py scripts/tests/test_rederive_docs.py scripts/tests/test_context_budget.py scripts/tests/test_context_map.py scripts/tests/test_check_read_cut.py scripts/tests/test_docs_dupes.py scripts/tests/test_check_doc_citations.py scripts/tests/test_reader_floor.py scripts/tests/test_agent_context_layers.py scripts/tests/test_projection_quotes.py -q", "exit": 0, "why": "140 passed"}
+{"t": "~16:20", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_concepts.py scripts/tests/test_rederive_docs.py scripts/tests/test_context_budget.py scripts/tests/test_context_map.py scripts/tests/test_check_read_cut.py scripts/tests/test_docs_dupes.py scripts/tests/test_check_doc_citations.py scripts/tests/test_reader_floor.py scripts/tests/test_agent_context_layers.py scripts/tests/test_projection_quotes.py -q", "exit": 0, "why": "139 passed"}
 {"t": "~16:31", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_land_train_derived_docs.py scripts/tests/test_projection_census.py -q", "exit": 0, "why": "22 passed after excluding mutable STATE.md from census consumers"}
 {"t": "~16:44", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 0ddc4e9c1; uv run python scripts/static_delta.py --base 0ddc4e9c1; uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "sizes 0 over budget; static PASS; seam passed (3 checks)"}
 {"t": "~16:48", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (background) + gates", "exit": 0, "why": "final derived pins and wall refresh; receipts in STATE"}
 ```
+
+## Pass 2 — re-merged onto the moved floor `682f0295c`
+
+- Merge of `origin/land/final5` @ `682f0295c` into this lane had 13 conflicts: 4 semantic
+  resolved as union (`scripts/concepts.py` keeps the JSON ledger/index and final5's
+  `--families-py`; `scripts/rederive_docs.py` `PATHS` keeps `scripts/concepts.json` plus
+  `SIZE_BUDGETS`/`SIZE_PINS_TEST`; `docs/README.md` keeps final5's review-rubric task wording
+  at 6,142/6,144 B; `docs/harness/HOWTO-tooling.md` keeps "Ten pins" and the
+  `scripts/concepts.json` path); 9 derived/train-owned conflicts resolved `--ours` and
+  re-derived (the two orphan rows for scripts gone at final5 were deleted by hand, not invented).
+- Review followups: §10 block added; stale numbers corrected (`docs/concepts.md` 1,501 B,
+  `docs/testing-visibility.md` 87,609 B, tracked markdown 521 / 4,765,450 B, base 506 /
+  4,864,716 B, owning tests 139); census STATE-exclusion guard added
+  (`test_census_consumer_counts_never_count_mutable_state`); `check_doc_headings` allow rows
+  recorded for the 28 moved `docs/concepts.md` headings, `STATE.md`, the ADR count 199 -> 200
+  and TOOLBELT's retitled snapshot section (green against pre-trim base `0ddc4e9c1` and default
+  `origin/main`); plain `--check` stays `HEAD` by the `tree_source` design (a neighbour's
+  uncommitted edit must not enter a committed ledger), so `--worktree` remains the
+  uncommitted-tree check and `rederive_docs` passes it post-write.
+
+## 10. Tools I did not use, and why
+
+- `make find` — `not_used`: the brief named every path and the concepts ledger was regenerated
+  by `scripts/concepts.py --write` rather than searched.
+- `make explain` — `not_used`: the owning scripts and the census named the consumers directly.
+- `make cost` — `not_run`: no heavy command was chosen; `verify-changed` reports its own
+  duration.
+- `make verdict` — `not_needed`: this lane merges and pushes nothing; a merge decision is the
+  lander's.
+- `make lanes` — `not_used`: one lane in its own worktree; hot-file notes came from the log and
+  the trial merge.
+
