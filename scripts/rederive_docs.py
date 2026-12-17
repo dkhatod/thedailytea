@@ -5,6 +5,9 @@ matches the tree and nothing is written; exit 1 means drift and `--write` rewrit
 a second `--check` so a writer that cannot satisfy its own check is caught. Exit 2 or any other
 non-zero code is a refusal: the step is named and the run fails (2), never blanked.
 
+**Order.** `adr_index` and `concepts` rewrite docs the census reads as consumers, so `run` does
+them before calling `census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
+
 `PATHS` is the set of files these writers own, added to `land_train.DERIVED` so a train resolves
 a conflict on one of them to `--ours` and lets the writer re-derive it from the merged tree.
 """
@@ -14,6 +17,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
@@ -70,8 +74,18 @@ def _step(
     return 0
 
 
-def run(root: Path, say: Callable[[str, str], None]) -> int:
-    """Run the three doc writers in order; return the worst exit: 0 ok · 2 a writer refused."""
+#: The docs rewritten before the census: its consumer counts read these files.
+PRE = STEPS[:2]
+#: The projection quotes read the fresh `census.json`, so they run after the census.
+POST = STEPS[2:]
+
+
+def _run(root: Path, say: Callable[[str, str], None], steps: tuple[Any, ...]) -> int:
     return max(
-        [_step(root, say, name, script, paths, verify) for name, script, paths, verify in STEPS]
+        [_step(root, say, name, script, paths, verify) for name, script, paths, verify in steps]
     )
+
+
+def run(root: Path, say: Callable[[str, str], None], census: Callable[[], int]) -> int:
+    """Rewrite the docs census reads, run the census, then re-quote from the fresh census."""
+    return max([_run(root, say, PRE), census(), _run(root, say, POST)])

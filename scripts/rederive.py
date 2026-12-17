@@ -22,12 +22,12 @@ writer; this is the order they run in, and what each pin can and cannot derive:
                                         tree)                            wall: only its own
                                                                          command's run signs it
 
-**Order.** `census.py` first: it walks the tracked tree (module set, Makefile targets, wall inputs),
-so a new module or a moved scope is read before anything derived from that population. Then
-`EXPECTED` and the reachable counts, both plain reads of the same tree. Then the generated docs
-(`rederive_docs.py`: ADR index, concepts ledger, projection quotes from the fresh census). Then the
-report page: its live facts (`check_sizes`, `explain --map`) move when the scope table or Makefile
-moves, and its provenance names the commit and cleanliness it measured. Last the wall stamps:
+**Order.** `rederive_docs` rewrites the ADR index and the concepts ledger first: the census counts
+those two docs as consumers. `census.py` next: it walks the tracked tree (module set, Makefile
+targets, wall inputs), so a moved scope is read before anything derived from that population. Then
+`EXPECTED` and the reachable counts, both plain reads of the same tree, then the projection quotes
+from the fresh census. Then the report page: live facts (`check_sizes`, `explain --map`) move with
+the scope table or Makefile; provenance names the commit and cleanliness it measured. Last stamps:
 `refresh` compares each wall's `git ls-tree HEAD` input digest, true at a commit, never mid-edit.
 
 **A dirty tree** gets the worktree-derived pins (census, EXPECTED, reachable, docs) and skips the
@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_census(root), _script_count(root), _reachable(root), _docs(root, _say)])
+    pins = max([_docs(root, _say, _census), _script_count(root), _reachable(root)])
     worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")

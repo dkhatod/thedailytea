@@ -10,6 +10,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = Path(__file__).resolve().parents[2]
 for _path in (str(SCRIPTS), str(REPO)):
@@ -114,6 +116,18 @@ def test_the_three_steps_are_adr_then_concepts_then_projection_quotes() -> None:
     assert names == ["adr index", "concepts", "projection quotes"]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
     assert concepts[3] == ("--worktree",), "concepts --check reads HEAD, the verify reads the copy"
+
+
+def test_run_rewrites_docs_before_census_and_quotes_after(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(
+        rederive_docs, "_run", lambda root, say, steps: calls.append(steps[0][0]) or 0
+    )
+    code = rederive_docs.run(Path("."), lambda *_: None, lambda: calls.append("census") or 0)
+    assert code == 0
+    assert calls == ["adr index", "census", "projection quotes"]
 
 
 def test_the_sibling_scripts_import_in_a_child_with_no_pythonpath(tmp_path: Path) -> None:

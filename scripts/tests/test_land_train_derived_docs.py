@@ -266,7 +266,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             ([sys.executable, "scripts/adr_index.py", "--check"], 200),
         ):
             ran = proc.run(argv, cwd=train, timeout=300)
-            assert ran.code == 0, f"{' '.join(argv[1:])}: {ran.stdout[-tail:]}{ran.stderr[-tail:]}"
+            assert ran.code == 0, f"{' '.join(argv[1:])}: {ran.stdout[-tail:]}{ran.stderr[-2500:]}"
     finally:
         for name in (lane_a, lane_b, lane_c):
             proc.run(("git", "branch", "-D", name), cwd=REPO)

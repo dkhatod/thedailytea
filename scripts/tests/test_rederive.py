@@ -3,8 +3,7 @@
 Four claims, one each: a plain count is rewritten from the tree and is idempotent; a pin only a
 hand can settle is named and never invented; the two commit-pinned artefacts are skipped on a
 dirty tree instead of committed as noise; and the writers run in the documented order. Plus the
-size gate's `evidence` scope row, because a changed `evidence/projection/census.py` was refused as
-unmeasured before it existed.
+size gate's `evidence` scope row, because a changed census.py was refused as unmeasured before.
 """
 
 from __future__ import annotations
@@ -101,11 +100,12 @@ def test_main_runs_the_writers_in_the_documented_order(
 ) -> None:
     order: list[str] = []
     monkeypatch.setattr(rederive, "_clean", lambda root: True)
-    for name in ("_census", "_script_count", "_reachable", "_docs", "_report", "_stamps"):
+    for name in ("_census", "_script_count", "_reachable", "_report", "_stamps"):
         monkeypatch.setattr(rederive, name, lambda *args, step=name: order.append(step) or 0)
+    monkeypatch.setattr(rederive, "_docs", lambda *a, step="_docs": order.append(step) or a[2]())
 
     assert rederive.main([], root=tmp_path) == 0
-    assert order == ["_census", "_script_count", "_reachable", "_docs", "_report", "_stamps"]
+    assert order == ["_docs", "_census", "_script_count", "_reachable", "_report", "_stamps"]
 
 
 def test_main_refuses_an_unknown_argument(monkeypatch: pytest.MonkeyPatch) -> None:
