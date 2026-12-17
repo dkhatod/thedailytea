@@ -1,34 +1,56 @@
-# Lane land-q57 — state
+# Lane verify-full-nightly-pass2 — state
 
-Landed `lane/test-window-receipts` @ `1e8175ecd` (10 commits off `b88af8a04`) rebased onto
-`origin/land/final5` = `0aab0be8e` (floor tip). Worktree `/tmp/wt-lq57`; branch `lane/land-q57`;
-worklog `evidence/worklogs/lanes/land-q57.md`. Rebase → merge `--no-ff`, push
-`HEAD:refs/heads/land/final5`.
+**Closes the 1 blocker in `harness-local/agent-workflow/reviews/verify-full-nightly.json`:** the
+`verify.yml`-header assertion in `test_the_docs_place_the_full_verification_in_nightly` was vacuous —
+`split("jobs:", 1)[0]` cut `verify.yml` at its own `# Seven jobs:` comment (line 3, 70 chars / 3 lines)
+instead of the top-level `jobs:` key (line 72), so restoring the old "on the machine making the change"
+sentence left the suite green. Branch `lane/verify-full-nightly-pass2` off
+`lane/verify-full-nightly` = `932756f54` (not in `origin/land/final5` `8abaa7ce6`, so no rebase onto it;
+`223c44f80` = the `ci-calls-floor-pass2` merge is an ancestor of my base). Worktree `/tmp/wt-vfn2`.
+Worklog `evidence/worklogs/lanes/verify-full-nightly-pass2.md`.
 
-Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state),
-`docs/concepts.md` (regenerated at the replayed tree, 1164 shared of 2603), `evidence/projection/census.json`
-(95 in universe), `scripts/reachable_pins.json` (live 299 / manual 9 / one-shot 1 / orphan 2),
-`scripts/tip_stamps.json` (all four walls re-read green at the rebased tip: sabotage 43/43 BITE exit 0,
-parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
+**What changed — one file, `harness/tests/test_nightly_jobs.py`:**
 
-Merge-only reds fixed forward: (1) the first `make land-suite` red on
-`test_check_sizes_write_tree.py` — recorded budgets for `reports_sql/_shared.py` (123 -> 87) and
-`core.py` (572 -> 236) re-recorded, `PINNED_WRITTEN_50` re-pinned for the five new >=50 files;
-(2) `scripts/tests/test_verify_changed_selection.py` carried a bare `# type: ignore[arg-type]`;
-the base's parity rule classifies it. Replaced with a typed keyword fixture (`003e8d7d2`), parity
-76 passed. `docs/projection-layer-design.md` §3 line count
-(`scripts/verify_changed.py` 335 → 382) and §6 wall-input sizes/matrix (scenarios 125 → 127;
-`scripts/lanes.py` now in parameter-proofs + scenarios) followed the census; `test_projection_census.py`
-10 passed.
+- `_workflow_header(text)`: cuts on the first line that *is* `jobs:` at column 0
+  (`^jobs:[ \t]*(?:#.*)?$`, `re.M`), `assert`s the key exists so a keyless workflow fails loudly instead of
+  handing assertions a stub. All three header reads in the file use it (slow-tests' `contents: read`,
+  `nightly_head`, `verify_head`); `split("jobs:", 1)[0]` is gone as code — the tree's only remaining
+  mention is the helper's docstring, and `grep -rn 'split("jobs:' --include=*.py` finds nothing else.
+  `VERIFY` path constant beside `NIGHTLY`.
+- Positive control in the doc test: `"name: nightly" in nightly_head` / `"name: verify" in verify_head`
+  — the `name:` lines sit past the whole comment block, so a stub cut cannot pass again. **This is the
+  assertion that reds at `932756f54`** and is the guard against the next regression.
+- Whole unit test `test_the_workflow_header_cuts_at_the_top_level_jobs_key_not_a_comment`: a header
+  comment containing `jobs:` does not truncate, a job body is not read as header, an indented-only
+  `  jobs:` raises.
 
-Owning tests at the rebased tip: `verify_changed.py --base 0aab0be8e` selected 27 of 821 test
-files, 484 passed / 0 failed / 0 skipped, exit 0.
+**Red-first, measured.** `466114d9d` (the positive control alone, on the old extraction) → RED, printing
+the 70-char stub. Mutation matrix in `/tmp/mut_p2.py` (7 cases, 0.02 s each, worktree never dirtied):
+M0 baseline GREEN · M1 old e2e sentence from `c7178e1f5` restored → **RED** (the blocker's own mutation,
+which was GREEN before this commit) · M2 the reviewer's one-line flip → RED · M3a a header comment that
+now says `jobs:` → GREEN · M3b that comment + the old sentence → RED · M4 `AGENTS.md` weekly-soak
+sentence restored → RED · M5 `docs/testing-and-deployment.md` old sentence restored → RED · and
+`/tmp/mut_base.py`: **base test file + old verify.yml sentence = GREEN 4 passed** (the vacuity itself),
+nightly.yml header claim restored → RED.
 
-Checks at the rebased tree: `sizes` — check_sizes --changed 0aab0be8e: 15 changed files, 0 over
-budget, 0 over ceiling; `static_delta --base 0aab0be8e`: PASS (0 new, 0 pre-existing); ruff check
-and ruff format --check: 0; pyrefly: 0 errors; parity trio: 76 passed; `lint-imports`: 1 pre-existing
-break (`app.curated.flow.page_air -> app.curated.styles`, l.72) reported, not fixed; owning tests
-484 passed.
+**Checks at `eca113f28`:** owning tests `pytest harness/tests/test_nightly_jobs.py
+harness/tests/test_verification_workflow.py -q` → **39 passed** (5 in the nightly file);
+`make verify-changed BASE=932756f54` → green, 1 of 821 test file(s), 5 passed, static 7.8 s + tests
+1.6 s = 11.0 s; `check_sizes --changed 932756f54` → 1 file, 0 over budget, 0 over ceiling;
+`static_delta --base 932756f54` → PASS 0/0/0 (ruff, format, pyrefly, sizes);
+`tip_audit --require-tip` → **65/66**, the single red is `evidence/suite_green.json` stale (the lander's
+— never run `make land-suite` from a lane), 0 of 4 walls stale; `verdict --base 932756f54` → UNKNOWN on
+"verify-fast: no run in the lake" only (a lane may not start verify-fast).
 
-Next: `make land-suite` (once, the receipt committed alone), then `make land-check BASE=0aab0be8e`
-and `make tip-audit ARGS=--require-tip`, then merge `--no-ff` and push.
+**Next command:** none in this lane — commit the worklog + STATE, re-run `verify-changed`/`static_delta`/
+`tip-audit` once at the final commit, then the lander lands the stack and refreshes the suite receipt.
+
+**Open question:** the post-land receipt (`make land-suite`) and whether `lane/ci-calls-floor-pass2` is
+landed first (the brief's ordering note; `223c44f80` is in my base, so the stack must land together).
+
+**The last thing that worked:** `pytest harness/tests/test_nightly_jobs.py -q` → 5 passed, and the
+mutation matrix printing `OK` on all seven rows.
+
+**Out of scope (recorded, not this pass-2):** the review's five followups — `scripts/edition_reel/tests`
+in no workflow, the ADR-0034 survivor, the stale "19 findings" neighbour, the trial-merge conflict
+recipe, the `backend-slow` handoff.
