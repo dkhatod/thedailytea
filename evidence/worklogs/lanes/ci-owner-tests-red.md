@@ -1,6 +1,6 @@
 # ci-owner-tests-red — work log
-**Wall clock:** 2026-12-17T10:15:00-05:00 → 2026-12-17T11:40:00-05:00   **Commands:** 31   **Guarded seconds:** ~1 800
-**Tip at start:** 4be8047f5 (`origin/land/final5`)   **Tip at end:** (final sha in the report)   **Files touched:** 11
+**Wall clock:** 2026-12-17T10:15:00-05:00 → 2026-12-17T12:05:00-05:00   **Commands:** 44   **Guarded seconds:** ~2 400
+**Tip at start:** 4be8047f5 (`origin/land/final5`)   **Tip at end:** ee95d5d73 (all code; this worklog commit on top)   **Files touched:** 14
 ## LOG
 ```jsonl
 {"t": "2026-12-17T10:15:00-05:00", "stamp": "observed", "why": "lane start"}
@@ -19,6 +19,11 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --write scripts/tests_cmd.py", "exit": 0, "why": "recorded the 277 -> 276 shrink; test_check_sizes_write_tree green (1 passed)"}
 {"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "sabotage 47/47 BITE, parameter-proofs 17/17, scenarios 49 cases, parity 76 passed — recorded in tip_stamps.json"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census (land_check 586, tests_cmd 276, orphan lines 39 365) and reachable live 304 -> 305"}
+{"t": "2026-12-17T11:55:00-05:00", "stamp": "observed", "cmd": "docker run … ubuntu:24.04 bash linux-run.sh \"<the 20 at 4be8047f5 + test_tests_reds.py>\" (final commit)", "exit": 0, "why": "AFTER: 251 passed, 1 skipped, 0 failed, 75 s, peak 132 MB (the skip is test_view reading a dirty clone: linux-run.sh is untracked there)"}
+{"t": "2026-12-17T12:00:00-05:00", "stamp": "observed", "cmd": "docker run … TDTOBS_TESTS_OBSERVE=verify-changed make tests FILES=/tmp/test_probe.py (red probe, the CI path)", "exit": 1, "why": "the observed red now prints `   FAILED ../tmp/test_probe.py::test_planted_red - assert 1 == 2` under its counts line, read from the observer's log"}
+{"t": "2026-12-17T12:00:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=4be8047f5", "exit": 0, "why": "green: 15 of 828 selected, static 8.6 s + tests 114.4 s = 125.2 s; the 4000 MB cap was not hit"}
+{"t": "2026-12-17T12:03:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70, 0 of 4 walls stale; only red is the lander's suite receipt (evidence/suite_green.json read at 770cb1ef6)"}
+{"t": "2026-12-17T12:03:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/static_delta.py --base 4be8047f5; uv run python scripts/check_sizes.py --changed 4be8047f5", "exit": 0, "why": "static_delta PASS (0 introduced in ruff/format/pyrefly); sizes 0 over budget, 0 over ceiling; no seam touches"}
 ```
 
 ## 1. Where I started, and why there
@@ -74,10 +79,12 @@ Two things were unknown: which test was red on Linux, and whether the red was le
   inferred from the two selections' intersection (12 files) and then reproduced on Linux. The
   container's single failure matches the CI evidence (exit 2 for both push runs, land-suite SUCCESS,
   ~114 s).
-- I could not make `land_check`'s owner-tests stage print a red nodeid end-to-end on CI here (no CI);
-  the two seams are covered separately (real pytest through `make tests` locally, fake `Ran` for
-  `_step`/`_summary`) and the observed path by `with_observer_logs`' unit test on the observer's
-  real log layout. **Only a CI run confirms the observed path's nodeids.**
+- The observed path **was** proved end to end on Linux in a container (`TDTOBS_TESTS_OBSERVE=verify-changed
+  make tests FILES=<a red probe>`): the summary line carries the counts and, under it,
+  `   FAILED ../tmp/test_probe.py::test_planted_red - assert 1 == 2`, read from the observer's
+  `<run>/logs/stdout.log`. What no local run can confirm is the CI runner's own checkout shape
+  (full fetch, `origin/land/final5` present) — the next push of the PR is the outside judge for
+  both the green and the nodeid line.
 
 ## 5. Where I waited
 - ~90 s for `make tests` on the 20/21-file selection (three times: base, CI-env, tip).
@@ -119,11 +126,14 @@ locals now come from one `(guard.seconds, guard.peak_mb) if guard else (None, No
   `<run>/logs/stdout.log`; `scripts/tests_reds.py` is where that knowledge now lives.
 
 ## 9. Estimates (tagged)
-- Linux container reproduction: **evidenced** (2 runs, 1 failure each, same test).
+- Linux container reproduction: **evidenced**: 3 runs — 1 failed of 548 at 3ba49ad90 (34 files),
+  2 failed of 247 at 4be8047f5 (20 files; one was the container's missing tzdata), and **0 failed of
+  251 at the final commit** (21 files, 75 s, peak 132 MB).
 - The failing test being *the* CI red: **evidenced** by the intersection of both selections and the
   matching exit 2 + land-suite SUCCESS; **unevidenced** by a CI log (none available here).
-- Observed-path nodeid legibility on CI: **unevidenced** — unit-tested against the observer's log
-  layout only; the next CI push is the outside judge.
+- Observed-path nodeid legibility: **evidenced** on Linux in the container under the same env var
+  `verify-changed` sets; **unevidenced** on the GitHub runner itself (no CI here) — the next push is
+  the outside judge.
 - GPU/CPU/disk: container peak 165 MB, local 21-file selection peak 1 328 MB (first run, cold), 734 MB
   later; `docker` image pulls ~200 MB.
 
