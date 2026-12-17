@@ -96,8 +96,8 @@ def test_the_five_percent_band_holds_the_edge_and_names_the_delta() -> None:
     assert band["within"] is True and band["delta_pct"] == pytest.approx(5.0)
     assert band["band_pct"] == 5.0
     assert bench.band(1051.0, 1000.0)["within"] is False
-    assert bench.band(949.0, 1000.0)["within"] is True
-    assert bench.band(940.0, 1000.0)["within"] is False
+    assert bench.band(950.0, 1000.0)["within"] is True
+    assert bench.band(949.0, 1000.0)["within"] is False
     assert bench.band(0.0, 0.0)["within"] is True
 
 
@@ -166,7 +166,8 @@ def test_a_pool_without_a_snapshot_is_refused(
     header means no base to re-date from, so the bench refuses rather than measures less."""
     pool = _pool(tmp_path, "BEGIN;\nCOMMIT;\n")
     code = bench.main(["--pool", str(pool), "--dry-run"])
-    out = (capsys.readouterr().out + capsys.readouterr().err)
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
     assert code == 2
     assert "NOT MEASURED" in out
     assert "snapshot_at" in out
@@ -177,7 +178,8 @@ def test_recording_needs_five_issues(tmp_path: Path, capsys: pytest.CaptureFixtu
     median, so it refuses before touching a database."""
     pool = _pool(tmp_path)
     code = bench.main(["--pool", str(pool), "--record", "--n", "4", "--out", str(tmp_path)])
-    out = capsys.readouterr().out + capsys.readouterr().err
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
     assert code == 2
     assert "NOT MEASURED" in out
     assert "n=4" in out and "5" in out

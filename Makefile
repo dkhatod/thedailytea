@@ -381,6 +381,22 @@ AB_OUT ?=
 engine-ab:
 	uv run python scripts/probes/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
 
+# The compose bench (docs/composition-engine-operating.md; perf-loop design §1b). One warm-up
+# plus N issues on a throwaway DB seeded from the frozen pool, median compose span, family rows
+# the tree records, page-side identity. The pool is gitignored scratch:
+#
+#   make bench ARGS=--freeze-pool                    # once: copy the 16-source dev paper's pool
+#   make bench                                       # 1 warm-up + 5 issues, JSON to
+#                                                    # harness-local/performance/bench/run.json
+#   make bench ARGS="--record --label baseline"      # also write harness/perf/bench.json
+#   make bench ARGS="--dry-run"                      # validate the pool, create no database
+#
+# Not a gate: the answer is the JSON and the table, and exit 2 says NOT MEASURED (no pool, no
+# snapshot, n < 5 with --record). `make explain ARGS=bench` says so.
+.PHONY: bench
+bench:
+	uv run python scripts/probes/compose_bench.py $(ARGS)
+
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already
 # written the answer to disk. These three read it and answer in about a second.
