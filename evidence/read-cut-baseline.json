@@ -70,7 +70,6 @@
     "docs/composition-engine.md": 29870,
     "docs/composition.md": 20056,
     "docs/connect-spotify.md": 14150,
-    "docs/curated-edition-implementation-plan.md": 62409,
     "docs/curated-edition-page-kit.md": 34574,
     "docs/data-model.md": 37210,
     "docs/development-setup.md": 24960,
@@ -94,7 +93,7 @@
     "docs/testing-and-deployment.md": 16926,
     "docs/user-flows.md": 14806
   },
-  "pinned": 93,
+  "pinned": 92,
   "read_cut_bytes": 8192,
   "schema": 1,
   "scope": "tracked *.md under docs/, every tracked AGENTS.md, and root README.md/CONTRIBUTING.md/SECURITY.md",
