@@ -102,9 +102,9 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   you want the suite, not as a merge prerequisite. The full verification runs in CI
   nightly (`nightly.yml`: the slow Python lane, the CI-eligible Playwright suite,
   Vitest), and `make verify-full` is its local one-command equivalent; CI runs the
-  observed backend cut on a pull request and on a push to
-  `main` only, so *advisory* is about blocking a merge, never about running — a branch
-  pushed with no PR runs nothing, and the lake holds no row for it.
+  observed backend cut on a pull request and on a push to `main` only, so *advisory*
+  is about blocking a merge, never about running — a branch pushed with no PR runs
+  nothing, and the lake holds no row for it.
   Cite checks, counts and limits. Reproduce unrelated failures on the base
   (`make verify-static-delta` says whether a red is yours; never hand-build
   a clean worktree to find out).
