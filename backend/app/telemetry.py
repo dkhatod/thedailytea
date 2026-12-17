@@ -34,11 +34,10 @@ import psutil
 
 from app.telemetry_kinds import parse_kinds
 from app.telemetry_report import answer
+from app.telemetry_stages import ALLOWED_STAGES as _ALLOWED, SOURCE_STAGES as _SOURCE_STAGES
 from app.telemetry_retention import acquire_lease, maintenance_lock, prune_inactive
 
 logger = logging.getLogger("app.telemetry")
-_SOURCE_STAGES = frozenset({"source", "fetch", "store"})
-_ALLOWED = frozenset({"refresh", "pictures", "compose", "persist", "job"}) | _SOURCE_STAGES
 _OUTCOMES = frozenset({"ok", "partial", "skipped", "failed", "cancelled"})
 _QUEUE_SIZE = 2048
 # Request spans outnumber job stages by orders of magnitude; a bounded queue

@@ -58,6 +58,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Did a doc lose a `##` section since the base? | `uv run python scripts/check_doc_headings.py` — every heading a change removed with no replacement anywhere in that file, with the `--allow '<file>:<heading>'` line that records a decision; a relevel or a move keeps the words and passes, a reword or a deletion fails; `--all` compares the whole corpus, exit 2 when there is no base or no tracked doc |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
 | Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — on by default; see §3b to override or disable |
+| Which family inside one compose job costs most | `$OBS report compose-families` — per `compose.<family>` over the last N compose jobs: n, median, p95, share % of the compose median, worst first (§3b) |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |
 | Product code no test covers | `$OBS report blind-spots` — handler modules with no covering test, most routes owned first (§3b) |
 | Where to add tests next (churn × thin coverage × failures) | `$OBS report risk-heatmap` — `$OBS ingest` refreshes the churn it multiplies (§10) |
@@ -563,6 +564,7 @@ TDT_TELEMETRY_DIR=~/.dailytea/performance make dev-api   # optional override; de
 $OBS ingest                                       # spans=<n> now counts request spans too
 $OBS report product-latency                       # per route: p50/p95/p99, queries, p95 vs prior window
 $OBS report n-plus-one                            # routes over 10 queries/request, with queries_per_row
+$OBS report compose-families                      # per compose family: n, median, p95, share of compose median
 $OBS report route-risk                            # per route: p95, queries/row, covered lines, tests, failures
 $OBS report blind-spots                           # handler modules no test covers, by routes owned
 $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 FROM product_spans GROUP BY route ORDER BY p95 DESC"
@@ -579,6 +581,13 @@ $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 F
   `reports_sql/routes.py` — reviewed code edits, not parameters; `failures` counts
   the module's failing tests over the newest `--runs-window` runs, while
   coverage itself is read over every retained run.
+- `compose-families` reads the worker's one aggregated row per compose family per job
+  (`compose.facts`, `.editorial`, `.arrangements`, `.templates`, `.crowns`, `.axes_trials`,
+  `.settle_pinned`, `.critic`; the vocabulary is `backend/app/compose_families.py` and the
+  recorder refuses anything else) joined to that job's `compose` span over the newest N
+  compose jobs. Families are nested phases, not a partition — the critic runs inside the walk
+  phases — so shares can add past 100 %; share is of the window's compose median and a family
+  with no row is absent, never a measured zero. `compose-stages` stays the all-spans table.
 - A window is *requests per route* (`--runs-window`, default 20) — the product
   has no test runs. Widen it (`--runs-window 500`) before trusting p99, and keep
   in mind that each window is each route against itself, so a rare slow route

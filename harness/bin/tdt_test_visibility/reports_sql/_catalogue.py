@@ -31,6 +31,8 @@ EMPTY_NOTES: dict[str, str] = {
     "order-dependent": "No candidates: the lake holds no alone/single-stage run to compare.",
     "compose-stages": "No job spans in the lake: the worker never ran with telemetry on "
     "(TDT_TELEMETRY) — nothing measured, not a fast issue.",
+    "compose-families": "No compose family spans in the lake: the worker never ran a compose "
+    "with telemetry on (TDT_TELEMETRY) — nothing measured, not a slow issue.",
     "error-budget": "No complete run in the lake yet, so there is no window to budget — not a "
     "clean suite.",
     "desk-debt": "No complete run in the lake yet, so no desk has debt to show — not a clean "
