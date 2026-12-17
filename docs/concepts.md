@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1171 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1172 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
 - **1466 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2637 either way.
+  until a second consumer appears; `make find TERM=<term>` searches all 2638 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -951,7 +951,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `TypedFailure` | `backend/app/plugins/sdk.py::TypedFailure` | A typed error a fetch returns when it cannot produce items. | 31 | 13 |
-| `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 24 | 7 |
+| `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 25 | 7 |
 | `PluginHost` | `backend/app/plugins/host.py::PluginHost` | Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR. | 24 | 74 |
 | `Item` | `backend/app/plugins/sdk.py::Item` | The open item envelope (§3). | 15 | 15 |
 | `RenderedPage` | `backend/app/plugins/sdk.py::RenderedPage` | The result of a stealth render (ADR-0036). | 13 | 10 |
@@ -1039,10 +1039,10 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Composed` | `backend/app/services/compose.py::Composed` | Everything one compose decided, before a single row is written. | 7 | 64 |
 | `DecodePasses` | `backend/app/services/picture_passes.py::DecodePasses` | One run's allowance of the model passes a decode may spend: the subject and the cut-out. | 7 | 26 |
 | `InvalidLayoutError` | `backend/app/services/layouts.py::InvalidLayoutError` | A layout the validator refuses. | 7 | 15 |
+| `PictureFactsStore` | `backend/app/services/picture_facts_store.py::PictureFactsStore` | A directory of one JSON record per address. | 7 | 79 |
 | `record_quality` | `backend/app/services/picture_sizes.py::record_quality` | The payload with each picture measured from its own pixels, and how many it filled. | 7 | 72 |
 | `CutoutStore` | `backend/app/services/cutout_store.py::CutoutStore` | A directory of cut-out plates and their facts, keyed by digest, with no database. | 6 | 54 |
 | `MatteBudget` | `backend/app/services/picture_passes.py::MatteBudget` | One run's allowance of cut-outs: a count per row, and the run's own seconds ceiling. | 6 | 43 |
-| `PictureFactsStore` | `backend/app/services/picture_facts_store.py::PictureFactsStore` | A directory of one JSON record per address. | 6 | 79 |
 | `enqueue_compose` | `backend/app/services/jobs.py::enqueue_compose` | Enqueue a manual compose job, or return the active one for this key. | 6 | 18 |
 | `JobState` | `backend/app/services/job_lifecycle.py::JobState` | — | 5 | 6 |
 | `enqueue` | `backend/app/services/jobs.py::enqueue` | Enqueue a `kind` job for a paper's slot, or return the active one for its key. | 5 | 30 |
@@ -1071,6 +1071,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `with_resolved` | `backend/app/services/layout_resolved.py::with_resolved` | `layout` with each block's two answers beside it, ready for a settings read. | 3 | 19 |
 | `ComposerBindingError` | `backend/app/services/composer_record.py::ComposerBindingError` | `composer_version` and the stored artifact disagree. | 2 | 6 |
 | `FollowResult` | `backend/app/services/sources.py::FollowResult` | — | 2 | 13 |
+| `HostContext` | `backend/app/services/ingest_context.py::HostContext` | The `FetchContext` the host hands a plugin (app.plugins.sdk). | 2 | 9 |
 | `PageTabs` | `backend/app/services/recipe_tabs.py::PageTabs` | Bounded, disposable store of open pages. | 2 | 70 |
 | `Provenance` | `backend/app/services/cutout_store.py::Provenance` | Where one plate came from, as the server wrote it: never copied from a payload or a request. | 2 | 32 |
 | `RecipePreviewError` | `backend/app/services/recipe_preview.py::RecipePreviewError` | — | 2 | 7 |
