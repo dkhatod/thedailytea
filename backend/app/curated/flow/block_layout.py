@@ -169,6 +169,7 @@ def _render_key(
         ctx.entry_index,
         ctx.hold_w_px,
         ctx.hold_h_px,
+        ctx.picture_span_px,
     )
 
 

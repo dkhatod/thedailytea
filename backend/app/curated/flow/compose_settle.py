@@ -68,8 +68,12 @@ def settle_winner(
     """
     decides = not cut_ends
 
+    recomposed = False
+
     def again(caps: Mapping[str, int] | None) -> PagePlan:
         """The settled paper: the same choice when there is one, else the walk."""
+        nonlocal recomposed
+        recomposed = True
         if winner.candidate is None:
             return compose(plan, True, caps, variants).paper
         return pinned(plan, winner, caps)
@@ -253,13 +257,8 @@ def settle_winner(
     # after the composed paper's own reasons and before the walk's trace (`winner.trace`),
     # which the pinned paper carries at its end. Every trial the settle discarded paid no
     # critic; the page the reader gets carries the same findings in the same order.
-    if critique is not None and winner.candidate is not None:
-        base = len(paper.findings) - len(winner.trace)
-        suggested = critique(paper)
-        added = suggested.findings[len(paper.findings) :]
-        paper = paper.model_copy(
-            update={"findings": [*paper.findings[:base], *added, *paper.findings[base:]]}
-        )
+    if critique is not None and recomposed:
+        paper = with_critique(paper, winner.trace, critique)
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
     paper = _with_floor_findings(style, paper, shortened) if shortened else paper
@@ -277,6 +276,26 @@ def settle_winner(
             }
         )
     return _with_read_findings(plan, style, paper, capped) if capped else paper
+
+
+def with_critique(
+    paper: PagePlan,
+    trace: tuple[Reason, ...],
+    critique: Callable[[PagePlan], PagePlan],
+) -> PagePlan:
+    """The critic's findings on a paper the walk or settle chose, in their one place (C2).
+
+    A paper carries the composed paper's own reasons `R`, then the critic's findings `A`,
+    then the walk's trace `T` (`winner.trace`, which every chosen paper ends with); the
+    critic reads the paper with `R` alone, exactly as it did when every candidate paid it.
+    The findings are computed once, on the paper that prints, never on a discarded trial.
+    """
+    base = len(paper.findings) - len(trace)
+    bare = paper.model_copy(update={"findings": list(paper.findings[:base])})
+    added = critique(bare).findings[base:]
+    return paper.model_copy(
+        update={"findings": [*paper.findings[:base], *added, *paper.findings[base:]]}
+    )
 
 
 #: The share of a page's working area a body must fill for the page to earn its place.

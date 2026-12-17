@@ -28,7 +28,7 @@ from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
 from . import memo as memo_mod
-from .compose_settle import settle_winner
+from .compose_settle import settle_winner, with_critique
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
@@ -219,6 +219,12 @@ def compose(
                 sequence_reason=sequence_reason,
                 on_stage=on_stage,
             )
+            winner_paper = (
+                with_critique(walked.paper, walked.trace, critique)
+                if judge is not None
+                else walked.paper
+            )
+            walked = replace(walked, paper=winner_paper)
             if will_render_composition(candidate, facts, style, frame.frame_id):
                 return walked  # the drawn form replaces the colophon, as it did before
             paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
@@ -286,7 +292,12 @@ def compose(
         )
         if will_render_composition(settled, facts, style, frame.frame_id):
             return paper
-        return _with_colophon(style, settled, facts, tables, frame, paper)
+        # A hand-drawn frame's colophon reads the paper's findings (the numbers it states), so
+        # the critic's findings are on the paper before the colophon is drawn there; a composed
+        # frame's findings wait for `settle_winner` (one critique on the paper that prints).
+        return _with_colophon(
+            style, settled, facts, tables, frame, with_critique(paper, first.trace, critique)
+        )
 
     winner = run(plan, False, cut_ends, variants)
     with timed(on_stage, "compose.settle_pinned"):
@@ -299,7 +310,9 @@ def compose(
             compose=run,
             pinned=pinned,
             cut_ends=cut_ends,
-            critique=critique,
+            critique=critique
+            if will_render_composition(plan, facts, style, frame.frame_id)
+            else None,
         )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
