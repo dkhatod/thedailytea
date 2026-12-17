@@ -474,9 +474,7 @@ async def _run_compose(
             )
             record("refresh", stage_started, "ok")
         elif job.trigger == "manual":
-            await _queue_ingest(
-                session, now=now, user_id=user_id, profile_id=job.profile_id
-            )
+            await _queue_ingest(session, now=now, user_id=user_id, profile_id=job.profile_id)
         if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()

@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any, cast
 
 from app.composition.pipeline import ItemRef
 from app.repositories.edition_sources import Source
@@ -74,7 +75,7 @@ async def test_the_edition_names_a_source_whose_stories_are_queued() -> None:
         candidate("plain"),
     ]
     _number, _day, frozen = await edition_header(
-        Reads(),
+        cast(Any, Reads()),
         profile=profile,
         sources=[paper_source("queued"), paper_source("plain")],
         pool=pool,

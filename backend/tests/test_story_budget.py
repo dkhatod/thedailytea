@@ -195,7 +195,8 @@ async def test_a_deferral_inside_the_retention_window_waits_and_a_longer_one_fet
     }
     assert story_of(out_long["s0"])["state"] in ("capped", "fetched", "failed", "paywall")
     assert long_ctx.requests.count(long_url) >= 1, "the story was not attempted at all"
-    entry = (long_ctx.state.get("pending") or {}).get("s0")
+    queued = long_ctx.state.get("pending")
+    entry = queued.get("s0") if isinstance(queued, dict) else None
     if entry is not None:
         assert entry["next_check_at"] <= AT.isoformat(), (
             "a deferral past the retention window must retry now, not wait 30 h"

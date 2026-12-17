@@ -201,6 +201,11 @@ async def run_ingest(
         now=now(),
     )
     run_id = await pool.start_run(source_id, started_at=now())
+    seen = new = invalid = 0
+    pending = pictures_skipped = 0
+    next_check: dt.datetime | None = None
+    error_code: str | None = None
+    error_detail: str | None = None
 
     if plugin is None:
         outcome: list[Any] | TypedFailure = TypedFailure(
@@ -250,11 +255,6 @@ async def run_ingest(
     except NotFoundError:  # a stand-in session in a test, or a source removed mid-run
         logger.warning("next-check not stored: source=%s", source_id)
 
-    seen = new = invalid = 0
-    pending = pictures_skipped = 0
-    next_check: dt.datetime | None = None
-    error_code: str | None = None
-    error_detail: str | None = None
     if isinstance(outcome, TypedFailure):
         status = "failed"
         error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]

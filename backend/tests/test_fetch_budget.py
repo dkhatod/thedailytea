@@ -29,7 +29,7 @@ class Clock:
         return self.now
 
 
-class Origin:
+class Origin(httpx.AsyncBaseTransport):
     """A transport that records calls and answers a fixed response."""
 
     def __init__(self, status: int = 200, headers: dict[str, str] | None = None) -> None:
@@ -88,7 +88,7 @@ async def test_a_host_spends_its_concurrency_together_not_one_request_at_a_time(
     in_flight = 0
     lock = asyncio.Lock()
 
-    class Slow:
+    class Slow(httpx.AsyncBaseTransport):
         async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
             nonlocal peak, in_flight
             async with lock:

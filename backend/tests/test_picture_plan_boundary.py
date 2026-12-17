@@ -89,3 +89,36 @@ async def test_a_runs_rows_spend_eight_header_reads_at_once() -> None:
     assert MAX_CONCURRENT == 8
     assert fetch.peak == MAX_CONCURRENT, f"peak in flight was {fetch.peak}"
     assert elapsed < 16 * 0.03 / 2, f"sixteen 30 ms reads took {elapsed:.2f} s"
+
+
+@pytest.mark.asyncio()
+async def test_a_failed_header_read_promotes_the_next_picture_like_a_sequential_pass() -> None:
+    """A 404 frees the fill slot: the plan then reads the picture a sequential pass would."""
+
+    class Failing(Counting):
+        async def __call__(self, url: str) -> bytes | None:
+            if url.endswith("_p1.png"):
+                await self._lock.acquire()
+                try:
+                    self.asked.append(url)
+                finally:
+                    self._lock.release()
+                return None
+            return await super().__call__(url)
+
+    def payloads() -> list[dict[str, object]]:
+        return [six_picture_row(0)]
+
+    fetch = Failing()
+    budget = HeaderBudget(fetch, max_reads=64)
+    rows = payloads()
+    await fill_changed(cast(list[dict[str, object]], rows), budget)
+
+    control = Failing()
+    control_budget = HeaderBudget(control, max_reads=64)
+    fresh = payloads()
+    fresh[0]["payload"], _ = await control_budget.fill(cast(Mapping[str, Any], fresh[0]["payload"]))
+    assert sorted(fetch.asked) == sorted(control.asked)
+    assert [b.get("width") for b in cast(dict[str, Any], rows[0]["payload"])["body"]] == [
+        b.get("width") for b in cast(dict[str, Any], fresh[0]["payload"])["body"]
+    ]

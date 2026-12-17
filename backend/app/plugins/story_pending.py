@@ -37,12 +37,9 @@ def retention_window(items: Sequence[Mapping[str, Any]]) -> dt.timedelta:
     The oldest and newest published moments state the span the feed's depth covers; one
     more gap is the margin before an entry falls off. Clamped to [1 h, 30 d].
     """
-    moments = sorted(
-        _when(item.get("published_at"))
-        for item in items
-        if _when(item.get("published_at")) is not None
+    dated = sorted(
+        moment for item in items if (moment := _when(item.get("published_at"))) is not None
     )
-    dated = [moment for moment in moments if moment is not None]
     if len(dated) < 2:
         return dt.timedelta(seconds=DEFAULT_WINDOW_S)
     span = dated[-1] - dated[0]
