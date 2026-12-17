@@ -414,14 +414,14 @@ def prepare_tree(
 
     `git coworktree add` (the house wrapper, APFS block sharing) rather than `git worktree add`:
     its `.worktreeinclude` carries `.env` and `harness-local/corpus`, and a tree without the
-    corpus turns corpus-gated tests into `SKIPPED` — which the table would read as green.
+    corpus turns corpus-gated tests into `SKIPPED` — plain `git worktree` is the fallback where
+    the wrapper is absent (a runner's git), and its SKIPPED rows name what the include cost.
     """
     holder = Path(tempfile.mkdtemp(prefix=f"verify-commit-{sha[:8]}-"))
     path = holder / "tree"
     started = time.monotonic()
-    ran = run(
-        ["git", "coworktree", "add", "--detach", str(path), sha], cwd=root, timeout=TREE_TIMEOUT_S
-    )
+    helper = "coworktree" if shutil.which("git-coworktree") else "worktree"
+    ran = run(["git", helper, "add", "--detach", str(path), sha], cwd=root, timeout=TREE_TIMEOUT_S)
     if ran.code:
         said = ran.output.strip().splitlines()
         raise ToolFailure(
