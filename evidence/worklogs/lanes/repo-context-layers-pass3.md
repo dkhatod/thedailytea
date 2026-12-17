@@ -24,6 +24,8 @@ the first two commits — the opening row's clock is the reading, the work befor
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9b69d8f89", "exit": 0, "why": "49 passed, 1 skipped, 0 failed, 103.1 s (static 7.8 + tests 93.7), peak 1143 MB, 3 selected test files"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census moved for 9b69d8f89 (explain 84->87, selftest 85->87, tip-audit 80->81; §6 re-quoted 87+87+81+44 = 299); sabotage wall re-read 47/47 BITE, 136.1 s at 73d68c48d"}
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 2, "why": "pre-existing reds at base: 82 tracked logs, 33 red on the LOG rule; none of the red names this lane (checked after the work log was written)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "after the work log + STATE: census 88/87/83/44 (§6 302); sabotage wall re-read at 69fd97ebc, 47/47 BITE, 133.4 s; final rederive is a clean no-op"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70 at 5bd382e98, tree clean, 0 of 4 wall(s) STALE; the one red is the lander's suite receipt (evidence/suite_green.json stale)"}
 ```
 
 ## 1. Where I started, and why there
@@ -152,6 +154,9 @@ log. Started the lane with a merge of `lane/repo-context-layers-pass2` @ `299dce
 - `check_doc_freshness`: exit 0; the sweep prints its counts (not quoted) — **evidenced**.
 - `make log-lint`: exit 2, 33 red of 82 tracked logs at this base, none this lane — **evidenced**
   (pre-existing at base; measured after writing this file).
+- `tip-audit --require-tip` at `5bd382e98`, clean tree: 69/70, 0 of 4 walls STALE, the one red is
+  the lander's suite receipt (`evidence/suite_green.json` read at `068007b5b` — expected for a
+  lane; never run `land-suite`) — **evidenced** (command output).
 - "The prose states only gate-pinned claims or pointers" — **evidenced** for the four blockers and
   the two paraphrases; a new claim a reviewer reads against the code is **unevidenced** by any gate.
 

@@ -20,9 +20,10 @@ branch `lane/repo-context-layers-pass3`; worklog
 
 ## Next command
 
-- `make tip-audit ARGS=--require-tip` at the derived tip (expect the lander's suite receipt red).
-- Commit the final worklog/STATE edit; re-run `rederive.py` (should be a no-op at the final commit).
 - Hand the branch to the lander; no merge, no push.
+- `make tip-audit ARGS=--require-tip` at `5bd382e98`: 69/70, 0 of 4 walls STALE, the one red is the
+  lander's suite receipt.
+- Final `rederive.py` after the worklog/STATE edit: clean no-op.
 
 ## Open questions
 
