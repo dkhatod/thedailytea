@@ -109,8 +109,8 @@ is exercised only by its unit tests + `--dry-run` (its own stated gap: no live e
   `make tests FILES=…` summary; the skip is test_view's clean-baseline skip while the receipt
   is stale).
 - Derived at the rebased tip: census 96 universe (88 orphans: 34 renderer + 54 printer, 23/27/38),
-  EXPECTED 173, reachable live 305, consumers 85|41|11|20|13, 85|30|7|23|25, 90|27|5|15|43,
-  44|19|11|2|12 (sum 304), explain map 19 861 B (evidenced: rederive + census test).
+  EXPECTED 173, reachable live 305, consumers 85|41|11|20|13, 85|30|7|23|25, 91|27|5|15|44,
+  44|19|11|2|12 (sum 305), explain map 19 861 B (evidenced: rederive + census test).
 - Walls: sabotage (see re-read below), parameter-proofs 17/17, scenarios 49, parity 76.
 - Landing wall time from worktree add to merge: unevidenced (no clock read at start; derived
   from commit times ~10:22 → merge).

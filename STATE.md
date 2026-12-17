@@ -27,7 +27,7 @@ the landing was real work.
 - Derived at the rebased tip: census 96 universe (88 orphans: 34 renderer + 54 printer,
   23 view / 27 one-off / 38 different), EXPECTED 173, reachable live 305, projection doc
   §1/§2/§3/§6 re-quoted (explain map 19 861 B, consumers 85|41|11|20|13 · 85|30|7|23|25 ·
-  90|27|5|15|43 · 44|19|11|2|12, sum 304), sizes `land_train.py` 685,
+  91|27|5|15|44 · 44|19|11|2|12, sum 305), sizes `land_train.py` 685,
   `test_land_train_refusals.py` 149, both >=50 name sets re-pinned, view census baseline
   19 861 B, concepts ledger green (`make concepts ARGS=--check`).
 
