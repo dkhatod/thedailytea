@@ -472,14 +472,14 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str, str]]:
     The fifth field is what that reading *said*: `red`, `green`, or empty for `UNSIGNED`.
     """
     recorded = tip_stamps.stamps()
-    head = git("rev-parse", "--short", "HEAD", root=root) or "?"
+    head = git("rev-parse", "--short=9", "HEAD", root=root) or "?"
     out = []
     for wall in WALLS:
         paths = wall_paths(wall, root)
         name = wall.name
         stamp = recorded.get(name, {})
         sha = str(stamp.get("sha") or "") or (
-            git("log", "-1", "--format=%h", "--", *paths, root=root) or head
+            git("log", "-1", "--format=%h", "--abbrev=9", "--", *paths, root=root) or head
         )
         fresh = bool(stamp.get("inputs")) and stamp["inputs"] == inputs_digest(paths, root)
         read = str(stamp.get("state") or "")
@@ -523,7 +523,7 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
     """
     audit.walls = audit.walls or walls(root)
     audit.staleness_checked = True
-    head = git("rev-parse", "--short", "HEAD", root=root) or "?"
+    head = git("rev-parse", "--short=9", "HEAD", root=root) or "?"
     recorded = tip_stamps.stamps()
     by_name = {wall.name: wall for wall in WALLS}
     for name, _number, sha, state, _read in audit.walls:
@@ -558,7 +558,7 @@ def render(audit: Audit) -> str:
         f"{stale} of {len(audit.walls)} wall(s) STALE · "
         f"{f'{hand} hand-signed (no verdict) · ' if hand else ''}"
         f"{'staleness checked' if audit.staleness_checked else 'staleness NOT checked'} · at "
-        f"{git('rev-parse', '--short', 'HEAD') or '?'} · tree {tree_condition()}"
+        f"{git('rev-parse', '--short=9', 'HEAD') or '?'} · tree {tree_condition()}"
     ]
     for one in audit.failures:
         lines.append(f"{one.state}  {one.check:<7} {one.subject}: {one.why}")

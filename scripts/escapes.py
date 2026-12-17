@@ -123,7 +123,7 @@ def _day(value: object) -> str:
 
 def _head(root: Path) -> str:
     """The sha this reading is taken at, or `""` when the tree has no commit."""
-    code, out = _git(root, "rev-parse", "--short", "HEAD")
+    code, out = _git(root, "rev-parse", "--short=9", "HEAD")
     return out.strip() if code == 0 else ""
 
 
