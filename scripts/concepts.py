@@ -9,6 +9,7 @@ assumed they were local, and wrote a fourth. This script makes that question one
     make concepts                    # check scripts/concepts.json + docs/concepts.md against HEAD
     make concepts ARGS=--write       # regenerate the ledger and its index from HEAD
     make concepts ARGS=--families    # families with >= 2 members: the UNHOMED signal
+    make concepts ARGS=--families-py # Python modules sharing a last stem word: the same signal
 
 **Which tree it measures** is `tree_source`: the commit by default, the working index behind
 `--worktree` (`--find` and `--families` always read the index). That is one decision in one place.
@@ -37,7 +38,8 @@ Counting rules, so a number can be argued with: a consumer is a distinct file th
 (`from m import Name`, aliases included) or uses it qualified through an import alias
 (`import m as x` … `x.Name`). Text matches outside an import are not consumers.
 
-Usage: `python scripts/concepts.py [--check | --write | --find TERM | --families] [--worktree]`.
+Usage: `python scripts/concepts.py [--check | --write | --find TERM | --families |
+--families-py] [--worktree]`.
 The ledger is data in `scripts/concepts.json`; `docs/concepts.md` is the short generated index.
 """
 
@@ -54,6 +56,12 @@ from pathlib import Path
 
 import concept_scan  # pyrefly: ignore[missing-import]
 import tree_source  # pyrefly: ignore[missing-import]
+from concept_families import (  # pyrefly: ignore[missing-import]
+    CAMEL,
+    consumers_text,
+    families,
+    families_py,
+)
 from concept_scan import (  # pyrefly: ignore[missing-import]
     area_of,
     first_sentence,
@@ -79,7 +87,6 @@ CONCEPT_ROOTS = ("backend/app/", "harness/bin/", "plugins/", "scripts/")
 REPORT_SQL = "harness/bin/tdt_test_visibility/reports_sql/"
 
 DOTTED = re.compile(r"(?<![\w.])(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*")
-CAMEL = re.compile(r"[A-Z][a-z0-9]*")
 
 
 @dataclass(frozen=True)
@@ -434,7 +441,8 @@ What this tree already has is a ledger of data, not a page to read: **{shared} s
 answered by querying it:
 
 - `make find TERM=<term>` — exact name, then prefix, then purpose words; searches all {total}.
-- `make concepts ARGS=--families` — components sharing a last word (the UNHOMED signal).
+- `make concepts ARGS=--families` — components sharing a last word (the UNHOMED signal);
+  `ARGS=--families-py` does the same for Python modules sharing a last stem word.
 - `make concepts` — check the ledger against the tree; `ARGS=--write` regenerates it.
 - {inline} single-consumer names stay inline until a second consumer appears
   ([ADR-0190](adr/0190-concepts-have-homes.md) §3).
@@ -558,13 +566,6 @@ def cached_index() -> list[Concept]:
     return found
 
 
-def _consumers_text(count: int) -> str:
-    """How to read the number: one consumer is a reason not to promote, not a score."""
-    if count == 1:
-        return "1 consumer — keep it inline unless a second appears"
-    return f"{count} consumers"
-
-
 def _who_text(one: Concept, limit: int = 6) -> str:
     """The files behind the count, so the reader does not have to grep for what we just counted."""
     if not one.consumer_files:
@@ -620,35 +621,12 @@ def find(term: str, limit: int = 10) -> int:
     print(f'{len(hits)} matching "{term}" of {len(found)} concepts\n')
     for one in hits[:limit]:
         where = f"{one.path}::{one.symbol}" if one.kind != "component" else one.path
-        print(f"{one.name} · {_consumers_text(one.consumers)} · {where}")
+        print(f"{one.name} · {consumers_text(one.consumers)} · {where}")
         print(f"    {one.purpose or '— no purpose line; say what it is for (ADR-0190 §2)'}")
         if who_text := _who_text(one):
             print(who_text)
     if len(hits) > limit:
         print(f'\n{len(hits) - limit} more; ARGS="--find {term} --limit 50" shows them')
-    return 0
-
-
-def families() -> int:
-    """Components sharing a last CamelCase word: the same concept, built twice. Reports only."""
-    components = [one for one in cached_index() if one.kind == "component"]
-    groups: dict[str, list[Concept]] = {}
-    for one in components:
-        words = CAMEL.findall(one.name)
-        if words:
-            # A single-word name is its own family: two `Sheet.svelte` in two folders is exactly
-            # the defect this reports, and a family of one is filtered out below.
-            groups.setdefault(words[-1], []).append(one)
-    shared = {word: group for word, group in groups.items() if len(group) >= 2}
-    print(
-        f"{len(shared)} families with 2+ members over {len(components)} components — UNHOMED "
-        "signal. This reports; it moves nothing."
-    )
-    for word in sorted(shared, key=lambda key: (-len(shared[key]), key)):
-        group = shared[word]
-        print(f"\n{word} {len(group)}")
-        for one in sorted(group, key=lambda item: item.path):
-            print(f"  {one.path} ({_consumers_text(one.consumers)})")
     return 0
 
 
@@ -660,6 +638,9 @@ def main(argv: list[str] | None = None) -> int:
         "--check", action="store_true", help="exit 1 when the concepts ledger is stale"
     )
     parser.add_argument("--families", action="store_true", help="components sharing a last word")
+    parser.add_argument(
+        "--families-py", action="store_true", help="Python modules sharing a last stem word"
+    )
     parser.add_argument(
         "--write",
         action="store_true",
@@ -673,13 +654,21 @@ def main(argv: list[str] | None = None) -> int:
     options = parser.parse_args(argv)
     # `find` and `families` answer *what is in front of me right now*, so they read the working
     # index; the two modes that decide green or write a tracked file measure the revision.
-    tree_source.WORKING_INDEX = options.worktree or bool(options.find or options.families)
+    tree_source.WORKING_INDEX = options.worktree or bool(
+        options.find or options.families or options.families_py
+    )
     if note := tree_source.unmeasured_note(ROOT, TEXT_SUFFIXES):
         print(note, file=sys.stderr)
     if options.find:
         return find(options.find, options.limit)
     if options.families:
-        return families()
+        return families(cached_index())
+    if options.families_py:
+        surveyed = survey()
+        return families_py(
+            tracked_files(),
+            lambda path: len(surveyed.imported_by.get(path, set()) - {path}),
+        )
     if options.write:
         return write()
     # Default: CHECK, never write. A no-arg form that rewrites a tracked file destroys another

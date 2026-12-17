@@ -49,15 +49,12 @@ dev-worker:
 
 # --- The faces (§8: every face is a style row) ---
 # A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
-# `faces-check` proves the committed files are the ones the style's rows state, offline.
-.PHONY: faces faces-check
-faces:
-	uv run python scripts/instance_curated_fonts.py
-	uv run python scripts/export_faces.py
-
+# `faces-check` proves the committed files are the ones the style's rows state, offline;
+# `FACES_WRITE=1 make faces-check` rebuilds them first, then checks them.
+.PHONY: faces-check
 faces-check:
-	uv run python scripts/instance_curated_fonts.py --check
-	uv run python scripts/export_faces.py --check
+	$(if $(FACES_WRITE),uv run python scripts/instance_curated_fonts.py && )uv run python scripts/instance_curated_fonts.py --check
+	$(if $(FACES_WRITE),uv run python scripts/export_faces.py && )uv run python scripts/export_faces.py --check
 
 # --- The DDL in docs/schema.md, from the live database (scripts/gen_schema_doc.py; ADR-0004) ---
 # Bare, it rewrites the block between the `GENERATED-DDL` markers; `ARGS=--check` compares and
@@ -381,6 +378,23 @@ AB_OUT ?=
 engine-ab:
 	uv run python scripts/probes/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
 
+# The source-grab probe: one "Generate now" grab of a paper's sources, through the worker path,
+# measured per source and per stage (HTTP fetch, parse, picture header reads, store_batch's parts,
+# DB, wait) with the network floor vs local vs tail decomposition. It reads and writes a scratch
+# DB seeded from the dev pool (never the dev DB) and prints one table per issue; it decides
+# nothing; the study `records/studies/source-grab-10x-2026-12-17.md` reads it.
+#
+#   make grab-probe GRAB_PROFILE=<uuid> ARGS="--issue 0 --cold"   # the first grab on an empty pool
+#   make grab-probe GRAB_PROFILE=<uuid> GRAB_OUT=/tmp/rf1 ARGS="--issue 1"   # one warm grab
+#
+# The scratch DB is the lane's (records/studies/data/source-grab-10x-2026-12-17/reset_db.sh):
+# DATABASE_URL and DATABASE_DIRECT_URL point at it, TDT_PERFORMANCE_DIR at a private (0700) dir.
+GRAB_PROFILE ?=
+GRAB_OUT ?= /tmp/grab-probe
+.PHONY: grab-probe
+grab-probe:
+	uv run python scripts/probes/grab_probe.py --profile $(GRAB_PROFILE) --out $(GRAB_OUT) $(ARGS)
+
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already
 # written the answer to disk. These three read it and answer in about a second.
@@ -425,15 +439,12 @@ cover:
 page-end:
 	uv run python scripts/page_end.py $(if $(PLAN),--plan $(PLAN),) $(ARGS)
 
-.PHONY: reel reel-warm reel-serve reel-tests reel-loop showcase-png
+.PHONY: reel reel-tests reel-loop showcase-png
+# One entry, a mode: bare `reel` runs offline (`run`); `REEL_MODE=warm` fills the network cache and
+# `REEL_MODE=serve` opens the latest reel. The script's subcommands are the mode knob.
+REEL_MODE ?= run
 reel:
-	uv run python scripts/edition_reel/reel.py run $(ARGS)
-
-reel-warm:
-	uv run python scripts/edition_reel/reel.py warm $(ARGS)
-
-reel-serve:
-	uv run python scripts/edition_reel/reel.py serve $(ARGS)
+	uv run python scripts/edition_reel/reel.py $(REEL_MODE) $(ARGS)
 
 reel-tests:
 	uv run pytest -q scripts/edition_reel/tests
@@ -1272,13 +1283,9 @@ brief-check:
 law-check:
 	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
-# --- Names nothing calls, in the composition tree (scripts/check_dead_names.py; ADR-0077 calls it the gate) ---
-# Parse-only, no import, so it costs one pass over the tree and cannot be poisoned by a fixture. The
-# run prints the triage table and exits 1 on a dead name with no register row. The same sweep runs
-# inside `verify-fast` as backend/tests/test_composition_dead_names.py; this target is the reader.
-.PHONY: dead-names
-dead-names:
-	uv run python scripts/check_dead_names.py $(ARGS)
+# --- Names nothing calls: the sweep lives in the gate, not a target (scripts/check_dead_names.py; ADR-0077) ---
+# backend/tests/test_composition_dead_names.py runs it inside `verify-fast`; run the script directly
+# when that test is red in a file you do not own.
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 

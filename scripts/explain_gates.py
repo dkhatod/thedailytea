@@ -301,7 +301,7 @@ GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "BASE defaults to HEAD: `BASE=origin/main` includes branch commits",
-            "no BASE, no claim, clean tree: it refuses (exit 2), because nothing was checked",
+            "--changed (working-tree form), no claim, no --base, clean tree: refuses (exit 2)",
             "--changed is mutually exclusive with --write by design",
             "a file already this large at BASE and not grown is standing debt",
         ),
@@ -344,11 +344,11 @@ GATES: tuple[Gate, ...] = (
             "native titles' glyphs, so a new title silently re-cuts the face"
         ),
         causes=(
-            "a style row changed without regenerating the cuts: `make faces`",
+            "a style row changed without regenerating the cuts: `FACES_WRITE=1 make faces-check`",
             "a source glyph the face cannot draw is a refusal by design, not a fallback",
             "a committed cut from another lane is checked against your rows",
         ),
-        fix="`make faces`, then let faces-check say whether the regenerated files match",
+        fix="`FACES_WRITE=1 make faces-check` rebuilds the cuts and sheet, then compares them",
         reproduce="make faces-check",
     ),
     Gate(
@@ -621,7 +621,7 @@ GATES: tuple[Gate, ...] = (
         cost=(
             "about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)"
         ),
-        when="nightly workflow's bombadil-sources job (schedule and workflow_dispatch, never a PR)",
+        when="nightly bombadil-sources job, dispatched on land/final5 from main (never a PR)",
         sha="6f0b7ced7",
         prevents=(
             "source settings were hand-written checkboxes with no schema contract and no "

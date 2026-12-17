@@ -87,18 +87,15 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
     assert (sources[0]["health"], sources[0]["last_run_status"]) == ("ok", "ok")
 
 
-async def test_a_second_generate_fetches_again_and_prints_the_new_post(
+async def test_a_second_generate_composes_the_pool_and_the_background_ingest_adds_the_post(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    """Every press fetches first, then prints the day (ADR-0009).
-
-    The legacy engine dropped every post the reader had seen (`cut_seen_count`); a
-    curated paper claims no seen item (ADR-0089 §5), so the press prints the pool.
-    """
+    """ADR-0009 am. 01: a press on a non-empty pool prints it as it stands; the queued ingest
+    job finishes the refresh, and the next press prints the new post."""
     paper = await _setup(api, users)
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
     await _generate(api, database, web, paper, plugins=plugins)
@@ -108,10 +105,15 @@ async def test_a_second_generate_fetches_again_and_prints_the_new_post(
     )
     status = await _generate(api, database, web, paper, plugins=plugins)
     assert status["status"] == "succeeded"
-
     summary, titles = await _latest(api, paper)
-    assert summary["number"] == 2
-    assert "Third post" in titles, f"the second press fetched nothing new: {titles}"
+    assert summary["number"] == 2 and sorted(titles) == ["First post", "Second post"]
+
+    async with web.client() as http:
+        await work_tick(database.session_factory, "test-worker", plugins=plugins, http=http)
+    status = await _generate(api, database, web, paper, plugins=plugins)
+    assert status["status"] == "succeeded"
+    summary, titles = await _latest(api, paper)
+    assert summary["number"] == 3 and "Third post" in titles, titles
 
 
 async def test_a_failing_substack_fails_the_job_and_writes_no_edition(
@@ -154,11 +156,8 @@ async def test_without_plugins_the_worker_composes_from_the_pool(
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    """`plugins=None` composes only, no fetch (the pre-refresh behaviour).
-
-    Also the regression test for the payload bug: the job must succeed, not fail
-    `bad_payload`.
-    """
+    """`plugins=None` composes only, no fetch (the pre-refresh behaviour); also the
+    payload-bug regression (the job must succeed, not fail `bad_payload`)."""
     paper = await _setup(api, users)
     web.bodies["demo.substack.com"] = feed(("one", "First post"))
     assert (await _generate(api, database, web, paper, plugins=plugins))["status"] == "succeeded"

@@ -54,6 +54,14 @@ ROOT_OWNED = (
     "{kind, code, params}",
     "Plugins import only the SDK",
 )
+#: A count of the tree in prose has no owner and drifts the moment a file moves (ADR-0196 rule 2:
+#: a claim a gate does not pin is dropped or becomes a pointer). The stale example was "176 tracked
+#: files, 141 top-level entries" for a directory that had 175 and 138. A count the gate can read
+#: from its owner is written as the command, not the number.
+TREE_COUNT = re.compile(
+    r"\b\d[\d,]*\s+(?:tracked\s+|top-level\s+)?(?:files?|lines?|entries|components?|modules?|rows?)\b",
+    re.I,
+)
 
 
 def _context_files() -> list[Path]:
@@ -195,6 +203,17 @@ def test_no_context_file_copies_a_rule_the_repository_root_owns() -> None:
             assert phrase not in text, (
                 f"{where}: copies AGENTS.md's `{phrase}`; point at AGENTS.md instead"
             )
+
+
+def test_no_context_file_or_index_states_an_unowned_tree_count() -> None:
+    """A number about the tree rots with the tree; name its owner or drop it."""
+    for path in [*_context_files(), INDEX]:
+        where = path.relative_to(ROOT).as_posix()
+        found = TREE_COUNT.findall(path.read_text(encoding="utf-8"))
+        assert not found, (
+            f"{where}: states unowned tree count(s) {found}; the tree is the owner — cite the "
+            "command or constant (ADR-0196 rule 2) instead of a number that drifts"
+        )
 
 
 def test_path_token_filter_documents_the_classes_it_skips() -> None:

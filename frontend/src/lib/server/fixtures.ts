@@ -331,7 +331,7 @@ const demoItems: EditionItem[] = [
 ];
 
 export const DEMO: Edition = {
-  paperName: "flipersome's Daily Tea",
+  paperName: "My paper",
   number: 42,
   localDate: "2026-10-12",
   composedAt: "2026-10-12T10:02:00Z",
@@ -452,8 +452,7 @@ export const PLACED: Edition = {
 /**
  * Edition No. 1, recomposed under the page contract (docs/page-contract.md):
  * one lead and two bounded briefs on A1, the lead's tail on A2. Generated from
- * the real edition's placements and item text by
- * `scripts/check_page_contract.py --recompose`; the JSON is data, not prose.
+ * the real edition's placements and item text; the JSON is data, not prose.
  */
 // SAFETY: the recomposition fixture has Edition-shaped data; JSON imports
 // widen discriminant literals. Reader and geometry tests exercise this snapshot.

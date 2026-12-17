@@ -43,9 +43,9 @@ The **branch** shape is a ladder, and every rung names itself in
 ``Selection.rule``, which the verdict line prints after ``by`` -- so this page and
 the output cannot disagree:
 
-1. ``imports`` -- the reverse closure of the changed files. A deletion is not a
-   rung of its own: the statements that still name the removed path seed the same
-   closure, and the rung reads ``deletion (N importer(s) named it)``;
+1. ``imports`` -- the reverse closure of the changed files. A deletion seeds the
+   same closure from the statements still naming the path and the files that named
+   it at `base`: ``deletion (N importer(s) named it / K base-tree importer(s))``;
 2. ``pytest`` -- the change is loaded rather than imported, and the clause names
    the loading: ``pytest (conftest covers N test file(s) under it)``,
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
@@ -63,8 +63,8 @@ A change the ladder cannot place is a **fallback** -- ``→ cannot attribute thi
 change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
 selection. Four limits remain, and they are the tree's and the graph's, not the
 rung's: a tree that declares no ``[visibility] path_roots`` (``no layout:``), a
-file a declared load site opens (``load site:``), a deleted path no remaining
-import names (``deletion:``), and a file nothing static reaches, whose only
+file a declared load site opens (``load site:``), a deleted path no statement or
+base-tree file names (``deletion:``), and a file nothing static reaches, whose only
 consumer may be a subprocess, a fixture or nobody (``no importer:``). The blind
 fallback names the file and the two ways out -- declare the real consumer in
 ``[[visibility.data_edges]]``, or pin it with a reason in
@@ -96,6 +96,8 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import] -
 from tdt_test_visibility import selector, selector_closure  # noqa: E402
 from tdt_test_visibility.selector_closure import DataEdge, data_edges, is_declared  # noqa: E402
 from tdt_test_visibility.selector_imports import _module_of  # noqa: E402
+
+from scripts import impact_deletion  # noqa: E402
 
 MAX_LIST = 40
 
@@ -433,12 +435,6 @@ class Selection:
 _CONFTEST = "conftest.py"
 
 
-def _deletions(root: Path, base: str) -> list[str]:
-    """The `.py` files this tree deleted against `base`: a removal changes who is reachable."""
-    status = _git(root, "diff", "--name-status", "--diff-filter=D", base, "--", "*.py")
-    return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
-
-
 def _tests_under(tests: list[str], directory: str) -> tuple[str, ...]:
     """Every test file under ``directory``: pytest's own rule for a conftest or a helper there."""
     prefix = "" if directory in ("", ".") else f"{directory}/"
@@ -455,8 +451,8 @@ def select(root: Path, base: str) -> Selection:
     2. **pytest** -- the change is loaded by pytest rather than imported: a `conftest.py` covers
        every test under it, a changed test file is its own selection, and a helper no test imports
        covers the tests in its directory (a precise superset, said out loud);
-    3. **deletion** -- a removed file's importers are named by the statements still in the tree,
-       and the tests that reach them are the selection;
+    3. **deletion** -- a removed file's importers are the statements still in the tree plus the
+       files that named it at `base`; tests that reach either through the closure are selected;
     4. **declared** -- a changed file matched by a `[visibility] data_edges` row selects the test
        files the row names (a data file a test opens, or a python writer it launches by path).
 
@@ -470,7 +466,7 @@ def select(root: Path, base: str) -> Selection:
     # A deletion is read *before* `not touched`: the ACMR diff above cannot see a removal, so a
     # branch that only deletes arrives here with an empty change set and would otherwise read as
     # "no python changed" -- the one answer a removal makes false.
-    removed = _deletions(root, base)
+    removed = impact_deletion.deletions(root, base)
     edges = data_edges(root)
     matched = changed_data(root, base, edges)
     declared = declared_tests(matched, edges)
@@ -479,10 +475,12 @@ def select(root: Path, base: str) -> Selection:
     data = tuple(path for path in matched if not path.endswith(".py"))
     graph = selector_closure.ModuleGraph(root)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
-    # The importers of a deleted path are the files the removal breaks, and the graph can name
-    # them from the statements still in the tree (`ModuleGraph.importers_naming`).
+    # The importers of a deleted path are the files the removal breaks: the statements still in
+    # the tree name some, and the base tree names the rest that this commit edited away.
     naming = tuple(sorted({hit for path in removed for hit in graph.importers_naming(path)}))
-    closure = graph.reverse_closure(tuple(touched) + naming)
+    base_naming = impact_deletion.base_importers(root, base, removed, graph, naming, touched)
+    seeds = tuple(touched) + naming + base_naming
+    closure = graph.reverse_closure(seeds)
     reached = {path for path in candidates if closure.reach(path) is not None}
     # A changed test file is loaded by pytest itself, one file for one file: it is its own answer
     # and the reverse closure can never see it (nothing has to import a leaf).
@@ -491,7 +489,7 @@ def select(root: Path, base: str) -> Selection:
     # A *seed* is never "reached" by the closure -- `reach` asks a file what its imports reach, and
     # an importer of a deleted path is the end of that walk -- so a seed that is itself a test is
     # its own selection. That is the deletion that breaks a test module: run that module.
-    seeded = {path for path in naming if path in universe}
+    seeded = {path for path in (*naming, *base_naming) if path in universe}
     tests = tuple(sorted(reached | seeded | set(runnable) | set(declared)))
     selection = Selection(
         base=base,
@@ -519,7 +517,7 @@ def select(root: Path, base: str) -> Selection:
                 " tree, not about the change"
             ),
         )
-    if removed and not naming:
+    if removed and not naming and not base_naming:
         return replace(
             selection,
             fallback=(
@@ -536,6 +534,8 @@ def select(root: Path, base: str) -> Selection:
     clauses: list[str] = []
     if naming:
         clauses.append(f"deletion ({len(naming)} importer(s) named it)")
+    if base_naming:
+        clauses.append(f"deletion ({len(base_naming)} base-tree importer(s) named it)")
     if reached:
         clauses.append("imports")
     if runnable:
@@ -577,7 +577,7 @@ def select(root: Path, base: str) -> Selection:
     # The blind set is computed *last* and checked before anything is returned: a change with one
     # attributed file and one file nothing reaches is not attributable, and returning the half that
     # worked would silently run fewer tests than the risk -- the defect this gate exists to avoid.
-    placed = set(naming) | set(runnable) | set(conftest) | set(helpers)
+    placed = set(naming) | set(base_naming) | set(runnable) | set(conftest) | set(helpers)
     load_sites = load_site_files(root)
     blind = [
         path for path in touched if is_blind(path, graph, directories, load_sites, edges, placed)

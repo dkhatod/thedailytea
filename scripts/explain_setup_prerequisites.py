@@ -9,6 +9,11 @@ from __future__ import annotations
 ALLOWED_BLOCKING = frozenset(
     {
         ("audit", "advisories", "npm ci --no-audit --no-fund"),
+        (
+            "bombadil-night-dispatch",
+            "dispatch",
+            "Dispatch nightly.yml on land/final5 for the Bombadil trial",
+        ),
         ("nightly", "e2e", "Install"),
         ("nightly", "e2e", "Install Chromium and WebKit"),
         ("nightly", "bombadil-sources", "Install"),

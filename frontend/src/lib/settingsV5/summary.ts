@@ -1,6 +1,6 @@
 /** Plain statements about the draft. No component state lives here (ADR-0126). */
 import { summarizeDays } from '../paper/schedule';
-import type { LibrarySource, MemoryReport, SourceChange, Treatment } from './types';
+import type { MemoryReport, SourceChange, Treatment } from './types';
 
 export const TREATMENTS: { value: Treatment; label: string }[] = [
 	{ value: null, label: 'Paper decides' },
@@ -45,9 +45,4 @@ export function memoryLine(memory: MemoryReport): string {
 	const stories = memory.placed === 1 ? 'story' : 'stories';
 	const editions = memory.editions === 1 ? 'edition' : 'editions';
 	return `This paper remembers ${memory.placed} ${stories} from its last ${memory.editions} ${editions}. You opened ${memory.opened}.`;
-}
-
-/** Sources with a stated desk, or every source when no desk filter is set. */
-export function withDesk(sources: readonly LibrarySource[], desk: string | null): LibrarySource[] {
-	return sources.filter((source) => desk === null || source.desk === desk);
 }

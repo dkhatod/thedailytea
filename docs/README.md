@@ -7,7 +7,7 @@ verified: 2026-12-17
 
 ## Start by task
 
-One row per task; follow the second link for the contract or evidence.
+One row per task; the second link is the contract or evidence.
 
 | Task | Start here | Next question |
 |---|---|---|
@@ -24,7 +24,7 @@ One row per task; follow the second link for the contract or evidence.
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
 | Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
-| Decide whether to merge this change | [Testing visibility](testing-visibility.md) §2b — `make verdict` | [Contributor rules](../AGENTS.md) |
+| Decide whether to merge this change | [Should I merge this change?](testing-visibility.md) §2b — `make verdict` | [Review rubric](review-rubric.md) · [Contributor rules](../AGENTS.md) |
 | Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI, deployment](testing-and-deployment.md) |
 | Judge a test's worth | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 |
 | Judge what *kind* of test it is | [Test taxonomy](test-taxonomy.md) — `make test-taxonomy` | [Test value](test-value.md) owns worth; this owns purpose |
@@ -35,7 +35,7 @@ One row per task; follow the second link for the contract or evidence.
 
 ## Read in this order
 
-**Reader intent → governing contract → current consumer**. Tests establish today; a proposal is not approval. History: [what a paper can prove](data-model.md#what-a-paper-can-prove), [when a choice changes](product-architecture.md#when-a-choice-changes).
+**Reader intent → governing contract → current consumer**. Tests establish today. History: [what a paper can prove](data-model.md#what-a-paper-can-prove), [when a choice changes](product-architecture.md#when-a-choice-changes).
 
 ## Current direction
 

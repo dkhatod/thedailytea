@@ -9,3 +9,25 @@ some registered row), so a deletion reds even when the witness table lags. Both 
 Evidence: 13/13 params red by name (`pytest scripts/tests/test_tip_audit.py -k deleting` → 13 passed); reviewer's exact
 deletion in the real tree → 2 red, `census spawn-pins …` + `census proof coverage … a_result_type_is_not_a_spawn`, exit 1,
 tree restored byte-identical; shipped tree 43/43 · 0 red; knob-proofs 13/13 proved; selftest exit 0; ruff check/format clean.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T17:24:04-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_tip_audit.py -k deleting", "exit": 0, "why": "13 passed: all 13 params red by name"}
+```

@@ -16,8 +16,8 @@ Which engine stores a plan is one table (`PLAN_PREFIXES`), not a chain of `start
 calls: a third engine adds a line here, and a version naming an engine this code has
 never heard of cannot borrow another engine's rule.
 
-Nothing here composes. One function makes the version from the artifact, one
-checks the pair, and one builds a reason the edition can be read back with.
+Nothing here composes. One function checks the pair, and one reads the index
+count from the stored plan.
 """
 
 from __future__ import annotations
@@ -35,9 +35,6 @@ CURATED_PREFIX = "curated/"
 PLAN_PREFIXES = (INTENT_PREFIX, CURATED_PREFIX)
 """The engines that store a plan on the edition row, and so earn a version naming them."""
 
-REASON_KIND = "composer"
-"""`{kind, code, params}`: every reason about *which engine decided* uses this."""
-
 FELL_BACK = "fell-back"
 """The new engine refused and the legacy path printed the paper."""
 
@@ -48,16 +45,6 @@ class ComposerBindingError(ValueError):
     Raised before a row is written, so an edition can never carry a claim about
     an engine whose work is not on it.
     """
-
-
-def intent_version(plan: Mapping[str, object]) -> str:
-    """The version string the intent engine's *stored plan* earns.
-
-    Derived from the plan, never typed beside it: the schema number is what the
-    reader of the record needs in order to parse it.
-    """
-    schema = plan.get("schema")
-    return f"{INTENT_PREFIX}{schema if isinstance(schema, int) else 0}"
 
 
 def plan_index_rows(plan: object) -> int | None:
@@ -108,8 +95,3 @@ def check_binding(
             raise ComposerBindingError(
                 "curated version must match editorial and every stored page plan"
             )
-
-
-def composer_reason(code: str, **params: object) -> dict[str, object]:
-    """A stored reason about the engine, in the shape every reason takes."""
-    return {"kind": REASON_KIND, "code": code, "params": params}
