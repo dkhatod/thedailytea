@@ -1,0 +1,371 @@
+"""Falsifiers for the compose bench (`scripts/probes/compose_bench.py`, `make bench`).
+
+The bench is a timer: its answer is a median and an equality claim, and every way it can lie is
+cheap to test without a database. These tests pin the four rules the design names — median not
+mean, a 5 % band, n >= 5 to record, a pool with a snapshot — plus the record's shape, the
+`edition_items` hash, the normalised `page_plan` (edition id and cut ids never leak into equality)
+and the re-date arithmetic. The one real run is the command's own proof, never a fixture here.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+ROOT = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "probes"))
+sys.path.insert(0, str(ROOT))
+
+import compose_bench as bench  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
+
+POOL_HEADER = (
+    "-- tdt-bench-pool v1\n"
+    "-- snapshot_at: 2026-12-17T00:00:00+00:00\n"
+    "-- profile: 8eb9da88-e051-4c0b-bf82-b9bbfbd8ad2a\n"
+    "-- sources: 16\n"
+    "-- items: 726\n"
+)
+
+
+def _pool(tmp_path: Path, text: str = POOL_HEADER + "BEGIN;\nCOMMIT;\n") -> Path:
+    path = tmp_path / "pool.sql"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _issue(
+    index: int,
+    compose_ms: float,
+    *,
+    stage_ms: dict[str, float] | None = None,
+    items_sha: str = "a" * 64,
+    items_rows: int = 73,
+    plan_bytes: int = 4096,
+    plan_sha: str = "b" * 64,
+) -> dict[str, Any]:
+    return {
+        "index": index,
+        "compose_ms": compose_ms,
+        "stage_ms": dict(stage_ms or {}),
+        "edition_items_sha256": items_sha,
+        "edition_items_rows": items_rows,
+        "page_plan_bytes": plan_bytes,
+        "page_plan_sha256": plan_sha,
+    }
+
+
+def _summary(issues: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return bench.summarize(
+        issues
+        or [
+            _issue(1, 47000.0),
+            _issue(2, 46000.0),
+            _issue(3, 48000.0),
+            _issue(4, 46500.0),
+            _issue(5, 47500.0),
+        ]
+    )
+
+
+# ------------------------------------------------------------------- the median and the band
+
+
+def test_the_median_is_the_middle_and_never_the_mean() -> None:
+    """One 90 ms outlier on 4 fast issues would make a mean report 60 % regression and a median
+    the truth; the design names median because compose flaps on a shared laptop."""
+    assert bench.median([5, 1, 3, 2, 4]) == 3
+    assert bench.median([1, 2, 3, 4]) == 2.5
+    assert bench.median([10.0, 20.0, 90.0, 95.0, 100.0]) == 90.0
+    with pytest.raises(bench.Refusal):
+        bench.median([])
+
+
+def test_the_five_percent_band_holds_the_edge_and_names_the_delta() -> None:
+    """A raised median is inside the band up to +5 % and outside at 5 % plus a millisecond; the
+    report has to say which and by how much, so a lane reading it never rounds by eye."""
+    band = bench.band(1050.0, 1000.0)
+    assert band["within"] is True and band["delta_pct"] == pytest.approx(5.0)
+    assert band["band_pct"] == 5.0
+    assert bench.band(1051.0, 1000.0)["within"] is False
+    assert bench.band(949.0, 1000.0)["within"] is True
+    assert bench.band(940.0, 1000.0)["within"] is False
+    assert bench.band(0.0, 0.0)["within"] is True
+
+
+# ------------------------------------------------------------------------- the summariser
+
+
+def test_the_summariser_takes_the_median_and_names_every_family() -> None:
+    """All eight family rows always appear; a tree with no family stage says so, never invents a
+    zero. The measured rows are medians with a share of the compose median."""
+    summary = bench.summarize(
+        [
+            _issue(1, 40000.0, stage_ms={"compose.templates": 19000.0}),
+            _issue(2, 50000.0, stage_ms={"compose.templates": 24000.0}),
+            _issue(3, 48000.0, stage_ms={"compose.templates": 22000.0}),
+            _issue(4, 46000.0, stage_ms={"compose.templates": 23000.0}),
+            _issue(5, 47000.0, stage_ms={"compose.templates": 21000.0}),
+        ]
+    )
+    assert summary["n"] == 5
+    assert summary["compose_p50_ms"] == 47000.0
+    assert summary["compose_ms"] == [40000.0, 50000.0, 48000.0, 46000.0, 47000.0]
+    assert set(summary["families"]) == set(bench.FAMILY_STAGES)
+    templates = summary["families"]["compose.templates"]
+    assert templates["measured"] is True
+    assert templates["median_ms"] == 22000.0
+    assert templates["share"] == pytest.approx(22000.0 / 47000.0, abs=1e-4)
+    for stage in bench.FAMILY_STAGES:
+        row = summary["families"][stage]
+        if stage != "compose.templates":
+            assert row["measured"] is False
+            assert "no `compose.facts` span" not in row["why"] or stage == "compose.facts"
+            assert row["why"], "an unmeasured family says why, never a zero"
+
+
+def test_a_family_missing_from_one_issue_is_not_measured() -> None:
+    """A share from 4 of 5 issues is a different denominator; the row says how many it saw."""
+    issues = [_issue(i, 47000.0 + i, stage_ms={"compose.facts": 2000.0}) for i in range(1, 5)]
+    issues.append(_issue(5, 47000.0))
+    row = bench.summarize(issues)["families"]["compose.facts"]
+    assert row["measured"] is False
+    assert "4 of 5" in row["why"]
+
+
+# --------------------------------------------------------------------------- the refusals
+
+
+def test_no_frozen_pool_refuses_with_the_exact_freeze_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A bench without a pool is not measured, not zero; the refusal prints the one command
+    that writes one. It refuses before any database exists."""
+    missing = tmp_path / "missing" / "pool.sql"
+    code = bench.main(["--pool", str(missing)])
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert code == 2
+    assert "NOT MEASURED" in out
+    assert "uv run python scripts/probes/compose_bench.py --freeze-pool" in out
+    assert str(missing) in out
+
+
+def test_a_pool_without_a_snapshot_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A raw dump ages: its event times pass and the composer's window drops items. No snapshot
+    header means no base to re-date from, so the bench refuses rather than measures less."""
+    pool = _pool(tmp_path, "BEGIN;\nCOMMIT;\n")
+    code = bench.main(["--pool", str(pool), "--dry-run"])
+    out = (capsys.readouterr().out + capsys.readouterr().err)
+    assert code == 2
+    assert "NOT MEASURED" in out
+    assert "snapshot_at" in out
+
+
+def test_recording_needs_five_issues(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """`--record` writes the committed baseline C gates on; fewer than five issues cannot say a
+    median, so it refuses before touching a database."""
+    pool = _pool(tmp_path)
+    code = bench.main(["--pool", str(pool), "--record", "--n", "4", "--out", str(tmp_path)])
+    out = capsys.readouterr().out + capsys.readouterr().err
+    assert code == 2
+    assert "NOT MEASURED" in out
+    assert "n=4" in out and "5" in out
+
+
+def test_a_record_without_n_or_a_pool_digest_is_refused() -> None:
+    """The committed record is the pin's input: a summary missing `n` or `pool_sha` is refused
+    rather than written with a hole C would read as comparable."""
+    record = bench.build_record(
+        _summary(),
+        label="baseline",
+        commit="c7178e1f5",
+        pool_sha="c" * 64,
+        pool=bench._pool_meta("2026-12-17T00:00:00+00:00", "p", 16, 726),
+        warmup=1,
+        wall_s=300.0,
+    )
+    for key in ("n", "pool_sha"):
+        broken = dict(record)
+        broken.pop(key)
+        with pytest.raises(bench.Refusal, match="refus"):
+            bench.validate_record(broken)
+    with pytest.raises(bench.Refusal):
+        bench.build_record(
+            {**_summary(), "n": 4},
+            label="baseline",
+            commit="c7178e1f5",
+            pool_sha="c" * 64,
+            pool=record["pool"],
+            warmup=1,
+            wall_s=300.0,
+        )
+    with pytest.raises(bench.Refusal):
+        bench.build_record(
+            _summary(),
+            label="baseline",
+            commit="c7178e1f5",
+            pool_sha="",
+            pool=record["pool"],
+            warmup=1,
+            wall_s=300.0,
+        )
+
+
+# ---------------------------------------------------------------- the record and the hashes
+
+
+def test_the_record_is_deterministic_and_carries_the_page_side_equality(tmp_path: Path) -> None:
+    """Same summary and metadata, same bytes: the committed `bench.json` is a pin, not a log.
+    It carries per-issue compose ms, the median, every family row, the `edition_items` hash and
+    the normalised `page_plan` bytes."""
+    summary = _summary()
+    kwargs = {
+        "label": "baseline",
+        "commit": "c7178e1f5",
+        "pool_sha": "c" * 64,
+        "pool": bench._pool_meta("2026-12-17T00:00:00+00:00", "p", 16, 726),
+        "warmup": 1,
+        "wall_s": 301.5,
+    }
+    first = bench.build_record(summary, **kwargs)
+    second = bench.build_record(summary, **kwargs)
+    assert bench.record_text(first) == bench.record_text(second)
+    assert json.loads(bench.record_text(first)) == first
+    assert first["schema"] == "tdt.bench.v1"
+    assert first["n"] == 5 and first["warmup"] == 1
+    assert first["compose_p50_ms"] == 47000.0
+    assert len(first["compose_ms"]) == 5
+    assert first["edition_items"]["sha256"] == "a" * 64
+    assert first["edition_items"]["rows"] == 73
+    assert first["page_plan"]["normalized_bytes"] == 4096
+    assert first["page_plan"]["sha256"] == "b" * 64
+    assert set(first["families"]) == set(bench.FAMILY_STAGES)
+
+    target = tmp_path / "bench.json"
+    bench.write_record(first, target)
+    assert target.read_text(encoding="utf-8") == bench.record_text(first)
+
+
+def test_the_edition_items_hash_is_stable_and_order_sensitive() -> None:
+    """Rows in printed order hash the same whatever the dict key order; a reordered or changed
+    row is a different paper."""
+    rows = [
+        (1, "v1", "front", {"kind": "lead", "pages": 2}, "b1", "lead", "1", 1, 12),
+        (2, "v2", "front", None, "b2", "brief", "1", 1, None),
+    ]
+    first = bench.edition_items_sha256(rows)
+    reordered_keys = [
+        (1, "v1", "front", {"pages": 2, "kind": "lead"}, "b1", "lead", "1", 1, 12),
+        (2, "v2", "front", None, "b2", "brief", "1", 1, None),
+    ]
+    assert bench.edition_items_sha256(reordered_keys) == first
+    assert bench.edition_items_sha256(list(reversed(rows))) != first
+    assert bench.edition_items_sha256([(1, "v1", "front", {"kind": "lead"}, "b1", "lead", "1", 1, 12)]) != first
+
+
+def test_normalised_page_plan_forgets_the_edition_id_and_cut_ids() -> None:
+    """A cut id is derived from the edition id (body_cut.cut_id), so two runs that print the same
+    paper differ in both. Equality has to ignore them and keep everything else."""
+    plan_a = {
+        "schema_version": 3,
+        "edition_id": "edition-one",
+        "frame_id": "a4",
+        "printed_bodies": {
+            "item-1": {
+                "item_id": "item-1",
+                "item_version_id": "v1",
+                "frame_id": "a4",
+                "edition_id": "edition-one",
+                "cut_id": "a" * 16,
+                "cut": {"kind": "full"},
+            }
+        },
+        "ledger": [{"ref": "a" * 16, "ms": 12}],
+        "pages": [{"n": 1, "role": "cover"}],
+    }
+    plan_b = json.loads(json.dumps(plan_a))
+    plan_b["edition_id"] = "edition-two"
+    plan_b["printed_bodies"]["item-1"]["edition_id"] = "edition-two"
+    plan_b["printed_bodies"]["item-1"]["cut_id"] = "b" * 16
+    plan_b["ledger"][0]["ref"] = "b" * 16
+
+    assert bench.normalize_page_plan(plan_a) == bench.normalize_page_plan(plan_b)
+    assert bench.page_plan_digest(plan_a) == bench.page_plan_digest(plan_b)
+    assert bench.normalize_page_plan(plan_a)["edition_id"] == "edition"
+
+    plan_c = json.loads(json.dumps(plan_b))
+    plan_c["pages"][0]["role"] = "lead"
+    assert bench.page_plan_digest(plan_c)[1] != bench.page_plan_digest(plan_b)[1]
+    assert bench.page_plan_digest(plan_a)[0] > 0
+
+
+# ------------------------------------------------------------------------------- the re-date
+
+
+def test_the_pool_snapshot_line_is_required_and_parsed() -> None:
+    snapshot = bench.pool_snapshot_at(POOL_HEADER + "BEGIN;\nCOMMIT;\n")
+    assert snapshot == dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
+    with pytest.raises(bench.Refusal):
+        bench.pool_snapshot_at("-- tdt-bench-pool v1\nBEGIN;\nCOMMIT;\n")
+
+
+def test_redate_shifts_every_snapshot_timestamp_by_the_same_delta() -> None:
+    """The composer filters on the wall clock (`is_current`) and ages items by `published_at`;
+    running a frozen pool tomorrow must print the paper it printed today, so every snapshot
+    timestamp moves by `run_now - snapshot_at` and none is left behind."""
+    snapshot = dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
+    run_now = dt.datetime(2026, 12, 20, 12, tzinfo=dt.timezone.utc)
+    delta = bench.redate_delta(snapshot, run_now)
+    assert delta == dt.timedelta(days=3, hours=12)
+    statements = bench.redate_sql(delta)
+    text = "\n".join(statements)
+    assert len(statements) == 3
+    assert all(s.startswith("UPDATE ") for s in statements)
+    assert "created_at = created_at +" in text
+    assert "fetched_at = fetched_at +" in text
+    assert "published_at = published_at +" in text
+    assert "payload->>'starts_at'" in text and "type = 'event'" in text
+    assert bench.redate_sql(dt.timedelta(0)) == []
+
+
+# ------------------------------------------------------------------------------ the dry run
+
+
+def test_dry_run_names_the_pool_sha_and_the_plan(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pool = _pool(tmp_path)
+    code = bench.main(["--pool", str(pool), "--dry-run", "--n", "5"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "pool_sha" in out
+    assert "1 warm-up + 5 issues" in out
+    assert bench.pool_sha256(pool.read_bytes()) in out
+
+
+# --------------------------------------------------------------------------- the make verb
+
+
+def test_the_make_verb_passes_its_args_to_the_parser() -> None:
+    """`make bench ARGS="--dry-run"` is the spelling; Make 3.81 exports command-line overrides
+    into the recipe's environment, so the child's env is scrubbed of them first."""
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in {"ARGS", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKE_TERMOUT", "MAKE_TERMERR"}
+    }
+    done = proc_run(("make", "-n", "bench", "ARGS=--dry-run --n 3"), cwd=ROOT, env=env)
+    assert done.code == 0, done.output
+    assert "scripts/probes/compose_bench.py" in done.stdout
+    assert "--dry-run --n 3" in done.stdout
