@@ -4,10 +4,9 @@
 non-gate - and this module owns the **rows** that answer what each one records, who reads it, and
 what runs it. The split is the 700-line ceiling, and it is the honest shape: the census is code
 (one function per rule) and this is data (one row per target), and a reader looking for "who reads
-`make card`" should not have to scroll past a census.
-
-Nothing here decides anything. `scripts/explain_targets.py` re-exports both names, so a caller that
-imported `explain_targets.Provenance` or `.PROVENANCE` before this file existed is unchanged.
+`make card`" should not have to scroll past a census. Nothing here decides anything:
+`scripts/explain_targets.py` re-exports both names, so a caller that imported
+`explain_targets.Provenance` or `.PROVENANCE` before this file existed is unchanged.
 """
 
 from __future__ import annotations
@@ -56,7 +55,6 @@ class Provenance:
 
 #: The bar, one row per target. The three cells and the invoker/reader convention are in
 #: `Provenance`'s docstring - one owner for that rule, so a lane cannot have to choose between two.
-#:
 #: Two renderings read this one table, so the short one cannot disagree with the long one: `make
 #: explain` prints every row, and `make card` prints the rows whose `question` is filled in - one
 #: line per row, the lane's own words and the command that answers it, generated into
@@ -122,6 +120,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "by the currency test that fails when the committed block differs from a fresh render; "
         "the reader that matters is a lane before its first grep, which is not code",
     ),
+    Provenance("check-perf", "none", 1, "gate:verify-static"),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
     Provenance(
         "check-sizes-changed",
@@ -209,6 +208,8 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("bench", "harness/perf/bench.json", 0, "manual"),  # [[registered]], no code reader
+    Provenance("eval", "harness/perf/eval.json", 1, "manual"),  # read by check_perf.py
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
     Provenance(
         "evidence",

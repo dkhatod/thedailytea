@@ -1,53 +1,17 @@
-#!/usr/bin/env python3
-"""The census's hand adjudication table: every page-orphan's class and the reason it got it.
+"""The hand adjudication of every page-orphan: its class and its reason.
 
-Split out of `evidence/projection/census.py` (at its 929-line recorded budget, whose debt reason
-says "split it if it grows") when `make land-train` added a row: data, not an algorithm, and the
-census docstring already treats the table as the auditable half. Imported by `census.py`; the
-criterion the classes refer to (view / one-off / different) is `census.CRITERION`.
+Split out of `evidence/projection/census.py` when that file (recorded at 929/929 as named debt
+with the reason "split it if it grows") had to take a new entry for `compose_bench.py`. The
+census module owns the derivation and the page; this module is only the table it reads.
 """
 
 from __future__ import annotations
 
+from census_classes_views import VIEW_CLASSES  # pyrefly: ignore[missing-import] - sibling table
+
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
 CLASSES: dict[str, tuple[str, str]] = {
-    # --- view: whole-store projection, bare `make <x>` --------------------------------------
-    "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),
-    "scripts/concepts.py": ("view", "docs/concepts.md ledger -> one row per concept"),
-    "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
-    "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
-    "scripts/escapes.py": (
-        "view",
-        "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
-    ),
-    "scripts/facts.py": ("view", "evidence/facts.jsonl -> one row per fact"),
-    "scripts/parameter_proofs.py": ("view", "proofs registry + selftest -> per-number proof"),
-    "scripts/life.py": ("view", "claims + receipts + events.jsonl -> lifecycle numbers"),
-    "scripts/report.py": ("view", "seven facts from harness/report/sources -> the report page"),
-    "scripts/test_health.py": ("view", "taxonomy queue + collected.json -> test health"),
-    "scripts/test_taxonomy_report.py": ("view", "taxonomy queue -> the deletion-queue page"),
-    "scripts/trial_report.py": ("view", "receipts lake -> per-session trial rows"),
-    "scripts/upkeep.py": ("view", "git log + import graph + budgets -> maintainability ranking"),
-    "scripts/verdict_answer.py": ("view", "verdict rows -> the verdict page (split page module)"),
-    "harness/core/capacity_report.py": ("view", "receipts lake -> per-command-class p50/p95"),
-    "harness/session/report.py": ("view", "session lake -> aggregate"),
-    "harness/bin/claims.py": ("view", "claims.jsonl -> the claims page"),
-    "scripts/lanes.py": (
-        "view",
-        "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)",
-    ),
-    "scripts/reachable.py": (
-        "view",
-        "module graph + reachable_pins.json -> reachability table (rows via report_lines)",
-    ),
-    "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
-    "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
-    "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
-    "scripts/view.py": (
-        "view",
-        "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "
-        "tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)",
-    ),
+    **VIEW_CLASSES,
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (
         "one-off",
@@ -110,9 +74,15 @@ CLASSES: dict[str, tuple[str, str]] = {
         "different",
         "gate: three halves of a repo-wide-search check; exit is the verdict",
     ),
+    "scripts/check_perf.py": ("different", "gate: perf pin vs snapshot; exit is the verdict"),
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
+    "scripts/probes/compose_bench.py": (
+        "different",
+        "compose bench: median compose ms over a frozen pool on a throwaway DB",
+    ),
+    "scripts/probes/eval.py": ("different", "eval loop: scorecard, leaderboard, 10x ladder"),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (

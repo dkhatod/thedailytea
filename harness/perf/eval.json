@@ -1,0 +1,1002 @@
+{
+  "bench": {
+    "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
+    "compose_ms": [
+      41577.0,
+      54109.0,
+      38339.0,
+      17809.0,
+      10025.0
+    ],
+    "compose_p50_ms": 38339.0,
+    "label": "baseline",
+    "n": 5,
+    "path": "harness-local/performance/bench/baseline.json",
+    "schema": "tdt.bench.v2"
+  },
+  "command": "make eval ARGS=\"--bench-json harness-local/performance/bench/baseline.json --perf-dir /tmp/ev1-capture/perf --record\"",
+  "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
+  "cores": 18,
+  "families": {
+    "compose.arrangements": {
+      "measured": true,
+      "median_ms": 5171.0,
+      "n": 5,
+      "share_pct": 13.5
+    },
+    "compose.axes_trials": {
+      "measured": true,
+      "median_ms": 3018.0,
+      "n": 5,
+      "share_pct": 7.9
+    },
+    "compose.critic": {
+      "measured": true,
+      "median_ms": 6748.0,
+      "n": 5,
+      "share_pct": 17.6
+    },
+    "compose.crowns": {
+      "measured": true,
+      "median_ms": 2158.0,
+      "n": 5,
+      "share_pct": 5.6
+    },
+    "compose.editorial": {
+      "measured": true,
+      "median_ms": 796.0,
+      "n": 5,
+      "share_pct": 2.1
+    },
+    "compose.facts": {
+      "measured": true,
+      "median_ms": 2053.0,
+      "n": 5,
+      "share_pct": 5.4
+    },
+    "compose.settle_pinned": {
+      "measured": true,
+      "median_ms": 4003.0,
+      "n": 5,
+      "share_pct": 10.4
+    },
+    "compose.templates": {
+      "measured": true,
+      "median_ms": 20318.0,
+      "n": 5,
+      "share_pct": 53.0
+    }
+  },
+  "family_share_pct": {
+    "compose.arrangements": 13.5,
+    "compose.axes_trials": 7.9,
+    "compose.critic": 17.6,
+    "compose.crowns": 5.6,
+    "compose.editorial": 2.1,
+    "compose.facts": 5.4,
+    "compose.settle_pinned": 10.4,
+    "compose.templates": 53.0
+  },
+  "journeys": {
+    "cold_first_p50_ms": 65628.0,
+    "compose_p50_ms": 38339.0,
+    "grab_p50_ms": 15466.0,
+    "open_edition_p50_ms": null,
+    "warm_build_p50_ms": 75503.0
+  },
+  "machine": {
+    "cores": 18,
+    "machine": "arm64",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "profile": "laptop-shared",
+    "workers": 2
+  },
+  "n": 5,
+  "owner": "owner",
+  "pool_sha": "3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221",
+  "profile": "laptop-shared",
+  "rows": [
+    {
+      "baseline_ms": 75503.0,
+      "id": "warm_build",
+      "kind": "journey",
+      "label": "warm-build",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 1,
+      "outliers_ms": [],
+      "p50_ms": 75503.0,
+      "p95_ms": 75503.0,
+      "parent": "",
+      "pin": "warm_build_p50_ms",
+      "samples_ms": [
+        75503.0
+      ],
+      "share_pct": 100.0,
+      "stage": "",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.0,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 38339.0,
+      "id": "compose",
+      "kind": "journey",
+      "label": "compose",
+      "measured": true,
+      "median_ci95_ms": [
+        10025.0,
+        54109.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 38339.0,
+      "p95_ms": 51602.6,
+      "parent": "",
+      "pin": "compose_p50_ms",
+      "samples_ms": [
+        41577.0,
+        54109.0,
+        38339.0,
+        17809.0,
+        10025.0
+      ],
+      "share_pct": 100.0,
+      "stage": "",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.0,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 15466.0,
+      "id": "grab",
+      "kind": "journey",
+      "label": "grab",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 15466.0,
+      "p95_ms": 15812.5,
+      "parent": "",
+      "pin": "grab_p50_ms",
+      "samples_ms": [
+        15851.0,
+        15081.0
+      ],
+      "share_pct": 100.0,
+      "stage": "refresh",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.0,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 65628.0,
+      "id": "cold_first",
+      "kind": "journey",
+      "label": "cold-first",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 1,
+      "outliers_ms": [],
+      "p50_ms": 65628.0,
+      "p95_ms": 65628.0,
+      "parent": "",
+      "pin": "cold_first_p50_ms",
+      "samples_ms": [
+        65628.0
+      ],
+      "share_pct": 100.0,
+      "stage": "",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.0,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": null,
+      "id": "open_edition",
+      "kind": "journey",
+      "label": "open-edition",
+      "measured": false,
+      "median_ci95_ms": null,
+      "n": 0,
+      "outliers_ms": [],
+      "p50_ms": null,
+      "p95_ms": null,
+      "parent": "",
+      "pin": "open_edition_p50_ms",
+      "samples_ms": [],
+      "share_pct": null,
+      "stage": "",
+      "status": "NOT MEASURED",
+      "why": "no GET /editions/{edition_id}/cuts product span in the telemetry dir; the browser\u2192SvelteKit wall is not recorded",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": 2070.3,
+      "id": "compose.facts",
+      "kind": "family",
+      "label": "compose.facts",
+      "measured": true,
+      "median_ci95_ms": [
+        1858.0,
+        2462.0
+      ],
+      "n": 5,
+      "outliers_ms": [
+        2462.0
+      ],
+      "p50_ms": 2053.0,
+      "p95_ms": 2394.6,
+      "parent": "compose",
+      "pin": "compose.facts",
+      "samples_ms": [
+        2462.0,
+        2053.0,
+        1858.0,
+        1973.0,
+        2125.0
+      ],
+      "share_pct": 5.4,
+      "stage": "compose.facts",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 9.92,
+      "x_baseline": 0.99
+    },
+    {
+      "baseline_ms": 805.1,
+      "id": "compose.editorial",
+      "kind": "family",
+      "label": "compose.editorial",
+      "measured": true,
+      "median_ci95_ms": [
+        332.0,
+        945.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 796.0,
+      "p95_ms": 933.8,
+      "parent": "compose",
+      "pin": "compose.editorial",
+      "samples_ms": [
+        945.0,
+        796.0,
+        889.0,
+        342.0,
+        332.0
+      ],
+      "share_pct": 2.1,
+      "stage": "compose.editorial",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 9.89,
+      "x_baseline": 0.99
+    },
+    {
+      "baseline_ms": 20319.7,
+      "id": "compose.templates",
+      "kind": "family",
+      "label": "compose.templates",
+      "measured": true,
+      "median_ci95_ms": [
+        3723.0,
+        25632.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 20318.0,
+      "p95_ms": 24952.2,
+      "parent": "compose",
+      "pin": "compose.templates",
+      "samples_ms": [
+        22233.0,
+        25632.0,
+        20318.0,
+        8670.0,
+        3723.0
+      ],
+      "share_pct": 53.0,
+      "stage": "compose.templates",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.0,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 5175.8,
+      "id": "compose.arrangements",
+      "kind": "family",
+      "label": "compose.arrangements",
+      "measured": true,
+      "median_ci95_ms": [
+        854.0,
+        6349.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 5171.0,
+      "p95_ms": 6223.2,
+      "parent": "compose",
+      "pin": "compose.arrangements",
+      "samples_ms": [
+        5720.0,
+        6349.0,
+        5171.0,
+        2555.0,
+        854.0
+      ],
+      "share_pct": 13.5,
+      "stage": "compose.arrangements",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 9.99,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 2147.0,
+      "id": "compose.crowns",
+      "kind": "family",
+      "label": "compose.crowns",
+      "measured": true,
+      "median_ci95_ms": [
+        819.0,
+        3599.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 2158.0,
+      "p95_ms": 3433.8,
+      "parent": "compose",
+      "pin": "compose.crowns",
+      "samples_ms": [
+        2773.0,
+        3599.0,
+        2158.0,
+        986.0,
+        819.0
+      ],
+      "share_pct": 5.6,
+      "stage": "compose.crowns",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.05,
+      "x_baseline": 1.01
+    },
+    {
+      "baseline_ms": 3028.8,
+      "id": "compose.axes_trials",
+      "kind": "family",
+      "label": "compose.axes_trials",
+      "measured": true,
+      "median_ci95_ms": [
+        557.0,
+        3438.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 3018.0,
+      "p95_ms": 3360.4,
+      "parent": "compose",
+      "pin": "compose.axes_trials",
+      "samples_ms": [
+        3018.0,
+        3438.0,
+        3050.0,
+        1165.0,
+        557.0
+      ],
+      "share_pct": 7.9,
+      "stage": "compose.axes_trials",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 9.96,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 3987.3,
+      "id": "compose.settle_pinned",
+      "kind": "family",
+      "label": "compose.settle_pinned",
+      "measured": true,
+      "median_ci95_ms": [
+        1322.0,
+        11876.0
+      ],
+      "n": 5,
+      "outliers_ms": [
+        11876.0
+      ],
+      "p50_ms": 4003.0,
+      "p95_ms": 10405.2,
+      "parent": "compose",
+      "pin": "compose.settle_pinned",
+      "samples_ms": [
+        4003.0,
+        11876.0,
+        4522.0,
+        1817.0,
+        1322.0
+      ],
+      "share_pct": 10.4,
+      "stage": "compose.settle_pinned",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.04,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": 6747.7,
+      "id": "compose.critic",
+      "kind": "family",
+      "label": "compose.critic",
+      "measured": true,
+      "median_ci95_ms": [
+        2034.0,
+        7469.0
+      ],
+      "n": 5,
+      "outliers_ms": [],
+      "p50_ms": 6748.0,
+      "p95_ms": 7352.0,
+      "parent": "compose",
+      "pin": "compose.critic",
+      "samples_ms": [
+        6884.0,
+        7469.0,
+        6748.0,
+        3704.0,
+        2034.0
+      ],
+      "share_pct": 17.6,
+      "stage": "compose.critic",
+      "status": "baseline",
+      "why": "",
+      "x_10x": 10.0,
+      "x_baseline": 1.0
+    },
+    {
+      "baseline_ms": null,
+      "id": "grab.source",
+      "kind": "stage",
+      "label": "grab \u00b7 source",
+      "measured": true,
+      "median_ci95_ms": [
+        1734.0,
+        6515.0
+      ],
+      "n": 22,
+      "outliers_ms": [],
+      "p50_ms": 3233.5,
+      "p95_ms": 14976.5,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1390.0,
+        1460.0,
+        1461.0,
+        1462.0,
+        1468.0,
+        2221.0,
+        2351.0,
+        5135.0,
+        13419.0,
+        13467.0,
+        15783.0,
+        868.0,
+        1734.0,
+        2353.0,
+        2639.0,
+        3828.0,
+        4914.0,
+        4964.0,
+        6515.0,
+        12307.0,
+        12952.0,
+        15056.0
+      ],
+      "share_pct": 20.9,
+      "stage": "source",
+      "status": "measured",
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "id": "grab.fetch",
+      "kind": "stage",
+      "label": "grab \u00b7 fetch",
+      "measured": true,
+      "median_ci95_ms": [
+        1190.0,
+        4593.0
+      ],
+      "n": 22,
+      "outliers_ms": [],
+      "p50_ms": 1419.5,
+      "p95_ms": 10633.0,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1190.0,
+        1393.0,
+        1394.0,
+        1443.0,
+        1396.0,
+        1454.0,
+        1947.0,
+        4593.0,
+        10463.0,
+        10638.0,
+        10982.0,
+        818.0,
+        973.0,
+        962.0,
+        985.0,
+        969.0,
+        977.0,
+        1280.0,
+        3803.0,
+        9538.0,
+        10305.0,
+        10537.0
+      ],
+      "share_pct": 9.2,
+      "stage": "fetch",
+      "status": "measured",
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "id": "grab.store",
+      "kind": "stage",
+      "label": "grab \u00b7 store",
+      "measured": true,
+      "median_ci95_ms": [
+        214.0,
+        2607.0
+      ],
+      "n": 22,
+      "outliers_ms": [],
+      "p50_ms": 1330.0,
+      "p95_ms": 5191.3,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        11.0,
+        4.0,
+        6.0,
+        3.0,
+        2.0,
+        214.0,
+        895.0,
+        487.0,
+        2721.0,
+        2416.0,
+        5256.0,
+        16.0,
+        726.0,
+        1024.0,
+        1636.0,
+        2821.0,
+        3910.0,
+        3962.0,
+        2607.0,
+        1963.0,
+        2380.0,
+        5483.0
+      ],
+      "share_pct": 8.6,
+      "stage": "store",
+      "status": "measured",
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 10587.5,
+      "fetch_samples_ms": [
+        10638.0,
+        10537.0
+      ],
+      "id": "source.149646b1",
+      "kind": "source",
+      "label": "grab \u00b7 source 149646b1",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 13185.5,
+      "p95_ms": 13395.6,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        13419.0,
+        12952.0
+      ],
+      "share_pct": 85.3,
+      "source_id": "149646b1-c0df-4377-b12c-7009042a86de",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 2550.5,
+      "store_samples_ms": [
+        2721.0,
+        2380.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1183.0,
+      "fetch_samples_ms": [
+        1393.0,
+        973.0
+      ],
+      "id": "source.2d2b3640",
+      "kind": "source",
+      "label": "grab \u00b7 source 2d2b3640",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 3632.5,
+      "p95_ms": 4785.9,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        2351.0,
+        4914.0
+      ],
+      "share_pct": 23.5,
+      "source_id": "2d2b3640-6b85-435a-8173-8a7706904e45",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 2402.5,
+      "store_samples_ms": [
+        895.0,
+        3910.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1613.5,
+      "fetch_samples_ms": [
+        1947.0,
+        1280.0
+      ],
+      "id": "source.3937a1f2",
+      "kind": "source",
+      "label": "grab \u00b7 source 3937a1f2",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 2287.0,
+      "p95_ms": 2346.4,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        2221.0,
+        2353.0
+      ],
+      "share_pct": 14.8,
+      "source_id": "3937a1f2-8cde-4367-bd84-57dbb71ee813",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 619.0,
+      "store_samples_ms": [
+        214.0,
+        1024.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1004.0,
+      "fetch_samples_ms": [
+        1190.0,
+        818.0
+      ],
+      "id": "source.6a0cc041",
+      "kind": "source",
+      "label": "grab \u00b7 source 6a0cc041",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 1129.0,
+      "p95_ms": 1363.9,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1390.0,
+        868.0
+      ],
+      "share_pct": 7.3,
+      "source_id": "6a0cc041-d357-447b-8c7d-f9948372256b",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 13.5,
+      "store_samples_ms": [
+        11.0,
+        16.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1215.5,
+      "fetch_samples_ms": [
+        1454.0,
+        977.0
+      ],
+      "id": "source.77ee56da",
+      "kind": "source",
+      "label": "grab \u00b7 source 77ee56da",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 1601.0,
+      "p95_ms": 1720.7,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1468.0,
+        1734.0
+      ],
+      "share_pct": 10.4,
+      "source_id": "77ee56da-ee15-46cf-b621-c62bc50b276b",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 364.0,
+      "store_samples_ms": [
+        2.0,
+        726.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 10000.5,
+      "fetch_samples_ms": [
+        10463.0,
+        9538.0
+      ],
+      "id": "source.7c992b67",
+      "kind": "source",
+      "label": "grab \u00b7 source 7c992b67",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 15419.5,
+      "p95_ms": 15746.6,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        15783.0,
+        15056.0
+      ],
+      "share_pct": 99.7,
+      "source_id": "7c992b67-815c-4bd3-96e2-b26108aa329b",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 5369.5,
+      "store_samples_ms": [
+        5256.0,
+        5483.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1179.0,
+      "fetch_samples_ms": [
+        1396.0,
+        962.0
+      ],
+      "id": "source.afb97312",
+      "kind": "source",
+      "label": "grab \u00b7 source afb97312",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 2050.5,
+      "p95_ms": 2580.1,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1462.0,
+        2639.0
+      ],
+      "share_pct": 13.3,
+      "source_id": "afb97312-ddf2-4e34-909f-f8048084fa30",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 819.5,
+      "store_samples_ms": [
+        3.0,
+        1636.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 4198.0,
+      "fetch_samples_ms": [
+        4593.0,
+        3803.0
+      ],
+      "id": "source.be02a7b6",
+      "kind": "source",
+      "label": "grab \u00b7 source be02a7b6",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 5825.0,
+      "p95_ms": 6446.0,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        5135.0,
+        6515.0
+      ],
+      "share_pct": 37.7,
+      "source_id": "be02a7b6-d9cd-4c54-b273-4303fe5d2d4e",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 1547.0,
+      "store_samples_ms": [
+        487.0,
+        2607.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1181.5,
+      "fetch_samples_ms": [
+        1394.0,
+        969.0
+      ],
+      "id": "source.c07c45fa",
+      "kind": "source",
+      "label": "grab \u00b7 source c07c45fa",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 2644.5,
+      "p95_ms": 3709.7,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1461.0,
+        3828.0
+      ],
+      "share_pct": 17.1,
+      "source_id": "c07c45fa-8d11-496e-9a41-24e71638974f",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 1413.5,
+      "store_samples_ms": [
+        6.0,
+        2821.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 1214.0,
+      "fetch_samples_ms": [
+        1443.0,
+        985.0
+      ],
+      "id": "source.d7a797b8",
+      "kind": "source",
+      "label": "grab \u00b7 source d7a797b8",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 3212.0,
+      "p95_ms": 4788.8,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        1460.0,
+        4964.0
+      ],
+      "share_pct": 20.8,
+      "source_id": "d7a797b8-3cc2-4f22-becf-ab0af5019980",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 1983.0,
+      "store_samples_ms": [
+        4.0,
+        3962.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    },
+    {
+      "baseline_ms": null,
+      "fetch_ms": 10643.5,
+      "fetch_samples_ms": [
+        10982.0,
+        10305.0
+      ],
+      "id": "source.fa098d02",
+      "kind": "source",
+      "label": "grab \u00b7 source fa098d02",
+      "measured": true,
+      "median_ci95_ms": null,
+      "n": 2,
+      "outliers_ms": [],
+      "p50_ms": 12887.0,
+      "p95_ms": 13409.0,
+      "parent": "grab",
+      "pin": "",
+      "samples_ms": [
+        13467.0,
+        12307.0
+      ],
+      "share_pct": 83.3,
+      "source_id": "fa098d02-a2a6-4f0c-805d-de3859926d86",
+      "stage": "source",
+      "status": "measured",
+      "store_ms": 2189.5,
+      "store_samples_ms": [
+        2416.0,
+        1963.0
+      ],
+      "why": "",
+      "x_10x": null,
+      "x_baseline": null
+    }
+  ],
+  "schema": "tdt.eval.v1",
+  "tolerance": 1.5,
+  "tolerance_basis": "three runs at the joined stack tip, pool_sha 3227f638, profile laptop-shared, workers 2: compose p50 38 339 / 48 157 / 55 227 ms (max/min 1.44 under machine load 15-19 on 18 cores); band 1.50",
+  "tools": {
+    "compose_bench_schema": "tdt.bench.v2",
+    "eval_schema": "tdt.eval.v1",
+    "python": "3.13.15",
+    "regrade": "eval.py --json (the snapshot carries every raw sample)"
+  },
+  "why": "the measured baseline of the reader's waits at the joined stack tip (telemetry-chain-pass2 + perf-loop-a-stages-pass3 + perf-loop-b-bench-followups); the 10x programme lowers these pins",
+  "workers": 2
+}

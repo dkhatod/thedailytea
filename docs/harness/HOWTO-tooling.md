@@ -346,3 +346,13 @@ derives, what it cannot, and the order is the docstring of `scripts/rederive.py`
 `land_train.DERIVED` adds the four generated-doc paths (`rederive.DOC_PINS`): a train conflict whose every
 path is derived resolves to `--ours`, commits, and `scripts/rederive.py` rewrites it; a conflict on any
 hand-written doc still stops the train naming the lane and the path.
+
+## `make eval` / `make check-perf` — the reader's waits, measured and gated
+
+One command answers *where does the reader's wait go, and how far are we from 10x?*: `make eval`
+prints the scorecard, bottleneck leaderboard and 10x ladder (`ARGS=--json` raw samples,
+`ARGS=--record` writes `harness/perf/eval.json`, `ARGS=--fast` 1 warm-up + 1 issue);
+`make check-perf` gates the snapshot against `scripts/perf_baseline.json` inside `verify-static`
+(exit 2 NOT MEASURED / NOT COMPARABLE, only-falls `--write`, raise door
+`scripts/perf_raise_reasons.json`). The journeys, their entry points, the loop and the limits are
+`docs/harness/PERF.md`; the rows are data in `harness/perf/journeys.toml`.
