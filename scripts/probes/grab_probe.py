@@ -67,9 +67,7 @@ def _add(label: str, ms: float) -> None:
     CALLS[src][label] += 1
 
 
-def _wrap(
-    obj: Any, name: str, label: str | None = None, *, capture: Any = None
-) -> None:
+def _wrap(obj: Any, name: str, label: str | None = None, *, capture: Any = None) -> None:
     """Time `obj.name` (sync or async) into PHASES for the current source."""
     label = label or name
     orig = getattr(obj, name)
@@ -331,9 +329,7 @@ def union_ms(http: list[dict[str, Any]]) -> float:
     return total
 
 
-def decompose(
-    per_source: dict[str, dict[str, Any]], wall_ms: float
-) -> dict[str, Any]:
+def decompose(per_source: dict[str, dict[str, Any]], wall_ms: float) -> dict[str, Any]:
     """Network floor vs local vs tail, in ms, from the per-source rows.
 
     `net_union_ms` is the time the source had at least one request in flight (the origin's own
