@@ -9,9 +9,8 @@ did not. This is the order they run in, and what each pin can and cannot derive:
 
     pin                                 derived by                       cannot derive
     ----------------------------------  -------------------------------  -----------------------
-    evidence/projection/census.json     evidence/projection/census.py    `CLASSES` (a new
-                                                                         page-orphan needs a row in
-                                                                         census_classes.py)
+    evidence/projection/census.json     evidence/projection/census.py    `CLASSES` in
+                                                                         census_classes.py
     EXPECTED (script population)        this file: scripts/*.py count    -- (a plain count)
     scripts/reachable_pins.json counts  this file: reachable.judged()    `why`/`expires` of a
                                                                          manual/one-shot/orphan/

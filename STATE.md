@@ -21,5 +21,10 @@ the train (pass-2 work); `docs/concepts.md` is a generated pin missing from `red
 `evidence/projection/census.py`'s `CLASSES` moved to `census_classes.py` (929/929 budget, split
 per its recorded debt reason).
 
-Next: final commit -> `uv run python scripts/rederive.py` (walls-refresh ~190 s) -> commit pins ->
+Checks so far at this tree: `static_delta --base c7178e1f5` PASS (0 new, 0 pre-existing);
+`check_sizes --changed c7178e1f5` 0 over budget (census.py 782 lines named debt, was 929);
+walls re-read green (sabotage 43/43 BITE, parameter-proofs 17/17, scenarios 49, parity 76);
+18 land-train tests + 307 owning tests green after the last fixes.
+
+Next: final commit of the three land-suite reds' fixes -> `rederive.py` -> commit pins ->
 `make land-suite` -> commit receipt alone -> `make tip-audit ARGS=--require-tip` -> report.
