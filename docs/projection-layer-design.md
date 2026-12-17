@@ -377,7 +377,8 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 |---|:-:|:-:|:-:|:-:|
 | `harness/selftest.toml` (rows for every tool) | ● | ● | ● | ● |
 | `Makefile` (the new `view` target) | ● | ● | ● | ● |
-| `scripts/explain_provenance.py` | ● | ● | ● | ● |
+| `scripts/explain_provenance.py` | | ● | ● | ● |
+| `scripts/explain_provenance_rows.py` | ● | ● | ● | |
 | `scripts/explain_non_gates.py` | | ● | ● | ● |
 | `scripts/explain_gates.py` | | | | ● |
 | `scripts/explain_targets.py`, `explain_queue.py` | | ● | ● | |

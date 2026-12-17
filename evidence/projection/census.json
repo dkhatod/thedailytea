@@ -2707,7 +2707,7 @@
     "scripts/__init__.py",
     "scripts/blind_pins.json",
     "scripts/check_doc_citations.py",
-    "scripts/explain_provenance.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/impact.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
