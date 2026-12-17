@@ -1,7 +1,5 @@
 """A red selected run names its counts and its failing tests — never only `selected N of M`."""
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 
@@ -37,13 +35,14 @@ def test_the_observers_hidden_logs_are_read_and_plain_output_is_left_alone(tmp_p
     assert tests_reds.with_observer_logs("no observer\n") == "no observer\n"
 
 
-def test_a_red_selected_run_prints_the_nodeid_pytest_printed(
+def test_a_red_selected_run_prints_every_nodeid_pytest_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     probe = tmp_path / "test_probe.py"
-    probe.write_text("def test_bad():\n    assert False\n", encoding="utf-8")
-    code = tests_cmd.main(["--files", str(probe), "--mem", "1500", "--timeout", "120"])
+    probe.write_text("".join(f"def test_b{i}(): assert 0\n" for i in range(3)), encoding="utf-8")
+    assert tests_cmd.main(["--files", str(probe), "--mem", "1500", "--timeout", "120"]) == 1
     out = capsys.readouterr().out.splitlines()
-    assert code == 1 and out[0].startswith("tests: 0 passed, 1 failed"), out
-    assert any("FAILED" in line and "test_bad" in line for line in out[1:]), out
+    assert out[0].startswith("tests: 0 passed, 3 failed"), out
+    failed = [one for one in out[1:] if one.startswith("   FAILED ")]
+    assert len(failed) == 3 and all("test_probe.py::test_b" in one for one in failed), out

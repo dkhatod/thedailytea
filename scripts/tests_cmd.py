@@ -190,11 +190,11 @@ def deselect_lines(deselects: Iterable[str], why: str) -> list[str]:
 
 def run_guarded(
     argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
-) -> tuple[int, list[str]]:
-    """Run under the guard, echo the child's own output to stderr, return its code and its lines.
+) -> tuple[int, str]:
+    """Run under the guard, echo the child's output to stderr, return its code and bounded tail.
 
     The child's stdout+stderr go to *our* stderr, not to our stdout: the summary line is the only
-    thing on stdout, so `make tests > log` keeps the one line and a redirected run keeps the log.
+    thing on stdout; the log is echoed in full, but only the last `tests_reds.TAIL_BYTES` are held.
     """
     env = {
         **os.environ,
@@ -213,13 +213,13 @@ def run_guarded(
         text=True,
         bufsize=1,
     )
-    lines: list[str] = []
+    held = ""
     if done.stdout is not None:
         for line in done.stdout:
-            lines.append(line)
             sys.stderr.write(line)
+            held = (held + line)[-tests_reds.TAIL_BYTES :]
     sys.stderr.flush()
-    return done.wait(), lines
+    return done.wait(), held
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="tdt-tests-") as tmp:
         receipt = Path(tmp) / "guard.receipt"
-        code, lines = run_guarded(
+        code, output = run_guarded(
             observed(child(files, deselects, args.args, width=width)),
             cap_mb=args.mem,
             timeout=args.timeout,
@@ -256,13 +256,13 @@ def main(argv: list[str] | None = None) -> int:
         guard, counts = guard_of(receipt), counts_of(receipt)
         took, peak = (guard.seconds, guard.peak_mb) if guard else (None, None)
         print(summary_line(counts, seconds=took, peak_mb=peak, code=code))
-        reds = tests_reds.red_lines(tests_reds.with_observer_logs("".join(lines)), code)
+        text = tests_reds.with_observer_logs(output)
+        reds = tests_reds.red_lines(text, tests_reds.RED_SHOWN)
         for line in [*reds, *deselect_lines(deselects, args.why)]:
             print(line)
         if (missed := ignored_deselect_line(deselects, counts)) is not None:
             print(missed)
-        print(cap_line(files, args.mem))
-        print(fold_receipt())
+        print(cap_line(files, args.mem), fold_receipt(), sep="\n")
     # `make` returns 2 for ANY failed recipe, so the target's status cannot say 1 from 2: the
     # child's own code is the last line this prints, to stderr, the rule `make verdict` follows.
     print(

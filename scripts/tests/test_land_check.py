@@ -553,11 +553,14 @@ def test_the_worker_knob_is_honoured_and_clamped_by_the_rung(
 def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
     tmp_path: Path,
 ) -> None:
-    """`_summary` picked verify-changed's `selected 20 of 827`; the counts line is the answer."""
+    """`_summary` picked `selected 20 of 827` and then `cap 4000 MB guessed … 21 of 21`."""
     output = (
         "verify-changed: selected 20 of 827 test file(s); 807 not selected, none of them reached\n"
-        "tests: 245 passed, 2 failed, 0 error, 0 deselected, 1 skipped · 76 s · exit 1\n"
+        "tests: 245 passed, 2 failed, 0 error, 0 deselected, 1 skipped · 76 s · peak 700 MB"
+        " · exit 1\n"
         "   FAILED scripts.tests.test_x::test_y — assert False\n"
+        "   cap 4000 MB guessed: no recorded peak for 21 of 21 file(s); make cost CMD=… prices it\n"
+        "   lake: 1 receipt(s) folded in\n"
     )
 
     def red(argv, *, cwd=None, timeout=None):
