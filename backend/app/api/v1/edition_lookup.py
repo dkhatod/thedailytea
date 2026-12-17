@@ -24,7 +24,9 @@ from app.services.edition_lookup import edition_by_number
 
 router = APIRouter(tags=["editions"], dependencies=[Depends(require_same_origin)])
 
-_IMMUTABLE_CACHE = "private, max-age=3600, immutable"
+# The payload mixes the immutable by-number match with the *mutable* `recent` sidebar
+# page (newest editions), so it must revalidate: one minute, private, never `immutable`.
+_LOOKUP_CACHE = "private, max-age=60"
 
 
 class NotFoundError(AppError):
@@ -75,4 +77,4 @@ async def get_edition_by_number(
         recent=[_summary(row) for row in found["recent"]],
         has_more=bool(found["has_more"]),
     )
-    return await etag_body(request, body.model_dump(mode="json"), _IMMUTABLE_CACHE)
+    return await etag_body(request, body.model_dump(mode="json"), _LOOKUP_CACHE)

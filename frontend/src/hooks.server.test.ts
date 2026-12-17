@@ -58,6 +58,36 @@ describe('the read path hook: compression, ETag and cache policy (read-path-1)',
 		expect(response.headers.get('content-encoding')).toBe('gzip');
 	});
 
+	it('answers 304 for a comma list or * in If-None-Match (weak comparison)', async () => {
+		const first = await call();
+		const etag = first.headers.get('etag')!;
+
+		for (const header of [`"other", ${etag}`, '*']) {
+			const conditional = await call({
+				headers: { 'accept-encoding': 'gzip', 'if-none-match': header }
+			});
+			expect(conditional.status).toBe(304);
+			expect(conditional.headers.get('etag')).toBe(etag);
+			expect(conditional.headers.get('cache-control')).toBe(EDITION_HTML_CACHE_CONTROL);
+			expect(conditional.headers.get('vary')?.toLowerCase()).toContain('accept-encoding');
+			expect(await conditional.text()).toBe('');
+		}
+
+		const stale = await call({
+			headers: { 'accept-encoding': 'gzip', 'if-none-match': '"stale"' }
+		});
+		expect(stale.status).toBe(200);
+	});
+
+	it('gives the gzip and identity HTML different strong ETags (different bytes)', async () => {
+		const gzip = await call();
+		const identity = await call({ headers: { 'accept-encoding': 'identity' } });
+
+		expect(gzip.headers.get('etag')).not.toBe(identity.headers.get('etag'));
+		expect(gzip.headers.get('etag')).not.toMatch(/^W\//);
+		expect(identity.headers.get('etag')).not.toMatch(/^W\//);
+	});
+
 	it('serves identity HTML with an ETag when the reader refuses gzip', async () => {
 		const response = await call({ headers: { 'accept-encoding': 'identity' } });
 

@@ -1,6 +1,8 @@
 /**
- * The read path's server hook: SSR HTML is compressed and given an ETag over the bytes
- * actually sent, and the edition page carries its private cache policy (read-path-1).
+ * The read path's server hook: SSR HTML is compressed, given a strong ETag over the bytes
+ * actually sent (so the gzip and identity tags differ), and the edition page carries its
+ * private cache policy (read-path-1). The hook also answers `If-None-Match` itself — a
+ * single tag, comma list or `*` — because SvelteKit's built-in 304 matches only one tag.
  *
  * Measured before this lane (read-path-scout-2026-12-17 §4.3): the built adapter-node
  * server answered 137 KB / 656 KB of HTML with no `content-encoding` and no
@@ -13,7 +15,8 @@ import {
 	acceptsGzip,
 	appendVary,
 	EDITION_HTML_CACHE_CONTROL,
-	etagFor
+	etagFor,
+	ifNoneMatchMatches
 } from '#lib/server/httpCache.js';
 
 const gzipAsync = promisify(gzip);
@@ -36,17 +39,23 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	const raw = new Uint8Array(await response.arrayBuffer());
 	headers.set('vary', appendVary(headers.get('vary'), 'Accept-Encoding'));
-	if (
+	const compress =
 		raw.byteLength >= MIN_GZIP_BYTES &&
 		event.request.method !== 'HEAD' &&
-		acceptsGzip(event.request.headers.get('accept-encoding'))
-	) {
-		const compressed = await gzipAsync(raw);
+		acceptsGzip(event.request.headers.get('accept-encoding'));
+	const body = compress ? await gzipAsync(raw) : raw;
+	if (compress) {
 		headers.set('content-encoding', 'gzip');
-		headers.delete('content-length');
-		headers.set('etag', etagFor(compressed));
-		return new Response(compressed, { status: 200, headers });
 	}
-	headers.set('etag', etagFor(raw));
-	return new Response(raw, { status: 200, headers });
+	// Strong: one tag per exact byte stream, so gzip and identity never share a tag.
+	const etag = etagFor(body);
+	headers.set('etag', etag);
+	if (ifNoneMatchMatches(event.request.headers.get('if-none-match'), etag)) {
+		// SvelteKit's own 304 matches only a single tag; this makes the HTML path list- and
+		// `*`-aware with the same weak comparison the plan route uses (RFC 9110 §13.1.2).
+		headers.delete('content-length');
+		return new Response(null, { status: 304, headers });
+	}
+	headers.delete('content-length');
+	return new Response(body, { status: 200, headers });
 };

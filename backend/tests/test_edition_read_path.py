@@ -131,7 +131,7 @@ async def test_conditional_detail_answers_304_with_no_body(
     first = await client.get(f"/v1/editions/{edition_id}")
     assert first.status_code == 200, first.text
     etag = first.headers["etag"]
-    assert etag.startswith('"') and etag.endswith('"'), "a strong ETag"
+    assert etag.startswith('W/"') and etag.endswith('"'), "a weak ETag shared across codings"
     assert "private" in first.headers["cache-control"]
     assert "immutable" in first.headers["cache-control"]
     assert "accept-encoding" in first.headers.get("vary", "").lower()
@@ -143,10 +143,12 @@ async def test_conditional_detail_answers_304_with_no_body(
     assert "immutable" in second.headers["cache-control"]
     assert "accept-encoding" in second.headers.get("vary", "").lower()
 
-    # A weak form of the same validator still matches (If-None-Match compares weakly).
-    weak = await client.get(f"/v1/editions/{edition_id}", headers={"if-none-match": f"W/{etag}"})
-    assert weak.status_code == 304
-    assert weak.content == b""
+    # A strong form of the same opaque tag matches too (If-None-Match compares weakly).
+    strong_form = await client.get(
+        f"/v1/editions/{edition_id}", headers={"if-none-match": etag[2:]}
+    )
+    assert strong_form.status_code == 304
+    assert strong_form.content == b""
 
     stale = await client.get(
         f"/v1/editions/{edition_id}", headers={"if-none-match": '"some-other-body"'}
@@ -165,6 +167,7 @@ async def test_conditional_plan_answers_304_with_no_body(
     first = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
     assert first.status_code == 200, first.text
     etag = first.headers["etag"]
+    assert "private" in first.headers["cache-control"]
     assert "immutable" in first.headers["cache-control"]
     assert "accept-encoding" in first.headers.get("vary", "").lower()
 
@@ -195,6 +198,7 @@ async def test_conditional_list_and_cuts_answer_304(
 
     listing = await client.get(f"/v1/profiles/{profile}/editions")
     assert listing.status_code == 200
+    assert "private" in listing.headers["cache-control"]
     again = await client.get(
         f"/v1/profiles/{profile}/editions",
         headers={"if-none-match": listing.headers["etag"]},
@@ -205,12 +209,46 @@ async def test_conditional_list_and_cuts_answer_304(
     edition_id = listing.json()["items"][0]["id"]
     cuts = await client.get(f"/v1/editions/{edition_id}/cuts")
     assert cuts.status_code == 200
+    assert "private" in cuts.headers["cache-control"]
     cuts_again = await client.get(
         f"/v1/editions/{edition_id}/cuts",
         headers={"if-none-match": cuts.headers["etag"]},
     )
     assert cuts_again.status_code == 304
     assert cuts_again.content == b""
+
+
+async def test_gzip_and_identity_share_one_weak_etag(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A strong validator must name the exact bytes sent; the body travels gzip or identity.
+
+    So the shared validator is weak (RFC 9110 §8.8.3.3) and 304 matches whichever coding
+    the client stored.
+    """
+    user = await make_user(session)
+    edition_id, _ = await compose_edition(session, user_id=user)
+    await auth(client, session, user)
+    url = f"/v1/editions/{edition_id}/plan"
+
+    identity = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": "identity"})
+    gzip = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": "gzip"})
+    assert identity.status_code == 200 and gzip.status_code == 200
+    assert identity.headers.get("content-encoding") is None
+    assert gzip.headers.get("content-encoding") == "gzip"
+    assert identity.headers["etag"] == gzip.headers["etag"]
+    assert identity.headers["etag"].startswith('W/"')
+
+    for headers in (
+        {"accept-encoding": "identity", "if-none-match": gzip.headers["etag"]},
+        {"accept-encoding": "gzip", "if-none-match": identity.headers["etag"]},
+        {"accept-encoding": "gzip", "if-none-match": f'"other", {gzip.headers["etag"]}'},
+        {"accept-encoding": "gzip", "if-none-match": "*"},
+    ):
+        conditional = await client.get(url, params={"frame": "a4"}, headers=headers)
+        assert conditional.status_code == 304, headers
+        assert conditional.content == b""
+        assert conditional.headers["etag"] == gzip.headers["etag"]
 
 
 # --- Compression on the internal hop -------------------------------------------------
@@ -262,7 +300,12 @@ async def test_by_number_lookup_returns_the_edition_its_neighbours_and_the_sideb
     assert body["next"]["number"] == 3
     assert [row["number"] for row in body["recent"]] == [3, 2, 1]
     assert body["has_more"] is False
-    assert "immutable" in response.headers["cache-control"]
+    # The payload carries the mutable `recent` sidebar, so it is private and short-lived,
+    # never `immutable` (a new edition must show up on the next open).
+    cache_control = response.headers["cache-control"]
+    assert "private" in cache_control
+    assert "immutable" not in cache_control
+    assert "max-age=60" in cache_control
     assert response.headers["etag"]
 
     conditional = await client.get(

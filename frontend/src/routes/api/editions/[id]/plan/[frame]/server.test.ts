@@ -46,7 +46,7 @@ describe('the plan route: ETag, 304 and immutable caching (read-path-1)', () => 
 		expect(response.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
 		expect(response.headers.get('vary')?.toLowerCase()).toContain('accept-encoding');
 		const etag = response.headers.get('etag');
-		expect(etag).toMatch(/^".+"$/);
+		expect(etag).toMatch(/^W\/".+"$/);
 		const body = gunzipSync(new Uint8Array(await response.arrayBuffer()));
 		expect(JSON.parse(new TextDecoder().decode(body)).edition_id).toBe('ed-1');
 	});
@@ -76,7 +76,23 @@ describe('the plan route: ETag, 304 and immutable caching (read-path-1)', () => 
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get('content-encoding')).toBeNull();
-		expect(response.headers.get('etag')).toMatch(/^".+"$/);
+		expect(response.headers.get('etag')).toMatch(/^W\/".+"$/);
 		expect((await response.json()).edition_id).toBe('ed-1');
+	});
+
+	it('names one weak ETag for the gzip and identity codings of the same plan', async () => {
+		const gzip = await call();
+		const identity = await call({ accept_encoding: 'identity' });
+
+		// A strong tag must name the exact bytes sent; gzip and identity are different bytes,
+		// so the shared validator is weak (RFC 9110 §8.8.3.3).
+		expect(gzip.headers.get('etag')).toBe(identity.headers.get('etag'));
+		const stored = identity.headers.get('etag')!;
+		for (const encoding of ['gzip', 'identity']) {
+			const conditional = await call({ accept_encoding: encoding, if_none_match: stored });
+			expect(conditional.status).toBe(304);
+			expect(conditional.headers.get('etag')).toBe(stored);
+			expect(await conditional.text()).toBe('');
+		}
 	});
 });

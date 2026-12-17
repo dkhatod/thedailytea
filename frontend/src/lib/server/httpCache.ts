@@ -17,13 +17,24 @@ export function etagFor(bytes: Uint8Array | string): string {
 	return `"${createHash('sha256').update(bytes).digest('base64url')}"`;
 }
 
-/** Weak comparison over an If-None-Match list (RFC 9110 §13.1.2). */
+/**
+ * A weak ETag over a body that may be sent gzip or identity: one tag shared by both codings.
+ *
+ * A strong validator must name the exact bytes sent (RFC 9110 §8.8.3.3), so the plan route
+ * hashes its JSON weakly rather than claiming one strong tag for two different byte streams.
+ */
+export function weakEtagFor(bytes: Uint8Array | string): string {
+	return `W/${etagFor(bytes)}`;
+}
+
+/** Weak comparison over an If-None-Match list (RFC 9110 §13.1.2): both sides drop `W/`. */
 export function ifNoneMatchMatches(header: string | null, etag: string): boolean {
 	if (!header) return false;
+	const base = etag.replace(/^W\//, '');
 	for (const raw of header.split(',')) {
 		const candidate = raw.trim();
 		if (candidate === '*') return true;
-		if (candidate.replace(/^W\//, '') === etag) return true;
+		if (candidate.replace(/^W\//, '') === base) return true;
 	}
 	return false;
 }

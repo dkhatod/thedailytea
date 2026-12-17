@@ -141,13 +141,18 @@ URLs.
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.
 - Cursor pagination on lists. Editions are immutable, so reads send long-lived
-  `private` cache headers and a strong ETag; a matching `If-None-Match` answers
-  **304** with no body (RFC 9110 §13.1.2), and every such read states
-  `Vary: Accept-Encoding`. JSON answers above 1 KB are gzipped on the internal hop
-  (`app/http_compression.py`); brotli is not run per request.
+  `private` cache headers (`max-age=3600, immutable`) and a **weak** ETag (`W/"…"`);
+  a matching `If-None-Match` (single tag, comma list or `*`) answers **304** with no
+  body (RFC 9110 §13.1.2), and every such read states `Vary: Accept-Encoding`. The tag
+  is weak because the same JSON travels gzip or identity (`app/http_compression.py`,
+  answers above 1 KB) and a strong validator must name the exact bytes sent (RFC 9110
+  §8.8.3.3);
+  brotli is not run per request. The edition list is `private, max-age=60`.
 - The reader's open path resolves an edition by number in one call:
   `GET /v1/profiles/{id}/editions/by-number/{number}` (edition, nearest older/newer
-  neighbours, newest sidebar page — another reader's paper is 404).
+  neighbours, newest sidebar page — another reader's paper is 404). Its payload mixes
+  the immutable match with the mutable `recent` sidebar, so it is `private,
+  max-age=60` and never `immutable`.
 - Secrets are write-only. The API returns only `has_secret: true`.
 - Configurable size and count caps: layout JSON, source config, sources per
   user, papers per user.
@@ -179,15 +184,19 @@ browser-initiated calls (strips hop-by-hop headers, caps body size, performs the
 Origin check). The app sets security headers including a strict CSP.
 
 **The read path (`frontend/src/hooks.server.ts`, read-path-1).** The built server gzips
-SSR HTML at the default level and names a strong ETag over the bytes sent; SvelteKit
-answers a matching `If-None-Match` with 304. The edition page carries
+SSR HTML at the default level and names a strong ETag over the bytes sent (so the gzip
+and identity tags differ); the hook answers a matching `If-None-Match` — single tag,
+comma list or `*` — with a bodiless 304, because SvelteKit's own 304 matches only one
+tag. The edition page carries
 `Cache-Control: private, max-age=300, stale-while-revalidate=86400` and
 `Vary: Accept-Encoding`. The edition route preloads the curated plan
 (`as="fetch"`, `crossorigin="use-credentials"`, `media="(min-width: 700px)"`) and the
 two curated house faces of the first sheet, and emits one **moderate** `<script
 type="speculationrules">` prefetch for the neighbouring older edition only — never
-the archive. The plan route (`/api/editions/[id]/plan/[frame]`) answers its own ETag
-and 304 with `Cache-Control: private, max-age=31536000, immutable`. The
+the archive. The plan route (`/api/editions/[id]/plan/[frame]`) names one weak ETag
+(`W/"…"`) for the plan's gzip and identity codings and answers a matching
+`If-None-Match` (tag, list or `*`) with 304, under
+`Cache-Control: private, max-age=31536000, immutable`. The
 server-rendered reading-order edition is not hidden from JavaScript readers: it is
 the first frame until the reader has a frame and a plan, so opening an edition shows
 paper before hydration. Off-screen curated sheets use `content-visibility: auto` with
