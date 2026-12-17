@@ -77,7 +77,8 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
     )
     family = sum(len(names) for names in search.templates_for(plan).values())
     arrangements = len(search.candidates(plan, style))
-    expected = int((arrangements + family) * len(steps) * 0.10)
+    declined = len(search.arrangement_offers(plan, style)) - arrangements
+    expected = int((arrangements + declined + family) * len(steps) * 0.10)
     assert counts["template_calls"] == 0, "the walk spent a template candidate"
     assert counts["composes_before_axes"] == arrangements * len(steps), counts
     assert allowance == [expected], (allowance, expected)

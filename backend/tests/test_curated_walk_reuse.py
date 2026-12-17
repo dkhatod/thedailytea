@@ -1,0 +1,161 @@
+"""The walk reuses what it already composed, and offers no arrangement that ties its default.
+
+Study curated-prune-2026-12-16 re-run on the templates-pruned tree (five warm 16-source issues):
+
+- `search.crowns` walks the winning candidate's scale again through `best_at`: 4/5 warm issues,
+  five composes each, every one an exact `(frame, candidate, step)` duplicate of the arrangement
+  walk's own compose (20/20). The incumbent paper already states the step it was composed at
+  (`PagePlan.scale_step`), so the crown reuses it.
+- `news:brief_columns` is a second arrangement offer that never wins (0/12 warm candidates), ties
+  `default`'s whole rank tuple in 10/10 frame-candidates and prints the same papers. Pruning the
+  offer is style data (`score.desk_options.news`).
+
+Both prunes leave the editorial allowance where it was: the declined incumbent scale walk still
+counts in `composed_calls` (docs/decisions.md, 14 December 2026: a budget is an input, never a
+percentage of work performed).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from functools import wraps
+from typing import Any
+
+import pytest
+
+from app.curated.flow import arrange, axes, search
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edition, make_plan
+from tests.curated_editor_fixtures import facts as fact
+from tests.test_curated_critic_fixture import FRAME, page, plan_of
+
+STEPS = (0.0, 0.5)
+
+
+class CastJudge:
+    """A judge object whose cast is empty: the crown's incumbent-scale path runs, then returns.
+
+    `rank` folds the judge's numbers into `(passing, -cost, *numbers[1:])`, so the cast penalty
+    (`rank[4]`) is the judge's fourth number; a negative one opens `crowns`' incumbent step walk.
+    """
+
+    def __call__(self, _paper: Any, _frame: Any) -> tuple[float, ...]:
+        return (0.5, 0.5, 0.5, -1.0)
+
+    def cast_pages(self, _paper: Any, _frame: Any) -> tuple[int, ...]:
+        return ()
+
+
+def _day() -> Any:
+    style = load_style()
+    day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})
+    return style, day, make_plan(day, cut_rule=style.body_cut, style=style)
+
+
+def test_the_walk_composes_no_candidate_at_a_step_it_composed_already(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The crown reuses the incumbent's composed step instead of recomposing its scale walk.
+
+    Reverting the change makes `crowns` call `best_at` on the arrangement winner again, which
+    composes `len(STEPS)` papers whose `(frame, candidate, step)` keys the walk already spent.
+    """
+    style, day, plan = _day()
+    facts = {item.item_id: item for item in day.pool}
+    paper = plan_of([page(1)])
+    seen: list[tuple[str, str, float]] = []
+    allowance: list[int] = []
+    real_trials = axes.trials
+
+    @wraps(real_trials)
+    def counting_trials(**kwargs: Any) -> Any:
+        allowance.append(kwargs["allowance"])
+        return real_trials(**kwargs)
+
+    def compose_at(style: Any, candidate: Any, facts: Any, cuts: Any, frame: Any, step: float):
+        seen.append((frame.frame_id, candidate.identity(), step))
+        return paper
+
+    def cost(*_args: Any) -> float:
+        return 100.0
+
+    monkeypatch.setattr(axes, "trials", counting_trials)
+    arrange.walked(
+        style=style,
+        plan=plan,
+        facts=facts,
+        cuts={},
+        frame=FRAME,
+        steps=STEPS,
+        compose_at=compose_at,
+        cost=cost,
+        judge=CastJudge(),
+    )
+
+    repeats = {key: count for key, count in Counter(seen).items() if count > 1}
+    assert repeats == {}, f"the walk recomposed (frame, candidate, step) keys: {repeats}"
+
+    arrangements = len(search.candidates(plan, style))
+    family = sum(len(names) for names in search.templates_for(plan).values())
+    # The declined incumbent scale walk (len(STEPS)) still counts in the allowance denominator.
+    expected = int((arrangements + family + 1) * len(STEPS) * 0.10)
+    assert allowance == [expected], (allowance, expected)
+
+
+def test_the_tie_duplicate_arrangement_offer_is_not_offered_and_the_budget_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`news:brief_columns` ties the default arrangement and never wins; the offer is pruned.
+
+    Reverting the change (restoring `brief_columns` in `score.desk_options.news`) makes the walk
+    offer two arrangement maps and spend a second family of composes for the same paper and rank.
+    """
+    style, day, plan = _day()
+    facts = {item.item_id: item for item in day.pool}
+    paper = plan_of([page(1)])
+
+    offers = search.arrangement_offers(plan, style)
+    walked_maps = search.candidates(plan, style)
+    assert any("brief_columns" in one.values() for one in offers), offers
+    assert not any("brief_columns" in one.values() for one in walked_maps), walked_maps
+    assert len(walked_maps) == 1, walked_maps
+
+    counts: Counter[str] = Counter()
+    allowance: list[int] = []
+    real_trials = axes.trials
+
+    @wraps(real_trials)
+    def counting_trials(**kwargs: Any) -> Any:
+        counts["composes_before_axes"] = counts["composes"]
+        allowance.append(kwargs["allowance"])
+        return real_trials(**kwargs)
+
+    def compose_at(*_args: Any) -> Any:
+        counts["composes"] += 1
+        return paper
+
+    def cost(*_args: Any) -> float:
+        return 100.0
+
+    def judge(_one: Any, _frame: Any) -> tuple[float, ...]:
+        return (1.0, 1.0, 1.0, 0.0, 1.0)
+
+    monkeypatch.setattr(axes, "trials", counting_trials)
+    composed = arrange.walked(
+        style=style,
+        plan=plan,
+        facts=facts,
+        cuts={},
+        frame=FRAME,
+        steps=STEPS,
+        compose_at=compose_at,
+        cost=cost,
+        judge=judge,
+    )
+    family = sum(len(names) for names in search.templates_for(plan).values())
+    declined = len(offers) - len(walked_maps)
+    expected = int((len(walked_maps) + declined + family) * len(STEPS) * 0.10)
+    assert counts["composes_before_axes"] == len(walked_maps) * len(STEPS), counts
+    assert allowance == [expected], (allowance, expected)
+    chosen = next(one for one in composed.paper.findings if one.code == arrange.CHOSEN)
+    assert "brief_columns" not in chosen.params["tried"], chosen.params["tried"]

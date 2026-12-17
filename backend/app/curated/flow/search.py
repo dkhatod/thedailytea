@@ -69,11 +69,18 @@ def diagnostics(incumbent: Rank, trial: Rank) -> dict[str, float]:
     }
 
 
-def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    """The arrangement maps to try, in the reader's desk order, from style data.
+def arrangement_offers(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
+    """Every arrangement map the style declares for the printed desks, the default first.
 
-    No desk name is known here. A new section adds one `score.desk_options` row and joins
-    with no Python branch; a style without a Score keeps its old empty arrangement.
+    No desk name is known here. A new section adds one `score.desk_options` row and joins with
+    no Python branch; a style without a Score keeps its old empty arrangement.
+
+    The walk composes the first map only (`candidates`): `section_types.Built.arrangements` has
+    no reader, so a desk's other `score.desk_options` names print the same paper and tie the
+    same rank (study curated-prune-2026-12-16 re-run on the templates-pruned tree: the news
+    desk's `brief_columns` option won 0 of 12 warm candidates, 25/25 composes printed the
+    default's paper, 10/10 rank tuples were equal). They stay declared offers and count in the
+    allowance's denominator (`arrange.walked`).
     """
     options = style.score.desk_options if style.score is not None else {}
     defaults = {desk: names[0] for desk, names in options.items() if names}
@@ -86,6 +93,14 @@ def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
             if option != defaults.get(desk.desk_id):
                 maps.append({**defaults, desk.desk_id: option})
     return maps
+
+
+def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
+    """The one arrangement map the walk composes: each printed desk's declared default.
+
+    `arrangement_offers` names the options the style declares beside it.
+    """
+    return arrangement_offers(plan, style)[:1]
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
@@ -180,16 +195,24 @@ def crowns(
     *,
     incumbent: tuple[Candidate, PagePlan, Rank],
     template_desks: Sequence[str] | None = None,
+    reused: Callable[[int], None] | None = None,
 ) -> tuple[Candidate, PagePlan, Rank]:
-    """Crown each judged cast page; keep the best-ranked trial that clears the floor."""
+    """Crown each judged cast page; keep the best-ranked trial that clears the floor.
+
+    The incumbent paper already states the scale it won at (`PagePlan.scale_step`): the family
+    before this one chose it by walking every step of the ladder on this very candidate, so
+    `best_at` would compose the same `(frame, candidate, step)` keys a second time. `reused`
+    reports the walks this call declined, so the caller's allowance denominator keeps its bound
+    (`arrange.walked`; docs/decisions.md, 14 December 2026).
+    """
     candidate, composed, candidate_rank = incumbent
     searchable = tuple(template_desks) if template_desks is not None else tuple(templates_for(plan))
     measure = getattr(judge, "cast_pages", None) if judge is not None else None
     if judge is None or measure is None or len(candidate_rank) < 5 or candidate_rank[4] >= 0:
         return candidate, composed, candidate_rank
-    _, step = best_at(
-        style, plan, facts, cuts, frame, steps, candidate, compose_at, cost, pinned_step=None
-    )
+    step = composed.scale_step
+    if reused is not None:
+        reused(len(steps))
     accepted: dict[str, dict[int, str]] = {}
     while True:
         named = tuple(measure(composed, frame))
