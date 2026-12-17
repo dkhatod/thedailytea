@@ -13,9 +13,9 @@
       "state": "green"
     },
     "sabotage": {
-      "inputs": "b0d00fa623198b30",
-      "seconds": 146.9,
-      "sha": "a8e03bf75",
+      "inputs": "b08d2f2f8d3c837a",
+      "seconds": 105.1,
+      "sha": "58e356815",
       "state": "green"
     },
     "scenarios": {
