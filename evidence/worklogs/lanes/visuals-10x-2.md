@@ -3,6 +3,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T11:05:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~16:05", "stamp": "derived", "why": "lane start: read brief, review, studies, worklog"}
 {"t": "~16:10", "stamp": "derived", "cmd": "git coworktree add -b lane/visuals-10x-2 /tmp/wt-vis2 origin/land/final5; git merge 448d6a911", "exit": 0, "why": "4 conflicts (STATE, docs/projection-layer-design.md, census.json, tip_stamps.json); STATE theirs, doc/census/stamps ours pending rederive at the merged tip"}
 {"t": "~16:18", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 4be8047f5", "exit": 0, "why": "baseline: 0 over budget, 1 over ceiling (census.py 777), matte.py 546/546, explain_provenance.py 700/700, test_performance_telemetry.py 287/287 at 100 %"}
