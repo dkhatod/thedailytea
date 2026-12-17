@@ -3,9 +3,9 @@
 A new script this week cost five hand bumps: `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin `scripts/reachable_pins.json`,
 the projection census `evidence/projection/census.json`, the report page
-`harness/report/report.{md,html}`, and the wall stamps `scripts/tip_stamps.json`. Each has one
-writer already; none of them knew about the others, so a lane had to remember all five, and one
-did not. This is the order they run in, and what each pin can and cannot derive:
+`harness/report/report.{md,html}`, and the wall stamps `scripts/tip_stamps.json`; the generated
+docs (ADR index, concepts ledger, projection quotes) are `rederive_docs.py`'s. Each has one
+writer; this is the order they run in, and what each pin can and cannot derive:
 
     pin                                 derived by                       cannot derive
     ----------------------------------  -------------------------------  -----------------------
@@ -22,22 +22,20 @@ did not. This is the order they run in, and what each pin can and cannot derive:
                                         tree)                            wall: only its own
                                                                          command's run signs it
 
-**Order.** `census.py` first: it walks the tracked tree (module set, Makefile targets, wall inputs),
-so a new module or a moved scope is read before anything derived from that population. Then
-`EXPECTED` and the reachable counts, both plain reads of the same tree. Then the report page: its
-live facts (`check_sizes`, `explain --map`) move when the scope table or the Makefile moves, and
-its provenance sentence names the commit and the cleanliness of the tree it measured. Last the wall
-stamps: `refresh` compares each wall's `git ls-tree HEAD` input digest, so it is true at a commit,
-never mid-edit.
+**Order.** `rederive_docs` rewrites the ADR index and the concepts ledger first: the census counts
+those two docs as consumers. `census.py` next: it walks the tracked tree (module set, Makefile
+targets, wall inputs), so a moved scope is read before anything derived from that population. Then
+`EXPECTED` and the reachable counts, both plain reads of the same tree, then the projection quotes
+from the fresh census. Then the report page: live facts (`check_sizes`, `explain --map`) move with
+the scope table or Makefile; provenance names the commit and cleanliness it measured. Last stamps:
+`refresh` compares each wall's `git ls-tree HEAD` input digest, true at a commit, never mid-edit.
 
-**A dirty tree** gets the worktree-derived pins (census, EXPECTED, reachable counts) and skips the
-two commit-pinned artefacts (report page, stamps) with a line saying why: a page that says `dirty`
-and a stamp that names a sha are not pins, they are noise a lane then commits. Commit, run again.
+**A dirty tree** gets the worktree-derived pins (census, EXPECTED, reachable, docs) and skips the
+commit-pinned report and stamps, saying why: they name a commit, not this tree. Commit, run again.
 
-**It refuses rather than blank.** A writer that exits non-zero is reported and fails the run (2); a
-pin the tree cannot derive -- an unclassified census orphan, a reachable row with no hand
-reason/expiry -- is named and fails the run (1), never auto-filled with a placeholder. Exit: 0
-every pin derived and green · 1 a pin needs a hand decision · 2 a writer failed.
+**It refuses rather than blank.** A writer that exits non-zero fails the run (2); a pin the tree
+cannot derive -- an unclassified census orphan, a reachable row with no hand reason/expiry -- is
+named and fails the run (1), never auto-filled. Exit: 0 green · 1 a hand decision · 2 writer failed.
 
     uv run python scripts/rederive.py
 """
@@ -56,6 +54,8 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from rederive_docs import PATHS as DOC_PINS  # noqa: E402, F401  # pyrefly: ignore[missing-import]
+from rederive_docs import run as _docs  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CENSUS = "evidence/projection/census.py"
 CENSUS_JSON = "evidence/projection/census.json"
@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_census(root), _script_count(root), _reachable(root)])
+    pins = max([_docs(root, _say, lambda: _census(root)), _script_count(root), _reachable(root)])
     worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")
