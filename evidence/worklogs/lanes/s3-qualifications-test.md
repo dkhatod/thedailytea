@@ -6,9 +6,9 @@
 on `land/final5`; at the merge, 18 − 2 stale + 1 `edition_limits` = 17 rows (no `qualifications`
 row: the restored test imports it). Checks green except the lander's stale `suite_green` receipt.
 
-**Wall clock:** 2026-12-17T01:13:19-05:00 → 2026-12-17T01:30:00-05:00 (~17 min)
-**Commands:** 19   **Guarded seconds:** 340 s (verify-changed tests; 326 s of it capacity wait, 11 s tests)
-**Tip at start:** 94c96136d   **Tip at end:** 0863f9ea9 (code + derived wall; this log's commit follows)   **Files touched:** 2 code/state + 1 derived + this log
+**Wall clock:** 2026-12-17T01:13:19-05:00 → 2026-12-17T01:35:00-05:00 (~22 min)
+**Commands:** 21   **Guarded seconds:** 340 s (verify-changed tests; 326 s of it capacity wait, 11 s tests) + 129 s (sabotage wall re-read)
+**Tip at start:** 94c96136d   **Tip at end:** db1fe0082 (code + derived; this log commit follows)   **Files touched:** 2 code/state + 3 derived + this log
 
 ## LOG
 
@@ -28,6 +28,10 @@ row: the restored test imports it). Checks green except the lander's stale `suit
 {"t": "2026-12-17T01:28:48-05:00", "stamp": "observed", "cmd": "git commit scripts/tip_stamps.json (scenarios wall re-read at 9c34a90d5)", "exit": 0, "why": "derive"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at 0863f9ea9)", "exit": 0, "why": "derive"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "checks"}
+{"t": "2026-12-17T01:30:57-05:00", "stamp": "observed", "cmd": "git commit evidence/projection/census.json (tip-audit consumers records 31 -> 32 at this worklog)", "exit": 0, "why": "derive"}
+{"t": "2026-12-17T01:33:20-05:00", "stamp": "observed", "cmd": "rederive -> make sabotage (129.0 s, 47/47 BITE) -> git commit scripts/tip_stamps.json", "exit": 0, "why": "derive"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at db1fe0082)", "exit": 0, "why": "derive"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (clean tree at db1fe0082)", "exit": 1, "why": "checks"}
 ```
 
 ## 1. Where I started, and why there
@@ -87,17 +91,23 @@ is ours: the restored test imports `QualificationRepo`.
 
 ## 5. What I could not find
 
-No test-level pin or budget changed from adding a test file: `rederive.py` printed census
-unchanged (94 universe), EXPECTED 167 unchanged, reachable counts unchanged, and
-`check_sizes --changed` measured the one new file at 404 lines under the 700 ceiling. I could not
-run `test_blind_inventory` on this tree because the file does not exist at `94c96136d`; a scratch
-merge onto final5 was deliberately not attempted (lander-owned landing conflict).
+No *test-level* pin or budget changed from adding a test file: `check_sizes --changed` measured
+the one new file at 404 lines under the 700 ceiling, `EXPECTED` stayed 167, reachable counts
+stayed `{'live': 301, 'manual': 9, 'one-shot': 1, 'orphan': 0}`, and the census universe stayed
+94. The census *tip-audit* consumers record did move 31 → 32 (total 70 → 71) because this
+worklog names `tip-audit` (the census counts files naming the page), so that one derived pin was
+committed. I could not run `test_blind_inventory` on this tree because the file does not exist at
+`94c96136d`; a scratch merge onto final5 was deliberately not attempted (lander-owned landing
+conflict).
 
 `rederive` at the clean tip re-read the `scenarios` wall (stale when the new test file landed;
-`make scenarios` green in 6.6 s, 49 cases) and committed `scripts/tip_stamps.json`; a second clean
-run at `0863f9ea9` reports report `--check` green and 0 of 4 walls stale. `tip-audit
---require-tip` is 69/70 with only the `suite_green` receipt stale (read at `197a98ec507a`) — the
-lander's land-suite step, never run in a lane.
+`make scenarios` green in 6.6 s, 49 cases) and, after the census commit, the `sabotage` wall
+(`make sabotage` green in 129.0 s, 47/47 guards bit, 47 files touched and restored, tree
+unchanged) — each recorded in `scripts/tip_stamps.json`. A later clean run at `db1fe0082` reports
+census / EXPECTED / reachable unchanged, report `--check` green and 0 of 4 walls stale.
+`tip-audit --require-tip` is 69/70 at `db1fe0082`, tree clean, 0 of 4 walls stale, with only the
+`suite_green` receipt stale (read at `197a98ec507a`) — the lander's land-suite step, never run in a
+lane.
 
 ## 6. Where I waited
 
@@ -135,7 +145,8 @@ queued ~250 s. Total guarded seconds 340 s, of which ~326 s is waiting, not comp
 - `make verify-changed`: green, static 10.2 s + tests 339.9 s (11 s child), selected 1 of 766 test
   files (evidenced). Neighbours 10 + 41 passed (evidenced). Red-first mutation time ~8 s each
   (evidenced). `tip-audit --require-tip`: 69/70, 1 red `suite_green` stale (lander's), 0 of 4
-  walls stale, tree clean at `0863f9ea9` (evidenced; exit 1 because the receipt is stale).
+  walls stale, tree clean at `db1fe0082` (evidenced; exit 1 because the receipt is stale).
+  Wall re-reads after the tree moved: scenarios 6.6 s, sabotage 129.0 s (evidenced).
 
 ## 10. Tools I did not use, and why
 
