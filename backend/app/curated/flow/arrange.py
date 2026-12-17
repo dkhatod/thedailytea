@@ -155,9 +155,8 @@ def walked(
     # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
     # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
     # arrangement options beside each desk's default (amendment 39) and the template family (38).
-    declined = len(arrangement_offers(seed, style)) - 1
-    offered = sum(len(names) for names in templates_for(seed).values())
-    composed_calls += (declined + offered) * len(steps)
+    composed_calls += (len(arrangement_offers(seed, style)) - 1) * len(steps)
+    composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     candidate, composed, rank = search.crowns(
         style,
         seed,
