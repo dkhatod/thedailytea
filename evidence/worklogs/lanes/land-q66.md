@@ -2,7 +2,7 @@
 
 **Wall clock:** lane start ~05:32 → end at the merge (derived from commit times; no clock read at start)
 **Commands:** the ordered log is the `## LOG` block below. **Guarded seconds:** 90 s owning tests +
-~170 s walls refresh + two land-suites (first red 320.1 s on stale docs/concepts.md; second green).
+~170 s walls refresh + land-suite (first red 320.1 s on stale docs/concepts.md; green 301.7 s at 1881 passed after the rebuild; the E501 comment fix in test_check_sizes_write_tree.py forced one receipt re-run).
 **Tip at start:** `3ba49ad90` **Tip at end:** merge commit on `land/final5`
 **Files touched:** 15 tracked in the rebased lane + 5 derived commits (`sizes`, `pins`, `report`,
 `walls`, landing worklog/state)
@@ -58,6 +58,9 @@ collection.
   of 2614`), which staled parameter-proofs (41.5 s) and scenarios (4.2 s), both green; the clean
   suite was re-run after it. Lesson: `make concepts ARGS=--check` belongs in the derived sweep
   before the single suite.
+- **`land-check` first pass red on static delta (ruff E501)** in my compressed comment in
+  `scripts/tests/test_check_sizes_write_tree.py` (lines >100 chars); rewrapped to 49 lines / <=100
+  chars, then the receipt re-ran on the final tree. Lesson: `static_delta --base` before a suite.
 - One retried tool call (`ctx_execute` rejected an empty `code` argument) — ~5 s.
 
 ## 5. What I could not find
