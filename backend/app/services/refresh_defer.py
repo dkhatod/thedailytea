@@ -3,8 +3,9 @@
 A source still fetching at its run's deadline is not silently cancelled: the deadline is a
 **deferral** — `source_state.next_fetch_at = now + DEFER_AFTER_S` — and the source is
 skipped until then. Only refused work (4xx, robots, SSRF; recorded on the run) or work
-superseded by a newer attempt (the fence refuses its store) is dropped. Per-source commits
-near the deadline mean items already stored stay stored.
+superseded by a newer attempt (the fence refuses its store) is dropped. A source that
+finished keeps its committed rows; the cut source's uncommitted run rolls back and the
+deferral retries it after `DEFER_AFTER_S`.
 """
 
 from __future__ import annotations

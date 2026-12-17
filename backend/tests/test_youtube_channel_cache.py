@@ -106,3 +106,41 @@ async def test_shorts_checks_fan_out_to_eight_and_cover_every_video(youtube) -> 
     assert web.peak == youtube.SHORTS_CONCURRENCY
     assert youtube.SHORTS_CONCURRENCY >= 8, f"shorts concurrency is {youtube.SHORTS_CONCURRENCY}"
     assert {item["payload"]["video"]["is_short"] for item in items} == {True}
+
+
+async def test_a_stale_cached_channel_id_is_refreshed_when_its_feed_answers_404(youtube) -> None:
+    """A stale cached id (feed 404) pops the cache and re-reads the page once for the new id."""
+    stale = "UCstale0000000000000000"
+
+    class StaleFeedWeb:
+        def __init__(self) -> None:
+            self.page_gets = 0
+            self.feed_ids: list[str] = []
+
+        async def handler(self, request: httpx.Request) -> httpx.Response:
+            url = request.url
+            if url.path == "/@mkbhd":
+                self.page_gets += 1
+                return httpx.Response(200, content=HANDLE_PAGE)
+            if url.path == "/feeds/videos.xml":
+                channel = url.params.get("channel_id", "")
+                self.feed_ids.append(str(channel))
+                if channel != CHANNEL:
+                    return httpx.Response(404)
+                return httpx.Response(200, content=feed(15))
+            if url.path.startswith("/shorts/"):
+                return httpx.Response(200)
+            return httpx.Response(404)
+
+        def ctx(self) -> HostContext:
+            client = httpx.AsyncClient(transport=httpx.MockTransport(self.handler))
+            return HostContext(http=client, now=lambda: NOW)
+
+    web = StaleFeedWeb()
+    ctx = web.ctx()
+    ctx.state["channels"] = {"handle:mkbhd": {"id": stale, "at": NOW.isoformat()}}
+    items = await youtube.fetch(ctx, {"url": "https://www.youtube.com/@mkbhd"})
+    assert isinstance(items, list) and len(items) == 15
+    assert web.feed_ids == [stale, CHANNEL], "the feed was not retried with the refreshed id"
+    assert web.page_gets == 1, "the page was not re-read after the cached id's feed answered 404"
+    assert ctx.state["channels"]["handle:mkbhd"]["id"] == CHANNEL

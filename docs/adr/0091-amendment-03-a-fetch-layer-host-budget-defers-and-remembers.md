@@ -56,9 +56,14 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
 3. **The deadline is a deferral** (`services/refresh_defer.py`, `services/refresh.py`). A source
    still fetching at `deadline_s` is recorded `deferred` and writes
    `source_state.next_fetch_at = now + DEFER_AFTER_S` (300 s, NewsBlur's floor), never a silent
-   `cancelled`. Per-source commits mean rows it already stored stay stored. Only refused work
+   `cancelled`. `refresh_profile_sources` runs one transaction per source and commits it only
+   after `run_ingest` returns, so a source that finished keeps its committed rows; the cut
+   source's uncommitted run rolls back and the deferral retries it after `DEFER_AFTER_S` (ids
+   are stable, the defer row is written in its own committed session). Only refused work
    (4xx, robots, SSRF; the reason is on its run) or work superseded by a newer attempt (the fence
-   refuses its store) is dropped.
+   refuses its store) is dropped. Pinned by `test_substack_refresh_db.py`
+   (`test_a_cut_source_rolls_back_its_uncommitted_rows_and_keeps_its_deferral`,
+   `test_a_slow_source_is_cut_off_at_the_deadline`).
 4. **Completeness accounting and honesty.** `IngestResult` carries `items_pending`,
    `pictures_skipped` and `next_check_at`; the ingest log states them; `make grab-probe` prints a
    per-source completeness row (`offered`, `stored_new`, `invalid`, `pending`,
