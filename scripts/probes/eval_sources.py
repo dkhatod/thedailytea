@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from eval_readers import (  # re-exported for eval.py and the probes' tests
+from eval_readers import (  # pyrefly: ignore[missing-import] - sibling readers
     PROBE_SAMPLES,
     load_json,
     read_browser_journeys,

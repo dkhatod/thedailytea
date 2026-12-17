@@ -29,8 +29,8 @@ for _path in (str(ROOT), str(ROOT / "scripts"), str(ROOT / "scripts" / "probes")
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import eval_render  # noqa: E402  # pyrefly: ignore[missing-import] - sibling
 import eval_sources  # noqa: E402  # pyrefly: ignore[missing-import] - sibling probe module
-from eval_render import print_ladder, print_leaderboard, print_scorecard  # noqa: E402
 
 BENCH_SCRIPT = ROOT / "scripts" / "probes" / "compose_bench.py"
 BENCH_OUT = ROOT / "harness-local" / "performance" / "bench"
@@ -170,9 +170,9 @@ def run(args: argparse.Namespace, argv: Sequence[str]) -> int:
     if args.json:
         print(json.dumps(doc, indent=2, sort_keys=True))
         return 0
-    print_scorecard(doc)
-    print_leaderboard(doc)
-    print_ladder(doc)
+    eval_render.print_scorecard(doc)
+    eval_render.print_leaderboard(doc)
+    eval_render.print_ladder(doc)
     if args.record:
         recorded = eval_sources.EVAL_JSON
         try:

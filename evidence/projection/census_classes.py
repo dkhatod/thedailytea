@@ -7,7 +7,7 @@ census module owns the derivation and the page; this module is only the table it
 
 from __future__ import annotations
 
-from census_classes_different import DIFFERENT_CLASSES  # pyrefly: ignore[missing-import] - sibling table
+from census_classes_different import DIFFERENT_CLASSES  # pyrefly: ignore[missing-import]
 from census_classes_views import VIEW_CLASSES  # pyrefly: ignore[missing-import] - sibling table
 
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
@@ -57,5 +57,4 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/value_report.py": ("one-off", "one test-value run's rows (page half)"),
     "scripts/verify_commit.py": ("one-off", "argument (commit): one line per proof for one commit"),
     "scripts/verify_tally.py": ("one-off", "one fast-suite run: one line per test file"),
-
 }

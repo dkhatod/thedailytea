@@ -29,7 +29,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from check_perf_rules import (
+from check_perf_rules import (  # pyrefly: ignore[missing-import] - sibling rules
     byte_compare,
     byte_merge,
     byte_problems,

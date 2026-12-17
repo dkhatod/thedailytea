@@ -3,7 +3,8 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T15:45:00+00:00", "stamp": "observed", "cmd": "git coworktree add -b lane/open-edition-eval-1 /tmp/wt-oee1 origin/land/final5; git merge 8b6c9c157", "exit": 0, "why": "lane start from land/final5 0ddc4e9c1; eval-loop-1 merged, 16 conflicts resolved then re-derived"}
+{"t": "2026-12-17T15:45:00+00:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-17T15:45:05+00:00", "stamp": "observed", "cmd": "git coworktree add -b lane/open-edition-eval-1 /tmp/wt-oee1 origin/land/final5; git merge 8b6c9c157", "exit": 0, "why": "merged eval-loop-1 from land/final5 0ddc4e9c1; 16 conflicts resolved then re-derived"}
 {"t": "2026-12-17T16:06:00+00:00", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_eval.py scripts/tests/test_check_perf.py scripts/tests/test_open_edition_probe.py -q; npx vitest run src/hooks.server.test.ts", "exit": 0, "why": "red-first tests green: 43 python + 4 hook"}
 {"t": "2026-12-17T16:08:00+00:00", "stamp": "observed", "cmd": "uv run python scripts/probes/open_edition_probe.py --base-url http://127.0.0.1:3011 --route /papers/db9f32db-2d0b-4b7d-828a-fb9ce5ea0135/editions/1 --cookie tdt_session=*** --kind both --runs 10 --perf-dir /tmp/oee1-telemetry", "exit": 0, "why": "20 samples (10 warm + 10 cold) on a disposable Postgres stack with a 7-page curated edition, 8 items"}
 {"t": "2026-12-17T16:10:00+00:00", "stamp": "observed", "cmd": "uv run python scripts/probes/eval.py --bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf --record; uv run python scripts/check_perf.py --write", "exit": 0, "why": "recorded eval.json and pinned open_edition_p50_ms 120.0 + bytes.open_edition_plan_gzip_bytes 13301; check_perf green"}
@@ -92,6 +93,12 @@ first-page slice; 10x work is in `read-path-1` / `page-plan-wire-1`, not here.
   final report (this worklog is amended at the final commit).
 
 ## 10. Tools I did not use, and why
+
+- `make find` — not_used: the brief named the files and the study gave the spec; direct reads first.
+- `make explain` — not_used: the gate is new and its refusal table was read from check_perf.py.
+- `make cost` — not_used: probe runs were 20 opens (~2 s each) under a tool wait; no unbounded run.
+- `make verdict` — not_used: the only reds were derived pins and budgets, re-derived and written here.
+- `make lanes` — not_used: own worktree from a stacked merge; no shared-file edit.
 
 No `verify-fast` / `verify-full` / `land-suite` in a lane (brief and standard forbid them). No merge,
 no push. No OptMem.

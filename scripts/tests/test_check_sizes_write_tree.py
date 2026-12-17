@@ -25,7 +25,7 @@ PINNED_ROWS_50 = "c4baaffb51498d78c19f48e04fa293dd8091c78518e337bb2e834850f1d030
 #: land_train.py, test_land_train*.py (land-train-pass2); projection_doc.py,
 #: projection_quotes.py, rederive_docs.py, test_land_train_derived_docs.py,
 #: test_projection_quotes.py, test_rederive_docs.py (land-train-derive-docs);
-#: worktree_provision.py, test_land_train_tree.py (land-train-tree-provision); eval-loop merge added check_perf.py, probes/eval.py, probes/compose_bench*.py.
+#: worktree_provision.py, test_land_train_tree.py; eval-loop merge: check_perf.py, probes/eval.py.
 PINNED_WRITTEN_50 = "c4baaffb51498d78c19f48e04fa293dd8091c78518e337bb2e834850f1d030a4"
 
 

@@ -27,7 +27,6 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -36,6 +35,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
 DEFAULT_OUT = (
     ROOT
     / "harness-local"
@@ -237,17 +241,8 @@ def read_product_spans(perf_dir: Path) -> list[dict[str, Any]] | None:
 
 
 def _git_commit() -> str:
-    try:
-        done = subprocess.run(
-            ["git", "rev-parse", "HEAD"],  # noqa: S607 - git is on PATH for every worktree
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except Exception:
-        return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+    done = proc.run(("git", "rev-parse", "HEAD"), cwd=ROOT, timeout=10)
+    return str(done.stdout).strip() if done.code == 0 else ""
 
 
 def _open_sample(
