@@ -1,5 +1,7 @@
 # Decision log
 
+**TL;DR:** the why behind each choice, one entry per decision; entries naming retired directions are history, not instructions — current contracts live in docs/README.md.
+
 Rows 4, 18 and 20-23 are historical: they record the legacy page model, the composer stages and the page rules it used, retired as direction on 13 November 2026 (`docs/curated-edition-design.md` §13). They are kept as the record of why, not as instructions.
 
 > Source of truth for: why each choice was made. One entry per decision,

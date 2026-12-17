@@ -4,12 +4,12 @@ Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `backend/app/repositories/base.py` · `backend/app/repositories/editions.py` · `backend/app/repositories/edition_writes.py` · `backend/app/repositories/item_versions.py` · `backend/app/repositories/read_state.py` · `backend/app/repositories/sources.py` · `backend/app/repositories/profiles.py` · `backend/app/repositories/users.py`
 
 ## Key contract/invariants
-- `backend/app/repositories/base.py::BaseRepository` is the scoping contract: construction requires `user_id`, so there is no unscoped query state to reach. The rule it enforces and the tables that take no UPDATE are `AGENTS.md`'s ("Non-negotiable contracts"); this is the one directory where they are enforceable.
+- `backend/app/repositories/base.py::BaseRepository` is the scoping contract: construction requires the caller's scope, so there is no unscoped query state to reach. The rules it enforces and the tables that take no UPDATE are `AGENTS.md`'s ("Non-negotiable contracts"); this is the one directory where they are enforceable.
 - SQLAlchemy Core expressions are the default; raw `text()` is reserved for what Core cannot express (`FOR UPDATE`, `DISTINCT ON`) and documented in `docs/ARCHITECTURE.md` §5. `backend/app/models/` mirrors `docs/schema.md` as plain table definitions, no ORM.
 - `docs/data-model.md` carries `governs:` over this directory and `backend/migrations/versions/`; `docs/schema.md` is generated. `harness/harness.toml` owns the seam check for `backend/app/repositories/` — do not restate it here.
 
 ## Call/data flow
-- A service constructs a repository with an `AsyncSession` and the caller's `user_id`, calls its read/write method, and maps a missing row to 404. `pyproject.toml` `[tool.importlinter]`'s `Repositories are reached through services` contract forbids `app.repositories` importing `app.api`.
+- A service constructs a repository with an `AsyncSession` and the caller's scope, calls its read/write method, and maps a missing row to the `AGENTS.md` contract's response. `pyproject.toml` `[tool.importlinter]`'s `Repositories are reached through services` contract forbids `app.repositories` importing `app.api`.
 - Migrations in `backend/migrations/versions/` own the schema; a schema change is `gated` in `harness/harness.toml` and needs an ADR when it changes a decision.
 
 ## Tests and commands

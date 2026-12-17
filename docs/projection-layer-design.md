@@ -1,5 +1,7 @@
 # P4 — the projection layer: one read verb over the stores, named views as data
 
+**TL;DR:** proposed, not built — one read verb over the stores as 13 named views; measured census in evidence/projection/; changes no contract today.
+
 **Status: Proposed — not built.** This is a design lane (P4 of `recon/GAMEPLAN.md`, untracked under
 `harness-local/agent-workflow/` in this checkout); a build lane follows only if the owner approves.
 It lives at `docs/` rather than `recon/` because `recon/` is gitignored under `harness-local/` in
