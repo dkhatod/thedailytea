@@ -102,7 +102,9 @@ expired `capacity-module-missing` acceptance.
 
 - `make verify-changed BASE=90565a148`: 201.1 s (549 tests, 33 files selected) — two runs
   (the first output was cut; re-ran with a log file).
-- `rederive.py` walls-refresh: sabotage 160.0 s + parameter-proofs 60.6 s = ~221 s.
+- `rederive.py` walls-refresh: sabotage 160.0 s + parameter-proofs 60.6 s = ~221 s, and a
+  second sabotage re-read at 110.7 s at e58e992bc because `evidence/projection/census.json` is
+  one of sabotage's 37 inputs (the worklog's tip-audit mention moved the census).
 - `pytest scripts/tests/test_tip_audit.py … test_escapes.py`: 121 s (dirty-tree reds
   before the refresh).
 - `pytest scripts/tests/test_view.py test_view_failures.py test_escapes.py test_tip_stamps.py test_projection_census.py`: 120 s.
