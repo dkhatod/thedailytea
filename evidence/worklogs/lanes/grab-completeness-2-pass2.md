@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T13:10:00-05:00", "stamp": "observed", "why": "lane start (worktree + stack merge start)"}
+{"t": "2026-12-17T13:10:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~13:12", "stamp": "derived", "cmd": "git coworktree add -b lane/grab-completeness-2-pass2 /tmp/wt-gc2b origin/land/final5", "exit": 0, "why": "own worktree at 0d0687fbb"}
 {"t": "~13:15", "stamp": "derived", "cmd": "git merge --no-edit lane/refresh-decisions-1-pass2 (tip 409fb8a28)", "exit": 0, "why": "stack pass2; 10 conflicts, all derived/STATE plus the two >=50 pins"}
 {"t": "~13:18", "stamp": "derived", "cmd": "git merge --no-edit lane/grab-completeness-2 (5c1748eef)", "exit": 0, "why": "stack gc2; 11 conflicts: refresh_defer docstring (kept both intents), census_classes (took pass2 split; both rows already present), explain_provenance vs rows (took pass2 re-export), pyrefly suppression (kept pass2 census_classes row), derived/STATE"}
