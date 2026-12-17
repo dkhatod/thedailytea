@@ -1,4 +1,4 @@
-"""First-edition refresh reports source outcomes, including deadline cancellation."""
+"""First-edition refresh reports source outcomes, including deadline deferral."""
 
 import asyncio
 import uuid
@@ -19,8 +19,13 @@ async def test_cancelled_source_is_reported_without_content(monkeypatch):
         await asyncio.sleep(10)
 
     monkeypatch.setattr("app.services.refresh.run_ingest", slow)
+    monkeypatch.setattr("app.repositories.source_defer.rowcount", lambda _result: 1)
+    result = MagicMock()
+    result.all.return_value = []
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=result)
     context = MagicMock()
-    context.__aenter__ = AsyncMock(return_value=AsyncMock())
+    context.__aenter__ = AsyncMock(return_value=session)
     context.__aexit__ = AsyncMock(return_value=None)
     callback = MagicMock()
     await refresh_profile_sources(
@@ -34,4 +39,6 @@ async def test_cancelled_source_is_reported_without_content(monkeypatch):
     )
     assert callback.call_args.args[0] == source_id
     assert callback.call_args.args[1] >= 0
-    assert callback.call_args.args[2] == "cancelled"
+    assert (
+        callback.call_args.args[2] == "deferred"
+    )  # the deadline defers, never cancels (refresh-10x)
