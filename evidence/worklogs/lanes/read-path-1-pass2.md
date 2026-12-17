@@ -73,6 +73,14 @@ HTML with `If-None-Match: "other", <etag>` answers 304 / 0 B.
 - The `probe.mjs`/`probe.json` live under the clone's gitignored `harness-local/`, so they are not in
   this lane's diff; the copy in `/tmp/wt-rp1p2/harness-local` was synced.
 
+## 10. Tools I did not use, and why
+
+- `make find` — not_known at start; the review JSON and brief named every file.
+- `make explain` — not_used; the brief named the checks and HEAD defines them.
+- `make cost` — not_needed; no command exceeded a few hundred MB.
+- `make verdict` — not_used; no merge/land in this lane.
+- `make lanes` — not_used; no shared-file edit with another lane.
+
 ## Three lines for the next lane
 
 - Weak ETag is the cheap correct answer wherever a body may be content-coded downstream; the
