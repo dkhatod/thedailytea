@@ -31,4 +31,7 @@ Nothing pending: lane is at its final commit; review/land is the manager's (`mak
 ## Last thing that worked
 `make tip-audit ARGS=--require-tip`: 69/70 pass, 0 of 4 walls STALE; the single red is the expected
 suite receipt at 99eede796287 (never run land-suite in a lane). `make verify-static-delta BASE=34d5c55b4`
-PASS; seams passed; `extraction-probes-1.md` log green; owning tests passed.
+PASS; seams passed; `extraction-probes-1.md` log green; owning tests passed. `verify-changed BASE=34d5c55b4`
+refuses to scope (merged plugin load sites opened by path → whole-suite fallback, skipped per standard);
+scoped `--base dd7302382`: 117 test files, 924 passed, 1 failed (`edition_reel test_scenarios` needs the
+gitignored `anilist-art/round5-source.json`, absent in the main checkout too — pre-existing).

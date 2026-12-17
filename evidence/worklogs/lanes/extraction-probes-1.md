@@ -136,3 +136,30 @@ URL needs the channel id, and `?handle=`/`?user=` answer 400/404; the real merge
 - `make cost` — `not_used`: no suite or heavy compose ran; only scoped tests and live probes.
 - `make verdict` — `not_used`: base is `origin/land/final5`, not a merge gate; `make reds` was not run.
 - `make lanes` — `not_used`: the lane worked in its own worktree on files the brief assigned.
+
+## Final checks at the final commit (tree clean)
+- Owning tests: `backend/tests/test_youtube_channel_cache.py` + `test_fetch_budget.py` (red at 8 →
+  green at 16, 6 passed), `test_plugin_youtube.py`, `test_picture_header_reads.py`,
+  `test_ingest_accounting.py`, `test_telemetry_source.py` (fixed the stack's stale mock: 52→pass),
+  `scripts/tests/test_explain_provenance.py` (11), `test_explain_targets.py` + `test_toolbelt_card.py`
+  (16), `test_projection_census.py` + `test_view.py` + `test_check_sizes_write_tree.py` +
+  `test_census_classes.py` (46 passed, 1 skipped clean-worktree baseline), parity trio (76).
+- `make verify-changed BASE=34d5c55b4`: **refused to scope** — the merged stack's plugin load sites
+  (`plugins/rss`, `plugins/substack`, `plugins/youtube`) are opened by path, so it names no test and
+  falls back to the whole suite; skipped per the standard (never verify-fast/full in a lane).
+  Scoped form `verify_changed.py --base dd7302382` (the merge commit; my diff): 117 test files,
+  **924 passed, 1 failed** — `scripts/edition_reel/tests/test_scenarios.py::test_binge_scenario_has_twelve_real_study_episodes`,
+  pre-existing environment gap: it needs the gitignored
+  `harness-local/agent-workflow/evidence/anilist-art/round5-source.json`, absent in the main
+  checkout too (not my diff; `FileNotFoundError`).
+- `make verify-static-changed BASE=34d5c55b4`: green 51 files, `check_sizes --changed` 0 over budget;
+  `make verify-static-delta BASE=34d5c55b4`: PASS (0 introduced, 0 pre-existing, 0 fixed).
+- Seam: `harness.py check --fail-on-seam --base 34d5c55b4`: passed, 3 seam checks executed
+  (plugins, schema).
+- `scripts/rederive.py`: every pin matches the final tree (census 97 universe, EXPECTED 173,
+  reachable live 306, report green, wall stamps recorded at the final tree).
+- `make tip-audit ARGS=--require-tip`: **69/70 pass, 0 of 4 walls STALE**; the one red is the
+  suite receipt (`evidence/suite_green.json`, read at 99eede796287) — `make land-suite` is the
+  lander's and never run in a lane.
+- `make log-lint`: `extraction-probes-1.md` green after the §10 block; command exits 2 only for
+  the 36 pre-existing red logs of other lanes.
