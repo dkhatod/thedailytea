@@ -39,7 +39,7 @@ worktree `/tmp/wt-rp1`; branch `lane/read-path-1`; brief
 ## Checks run
 
 - Backend owning tests: `pytest backend/tests/test_edition_read_path.py backend/tests/test_read_path_assets.py
-  backend/tests/test_edition_api.py backend/tests/test_edition_plan_api.py` → 42 passed (TEST_DATABASE_URL =
+  backend/tests/test_edition_api.py backend/tests/test_edition_plan_api.py` → 40 passed (TEST_DATABASE_URL =
   freshly migrated `dailytea_rp1_test`, created for this lane).
 - Frontend: `npx vitest --run` → 176 files / 1727 tests passed; `npm run check` → 0 errors, 3 pre-existing
   warnings; e2e `tests/read-path.e2e.ts` + `edition.api` + `edition.curated` + `edition.reads` → 23 passed.
