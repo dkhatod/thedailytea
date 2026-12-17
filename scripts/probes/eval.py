@@ -20,7 +20,6 @@ import argparse
 import json
 import math
 import shlex
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -88,10 +87,10 @@ def _run_bench(args: argparse.Namespace) -> Path:
         "--out",
         str(args_out),
     ]
-    done = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        cmd, cwd=ROOT, capture_output=True, text=True
-    )
-    if done.returncode != 0:
+    from harness.core import proc
+
+    done = proc.run(tuple(cmd), cwd=ROOT, timeout=900)
+    if done.code != 0:
         tail = (done.stderr or done.stdout).strip().splitlines()[-3:]
         raise Refusal("compose bench failed: " + " | ".join(tail))
     return args_out / f"{label}.json"

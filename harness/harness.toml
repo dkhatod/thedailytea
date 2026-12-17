@@ -55,6 +55,13 @@ tests = [
 why = "the test launches evidence/projection/census.py by argv; no import statement names it"
 
 [[visibility.data_edges]]
+glob = "evidence/projection/census_classes*.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+]
+why = "census.py and census_classes.py import their sibling CLASSES modules by bare name from evidence/projection, which is not a sys.path root in the impact graph"
+
+[[visibility.data_edges]]
 glob = "evidence/projection/census.json"
 tests = [
   "scripts/tests/test_projection_census.py",
