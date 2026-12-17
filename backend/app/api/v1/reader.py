@@ -26,7 +26,6 @@ async def read_prefs(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> ReaderPrefsPayload:
-    request.state.audit_user = str(user.id)
     return ReaderPrefsPayload.from_prefs(await reader_service.read_prefs(session, user_id=user.id))
 
 
@@ -37,7 +36,6 @@ async def save_prefs(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> ReaderPrefsPayload:
-    request.state.audit_user = str(user.id)
     # The caller owns the transaction, so the service does not commit.
     saved = await reader_service.save_prefs(session, user_id=user.id, prefs=payload.to_prefs())
     await session.commit()
