@@ -7,7 +7,7 @@ census module owns the derivation and the page; this module is only the table it
 
 from __future__ import annotations
 
-from census_classes_views import VIEW_CLASSES
+from census_classes_views import VIEW_CLASSES  # pyrefly: ignore[missing-import] - sibling table
 
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
 CLASSES: dict[str, tuple[str, str]] = {
