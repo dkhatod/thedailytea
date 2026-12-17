@@ -159,8 +159,8 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
     """Two lanes conflict on all four generated paths; real rederive rewrites them; checks green."""
     suffix = uuid.uuid4().hex[:8]
     lane_a, lane_b = f"lane/ltdd-a-{suffix}", f"lane/ltdd-b-{suffix}"
-    tree = tmp_path / "tree"
-    origin = tmp_path / "origin.git"
+    tree = tmp_path / f"ltdd-{suffix}"
+    origin = tmp_path / f"ltdd-origin-{suffix}.git"
     train: Path | None = None
     lt._git(tmp_path, "init", "--bare", "-q", str(origin))
     lt._git(REPO, "worktree", "add", "--detach", str(tree), "HEAD")
