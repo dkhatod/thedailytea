@@ -66,7 +66,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
-from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed, with_body_html
+from app.plugins.offload import FEED_ACCEPT, http_failure, parse_feed_async, with_body_html_async
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 # Audiences whose posts are free to read in full. Anything else — `only_paid`,
@@ -125,10 +125,7 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     failure = http_failure(response.status_code)
     if failure is not None:
         return failure
-    # The parse is CPU: off the loop so the run's other sources keep moving.
-    items = await asyncio.to_thread(
-        parse_feed, response.content, full_text=full_text, include_images=include_images
-    )
+    items = await parse_feed_async(response.content, full_text, include_images)
     if isinstance(items, TypedFailure) or not is_substack_feed(response.content):
         # Not served by Substack (e.g. a publication that moved to Ghost but
         # was followed as a Substack): there is no Substack paywall to read.
@@ -279,9 +276,7 @@ async def _signed_in(
             html = await _post_html(ctx, base, slug, login)
         if not html:
             return item, None  # the preview stays, and the claim says so
-        unlocked = await asyncio.to_thread(
-            with_body_html, item, html, include_images=include_images
-        )
+        unlocked = await with_body_html_async(item, html, include_images=include_images)
         if body_length(unlocked) <= body_length(item):
             return item, None  # the login did not unlock this post
         return unlocked, slug

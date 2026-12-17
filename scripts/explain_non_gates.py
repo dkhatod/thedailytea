@@ -329,18 +329,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="grab-probe",
-        does=(
-            "runs one paper's source grab through the worker path with telemetry on and prints "
-            "per source and per stage what the grab cost (HTTP, parse, picture header reads, "
-            "store_batch, DB, wait) with the network floor / local / tail decomposition"
-        ),
-        because=(
-            "a measurement, not a verdict: it needs a seeded scratch DB and the live origins, "
-            "and the answer is the table it prints, never the exit code"
-        ),
-    ),
-    NonGate(
         target="reviews",
         does="reads `evidence/reviews.jsonl`; `ARGS=--due` and `--check` judge it",
         because="as `reds` does, it guards a record: 1 is a row it cannot honour (MANAGER.md)",

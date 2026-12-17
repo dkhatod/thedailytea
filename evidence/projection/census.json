@@ -1138,7 +1138,7 @@
    "lines": 625,
    "tool": "",
    "cls": "different",
-   "why": "source-grab instrument: per-source/per-stage timing through the worker path"
+   "why": "source-grab instrument: per-source/per-stage timing, the worker path"
   },
   {
    "module": "scripts/quarantine.py",
@@ -2070,9 +2070,9 @@
    ]
   },
   "tip-audit": {
-   "total": 74,
+   "total": 75,
    "code": 26,
-   "docs": 3,
+   "docs": 4,
    "tests": 12,
    "records": 33,
    "code_files": [

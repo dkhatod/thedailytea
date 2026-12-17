@@ -23,16 +23,9 @@ every plugin.
 
 from __future__ import annotations
 
-import asyncio
-
-from app.plugins.feedparse import (
-    FEED_ACCEPT,
-    article_blocks,
-    html_to_blocks,
-    http_failure,
-    parse_feed,
-)
+from app.plugins.feedparse import article_blocks, html_to_blocks
 from app.plugins.fullstory import fetch_story
+from app.plugins.offload import FEED_ACCEPT, http_failure, parse_feed, parse_feed_async
 from app.plugins.sdk import FetchResult, TypedFailure
 
 __all__ = ["article_blocks", "fetch", "html_to_blocks", "parse_feed"]
@@ -51,13 +44,11 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     if failure is not None:
         return failure
 
-    # The parse is CPU: on the worker's one event loop a busy publication's feed (0.3-1.3 MB)
-    # held every other source's progress for 50-290 ms (a run's stalls added up to 1.0-1.6 s).
-    items = await asyncio.to_thread(
-        parse_feed,
+    # The parse is CPU: a worker thread keeps the run's other sources moving.
+    items = await parse_feed_async(
         response.content,
-        full_text=bool(full_text),
-        include_images=bool(include_images),
+        bool(full_text),
+        bool(include_images),
         stories=full_story,
     )
     if isinstance(items, TypedFailure) or not full_story:
