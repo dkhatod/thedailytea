@@ -1,28 +1,34 @@
 # STATE — lane selection-record-default
 
 **Branch:** `lane/selection-record-default` (worktree `/tmp/wt-srd`), based on
-`origin/land/final5` = `c7178e1f5`. Stacked on `lane/selection-cost-pass2` (`d738f8433`, checked
-out of `origin/land/final5` → **not** an ancestor of final5, so merged `--no-ff` here first).
+`origin/land/final5` = `c7178e1f5`, with `lane/selection-cost-pass2` (`d738f8433`) merged `--no-ff`
+first (it was not in final5 — the brief's Stack line). Worklog:
+`evidence/worklogs/lanes/selection-record-default.md`.
 
-## What this commit is
+## What exists
 
-Merge `--no-ff` of `lane/selection-cost-pass2` into the final5 base. Conflicts were:
-
-- **Core product files the stack evolved** → took the stack lane (theirs): `scripts/verify_changed.py`,
-  `harness/bin/tdt_test_visibility/verify_selection.py`, `reports_sql/{_catalogue,__init__}.py`,
-  `harness/tests/test_visibility_report_windows.py`, `scripts/tests/test_verify_changed_selection.py`,
-  `docs/testing-visibility.md`, `scripts/memguard.sh`, `scripts/sabotage_catalogue_gates.py`.
-  Each conflict was the pass1 copy in final5 vs pass1+pass2 in the stack; pass2 is additive.
-- **Generated pins** → took theirs pending a re-derive at the merged tree: `docs/concepts.md`,
-  `evidence/projection/census.json`, `scripts/reachable_pins.json`, `scripts/tip_stamps.json`.
-- `STATE.md` → this file.
+- **Shadow selection recorded every run, default on** (`verify_selection.record_shadow` called from
+  `verify_changed._record_shadow`): `selector.select_tests` nodeids + its own post-fallback mode
+  (`coverage`/`fallback`/`all`) at the tree's `head_sha`, under a `sel-…` selection id (PK
+  `(run_id, pr)` reserves the observed run's key for the file-level row; escape scoring joins on
+  `created_at`/`head_sha`). This lights the escape loop's denominator on every lane/PR, not only at
+  the landing.
+- **Followups 2/3/4 fixed at the owner:** run id joins only when the lake holds its `runs` row;
+  bounded retry on DuckDB write-lock contention; a fallback row stores `selected_nodeids=[]`.
+- **Lines + posture:** `selection recorded · run <id> · …`,
+  `shadow selection recorded · mode <m> · <n> nodeid(s) · selection id <id>`,
+  `selection NOT recorded: <reason>` / `shadow selection NOT recorded: <reason>` — never changes
+  the exit code.
+- **Docs:** `docs/testing-visibility.md` §2 + `selection_runs` row + escape-scoring limit.
+- **Tests:** `scripts/tests/test_verify_changed_selection.py` 11 passed (red commit `3785b6b09`).
 
 ## Next command
 
-`uv run python scripts/rederive.py` at the merged tree (dirty), then commit the re-derived pins,
-then the lane's own product work (see `harness-local/agent-workflow/briefs/selection-record-default.md`).
+`make tip-audit ARGS=--require-tip` after `make land-suite` on a clean tree writes
+`evidence/suite_green.json` and the receipt is committed alone.
 
 ## Last thing that worked
 
-The `--no-ff` merge of the stack lane resolved cleanly for all 14 conflicted files (9 to theirs,
-4 generated to theirs-pending-rederive, STATE.md hand-written).
+`make verify-changed BASE=c7178e1f5` green (1359 passed, 0 failed, 1 skipped, 537 s), both
+selection rows landed in the temp lake, `report selection-cost` measured, `check_sizes --changed`
+0 over budget, `static_delta` PASS, rederive + walls green (sabotage 43/43, parity 76).
