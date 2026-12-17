@@ -81,7 +81,7 @@ Did not pay: grepping for a code reader of `harness/perf/bench.json` — there i
   `view.py` still read 18327, so that test was red at base for the same stale-pin class; after the
   rederive all three agree at 18341.
 - **`docs/projection-layer-design.md`**: the doc's quoted numbers moved twice (after the worklog
-  commit, the final census reads explain 86 = 41 code / 12 docs / 20 tests / 13 records, tip-audit
+  commit, the final census reads explain 85 = 41 code / 11 docs / 20 tests / 13 records, tip-audit
   64 = 25 / 3 / 11 / 25, map 18 334→18 341, wall inputs parameter-proofs 69→70 and scenarios
   128→129; sum line 271→275).
 - **Two stale citations fixed** (`docs/projection-layer-design.md:48`,

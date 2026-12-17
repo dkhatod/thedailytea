@@ -9,7 +9,7 @@ Branch `lane/perf-loop-b-bench-pass2` off `lane/perf-loop-b-bench` = `b0ad601a9`
   # [[registered]], no code reader` in `scripts/explain_provenance.py` (row at 700/700 lines,
   budget 700; `make explain ARGS=bench` works; 51 explain tests pass).
 - Blocker 2 (`census-stale-after-merge`): final `rederive.py` at the committed worklog:
-  `evidence/projection/census.json` updated to explain 84→86 (docs 11→12, records 12→13),
+  `evidence/projection/census.json` updated to explain 84→85 (records 12→13, docs 11→11),
   tip-audit 62→64 (records 23→25), explain map 18 334→18 341, wall inputs parameter-proofs
   69→70 / scenarios 128→129. `docs/projection-layer-design.md`, `scripts/view.py`
   (`full_budget_bytes` 18327→18341) updated to match.
