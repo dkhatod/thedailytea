@@ -1944,8 +1944,8 @@
  ],
  "consumers": {
   "explain": {
-   "total": 84,
-   "code": 41,
+   "total": 85,
+   "code": 42,
    "docs": 11,
    "tests": 20,
    "records": 12,
@@ -1969,6 +1969,7 @@
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_queue.py",
     "scripts/explain_shape_ci.py",
     "scripts/explain_shape_steps.py",
@@ -2077,8 +2078,8 @@
    ]
   },
   "tip-audit": {
-   "total": 73,
-   "code": 26,
+   "total": 74,
+   "code": 27,
    "docs": 3,
    "tests": 12,
    "records": 32,
@@ -2094,6 +2095,7 @@
     "scripts/explain_gate_lane.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
@@ -2711,7 +2713,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 71,
+   "paths": 72,
    "universe": 23,
    "command": "make parameter-proofs",
    "declared": [
@@ -2775,6 +2777,7 @@
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
@@ -2795,7 +2798,7 @@
    ]
   },
   "scenarios": {
-   "paths": 121,
+   "paths": 122,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2895,6 +2898,7 @@
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",

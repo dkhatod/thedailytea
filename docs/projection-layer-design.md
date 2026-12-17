@@ -115,6 +115,7 @@ named patterns.
 ### named views (24)
 
 
+
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
 | `scripts/adoption.py` | 588 | renderer | adoption, lake | receipts | receipts lake -> per-session adoption rate |
@@ -142,6 +143,7 @@ named patterns.
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | report, session-report | receipts | session lake -> aggregate |
 ### one-offs (27)
+
 
 
 | Module | Lines | Found by | Targets | IR read | Why |
@@ -174,6 +176,7 @@ named patterns.
 | `scripts/verify_tally.py` | 572 | printer | verdict, verify-commit, verify-tally | — | one fast-suite run: one line per test file |
 | `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |
 ### different things (37)
+
 
 
 | Module | Lines | Found by | Targets | IR read | Why |
@@ -288,9 +291,9 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 
 | Tool | Files naming it | code | docs | tests | records | Sites that parse the **printed page** |
 |---|---:|---:|---:|---:|---:|---|
-| explain | 84 | 41 | 11 | 20 | 12 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
+| explain | 85 | 42 | 11 | 20 | 12 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 82 | 29 | 7 | 21 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 73 | 26 | 3 | 12 | 32 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 12 test files (`test_tip_audit.py`, `test_tip_stamps.py`, `test_tip_inputs.py`, `test_view.py`, `test_land_check.py`, and seven smaller files: `test_arm_trace.py`, `test_brief_check.py`, `test_ci_names_the_size_gate.py`, `test_parameter_proofs.py`, `test_script_cli_imports.py`, `test_static_argv_parity.py`, `test_trial_report.py`) |
+| tip-audit | 74 | 27 | 3 | 12 | 32 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 12 test files (`test_tip_audit.py`, `test_tip_stamps.py`, `test_tip_inputs.py`, `test_view.py`, `test_land_check.py`, and seven smaller files: `test_arm_trace.py`, `test_brief_check.py`, `test_ci_names_the_size_gate.py`, `test_parameter_proofs.py`, `test_script_cli_imports.py`, `test_static_argv_parity.py`, `test_trial_report.py`) |
 | scorecard | 44 | 19 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -298,7 +301,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-84 + 82 + 73 + 44 = 283 file mentions.
+85 + 82 + 74 + 44 = 285 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -370,7 +373,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 37,
-parameter-proofs 71, scenarios 121, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 72, scenarios 122, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
@@ -427,7 +430,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   the old 36 cross 50 %, and on 88 each flip is 1.1 points; no view's `--brief` was written or
   measured against 512 B (selftest's current brief is 630–858 B, already over); `--full` baselines for
   `ops_page` and `static_delta_page` are not recorded; that any deletion keeps `--full`
-  byte-identical (no implementation yet); that the 14 views cover every row a consumer reads.
+  byte-identical (no implementation yet); that the 24 views cover every row a consumer reads.
 - **Pinned and not pinned:** `scripts/tests/test_projection_census.py` pins the header sha (it must
   exist and equal `merge-base(lane/projection-design, land/final5)`), the §1 population/classes/
   falsifier shares and printer-leg view list, every §3 row's class/targets/IR/lines/leg, the §4
