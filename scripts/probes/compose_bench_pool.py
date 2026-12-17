@@ -20,21 +20,24 @@ import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from compose_bench_summary import POOL_MAGIC, Refusal  # pyrefly: ignore[missing-import]
 
-#: The `users` columns the pool reads: identity only. `username` and `password_hash` are
+#: The `users` SELECT the freeze runs: identity columns only. `username` and `password_hash` are
 #: deliberately absent -- the pool needs a row for the FK to `profiles.user_id`, never a way in.
-USER_COLUMNS: tuple[str, ...] = ("id", "timezone", "role", "onboarded_at")
-USER_SELECT = (
-    f"select {', '.join(USER_COLUMNS)}"
+#: `Final` keeps it a literal string, which is what psycopg's typed `execute` requires.
+USER_SELECT: Final = (
+    "select id, timezone, role, onboarded_at"
     " from users where id=(select user_id from profiles where id=%s)"
+)
+USER_COLUMNS: tuple[str, ...] = tuple(
+    part.strip() for part in USER_SELECT.split(" from ", 1)[0].removeprefix("select ").split(",")
 )
 #: What the pool's `users` row is called and what its digest column holds: both placeholders that
 #: satisfy the table's own NOT NULL / format checks (`^[a-z0-9_]{3,24}$`, `<> 'admin'`).
 POOL_USERNAME = "tdt_bench_pool"
-POOL_PASSWORD_HASH = "!"  # no password verifier accepts a digest that is not a digest
+POOL_PASSWORD_HASH = "!"  # noqa: S105 - not a credential: a digest no verifier accepts
 
 
 def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:

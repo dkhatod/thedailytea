@@ -593,7 +593,7 @@ def test_the_bench_names_only_tdt_env_vars_settings_declares() -> None:
     refuse `NOT MEASURED` before a single issue ran — measured on this stack."""
     if str(ROOT / "backend") not in sys.path:
         sys.path.insert(0, str(ROOT / "backend"))
-    from app.config import Settings  # noqa: PLC0415
+    from app.config import Settings
 
     known = Settings.tdt_env_names()
     source = Path(bench.__file__).read_text(encoding="utf-8")
