@@ -167,16 +167,22 @@ def _branch(tree: Path, floor: str, name: str, files: dict[str, str]) -> str:
     return sha
 
 
-def _pin_branch(tree: Path, floor: str, name: str, rel_new: str) -> str:
-    """A lane adding a >= 50 file and re-pinning the two name hashes with the real writer."""
+def _branch_with_pin(
+    tree: Path, floor: str, name: str, files: dict[str, str], probe_rel: str
+) -> str:
+    """`_branch` plus a new >= 50 file and the real `size_pins --write` re-pin (a budget conflict)."""
     lt._git(tree, "checkout", "-q", "-b", name, floor)
-    path = tree / rel_new
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(f"V{index} = {index}\n" for index in range(60)), encoding="utf-8")
+    for rel, text in files.items():
+        path = tree / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    probe = tree / probe_rel
+    probe.parent.mkdir(parents=True, exist_ok=True)
+    probe.write_text("".join(f"V{index} = {index}\n" for index in range(60)), encoding="utf-8")
     ran = proc.run([sys.executable, "scripts/size_pins.py", "--write"], cwd=tree, timeout=120)
     assert ran.code == 0, f"{ran.stdout}{ran.stderr}"
     lt._git(tree, "add", "-A")
-    lt._git(tree, "commit", "-qm", f"{name}: new >= 50 file and re-pinned names")
+    lt._git(tree, "commit", "-qm", f"{name}: {len(files) + 1} file(s)")
     sha = lt._git(tree, "rev-parse", "HEAD").strip()
     lt._git(tree, "checkout", "-q", "--detach", floor)
     return sha
@@ -209,15 +215,13 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "rerere.enabled")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
     suffix = uuid.uuid4().hex[:8]
-    lane_a, lane_b, lane_c, lane_d, lane_e = (
+    lane_a, lane_b, lane_c = (
         f"lane/ltdd-a-{suffix}",
         f"lane/ltdd-b-{suffix}",
         f"lane/ltdd-c-{suffix}",
-        f"lane/ltdd-d-{suffix}",
-        f"lane/ltdd-e-{suffix}",
     )
-    probe_a = "backend/tests/zz_budget_probe_a.py"
-    probe_b = "backend/tests/zz_budget_probe_b.py"
+    probe_a = f"backend/tests/zz_budget_probe_a-{suffix}.py"
+    probe_b = f"backend/tests/zz_budget_probe_b-{suffix}.py"
     tree = tmp_path / f"ltdd-{suffix}"
     origin = tmp_path / f"ltdd-origin-{suffix}.git"
     train: Path | None = None
@@ -236,7 +240,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         base_view = (tree / view).read_text(encoding="utf-8")
         base_budget = _census_budget(base_view)
         config_explain = (tree / "scripts/config_explain.py").read_text(encoding="utf-8")
-        sha_a = _branch(
+        sha_a = _branch_with_pin(
             tree,
             floor,
             lane_a,
@@ -252,8 +256,9 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
                     "# ADR-9998 — probe alpha\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
             },
+            probe_a,
         )
-        sha_b = _branch(
+        sha_b = _branch_with_pin(
             tree,
             floor,
             lane_b,
@@ -268,19 +273,13 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
                     "# ADR-9999 — probe beta\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
             },
+            probe_b,
         )
         facts = (tree / "scripts/facts.py").read_text(encoding="utf-8")
         sha_c = _branch(tree, floor, lane_c, {"scripts/facts.py": facts + "\n"})
-        sha_d = _pin_branch(tree, floor, lane_d, probe_a)
-        sha_e = _pin_branch(tree, floor, lane_e, probe_b)
-        for lane, sha in (
-            (lane_a, sha_a),
-            (lane_b, sha_b),
-            (lane_c, sha_c),
-            (lane_d, sha_d),
-            (lane_e, sha_e),
-        ):
-            _review(tree, lane, sha)
+        _review(tree, lane_a, sha_a)
+        _review(tree, lane_b, sha_b)
+        _review(tree, lane_c, sha_c)
         rec = lt.Recorder()
         cmds = land_train.Commands(
             rederive=land_train.default_rederive,
@@ -292,7 +291,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         )
         code = land_train.run(
             tree,
-            [lane_a, lane_b, lane_c, lane_d, lane_e],
+            [lane_a, lane_b, lane_c],
             base=floor,
             remote=str(origin),
             commands=cmds,
@@ -335,7 +334,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             ran = proc.run(argv, cwd=train, timeout=300)
             assert ran.code == 0, f"{' '.join(argv[1:])}: {ran.stdout[-tail:]}{ran.stderr[-2500:]}"
     finally:
-        for name in (lane_a, lane_b, lane_c, lane_d, lane_e):
+        for name in (lane_a, lane_b, lane_c):
             proc.run(("git", "branch", "-D", name), cwd=REPO)
         for path in (train, tree):
             if path is not None:
