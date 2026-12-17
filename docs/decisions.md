@@ -164,12 +164,13 @@ on the budget-as-input design, because pruning the ladder drops the allowance de
 
 **Provisional — the walk declines axis trials that would print the incumbent (17 December 2026).**
 Re-measured on the levers-2 tree (`b2e14d5ce`): the style-declared axes emit 10 trials/issue (cover
-1, score 4 per frame) and **0 win in 50 trials**; **46/50 print the incumbent paper byte-for-byte**
-(cover 10/10, score 36/36) and tie its rank tuple; the 4 lead trials print different papers and
-lose. `arrange.walked` now declines a trial whose `flow/paper_shape.py::prints_alike` matches the
-incumbent (plan, templates, crowns, resolved cover, `recipe`/`immersive_plate` treatments,
-reasons) before composing it, still counting it in `layout.candidate_budget` and
-`arrangement.chosen.tried` (6 names per frame, identical). Paired before/after (same DB state):
+1 and score up to 4 per frame; issue 1 also spends 2 on lead) and **0 win in 50 trials** (cover
+10, score 36, lead 4); **46/50 print the incumbent paper byte-for-byte** (cover 10/10, score 36/36)
+and tie its rank tuple; the 4 lead trials print different papers and lose. `arrange.walked` now
+declines a trial whose `flow/paper_shape.py::prints_alike` matches the incumbent (plan, templates,
+crowns, resolved cover, `recipe`/`immersive_plate` treatments, reasons) before composing it, still
+counting it in `layout.candidate_budget` and `arrangement.chosen.tried` (6 names per frame,
+identical). Paired before/after (same DB state):
 compose **p50 5.00 → 4.33 s** (−0.67 s, −13.5 %), mean 4.99 → 4.13 s, composes 30 → 20/issue,
 ranks 22 → 12/issue, `axes_trials` 914.9 → 0 ms/issue; `edition_items` identical (51 rows),
 page plans identical apart from 27 `edition_id`-derived leaves per edition, 0 other diffs, findings

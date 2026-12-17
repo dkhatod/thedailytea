@@ -23,7 +23,7 @@ candidate_budget identical, tried 6 names/frame. Baseline axes 0/50 wins, 46/50 
   (1): 6 passed in 0.36 s. Owning neighbours (11 files): 95 passed, 8 skipped, 1 xfailed in 284.94 s.
 - `harness.py check --fail-on-seam --base b2e14d5ce`: exit 0 (no seam touches detected).
 - `rederive.py`: census 95 / EXPECTED 169 / reachable unchanged; scenarios wall re-read green (49 cases,
-  4.8 s) at bf1886219; `scripts/tip_stamps.json` committed at cfb3a133b.
+  4.9 s) at bf1886219; `scripts/tip_stamps.json` committed at cfb3a133b.
 - `make tip-audit ARGS=--require-tip`: 65/66 pass, 1 red = lander's suite receipt
   (`evidence/suite_green.json` read at e058b0691); 0 of 4 walls stale.
 - Doc scripts: `check_doc_citations`, `adr_index --check` (234 ADRs), `harness_docs`, `vocab` green.
