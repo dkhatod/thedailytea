@@ -212,9 +212,9 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="card-currency",
         guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_provenance.py",
-        find='call="FILE=scripts/explain_targets.py",',
-        replace='call="FILE=scripts/impact.py",',
+        target="scripts/explain_provenance_rows.json",
+        find='"call": "FILE=scripts/explain_targets.py"',
+        replace='"call": "FILE=scripts/impact.py"',
         gate="make card ARGS=--check",
         expect="has drifted from scripts/explain_targets.py",
         note="the card is generated from the table, and `--check` is the only thing that says the "
