@@ -23,9 +23,10 @@ axes-trials-pass2, perf-loop-b-bench-followups).
 - Pins re-derived (census 96, EXPECTED 172, reachable 310, report page).
 
 ## Next command
-`make walls-refresh` (in flight), then `make verify-changed BASE=3b223b1d2`,
-`make tip-audit ARGS=--require-tip` (expect 69/70, the suite receipt is the lander's),
-`make log-lint`; commit stamps/worklog/STATE; do not merge or push.
+Done: walls green at 25f17d1f4; tip-audit 69/70 (suite receipt is the lander's); verify-changed
+static green, tests killed at the 4000 MB cap (exit 137, 0 failing); final bench HEAD p50
+4 562 ms; engine-ab --pin -0.5 --expect identical 0/30 pages differ. Nothing left to run; do
+not merge or push.
 
 ## Open question
 None blocking. Under load 8–10 the same tip measures 4.81–5.02 s — the machine is shared; report

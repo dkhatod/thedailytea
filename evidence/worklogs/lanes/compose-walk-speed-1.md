@@ -18,8 +18,11 @@
 {"t": "2026-12-17T05:43:31-05:00", "stamp": "observed", "cmd": "git commit 1c96a5b10 (module splits for check_sizes); 6a67371f7 + dd3c100b4 (rederive census 96/EXPECTED 172/reachable 310/report)", "exit": 0, "why": "checks"}
 {"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=3b223b1d2", "exit": 0, "why": "sizes: 40 changed, 0 over budget, 0 over ceiling"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean, twice)", "exit": 0, "why": "pins"}
-{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": null, "why": "re-read stale walls at the final tip"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=3b223b1d2", "exit": null, "why": "scoped gate"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "4 walls green at 25f17d1f4: sabotage 47/47 BITE, parameter-proofs 17/17, scenarios 49, parity 76; first attempt had 2 BASELINE RED (doc-citation-symbol, blind-inventory-unpinned-file) fixed by regenerating concepts + naming moved symbols + declaring the census_classes data edge"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=3b223b1d2", "exit": 2, "why": "static green for 42 files (7.6 s); tests stage selected 563 files and was killed at the 4000 MB memguard cap after 150 s (exit 137, 0 failing, peak 4399 MB) — the same capacity verdict curated-prune-levers-2 recorded for a core-closure selection"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip at 02bbbc500 clean tree", "exit": 1, "why": "69/70: the only red is the lander's suite receipt (make land-suite), as the brief says"}
+{"t": null, "stamp": "none", "cmd": "make engine-ab ARGS=\"--pin -0.5 --expect identical\" (live-2026-11-16)", "exit": 0, "why": "identical: 0 of 30 compared pages differ, control byte-identical, 0 pages holed; default --expect identical fails only the deliberately different pin +0 pair (7 pages)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 3b223b1d2", "exit": 0, "why": "static_delta PASS (new: 0); pyrefly/ruff/format clean"}
 ```
 
 **Where I started.** `origin/land/final5` @ `90565a148`; worktree `/tmp/wt-cws1`; branch
@@ -49,7 +52,7 @@ first scale step in the parent before forking and have children return only `(st
 the batch then stopped losing. Trying to prune `compose_edge`/scale steps was rejected: it moves
 the `layout.candidate_budget` allowance (measured by the levers-2 lane).
 
-**Dead ends and their price.** (a) Caching the compose memo's facts digest by hashing every
+**Dead ends and their price.** (0) Merging the bench branch moved the census `CLASSES` map and left `evidence/projection/census_classes.py` blind plus two doc citations stale; `make sabotage` read 45/47 with 2 BASELINE RED. Fixed in the docs/edge commit (concepts regenerated, citations name the moved symbols, `[[visibility.data_edges]]` declares the real consumer) — the wall then read 47/47. (a) Caching the compose memo's facts digest by hashing every
 `ItemFacts` JSON: ~4 ms/call → replaced by the item-version set digest (and the facts memo).
 (b) A render memo key that omitted `BlockContext.picture_span_px` silently moved page 28 on the
 bench: cost ~40 min of bisecting; the pin test in `test_curated_flow_memo.py` enumerates
@@ -83,6 +86,8 @@ all ladder numbers are n=5 runs with load recorded; the worker sweep (n=3) was n
 3. Every unit test drives `PlainExecutor` (fake) and never spawns a pool; the process executor
    is exercised by the bench/`make walls-refresh` only. `TDT_COMPOSE_WORKERS` is in Settings and
    `.env.example`; default 0 resolves `harness/harness.toml`'s rung (serial without it).
+
+**Checks.** `make check-sizes-changed BASE=3b223b1d2` exit 0 (42 changed, 0 over budget/ceiling); `static_delta --base 3b223b1d2` PASS (new: 0; ruff/format/pyrefly clean); `harness.py check --fail-on-seam --base 3b223b1d2` no seam touches; `rederive.py` at the final commits (census 96, EXPECTED 172, reachable 310, report page, walls); `walls-refresh` green at 25f17d1f4 (sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76); `tip-audit --require-tip` 69/70 at 02bbbc500 clean tree (suite receipt = lander's); `engine-ab --pin -0.5 --expect identical` 0/30 pages differ, control byte-identical; `verify-changed` static green, tests killed at 4000 MB cap (exit 137, 0 failing). `make log-lint`: our log is not among the reds (35 pre-existing lane logs lack §10/LOG); exit 1 from history.
 
 **Estimates.** Settle-ratchet speculative caps: evidenced upper bound 12–15 composes × 100 ms
 ≈ 1.2–1.5 s per issue; page-prefix cache inside `_compose_at` ≤ 25 % of 3.0 s ≈ 0.7 s
