@@ -1952,9 +1952,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 93,
+   "total": 91,
    "code": 42,
-   "docs": 14,
+   "docs": 12,
    "tests": 21,
    "records": 16,
    "code_files": [
