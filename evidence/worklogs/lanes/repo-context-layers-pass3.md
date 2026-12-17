@@ -25,7 +25,8 @@ the first two commits — the opening row's clock is the reading, the work befor
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census moved for 9b69d8f89 (explain 84->87, selftest 85->87, tip-audit 80->81; §6 re-quoted 87+87+81+44 = 299); sabotage wall re-read 47/47 BITE, 136.1 s at 73d68c48d"}
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 2, "why": "pre-existing reds at base: 82 tracked logs, 33 red on the LOG rule; none of the red names this lane (checked after the work log was written)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "after the work log + STATE: census 88/87/83/44 (§6 302); sabotage wall re-read at 69fd97ebc, 47/47 BITE, 133.4 s; final rederive is a clean no-op"}
-{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70 at 5bd382e98, tree clean, 0 of 4 wall(s) STALE; the one red is the lander's suite receipt (evidence/suite_green.json stale)"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70 at 5bd382e98 and again at a2dcf79ab, tree clean, 0 of 4 wall(s) STALE; the one red is the lander's suite receipt (evidence/suite_green.json stale)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9b69d8f89 (final at a2dcf79ab)", "exit": 0, "why": "green: 89.8 s (static 7.7 s + tests 80.4 s), 3 selected test files, run 20261217T102543-91bdb9d097"}
 ```
 
 ## 1. Where I started, and why there
@@ -145,8 +146,10 @@ log. Started the lane with a merge of `lane/repo-context-layers-pass2` @ `299dce
 - Gate: 184 → 207 lines, 5 tests, 1.38 s warm — **evidenced** (pytest output).
 - Mutation M5: `append-only` in `docs/agent-context/README.md` → 2 failed, 3 passed (was 4 passed
   before the test change) — **evidenced**.
-- `verify-changed BASE=9b69d8f89`: 49 passed, 1 skipped, 0 failed, 103.1 s, peak 1143 MB, 3 selected
-  test files at `f45111a0f` — **evidenced** (run `20261217T101742-78b30b39e8`).
+- `verify-changed BASE=9b69d8f89`: 49 passed, 1 skipped, 0 failed, peak 1143 MB, 3 selected test
+  files at `f45111a0f` (103.1 s, run `20261217T101742-78b30b39e8`) and again at the final
+  `a2dcf79ab` (89.8 s: static 7.7 s + tests 80.4 s, run `20261217T102543-91bdb9d097`) —
+  **evidenced**.
 - Sabotage wall re-read: 47/47 BITE, 136.1 s at `73d68c48d` and 133.4 s at `69fd97ebc` — **evidenced**
   (`scripts/tip_stamps.json`).
 - Census consumers at the final tree: explain 88, selftest 87, tip-audit 83, scorecard 44
