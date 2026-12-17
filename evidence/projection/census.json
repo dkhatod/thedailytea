@@ -1148,6 +1148,21 @@
    "why": "composition A/B rig: shoots both editions"
   },
   {
+   "module": "scripts/probes/grab_probe.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "grab-probe"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 687,
+   "tool": "",
+   "cls": "different",
+   "why": "source-grab instrument: per-source/per-stage timing, the worker path"
+  },
+  {
    "module": "scripts/quarantine.py",
    "found_by": "renderer",
    "functions": [
@@ -1580,7 +1595,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 694,
+   "lines": 695,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -2081,11 +2096,11 @@
    ]
   },
   "tip-audit": {
-   "total": 91,
+   "total": 93,
    "code": 27,
-   "docs": 5,
+   "docs": 4,
    "tests": 15,
-   "records": 44,
+   "records": 47,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3007,32 +3022,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19861,
+  "explain map": 19885,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 48,
-  "targets": 112,
+  "targets": 113,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 74,
+  "non_gate": 75,
   "unclassified": 0
  },
  "counts": {
-  "universe": 96,
+  "universe": 97,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 88,
+  "orphans": 89,
   "views": 23,
   "one_off": 27,
-  "different": 38,
+  "different": 39,
   "unclassified": 0,
-  "view_share": 0.261,
+  "view_share": 0.258,
   "found_by": {
    "renderer": 34,
-   "printer": 54
+   "printer": 55
   },
-  "orphan_lines": 40049,
+  "orphan_lines": 40737,
   "views_without_ir": 0
  }
 }

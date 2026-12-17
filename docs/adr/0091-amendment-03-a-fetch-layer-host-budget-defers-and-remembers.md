@@ -107,14 +107,26 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
 `records/studies/data/source-grab-decisions-2026-12-17/`):
 
 - grab wall p50 **3 661 ms** (2 456–4 127), base stack tip `f777722fd` p50 **12 339 ms** — **3.37×**;
-  reader wait (compose job) p50 **11.6 ms**.
-- **Honest floor p50 3 350 ms (2 348–4 028)**: YouTube 2 350–4 029 ms (1.5 MB page + 15 Shorts HEADs
-  at 8), Substack parse in worker threads 2 083–3 259 ms, guardian 43–52 header reads 1 188–2 827 ms.
-  Target ≤ 1 590 ms is **not met**; the pacing sleep is gone (guardian `fetch.plugin` 9 286 → 1 519 ms).
+  warm reader wait (compose job) p50 **11.6 ms** (9.7–28.1); the cold first press (empty pool,
+  refresh inside compose) waits **9 114 ms**.
+- **Network floor p50 3 350 ms (2 348–4 028) is not an origin floor**: that median element is issue
+  4's guardian, **84 % (2 818.4 of 3 350.4 ms) our own ranged picture-header reads** (27 reads;
+  origin-only remainder 532.0 ms). Per-issue floor (`decomposition.network_floor_ms`): issue 1
+  youtube 2 747.6, issue 2 youtube 4 028.0, issue 3 youtube 3 587.4, issue 4 guardian 3 350.4,
+  issue 5 youtube 2 348.4 ms; excluding ranged reads the p50 is **2 747.6 ms** (youtube: 1.5 MB page
+  + 15 Shorts HEADs at 8). Substack parse in worker threads (Ankler `fetch.plugin` 2 083–3 259 ms,
+  p50 2 776 ms); guardian header reads 675–2 818 ms for 15–52 reads. Target ≤ 1 590 ms is **not
+  met**; the pacing sleep is gone (guardian `fetch.plugin` 9 286 → 1 519 ms).
 - Stored items identical base vs tip on the fixed-input stub: 14 rows, sha256 `a32ffd6d…`; same
   edition on cloned pools: `edition_items` identical (66), `page_plan` identical after masking
-  per-run cut hashes. Cold issue 0: offered 154, stored 154, pending 63, header reads skipped 58
-  (owed); pending drains 63 → 43 → 23 → 5 → 0 over five warm issues; `sources_deferred` 0.
+  per-run cut hashes. Completeness (final data
+  `records/studies/data/source-grab-decisions-2026-12-17/tip/results.jsonl`): cold issue 0 offered
+  **202**, stored_new **202**, pending **64**, pictures_skipped **217** (owed); warm pending drains
+  **45 → 25 → 6 → 1 → 0** (guardian 26 → 16 → 6 → 1 → 0; `rss:feeds` 19 → 9 → 0);
+  `sources_deferred` 0 in every issue. Five dev-pool sources fail every issue with 0 items in both
+  base and tip (pre-existing): `website:Astralcodexten.com` and `website:Smitten Kitchen`
+  (`plugin_crash`), `rss:ddsfasdfasdf` and `rss:sknvslkdnvklsdnv` (`unreachable`), `rss:Nasa.gov`
+  (`parse_error`).
 
 ## Consequences
 
