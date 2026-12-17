@@ -456,6 +456,8 @@ def rows_of(printed: str) -> list[re.Match]:
 
 def test_the_real_tree_is_at_the_sha_and_is_gone_afterwards(tmp_path: Path) -> None:
     """The tree must be *at the sha*: the difference between this and `make verify-fast`."""
+    if shutil.which("git-coworktree") is None:  # `git coworktree` is a local extension
+        pytest.skip("git-coworktree is absent: runners have plain git, no `coworktree` verb")
     repo = _repo(tmp_path)
     (repo / "a.py").write_text("two\n", encoding="utf-8")
     git_commit(repo, "second")
