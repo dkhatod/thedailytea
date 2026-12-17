@@ -1843,6 +1843,21 @@
    "why": "gate: make targets named by pages exist"
   },
   {
+   "module": "scripts/vulture_ratchet.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 13,
+   "targets": [
+    "verify-static"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 173,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: vulture @60 dead-code ratchet vs baseline; exit is the verdict"
+  },
+  {
    "module": "harness/bin/claims.py",
    "found_by": "printer",
    "functions": [],
@@ -1998,11 +2013,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 108,
+   "total": 109,
    "code": 45,
    "docs": 14,
    "tests": 21,
-   "records": 28,
+   "records": 29,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2075,10 +2090,10 @@
    ]
   },
   "selftest": {
-   "total": 89,
+   "total": 90,
    "code": 32,
    "docs": 9,
-   "tests": 23,
+   "tests": 24,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -2137,15 +2152,16 @@
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_trial_report.py",
     "scripts/tests/test_verify_stages.py",
+    "scripts/tests/test_verify_stages_env.py",
     "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 133,
+   "total": 134,
    "code": 29,
    "docs": 5,
    "tests": 17,
-   "records": 82,
+   "records": 83,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3089,7 +3105,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20094,
+  "explain map": 20175,
   "explain one gate": 1337
  },
  "explain_catalogue": {
@@ -3101,20 +3117,20 @@
   "unclassified": 0
  },
  "counts": {
-  "universe": 99,
+  "universe": 100,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 91,
+  "orphans": 92,
   "views": 23,
   "one_off": 27,
-  "different": 41,
+  "different": 42,
   "unclassified": 0,
-  "view_share": 0.253,
+  "view_share": 0.25,
   "found_by": {
    "renderer": 34,
-   "printer": 57
+   "printer": 58
   },
-  "orphan_lines": 41481,
+  "orphan_lines": 41654,
   "views_without_ir": 0
  }
 }

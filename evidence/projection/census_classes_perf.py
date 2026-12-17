@@ -14,6 +14,10 @@ PERF_CLASSES: dict[str, tuple[str, str]] = {
         "compose bench: median compose ms over a frozen pool on a throwaway DB",
     ),
     "scripts/probes/eval.py": ("different", "eval loop: scorecard, leaderboard, 10x ladder"),
+    "scripts/vulture_ratchet.py": (
+        "different",
+        "gate: vulture @60 dead-code ratchet vs baseline; exit is the verdict",
+    ),
     "scripts/probes/open_edition_probe.py": (
         "different",
         "browser probe: opens an edition in Chromium and writes performance samples",
