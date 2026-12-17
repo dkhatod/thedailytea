@@ -1,20 +1,20 @@
-# Lane perf-loop-b-bench — state
+# Lane perf-loop-b-bench-pass2 — state
 
-Branch `lane/perf-loop-b-bench` off `origin/land/final5` = `c7178e1f5`; worktree `/tmp/wt-plb`;
-base sha for checks: `c7178e1f5`. Worklog: `evidence/worklogs/lanes/perf-loop-b-bench.md`.
+Branch `lane/perf-loop-b-bench-pass2` off `lane/perf-loop-b-bench` = `b0ad601a9`
+(not in `origin/land/final5` 8abaa7ce6); worktree `/tmp/wt-plb2`. Base sha for checks:
+`b0ad601a9`. Worklog: `evidence/worklogs/lanes/perf-loop-b-bench-pass2.md`.
 
-**Done.** `scripts/probes/compose_bench.py` (+ `compose_bench_summary.py` pure, `compose_bench_pool.py`
-freeze), `make bench`, `harness/perf/bench.json` (baseline: n=5, p50 46.26 s, pool_sha
-66afbcea53bc, edition_items 80 rows sha b04f7af98ee4, page_plan 1954568 B), `explain` row (split to
-`explain_non_gates_probes.py`), selftest `[[registered]]`, census row + `census_classes.py` split,
-docs in `docs/composition-engine-operating.md`, projection doc counts, report page and stamps.
+**Done.** PROVENANCE row for `bench` in `scripts/explain_provenance.py` (record
+`harness/perf/bench.json, harness-local/performance/bench/<label>.json`, readers 0, invoker
+manual, declared: `[[registered]]` not `[[instrument]]`, no second code reader yet).
+`test_explain_provenance.py` + `test_explain_targets.py` + `test_explain.py`: 51 passed;
+`make explain ARGS=bench` works.
 
-**Open question / next.** `make tip-audit ARGS=--require-tip` is 65/66: the `suite` check wants
-`make land-suite` at this tree (~749 s whole suite, skipped per the lane rule). `verify-changed`
-falls back to the whole suite because `evidence/projection/census.py` has no static importer; ran
-the 157 owning tests directly (green). `make verify-changed`, `check_sizes --changed c7178e1f5`
-(0 over budget, 1 named-debt ceiling), `static_delta --base c7178e1f5` (PASS), `rederive` (all pins
-green, 0 stale walls) were run.
+**Next.** Write the pass2 worklog, commit (so `git grep` sees it), run
+`uv run python scripts/rederive.py` at that tree, commit `evidence/projection/census.json`
+(+ any other derived file it names), verify
+`test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now`, then
+`make verify-changed BASE=b0ad601a9`, `check_sizes --changed`, `static_delta`,
+`make tip-audit ARGS=--require-tip`.
 
-**Last thing that worked.** Owning tests: 157 passed; `scripts/tests/test_compose_bench.py` 16
-passed; two independent bench runs gave identical `edition_items` hash and normalised frame digest.
+**Last thing that worked.** The provenance blocker went green: 51 passed in 1.56 s.
