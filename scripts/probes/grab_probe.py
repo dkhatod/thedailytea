@@ -466,17 +466,39 @@ async def main(args: argparse.Namespace) -> None:
             last = now
 
     stall_task = asyncio.create_task(watch_loop())
+    jobs = [job_id]
+    reader_wait_ms: float | None = None
+    provider_apps = await load_provider_apps(sf, settings)
     try:
-        await work_tick(
-            sf,
-            f"grab-worker-{args.issue}",
-            plugins=plugins,
-            lead=timedelta(minutes=settings.ingest_lead_time_minutes),
-            secrets_key=settings.secrets_key.get_secret_value(),
-            render=RenderService(),
-            provider_apps=await load_provider_apps(sf, settings),
-            telemetry=telemetry,
-        )
+        while True:
+            await work_tick(
+                sf,
+                f"grab-worker-{args.issue}",
+                plugins=plugins,
+                lead=timedelta(minutes=settings.ingest_lead_time_minutes),
+                secrets_key=settings.secrets_key.get_secret_value(),
+                render=RenderService(),
+                provider_apps=provider_apps,
+                telemetry=telemetry,
+            )
+            if reader_wait_ms is None:
+                # The reader's wait is the press's own compose job (ADR-0009 am. 01); a warm
+                # press queues a background ingest job which this probe then drains.
+                reader_wait_ms = (time.perf_counter() - started) * 1000.0
+            async with sf() as session:
+                queued = (
+                    await session.execute(
+                        sql(
+                            "select id from jobs where user_id=:u and kind='ingest'"
+                            " and state='pending' and payload->>'profile_id' = :p"
+                            " order by id limit 1"
+                        ),
+                        {"u": user_id, "p": str(pid)},
+                    )
+                ).scalar_one_or_none()
+            if queued is None or len(jobs) >= 2:
+                break
+            jobs.append(int(queued))
     finally:
         wall_ms = (time.perf_counter() - started) * 1000.0
         stop_stall.set()
@@ -484,7 +506,7 @@ async def main(args: argparse.Namespace) -> None:
         if telemetry is not None:
             telemetry.close()
 
-    spans = read_spans(perf_dir, wid, job_id)
+    spans = [s for one in jobs for s in read_spans(perf_dir, wid, one)]
     stage_ms: dict[str, int] = {}
     for s in spans:
         key = str(s["stage"]) if s["source_id"] is None else f"source:{s['stage']}"
@@ -600,9 +622,11 @@ async def main(args: argparse.Namespace) -> None:
         "full_compose": args.full_compose,
         "profile_id": str(pid),
         "job_id": job_id,
+        "jobs": jobs,
         "job_state": job_row[0],
         "job_error": job_row[1],
         "wall_ms": round(wall_ms, 1),
+        "reader_wait_ms": round(reader_wait_ms or 0.0, 1),
         "spans": dict(sorted(stage_ms.items())),
         "wait": dict(WAIT_INFO),
         "loop_stall": {
@@ -627,7 +651,8 @@ async def main(args: argparse.Namespace) -> None:
     (out / f"items_issue_{args.issue}.txt").write_text("\n".join(fp["lines"]) + "\n")
     d = record["decomposition"]
     print(
-        f"[issue {args.issue}] wall={record['wall_ms']}ms refresh={stage_ms.get('refresh')}ms"
+        f"[issue {args.issue}] wall={record['wall_ms']}ms reader={record['reader_wait_ms']}ms"
+        f" refresh={stage_ms.get('refresh')}ms"
         f" floor={d.get('network_floor_ms')}ms slowest={d.get('slowest_source')}"
         f"({d.get('slowest_source_ms')}ms) tail_share={d.get('tail_share')}"
         f" local_sum={d.get('local_sum_ms')}ms items={fp['rows']} fp={fp['sha256'][:12]}"
