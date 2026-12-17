@@ -601,79 +601,6 @@ def items_by_id(edition: Edition) -> dict[str, ItemFacts]:
     return {item.item_id: item for item in edition.pool}
 
 
-def make_plan_set(
-    edition: Edition,
-    *,
-    cut_rule: CutRule,
-    words_per_minute: int = 238,
-    cadence: Mapping[str, int] | None = None,
-    no_fit_ids: Collection[str] = (),
-    style: Style | None = None,
-) -> PlanSet:
-    """Build the incumbent and one whole plan per admissible form and lead.
-
-    Every alternate is rebuilt through `make_plan`, so the reading order, pairings,
-    rundown and ledger agree with the lead and route it prints. Cover layouts are
-    emitted by the flow's cover chooser, not here: they change the drawing, not the
-    editorial plan. With one admissible form and one lead this emits one plan.
-    """
-    base = make_plan(
-        edition,
-        cut_rule=cut_rule,
-        words_per_minute=words_per_minute,
-        cadence=cadence,
-        no_fit_ids=no_fit_ids,
-        style=style,
-    )
-    facts = items_by_id(edition)
-    lead_reason = _lead_reason(base, facts)
-    variants = [PlanVariant(base, "incumbent", lead_reason, lead_reason)]
-    placements = _placements(base, facts)
-    # The alternate for a lead hands the editor the placement the day emitted, not an id: a
-    # placement a desk gave room to may not be in the whole day's selection, and its own cut
-    # and reasons are what the judge chose (`editor/desk_plan.py`).
-    emitted = {placement.item.item_id: placement for placement in placements}
-    for choice in eligible_leads(placements)[1:] if placements else ():
-        alternate = make_plan(
-            edition,
-            cut_rule=cut_rule,
-            words_per_minute=words_per_minute,
-            cadence=cadence,
-            no_fit_ids=no_fit_ids,
-            style=style,
-            lead_override=emitted[choice.item_id],
-        )
-        variants.append(PlanVariant(alternate, "lead", choice.reason, choice.reason))
-    if style is not None and base.lead is not None:
-        items, entries = printed_items(base, facts)
-        decisions = select_routes(
-            items,
-            entries,
-            style=style,
-            desk_ids=style.desk_ids() if style else (),
-            desks={desk.desk_id for desk in base.desks if desk.item_ids},
-        )
-        for decision in decisions[1:]:
-            alternate = make_plan(
-                edition,
-                cut_rule=cut_rule,
-                words_per_minute=words_per_minute,
-                cadence=cadence,
-                no_fit_ids=no_fit_ids,
-                style=style,
-                route_override=decision,
-            )
-            variants.append(
-                PlanVariant(
-                    alternate,
-                    "form",
-                    decision.selection.reasons[0],
-                    _lead_reason(alternate, facts),
-                )
-            )
-    return PlanSet(tuple(variants))
-
-
 def _placements(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> list[Placement]:
     """The printed features back in the selector's shape, for the lead emitter."""
     return [
@@ -710,3 +637,6 @@ def _lead_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> Reason:
         (choice.reason for choice in choices if choice.item_id == plan.lead),
         choices[0].reason,
     )
+
+
+from .plan_set import make_plan_set as make_plan_set  # noqa: E402 - re-export

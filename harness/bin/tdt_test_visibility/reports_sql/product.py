@@ -1,32 +1,32 @@
-"""Canned reports over the product's own runtime spans.
+"""Product-side canned reports: the HTTP latency a reader feels, and the product registry.
 
-`TDT_PERFORMANCE_DIR` on the API writes one `product_spans` row per HTTP
-request; `observe ingest` copies them into the same lake as the test runs. So
-these two reports answer what a reader feels, not what a suite took:
+`TDT_TELEMETRY_DIR` on the API writes one `product_spans` row per HTTP request;
+`observe ingest` copies them into the same lake as the test runs. `product-latency`
+answers what a reader feels, not what a suite took: which routes are slow now, per
+route, and how much slower than that route's own previous window — the comparison is
+each route against itself, so one slow-but-rare route cannot make everything else
+look fine, and a route that got 3x slower is visible even when it is still the
+fastest route in the app.
 
-- `product-latency` — which routes are slow now, per route, and how much
-  slower than that route's own previous window. The comparison is each
-  route against itself, so one slow-but-rare route cannot make everything
-  else look fine, and a route that got 3x slower is visible even when it is
-  still the fastest route in the app.
-- `n-plus-one` — which routes spend a round trip per row they return. The
-  reader waits for every query; `queries_per_row` near 1.0 with a high query
-  count is the shape of a loop that fetches what one query should have.
-
-There is no "run" in the product, so a window here is a count of *requests
-per route* (`--runs-window`, default 20; widen it — 200+ — before trusting
-p99). Both reports are read-only and empty when the API never ran with the
-setting on: an empty table means "not measured", never "fast". The `n-plus-one`
-thresholds are SQL constants in this file, not parameters.
+The other product-side reports live one module per report (`n_plus_one.py` for the
+N+1 query shape, `families.py` for the compose families the worker times) and this
+module's `REPORTS_PRODUCT` collects them; `reports_sql/__init__.py` stays the one
+import surface. There is no "run" in the product, so a latency window is a count of
+*requests per route* (`--runs-window`, default 20; widen it — 200+ — before trusting
+p99); an empty table means "not measured", never "fast".
 """
 
 from __future__ import annotations
 
 from ._spec import ReportSpec
+from .families import REPORTS_FAMILIES
+from .n_plus_one import REPORTS_N_PLUS_ONE
 
 __all__ = ["REPORTS_PRODUCT"]
 
 REPORTS_PRODUCT: dict[str, ReportSpec] = {
+    **REPORTS_FAMILIES,
+    **REPORTS_N_PLUS_ONE,
     "product-latency": ReportSpec(
         "Product latency by route (p50/p95/p99, window vs prior)",
         "Per route: requests, p50/p95/p99 ms and queries per request over the newest N "
@@ -74,46 +74,6 @@ REPORTS_PRODUCT: dict[str, ReportSpec] = {
             "prior_requests",
             "prior_p95_ms",
             "p95_vs_prior",
-        ),
-    ),
-    "n-plus-one": ReportSpec(
-        "N+1 queries by route",
-        "Routes averaging over 10 queries per request across at least 3 requests, worst first: "
-        "queries_per_row near 1 is the N+1 shape, one round trip per row. A route seen once is "
-        "insufficient history.",
-        """
-        WITH per_route AS (
-            SELECT route, method, count(*) AS requests,
-                   median(query_count) AS queries_per_request,
-                   max(query_count) AS max_queries,
-                   median(rows_returned) AS rows_per_request,
-                   median(response_bytes) AS bytes_per_request,
-                   quantile_cont(duration_ms, 0.95) AS p95_ms
-            FROM product_spans
-            GROUP BY route, method
-            HAVING count(*) >= 3)
-        SELECT route, method, requests,
-               round(queries_per_request, 1) AS queries_per_request,
-               max_queries,
-               round(rows_per_request, 1) AS rows_per_request,
-               round(queries_per_request / greatest(coalesce(rows_per_request, 0), 1), 2)
-                   AS queries_per_row,
-               round(bytes_per_request, 0) AS bytes_per_request,
-               round(p95_ms, 1) AS p95_ms
-        FROM per_route
-        WHERE queries_per_request > 10
-        ORDER BY queries_per_request DESC, route, method LIMIT $limit
-        """,
-        (
-            "route",
-            "method",
-            "requests",
-            "queries_per_request",
-            "max_queries",
-            "rows_per_request",
-            "queries_per_row",
-            "bytes_per_request",
-            "p95_ms",
         ),
     ),
 }

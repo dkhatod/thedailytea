@@ -24,7 +24,6 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.facts.form import judge_form
 from app.curated.facts.quotables import Quotable, quotables
 
 from .eligibility import eligibility_of
@@ -62,19 +61,6 @@ class LongRead:
     own place, so nothing repeats and flow inserts no second item. Only an excerpt of a
     longer quotation, or of the article's prose, repeats, and only once per article.
     """
-
-
-def is_commerce(item: ItemFacts) -> bool:
-    """Whether the facts state that this item sells something (owner decision 24)."""
-    return (
-        judge_form(
-            title=item.title,
-            deck=item.deck,
-            body=item.body,
-            kind=item.kind,
-        ).form
-        == "commerce"
-    )
 
 
 def prints_full(plan: EditorialPlan, item_id: str) -> bool:
@@ -309,3 +295,6 @@ def body_words(item: ItemFacts) -> int:
     return sum(
         block.words if block.words is not None else len(block.text.split()) for block in item.body
     )
+
+
+from .commerce import is_commerce as is_commerce  # noqa: E402 - re-export

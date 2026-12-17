@@ -835,20 +835,18 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 14,
+   "prints": 13,
    "targets": [
     "land-check",
     "land-suite",
-    "tests",
     "tip-audit"
    ],
    "importers": [
     "scripts/known_reds.py",
-    "scripts/tests_cmd.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 583,
+   "lines": 507,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -952,12 +950,13 @@
    ],
    "prints": 15,
    "targets": [
-    "cost"
+    "cost",
+    "tests"
    ],
    "importers": [
     "scripts/cost.py",
     "scripts/peak.py",
-    "scripts/tests_record.py"
+    "scripts/tests_cmd.py"
    ],
    "ir": [],
    "lines": 455,
@@ -1108,6 +1107,21 @@
    "tool": "",
    "cls": "different",
    "why": "cuts three review branches and proves lossless (action)"
+  },
+  {
+   "module": "scripts/probes/compose_bench.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 21,
+   "targets": [
+    "bench"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 684,
+   "tool": "",
+   "cls": "different",
+   "why": "compose bench: median compose ms over a frozen pool on a throwaway DB"
   },
   {
    "module": "scripts/probes/engine_ab.py",
@@ -1508,13 +1522,15 @@
    "module": "scripts/tests_cmd.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 8,
+   "prints": 7,
    "targets": [
     "tests"
    ],
    "importers": [],
-   "ir": [],
-   "lines": 277,
+   "ir": [
+    "receipts"
+   ],
+   "lines": 287,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1697,7 +1713,7 @@
     "scripts/verify_commit.py"
    ],
    "ir": [],
-   "lines": 147,
+   "lines": 142,
    "tool": "",
    "cls": "different",
    "why": "gate runner: runs a gate's stages"
@@ -1814,11 +1830,13 @@
    "functions": [],
    "prints": 7,
    "targets": [
+    "bench",
     "capacity-report"
    ],
    "importers": [
     "harness/core/capacity_guard.py",
-    "harness/core/capacity_profile.py"
+    "harness/core/capacity_profile.py",
+    "scripts/probes/compose_bench.py"
    ],
    "ir": [
     "receipts"
@@ -1921,11 +1939,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 84,
-   "code": 41,
+   "total": 87,
+   "code": 42,
    "docs": 11,
    "tests": 20,
-   "records": 12,
+   "records": 14,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1945,6 +1963,7 @@
     "scripts/explain_gates.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_shape_ci.py",
@@ -1993,10 +2012,10 @@
    ]
   },
   "selftest": {
-   "total": 85,
-   "code": 30,
+   "total": 82,
+   "code": 29,
    "docs": 7,
-   "tests": 23,
+   "tests": 21,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -2027,7 +2046,6 @@
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
-    "scripts/verify_stages.py",
     "scripts/vocab.py"
    ],
    "test_files": [
@@ -2044,7 +2062,6 @@
     "harness/tests/test_selftest.py",
     "harness/tests/test_selftest_brief.py",
     "harness/tests/test_session_report.py",
-    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_adoption.py",
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
@@ -2052,16 +2069,15 @@
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_trial_report.py",
-    "scripts/tests/test_verify_stages.py",
     "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 84,
+   "total": 89,
    "code": 26,
    "docs": 4,
-   "tests": 13,
-   "records": 41,
+   "tests": 12,
+   "records": 47,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2092,7 +2108,6 @@
    ],
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
-    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
@@ -2680,7 +2695,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
+   "paths": 70,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2722,6 +2737,7 @@
     "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/parameter_proofs.toml",
+    "harness/perf/bench.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
@@ -2741,6 +2757,7 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
@@ -2761,7 +2778,7 @@
    ]
   },
   "scenarios": {
-   "paths": 119,
+   "paths": 122,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2818,6 +2835,7 @@
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
+    "harness/bin/tdt_test_visibility/schema_migrate.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
@@ -2830,6 +2848,7 @@
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/harness.toml",
+    "harness/perf/bench.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/",
@@ -2858,6 +2877,7 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
@@ -2980,32 +3000,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19849,
+  "explain map": 19863,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 48,
-  "targets": 111,
+  "targets": 112,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 74,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
+  "orphans": 88,
   "views": 23,
   "one_off": 27,
-  "different": 37,
+  "different": 38,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.261,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 54
   },
-  "orphan_lines": 39363,
+  "orphan_lines": 39976,
   "views_without_ir": 0
  }
 }

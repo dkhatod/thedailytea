@@ -17,6 +17,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from .arrangement_offer import candidates
 from .choices import Candidate
 from .deskflow import TEMPLATE_ORDER
 from .templates import CROWNED_CAST
@@ -67,25 +68,6 @@ def diagnostics(incumbent: Rank, trial: Rank) -> dict[str, float]:
         name: round(_at(trial, index) - _at(incumbent, index), 4)
         for index, name in DIAGNOSTIC.items()
     }
-
-
-def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    """The arrangement maps to try, in the reader's desk order, from style data.
-
-    No desk name is known here. A new section adds one `score.desk_options` row and joins
-    with no Python branch; a style without a Score keeps its old empty arrangement.
-    """
-    options = style.score.desk_options if style.score is not None else {}
-    defaults = {desk: names[0] for desk, names in options.items() if names}
-    maps: list[dict[str, str]] = [dict(defaults)]
-    printed = {desk.desk_id for desk in plan.desks if desk.item_ids}
-    for desk in plan.desks:
-        if desk.desk_id not in printed:
-            continue
-        for option in options.get(desk.desk_id, ())[1:]:
-            if option != defaults.get(desk.desk_id):
-                maps.append({**defaults, desk.desk_id: option})
-    return maps
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
@@ -180,16 +162,24 @@ def crowns(
     *,
     incumbent: tuple[Candidate, PagePlan, Rank],
     template_desks: Sequence[str] | None = None,
+    reused: Callable[[int], None] | None = None,
 ) -> tuple[Candidate, PagePlan, Rank]:
-    """Crown each judged cast page; keep the best-ranked trial that clears the floor."""
+    """Crown each judged cast page; keep the best-ranked trial that clears the floor.
+
+    The incumbent paper already states the scale it won at (`PagePlan.scale_step`): the family
+    before this one chose it by walking every step of the ladder on this very candidate, so
+    `best_at` would compose the same `(frame, candidate, step)` keys a second time. `reused`
+    reports the walks this call declined, so the caller's allowance denominator keeps its bound
+    (`arrange.walked`; docs/decisions.md, 14 December 2026).
+    """
     candidate, composed, candidate_rank = incumbent
     searchable = tuple(template_desks) if template_desks is not None else tuple(templates_for(plan))
     measure = getattr(judge, "cast_pages", None) if judge is not None else None
     if judge is None or measure is None or len(candidate_rank) < 5 or candidate_rank[4] >= 0:
         return candidate, composed, candidate_rank
-    _, step = best_at(
-        style, plan, facts, cuts, frame, steps, candidate, compose_at, cost, pinned_step=None
-    )
+    step = composed.scale_step
+    if reused is not None:
+        reused(len(steps))
     accepted: dict[str, dict[int, str]] = {}
     while True:
         named = tuple(measure(composed, frame))
@@ -357,9 +347,19 @@ def best_at(
     *,
     pinned_step: float | None = None,
 ) -> tuple[PagePlan, float]:
-    """One candidate at the scale the style fills best (or the pinned crown scale)."""
+    """One candidate at the scale the style fills best (or the pinned crown scale).
+
+    Independent steps: a `batch` callback measures them together and collects them in order.
+    """
     best: tuple[float, float, PagePlan] | None = None
-    for step in (pinned_step,) if pinned_step is not None else steps:
+    picked = (pinned_step,) if pinned_step is not None else tuple(steps)
+    batch = getattr(compose_at, "batch", None) if pinned_step is None else None
+    if batch is not None and len(picked) > 1:
+        _charges, composed, step, _charged = batch(
+            style, candidate, facts, cuts, frame, picked, cost
+        )
+        return composed, step
+    for step in picked:
         composed = compose_at(style, candidate, facts, cuts, frame, step)
         charged = cost(composed, step, style, frame)
         if best is None or charged < best[0]:

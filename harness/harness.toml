@@ -63,6 +63,13 @@ tests = [
 why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
 
 [[visibility.data_edges]]
+glob = "evidence/projection/census_classes.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+]
+why = "census.py imports it from its own directory on sys.path; no package import statement names it"
+
+[[visibility.data_edges]]
 glob = "scripts/brief_check.py"
 tests = [
   "scripts/tests/test_brief_check.py",
