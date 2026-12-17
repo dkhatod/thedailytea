@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,8 +22,8 @@ sys.path.insert(0, str(REPO / "backend"))
 import pictures_probe  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
-def _row(**overrides: object) -> dict[str, object]:
-    row: dict[str, object] = {
+def _row(**overrides: object) -> dict[str, Any]:
+    row: dict[str, Any] = {
         "mode": "first-pool",
         "client": True,
         "wall_ms": 1000.0,
@@ -100,7 +101,7 @@ def test_compare_names_the_speedup_and_the_identity_failure() -> None:
             "ComposeService.compose": 500.0,
         },
     )
-    text = pictures_probe.compare(base, tip)  # type: ignore[arg-type]
+    text = pictures_probe.compare(base, tip)
     assert "10.0x" in text  # the pictures stage: 100 ms -> 10 ms
     assert "plan_digest DIFFERS" in text
     assert "edition_items EQUAL" in text
@@ -119,7 +120,7 @@ def test_leaderboard_puts_the_biggest_stage_first() -> None:
         model_calls={"birefnet-portrait.onnx": 4},
         sessions={"birefnet-portrait.onnx": 1},
     )
-    text = pictures_probe.leaderboard(result)  # type: ignore[arg-type]
+    text = pictures_probe.leaderboard(result)
     order = [
         line.split()[-1]
         for line in text.splitlines()

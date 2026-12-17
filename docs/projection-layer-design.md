@@ -45,7 +45,7 @@ is a tool module only when a leg finds it: **8 tool modules are what the legs fo
 does not reach are named in `census.json` (`owned_not_in_universe`: `harness/scorecard/capture.py`,
 `facts.py`, `worktree.py`, `scripts/tip_inputs.py`) rather than silently assumed. Every other
 universe module is a page-orphan; each carries an adjudicated class and reason in
-`evidence/projection/census.py::CLASSES` / `census.json`.
+`evidence/projection/census_classes.py::CLASSES` / `census.json`.
 
 **The criterion** (in `evidence/projection/census.py::CRITERION`):
 

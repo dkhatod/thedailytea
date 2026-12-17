@@ -11,7 +11,7 @@ from __future__ import annotations
 import io
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -117,8 +117,12 @@ async def test_a_batched_slice_measures_each_picture_once_and_states_its_own_fac
     stats = await measure_owed(owed, fetch, passes=cheap_passes(), batch=3)
     assert stats == {"owed": 3, "measured": 3, "known": 0, "failed": 0}
     assert sorted(reads) == sorted(addresses)
-    widths = sorted(store.read(a).facts["capacity"]["px_w"] for a in addresses)  # type: ignore[union-attr]
-    assert widths == [1201, 1202, 1203]
+    widths = []
+    for address in addresses:
+        stored = store.read(address)
+        assert stored is not None
+        widths.append(stored.facts["capacity"]["px_w"])
+    assert sorted(widths) == [1201, 1202, 1203]
 
     async def refuse(_url: str) -> Decoded:
         pytest.fail("a measured address must not be read again")
@@ -152,14 +156,14 @@ async def test_the_two_slices_buy_their_own_passes(monkeypatch: pytest.MonkeyPat
     pay = AsyncMock()
     monkeypatch.setattr("app.services.picture_owed.pay_owed_for_paper", pay)
     user = uuid.uuid4()
-    await pay_first_edition(object(), user_id=user, http=None)  # type: ignore[arg-type]
+    await pay_first_edition(cast(Any, object()), user_id=user, http=None)
     call = pay.await_args
     assert call is not None
     kwargs = call.kwargs
     assert kwargs["passes"].cutouts is False
     assert kwargs["passes"].enlarge is False
     pay.reset_mock()
-    await pay_background(object(), user_id=user, http=None)  # type: ignore[arg-type]
+    await pay_background(cast(Any, object()), user_id=user, http=None)
     call = pay.await_args
     assert call is not None
     kwargs = call.kwargs
@@ -182,7 +186,7 @@ async def test_pay_owed_for_paper_builds_a_client_when_the_tick_gave_none(
 
     monkeypatch.setattr("app.services.picture_owed.pay_owed", fake_pay_owed)
     await pay_owed_for_paper(
-        object(),  # type: ignore[arg-type]
+        cast(Any, object()),
         user_id=uuid.uuid4(),
         http=None,
         passes=cheap_passes(),

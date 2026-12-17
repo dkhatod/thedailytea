@@ -205,6 +205,13 @@ count = 1
 reason = "`raw` is the decoded changes.json object, so `between` is `tuple[Any, ...]`; the `(*between, \"\", \"\")[:2]` pad is what makes it the two-slot shape `Space` declares"
 
 [[suppression]]
+file = "scripts/probes/pictures_probe.py"
+tool = "type"
+kind = "method-assign"
+count = 2
+reason = "onnxruntime's `InferenceSession.__init__` and `.run` are replaced on the class to time every model call in-process; the probe only instruments a third-party runtime it does not own"
+
+[[suppression]]
 file = "scripts/mem_profile.py"
 tool = "type"
 kind = "union-attr"

@@ -55,13 +55,10 @@ from pathlib import Path
 from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parents[2]
-_HERE = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-if str(_HERE) not in sys.path:
-    sys.path.insert(0, str(_HERE))
 
-from census_classes import CLASSES  # noqa: E402  # pyrefly: ignore[missing-import]
+from evidence.projection.census_classes import CLASSES  # noqa: E402
 from harness.core import proc  # noqa: E402
 
 CRITERION = {
