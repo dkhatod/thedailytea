@@ -71,7 +71,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (199 ADRs, by number)
+### Everything else (201 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -80,6 +80,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0003** — Schema review — ownership split, scoped indexes, URL dedupe, queue hygiene — Schema review — ownership split, scoped indexes, URL dedupe, queue hygiene
 - **ADR-0004** — The database schema has one source of truth — The database schema has one source of truth
 - **ADR-0005** — One baseline, and the long-term schema fixes — One baseline, and the long-term schema fixes
+- **ADR-0009** — amendment 01: a manual press composes the pool as it stands, and a background ingest finishes the refresh — amendment 01: a manual press composes the pool as it stands, and a background ingest finishes the refresh
 - **ADR-0009** — Substack sources, the fetch layer, ingest, and refresh-before-compose — Substack sources, the fetch layer, ingest, and refresh-before-compose
 - **ADR-0010** — amendment 02: a figure keeps its caption, and a body picture states where it sits — amendment 02: a figure keeps its caption, and a body picture states where it sits
 - **ADR-0010** — Full-text articles — structured body blocks in the RSS plugin and editions API — Full-text articles — structured body blocks in the RSS plugin and editions API
@@ -207,6 +208,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0091** — A feed fetches the full story — A feed fetches the full story
 - **ADR-0091** — amendment 01: an entry kept for its story — amendment 01: an entry kept for its story
 - **ADR-0091** — amendment 02: a fetched page trusts its extraction — amendment 02: a fetched page trusts its extraction
+- **ADR-0091** — amendment 03: a fetch-layer host budget paces, defers and remembers — amendment 03: a fetch-layer host budget paces, defers and remembers
 - **ADR-0092** — an edition is a sequence of desks, each printed in a format — an edition is a sequence of desks, each printed in a format
 - **ADR-0093** — an item is a kind over facets, and any plugin prints — an item is a kind over facets, and any plugin prints
 - **ADR-0094** — A picture states what its pixels are, and a crop keeps its subject — A picture states what its pixels are, and a crop keeps its subject

@@ -47,21 +47,16 @@ async def test_first_edition_refresh_waits_for_every_source(
     )
 
 
-def test_every_manual_press_fetches_before_compose() -> None:
-    """A manual press fetches, first edition or not (ADR-0009; docs/user-flows.md §2a).
+def test_a_manual_press_refreshes_only_for_an_empty_pool_or_a_first_edition() -> None:
+    """ADR-0009 am. 01: a non-empty pool composes as it stands; a background ingest finishes.
 
-    "Generate now" waits for the fetch inside the job: a press on an empty pool prints
-    the reader's posts, a second press prints what arrived since the last fetch, and a
-    failing source states `failed`/`unreachable`. Narrowing this to first editions
-    (2026-12-02, to save the ~20 s refresh) broke all three: the press composed the
-    pool as it stood — empty editions and a source failure that was never stated
-    (test_generate_now_db.py). Scheduled composes still do not fetch: the scheduler's
-    ingest job fetched at slot - lead. `first_edition` selects the refresh budget
-    (see test_first_edition_refresh_waits_for_every_source), not whether to fetch.
+    An empty pool still waits (an empty edition must never print), a first edition gets the
+    long cold budget, and scheduled/catch-up composes never refresh (their ingest ran earlier).
     """
     from app.worker import refreshes_before_compose
 
-    assert refreshes_before_compose(trigger="manual", first_edition=True), "the pool is empty"
-    assert refreshes_before_compose(trigger="manual", first_edition=False), "every press"
-    assert not refreshes_before_compose(trigger="schedule", first_edition=False)
-    assert not refreshes_before_compose(trigger="schedule", first_edition=True)
+    assert refreshes_before_compose(trigger="manual", first_edition=True, pool_empty=True)
+    assert refreshes_before_compose(trigger="manual", first_edition=False, pool_empty=True)
+    assert not refreshes_before_compose(trigger="manual", first_edition=False, pool_empty=False)
+    assert not refreshes_before_compose(trigger="schedule", first_edition=False, pool_empty=True)
+    assert not refreshes_before_compose(trigger="catchup", first_edition=False, pool_empty=True)

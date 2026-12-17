@@ -23,17 +23,13 @@ every plugin.
 
 from __future__ import annotations
 
-from app.plugins.feedparse import (
-    FEED_ACCEPT,
-    article_blocks,
-    html_to_blocks,
-    http_failure,
-    parse_feed,
-)
+from asyncio import to_thread
+
+from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed
 from app.plugins.fullstory import fetch_story
 from app.plugins.sdk import FetchResult, TypedFailure
 
-__all__ = ["article_blocks", "fetch", "html_to_blocks", "parse_feed"]
+__all__ = ["fetch", "parse_feed"]
 
 
 async def fetch(ctx, config: dict[str, object]) -> FetchResult:
@@ -49,7 +45,9 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     if failure is not None:
         return failure
 
-    items = parse_feed(
+    # The parse is CPU (NPR's 10 full-text entries: 106 ms measured 2026-12-17): off the loop.
+    items = await to_thread(
+        parse_feed,
         response.content,
         full_text=bool(full_text),
         include_images=bool(include_images),

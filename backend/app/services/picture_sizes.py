@@ -30,7 +30,6 @@ Rules, and each one is a test:
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -39,7 +38,6 @@ from typing import Any, cast
 
 import httpx
 
-from app.core.image_size import HEADER_BYTES, size_of
 from app.core.picture_quality import Quality, measure
 from app.curated.contracts.picture_facts import (
     PictureCapacity,
@@ -47,7 +45,20 @@ from app.curated.contracts.picture_facts import (
     PicturePalette,
     facts_for,
 )
-from app.curated.facts.pictures import MAX_FORM_PROBES, larger_forms, size_in_url
+from app.curated.facts.pictures import size_in_url
+from app.services.picture_headers import (  # noqa: F401 - the header tools are re-exported
+    MAX_CONCURRENT,
+    MAX_PICTURES,
+    MAX_READS_PER_RUN,
+    HeaderBudget,
+    HeaderFetch,
+    _headers_from,
+    _sized,
+    _stated,
+    budget_for,
+    fill_changed,
+    record_sizes,
+)
 from app.services.picture_passes import (  # noqa: F401 - the budgets are re-exported
     MAX_ENLARGED_PER_RUN,
     MAX_SUBJECTS_PER_RUN,
@@ -59,29 +70,13 @@ from app.services.picture_passes import (  # noqa: F401 - the budgets are re-exp
     _state_subject,
 )
 
-#: How many pictures one item may cost a header read each.
-MAX_PICTURES = 4
-
-logger = logging.getLogger("app.pictures")
-
-#: What a header read costs: one range request, not a download.
-HEADER_RANGE = f"bytes=0-{HEADER_BYTES - 1}"
-
-#: A fetch that returns the first bytes of a URL, or `None` when it cannot.
-type HeaderFetch = Callable[[str], Awaitable[bytes | None]]
-
-#: How many header reads one source's run may spend. A feed of forty items is forty reads
-#: without this, and a full refresh of a paper's sources becomes minutes of range requests.
-MAX_READS_PER_RUN = 64
-
-#: How many of those may be in flight at once: a picture host is not a job queue.
-MAX_CONCURRENT = 4
-
 #: The largest file a decode will spend bytes on. A picture past this states its header size
 #: and no sharpness, and the facts record `unmeasured_reason: refused` rather than `missing`.
 #: 8 MB, not 3: the real leads this ceiling used to skip are 3.7-12 MB (measured: one theverge
 #: lead on heavy-14 is 4 457 951 bytes), and a refused lead is 204 items that read as broken.
 MAX_DECODE_BYTES = 8 * 1024 * 1024
+
+logger = logging.getLogger("app.pictures")
 
 #: Every number a decode states, as the payload spells them. A picture missing any of them is
 #: decoded again: the set grew when the `whole` trio landed (ADR-0094 amendment 03), and a
@@ -125,77 +120,6 @@ class Decoded:
 
 #: A fetch that reads a whole file for its measurements, or says why it did not.
 type DecodeFetch = Callable[[str], Awaitable[Decoded]]
-
-
-class HeaderBudget:
-    """One run's allowance of picture-header reads, with a ceiling and no repeats.
-
-    Three rules, each a test: at most `max_reads` per run, one read per unique url (a feed
-    repeats a stock picture across items), and at most `concurrency` in flight. What it
-    refuses it counts, so a run can say what it did not read instead of hiding it.
-    """
-
-    def __init__(
-        self,
-        fetch: HeaderFetch,
-        *,
-        max_reads: int = MAX_READS_PER_RUN,
-        concurrency: int = MAX_CONCURRENT,
-    ) -> None:
-        self._fetch = fetch
-        self._max_reads = max(0, max_reads)
-        self._slots = asyncio.Semaphore(max(1, concurrency))
-        self._seen: set[str] = set()
-        self.reads = 0
-        self.deduped = 0
-        self.skipped = 0
-        self._in_flight = 0
-        self.peak = 0
-
-    async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
-        """One item's payload, with at most the allowance spent on it."""
-        updated, filled = await record_sizes(payload, self._read)
-        return updated, filled
-
-    async def _read(self, url: str) -> bytes | None:
-        if url in self._seen:
-            self.deduped += 1
-            return None
-        if self.reads >= self._max_reads:
-            self.skipped += 1
-            return None
-        self._seen.add(url)
-        self.reads += 1
-        async with self._slots:
-            self._in_flight += 1
-            self.peak = max(self.peak, self._in_flight)
-            try:
-                return await self._fetch(url)
-            finally:
-                self._in_flight -= 1
-
-    def stats(self) -> dict[str, int]:
-        """What the run spent, so a log line can say it without saying any url."""
-        return {"reads": self.reads, "deduped": self.deduped, "skipped": self.skipped}
-
-
-def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
-    """One run's budget over the run's client: the header fetch is this module's business."""
-    return HeaderBudget(_headers_from(http))
-
-
-async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict[str, int]:
-    """Record picture sizes on the rows a run is about to insert, and only those.
-
-    A version that is not being inserted is a version whose payload already states what its
-    pictures are, so an unchanged item costs nothing on the next run — which is the whole
-    reason this runs after the version diff rather than on every fetched item.
-    """
-    for row in rows:
-        payload = row.get("payload")
-        if isinstance(payload, dict):
-            row["payload"], _filled = await budget.fill(payload)
-    return budget.stats()
 
 
 async def record_quality(
@@ -473,172 +397,3 @@ def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:
             return Decoded()
 
     return fetch
-
-
-def _headers_from(http: httpx.AsyncClient) -> HeaderFetch:
-    """A header fetch over the run's client: one byte range, no image, no exception raised."""
-
-    async def fetch(url: str) -> bytes | None:
-        try:
-            response = await http.get(url, headers={"Range": HEADER_RANGE})
-        except (httpx.HTTPError, TimeoutError):
-            return None
-        return response.content if response.status_code < 400 else None
-
-    return fetch
-
-
-async def record_sizes(
-    payload: Mapping[str, Any], fetch: HeaderFetch, *, limit: int = MAX_PICTURES
-) -> tuple[dict[str, Any], int]:
-    """The payload with each unsized picture's real size recorded, and how many it filled.
-
-    The payload is copied, so a caller that decides to store nothing has changed nothing.
-    """
-    filled = 0
-    updated = dict(payload)
-    image = updated.get("image")
-    if isinstance(image, Mapping):
-        sized, done = await _sized(dict(image), fetch, allowed=limit - filled)
-        # The dict goes back even when no size was filled: a stated size still gains the larger
-        # form a probe measured, and a discarded probe is a read the run paid for and threw away.
-        updated["image"] = sized
-        if done:
-            filled += 1
-
-    extra = updated.get("image_extra_large")
-    if isinstance(extra, Mapping) and filled < limit:
-        sized_extra, done = await _sized(dict(extra), fetch, allowed=limit - filled)
-        updated["image_extra_large"] = sized_extra
-        if done:
-            filled += 1
-
-    body = updated.get("body")
-    if isinstance(body, Sequence) and not isinstance(body, str):
-        blocks: list[Any] = []
-        for block in body:
-            if isinstance(block, Mapping) and block.get("kind") == "image" and filled < limit:
-                sized, done = await _sized(dict(block), fetch, allowed=1)
-                if done:
-                    filled += 1
-                blocks.append(sized)
-                continue
-            blocks.append(block)
-        updated["body"] = blocks
-    return updated, filled
-
-
-def _stored_size(url: str) -> tuple[int, int] | None:
-    """The size this address's stored facts already measured, or None (slice F9).
-
-    A headline-only change appends a version whose payload omits sizes;
-    without this, every such ingest re-probes the header and the larger
-    forms even though a background pass already decoded the address.
-    Only a current-shape record answers — a stale one is re-measured.
-    """
-    from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
-
-    try:
-        stored = PictureFactsStore.at().read(url)
-    except OSError:
-        return None
-    if stored is None or stored.facts_version != FACTS_VERSION:
-        return None
-    facts = stored.facts
-    width: Any = facts.get("width")
-    height: Any = facts.get("height")
-    capacity = facts.get("capacity")
-    if isinstance(capacity, Mapping):
-        width = width if _positive(width) else capacity.get("px_w")
-        height = height if _positive(height) else capacity.get("px_h")
-    if _positive(width) and _positive(height):
-        return (int(width), int(height))
-    return None
-
-
-async def _sized(
-    picture: dict[str, Any], fetch: HeaderFetch, *, allowed: int
-) -> tuple[dict[str, Any], bool]:
-    """One picture's dict, with `width`/`height` if the file states them and none was set.
-
-    Then the same address family's larger forms are asked for, because a source can state a
-    320 px still and offer a 1 280 px one at the same video id, or state a 50 px thumbnail while
-    its own address asks a CDN for a width. A form is kept only when a range read answered with a
-    size larger than the one we hold, so a probe is a measurement and never a guess.
-    """
-    if allowed <= 0:
-        return picture, False
-    url = picture.get("url")
-    if not isinstance(url, str) or not url.strip():
-        return picture, False
-    filled = False
-    from_store = False
-    if not _stated(picture.get("width"), picture.get("height")):
-        stored_size = _stored_size(url)
-        if stored_size is not None:
-            picture["width"], picture["height"] = stored_size
-            picture["px_source"] = "decoded"
-            filled = True
-            from_store = True
-        else:
-            header = await fetch(url)
-            size = size_of(header) if header is not None else None
-            if size is not None:
-                picture["width"], picture["height"] = size
-                picture["px_source"] = "header"
-                filled = True
-    if not from_store:
-        await _larger_forms(picture, fetch)
-    return picture, filled
-
-
-async def _larger_forms(picture: dict[str, Any], fetch: HeaderFetch) -> None:
-    """State the largest form of this address that answered, when it beats the current size."""
-    forms = larger_forms(picture.get("url") if isinstance(picture.get("url"), str) else None)
-    if not forms:
-        return
-    own = _area((picture.get("width"), picture.get("height")))
-    best: tuple[int, str, tuple[int, int]] | None = None
-    absent: list[str] = []
-    for form in forms[:MAX_FORM_PROBES]:
-        header = await fetch(form)
-        size = size_of(header) if header is not None else None
-        if size is None:
-            # A form the host publishes and answers nothing for (404/410, or a read that came
-            # back empty). Recorded, not guessed: the facts drop it and the plan states the
-            # fallback (`rendition.fallback`, D187). A later measurement rewrites this.
-            absent.append(form)
-            continue
-        area = _area(size)
-        if area is None or (own is not None and area <= own):
-            continue
-        if best is None or area > best[0]:
-            best = (area, form, size)
-    if best is not None:
-        picture["best_form"] = {"url": best[1], "width": best[2][0], "height": best[2][1]}
-    if absent:
-        picture["forms_absent"] = absent
-
-
-def _area(size: tuple[Any, Any]) -> int | None:
-    """A size's pixel area, when both sides are whole positive numbers."""
-    width, height = size
-    if not _positive(width) or not _positive(height):
-        return None
-    return int(width) * int(height)
-
-
-def _positive(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
-
-
-def _stated(width: object, height: object) -> bool:
-    """Whether a payload states a usable size: the claim `_state_size` weighs the file against."""
-    return (
-        isinstance(width, int)
-        and isinstance(height, int)
-        and not isinstance(width, bool)
-        and not isinstance(height, bool)
-        and width > 0
-        and height > 0
-    )

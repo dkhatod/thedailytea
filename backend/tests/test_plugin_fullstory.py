@@ -113,12 +113,6 @@ class Context:
         return AT
 
 
-@pytest.fixture(autouse=True)
-def no_delay(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The delay is real in production and zero in a test (`fullstory.FETCH_DELAY_S`)."""
-    monkeypatch.setattr(fullstory, "FETCH_DELAY_S", 0.0)
-
-
 def robots_allowing() -> bytes:
     return b"User-agent: *\nDisallow: /private/\n"
 
