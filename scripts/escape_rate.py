@@ -7,14 +7,11 @@ at the same clean tree. Both land in one lake at one sha, so this reader joins a
 selection to the truth run at its sha with no federation.
 
 Three states, never a bare `0 %` (the wording is `impact_numbers.escape_line`'s, one printer):
-
-- **NOT MEASURED** -- no recorded selection, or none whose sha carries a clean full
-  `stage='land-suite'` truth run: there is nothing to judge, so no rate exists;
-- **judged -- 0 not-selected failure pairs** -- the truth run judged the selection and every
-  failure it had was inside the selection: zero escapes, a fact;
-- **K of N not-selected failure pairs** -- escaped over *all* not-selected failure pairs, with
-  the excused / pre-existing split and the over-selection (selected nodeids that passed over
-  selected nodeids the truth run contained).
+**NOT MEASURED** when no recorded selection has a clean full `stage='land-suite'` truth run at its
+sha; **judged -- 0 not-selected failure pairs** when a truth run judged it and every failure was
+inside the selection; and **K of N not-selected failure pairs** otherwise, over *all* not-selected
+pairs, with the excused / pre-existing split and the over-selection (selected nodeids that passed
+over selected nodeids the truth run contained).
 
 One scorer, one denominator: every number is `impact_numbers.escape_report` over
 `escape_scoring.compute_escapes`, the same functions `observe affected`'s `escapes:` line prints.
@@ -44,8 +41,10 @@ ROOT = SCRIPTS.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from harness.bin.tdt_test_visibility import lake as lake_mod  # noqa: E402
-from harness.bin.tdt_test_visibility.impact_numbers import (  # noqa: E402
+from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    lake as lake_mod,
+)
+from harness.bin.tdt_test_visibility.impact_numbers import (  # noqa: E402  # pyrefly: ignore[missing-import]
     ESCAPE_SCAN_LIMIT,
     escape_line,
     escape_scores,

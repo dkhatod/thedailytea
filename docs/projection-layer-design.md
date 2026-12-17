@@ -114,13 +114,14 @@ named patterns.
 
 ### named views (24)
 
+
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
 | `scripts/adoption.py` | 588 | renderer | adoption, lake | receipts | receipts lake -> per-session adoption rate |
 | `scripts/concepts.py` | 698 | renderer | concepts, find, upkeep | concepts | docs/concepts.md ledger -> one row per concept |
 | `scripts/config_explain.py` | 216 | renderer | config | settings_model | backend/app/config.py Settings -> one row per key |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims, receipts, report_sources, reviews, visibility_lake | instrument registry -> rate/population census |
-| `scripts/escape_rate.py` | 149 | renderer | escape-rate | visibility_lake | selection_runs + land-suite truth runs -> the landing's escape rate |
+| `scripts/escape_rate.py` | 148 | renderer | escape-rate | visibility_lake | selection_runs + land-suite truth runs -> the landing's escape rate |
 | `scripts/escapes.py` | 700 | renderer | escapes, view | explain_tables, reds, reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
 | `scripts/facts.py` | 367 | renderer | fact, facts | facts, report_sources | evidence/facts.jsonl -> one row per fact |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
@@ -139,7 +140,9 @@ named patterns.
 | `scripts/view.py` | 406 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
 | `harness/bin/claims.py` | 626 | printer | claims, denominator, view | claims | claims.jsonl -> the claims page |
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
-| `harness/session/report.py` | 398 | renderer | report, session-report | receipts | session lake -> aggregate |### one-offs (27)
+| `harness/session/report.py` | 398 | renderer | report, session-report | receipts | session lake -> aggregate |
+### one-offs (27)
+
 
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
@@ -169,7 +172,9 @@ named patterns.
 | `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
 | `scripts/verify_commit.py` | 565 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
 | `scripts/verify_tally.py` | 572 | printer | verdict, verify-commit, verify-tally | — | one fast-suite run: one line per test file |
-| `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |### different things (37)
+| `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |
+### different things (37)
+
 
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
@@ -209,7 +214,8 @@ named patterns.
 | `harness/bin/harness.py` | 51 | printer | friction, verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
 | `harness/core/capacity.py` | 697 | printer | capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
-| `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |## 4. The named views they really are (14)
+| `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |
+## 4. The named views they really are (14)
 
 The 24 view-orphans and 4 tools fall into **14 named views**; each is a query over one store (or
 one index the tree already owns). The grouping is unchanged; module counts reflect the criterion
@@ -364,7 +370,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 37,
-parameter-proofs 70, scenarios 121, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 71, scenarios 121, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
@@ -415,7 +421,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   classes 24 view / 27 one-off / 37 different, `unclassified: 0`, `views_without_ir: 0`;
   the 14-view grouping; four tools' shapes and measured page bytes; 21 `--json` flags, no
   `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 809 foldable lines before byte-identity; live wall-input
-  membership (34 of the 96 universe modules are in a wall input set; `Makefile` and
+  membership (35 of the 96 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
   the old 36 cross 50 %, and on 88 each flip is 1.1 points; no view's `--brief` was written or

@@ -497,7 +497,7 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
     if not run_id:
         return None
     try:
-        from harness.bin.tdt_test_visibility import lake
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:

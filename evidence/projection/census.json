@@ -640,7 +640,7 @@
    "ir": [
     "visibility_lake"
    ],
-   "lines": 149,
+   "lines": 148,
    "tool": "",
    "cls": "view",
    "why": "selection_runs + land-suite truth runs -> the landing's escape rate"
@@ -3041,7 +3041,7 @@
    "renderer": 35,
    "printer": 53
   },
-  "orphan_lines": 39581,
+  "orphan_lines": 39580,
   "views_without_ir": 0
  }
 }

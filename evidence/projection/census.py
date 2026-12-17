@@ -71,7 +71,7 @@ CRITERION = {
 }
 
 
-from census_tables import (  # noqa: E402 - a sibling module, run as a script from this dir
+from census_tables import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
     CLASSES,
     IR,
     PAGE_HALVES,

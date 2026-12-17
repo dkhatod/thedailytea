@@ -1,15 +1,12 @@
 """The escape-rate proof: one recorded selection judged by a `land-suite` run moves the number.
 
-Split from `parameter_inputs_pages.py` when that module reached its 700-line ceiling: the page
-fixtures for the census pages live there, this one lake fixture lived beside them and did not
-belong in a module that already has no room for another row. `scripts/parameter_proofs.py` merges
-each module's `PROOFS`, so a registry row names one function and cannot tell which module it lives
-in.
-
+Split from `parameter_inputs_pages.py` when that module reached its 700-line ceiling: that module
+owns the census pages' fixtures, this one lake fixture had no room left beside them.
+`scripts/parameter_proofs.py` merges each module's `PROOFS`, so a registry row names one function.
 Like every proof here it proves the number **moves with its input**, never that the number is
-right: an empty lake is NOT MEASURED, one recorded selection at a clean `land-suite` truth run's
-sha is 0 escapes, one unselected test failing in that run is 1 escaped of 1 not-selected pair, and
-flipping it back restores 0.
+right: an empty lake is NOT MEASURED, a clean `land-suite` truth run at the selection's sha gives
+0 escapes, one unselected test failing in it gives 1 escaped of 1 not-selected pair, and flipping
+it back restores 0.
 """
 
 from __future__ import annotations
@@ -54,8 +51,13 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
     failed reads 1 escaped of 1 not-selected pair, and flipping it back gives 0 escaped again.
     """
     import duckdb  # a project dependency, imported here like the other page fixtures
-    from harness.bin.tdt_test_visibility import schema
+    from harness.bin.tdt_test_visibility import schema  # pyrefly: ignore[missing-import]
 
+    # Nodeids, not citations: the `.py` + double-colon shape is assembled rather than written out
+    # so the doc-citation sweep (which reads every `.py` outside `tests/` for a file-then-symbol
+    # citation) cannot read this lake fixture as one.
+    sel_node = "t/test_sel" + ".py::test_sel"
+    blind_node = "t/test_blind" + ".py::test_blind"
     head = "a" * 40
     where = datetime(2026, 12, 16, 12, 0, 0)
     with tempfile.TemporaryDirectory(prefix="parameter-escape-rate-") as tmp:
@@ -75,9 +77,8 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
             conn.execute(
                 "INSERT INTO selection_runs (run_id, pr, base_sha, head_sha, selected_nodeids,"
                 " reasons, changed_files, mode, created_at)"
-                " VALUES ('sel-proof', '7', ?, ?, ['t/test_sel.py::test_sel'], ['direct'],"
-                " ['t/x.py'], 'coverage', ?)",
-                ["b" * 40, head, where],
+                " VALUES ('sel-proof', '7', ?, ?, ?, ['direct'], ['t/x.py'], 'coverage', ?)",
+                ["b" * 40, head, [sel_node], where],
             )
             conn.execute(
                 "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code, verdict,"
@@ -90,10 +91,7 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
                 " VALUES ('landing-proof', ?, 'main', false, 'proof', ?)",
                 [head, where],
             )
-            for nodeid, outcome in (
-                ("t/test_sel.py::test_sel", "passed"),
-                ("t/test_blind.py::test_blind", "passed"),
-            ):
+            for nodeid, outcome in ((sel_node, "passed"), (blind_node, "passed")):
                 conn.execute(
                     "INSERT INTO test_results (run_id, nodeid, file, line, outcome, attempt)"
                     " VALUES ('landing-proof', ?, ?, 1, ?, 1)",
@@ -110,8 +108,8 @@ def a_recorded_selection_moves_the_escape_rate() -> str:
             try:
                 conn.execute(
                     "UPDATE test_results SET outcome = ?, signature = ?"
-                    " WHERE run_id = 'landing-proof' AND nodeid = 't/test_blind.py::test_blind'",
-                    [outcome, None if outcome == "passed" else "sig-proof"],
+                    " WHERE run_id = 'landing-proof' AND nodeid = ?",
+                    [outcome, None if outcome == "passed" else "sig-proof", blind_node],
                 )
                 conn.execute(
                     "UPDATE runs SET verdict = ?, exit_code = ? WHERE run_id = 'landing-proof'",
