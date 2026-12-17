@@ -165,9 +165,8 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
     lt._git(tmp_path, "init", "--bare", "-q", str(origin))
     lt._git(REPO, "worktree", "add", "--detach", str(tree), "HEAD")
     try:
-        lt._git(tree, "remote", "add", "testorigin", str(origin))
         floor = lt._git(tree, "rev-parse", "HEAD").strip()
-        lt._git(tree, "push", "-q", "testorigin", f"{floor}:refs/heads/{TRUNK}")
+        lt._git(tree, "push", "-q", str(origin), f"{floor}:refs/heads/{TRUNK}")
         doc = "docs/projection-layer-design.md"
         concepts = "docs/concepts.md"
         readme = "docs/adr/README.md"
@@ -229,7 +228,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             tree,
             [lane_a, lane_b],
             base=floor,
-            remote="testorigin",
+            remote=str(origin),
             commands=cmds,
             worktree_parent=tmp_path,
         )
