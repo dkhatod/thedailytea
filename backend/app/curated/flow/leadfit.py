@@ -45,16 +45,10 @@ def fit_lead_head(render: _Render) -> _Render:
 
     @wraps(render)
     def fitted(
-        style: Style,
-        block_name: str,
-        ctx: BlockContext,
-        w_px: int,
-        cuts: Mapping[str, Cut],
-        *,
-        box: tuple[int, int, int, int] | None = None,
+        style: Style, block_name: str, ctx: BlockContext, w_px: int, cuts: Mapping[str, Cut]
     ) -> list[Part]:
         if block_name not in LEAD_HEAD_BLOCKS or ctx.type_scale != TypeScale():
-            return render(style, block_name, ctx, w_px, cuts, box=box)
+            return render(style, block_name, ctx, w_px, cuts)
         frame = next(
             (
                 one
@@ -64,14 +58,14 @@ def fit_lead_head(render: _Render) -> _Render:
             None,
         )
         if frame is None:
-            return render(style, block_name, ctx, w_px, cuts, box=box)
+            return render(style, block_name, ctx, w_px, cuts)
         budget = frame.height_px - frame.margin_top_px - frame.margin_bottom_px - 2 * frame.line_px
-        parts = render(style, block_name, ctx, w_px, cuts, box=box)
+        parts = render(style, block_name, ctx, w_px, cuts)
         if _height(parts) <= budget:
             return parts
         for step in FIT_STEPS[1:]:
             trial = replace(ctx, type_scale=ctx.type_scale.scaled(step))
-            parts = render(style, block_name, trial, w_px, cuts, box=box)
+            parts = render(style, block_name, trial, w_px, cuts)
             if _height(parts) <= budget:
                 return parts
         return parts

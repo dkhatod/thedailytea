@@ -60,7 +60,6 @@ ART_RULES: dict[str, Callable[[Context], list[RuleRow]]] = {
     "depth": depth.title_covered,
 }
 
-
 def check(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -71,7 +70,6 @@ def check(
     ctx = Context.of(plan, editorial, facts, style)
     return [row for rule in ART_RULES.values() for row in rule(ctx)]
 
-
 def reasons(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -80,8 +78,5 @@ def reasons(
 ) -> tuple[Reason, ...]:
     """The same findings as the reasons the plan carries (C2), page included in `params`."""
     return tuple(row.finding for row in check(plan, editorial, facts, style))
-
-
-
 
 __all__ = ["ART_RULES", "check", "reasons"]

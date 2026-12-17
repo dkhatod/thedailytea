@@ -23,7 +23,6 @@ from collections.abc import Mapping, Sequence
 from app.curated.contracts.blocks import BodyBlock
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut, Line, break_lines, widest_piece_px, width_px
@@ -329,7 +328,7 @@ def table_items(
 ) -> list[Item]:
     """One measured item per chunk: header, ruled rows, bands, stacked if wide."""
     rules = style.table_rules
-    scale = type_scale or A4_SCALE
+    scale = type_scale or TypeScale()
     group = f"body:{index}"
     cell_cut, base_size, cell_line, tracking = _spec(style, _ROLES["cell"], scale)
     head_cut, _head_size, head_line, head_tracking = _spec(style, _ROLES["header"], scale)

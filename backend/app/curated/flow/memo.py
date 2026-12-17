@@ -223,3 +223,74 @@ def scoped[T](fn: Callable[..., T]) -> Callable[..., T]:
             return fn(*args, **kwargs)
 
     return wrapper
+
+#: Every field of a band form row `choose_band`/`_rendered` reads; a new row is one field here.
+BAND_FORM_FIELDS = (
+    "name",
+    "min_share",
+    "max_share",
+    "preference",
+    "columns",
+    "brief_lines",
+    "picture",
+    "without_picture",
+    "rows",
+    "rows_brief_lines",
+    "anchor",
+)
+
+
+def band_answer(
+    memo: MeasureMemo,
+    compute: Any,
+    style: Any,
+    shape: Any,
+    frame_id: str,
+    cuts: Any,
+    facts: Any,
+    ids: Any,
+    form: Any,
+    story: str,
+    width: int,
+    type_scale: Any,
+) -> Any:
+    """One band form's rendered answer for a pool, memoised by the frozen inputs it reads."""
+    key = (
+        id(style),
+        id(shape),
+        frame_id,
+        id(cuts),
+        id(facts),
+        tuple(ids),
+        tuple(getattr(form, name) for name in BAND_FORM_FIELDS),
+        story,
+        width,
+        id(type_scale),
+    )
+    hit = memo.bands.get(key)
+    if (
+        hit is not None
+        and hit[0] is style
+        and hit[1] is cuts
+        and hit[2] is facts
+        and hit[3] is type_scale
+        and hit[4] is shape
+    ):
+        memo.hits["band"] += 1
+        return hit[5]
+    answer = compute(
+        style,
+        shape,
+        frame_id,
+        cuts,
+        facts,
+        ids,
+        form=form,
+        story=story,
+        width=width,
+        type_scale=type_scale,
+    )
+    memo.misses["band"] += 1
+    memo.bands[key] = (style, cuts, facts, type_scale, shape, answer)
+    memo._bounded(memo.bands)
+    return answer

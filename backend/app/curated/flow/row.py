@@ -20,11 +20,9 @@ from functools import lru_cache
 from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts, source_display_name
-from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from . import memo as memo_mod
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
@@ -309,92 +307,6 @@ def _echoes(left: str, right: str) -> bool:
     return SequenceMatcher(None, left, right).ratio() >= TITLE_ECHO
 
 
-def fit_brief(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    item: ItemFacts,
-    width: int,
-    type_scale: TypeScale | None,
-    lines: int,
-) -> str:
-    """The brief, cut at a sentence and never in the middle of one (§15 rule 10).
-
-    The brief takes as many of the item's own sentences as fit the box, in order, and stops on
-    a full stop; a text with no sentence mark that fits prints no brief at all, and the cell
-    keeps its title and its foot. A brief never ends in an ellipsis.
-
-    The answer is a pure function of the frozen objects passed (the item, the style, the
-    cuts, the frame scale and the box), so the request's memo keeps it: the page end asks
-    the same cell the same question across every candidate of one walk.
-    """
-    memo = memo_mod.active()
-    if memo is not None:
-        key = (id(style), id(cuts), id(item), width, id(type_scale), lines)
-        hit = memo.briefs.get(key)
-        if (
-            hit is not None
-            and hit[0] is style
-            and hit[1] is cuts
-            and hit[2] is item
-            and hit[3] is type_scale
-        ):
-            memo.hits["brief"] += 1
-            return hit[4]
-    value = _fit_brief(style, cuts, item, width, type_scale, lines)
-    if memo is not None:
-        memo.misses["brief"] += 1
-        memo.briefs[key] = (style, cuts, item, type_scale, value)
-        memo._bounded(memo.briefs)
-    return value
-
-
-def _fit_brief(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    item: ItemFacts,
-    width: int,
-    type_scale: TypeScale | None,
-    lines: int,
-) -> str:
-    text = str(item_words(style, item)["item.brief"])
-    if echoes_title(text, item.title):
-        return ""
-    if _lines(style, cuts, text, item, width, type_scale) <= lines:
-        return text
-    kept = ""
-    for sentence in _sentences(text):
-        candidate = f"{kept}{sentence}".strip()
-        if _lines(style, cuts, candidate, item, width, type_scale) > lines:
-            break
-        kept = candidate
-    return kept
-
-
-def _sentences(text: str) -> list[str]:
-    """The text's sentences, each with its own mark and its trailing space."""
-    out: list[str] = []
-    start = 0
-    for index, char in enumerate(text):
-        if char in ".!?" and (index + 1 == len(text) or text[index + 1] == " "):
-            out.append(text[start : index + 1] + (" " if index + 1 < len(text) else ""))
-            start = index + 1
-    if start < len(text):
-        out.append(text[start:])
-    return out
-
-
-def _lines(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    text: str,
-    item: ItemFacts,
-    width: int,
-    type_scale: TypeScale | None,
-) -> int:
-    parts = _render(style, cuts, "row-cell-brief", {"item.brief": text}, item, width, type_scale)
-    return max((len(part.lines) for part in parts), default=0)
-
-
 def _up_to(text: str, ends: Sequence[str]) -> str:
     """The text up to its last sentence or clause end, keeping the mark's own punctuation."""
     best = -1
@@ -419,7 +331,7 @@ def _render(
     return render(
         style,
         block,
-        BlockContext(values=dict(values), item=item, type_scale=type_scale or A4_SCALE),
+        BlockContext(values=dict(values), item=item, type_scale=type_scale or TypeScale()),
         width,
         cuts,
     )
@@ -436,3 +348,8 @@ def _moved(parts: Sequence[Part], x: int, y: int, item_id: str, group_id: str) -
         replace(part, x_px=part.x_px + x, y_px=part.y_px + y, item_id=item_id, group_id=group_id)
         for part in parts
     ]
+
+
+from .brief import _lines as _lines  # noqa: E402 - re-export
+from .brief import _sentences as _sentences  # noqa: E402 - re-export
+from .brief import fit_brief as fit_brief  # noqa: E402 - re-export

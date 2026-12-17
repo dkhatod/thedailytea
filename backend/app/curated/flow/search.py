@@ -349,9 +349,7 @@ def best_at(
 ) -> tuple[PagePlan, float]:
     """One candidate at the scale the style fills best (or the pinned crown scale).
 
-    The scale steps are independent composes: when the callback offers a `batch` (the
-    `book.compose` drawer, over the request's fan-out executor) they run in parallel and
-    are collected here in the style's own step order, so the winner is the same paper.
+    Independent steps: a `batch` callback measures them together and collects them in order.
     """
     best: tuple[float, float, PagePlan] | None = None
     picked = (pinned_step,) if pinned_step is not None else tuple(steps)

@@ -17,7 +17,6 @@ from typing import Literal
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.page_draw import ClipRow
 from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, TextLine
 from app.curated.contracts.picture_scale import (
@@ -307,7 +306,7 @@ class BlockContext:
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
     picture: Picture | None = None
     """The picture this block prints, when it is not the item's own: a body's inline image."""
-    type_scale: TypeScale = field(default_factory=lambda: A4_SCALE)
+    type_scale: TypeScale = field(default_factory=TypeScale)
     """The frame's type factors: a phone sets the text faces and the display faces smaller."""
     picture_stated: bool = False
     """Whether `picture` is the whole truth: a block told to print no picture prints none."""

@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
-from app.curated.contracts.page_plan import Page, Primitive, drawn_box
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame
 
 
@@ -159,25 +159,6 @@ def furniture_area(frame: Frame) -> Box:
     return Box(frame.margin_left_px, 0, frame.content_px, frame.height_px)
 
 
-#: Bounded identity memo: the critic asks one page for its boxes from many rules (the rhythm
-#: judge, the art law, the badness tally). The page is immutable; the weak reference keeps no
-#: page alive, and the list is copied out so a caller cannot reorder the cache.
-_BOXES: dict[int, tuple[object, tuple[Box, ...]]] = {}
-_BOXES_MAX = 4096
-
-
-def boxes_of(page: Page) -> list[Box]:
-    """One page's primitives, as the rectangles the reader paints into (transform bounds)."""
-    hit = _BOXES.get(id(page))
-    if hit is not None and hit[0]() is page:  # type: ignore[operator]
-        return list(hit[1])
-    boxes = tuple(Box(*drawn_box(p), p) for p in page.primitives)
-    if len(_BOXES) >= _BOXES_MAX:
-        _BOXES.clear()
-    import weakref
-
-    _BOXES[id(page)] = (weakref.ref(page), boxes)
-    return list(boxes)
 
 
 #: The pages that print a running head: a body page and the contents. The cover and the back
@@ -332,3 +313,6 @@ def measured_slack(frame: Frame, page: Page) -> int:
     # No jump line holds a line at the foot (page kit §4, the owner's decision): the text runs
     # to the column's foot and the folio alone stands below it.
     return max(content.bottom - deepest, 0)
+
+
+from .box_memo import boxes_of as boxes_of  # noqa: E402 - re-export

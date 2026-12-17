@@ -24,7 +24,6 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.facts.form import judge_form
 from app.curated.facts.quotables import Quotable, quotables
 
 from .eligibility import eligibility_of
@@ -64,29 +63,6 @@ class LongRead:
     """
 
 
-_COMMERCE: dict[int, tuple[object, bool]] = {}
-
-
-def is_commerce(item: ItemFacts) -> bool:
-    """Whether the facts state that this item sells something (owner decision 24)."""
-    hit = _COMMERCE.get(id(item))
-    if hit is not None and hit[0]() is item:  # type: ignore[operator]
-        return hit[1]
-    answer = (
-        judge_form(
-            title=item.title,
-            deck=item.deck,
-            body=item.body,
-            kind=item.kind,
-        ).form
-        == "commerce"
-    )
-    if len(_COMMERCE) >= 4096:
-        _COMMERCE.clear()
-    import weakref
-
-    _COMMERCE[id(item)] = (weakref.ref(item), answer)
-    return answer
 
 
 def prints_full(plan: EditorialPlan, item_id: str) -> bool:
@@ -321,3 +297,6 @@ def body_words(item: ItemFacts) -> int:
     return sum(
         block.words if block.words is not None else len(block.text.split()) for block in item.body
     )
+
+
+from .commerce import is_commerce as is_commerce  # noqa: E402 - re-export

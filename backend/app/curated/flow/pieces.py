@@ -28,7 +28,6 @@ from app.curated.contracts.editorial import (
     PullQuote,
 )
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
-from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
@@ -445,7 +444,7 @@ def block_item(
             values=values,
             item=item,
             scale=scale,
-            type_scale=type_scale or A4_SCALE,
+            type_scale=type_scale or TypeScale(),
             box_h_px=box_h_px,
         ),
         w_px,
@@ -500,7 +499,7 @@ def _lines(
         BlockContext(
             values={"block.text": text, "block.by": ""},
             item=facts,
-            type_scale=type_scale or A4_SCALE,
+            type_scale=type_scale or TypeScale(),
         ),
         measure_px,
         cuts,
@@ -559,7 +558,7 @@ def _image_item(
                 values={"block.text": block.text, "block.by": ""},
                 item=facts,
                 picture=picture,
-                type_scale=type_scale or A4_SCALE,
+                type_scale=type_scale or TypeScale(),
             ),
             measure_px,
             cuts,
@@ -576,7 +575,7 @@ def _image_item(
                 values=item_words(style, facts),
                 item=facts,
                 picture=picture,
-                type_scale=type_scale or A4_SCALE,
+                type_scale=type_scale or TypeScale(),
             ),
             measure_px,
             cuts,
@@ -609,7 +608,7 @@ def _divider_item(
     parts = render(
         style,
         style.body_blocks["divider"],
-        BlockContext(values={}, item=facts, type_scale=type_scale or A4_SCALE),
+        BlockContext(values={}, item=facts, type_scale=type_scale or TypeScale()),
         measure_px,
         cuts,
     )

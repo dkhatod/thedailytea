@@ -12,7 +12,7 @@ import dataclasses
 from typing import Any
 
 from app.curated import fanout
-from app.curated.flow import search, settle_ends
+from app.curated.flow import fill_ladder, search
 from app.curated.flow.book import compose as compose_book
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
@@ -117,8 +117,8 @@ def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatc
     def kept(plan, before, after, moves, style):
         return shares[after.size]
 
-    monkeypatch.setattr(settle_ends, "_fill_openings", openings)
-    monkeypatch.setattr(settle_ends, "_fill_kept", kept)
+    monkeypatch.setattr(fill_ladder, "_fill_openings", openings)
+    monkeypatch.setattr(fill_ladder, "_fill_kept", kept)
     caps_out: dict[str, int] = {}
 
     def run(executor) -> tuple[int, list[int], list[int]]:
@@ -130,7 +130,7 @@ def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatc
             called.append(end)
             return PagePlanStub(end)  # type: ignore[return-value]
 
-        caps, paper = settle_ends._fill_settled(
+        caps, paper = fill_ladder._fill_settled(
             None,  # type: ignore[arg-type]
             None,  # type: ignore[arg-type]
             {"body": 0},

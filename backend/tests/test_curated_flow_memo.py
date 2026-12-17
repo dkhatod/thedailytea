@@ -17,7 +17,8 @@ import dataclasses
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import TypeScale
 from app.curated.flow import memo as memo_mod
-from app.curated.flow.block_layout import _render_key, render
+from app.curated.flow.block_layout import render
+from app.curated.flow.render_memo import _render_key
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.choices import Candidate

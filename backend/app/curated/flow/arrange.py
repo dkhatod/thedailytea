@@ -23,7 +23,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
-from . import arrangement_offer, axes, search
+from . import arrangement_offer, axes, axes_batch, search
 from . import memo as memo_mod
 from . import score as score_flow
 from .arrange_compat import (
@@ -151,10 +151,8 @@ def walked(
     ) -> tuple[list[tuple[float, float]], PagePlan, float, float]:
         """A scale walk's composes in one batch: the same count and cost ledger as serial.
 
-        The batch measures every step with the pure `cost` the walk was handed (never the
-        counting wrapper, whose state lives in this process), and this records the charges
-        under the candidate's identity in the style's step order, charges the allowance once
-        per step, and returns the winner's paper — every side effect a serial walk made.
+        The batch measures with the pure `cost`; this records the charges under the
+        candidate's identity, charges one call per step and returns the winning paper.
         """
         nonlocal composed_calls
         raw_batch = getattr(compose_at, "batch", None)
@@ -233,45 +231,31 @@ def walked(
             variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
         )
         initial_rank = rank
-        precomputed: dict[int, tuple[tuple[float, ...], PagePlan | None]] = {}
-        width = max(1, int(getattr(executor, "width", 1)))
-        if executor is not None and width > 1:
-            pending = [
-                index
-                for index, (trial, _axis) in enumerate(budgeted)
-                if not prints_alike(candidate, trial, style, facts)
-            ]
-            if len(pending) > 1:
 
-                def rank_trial(index: int) -> tuple[int, tuple[float, ...], PagePlan | None]:
-                    trial, axis = budgeted[index]
-                    paper, trial_rank = search.rank(
-                        style,
-                        seed,
-                        facts,
-                        cuts,
-                        frame,
-                        steps,
-                        counted_compose,
-                        counted_cost,
-                        judge,
-                        trial,
-                        pinned_step=pinned,
-                    )
-                    kept = (
-                        paper
-                        if search.accepts(initial_rank, trial_rank, slot=axis.slot)
-                        else None
-                    )
-                    return index, trial_rank, kept
+        def rank_trial(index: int) -> tuple[int, tuple[float, ...], PagePlan | None]:
+            trial, axis = budgeted[index]
+            paper, trial_rank = search.rank(
+                style,
+                seed,
+                facts,
+                cuts,
+                frame,
+                steps,
+                counted_compose,
+                counted_cost,
+                judge,
+                trial,
+                pinned_step=pinned,
+            )
+            kept = paper if search.accepts(initial_rank, trial_rank, slot=axis.slot) else None
+            return index, trial_rank, kept
 
-                chunks = [pending[i::width] for i in range(min(width, len(pending)))]
-                measured = executor.map(
-                    [(lambda chunk=chunk: [rank_trial(i) for i in chunk]) for chunk in chunks]
-                )
-                for chunk_out in measured:
-                    for index, trial_rank, kept in chunk_out:
-                        precomputed[index] = (trial_rank, kept)
+        precomputed = axes_batch.precompute_ranks(
+            executor,
+            budgeted,
+            printable=lambda trial: not prints_alike(candidate, trial, style, facts),
+            rank_trial=rank_trial,
+        )
         for index, (trial, axis) in enumerate(budgeted):
             tried.append(trial.name())
             if prints_alike(candidate, trial, style, facts):

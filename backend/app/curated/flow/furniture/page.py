@@ -12,7 +12,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -46,7 +45,7 @@ def render(
         item=item,
         rows=tuple(rows),
         open=opened,
-        type_scale=type_scale or A4_SCALE,
+        type_scale=type_scale or TypeScale(),
     )
     return render_block(style, block, ctx, w_px, cuts)
 

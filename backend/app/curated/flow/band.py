@@ -209,23 +209,6 @@ def _refusal(
     return None
 
 
-def _form_key(form: BandForm) -> tuple[object, ...]:
-    """Every field of the form row the render reads (a new row is one field here)."""
-    return (
-        form.name,
-        form.min_share,
-        form.max_share,
-        form.preference,
-        form.columns,
-        form.brief_lines,
-        form.picture,
-        form.without_picture,
-        form.rows,
-        form.rows_brief_lines,
-        form.anchor,
-    )
-
-
 def _rendered(
     style: Style,
     shape: EditionShape,
@@ -252,39 +235,12 @@ def _rendered(
             style, shape, frame_id, cuts, facts, ids, form=form, story=story, width=width,
             type_scale=type_scale,
         )
-    key = (
-        id(style),
-        id(shape),
-        frame_id,
-        id(cuts),
-        id(facts),
-        tuple(ids),
-        _form_key(form),
-        story,
-        width,
-        id(type_scale),
+    answer = memo_mod.band_answer(
+        memo, _rendered_uncached, style, shape, frame_id, cuts, facts, ids, form, story, width,
+        type_scale,
     )
-    hit = memo.bands.get(key)
-    if (
-        hit is not None
-        and hit[0] is style
-        and hit[1] is cuts
-        and hit[2] is facts
-        and hit[3] is type_scale
-        and hit[4] is shape
-    ):
-        memo.hits["band"] += 1
-        answer = hit[5]
-        if not isinstance(answer, BandChoice):
-            return answer
+    if isinstance(answer, BandChoice):
         return replace(answer, parts=list(answer.parts))
-    answer = _rendered_uncached(
-        style, shape, frame_id, cuts, facts, ids, form=form, story=story, width=width,
-        type_scale=type_scale,
-    )
-    memo.misses["band"] += 1
-    memo.bands[key] = (style, cuts, facts, type_scale, shape, answer)
-    memo._bounded(memo.bands)
     return answer
 
 
@@ -525,42 +481,4 @@ def _height(parts: Sequence[Primitive]) -> int:
     return max(one.y_px + one.h_px for one in parts) - min(one.y_px for one in parts)
 
 
-def form_reason(
-    story: str, page: int, share: float, form: str, cause: str, shape: EditionShape
-) -> Reason:
-    """Why a form was chosen or skipped: the measured facts, never prose (D182/D183)."""
-    row = next((one for one in shape.band_forms if one.name == form), None)
-    return Reason(
-        kind="editor",
-        code="page_end.band_form",
-        params={
-            "item": story,
-            "page": page,
-            "hole_share": round(share, 3),
-            "form": form,
-            "cause": cause,
-            "family": ",".join(one.name for one in shape.band_forms),
-            "band_max": shape.band_max,
-            **(
-                {"min_share": row.min_share, "max_share": row.max_share, "rows": row.rows}
-                if row is not None
-                else {}
-            ),
-        },
-    )
-
-
-def _unplaced(story: str, page: int, share: float, form: str, cause: str, height: int) -> Reason:
-    """Why a band that won its page still did not print: the measure that refused it."""
-    return Reason(
-        kind="layout",
-        code="page_end.band_unplaced",
-        params={
-            "item": story,
-            "page": page,
-            "hole_share": round(share, 3),
-            "form": form,
-            "cause": cause,
-            "band_height_px": height,
-        },
-    )
+from .band_reason import form_reason as form_reason  # noqa: E402 - re-export

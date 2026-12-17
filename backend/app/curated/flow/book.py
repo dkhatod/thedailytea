@@ -22,7 +22,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from .. import fanout
-from . import cut_trace, page_end
+from . import compose_batch, cut_trace, page_end
 from . import memo as memo_mod
 from .accent import accent_parameters
 from .arrangement_cost import _cost
@@ -206,52 +206,10 @@ def compose(
             step_list: Sequence[float],
             cost_fn: Callable[[PagePlan, float, Style, Frame], float],
         ) -> tuple[list[tuple[float, float]], PagePlan, float, float]:
-            """One candidate's scale steps: first step here, the rest measured in children.
-
-            The first step composes in the parent, so the request's memo is warm before the
-            fan-out forks (children inherit it) and the winner — nearly always the style's
-            first step — needs no transfer back. Children return `(step, charge)` only: no
-            composed paper crosses a pipe unless the winner is a later step, which the parent
-            then composes itself with the memo already warm. Charges come back in step order.
-            """
-            first, *rest = step_list
-            first_paper = composed_at(style, chosen, facts, cuts, frame, first)
-            charges: dict[float, float] = {
-                first: cost_fn(first_paper, first, style, frame)
-            }
-            if rest:
-                width = max(1, int(getattr(workers, "width", 1)))
-                chunks = [rest[index::width] for index in range(min(width, len(rest)))]
-
-                def measure(chunk: Sequence[float]) -> list[tuple[float, float]]:
-                    return [
-                        (
-                            step,
-                            cost_fn(
-                                composed_at(style, chosen, facts, cuts, frame, step),
-                                step,
-                                style,
-                                frame,
-                            ),
-                        )
-                        for step in chunk
-                    ]
-
-                tasks = [(lambda chunk=chunk: measure(chunk)) for chunk in chunks]
-                for chunk_out in workers.map(tasks):
-                    for step, charged in chunk_out:
-                        charges[step] = charged
-            winner = first
-            for step in step_list:
-                if charges[step] < charges[winner]:
-                    winner = step
-            paper = (
-                first_paper
-                if winner == first
-                else composed_at(style, chosen, facts, cuts, frame, winner)
+            """One candidate's scale steps: see `flow.compose_batch.batch_steps`."""
+            return compose_batch.batch_steps(
+                composed_at, workers, style, chosen, facts, cuts, frame, step_list, cost_fn
             )
-            ordered = [(step, charges[step]) for step in step_list]
-            return ordered, paper, winner, charges[winner]
 
         composed_at.batch = batch
         return composed_at
