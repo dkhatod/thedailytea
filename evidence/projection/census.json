@@ -1655,7 +1655,7 @@
    "module": "scripts/verify_changed.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 11,
+   "prints": 14,
    "targets": [
     "verify-changed"
    ],
@@ -1663,7 +1663,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 335,
+   "lines": 382,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -2054,11 +2054,11 @@
    ]
   },
   "tip-audit": {
-   "total": 61,
+   "total": 62,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 22,
+   "records": 23,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2750,8 +2750,8 @@
    ]
   },
   "scenarios": {
-   "paths": 125,
-   "universe": 16,
+   "paths": 127,
+   "universe": 21,
    "command": "make scenarios",
    "declared": [
     "harness/bin/tdt_test_visibility/",
@@ -2788,26 +2788,23 @@
     "harness/bin/emails.py",
     "harness/bin/env.py",
     "harness/bin/gitutil.py",
+    "harness/bin/observe",
     "harness/bin/scrub.py",
     "harness/bin/scrub_floor.py",
     "harness/bin/tdt_test_visibility/",
     "harness/bin/tdt_test_visibility/__init__.py",
-    "harness/bin/tdt_test_visibility/binding.py",
-    "harness/bin/tdt_test_visibility/collection.py",
+    "harness/bin/tdt_test_visibility/commands.py",
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
-    "harness/bin/tdt_test_visibility/env_names.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
-    "harness/bin/tdt_test_visibility/killer.py",
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
+    "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
-    "harness/bin/tdt_test_visibility/native.py",
-    "harness/bin/tdt_test_visibility/reason_codes.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
     "harness/bin/tdt_test_visibility/run_completion.py",
@@ -2818,12 +2815,13 @@
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
-    "harness/bin/tdt_test_visibility/vtsummary.py",
+    "harness/bin/tdt_test_visibility/verify_selection.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
     "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
+    "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
@@ -2850,6 +2848,7 @@
     "scripts/edition_reel/reel.py",
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
+    "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
@@ -2859,10 +2858,13 @@
     "scripts/harness_docs.py",
     "scripts/impact.py",
     "scripts/impact_frontend.py",
+    "scripts/lanes.py",
     "scripts/lanes_ledger.py",
+    "scripts/law_check.py",
     "scripts/makefile_census.py",
     "scripts/ops.py",
     "scripts/page_png.py",
+    "scripts/quick.py",
     "scripts/reader_floor.py",
     "scripts/run_drills.py",
     "scripts/sabotage.py",
@@ -3000,7 +3002,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 38935,
+  "orphan_lines": 38982,
   "views_without_ir": 0
  }
 }

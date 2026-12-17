@@ -12,6 +12,7 @@ from .product import REPORTS_PRODUCT
 from .quality import REPORTS_QUALITY
 from .risk import REPORTS_RISK
 from .routes import REPORTS_ROUTES
+from .windows import REPORTS_WINDOWS
 
 REPORTS: dict[str, ReportSpec] = {
     **_CORE_REPORTS,
@@ -22,6 +23,7 @@ REPORTS: dict[str, ReportSpec] = {
     **REPORTS_QUALITY,
     **REPORTS_RISK,
     **REPORTS_ROUTES,
+    **REPORTS_WINDOWS,
 }
 
 # Built last: its expected-set column is derived from the registry above, and

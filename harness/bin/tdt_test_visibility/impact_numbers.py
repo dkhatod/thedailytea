@@ -119,7 +119,11 @@ def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = 
         str(row[0])
         for row in _rows(
             conn,
+            # The shadow selector's nodeid-level modes only: `verify-changed` logs file-level
+            # selections (`verify-changed:*`), and scoring a file path against failing nodeids
+            # would call every failure an escape.
             "SELECT run_id FROM selection_runs"
+            " WHERE mode IN ('coverage', 'fallback', 'all')"
             " ORDER BY (created_at IS NULL), created_at DESC, run_id DESC LIMIT ?",
             [limit],
         )
