@@ -90,6 +90,7 @@ def test_the_composer_plan_holds_the_editorial_plan_and_a_summary_per_frame() ->
             "by_rule",
             "by_page",
             "worst_page",
+            "stated",
             "left_out",
         }
         assert isinstance(summary["findings"], int)

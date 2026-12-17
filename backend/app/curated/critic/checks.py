@@ -209,3 +209,15 @@ class Judge:
         from . import rhythm
 
         return rhythm.cast_pages(plan, frame)  # type: ignore[arg-type]
+
+    def badness(self, plan: PagePlan) -> float | None:
+        """The critic's cost of this plan, for the settle guard (`flow.compose_settle`).
+
+        A judge built without the three documents cannot price a plan and says so; the
+        settle guard is then inert. The rank never reads this: `__call__` is the rank.
+        """
+        if self.style is None or self.editorial is None or self.facts is None:
+            return None
+        from .report import critique
+
+        return critique(plan, self.editorial, self.facts, self.style).badness

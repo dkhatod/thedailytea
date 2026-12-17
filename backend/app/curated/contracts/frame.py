@@ -164,5 +164,15 @@ class Tokens(CuratedModel):
             "rule box rather than a glyph (owner ruling, 23 November)."
         ),
     )
+    measure_floor_chars: int = Field(
+        default=28,
+        gt=0,
+        description="The narrowest measure (characters per line) a body column reads at.",
+    )
+    measure_ceil_chars: int = Field(
+        default=72,
+        gt=0,
+        description="The widest measure (characters per line) a body column reads at.",
+    )
     #: The token sheet's form map, keyed by id. Values only; a token selects nothing.
     form: FormIds = Field(default_factory=lambda: FormIds(root={}))

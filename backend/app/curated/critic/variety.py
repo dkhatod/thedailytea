@@ -45,6 +45,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan
 
 #: The roles a cover's lead block prints its headline with. A `title` is a lead given a
@@ -104,6 +105,25 @@ def distance(first: Signature, second: Signature) -> float:
     """How far apart two editions are: the mean of the five parts, in `0..1`."""
     values = parts(first, second).values()
     return sum(values) / len(values)
+
+
+def reason(first: PagePlan, second: PagePlan) -> Reason:
+    """State how far apart two editions' page shapes are, as the colophon's reason.
+
+    Stated, never failing: `critic.variety_distance` is the reading `critic/readings.py`
+    puts in the report beside the edition it describes, with the parts as a readable list
+    because a reason's params are scalars, never a nested object.
+    """
+    one, two = signature(first), signature(second)
+    moved = parts(one, two)
+    return Reason(
+        kind="critic",
+        code="critic.variety_distance",
+        params={
+            "distance": round(distance(one, two), 3),
+            "parts": ",".join(f"{name}={value:.2f}" for name, value in moved.items()),
+        },
+    )
 
 
 def matrix(

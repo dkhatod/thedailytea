@@ -8,15 +8,17 @@ and `format_report` is what a lane posts when it hands the critic over.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
+from . import readings
 from .badness import badness, page_badness, weights_for
 from .rules import RULES, RuleRow, check
 
@@ -31,6 +33,8 @@ class Report:
     by_rule: dict[str, int] = field(default_factory=dict)
     by_page: dict[int, float] = field(default_factory=dict)
     findings: tuple[RuleRow, ...] = ()
+    #: Stated readings (measure, variety, axis scores): reported, never charged.
+    stated: tuple[Reason, ...] = ()
 
     @property
     def total(self) -> int:
@@ -55,6 +59,7 @@ def build(
     weights: Mapping[str, int] | None = None,
     style: Style | None = None,
     scale_step: float | None = None,
+    stated: Iterable[Reason] = (),
 ) -> Report:
     """Tally a run: one finding list in, one edition's report out."""
     found = list(rows)
@@ -70,6 +75,7 @@ def build(
         by_rule=by_rule,
         by_page=by_page,
         findings=tuple(found),
+        stated=tuple(stated),
     )
 
 
@@ -81,10 +87,20 @@ def critique(
     *,
     weights: Mapping[str, int] | None = None,
     scale_step: float | None = None,
+    previous: PagePlan | None = None,
+    axis_scores: Sequence[Any] = (),
 ) -> Report:
-    """Judge a plan and tally it in one call, which is what every caller wants."""
+    """Judge a plan, tally it, and state the readings that never fail.
+
+    `previous` is the earlier edition the variety distance is measured against;
+    `axis_scores` are `(axis, score, source)` tuples or `readings.axis_score` reasons.
+    Neither changes the findings or the badness.
+    """
     rows = check(plan, editorial, facts, style)
-    return build(plan, rows, weights=weights, style=style, scale_step=scale_step)
+    stated = readings.stated(
+        plan, editorial, facts.values(), style, previous=previous, axis_scores=axis_scores
+    )
+    return build(plan, rows, weights=weights, style=style, scale_step=scale_step, stated=stated)
 
 
 def as_dict(report: Report) -> dict[str, Any]:
@@ -97,6 +113,10 @@ def as_dict(report: Report) -> dict[str, Any]:
         "by_rule": dict(sorted(report.by_rule.items())),
         "by_page": {str(page): round(cost, 3) for page, cost in sorted(report.by_page.items())},
         "worst_page": report.worst_page,
+        "stated": [
+            {"kind": one.kind, "code": one.code, "params": dict(one.params)}
+            for one in report.stated
+        ],
     }
 
 
@@ -110,6 +130,13 @@ def format_report(report: Report) -> str:
         pages = sorted({row.page for row in report.findings if row.rule == rule and row.page})
         where = _pages(pages)
         lines.append(f"  {rule}: {report.by_rule[rule]}{where}")
+    if report.stated:
+        lines.append("  stated:")
+        counts: dict[str, int] = {}
+        for one in report.stated:
+            counts[one.code] = counts.get(one.code, 0) + 1
+        for code in sorted(counts):
+            lines.append(f"    {code}: {counts[code]}")
     return "\n".join(lines)
 
 

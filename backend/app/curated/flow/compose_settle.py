@@ -54,6 +54,7 @@ def settle_winner(
     compose: Compose,
     pinned: Pinned,
     cut_ends: Mapping[str, int] | None = None,
+    badness: Callable[[PagePlan], float] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
@@ -66,12 +67,36 @@ def settle_winner(
     them — no page-count cap, no fill ladder, only the ratchets that can shorten (ruling D134).
     """
     decides = not cut_ends
+    floor = style.fit.badness_floor
+    incumbent = winner.paper
+
+    def guarded(candidate: PagePlan) -> PagePlan:
+        """The badness floor: a candidate above it is never chosen (the incumbent kept).
+
+        Stated as `critic.badness_floor` and never traded away: the guard does not add a
+        rank key or change the judge, it only refuses a settling pass that crossed the
+        style's floor (`style.fit.badness_floor`; unset makes it inert).
+        """
+        nonlocal incumbent
+        if floor is None or badness is None:
+            incumbent = candidate
+            return candidate
+        cost = float(badness(candidate))
+        if cost <= floor:
+            incumbent = candidate
+            return candidate
+        refusal = Reason(
+            kind="critic",
+            code="critic.badness_floor",
+            params={"badness": round(cost, 3), "floor": floor},
+        )
+        return incumbent.model_copy(update={"findings": [*incumbent.findings, refusal]})
 
     def again(caps: Mapping[str, int] | None) -> PagePlan:
         """The settled paper: the same choice when there is one, else the walk."""
         if winner.candidate is None:
-            return compose(plan, True, caps, variants).paper
-        return pinned(plan, winner, caps)
+            return guarded(compose(plan, True, caps, variants).paper)
+        return guarded(pinned(plan, winner, caps))
 
     stable = 0
     caps: dict[str, int] = dict(cut_ends or {})

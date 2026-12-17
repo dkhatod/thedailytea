@@ -89,6 +89,7 @@ def compose(
     cut_ends: Mapping[str, int] | None = None,
     strict: bool = True,
     cannot_serve: Collection[str] = (),
+    badness_of: Callable[[PagePlan], float] | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -256,6 +257,9 @@ def compose(
         return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, cut_ends, variants)
+    # The settle guard's measurement: the caller's own critic, or the judge's if it has one.
+    # The flow never imports the critic; a judge without `badness` leaves the guard inert.
+    measure = badness_of if badness_of is not None else getattr(judge, "badness", None)
     settled = settle_winner(
         plan=plan,
         variants=variants,
@@ -265,6 +269,7 @@ def compose(
         compose=run,
         pinned=pinned,
         cut_ends=cut_ends,
+        badness=measure,
     )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
