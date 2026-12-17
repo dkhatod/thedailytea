@@ -1,18 +1,20 @@
 # STATE — lane land-q63 (landing `lane/curated-prune-templates`)
 
-Landing `lane/curated-prune-templates` @ `528fb141b` onto `origin/land/final5` = `90565a148`.
-Worktree `/tmp/wt-lq63`; branch `lane/land-q63`; worklog `evidence/worklogs/lanes/land-q63.md`.
+**Lane:** landing `lane/curated-prune-templates` @ `528fb141b` onto `origin/land/final5` = `90565a148`.
+**Worktree:** `/tmp/wt-lq63` · **Branch:** `lane/land-q63` · **Worklog:** `evidence/worklogs/lanes/land-q63.md`.
 
-## Status (step 1 done)
+**Where this stands:** rebased (4 commits kept, 3 derived-only dropped empty); derived drift fixed
+(`scripts/size_budgets.json` row for `backend/app/curated/flow/arrange.py` 338 -> 335,
+`PINNED_WRITTEN_50` re-pinned in `scripts/tests/test_check_sizes_write_tree.py` for the new
+`backend/tests/test_curated_walk_templates.py`, `evidence/projection/census.json` re-derived at the
+rebased tip, `docs/projection-layer-design.md` section 6 tip-audit consumer row re-quoted).
 
-- Rebase `--onto 90565a148 8c4d8e04f`: 4 commits kept (wip STATE, perf code, docs, lane final docs);
-  3 derived-only commits (census x2, scenarios stamps) dropped empty after resolving conflicts to
-  base: STATE.md (took lane's), evidence/projection/census.json (ours), scripts/tip_stamps.json (ours).
-- **Next command:** derive drift at the rebased tip: `uv run pytest scripts/tests/test_check_sizes_write_tree.py`
-  (PINNED_WRITTEN_50), `scripts/rederive.py`, `pytest scripts/tests/test_view.py scripts/tests/test_projection_census.py`.
+**Next command:** `uv run python scripts/rederive.py` after committing the worklog (census moves
+with the worklog), then `make concepts ARGS=--write` if the staleness test names it, then
+`make walls-refresh`, then `make land-suite` once (receipt alone), `make land-check
+BASE=90565a148 LANE=curated-prune-templates`, `make tip-audit ARGS=--require-tip`, merge `--no-ff`
+into `origin/land/final5`, push, re-run tip-audit + owning tests at the pushed sha.
 
-## Open questions
-
-- PINNED_WRITTEN_50 at base d4bef777e9; lane adds `backend/tests/test_curated_walk_templates.py`
-  (83 lines) + ADR file — re-pin if the written >=50 set moved.
-- `RECORDED_BASELINES["tip-audit checks"]` = 70 at base (census.py:387) — read the tip's value.
+**Last thing that worked:** `scripts/rederive.py` refreshed the stale walls at `49a7aaec3`; the one
+baseline red was `doc-citation-symbol` on the lane's `STATE.md` (an ambiguous `census.py:387`
+citation), fixed by rewriting this file to name full paths.
