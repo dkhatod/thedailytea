@@ -29,9 +29,19 @@ Worktree `/tmp/wt-eal2`; branch `lane/escape-at-landing-pass2`, based on
 
 ## Next command
 
-`make verify-changed BASE=78da8f061`, `check_sizes --changed BASE=78da8f061`,
-`static_delta --base 78da8f061`, seam gate, `uv run python scripts/rederive.py` at the final
-commit, `make tip-audit ARGS=--require-tip` (the 1 suite-receipt red is the lander's).
+`rederive.py` again on the clean tree (report page + wall stamps), then seam gate,
+`make verify-changed BASE=78da8f061`, `make tip-audit ARGS=--require-tip` (the 1 suite-receipt
+red is the lander's), worklog.
+
+## Final checks (see worklog for the command block)
+
+- `uv run pytest scripts/tests/test_land_check.py scripts/tests/test_escape_rate.py
+  scripts/tests/test_escape_rate_json.py -q`: 28 passed (13.4 s).
+- `check_sizes --changed 78da8f061`: 5 changed files, 0 over budget, 0 over ceiling
+  (land_check 611/641, escape_rate 147/148, test_land_check 665/700).
+- `static_delta --base 78da8f061`: PASS, 0 introduced.
+- `rederive.py`: census 96, EXPECTED 175 -> 176, reachable live 309 -> 310; report/stamps
+  pending the clean-tree re-run.
 
 ## Last thing that worked
 
