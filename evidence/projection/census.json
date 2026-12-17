@@ -1922,11 +1922,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 83,
+   "total": 85,
    "code": 40,
-   "docs": 11,
+   "docs": 12,
    "tests": 20,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2054,11 +2054,11 @@
    ]
   },
   "tip-audit": {
-   "total": 68,
+   "total": 69,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 29,
+   "records": 30,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
