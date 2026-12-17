@@ -192,7 +192,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs,law-check,verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces,faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 583 | printer | land-check,land-suite,tests,tip-audit | — | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 586 | printer | land-check,land-suite,tests,tip-audit | — | gate runner: land-check sequences the existing verbs |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
@@ -204,7 +204,7 @@ named patterns.
 | `scripts/static_delta.py` | 341 | printer | explain,verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
 | `scripts/test_taxonomy.py` | 637 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
 | `scripts/test_value.py` | 692 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
-| `scripts/tests_cmd.py` | 277 | printer | tests | — | runs one pytest selection under memguard; summary echo |
+| `scripts/tests_cmd.py` | 276 | printer | tests | — | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 518 | printer | verdict | escalation,explain_tables | driver of the verdict page; page is verdict_answer.py |
 | `scripts/verify_changed.py` | 404 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 147 | printer | verify-commit,verify-fast | — | gate runner: runs a gate's stages |
