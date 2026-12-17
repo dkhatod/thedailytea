@@ -530,13 +530,6 @@ why = """`make engine-ab` — the A/B of two engines over the same material. Reg
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
-entry = "scripts/probes/grab_probe.py"
-why = """`make grab-probe` — one paper's source grab, per source and per stage, through the worker
-path with telemetry on. Registered rather than judged: it needs a seeded scratch DB and the live
-origins, so it decides nothing; the answer is the table it prints (recorded in
-`records/studies/source-grab-10x-2026-12-17.md`), never the exit code."""
-
-[[registered]]
 entry = "scripts/evidence.py"
 why = """`make evidence` — routes evidence to the clone's copy, never the worktree's. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
@@ -755,6 +748,13 @@ refuses. The refusal is owned where a tree can be built along with the script:
 `scripts/tests/test_reachable.py` reds on a grown count or a healed row, and `make verify-static`
 runs `scripts/reachable.py --check` as a stage gate. Landed 2026-12-16 without a row, so the
 manifest called `make reachable`'s script UNREGISTERED (new) and unrouted."""
+
+[[registered]]
+entry = "scripts/probes/grab_probe.py"
+why = """`make grab-probe` — one paper's source grab, per source and per stage, through the worker
+path with telemetry on. Registered rather than judged: it needs a seeded scratch DB and the live
+origins, so it decides nothing; the answer is the table it prints (recorded in
+`records/studies/source-grab-10x-2026-12-17.md`), never the exit code."""
 
 [[instrument]]
 name = "view"
