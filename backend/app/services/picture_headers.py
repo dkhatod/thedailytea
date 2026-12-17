@@ -56,6 +56,7 @@ class HeaderBudget:
         self._slots = asyncio.Semaphore(max(1, concurrency))
         self._seen: set[str] = set()
         self._allowed: set[str] | None = None
+        self._next_after: dict[str, list[str]] = {}
         self.reads = 0
         self.deduped = 0
         self.skipped = 0
@@ -76,6 +77,21 @@ class HeaderBudget:
         than its allowance reads the same addresses a sequential pass would have.
         """
         self._allowed = set(urls)
+        self._next_after = {}
+
+    def reserve_rows(self, rows: Sequence[Sequence[str]], *, eager: Sequence[str]) -> None:
+        """Pin the allowance to the success path, with a failure's freed slot promoted.
+
+        `eager` is the ordered success-path plan (at most `MAX_PICTURES` fills a payload)
+        and `rows` each payload's full ordered addresses. When a read answers nothing, the
+        next not-yet-allowed address of that payload takes the freed slot — what a
+        sequential pass would ask for after a failed picture.
+        """
+        self._allowed = set(eager)
+        self._next_after = {}
+        for row in rows:
+            for index, url in enumerate(row):
+                self._next_after.setdefault(url, list(row[index + 1 :]))
 
     async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
         """One item's payload, with at most the allowance spent on it."""
@@ -86,8 +102,8 @@ class HeaderBudget:
         if url in self._seen:
             self.deduped += 1
             return None
-        over = (
-            url not in self._allowed if self._allowed is not None else self.reads >= self._max_reads
+        over = self.reads >= self._max_reads or (
+            self._allowed is not None and url not in self._allowed
         )
         if over:
             self.skipped += 1
@@ -98,9 +114,22 @@ class HeaderBudget:
             self._in_flight += 1
             self.peak = max(self.peak, self._in_flight)
             try:
-                return await self._fetch(url)
+                answer = await self._fetch(url)
             finally:
                 self._in_flight -= 1
+        if answer is None and self._allowed is not None:
+            self._promote(url)
+        return answer
+
+    def _promote(self, failed: str) -> None:
+        """A failed read frees its fill slot: allow the next address of that payload."""
+        allowed = self._allowed
+        if allowed is None:
+            return
+        for candidate in self._next_after.get(failed, ()):
+            if candidate not in allowed and candidate not in self._seen:
+                allowed.add(candidate)
+                return
 
     def stats(self) -> dict[str, int]:
         """What the run spent, so a log line can say it without saying any url."""
@@ -118,12 +147,12 @@ def _planned_reads(payload: Mapping[str, Any]) -> list[str]:
     The plan is the **success path** a sequential pass takes: at most `MAX_PICTURES`
     fillable pictures are planned (a picture the facts store already sizes costs no read
     and no form probe; a stated size costs form probes only), and the walk stops once
-    `MAX_PICTURES` would have filled. A read that fails is not in any static plan, so
-    under a failure the plan is a strict subset of what a sequential pass would try: the
-    ceiling lands earlier, never later, and never spends a read the sequential pass would
-    have discarded at the fill limit.
+    `MAX_PICTURES` would have filled. A read that answers nothing frees its fill slot and
+    `HeaderBudget._promote` allows the next address of that payload, so a failure keeps
+    the same addresses a sequential pass would ask for (`_all_reads` carries the order).
     """
     urls: list[str] = []
+    seen: set[str] = set()
     filled = 0
 
     def plan(picture: Mapping[str, Any]) -> None:
@@ -131,6 +160,9 @@ def _planned_reads(payload: Mapping[str, Any]) -> list[str]:
         url = picture.get("url")
         if not isinstance(url, str) or not url.strip():
             return
+        if url in seen:
+            return  # a repeated url costs no read and fills nothing (the budget dedupes it)
+        seen.add(url)
         stored = _stored_size(url)
         if stored is not None:
             filled += 1  # from the store: fills the slot, asks no network
@@ -158,6 +190,31 @@ def _planned_reads(payload: Mapping[str, Any]) -> list[str]:
     return urls
 
 
+def _all_reads(payload: Mapping[str, Any]) -> list[str]:
+    """Every address the payload's slots could ask for, in walk order (no fill cap)."""
+    pictures: list[Mapping[str, Any]] = []
+    for key in ("image", "image_extra_large"):
+        value = payload.get(key)
+        if isinstance(value, Mapping):
+            pictures.append(value)
+    body = payload.get("body")
+    if isinstance(body, Sequence) and not isinstance(body, str):
+        for block in body:
+            if isinstance(block, Mapping) and block.get("kind") == "image":
+                pictures.append(block)
+    urls: list[str] = []
+    for picture in pictures:
+        url = picture.get("url")
+        if not isinstance(url, str) or not url.strip():
+            continue
+        if _stored_size(url) is not None:
+            continue
+        if not _stated(picture.get("width"), picture.get("height")):
+            urls.append(url)
+        urls.extend(larger_forms(url)[:MAX_FORM_PROBES])
+    return urls
+
+
 async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict[str, int]:
     """Record picture sizes on the rows a run is about to insert, and only those.
 
@@ -173,8 +230,9 @@ async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict
     sequential pass would ask for) and the allowance is pinned to that plan, so a run that
     wants more than its allowance reads the same addresses a sequential pass would have.
     """
-    plan: list[str] = []
+    eager: list[str] = []
     planned: set[str] = set()
+    full_rows: list[list[str]] = []
     for row in rows:
         payload = row.get("payload")
         if not isinstance(payload, dict):
@@ -182,8 +240,9 @@ async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict
         for url in _planned_reads(payload):
             if url not in planned:
                 planned.add(url)
-                plan.append(url)
-    budget.reserve(plan[: budget.max_reads])
+                eager.append(url)
+        full_rows.append(_all_reads(payload))
+    budget.reserve_rows(full_rows, eager=eager[: budget.max_reads])
 
     async def one(row: dict[str, Any]) -> None:
         payload = row.get("payload")

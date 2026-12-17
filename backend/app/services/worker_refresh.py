@@ -17,7 +17,6 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.connections import ProviderApp
-from app.fetch import build_client
 from app.plugins.host import LoadedPlugin
 
 if TYPE_CHECKING:
@@ -129,5 +128,7 @@ async def _fetch_client(http: httpx.AsyncClient | None) -> AsyncIterator[httpx.A
     if http is not None:
         yield http
         return
+    from app.fetch import build_client
+
     async with build_client() as client:
         yield client
