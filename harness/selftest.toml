@@ -481,6 +481,13 @@ absence. `make verify-docs` is the chain that judges them and is itself invoked 
 verify-fast`; a row per lint would re-run the same tree three times under one gate."""
 
 [[excluded]]
+glob = "scripts/check_perf*.py"
+why = """the perf pin gate (`check_perf`): its valid input is the committed pin and snapshot and its
+refusal is a share or journey above the pin, which `make check-perf` and `verify-static` assert.
+Its own refusal tests (`scripts/tests/test_check_perf.py`) own the fixtures, and a probe here would
+re-run the same JSON comparison under the gate that invokes it."""
+
+[[excluded]]
 glob = "scripts/check_sizes*.py"
 why = """the size budgets (`check_sizes`, `check_sizes_delta`): their valid input is the tree and their
 refusal is a ceiling a file crossed, which is `make check-sizes` and `make verify-fast`'s to
@@ -757,6 +764,11 @@ timeout = 20
 invoker = "`make selftest` grades it beside `explain`: the valid probe prints the census brief (a page line carrying numbers) and the invalid one refuses an unknown view by name"
 valid = { args = ["ARGS=census"], expect = "text" }
 invalid = { args = ["ARGS=no-such-view"], expect = "refuses" }
+
+[[registered]]
+entry = "scripts/probes/eval.py"
+why = """`make eval` — the evaluation loop's scorecard, leaderboard and 10x ladder. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's (its gate is `make check-perf`)."""
 
 [[registered]]
 entry = "scripts/probes/compose_bench.py"

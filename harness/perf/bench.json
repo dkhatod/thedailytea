@@ -1,13 +1,13 @@
 {
-  "commit": "c0add774fd95c19b4e25467492cdff845b9f8d3a",
+  "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
   "compose_ms": [
-    69723.0,
-    92632.0,
-    55227.0,
-    21906.0,
-    14368.0
+    41577.0,
+    54109.0,
+    38339.0,
+    17809.0,
+    10025.0
   ],
-  "compose_p50_ms": 55227.0,
+  "compose_p50_ms": 38339.0,
   "cores": 18,
   "edition_items": {
     "per_issue_sha256": [
@@ -23,51 +23,51 @@
   "families": {
     "compose.arrangements": {
       "measured": true,
-      "median_ms": 7189.0,
+      "median_ms": 5171.0,
       "n": 5,
-      "share_pct": 13.0
+      "share_pct": 13.5
     },
     "compose.axes_trials": {
       "measured": true,
-      "median_ms": 3904.0,
+      "median_ms": 3018.0,
       "n": 5,
-      "share_pct": 7.1
+      "share_pct": 7.9
     },
     "compose.critic": {
       "measured": true,
-      "median_ms": 8425.0,
+      "median_ms": 6748.0,
       "n": 5,
-      "share_pct": 15.3
+      "share_pct": 17.6
     },
     "compose.crowns": {
       "measured": true,
-      "median_ms": 3170.0,
+      "median_ms": 2158.0,
       "n": 5,
-      "share_pct": 5.7
+      "share_pct": 5.6
     },
     "compose.editorial": {
       "measured": true,
-      "median_ms": 1306.0,
+      "median_ms": 796.0,
       "n": 5,
-      "share_pct": 2.4
+      "share_pct": 2.1
     },
     "compose.facts": {
       "measured": true,
-      "median_ms": 2717.0,
+      "median_ms": 2053.0,
       "n": 5,
-      "share_pct": 4.9
+      "share_pct": 5.4
     },
     "compose.settle_pinned": {
       "measured": true,
-      "median_ms": 6497.0,
+      "median_ms": 4003.0,
       "n": 5,
-      "share_pct": 11.8
+      "share_pct": 10.4
     },
     "compose.templates": {
       "measured": true,
-      "median_ms": 28699.0,
+      "median_ms": 20318.0,
       "n": 5,
-      "share_pct": 52.0
+      "share_pct": 53.0
     }
   },
   "label": "baseline",
@@ -76,12 +76,12 @@
     "normalized_bytes": 1954568,
     "per_issue_sha256": [
       "990d6c4ba5898556a75016c5eb5185ba148f3dc1a4d4ecd3e240ed2f31717d29",
-      "918389871ea89d1472b91eba2614a1d90de13b6bde4d14cc590d352ed424f99d",
+      "70bcc97ab65e0cc1e2b678b2eaea3bdeb7e16789a8bad1ee64551afd649cc739",
       "e252750db02aef5164f90907e49591fcae93c26fc79fcce083b8d2db09980ebe",
       "6e22d48d7514e410d365549927afbde20130ea4289768cb4fccdbd54ec664767",
-      "82712dd7e6c44d9777e880f2d5a1e007cf335dca236b19184bda781ae89fc903"
+      "471aa692ac56d0e94ddfd26b946062da618ab6a44087e0c5d7f09dcc4bbd5e26"
     ],
-    "sha256": "82712dd7e6c44d9777e880f2d5a1e007cf335dca236b19184bda781ae89fc903"
+    "sha256": "471aa692ac56d0e94ddfd26b946062da618ab6a44087e0c5d7f09dcc4bbd5e26"
   },
   "pool": {
     "items": 726,

@@ -27,6 +27,20 @@ PROBE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="eval",
+        does=(
+            "the evaluation loop's one command: runs the compose bench (or reuses --bench-json), "
+            "reads the telemetry dir's spans for grab / warm-build / per-source rows, and prints "
+            "the scorecard, bottleneck leaderboard and 10x ladder; `ARGS=--json` is the raw "
+            "sample snapshot (`ARGS=--record` writes harness/perf/eval.json)"
+        ),
+        because=(
+            "an evidence run, not a verdict: the table and its raw samples are the answer, and a "
+            "row with no measurement prints NOT MEASURED with its reason; `make check-perf` is "
+            "the gate that reads the recorded snapshot"
+        ),
+    ),
+    NonGate(
         target="bench",
         does=(
             "composes one warm-up plus N issues from the frozen pool on a throwaway DB, writes "

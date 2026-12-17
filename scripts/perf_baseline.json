@@ -1,0 +1,43 @@
+{
+  "command": "make eval ARGS=\"--bench-json harness-local/performance/bench/baseline.json --perf-dir /tmp/ev1-capture/perf --record\"",
+  "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
+  "family_share_pct": {
+    "compose.arrangements": 13.5,
+    "compose.axes_trials": 7.9,
+    "compose.critic": 17.6,
+    "compose.crowns": 5.6,
+    "compose.editorial": 2.1,
+    "compose.facts": 5.4,
+    "compose.settle_pinned": 10.4,
+    "compose.templates": 53.0
+  },
+  "journeys": {
+    "cold_first_p50_ms": 65628.0,
+    "compose_p50_ms": 38339.0,
+    "grab_p50_ms": 15466.0,
+    "open_edition_p50_ms": null,
+    "warm_build_p50_ms": 75503.0
+  },
+  "machine": {
+    "cores": 18,
+    "machine": "arm64",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "profile": "laptop-shared",
+    "workers": 2
+  },
+  "n": 5,
+  "owner": "owner",
+  "pool_sha": "3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221",
+  "profile": "laptop-shared",
+  "schema": "tdt.perf.baseline.v1",
+  "tolerance": 1.5,
+  "tolerance_basis": "three runs at the joined stack tip, pool_sha 3227f638, profile laptop-shared, workers 2: compose p50 38 339 / 48 157 / 55 227 ms (max/min 1.44 under machine load 15-19 on 18 cores); band 1.50",
+  "tools": {
+    "compose_bench_schema": "tdt.bench.v2",
+    "eval_schema": "tdt.eval.v1",
+    "python": "3.13.15",
+    "regrade": "eval.py --json (the snapshot carries every raw sample)"
+  },
+  "why": "the measured baseline of the reader's waits at the joined stack tip (telemetry-chain-pass2 + perf-loop-a-stages-pass3 + perf-loop-b-bench-followups); the 10x programme lowers these pins",
+  "workers": 2
+}

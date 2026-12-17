@@ -77,6 +77,16 @@ setup-browsers:
 check-sizes:
 	uv run python scripts/check_sizes.py
 
+# The perf gate: the measured eval snapshot (harness/perf/eval.json) against the committed
+# baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, CI-safe (no database). Red
+# names the family share or the journey numbers; exit 2 is NOT MEASURED / NOT COMPARABLE (a
+# re-frozen pool is a new baseline, never a green comparison). `--write` records lower values
+# only; a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json. The loop and
+# its limits are docs/harness/PERF.md; `make explain ARGS=check-perf` says the same to a stranger.
+.PHONY: check-perf
+check-perf:
+	uv run python scripts/check_perf.py $(ARGS)
+
 # A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
 # files this change grew (its verdict), then the branch's counts as debt that never enters the exit
 # code. "Yours" is `--base` if you pass one, else the sha your claim recorded. Pass BASE=origin/main
@@ -248,6 +258,7 @@ ifeq ($(strip $(FILES)),)
 # this makes the version visible in the one place a reader of a red gate actually looks.
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
+	uv run python scripts/check_perf.py
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	@$(CARD_CHECK)
@@ -395,6 +406,22 @@ engine-ab:
 .PHONY: bench
 bench:
 	uv run python scripts/probes/compose_bench.py $(ARGS)
+
+# The visible evaluation loop (docs/harness/PERF.md; perf-loop-design + ecosystem-scout §(b)):
+# scorecard (journeys x stages), bottleneck leaderboard and the 10x ladder. One command answers
+# "where does the reader's wait go, and how far are we from 10x?".
+#
+#   make eval                    # compose bench (1 warm-up + 5 issues, ~4-5 min) + span reads
+#   make eval ARGS=--fast        # 1 warm-up + 1 issue (~1.5-2 min) for the inner loop; no --record
+#   make eval ARGS=--record      # also write harness/perf/eval.json (the measured snapshot)
+#   make eval ARGS=--json        # raw samples first, table derived (tools re-grade from it)
+#   make eval ARGS="--bench-json PATH --perf-dir DIR"   # reuse a bench run / read a capture dir
+#
+# The table is the product, raw samples the evidence; `share %` is of the measured parent wall
+# (never a sum of p50s). A row with no measurement prints NOT MEASURED and why.
+.PHONY: eval
+eval:
+	uv run python scripts/probes/eval.py $(ARGS)
 
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already

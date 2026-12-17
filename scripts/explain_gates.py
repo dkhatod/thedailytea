@@ -309,6 +309,35 @@ GATES: tuple[Gate, ...] = (
         reproduce="make check-sizes-changed BASE=origin/main",
     ),
     Gate(
+        id="check-perf",
+        kind="make",
+        decision=(
+            "fix the row the red names, or lower the pin with `make check-perf ARGS=--write`"
+        ),
+        proves=(
+            "the measured eval snapshot (harness/perf/eval.json) is within the pinned baseline: "
+            "no family share above its pin, no journey p50 above pin x tolerance, same pool_sha"
+        ),
+        cost="about 0.05 s (JSON vs JSON, no database)",
+        when="inside `make verify-static`; after `make eval ARGS=--record`",
+        sha="54b552d83",
+        prevents=(
+            "the 10x programme had no visible baseline or regression gate: a 47 s compose was "
+            "one number in prose and a family share could drift with no red"
+        ),
+        causes=(
+            "NOT COMPARABLE (exit 2) means pool_sha changed: re-freeze the pool, then re-baseline",
+            "NOT MEASURED (exit 2) means eval.json or its bench section is missing or partial",
+            "a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json; expired is red",
+            "only-falls: --write records lower values, never a raise without a row",
+        ),
+        fix=(
+            "fix the top row on `make eval`'s leaderboard, then `make eval ARGS=--record` and "
+            "`make check-perf ARGS=--write`; or add an unexpired raise reason"
+        ),
+        reproduce="make check-perf",
+    ),
+    Gate(
         id="warm-compose",
         kind="prep",
         decision="no call of its own: it fills the cache the corpus gates are timed against",

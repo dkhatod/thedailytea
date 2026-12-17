@@ -163,3 +163,13 @@ census orphan or a reachable row with no hand `why`/`expires` is named (1), neve
 it derives the worktree pins and skips the two commit-pinned artefacts (report page, stamps) with a line
 saying why: commit, then run it again. The table of what each pin derives, what it cannot, and the order is
 the docstring of `scripts/rederive.py`.
+
+## `make eval` / `make check-perf` — the reader's waits, measured and gated
+
+One command answers *where does the reader's wait go, and how far are we from 10x?*: `make eval`
+prints the scorecard, bottleneck leaderboard and 10x ladder (`ARGS=--json` raw samples,
+`ARGS=--record` writes `harness/perf/eval.json`, `ARGS=--fast` 1 warm-up + 1 issue);
+`make check-perf` gates the snapshot against `scripts/perf_baseline.json` inside `verify-static`
+(exit 2 NOT MEASURED / NOT COMPARABLE, only-falls `--write`, raise door
+`scripts/perf_raise_reasons.json`). The journeys, their entry points, the loop and the limits are
+`docs/harness/PERF.md`; the rows are data in `harness/perf/journeys.toml`.
