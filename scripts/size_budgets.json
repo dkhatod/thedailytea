@@ -1602,7 +1602,7 @@
   "scripts/report_facts.py": 590,
   "scripts/run_drills.py": 876,
   "scripts/sabotage.py": 704,
-  "scripts/sabotage_catalogue.py": 262,
+  "scripts/sabotage_catalogue.py": 259,
   "scripts/seam_impact.py": 308,
   "scripts/setup.py": 1168,
   "scripts/showcase_png.py": 376,

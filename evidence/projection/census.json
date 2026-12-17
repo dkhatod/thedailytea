@@ -764,7 +764,7 @@
    "module": "scripts/impact.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 40,
+   "prints": 47,
    "targets": [
     "impact",
     "impact-base",
@@ -776,7 +776,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 549,
+   "lines": 689,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -1663,7 +1663,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 402,
+   "lines": 404,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -2054,11 +2054,11 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
+   "total": 67,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 26,
+   "records": 28,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2622,7 +2622,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 33,
+   "paths": 37,
    "universe": 5,
    "command": "make sabotage",
    "declared": [
@@ -2638,6 +2638,7 @@
     "backend/tests/test_architecture.py",
     "docs/README.md",
     "docs/extension-seams.md",
+    "evidence/projection/census.json",
     "harness/__init__.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/reason_codes.py",
@@ -2645,6 +2646,7 @@
     "harness/core/__init__.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
+    "harness/harness.toml",
     "harness/parameter_proofs.toml",
     "harness/selftest.toml",
     "harness/tests/test_parameter_guards.py",
@@ -2654,6 +2656,7 @@
     "harness/tests/test_visibility_selector.py",
     "pyproject.toml",
     "scripts/__init__.py",
+    "scripts/blind_pins.json",
     "scripts/check_doc_citations.py",
     "scripts/explain_provenance.py",
     "scripts/impact.py",
@@ -2663,6 +2666,7 @@
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_discovery.py",
     "scripts/sabotage_selftest.py",
+    "scripts/tests/test_blind_inventory.py",
     "scripts/tests/test_impact_base.py",
     "scripts/tests/test_verify_changed.py",
     "scripts/verify_changed.py",
@@ -2995,7 +2999,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39046,
+  "orphan_lines": 39188,
   "views_without_ir": 0
  }
 }
