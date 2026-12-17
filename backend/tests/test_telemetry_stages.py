@@ -15,25 +15,26 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-from app.compose_families import FAMILIES, OnStage
+from app.compose_families import FAMILIES
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import Reason
 from app.curated.editor.plan import PlanSet, PlanVariant, make_plan
+from app.services import curated_compose
 from app.telemetry import PerformanceRecorder
 from app.telemetry_cli import query_report
 from app.telemetry_stages import ALLOWED_STAGES, COMPOSE_STAGES
 from app.worker import _Job, _run_compose
 from app.worker_telemetry import JobTelemetry
-from app.services import curated_compose
 from tests.curated_editor_fixtures import edition
 from tests.wall_fixtures import FORM_DESK, MOODBOARD_DESK, videos, walled_style
 
 
 def test_the_compose_vocabulary_is_exactly_the_eight_families() -> None:
     assert len(FAMILIES) == 8
-    assert COMPOSE_STAGES == frozenset(FAMILIES)
+    assert frozenset(FAMILIES) == COMPOSE_STAGES
     assert all(name.startswith("compose.") for name in FAMILIES)
     assert COMPOSE_STAGES <= ALLOWED_STAGES
     # No bare family name and no wildcard-able prefix: family == full stage name.
@@ -50,7 +51,7 @@ def test_the_recorder_refuses_a_stage_outside_the_family_list() -> None:
         recorder.span("41", "facts", 99, "ok")
         recorder.span("41", "compose.item.123", 99, "ok")
         deadline = time.monotonic() + 5
-        result: dict[str, object] = {}
+        result: dict[str, Any] = {}
         while time.monotonic() < deadline:
             result = query_report(recorder.socket_path, "41")
             if result.get("spans"):
@@ -75,7 +76,7 @@ def test_job_telemetry_stages_emits_one_row_per_family() -> None:
 
 def test_job_telemetry_stages_without_a_recorder_is_a_no_op() -> None:
     telemetry = JobTelemetry(None, 77)
-    assert telemetry.stages({name: 1 for name in FAMILIES}, "failed") is None
+    assert telemetry.stages(dict.fromkeys(FAMILIES, 1), "failed") is None
 
 
 async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch) -> None:
@@ -86,15 +87,11 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
     )
     facts = {item.item_id: item for item in items}
     reason = Reason(kind="editor", code="test.incumbent", params={})
-    variants = PlanSet(
-        (PlanVariant(plan=plan, axis="incumbent", reason=reason, lead_reason=reason),)
-    )
-    profile = SimpleNamespace(
+    variants = PlanSet((PlanVariant(plan, "incumbent", reason, reason),))
+    profile: Any = SimpleNamespace(
         id=uuid.uuid4(), user_id=uuid.uuid4(), name="Reader", schedule=None, composer="curated"
     )
-    service = curated_compose.CuratedComposeService(
-        AsyncMock(), user_id=profile.user_id, style_name="house"
-    )
+    service = curated_compose.CuratedComposeService(AsyncMock(), user_id=profile.user_id)
     service._reads = MagicMock()
     service._reads.load_sources = AsyncMock(return_value=[])
     service._reads.load_pool = AsyncMock(
@@ -109,7 +106,10 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
     monkeypatch.setattr(curated_compose, "followed_style", AsyncMock(return_value=style))
     monkeypatch.setattr(curated_compose, "goodbye_words", lambda *_args, **_kw: "")
     seen: list[tuple[str, int]] = []
-    on_stage: OnStage = lambda name, ms: seen.append((name, ms))
+
+    def on_stage(name: str, ms: int) -> None:
+        seen.append((name, ms))
+
     await service.run(profile, now=datetime(2026, 12, 17, tzinfo=UTC), on_stage=on_stage)
     names = [name for name, _ in seen]
     assert set(names) == set(FAMILIES), "all eight families reported"
