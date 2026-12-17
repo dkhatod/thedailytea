@@ -21,6 +21,10 @@ Base = `origin/land/final5` @ `90565a148`. Worktree `/tmp/wt-cgw`; branch
 - New `harness/tests/test_verify_jobs.py` (4 tests) + 2 rewritten `stage_env` tests in
   `scripts/tests/test_verify_stages.py`, red before the code and green after.
 - `docs/testing-and-deployment.md` updated in the same commit (`verified: 2026-12-17`).
+- `scripts/rederive.py` after the worklog commit updated `evidence/projection/census.json` and its
+  quoted rows in `docs/projection-layer-design.md` (§3 verify_stages 142→147, §6 explain
+  85/41/12/20/12, selftest 86/31/7/23/25, tip-audit 77/26/4/13/34, sum 292);
+  `scripts/tests/test_projection_census.py` 10 passed.
 
 ## Checks run
 

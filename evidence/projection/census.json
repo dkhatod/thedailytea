@@ -1698,7 +1698,7 @@
     "scripts/verify_commit.py"
    ],
    "ir": [],
-   "lines": 142,
+   "lines": 147,
    "tool": "",
    "cls": "different",
    "why": "gate runner: runs a gate's stages"
@@ -1922,9 +1922,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 84,
+   "total": 85,
    "code": 41,
-   "docs": 11,
+   "docs": 12,
    "tests": 20,
    "records": 12,
    "code_files": [
@@ -1994,13 +1994,14 @@
    ]
   },
   "selftest": {
-   "total": 82,
-   "code": 29,
+   "total": 86,
+   "code": 31,
    "docs": 7,
-   "tests": 21,
+   "tests": 23,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
+    ".github/workflows/verify.yml",
     "Makefile",
     "harness/bin/tdt_test_visibility/commands.py",
     "harness/core/registry.py",
@@ -2028,6 +2029,7 @@
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
+    "scripts/verify_stages.py",
     "scripts/vocab.py"
    ],
    "test_files": [
@@ -2044,6 +2046,7 @@
     "harness/tests/test_selftest.py",
     "harness/tests/test_selftest_brief.py",
     "harness/tests/test_session_report.py",
+    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_adoption.py",
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
@@ -2051,15 +2054,16 @@
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_trial_report.py",
+    "scripts/tests/test_verify_stages.py",
     "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 75,
+   "total": 77,
    "code": 26,
    "docs": 4,
-   "tests": 12,
-   "records": 33,
+   "tests": 13,
+   "records": 34,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2090,6 +2094,7 @@
    ],
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
+    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
@@ -3002,7 +3007,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39292,
+  "orphan_lines": 39297,
   "views_without_ir": 0
  }
 }
