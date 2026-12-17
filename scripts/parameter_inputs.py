@@ -19,9 +19,7 @@ runs, and a page that also held six fixtures would have no room for the seventh 
 from __future__ import annotations
 
 import ast
-import contextlib
 import importlib.util
-import io
 import json
 import re
 import shutil
@@ -29,7 +27,6 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
@@ -38,7 +35,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # Read as a script *and* imported by its own tests: `harness.core` and the other `scripts/`
 # modules must resolve either way, the same two paths `scripts/instruments.py` sets up.
 
-HEAD_DOC = ROOT / "docs" / "harness" / "HEAD.md"
 SELFTEST_MANIFEST = ROOT / "harness" / "selftest.toml"
 BUDGETS = ROOT / "scripts" / "size_budgets.json"
 SPAWN_PINS = ROOT / "harness" / "tests" / "test_primitive_duplication.py"
@@ -48,8 +44,6 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import adoption  # pyrefly: ignore[missing-import]  # noqa: E402
-import explain_targets  # pyrefly: ignore[missing-import]  # noqa: E402
-import toolbelt_card  # pyrefly: ignore[missing-import]  # noqa: E402
 from harness.core import proc, selftest  # noqa: E402
 
 
@@ -259,57 +253,6 @@ def a_result_type_is_not_a_spawn() -> str:
     return (
         f"{real['harness']} spawns under harness/ → {bugged} with a result counted → "
         f"{pins['harness']} (pin {pins['harness']})"
-    )
-
-
-def _card_check() -> tuple[int, str]:
-    """`toolbelt_card.main(["--check"])` in process: its code and the receipt it wrote to stderr."""
-    receipt = io.StringIO()
-    with contextlib.redirect_stderr(receipt):
-        code = toolbelt_card.main(["--check"])
-    return code, receipt.getvalue()
-
-
-def a_phantom_row_moves_the_card() -> str:
-    """`scripts/toolbelt_card.py`: one more row in the table is one more line on the card.
-
-    Two numbers, one input each. The row count is *data* (`explain_targets.PROVENANCE`): a phantom
-    row moves `rows()` and the rendered block by exactly one, which is why the card cannot have a
-    second copy of the list. Then the committed page: a hand-added row inside the block makes
-    `--check` exit 1 and it exits 0 again once the bytes are back — the freshness verdict the card
-    owes a lane, red then green on the same tree.
-    """
-    table = explain_targets.PROVENANCE
-    rows_before = len(toolbelt_card.rows(table))
-    lines_before = len(toolbelt_card.block(table).splitlines())
-    phantom = replace(table[0], target="parameter-proof-phantom", question="a row no table has")
-    grown = (*table, phantom)
-    rows_after = len(toolbelt_card.rows(grown))
-    lines_after = len(toolbelt_card.block(grown).splitlines())
-    if rows_after != rows_before + 1 or lines_after != lines_before + 1:
-        raise ProofFailed(
-            f"one phantom row gave {rows_before}→{rows_after} rows and {lines_before}→"
-            f"{lines_after} lines: the card is not rendered from the table"
-        )
-    if _card_check()[0] != 0:
-        raise ProofFailed("the committed card is already stale, so this proof cannot attribute it")
-    with restored(HEAD_DOC):
-        text = HEAD_DOC.read_text(encoding="utf-8")
-        block = toolbelt_card.extract(text)
-        mutated = block.replace(
-            toolbelt_card.FOOTER,
-            f"- a question the table does not answer → `make card`\n{toolbelt_card.FOOTER}",
-        )
-        HEAD_DOC.write_text(text.replace(block, mutated), encoding="utf-8")
-        code, receipt = _card_check()
-    if code != 1 or "drifted" not in receipt:
-        raise ProofFailed(f"a phantom row inside the block answered {code}: {receipt!r}")
-    code, receipt = _card_check()
-    if code != 0 or "current" not in receipt:
-        raise ProofFailed(f"`--check` did not come back green after the restore: {receipt!r}")
-    return (
-        f"{rows_before} rows / {lines_before} lines → {rows_after} / {lines_after}; "
-        "--check 0 → 1 → 0"
     )
 
 
@@ -608,7 +551,6 @@ def an_owner_moves_the_owns_page() -> str:
 PROOFS: dict[str, Callable[[], str]] = {
     "one_line_at_budget_reds_the_size_gate": one_line_at_budget_reds_the_size_gate,
     "a_result_type_is_not_a_spawn": a_result_type_is_not_a_spawn,
-    "a_phantom_row_moves_the_card": a_phantom_row_moves_the_card,
     "one_more_row_is_one_more_instrument": one_more_row_is_one_more_instrument,
     "an_importer_moves_the_fan_in": an_importer_moves_the_fan_in,
     "a_test_moves_the_selected_count": a_test_moves_the_selected_count,

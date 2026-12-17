@@ -232,12 +232,11 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     ("parameter-proofs", "row", "harness/selftest.toml", ""),
     ("scenarios", "row", "harness/selftest.toml", ""),
     ("tier-census", "row", "harness/selftest.toml", ""),
-    # The seven whose number is printed by a `make` target, computed by a module a target runs, or
+    # The six whose number is printed by a `make` target, computed by a module a target runs, or
     # pinned by the test that owns it. The needle is a fact, not a layout: the size gate's entry,
-    # the card writer, the manifest counter, the citation sweep, the two lines `impact.py` prints,
+    # the manifest counter, the citation sweep, the two lines `impact.py` prints,
     # and the pin table the spawn counter is held to.
     ("check-sizes", "text", "Makefile", "scripts/check_sizes.py"),
-    ("card", "text", "Makefile", "scripts/toolbelt_card.py"),
     ("selftest-count", "text", "Makefile", "harness.core.selftest"),
     ("doc-citation-census", "text", "Makefile", "scripts/check_doc_citations.py"),
     ("impact-fan-in", "text", "scripts/impact.py", '_list_line("fan-in"'),

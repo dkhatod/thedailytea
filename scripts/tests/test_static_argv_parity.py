@@ -582,25 +582,20 @@ def test_the_walk_reads_at_least_the_suppressions_this_tree_holds() -> None:
     )
 
 
-# --- The two guards no linter and no file list selects ---------------------------------------
-# The card is a page generated from `scripts/explain_targets.py`; the census is a table about this
-# Makefile. Each was the defect behind a lane's lost hour on 16 Dec - a `cp` from an older checkout
-# put a stale card block back (3 tests red, no gate ran them), and a merge classified `find` and
-# `measure` twice (`make explain` then had to choose). Both are now stages of `verify-static` and
-# both had to run *ahead of the linters*, because this tree's pyrefly was red at base (49
-# `missing-import` errors) and a guard behind that red is a guard a landing never reads.
+# --- The guard no linter and no file list selects --------------------------------------------
+# The census is a table about this Makefile. On 16 Dec a merge classified `find` and `measure`
+# twice (`make explain` then had to choose). It is now a stage of `verify-static` and had to run
+# *ahead of the linters*, because this tree's pyrefly was red at base (49 `missing-import`
+# errors) and a guard behind that red is a guard a landing never reads.
 #
 # A guard an agent can delete with nothing going red is a comment. So the membership *and* the
 # order are asserted here: this file already owns "the recipe must carry X, asserted where it is
 # written", and it is read by the merge gate rather than by the stage it is pinning (a pin inside
 # `test_tool_inventory` would run only on the line whose deletion it would have to report).
 
-CARD_VARIABLE = "CARD_CHECK"
-CARD_SCRIPT = "scripts/toolbelt_card.py --check"
 CENSUS_TEST = "scripts/tests/test_explain_targets.py"
 INVENTORY_TEST = "scripts/tests/test_tool_inventory.py"
 SPAWN_PIN = "harness/tests/test_primitive_duplication.py"
-RUFF_ALL = "uv run ruff check ."
 PYREFLY_RECIPE = "uv run pyrefly check"
 
 
@@ -634,44 +629,20 @@ def _at(recipe: list[str], marker: str) -> int:
     return hits[0]
 
 
-def test_verify_static_carries_the_card_and_the_census_ahead_of_the_linters() -> None:
-    """Both forms of the stage run both guards, and neither can sit behind a linter's red."""
-    assert CARD_SCRIPT in _makefile_variable(CARD_VARIABLE), (
-        f"`{CARD_VARIABLE}` no longer runs `{CARD_SCRIPT}`, so `docs/harness/HEAD.md` can drift "
-        "from `scripts/explain_targets.py` again with every gate green - the 16 Dec shape, where "
-        "a stale `cp` took the card block out of the page and 3 tests red outside any stage"
-    )
+def test_verify_static_carries_the_census_ahead_of_the_linters() -> None:
+    """Both forms of the stage run the census, and it cannot sit behind a linter's red."""
     recipe = _recipe("verify-static")
-    calls = [index for index, line in enumerate(recipe) if f"$({CARD_VARIABLE})" in line]
-    assert len(calls) == 2, (
-        f"`verify-static` carries the card check on {len(calls)} of its two forms, not two:\n  "
-        + "\n  ".join(recipe)
-    )
-    ruff = _at(recipe, RUFF_ALL)
-    scoped_lint = _at(recipe, "SCOPED_STATIC,$(FILES)")
-    assert calls[0] < ruff and calls[1] < scoped_lint, (
-        "a form of `verify-static` runs the card check after its linters: a pyrefly red at base "
-        "(49 errors on 16 Dec) then hides a page fact behind a type count that has nothing to "
-        "do with it"
-    )
-
     census = _at(recipe, f"pytest {INVENTORY_TEST} {CENSUS_TEST}")
     assert census < _at(recipe, PYREFLY_RECIPE), (
         "the census runs after pyrefly in `verify-static`: on 16 Dec this tree was red at base "
         "with 49 `missing-import` errors, so a duplicate `NonGate` row reached a merge and the "
-        "log never named `test_explain_targets`. Move the pytest line up beside the card check"
+        "log never named `test_explain_targets`. Move the pytest line ahead of the linters"
     )
 
 
-def test_verify_static_changed_carries_the_card_and_the_census_in_both_its_branches() -> None:
+def test_verify_static_changed_carries_the_census_in_both_its_branches() -> None:
     """The lane's own gate: both branches, one process each, and the census ahead of the linters."""
     recipe = _recipe("verify-static-changed")
-    cards = [index for index, line in enumerate(recipe) if f"$({CARD_VARIABLE})" in line]
-    assert len(cards) == 2, (
-        "`verify-static-changed` carries the card check on "
-        f"{len(cards)} of its two branches (the 0-changed branch and the python-changed one), "
-        "not two:\n  " + "\n  ".join(recipe)
-    )
     census = [
         (index, line)
         for index, line in enumerate(recipe)

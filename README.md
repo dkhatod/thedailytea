@@ -95,8 +95,8 @@ See [development setup](docs/development-setup.md) for manual setup, database op
 
 ## Working on it
 
-- `make help` — the card: the question you have, and the command that answers it.
-- `make card` — the same rows, generated from the table `make explain` prints in full.
+- `make help` — the four agent verbs, the full inventory command and the question router.
+- `make explain ARGS=--map` — every target and the decision it changes; `docs/harness/README.md` routes a question to its page.
 - `make verify-changed BASE=<ref>` — one gate over the tests and linters this change touches.
 
 ## Documentation

@@ -106,28 +106,16 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="card",
-        does=(
-            "prints the toolbelt in ≤ 15 lines, or with `--check` / `CARD_WRITE=1` compares and "
-            "rewrites the generated block in `docs/harness/HEAD.md`"
-        ),
-        because=(
-            "the answer is the page it prints, not the exit code: `--check` exits 1 for a page "
-            "that drifted from `scripts/explain_targets.py`, which is a fact about the docs, "
-            "never about the tree - and the bare form writes nothing"
-        ),
-    ),
-    NonGate(
         target="help",
         does=(
-            "prints the card plus one line pointing at `make explain`, where every target and the "
-            "decision it changes lives"
+            "prints six static lines: the four agent verbs, the `make explain ARGS=--map` pointer "
+            "and `docs/harness/README.md`"
         ),
         because=(
             "the answer is the page it prints and nothing else: it takes no argument and its exit "
-            "code reports only that the card rendered. The door is the thing this target is, and "
+            "code reports only that the echo ran. The door is the thing this target is, and "
             "`scripts/tests/test_tool_inventory.py::test_first_minute` holds the rc 0, the single "
-            "pointer and the rows that resolve"
+            "inventory pointer, the line ceiling and that its commands resolve"
         ),
     ),
     NonGate(

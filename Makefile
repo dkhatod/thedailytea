@@ -190,27 +190,9 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # the 0-changed arm returns early and a fixture is a file no change selects.
 SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py
 
-# The card's currency check, in one place for the four arms that run it: both forms of
-# `verify-static` and both branches of `verify-static-changed` (see the comment at the first call
-# site for why it is a stage and not a line in a lane's memory). 0.03 s warm, measured 16 Dec.
-#
-# The second half of the same sentence is `scripts/tests/test_explain_targets.py`, which is *not*
-# in this variable because it can ride a pytest process the stage is already paying for; a second
-# `uv run pytest` for 0.04 s of test would cost 0.78 s of startup.
-CARD_CHECK = echo "card: the <=15-line toolbelt in docs/harness/HEAD.md must render from scripts/explain_targets.py - a stale copy is how a lane loses the belt" && uv run python scripts/toolbelt_card.py --check || { echo "verify-static: RED at card - docs/harness/HEAD.md no longer renders from scripts/explain_targets.py; the fix is CARD_WRITE=1 make card"; exit 1; }
-
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
-# First, and deliberately ahead of the linters: the card is the twelve question->command rows a
-# lane holds, generated into `docs/harness/HEAD.md` by `make card` from `scripts/explain_targets.py`.
-# It is a fact about a page and a table, so no file list selects it and no linter reads it: on
-# 16 Dec a `cp` from an older checkout put an old block back over this page, `test_toolbelt_card`
-# went 3 failed, and no gate a landing runs had ever invoked it - a lane spent 35 minutes unable
-# to earn a certificate. The union test below cannot see it either: a row with the wrong text
-# still covers its target. 0.03 s, so it goes first - and ahead of pyrefly, whose red would
-# otherwise hide a page fact behind a type count.
-	@$(CARD_CHECK)
 # The inventory and census tests read this Makefile and the explain tables, so a Makefile-only
 # change cannot turn `verify-changed` red (`impact.select()` takes *.py) and without this line a
 # new target with no verdict - or the same target classified twice - is invisible to every gate.
@@ -220,7 +202,7 @@ ifeq ($(strip $(FILES)),)
 # **Ahead of the linters, and that ordering is part of the guard**: on 16 Dec this tree's pyrefly
 # was red at base (49 `missing-import` errors), so a duplicate `find`/`measure` row on the tip
 # reached a merge with `test_explain_targets` never named - the census sat behind a type count
-# that had nothing to do with it. Same reason the card check is first. A test pins this order:
+# that had nothing to do with it. A test pins this order:
 # `scripts/tests/test_static_argv_parity.py`.
 	uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q
 # The vocabulary gate ran only inside `verify-docs`, and no stage, workflow or `make quick` invokes
@@ -251,7 +233,6 @@ ifeq ($(strip $(FILES)),)
 	uv run python scripts/check_sizes.py
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
-	@$(CARD_CHECK)
 	$(call SCOPED_STATIC,$(FILES))
 endif
 
@@ -310,7 +291,6 @@ verify-static-changed:
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
-		$(CARD_CHECK); \
 		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
@@ -319,7 +299,6 @@ verify-static-changed:
 		exit 0; \
 	fi; \
 	echo "verify-static-changed: checking $$# changed python file(s) against $$base: $$*"; \
-	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
@@ -1041,36 +1020,23 @@ view:
 config:
 	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
 
-# --- The card: the same table as `explain`, in the ≤ 15 lines a lane reads first (scripts/toolbelt_card.py) ---
-# `docs/harness/TOOLBELT.md` taught the belt in 116 lines and its own table said why that failed:
-# 39 of 59 targets never ran in 85 guarded runs. So the card is one line per row -- a question a
-# lane actually asks, and the command that answers it -- and nothing else. Its rows are NOT here:
-# `scripts/explain_targets.py` owns them (the `question` field), so `make card` is a second
-# rendering of the page `make explain` prints and the two cannot disagree. The block in
-# `docs/harness/HEAD.md` is generated, because a hand-written one rots: a docstring promised
-# `make impact` from the day the target was missing, and that line is why lanes never reached it.
-#   make card                    # the card, printed
-#   make card ARGS=--check       # 1 when docs/harness/HEAD.md's block has drifted from the table
-#   CARD_WRITE=1 make card       # rewrite the block, the only writer of it
-CARD_LEGEND ?= 0 the block matches the table · 1 it drifted (CARD_WRITE=1 make card) · 2 over the 15-line cap
-.PHONY: card
-card:
-	$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py $(ARGS) $(if $(CARD_WRITE),--write); rc=$$?; echo "card: exit $$rc — $(CARD_LEGEND)" >&2; exit $$rc
-
-# --- The door: `make help` is the card plus where the rest of it is (README.md, "Working on it") ---
+# --- The door: `make help` is six static lines pointing at the four agent verbs and the routers ---
 # A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`
 # was `No rule to make target 'help'`, and `make explain` -- the full inventory -- was announced by
-# nothing, so the door was only found by choosing to read a page. So `help` prints the card
-# (`scripts/toolbelt_card.py`, the same bytes that ship in `docs/harness/HEAD.md`, so the two
-# cannot disagree) and ONE line pointing at the inventory, and nothing else. `card` keeps its
-# arguments, its `--check`/`CARD_WRITE=1` forms and its exit-code legend; `help` has none of the
-# three, because a door that prints a verdict legend is a gate and this one decides nothing.
+# nothing, so the door was only found by choosing to read a page. The generated card that used to
+# render here was a third router and was deleted by the owner's ruling (16 Dec); this door is a
+# static echo of the four agent verbs in `docs/harness/MAP.md`, the full inventory (`make explain
+# ARGS=--map`) and the question router (`docs/harness/README.md`), and nothing else.
 # `scripts/tests/test_tool_inventory.py::test_first_minute` holds it: exit 0, three or more commands
-# in the output that `make -n` resolves, and no more lines than the card plus its one pointer.
+# in the output that `make -n` resolves, and no more lines than this static ceiling.
 .PHONY: help
 help:
-	@$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py
-	@echo "Every target, and the decision it changes: make explain ARGS=--map"
+	@echo "recon   \`make find TERM=<thing>\` -- does it already exist?"
+	@echo "claim   \`make lanes CLAIM=\"<file>\" LANE=<lane>\` -- who is editing this file?"
+	@echo "check   \`make verify-changed BASE=<sha>\` -- tests and linters my change touches"
+	@echo "gate    \`make land-gate\` -- the final gate before integration"
+	@echo "Every target, and the decision it changes: \`make explain ARGS=--map\`"
+	@echo "The harness standard, routed by a question: docs/harness/README.md"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
 # The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is

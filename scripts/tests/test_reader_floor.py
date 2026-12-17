@@ -11,7 +11,6 @@ the per-population floors still refuse where a single total reads exactly what i
 
 from __future__ import annotations
 
-import dataclasses
 import sys
 from pathlib import Path
 
@@ -20,7 +19,6 @@ from scripts import (
     check_doc_citations,
     reader_floor,
     sabotage_discovery,
-    toolbelt_card,
     vocab,
 )
 from scripts.tests.test_static_argv_parity import (
@@ -242,22 +240,6 @@ def test_a_page_renamed_out_of_the_globs_leaves_the_vocabulary(tmp_path: Path) -
         "the page left `_pages` and the python surface grew: the total held, and so must the "
         "markdown floor have refused"
     )
-
-
-def test_a_card_row_whose_question_emptied_reds_the_rows_floor() -> None:
-    """One population, and the near miss is a row leaving it: 11 rows met the old floor of 11."""
-    table = toolbelt_card.explain_targets.PROVENANCE
-    carded = [index for index, row in enumerate(table) if row.question]
-    emptied = set(carded[:2])
-    cut = tuple(
-        dataclasses.replace(row, question="") if index in emptied else row
-        for index, row in enumerate(table)
-    )
-    read = {"rows": len(toolbelt_card.rows(cut))}
-    assert read["rows"] == toolbelt_card.FLOOR_ROWS["rows"] - 2, read
-    assert reader_floor.blind(
-        "toolbelt card", read, toolbelt_card.FLOOR_ROWS, "a row whose `question` went empty"
-    ), "two card rows emptied and the floor called the card current"
 
 
 @pytest.mark.parametrize("population", ["tracked", "read"])

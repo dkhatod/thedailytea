@@ -44,14 +44,6 @@ proves = "the counter counts a spawn and not a result: the pin agrees with the t
 proof = "a_result_type_is_not_a_spawn"
 
 [[instrument]]
-name = "card"
-entry = "scripts/toolbelt_card.py"
-command = "make card ARGS=--check"
-number = "card rows, and the drift verdict of the committed block"
-proves = "the row count is data (one more row in the table is one more line on the card) and --check reds when the committed block stops matching it"
-proof = "a_phantom_row_moves_the_card"
-
-[[instrument]]
 name = "selftest-count"
 entry = "harness/core/selftest.py"
 command = "make selftest"

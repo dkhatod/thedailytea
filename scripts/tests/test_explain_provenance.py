@@ -168,8 +168,8 @@ def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
         "harness/selftest.toml's [[instrument]] commands are the first half: `make facts` is a "
         "different target from `make fact`, and only the registered one is executed"
     )
-    assert {"impact-base", "card", "find", "impact", "vocabulary"} <= derived, (
-        "the five rows this test's sibling corrected from a stale cell to `gate:selftest`: the "
+    assert {"impact-base", "find", "impact", "vocabulary"} <= derived, (
+        "the four rows this test's sibling corrected from a stale cell to `gate:selftest`: the "
         "derivation is what made the correction checkable instead of prose"
     )
     assert {"selftest", "flake-test", "drills", "sabotage"} <= derived, (

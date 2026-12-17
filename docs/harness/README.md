@@ -10,7 +10,7 @@ comes back, or if a page that ships still cites the old path.
 
 - What changed since my brief was written? → `STANDARD-CHANGELOG.md` (14 Dec is archived in
   `STANDARD-CHANGELOG-2026-12-14.md` and `STANDARD-CHANGELOG-2026-12-14-early.md`)
-- What am I held to, and what do I type for my question? → `HEAD.md` (its TOOLBELT-CARD block) or `make card`
+- What am I held to, and what do I type for my question? → `HEAD.md` for the standard; this page routes the questions, and `make explain ARGS=--map` is every target
 - What does a finished report look like? → `HOWTO-report.md`
 - How do I write a page that earns its bytes? → `WRITING.md`
 - What shape is a lane's work log? → `WORKLOG.md`
@@ -19,6 +19,7 @@ comes back, or if a page that ships still cites the old path.
 
 - How do I recon before re-deriving anything? → `HOWTO-change.md`
 - Which tool answers this, and why is a tool unused? → `HOWTO-tooling.md`, `TOOLBELT.md`
+- Which tests are worth keeping, and what is on the deletion queue? → `docs/test-value.md`, `docs/test-taxonomy.md` — `make test-value ARGS=--deletion-queue` · `make test-taxonomy` · `make test-health`
 - Where does a new harness file go — layer, role, make verb or not? → `MAP.md`
 - What is the lane ritual, and what is an exemplar? → `LANE-RITUAL.md`, `EXEMPLARS.md`
 - How long does a lane take, and did a landing stay green? → `LIFECYCLE.md` (`make life`)

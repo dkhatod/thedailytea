@@ -1,6 +1,6 @@
 """The gates of 15 Dec: the rows this catalogue could not have written yesterday.
 
-`make impact`, `make impact-base`, `make verify-changed`, `make card`, the selftest registry, the
+`make impact`, `make impact-base`, `make verify-changed`, the selftest registry, the
 spawn pin and the docstring-phantom sweep all shipped without a mutation, so `sabotage --list`
 named none of them and a green run said "sixteen guards bite" while tonight's gates were never
 asked. These are their rows, and the two `UNPROVABLE` stubs they replaced (a guard whose subject
@@ -23,7 +23,7 @@ ANCHOR = "from __future__ import annotations"
 #
 # Every row below was written because a lane *asked* whether the gate bit and found no
 # answer: `sabotage --list` named none of `impact`, `impact-base`, `verify-changed`,
-# `make card`, the selftest registry, the spawn pin or the docstring-phantom sweep, so a
+# the selftest registry, the spawn pin or the docstring-phantom sweep, so a
 # green run said "sixteen old guards bite" while tonight's gates were never asked.
 ARCH_TESTS = "backend/tests/test_architecture.py"
 IMPACT = "scripts/impact.py"
@@ -198,18 +198,6 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the fallback is the honesty of the scoped gate: a change the import graph cannot "
         "attribute must hand the suite back. Drop the reason from that branch and it runs a "
         "short selection instead -- the exact defect the target was written to refuse.",
-    ),
-    Entry(
-        name="card-currency",
-        guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_provenance.py",
-        find='call="FILE=scripts/explain_targets.py",',
-        replace='call="FILE=scripts/impact.py",',
-        gate="make card ARGS=--check",
-        expect="has drifted from scripts/explain_targets.py",
-        note="the card is generated from the table, and `--check` is the only thing that says the "
-        "committed block is still that render: change one row's command and the page a lane "
-        "copies must be refused, not served stale.",
     ),
     Entry(
         name="spawn-pin-outside-scripts",
