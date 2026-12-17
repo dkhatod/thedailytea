@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass(frozen=True)
@@ -30,3 +31,6 @@ class Source:
     # The publisher's own words, lifted from the feed's title (ADR-0095 §2). Never the
     # owner's label; `None` means the source has stated no name yet.
     stated_name: str | None = None
+    # The worker's next attempt for this source (`source_state.next_fetch_at`): set by a
+    # deadline deferral or a queued story's earliest check, so the edition can name it.
+    next_fetch_at: datetime | None = None

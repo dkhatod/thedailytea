@@ -12,6 +12,7 @@ and `adr_index.py --check`.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -37,6 +38,35 @@ DOCS = {
     "scripts/view.py": 'VIEWS = (View(\n    name="census",\n    full_budget_bytes=19861,\n))\n',
     "docs/decisions.md": "# Decisions\n\nfloor decisions\n",
 }
+
+
+def _census_budget(text: str) -> str:
+    match = re.search(r'name="census",.*?full_budget_bytes=(\d+)', text, re.S)
+    assert match is not None, "view.py lost its census full_budget_bytes row"
+    return match.group(1)
+
+
+def _with_census_budget(text: str, value: int) -> str:
+    new = re.sub(
+        r'(name="census",.*?full_budget_bytes=)\d+',
+        lambda m: f"{m.group(1)}{value}",
+        text,
+        count=1,
+        flags=re.S,
+    )
+    assert new != text, "the census budget row did not move"
+    return new
+
+
+def _with_universe(text: str, count: int) -> str:
+    new = re.sub(
+        r"\*\*The universe today: \d+ modules\*\*",
+        f"**The universe today: {count} modules**",
+        text,
+        count=1,
+    )
+    assert new != text, "the universe-today line did not move"
+    return new
 
 
 class DocRecorder(lt.Recorder):
@@ -183,6 +213,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         base_concepts = (tree / concepts).read_text(encoding="utf-8")
         base_readme = (tree / readme).read_text(encoding="utf-8")
         base_view = (tree / view).read_text(encoding="utf-8")
+        base_budget = _census_budget(base_view)
         config_explain = (tree / "scripts/config_explain.py").read_text(encoding="utf-8")
         sha_a = _branch(
             tree,
@@ -190,14 +221,12 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             lane_a,
             {
                 "scripts/config_explain.py": config_explain + "\n",
-                doc: base_doc.replace(
-                    "**The universe today: 96 modules**", "**The universe today: 95 modules**"
-                ),
+                doc: _with_universe(base_doc, 95),
                 concepts: base_concepts.replace("# Concepts\n", "# Concepts A\n"),
                 readme: base_readme.replace(
                     "### Everything else (", "### Everything else (9998 probe,"
                 ),
-                view: base_view.replace("full_budget_bytes=19777", "full_budget_bytes=19999"),
+                view: _with_census_budget(base_view, 19999),
                 "docs/adr/9998-probe-alpha.md": (
                     "# ADR-9998 — probe alpha\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
@@ -208,14 +237,12 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             floor,
             lane_b,
             {
-                doc: base_doc.replace(
-                    "**The universe today: 96 modules**", "**The universe today: 94 modules**"
-                ),
+                doc: _with_universe(base_doc, 94),
                 concepts: base_concepts.replace("# Concepts\n", "# Concepts B\n"),
                 readme: base_readme.replace(
                     "### Everything else (", "### Everything else (9997 probe,"
                 ),
-                view: base_view.replace("full_budget_bytes=19777", "full_budget_bytes=19998"),
+                view: _with_census_budget(base_view, 19998),
                 "docs/adr/9999-probe-beta.md": (
                     "# ADR-9999 — probe beta\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
@@ -253,7 +280,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         assert "| `scripts/config_explain.py` | 217 |" in final_doc, (
             "re-quoted from the moved census"
         )
-        assert "full_budget_bytes=19777" in (train / view).read_text(encoding="utf-8")
+        assert _census_budget((train / view).read_text(encoding="utf-8")) == base_budget
         assert "# Concepts\n" in (train / concepts).read_text(encoding="utf-8")
         final_readme = (train / readme).read_text(encoding="utf-8")
         assert "probe alpha" in final_readme and "probe beta" in final_readme

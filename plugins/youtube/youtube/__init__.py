@@ -25,8 +25,9 @@ Whether a video is a Short is checked on both paths with one small request
 (`HEAD /shorts/<id>`: 200 is a Short, a redirect is not), because the API has
 no field for it.
 
-The SDK has nowhere to keep state between runs, so a handle (`@name`), `/c/`
-or video link without a key is looked up from its YouTube page on every fetch.
+A handle (`@name`), `/c/` or video link without a key is looked up from its
+YouTube page once and its channel id kept in `ctx.state["channels"]`; the
+lookup is retried when YouTube answers 404.
 
 This module may import `app.plugins.*` (the SDK) and the standard library,
 nothing else (AGENTS.md hard invariant: plugin boundary).
@@ -34,7 +35,6 @@ nothing else (AGENTS.md hard invariant: plugin boundary).
 
 from __future__ import annotations
 
-import asyncio
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -46,17 +46,17 @@ from urllib.parse import quote, urlencode, urlsplit
 from app.plugins.feedparse import http_failure
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
+from .durations import DURATION_CONCURRENCY as DURATION_CONCURRENCY
+from .durations import DURATION_SOURCE as DURATION_SOURCE
+from .durations import read_durations, state_duration_owed
+from .shorts import SHORTS_CONCURRENCY as SHORTS_CONCURRENCY
+from .shorts import _mark_shorts
+from .shorts import is_short as is_short
+
 SITE = "https://www.youtube.com"
 API = "https://www.googleapis.com/youtube/v3"
 DEFAULT_LIMIT = 15
 MAX_LIMIT = 50
-SHORTS_CONCURRENCY = 4
-#: How many watch pages the duration pass may read at once. Each one is ~1.4 MB, so the bound is
-#: the configured `duration_limit` and the concurrency is small on purpose (TASK-DK0307).
-DURATION_CONCURRENCY = 2
-#: Where a length came from, recorded beside it. The watch page is YouTube's own HTML: no key, no
-#: cookie, and it may change — which is why the number states its source.
-DURATION_SOURCE = "watch-page"
 _SUMMARY_MAX = 500
 
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -92,7 +92,6 @@ STILL_FORMS: tuple[tuple[str, int, int, tuple[float, float, float, float] | None
     ("maxresdefault.jpg", 1280, 720, None),
 )
 #: The length YouTube's own player response states, in seconds. Read from the page, not an API.
-_LENGTH_SECONDS = re.compile(r'"lengthSeconds":"(\d{1,6})"')
 
 # Google's error reasons, by what they mean for the reader.
 _KEY_REFUSED = frozenset(
@@ -204,19 +203,26 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
         return videos
     await _mark_shorts(ctx, videos)
     if clean.duration_limit:
-        await read_durations(ctx, videos, clean.duration_limit)
+        await read_durations(ctx, videos, clean.duration_limit, site=SITE)
+        state_duration_owed(ctx, videos, clean.duration_limit)
     return [video_item(v) for v in videos]
 
 
 # --- The public feed --------------------------------------------------------------
 
 
-async def _via_feed(ctx, config: Config, now: datetime) -> list[dict] | TypedFailure:
-    target = await _feed_url(ctx, config.link)
+async def _via_feed(
+    ctx, config: Config, now: datetime, *, fresh: bool = False
+) -> list[dict] | TypedFailure:
+    target = await _feed_url(ctx, config.link, fresh=fresh)
     if isinstance(target, TypedFailure):
         return target
     response = await ctx.http.get(target, headers={"Accept": "application/atom+xml"})
     if response.status_code == 404:
+        cache, key = ctx.state.get("channels"), f"{config.link.kind}:{config.link.value}"
+        if not fresh and isinstance(cache, dict) and key in cache:
+            cache.pop(key)
+            return await _via_feed(ctx, config, now, fresh=True)
         # YouTube's feed endpoint answers 404 to everyone for hours at a time
         # (seen 2026-11-09, and reported since 2024): retry, never "not found".
         return TypedFailure("unreachable", "youtube feed answered 404")
@@ -229,25 +235,36 @@ async def _via_feed(ctx, config: Config, now: datetime) -> list[dict] | TypedFai
     return videos[: config.limit]
 
 
-async def _feed_url(ctx, link: Link) -> str | TypedFailure:
+async def _feed_url(ctx, link: Link, *, fresh: bool = False) -> str | TypedFailure:
     """The `videos.xml` address for a link, looking a page up when needed."""
     if link.kind == "channel":
         return f"{SITE}/feeds/videos.xml?channel_id={link.value}"
     if link.kind == "playlist":
         return f"{SITE}/feeds/videos.xml?playlist_id={link.value}"
-    channel = await channel_from_page(ctx, link)
+    channel = await channel_from_page(ctx, link, fresh=fresh)
     if isinstance(channel, TypedFailure):
         return channel
     return f"{SITE}/feeds/videos.xml?channel_id={channel}"
 
 
-async def channel_from_page(ctx, link: Link) -> str | TypedFailure:
+async def channel_from_page(ctx, link: Link, *, fresh: bool = False) -> str | TypedFailure:
     """The channel id behind a handle, `/c/` or `/user/` name or video, from its page.
 
     A `/user/` name has a feed of its own (`videos.xml?user=`), but it answers
     404 while channel feeds answer (checked 2026-11-09), so it goes through
-    its page like the others.
+    its page like the others; a cached id is returned at once and `fresh=True`
+    (after a feed 404 in `_via_feed`) re-reads the page for a new one.
     """
+    cache = ctx.state.get("channels")
+    if not isinstance(cache, dict):
+        cache = {}
+        ctx.state["channels"] = cache
+    key = f"{link.kind}:{link.value}"
+    if fresh:
+        cache.pop(key, None)
+    remembered = cache.get(key)
+    if isinstance(remembered, dict) and isinstance(remembered.get("id"), str):
+        return str(remembered["id"])
     if link.kind == "video":
         url = f"{SITE}/watch?v={link.value}"
     elif link.kind == "handle":
@@ -256,6 +273,7 @@ async def channel_from_page(ctx, link: Link) -> str | TypedFailure:
         url = f"{SITE}/{link.kind}/{quote(link.value, safe='')}"
     response = await ctx.http.get(url, headers={"Accept": "text/html"})
     if response.status_code == 404:
+        cache.pop(key, None)
         return TypedFailure("not_found", f"youtube {link.kind} not found")
     failure = http_failure(response.status_code)
     if failure is not None:
@@ -276,6 +294,7 @@ async def channel_from_page(ctx, link: Link) -> str | TypedFailure:
         found = _FEED_CHANNEL.search(page) or _EXTERNAL_ID.search(page)
     if found is None:
         return TypedFailure("parse_error", "youtube page names no channel; add an API key")
+    cache[key] = {"id": found.group(1), "at": ctx.now().isoformat()}
     return found.group(1)
 
 
@@ -588,98 +607,7 @@ def parse_duration(value: object) -> int | None:
     return ((d * 24 + h) * 60 + mi) * 60 + s
 
 
-# --- Shorts ---------------------------------------------------------------------------
-
-
-async def _mark_shorts(ctx, videos: list[dict]) -> None:
-    gate = asyncio.Semaphore(SHORTS_CONCURRENCY)
-
-    async def mark(video: dict) -> None:
-        async with gate:
-            video["is_short"] = await is_short(ctx, video["id"])
-
-    await asyncio.gather(*(mark(v) for v in videos))
-
-
-async def is_short(ctx, video_id: str) -> bool | None:
-    """True for a Short: `/shorts/<id>` answers 200 for one and redirects
-    every other video to its watch page (checked live 2026-11-09).
-    `None` when the answer says neither."""
-    try:
-        response = await ctx.http.head(f"{SITE}/shorts/{video_id}", follow_redirects=False)
-    except Exception:
-        return None
-    if response.status_code == 200:
-        return True
-    if 300 <= response.status_code < 400:
-        return False
-    return None
-
-
-# --- Duration, without a key ------------------------------------------------------------
-
-
-def parse_length(text: str) -> int | None:
-    """The length a watch page states, in seconds; `None` when it states none.
-
-    The player response carries `"lengthSeconds":"465"` beside the video id. It is YouTube's own
-    HTML, so the pattern is stated here and a page that does not match says nothing rather than
-    zero: a live or an unlisted video has no length, and so has a consent page.
-    """
-    found = _LENGTH_SECONDS.search(text or "")
-    return None if found is None else int(found.group(1))
-
-
-async def watch_length(ctx, video_id: str) -> tuple[int | None, str]:
-    """(seconds, why not) for one video's watch page. The reason is a typed word, never content."""
-    try:
-        response = await ctx.http.get(f"{SITE}/watch?v={video_id}", headers={"Accept": "text/html"})
-    except Exception as error:  # a plugin may not raise at the ingest for one row
-        return None, type(error).__name__.lower()
-    if response.status_code != 200:
-        return None, f"http_{response.status_code}"
-    host = urlsplit(str(response.url)).hostname
-    if host not in ("www.youtube.com", "youtube.com", "m.youtube.com"):
-        return None, "consent-page"
-    seconds = parse_length(response.text)
-    return (seconds, "") if seconds is not None else (None, "no-length-on-page")
-
-
-async def read_durations(ctx, videos: list[dict], limit: int) -> dict[str, int]:
-    """Fill `duration_s` for the newest `limit` videos, and say how it went.
-
-    **Opt-in and bounded**, because a watch page is ~1.4 MB: only the newest `limit` videos are
-    asked, at `DURATION_CONCURRENCY` at a time, and nothing else is fetched. A video whose length
-    cannot be read keeps **no** `duration_s` key — not `null`, not zero — and its row prints
-    without it; the reason is logged as a typed word so the report can name it and the ingest
-    still succeeds (TASK-DK0307).
-    """
-    gate = asyncio.Semaphore(DURATION_CONCURRENCY)
-    asked = {"asked": 0, "found": 0, "missing": 0}
-    reasons: dict[str, int] = {}
-
-    async def one(video: dict) -> None:
-        async with gate:
-            asked["asked"] += 1
-            seconds, why = await watch_length(ctx, str(video["id"]))
-            if seconds is None:
-                asked["missing"] += 1
-                reasons[why] = reasons.get(why, 0) + 1
-                return
-            video["duration_s"] = seconds
-            video["duration_source"] = DURATION_SOURCE
-            asked["found"] += 1
-
-    await asyncio.gather(*(one(video) for video in videos[:limit]))
-    if asked["missing"]:
-        ctx.log(
-            "warning",
-            "duration pass: %s of %s watch pages gave no length (%s); those rows print without it",
-            asked["missing"],
-            asked["asked"],
-            ", ".join(f"{why}={count}" for why, count in sorted(reasons.items())),
-        )
-    return asked
+# --- Shorts (the fan-out lives in `shorts.py`) -----------------------------------------
 
 
 # --- The item -------------------------------------------------------------------------

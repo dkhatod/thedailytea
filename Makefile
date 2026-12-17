@@ -378,6 +378,23 @@ AB_OUT ?=
 engine-ab:
 	uv run python scripts/probes/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
 
+# The source-grab probe: one "Generate now" grab of a paper's sources, through the worker path,
+# measured per source and per stage (HTTP fetch, parse, picture header reads, store_batch's parts,
+# DB, wait) with the network floor vs local vs tail decomposition. It reads and writes a scratch
+# DB seeded from the dev pool (never the dev DB) and prints one table per issue; it decides
+# nothing; the study `records/studies/source-grab-10x-2026-12-17.md` reads it.
+#
+#   make grab-probe GRAB_PROFILE=<uuid> ARGS="--issue 0 --cold"   # the first grab on an empty pool
+#   make grab-probe GRAB_PROFILE=<uuid> GRAB_OUT=/tmp/rf1 ARGS="--issue 1"   # one warm grab
+#
+# The scratch DB is the lane's (records/studies/data/source-grab-10x-2026-12-17/reset_db.sh):
+# DATABASE_URL and DATABASE_DIRECT_URL point at it, TDT_PERFORMANCE_DIR at a private (0700) dir.
+GRAB_PROFILE ?=
+GRAB_OUT ?= /tmp/grab-probe
+.PHONY: grab-probe
+grab-probe:
+	uv run python scripts/probes/grab_probe.py --profile $(GRAB_PROFILE) --out $(GRAB_OUT) $(ARGS)
+
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already
 # written the answer to disk. These three read it and answer in about a second.
