@@ -13,6 +13,7 @@ beside each line below — `test_the_three_mutations_change_their_verdicts` asse
 from __future__ import annotations
 
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,23 @@ def _tree(tmp_path: Path, *rows: str, version: int = 1) -> Path:
     (root / "harness" / "obligations.toml").write_text(
         _rules_text(list(rows), version=version), encoding="utf-8"
     )
+    return root
+
+
+REAL_RULES = REPO / "harness" / "obligations.toml"
+CATALOGUES = ("scripts/sabotage_catalogue.py", "scripts/sabotage_catalogue_gates.py")
+
+
+def _real_tree(tmp_path: Path) -> Path:
+    """A throwaway root holding the shipped rules file and the real sabotage catalogues."""
+    root = tmp_path / "real"
+    (root / "harness").mkdir(parents=True)
+    (root / "scripts").mkdir()
+    (root / "harness" / "obligations.toml").write_bytes(REAL_RULES.read_bytes())
+    for rel in CATALOGUES:
+        source = REPO / rel
+        if source.is_file():
+            (root / rel).write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
     return root
 
 
@@ -201,6 +219,114 @@ def test_freeze_with_a_bumped_version_rewrites_the_digest(
     code, out = _verdict(root, capsys=capsys)
     assert code == 0, out
     assert "obligations: accept" in out
+
+
+def test_freeze_on_the_shipped_rules_file_bumps_version_and_rewrites_the_digest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The real rules file has a `#   [frozen]` header comment before the table (blocker 1)."""
+    root = _real_tree(tmp_path)
+    path = root / "harness" / "obligations.toml"
+    before = path.read_text(encoding="utf-8")
+    code, out = _verdict(root, "--freeze", "--version", "2", capsys=capsys)
+    assert code == 0, out
+    after = path.read_text(encoding="utf-8")
+    assert after != before
+    assert "\nversion = 2\n" in after
+    assert tomllib.loads(after)["frozen"]["sha256"] == oc.digest(after)
+    version, rules, _text = oc._load(root, path)
+    assert version == 2 and len(rules) == 8
+    code, out = _verdict(root, "--verify-witnesses", capsys=capsys)
+    assert code == 0, out
+    assert "witnesses 8/8 ok" in out
+
+
+def test_freeze_on_the_shipped_rules_file_refuses_without_a_strict_bump_byte_unchanged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _real_tree(tmp_path)
+    path = root / "harness" / "obligations.toml"
+    before = path.read_bytes()
+    for argv in (["--freeze"], ["--freeze", "--version", "1"], ["--freeze", "--version", "0"]):
+        code, out = _verdict(root, *argv, capsys=capsys)
+        assert code == 2, (argv, out)
+        assert "refused" in out and "version bump" in out
+    assert path.read_bytes() == before
+
+
+def test_trailing_whitespace_on_the_sha_line_is_covered_by_the_digest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, _rule("whitespace-blind-spot"))
+    path = root / "harness" / "obligations.toml"
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    index = next(i for i, line in enumerate(lines) if line.startswith("sha256"))
+    lines[index] = lines[index].rstrip("\n") + "  \n"
+    path.write_text("".join(lines), encoding="utf-8")
+    code, out = _verdict(root, capsys=capsys)
+    assert code == 2, out
+    assert "the rule set moved under the run" in out
+
+
+def test_freeze_preserves_trailing_whitespace_on_the_sha_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path, _rule("keep-sha-whitespace"))
+    path = root / "harness" / "obligations.toml"
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    index = next(i for i, line in enumerate(lines) if line.startswith("sha256"))
+    lines[index] = lines[index].rstrip("\n") + "  \n"
+    path.write_text("".join(lines), encoding="utf-8")
+    code, out = _verdict(root, "--freeze", "--version", "2", capsys=capsys)
+    assert code == 0, out
+    rewritten = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    assert rewritten[index] == f'sha256 = "{oc.digest("".join(rewritten))}"  \n'
+
+
+SHIPPED_CHECKER_INPUTS = {
+    "blind-inventory-pinned": ["evidence/projection/census.json", "harness/harness.toml"],
+    "size-budgets-never-raised": ["backend/tests/test_layout_pages.py", "evidence/projection/census.py"],
+    "lint-imports-clean": ["backend/app/core/x.py", "pyproject.toml"],
+    "parameter-guards-hold": ["backend/tests/test_zz_scope_probe.py"],
+    "doc-citations-resolve": [
+        "README.md",
+        "scripts/obligations_check.py",
+        "backend/app/core/sources/names.py",
+        "Makefile",
+        "scripts/doc_path_ledger.json",
+    ],
+    "card-current": ["scripts/explain_provenance_lane.py"],
+    "impact-depth-bounded": ["harness/harness.toml", "harness/core/proc.py"],
+    "vocab-no-phantom-target": [
+        "README.md",
+        "briefs/plan.md",
+        "backend/AGENTS.md",
+        "harness/README.md",
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    "ident,paths",
+    sorted(SHIPPED_CHECKER_INPUTS.items()),
+    ids=sorted(SHIPPED_CHECKER_INPUTS),
+)
+def test_every_shipped_rule_matches_the_inputs_its_checker_reads(
+    ident: str, paths: list[str]
+) -> None:
+    data = tomllib.loads(REAL_RULES.read_text(encoding="utf-8"))
+    row = next(r for r in data["obligation"] if r["id"] == ident)
+    obligation = oc.Obligation(
+        id=row["id"],
+        rule=row["rule"],
+        applies_to=tuple(row["applies_to"]),
+        severity=row["severity"],
+        checker=row.get("checker", ""),
+        owner=row["owner"],
+        witness=row["witness"],
+    )
+    missed = [path for path in paths if not oc.matches(obligation, [path])]
+    assert not missed, f"{ident}.applies_to misses checker inputs: {missed}"
 
 
 # --- witnesses: a rule without one is refused ---------------------------------------------------
