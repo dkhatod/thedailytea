@@ -19,7 +19,7 @@ PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cb
 #: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
 #: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
 #: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
-#: harness/tests/test_visibility_report_windows.py and scripts/tests/test_verify_changed_selection.py.
+#: test_visibility_report_windows.py and test_verify_changed_selection.py.
 PINNED_WRITTEN_50 = "db871e1268c471c962bc9603960ad610edd9a9b1483742ea915bd980e3f71e5c"
 
 
