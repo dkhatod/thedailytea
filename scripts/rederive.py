@@ -55,7 +55,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from rederive_docs import PATHS as DOC_PINS  # noqa: E402, F401
-from rederive_docs import run as _docs  # noqa: E402
+from rederive_docs import run as _docs  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CENSUS = "evidence/projection/census.py"
 CENSUS_JSON = "evidence/projection/census.json"
