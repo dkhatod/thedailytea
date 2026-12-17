@@ -21,9 +21,9 @@ This target is the composition, in one order, with one selection:
    recorded and the report shows it *not measured*). `make tests` on its own stays receipt-only.
    **Every run also records the nodeid-level shadow selection** — once per run, default on, from
    the same `selector.select_tests` the landing reads: the escape loop's denominator is a
-   nodeid-level row at `head_sha`, and this lights it on every lane and PR, not only at landings. Recording is
-   telemetry: a lake problem prints `selection NOT recorded: <reason>` (or `shadow selection NOT
-   recorded: <reason>`) and **never changes the gate's exit code**.
+   nodeid-level row at `head_sha`, and this lights it on every lane and PR, not only at
+   landings. Recording is telemetry: a lake problem prints `selection NOT recorded: <reason>` (or
+   `shadow selection NOT recorded: <reason>`) and **never changes the gate's exit code**.
 
 **The base is the resolver's, not a default.** `scripts/verdict_base.py` owns "which commit this
 lane diffs against" — `--base`, else the sha this checkout's claim recorded, else the merge base
