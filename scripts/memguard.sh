@@ -271,7 +271,9 @@ fd_size() { # bytes written so far to fd 8 (a copy of stdout); empty when not me
   # fd 8, not fd 1: this runs inside `$(...)`, where fd 1 is the substitution's pipe and every
   # measurement would describe the pipe instead of the caller's redirect.
   [ -f /dev/fd/8 ] || return 0
-  stat -f%z /dev/fd/8 2>/dev/null || stat -c%s /dev/fd/8 2>/dev/null
+  # BSD first (`-f%z`); the GNU fallback needs `-L`, because Linux's /dev/fd/8 is a symlink and
+  # GNU stat does not follow one without it (`-c%s` would count the link's own target path).
+  stat -f%z /dev/fd/8 2>/dev/null || stat -Lc%s /dev/fd/8 2>/dev/null
 }
 exec 8>&1   # the copy the measurement reads; closed again for the child on both launch paths
 OUT_BYTES_0=$(fd_size)

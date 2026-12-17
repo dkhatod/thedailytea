@@ -48,6 +48,46 @@ def test_a_row_says_what_the_child_printed_and_what_kind_of_run_it_was(tmp_path:
     assert out.read_bytes() == b"hello", out.read_bytes()  # the child's own stream is untouched
 
 
+def test_gnu_stat_follows_the_symlinked_fd_or_bytes_out_is_the_link_length(
+    tmp_path: Path,
+) -> None:
+    """On Linux `/dev/fd/8` is a symlink and GNU `stat` does not follow it without `-L`.
+
+    macOS's `/dev/fd` is not a symlink and BSD `stat -f%z` answers first, so the GNU fallback only
+    runs where `-f%z` does not exist. The shim below plays GNU `stat` for the one path the guard
+    measures: `-f` is refused, `-c%s` is lstat (the length of the target path, never the file's
+    bytes) and `-Lc%s` follows the link to the redirect target's size.
+    """
+    out = tmp_path / "child.log"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stat = bin_dir / "stat"
+    stat.write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        '  -f*) echo "stat: cannot read file system information" >&2; exit 1 ;;\n'
+        '  -c%s) printf %s "${#FD_TARGET}"; exit 0 ;;\n'
+        '  -Lc%s) wc -c < "$FD_TARGET" | tr -d " "; exit 0 ;;\n'
+        "esac\n"
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    stat.chmod(0o755)
+    rows = tmp_path / "runs" / "receipts.jsonl"
+    env = {
+        "MEMGUARD_RECEIPTS": str(rows),
+        "MEMGUARD_QUIET": "1",
+        "FD_TARGET": str(out),
+        "PATH": f"{bin_dir}:/usr/bin:/bin:/usr/sbin:/sbin",
+    }
+    done = proc.run(
+        ["sh", "-c", f'exec sh {GUARD} 512 30 sh -c "printf hello" > {out}'], env=env, timeout=60
+    )
+    assert done.code == 0, done.stderr
+    row = json.loads(rows.read_text().splitlines()[-1])
+    assert row["bytes_out"] == 5, row
+
+
 def test_bytes_out_is_null_when_the_stream_cannot_be_measured_and_never_zero(
     tmp_path: Path,
 ) -> None:
