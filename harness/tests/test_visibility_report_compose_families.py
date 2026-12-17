@@ -113,6 +113,22 @@ def test_compose_families_window_median_p95_share_and_order(families_conn) -> No
     assert "9999" not in md, "a family with no compose job is outside the window"
 
 
+def test_a_job_with_two_compose_spans_is_one_compose_job(tmp_path: Path) -> None:
+    """A reaped-and-rerun job keeps its id; its two compose spans are one job, not two."""
+    conn = seed_conn(tmp_path / "twice.duckdb")
+    try:
+        # Same job id, crashed attempt flushed at 100 (900 ms), rerun at 200 (500 ms).
+        _span(conn, "1", "compose", 900, at=100)
+        _span(conn, "1", "compose", 500, at=200)
+        _span(conn, "1", "compose.templates", 300, at=200)
+        md = reports.run_report(REPORT, conn=conn, params={"runs_window": 2})
+    finally:
+        conn.close()
+    rows = _table_rows(md)
+    # One job in the window (its latest compose span, 500 ms): n=1, 300 / 500 = 60 %.
+    assert rows == [["compose.templates", "1", "300", "300", "60"]]
+
+
 def test_compose_families_empty_lake_says_why(tmp_path: Path) -> None:
     conn = seed_conn(tmp_path / "empty.duckdb")
     try:

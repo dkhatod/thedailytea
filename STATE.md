@@ -1,22 +1,23 @@
-# STATE — lane perf-loop-a-stages (perf loop A: 8 compose family stages + `compose-families`)
+# STATE — lane/perf-loop-a-stages-pass2
 
-Branch `lane/perf-loop-a-stages` in `/private/tmp/wt-pla`, started from `origin/land/final5` (`8abaa7ce6`)
-with `lane/telemetry-chain-pass2` merged `--no-ff` (`aac8ffffc`). Worklog:
-`evidence/worklogs/lanes/perf-loop-a-stages.md`.
+Base: `lane/perf-loop-a-stages` @ `f712804e6` (NOT in origin/land/final5 @ 8ed86c438, so the
+lane branch is the base). Worktree: `/tmp/wt-pla2`.
 
 ## Last thing that worked
+Red tests written and observed failing:
+- `test_run_compose_without_telemetry_never_reads_the_stage_clock` — `_on_stage` is a function
+  with telemetry=None (followup 3).
+- `test_a_job_with_two_compose_spans_is_one_compose_job` — n=2, share 42.9 % instead of 1 / 60 %
+  (followup 7).
 
-Full implementation + derive + checks green at `c81785257`:
-- `backend/tests/test_telemetry_stages.py` (6) + visibility report tests (118+4) + 9-file owning set 151 passed;
-- `verify-static` exit 0; `check_sizes --changed aac8ffffc` 0 over budget/0 over ceiling;
-  `static_delta --base aac8ffffc` PASS; seam check `no seam touches detected`;
-  walls at `2be7687ea` sabotage 43/43, parameter-proofs 17/17, scenarios 49, parity 76;
-- `make tip-audit ARGS=--require-tip` 65/66 — the one red is the land-suite receipt (`197a98ec507a`,
-  the lander's `make land-suite`), never run here; 0 of 4 walls STALE.
-- `make verify-changed BASE=aac8ffffc` selected 385/826 files and the runner's 600 s cap killed it at
-  235/3986 tests (not a failure; reported, not worked around).
+`test_run_compose_reports_a_failed_outcome_for_each_family` is green today (the code exists);
+its proof is the mutation that drops the failed call (followup 1).
 
 ## Next command
+Implement: JobTelemetry owns the family accumulator (worker_telemetry.py) so worker.py does not
+grow — worker.py is at 511/511 budget (a +1 line reddens `check_sizes --changed`), then the
+families.py dedupe, then the import-linter strictness, then the doc trim.
 
-`make land-suite` on this clean tip (the lander's), then `make tip-audit ARGS=--require-tip` should be
-66/66; merge `--no-ff` into `land/final5`.
+## Open question
+None blocking. Residual: the ingest/refresh path (`worker_refresh`) also binds non-None
+`on_source` with telemetry off — out of scope for this pass, recorded in the worklog.
