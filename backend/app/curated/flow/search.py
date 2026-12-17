@@ -17,6 +17,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from .arrangement_offer import candidates
 from .choices import Candidate
 from .deskflow import TEMPLATE_ORDER
 from .templates import CROWNED_CAST
@@ -67,40 +68,6 @@ def diagnostics(incumbent: Rank, trial: Rank) -> dict[str, float]:
         name: round(_at(trial, index) - _at(incumbent, index), 4)
         for index, name in DIAGNOSTIC.items()
     }
-
-
-def arrangement_offers(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    """Every arrangement map the style declares for the printed desks, the default first.
-
-    No desk name is known here. A new section adds one `score.desk_options` row and joins with
-    no Python branch; a style without a Score keeps its old empty arrangement.
-
-    The walk composes the first map only (`candidates`): `section_types.Built.arrangements` has
-    no reader, so a desk's other `score.desk_options` names print the same paper and tie the
-    same rank (study curated-prune-2026-12-16 re-run on the templates-pruned tree: the news
-    desk's `brief_columns` option won 0 of 12 warm candidates, 50/50 composes printed the
-    default's paper, 10/10 rank tuples were equal). They stay declared offers and count in the
-    allowance's denominator (`arrange.walked`).
-    """
-    options = style.score.desk_options if style.score is not None else {}
-    defaults = {desk: names[0] for desk, names in options.items() if names}
-    maps: list[dict[str, str]] = [dict(defaults)]
-    printed = {desk.desk_id for desk in plan.desks if desk.item_ids}
-    for desk in plan.desks:
-        if desk.desk_id not in printed:
-            continue
-        for option in options.get(desk.desk_id, ())[1:]:
-            if option != defaults.get(desk.desk_id):
-                maps.append({**defaults, desk.desk_id: option})
-    return maps
-
-
-def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    """The one arrangement map the walk composes: each printed desk's declared default.
-
-    `arrangement_offers` names the options the style declares beside it.
-    """
-    return arrangement_offers(plan, style)[:1]
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:

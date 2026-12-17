@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.flow import arrange, axes, search
+from app.curated.flow import arrange, arrangement_offer, axes, search
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
@@ -114,7 +114,7 @@ def test_the_tie_duplicate_arrangement_offer_is_not_offered_and_the_budget_holds
     facts = {item.item_id: item for item in day.pool}
     paper = plan_of([page(1)])
 
-    offers = search.arrangement_offers(plan, style)
+    offers = arrangement_offer.arrangement_offers(plan, style)
     walked_maps = search.candidates(plan, style)
     assert any("brief_columns" in one.values() for one in offers), offers
     assert not any("brief_columns" in one.values() for one in walked_maps), walked_maps

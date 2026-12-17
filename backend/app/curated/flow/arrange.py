@@ -23,6 +23,7 @@ from app.curated.typeset import Cut
 
 from . import axes, search
 from . import score as score_flow
+from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
@@ -136,10 +137,7 @@ def walked(
         step_costs.setdefault(last_identity[0], {})[step] = charged
         return charged
 
-    def counted_reused(count: int) -> None:
-        """A walk the axes declined still counts: the allowance is not inferred from work done."""
-        nonlocal composed_calls
-        composed_calls += count
+    reused_steps: list[int] = []
 
     best, tried = search.arrangements(
         style,
@@ -155,16 +153,11 @@ def walked(
     )
     candidate, composed, rank = best
     # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
-    # does not shrink the editorial axes' bound (docs/decisions.md, 14 December 2026): the
-    # arrangement options beside the default (`search.arrangement_offers`) and the template
-    # family. The template family is not composed: the study curated-prune-2026-12-16 measured
-    # 0 wins in 16 candidates per issue over five warm issues (80 composes = 45-48 % of compose),
-    # every template compose printing the incumbent arrangement paper byte-for-byte
-    # (ADR-0088 amendment 38). The arrangement options are not composed either: the composer
-    # never reads the arrangement map, so every option prints the default's paper and ties its
-    # rank (0 wins in 12 warm candidates, 50/50 identical papers; ADR-0088 amendment 39).
-    composed_calls += (len(search.arrangement_offers(seed, style)) - 1) * len(steps)
-    composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
+    # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
+    # arrangement options beside each desk's default (amendment 39) and the template family (38).
+    declined = len(arrangement_offers(seed, style)) - 1
+    offered = sum(len(names) for names in templates_for(seed).values())
+    composed_calls += (declined + offered) * len(steps)
     candidate, composed, rank = search.crowns(
         style,
         seed,
@@ -177,17 +170,14 @@ def walked(
         judge,
         incumbent=(candidate, composed, rank),
         template_desks=tuple(templates_for(seed)),
-        # The incumbent paper states the step it was composed at, so crowns composes none of the
-        # scale walk again (measured: 20/20 exact `(frame, candidate, step)` duplicates over five
-        # warm issues, 439 ms/issue). Its declined composes still count below.
-        reused=counted_reused,
+        reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
     )
 
     costs = step_costs.get(candidate.identity(), {})
     if style.score is not None and candidate.score is None:
         candidate = scored(style, candidate, seed, facts)
     pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
-    budget = int(composed_calls * 0.10)
+    budget = int((composed_calls + sum(reused_steps)) * 0.10)
     budgeted, notes = axes.trials(
         variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
     )
