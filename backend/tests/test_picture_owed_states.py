@@ -17,7 +17,6 @@ from typing import Any
 
 import pytest
 from PIL import Image
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.picture_facts_store import PictureFactsStore
@@ -103,7 +102,8 @@ def test_a_failure_spends_an_attempt_and_carries_a_backoff(ledger: OwedStateStor
     second = ledger.record_failure(ADDRESS, facts_params(), reason, now=now + 100)
     assert second.attempts == 2
     assert (second.retry_after or 0.0) == pytest.approx(now + 100 + 2 * BACKOFF_SECONDS)
-    for _ in range(MAX_ATTEMPTS):
+    done = ledger.record_failure(ADDRESS, facts_params(), reason, now=now + 1_000)
+    while done.attempts < MAX_ATTEMPTS:
         done = ledger.record_failure(ADDRESS, facts_params(), reason, now=now + 1_000)
     assert not done.may_attempt(now + 100_000), "out of attempts stops the retry"
     assert ledger.read(ADDRESS, facts_params()) == done
@@ -126,6 +126,7 @@ async def test_a_measured_picture_is_success_and_a_failed_read_states_its_reason
     ledger: OwedStateStore,
 ) -> None:
     params = facts_params()
+
     async def good(_url: str) -> Decoded:
         return Decoded(body=png())
 
@@ -197,14 +198,42 @@ async def test_owed_rows_dedupes_an_address_shared_by_two_items_and_respects_the
     await link_source(session, user_id=user, profile_id=profile, source_id=source, alias="alpha")
     now = datetime.now(UTC)
     # A stock picture shared by two items, plus two distinct addresses, oldest first.
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="a1",
-                payload=_payload(ADDRESS), created_at=now - timedelta(hours=3))
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="a2",
-                payload=_payload(ADDRESS), created_at=now - timedelta(hours=2))
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="b1",
-                payload=_payload(SECOND), created_at=now - timedelta(hours=1))
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="c1",
-                payload=_payload(THIRD), created_at=now)
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="a1",
+        payload=_payload(ADDRESS),
+        created_at=now - timedelta(hours=3),
+    )
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="a2",
+        payload=_payload(ADDRESS),
+        created_at=now - timedelta(hours=2),
+    )
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="b1",
+        payload=_payload(SECOND),
+        created_at=now - timedelta(hours=1),
+    )
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="c1",
+        payload=_payload(THIRD),
+        created_at=now,
+    )
     owed = await owed_rows(session, user_id=user, limit=10)
     assert [one.address for one in owed] == [ADDRESS, SECOND, THIRD], "one row per address"
     assert len({one.address for one in owed}) == 3
@@ -225,12 +254,33 @@ async def test_owed_rows_orders_oldest_owed_first(
     await link_source(session, user_id=user, profile_id=profile, source_id=source, alias="alpha")
     now = datetime.now(UTC)
     # Inserted newest first on purpose; the debt's age, not the item id, orders the slice.
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="new",
-                payload=_payload(THIRD), created_at=now)
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="mid",
-                payload=_payload(SECOND), created_at=now - timedelta(days=2))
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="old",
-                payload=_payload(ADDRESS), created_at=now - timedelta(days=5))
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="new",
+        payload=_payload(THIRD),
+        created_at=now,
+    )
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="mid",
+        payload=_payload(SECOND),
+        created_at=now - timedelta(days=2),
+    )
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="old",
+        payload=_payload(ADDRESS),
+        created_at=now - timedelta(days=5),
+    )
     owed = await owed_rows(session, user_id=user, limit=10)
     assert [one.address for one in owed] == [ADDRESS, SECOND, THIRD]
 
@@ -245,10 +295,24 @@ async def test_a_deferred_key_is_not_retried_until_its_clock_and_still_counted(
     source = await seed_source(session, user_id=user, alias="alpha")
     await link_source(session, user_id=user, profile_id=profile, source_id=source, alias="alpha")
     now = datetime.now(UTC)
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="a1",
-                payload=_payload(ADDRESS), created_at=now - timedelta(hours=1))
-    await _seed(session, user_id=user, profile=profile, source=source, external_id="b1",
-                payload=_payload(SECOND), created_at=now)
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="a1",
+        payload=_payload(ADDRESS),
+        created_at=now - timedelta(hours=1),
+    )
+    await _seed(
+        session,
+        user_id=user,
+        profile=profile,
+        source=source,
+        external_id="b1",
+        payload=_payload(SECOND),
+        created_at=now,
+    )
     ledger = OwedStateStore.at()
     ledger.record_deferred(
         ADDRESS,

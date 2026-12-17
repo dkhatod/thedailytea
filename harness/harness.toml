@@ -46,6 +46,14 @@ scan_roots = ["backend", "harness", "scripts", "plugins"]
 # `scripts/tests/test_blind_inventory.py` fails if a row names a missing test or a glob matching
 # no tracked file (or if a new blind python file is neither declared nor pinned).
 [[visibility.data_edges]]
+glob = "backend/app/core/matte_worker.py"
+tests = [
+  "backend/tests/test_matte_process.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "launched as `python -m app.core.matte_worker` by app/core/matte_process.py; no import statement names the child entry point, and the child-process tests drive it"
+
+[[visibility.data_edges]]
 glob = "evidence/projection/census.py"
 tests = [
   "scripts/tests/test_projection_census.py",

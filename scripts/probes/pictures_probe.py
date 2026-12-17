@@ -203,7 +203,7 @@ def install() -> None:
     # tree that had just decoded 8 pictures reported `decoded=0`).
     for module in (po, psl, ppn):
         if module is not None and hasattr(module, "_whole_from"):
-            module._whole_from = whole_from
+            setattr(module, "_whole_from", whole_from)  # noqa: B010
 
 
 def _collect_urls(node: Any, out: set[str]) -> None:

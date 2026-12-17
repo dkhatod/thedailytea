@@ -23,10 +23,10 @@ import struct
 import subprocess
 import sys
 from collections.abc import Mapping
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from app.core.matte import MatteRow
 from app.core.matte_image import Matte
 from app.core.subject_mask import Figure
 
@@ -51,6 +51,54 @@ def child_env() -> dict[str, str]:
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = f"{root}{os.pathsep}{existing}" if existing else root
     return env
+
+
+def row_payload(row: MatteRow) -> dict[str, Any]:
+    """One `MatteRow` as the pipe's JSON header spells it (every field, tuples as lists)."""
+    return {
+        "kind": row.kind,
+        "cut": row.cut,
+        "model": row.model,
+        "file": row.file,
+        "md5": row.md5,
+        "bytes": row.bytes,
+        "licence": row.licence,
+        "url": row.url,
+        "input_px": row.input_px,
+        "mean": list(row.mean),
+        "std": list(row.std),
+        "sigmoid": row.sigmoid,
+        "hosts": list(row.hosts),
+        "picture_kinds": list(row.picture_kinds),
+        "min_px": row.min_px,
+        "lead_px": row.lead_px,
+        "peak_mb": row.peak_mb,
+        "max_per_run": row.max_per_run,
+    }
+
+
+def row_from_payload(data: Mapping[str, Any]) -> MatteRow:
+    """The `MatteRow` a header's JSON spells, with its tuple fields restored."""
+    return MatteRow(
+        kind=str(data["kind"]),
+        cut=str(data["cut"]),
+        model=str(data["model"]),
+        file=str(data["file"]),
+        md5=str(data["md5"]),
+        bytes=int(data["bytes"]),
+        licence=str(data["licence"]),
+        url=str(data["url"]),
+        input_px=int(data["input_px"]),
+        mean=(float(data["mean"][0]), float(data["mean"][1]), float(data["mean"][2])),
+        std=(float(data["std"][0]), float(data["std"][1]), float(data["std"][2])),
+        sigmoid=bool(data["sigmoid"]),
+        hosts=tuple(str(v) for v in data.get("hosts", ())),
+        picture_kinds=tuple(str(v) for v in data.get("picture_kinds", ())),
+        min_px=int(data["min_px"]),
+        lead_px=int(data["lead_px"]),
+        peak_mb=int(data["peak_mb"]),
+        max_per_run=int(data["max_per_run"]),
+    )
 
 
 def matte_header(cut: Matte) -> dict[str, Any]:
@@ -125,9 +173,9 @@ def _kill(proc: subprocess.Popen[bytes]) -> None:
             logger.warning("matte child did not reap after kill pid=%s", proc.pid)
 
 
-def run(row: Any, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
+def run(row: MatteRow, body: bytes, *, timeout_s: float | None = None) -> Matte | None:
     """One picture cut in a child process, or `None` when the child refuses, fails or times out."""
-    request = json.dumps({"row": asdict(row), "body_len": len(body)}).encode()
+    request = json.dumps({"row": row_payload(row), "body_len": len(body)}).encode()
     payload = LENGTH.pack(len(request)) + request + body
     limit = _timeout(timeout_s)
     proc = subprocess.Popen(
@@ -163,4 +211,13 @@ def run(row: Any, body: bytes, *, timeout_s: float | None = None) -> Matte | Non
     return matte_from_header(header["matte"], rest[header_len:])
 
 
-__all__ = ["LENGTH", "backend_root", "child_env", "matte_from_header", "matte_header", "run"]
+__all__ = [
+    "LENGTH",
+    "backend_root",
+    "child_env",
+    "matte_from_header",
+    "matte_header",
+    "row_from_payload",
+    "row_payload",
+    "run",
+]

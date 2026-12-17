@@ -155,13 +155,11 @@ def test_registered_as_a_non_gate_verb() -> None:
 def test_install_wraps_the_whole_file_fetch_for_every_caller() -> None:
     """RED before: `picture_owed` imported `_whole_from` by name before the wrap, so the pass's
     eight fetches read as `decoded=0` in the probe's JSON (measured 2026-12-18 on c9b96b43f)."""
-    from pictures_probe import install
-
     import app.services.picture_owed as po
     import app.services.picture_sizes as ps
 
     before = ps._whole_from
-    install()
+    pictures_probe.install()
     assert ps._whole_from is not before, "the probe wraps the whole-file fetch"
     assert getattr(po, "_whole_from", ps._whole_from) is ps._whole_from, (
         "a module holding a pre-wrap binding would under-report its decodes"
@@ -171,14 +169,12 @@ def test_install_wraps_the_whole_file_fetch_for_every_caller() -> None:
 def test_install_wraps_the_owed_measure_for_both_passes() -> None:
     """RED before: `measure_owed` was wrapped only on `picture_owed`, so the page-need pass's
     18 pictures were measured but absent from the `pictures` stage total (2026-12-18)."""
-    from pictures_probe import install
-
     import app.services.picture_owed as po
     import app.services.picture_page_need as ppn
     import app.services.picture_slice as psl
 
     before = psl.measure_owed
-    install()
+    pictures_probe.install()
     assert psl.measure_owed is not before
     assert po.measure_owed is psl.measure_owed
     assert ppn.measure_owed is psl.measure_owed

@@ -15,14 +15,19 @@ import os
 import struct
 import sys
 import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from app.core.matte_image import Matte
 
 LENGTH = struct.Struct(">Q")
 
 
-def _read_exact(stream: object, count: int) -> bytes:
+def _read_exact(stream: Any, count: int) -> bytes:
     chunks = bytearray()
     while len(chunks) < count:
-        chunk = stream.read(count - len(chunks))  # type: ignore[attr-defined]
+        chunk = stream.read(count - len(chunks))
         if not chunk:
             break
         chunks.extend(chunk)
@@ -38,7 +43,7 @@ def _peak_rss_mb() -> float:
     return raw / (1024 * 1024) if sys.platform == "darwin" else raw / 1024.0
 
 
-def _fake(row: object, body: bytes) -> object | None:
+def _fake(row: Any, body: bytes) -> Matte | None:
     """A synthetic plate from the picture's own pixels: no model file, same measured arithmetic."""
     import numpy as np
     from PIL import Image
@@ -96,17 +101,13 @@ def main() -> int:
     body = _read_exact(stdin, int(header["body_len"]))
     from app.core import matte, matte_process
 
-    raw_row = header["row"]
-    row = matte.MatteRow(
-        **{
-            **raw_row,
-            "mean": tuple(raw_row["mean"]),
-            "std": tuple(raw_row["std"]),
-            "hosts": tuple(raw_row.get("hosts") or ()),
-            "picture_kinds": tuple(raw_row.get("picture_kinds") or ()),
-        }
+    row = matte_process.row_from_payload(header["row"])
+    cut: Matte | None = (
+        _fake(row, body) if os.environ.get("MATTE_FAKE_MODEL") else matte.measure_plate(row, body)
     )
-    cut = _fake(row, body) if os.environ.get("MATTE_FAKE_MODEL") else matte.measure_plate(row, body)
+    report = os.environ.get("MATTE_WORKER_REPORT")
+    if report:
+        Path(report).write_text(json.dumps({"peak_rss_mb": round(_peak_rss_mb(), 1)}))
     peak = round(_peak_rss_mb(), 1)
     if cut is None:
         reply = json.dumps({"ok": False, "reason": "no_subject", "peak_rss_mb": peak}).encode()
@@ -115,11 +116,11 @@ def main() -> int:
         reply = json.dumps(
             {
                 "ok": True,
-                "matte": matte_process.matte_header(cut),  # type: ignore[arg-type]
+                "matte": matte_process.matte_header(cut),
                 "peak_rss_mb": peak,
             }
         ).encode()
-        plate = cut.plate  # type: ignore[attr-defined]
+        plate = cut.plate
     stdout.write(LENGTH.pack(len(reply)))
     stdout.write(reply)
     stdout.write(plate)

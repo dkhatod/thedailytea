@@ -55,8 +55,14 @@ def _plan(url: str) -> dict[str, Any]:
     return {
         "editorial": {
             "features": [
-                {"cut": {"blocks": [{"kind": "paragraph", "picture": None},
-                                    {"kind": "picture", "picture": {"url": url}}]}}
+                {
+                    "cut": {
+                        "blocks": [
+                            {"kind": "paragraph", "picture": None},
+                            {"kind": "picture", "picture": {"url": url}},
+                        ]
+                    }
+                }
             ]
         }
     }
@@ -106,12 +112,10 @@ def test_printed_owed_counts_only_what_the_facts_store_still_lacks(
 async def _paper(session: AsyncSession, user_id: uuid.UUID, urls: list[str]) -> uuid.UUID:
     profile = await seed_profile(session, user_id=user_id, composer="curated")
     source = await seed_source(session, user_id=user_id, alias="alpha")
-    await session.execute(
-        text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source}
-    )
+    await session.execute(text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source})
     await link_source(session, user_id=user_id, profile_id=profile, source_id=source, alias="alpha")
     for index, url in enumerate(urls):
-        payload = {
+        payload: dict[str, object] = {
             "title": f"Harbour note {index + 1}",
             "summary": "the harbour board met.",
             "author": "Ana Ruiz",
@@ -210,7 +214,7 @@ async def test_compose_calls_the_hook_with_the_decided_plan_and_writes_that_plan
 
     async def after_plan(composed: Any) -> None:
         seen.append(composed)
-        with pytest.raises(Exception):
+        with pytest.raises(AttributeError):
             composed.page_count = 999  # frozen: the pass cannot change the decided plan
 
     edition = await ComposeService(session).compose(
@@ -223,9 +227,7 @@ async def test_compose_calls_the_hook_with_the_decided_plan_and_writes_that_plan
             text("SELECT composer_plan FROM editions WHERE id = :e"), {"e": edition}
         )
     ).scalar_one()
-    assert json.dumps(stored, sort_keys=True) == json.dumps(
-        seen[0].composer_plan, sort_keys=True
-    )
+    assert json.dumps(stored, sort_keys=True) == json.dumps(seen[0].composer_plan, sort_keys=True)
 
 
 async def test_a_retry_of_the_same_publication_does_not_call_the_hook_again(
@@ -263,7 +265,6 @@ async def test_pay_page_need_with_no_printed_set_reads_nothing(
     assert stats == {"owed": 0, "measured": 0, "known": 0, "failed": 0}
 
 
-
 async def test_the_edition_detail_reports_the_reader_visible_owed_count(
     client: httpx.AsyncClient,
     session: AsyncSession,
@@ -284,7 +285,10 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
         ),
         {"e": edition_id, "p": profile, "d": NOW.date(), "now": NOW, "u": user},
     )
-    plan = {"schema_version": "1", "pages": [{"n": 1, "primitives": [{"type": "picture", "src": A}]}]}
+    plan = {
+        "schema_version": "1",
+        "pages": [{"n": 1, "primitives": [{"type": "picture", "src": A}]}],
+    }
     await EditionPagePlanRepo(session, user_id=user).add(edition_id=edition_id, plans={"a4": plan})
     await session.commit()
     raw, digest = tokens.new_session_token()

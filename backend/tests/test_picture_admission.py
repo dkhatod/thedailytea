@@ -52,7 +52,8 @@ def test_an_unreadable_machine_admits_and_says_so() -> None:
     # available=None reads the machine; an unreadable probe is simulated by the module itself.
     assert answer.needed_mb == 12000
     assert isinstance(answer.admitted, bool)
-    assert picture_admission.available_mb() is None or picture_admission.available_mb() > 0
+    free = picture_admission.available_mb()
+    assert free is None or free > 0
 
 
 @pytest.fixture()

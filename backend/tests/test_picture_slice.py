@@ -228,7 +228,11 @@ async def test_a_batch_and_a_serial_slice_state_byte_identical_facts(
 
         os.environ["DERIVED_PICTURE_DIR"] = str(root)
         await measure_owed(owed, fetch, passes=cheap_passes(4), batch=batch)
-        facts = {address: PictureFactsStore.at().read(address).facts for address in addresses}
+        facts = {}
+        for address in addresses:
+            stored = PictureFactsStore.at().read(address)
+            assert stored is not None
+            facts[address] = stored.facts
         return json.dumps(facts, sort_keys=True, default=str)
 
     serial = await facts_for(1, store.root.parent / "serial")

@@ -14,7 +14,6 @@ from __future__ import annotations
 import io
 import json
 import subprocess
-import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -82,7 +81,7 @@ def test_the_plate_arrives_from_a_child_process(
     spawned: list[int] = []
     real_popen = subprocess.Popen
 
-    def recording_popen(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+    def recording_popen(*args: Any, **kwargs: Any) -> Any:
         proc = real_popen(*args, **kwargs)
         spawned.append(proc.pid)
         return proc
@@ -109,9 +108,8 @@ def test_the_workers_own_rss_does_not_hold_the_childs_memory(
     monkeypatch.setenv("MATTE_FAKE_MB", "512")
     me = psutil.Process()
     before = me.memory_info().rss
-    child = json.loads(_raw_child(row, _png(), {"MATTE_FAKE_MB": "512"}))
-    assert child["ok"] is True
-    assert child["peak_rss_mb"] >= 512.0, "the child really allocated the 512 MB"
+    report = _child_report(row, _png(), {"MATTE_FAKE_MB": "512"}, monkeypatch)
+    assert report["peak_rss_mb"] >= 512.0, "the child really allocated the 512 MB"
     cut = matte.matte_of(row, _png(), timeout_s=30)
     assert cut is not None
     after = me.memory_info().rss
@@ -127,7 +125,7 @@ def test_a_hung_child_is_killed_and_reaped(
     spawned: list[int] = []
     real_popen = subprocess.Popen
 
-    def recording_popen(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+    def recording_popen(*args: Any, **kwargs: Any) -> Any:
         proc = real_popen(*args, **kwargs)
         spawned.append(proc.pid)
         return proc
@@ -156,29 +154,25 @@ def test_a_missing_model_never_spawns_a_child(monkeypatch: pytest.MonkeyPatch) -
     assert matte.matte_of(matte.tools().rows[0], _png()) is None
 
 
-def _header_len(raw: bytes) -> int:
-    assert len(raw) >= matte_process.LENGTH.size
-    return int(matte_process.LENGTH.unpack(raw[: matte_process.LENGTH.size])[0])
+def _child_report(
+    row: matte.MatteRow,
+    body: bytes,
+    extra: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> dict[str, Any]:
+    """Ask the real child for its own peak RSS through `MATTE_WORKER_REPORT`."""
+    import tempfile
 
-
-def _raw_child(row: matte.MatteRow, body: bytes, extra: dict[str, str]) -> bytes:
-    """Run the child module over its own pipe, for the fields the parent does not expose."""
-    from dataclasses import asdict
-
-    request = json.dumps({"row": asdict(row), "body_len": len(body)}).encode()
-    payload = matte_process.LENGTH.pack(len(request)) + request + body
-    env = matte_process.child_env()
-    env.update(extra)
-    out = subprocess.run(
-        [sys.executable, "-m", "app.core.matte_worker"],
-        input=payload,
-        capture_output=True,
-        env=env,
-        check=True,
-        timeout=60,
-    ).stdout
-    head = out[matte_process.LENGTH.size : matte_process.LENGTH.size + _header_len(out)]
-    return head
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "report.json"
+        for key, value in extra.items():
+            monkeypatch.setenv(key, value)
+        monkeypatch.setenv("MATTE_WORKER_REPORT", str(path))
+        try:
+            matte.matte_of(row, body, timeout_s=60)
+        finally:
+            monkeypatch.delenv("MATTE_WORKER_REPORT", raising=False)
+        return json.loads(path.read_text())
 
 
 def _isnet_row() -> matte.MatteRow | None:
@@ -203,10 +197,9 @@ def test_the_real_model_runs_in_the_child_and_the_parent_stays_small(
     assert row is not None
     me = psutil.Process()
     before = me.memory_info().rss
-    reply = json.loads(_raw_child(row, _png(400, 300), {}))
+    report = _child_report(row, _png(400, 300), {}, monkeypatch)
     after = me.memory_info().rss
-    assert reply["ok"] is False and reply["reason"] == "no_subject"
-    assert reply["peak_rss_mb"] >= 500.0, "the child loaded and ran the real ONNX model"
+    assert report["peak_rss_mb"] >= 500.0, "the child loaded and ran the real ONNX model"
     assert after - before < 256 * 1024 * 1024, "the parent never held the model or its activations"
     assert matte.matte_of(row, _png(400, 300), timeout_s=120) is None
     assert not me.children(recursive=True)
