@@ -280,16 +280,23 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 ## `uv run python scripts/rederive.py` - the generated pins, one command in one order
 
-Five pins move when a script or a scope moves, and each already had its own writer: the projection census
-(`evidence/projection/census.json`), the script-population `EXPECTED` in
-`scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
-page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`). `rederive.py`
-runs those writers in the order that keeps them true: census, `EXPECTED`, reachable counts, report page,
-stamps. It refuses rather than blanks: a writer that exits non-zero fails the run (2), an unclassified
-census orphan or a reachable row with no hand `why`/`expires` is named (1), never invented. On a dirty tree
-it derives the worktree pins and skips the two commit-pinned artefacts (report page, stamps) with a line
-saying why: commit, then run it again. The table of what each pin derives, what it cannot, and the order is
-the docstring of `scripts/rederive.py`.
+Eight pins move when a script or a scope moves, and each already had its own writer: the projection census
+(`evidence/projection/census.json`), the generated docs (`scripts/rederive_docs.py` owns the ADR index
+`docs/adr/README.md`, the concepts ledger `docs/concepts.md`, and `scripts/projection_quotes.py` re-quotes
+`docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines), the script-population
+`EXPECTED` in `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`),
+the report page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
+`rederive.py` runs those writers in the order that keeps them true: ADR index and concepts ledger first
+(the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes from
+the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero fails
+the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named (1),
+never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
+(report page, stamps) with a line saying why: commit, then run it again. The table of what each pin
+derives, what it cannot, and the order is the docstring of `scripts/rederive.py`.
+
+`land_train.DERIVED` adds the four generated-doc paths (`rederive.DOC_PINS`): a train conflict whose every
+path is derived resolves to `--ours`, commits, and `scripts/rederive.py` rewrites it; a conflict on any
+hand-written doc still stops the train naming the lane and the path.
  **CI calls them** (`.github/workflows/verify.yml`): the backend job runs `make land-check BASE="$COMPARE_BASE"` on every pull request and push (`COMPARE_BASE` is the seam gate's expression — the PR base sha for `pull_request`, the push's `before` sha for pushes), and the `land-suite` job runs `make land-suite` on pushes to `land/**` only (the merge candidate) and uploads the receipt. The static commands the workflow used to spell out (ruff, pyrefly, `check_sizes`, `tip_audit --require-tip`) are gone from it: the floor is their one owner, and `uv run lint-imports` stays a CI-only step because the floor does not run it. Local cost of `land-check` on this lane at the rebased tip (base c0ca5ef29, `LANE=ci-calls-floor-pass2`): 296 s over a 40-test-file selection (249 s owner tests; static delta 7.3 s, parity trio 9.7 s, tip-audit 6.3 s); `verify-changed` alone was 11.9 s on a doc-only diff. CI adds setup-uv + `uv sync`, and the `static delta` stage syncs the base tree's venv on a cold cache — not measured here.
 
 **A queue of reviewed-clean branches lands as one train: `make land-train LANES="lane/a lane/b"` (or `BRANCHES=`).** `scripts/land_train.py` merges the ordered list into a fresh `origin/land/final5` (fetched first) in its own detached worktree, so one `land-suite` at the train tip covers k landing commits instead of k suites. Before any merge it checks every lane's `harness-local/agent-workflow/reviews/<lane>.json` with `review_verdict.check`; a missing verdict (exit 2 NOT MEASURED) or a non-empty `blockers` list (exit 1, naming the lane and the count) refuses the whole train, and a branch already an ancestor of the floor is skipped and named. Each merge is `--no-ff`; a conflict whose every path is a derived output (`rederive.py`'s pins, the report page, `tip_stamps.json`, the suite receipt) or the lander's own state page (`STATE.md`, which every lane writes at its tip - 22 of the 25 lanes queued at `c7178e1f5` conflict on it, so the train keeps it and writes its own at the tip) resolves to `--ours` and re-derives, while any other path stops the train naming the lane and the files at the last good merge (measured at `c7178e1f5`: 15 queued lanes also conflict on hand-maintained `docs/projection-layer-design.md` and 5 on `scripts/tests/test_check_sizes_write_tree.py` - those are pass-2 lane work, not a train step); a pass-2 lane resolves that. After each merge the diff-scoped half of `land-check` runs at the train tree (`verify_changed --base <floor>` + `check_sizes --changed <floor>`) so a branch is named at its own merge. At the tip: `rederive.py` -> `land_check.run_suite` once -> the receipt committed alone (a stray file beside it refuses) -> `land-check BASE=<floor>` -> `tip-audit --require-tip` -> the remote must still be at the floor sha (moved: stop, never force) -> fast-forward push to `land/final5` -> `git ls-remote` equals the pushed sha -> tip-audit and `scripts/tests/test_land_train.py` again at the pushed sha. `ARGS=--dry-run` prints each lane's verdict, skip state and predicted conflicts and changes nothing (no fetch, no worktree, no merge; `git merge-tree` writes objects only). A train of 1 is the single lander; a train of 0 refuses.
@@ -322,13 +329,20 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 ## `uv run python scripts/rederive.py` - the generated pins, one command in one order
 
-Five pins move when a script or a scope moves, and each already had its own writer: the projection census
-(`evidence/projection/census.json`), the script-population `EXPECTED` in
-`scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
-page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`). `rederive.py`
-runs those writers in the order that keeps them true: census, `EXPECTED`, reachable counts, report page,
-stamps. It refuses rather than blanks: a writer that exits non-zero fails the run (2), an unclassified
-census orphan or a reachable row with no hand `why`/`expires` is named (1), never invented. On a dirty tree
-it derives the worktree pins and skips the two commit-pinned artefacts (report page, stamps) with a line
-saying why: commit, then run it again. The table of what each pin derives, what it cannot, and the order is
-the docstring of `scripts/rederive.py`.
+Eight pins move when a script or a scope moves, and each already had its own writer: the projection census
+(`evidence/projection/census.json`), the generated docs (`scripts/rederive_docs.py` owns the ADR index
+`docs/adr/README.md`, the concepts ledger `docs/concepts.md`, and `scripts/projection_quotes.py` re-quotes
+`docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines), the script-population
+`EXPECTED` in `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`),
+the report page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
+`rederive.py` runs those writers in the order that keeps them true: ADR index and concepts ledger first
+(the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes from
+the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero fails
+the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named (1),
+never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
+(report page, stamps) with a line saying why: commit, then run it again. The table of what each pin
+derives, what it cannot, and the order is the docstring of `scripts/rederive.py`.
+
+`land_train.DERIVED` adds the four generated-doc paths (`rederive.DOC_PINS`): a train conflict whose every
+path is derived resolves to `--ours`, commits, and `scripts/rederive.py` rewrites it; a conflict on any
+hand-written doc still stops the train naming the lane and the path.
