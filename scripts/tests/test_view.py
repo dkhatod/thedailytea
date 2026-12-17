@@ -22,10 +22,12 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+for _path in (str(SCRIPTS), str(Path(__file__).resolve().parent)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 import view  # noqa: E402  # pyrefly: ignore[missing-import]
+from git_fixtures import head_tree  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 CENSUS = ROOT / "evidence" / "projection" / "census.json"
@@ -37,9 +39,9 @@ def _baselines() -> dict[str, Any]:
     return cast(dict[str, Any], loaded["byte_baselines"])
 
 
-def _run(script: str, *args: str) -> proc.Ran:
+def _run(script: str, *args: str, cwd: Path = ROOT) -> proc.Ran:
     """One real command, so the bytes compared are the bytes a lane's `make view` prints."""
-    return proc.run([sys.executable, script, *args], cwd=ROOT, timeout=60)
+    return proc.run([sys.executable, script, *args], cwd=cwd, timeout=60)
 
 
 def _clean_tip_audit_page(stdout: str) -> bool:
@@ -248,15 +250,16 @@ def test_every_mode_carries_the_tools_exit_code(
     )
 
 
-def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code() -> None:
+def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_code(
+    tmp_path: Path,
+) -> None:
     """No mocks: a red store on disk reds `view walls` with the code `tip_audit.py` itself exits."""
-    stamps = ROOT / "scripts" / "tip_stamps.json"
-    original = stamps.read_bytes()
-    try:
+    with head_tree(tmp_path) as tree:
+        stamps = tree / "scripts" / "tip_stamps.json"
         stamps.write_text('{"wall": "not a certificate"}', encoding="utf-8")
-        want = _run("scripts/tip_audit.py").code
+        want = _run("scripts/tip_audit.py", cwd=tree).code
         got = {
-            mode: _run("scripts/view.py", "walls", *flags).code
+            mode: _run("scripts/view.py", "walls", *flags, cwd=tree).code
             for mode, flags in (
                 ("brief", ()),
                 ("full", ("--full",)),
@@ -264,8 +267,6 @@ def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_cod
                 ("map", ("--map",)),
             )
         }
-    finally:
-        stamps.write_bytes(original)
     assert want != 0, "a corrupt certificate must red tip_audit, or this parity proves nothing"
     assert set(got.values()) == {want}, f"view dropped tip_audit's exit {want}: {got}"
 

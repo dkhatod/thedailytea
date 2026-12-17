@@ -835,10 +835,13 @@ walls-refresh:
 # parity trio, `check_sizes --changed`, the static delta, the pins re-derived and `tip-audit
 # --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
 # exit 2 NOT MEASURED when BASE is missing or is not a sha. `make land-suite` is the full
-# `scripts/tests` run on a clean tree, writing `evidence/suite_green.json` (digest over
-# `git ls-files -s` minus the receipt, so committing only the receipt keeps the digest); the
-# receipt is read by tip-audit's `suite green at this tree` check and never re-read by
-# `walls-refresh`. One script hosts both modes; the verbs and gates are unchanged.
+# `scripts/tests` run on a clean tree in parallel (`-n auto --dist loadfile -p no:randomly`;
+# `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2), writing
+# `evidence/suite_green.json` `{digest, sha, passed, failed, skipped, seconds, workers, junit,
+# when}` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps
+# the digest); the receipt is read by tip-audit's `suite green at this tree` check and never
+# re-read by `walls-refresh`. One script hosts both modes and owns the argv nightly's
+# `scripts/known_reds.py` reuses; the verbs and gates are unchanged.
 .PHONY: land-check land-suite
 land-check:
 	uv run python scripts/land_check.py $(CALLER_BASE_ARG)

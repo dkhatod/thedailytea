@@ -73,6 +73,8 @@ def test_the_base_side_measures_the_same_tree_the_current_side_does() -> None:
 
     Before the fix this test reads 26 signatures at the base against 12 here: the 14 extra are the
     borrowed editable path, and the delta prints them as `fixed` — work this tree did not do.
+    Both sides are throwaway checkouts of HEAD: the floor runs on a clean tree, and planting the
+    probe in this tree would dirty it for any test reading the real tree beside this one.
     """
     if not _working_tree_is_head_where_it_matters():
         pytest.skip("this tree's working copy differs from HEAD in the probed paths")
@@ -80,17 +82,15 @@ def test_the_base_side_measures_the_same_tree_the_current_side_does() -> None:
     # nothing cannot pass by matching two empty sets.
     probe = Path("harness/bin/_static_delta_probe.py")
     defect = 'x: int = "s"\n'
-    (ROOT / probe).write_text(defect, encoding="utf-8")
-    try:
-        current, cur_code = static_delta.pyrefly_signatures(ROOT, None)
-        with head_checkout() as base:
-            (base / probe).write_text(defect, encoding="utf-8")
-            base_sigs, base_code = static_delta.pyrefly_signatures(base, None)
-    finally:
-        (ROOT / probe).unlink(missing_ok=True)
-    assert current == {"harness/bin/_static_delta_probe.py|bad-assignment"}, sorted(current)
+    with head_checkout() as current, head_checkout() as base:
+        for tree in (current, base):
+            (tree / probe).write_text(defect, encoding="utf-8")
+        current_sigs, cur_code = static_delta.pyrefly_signatures(current, None)
+        base_sigs, base_code = static_delta.pyrefly_signatures(base, None)
+    want = {"harness/bin/_static_delta_probe.py|bad-assignment"}
+    assert current_sigs == want, sorted(current_sigs)
     assert cur_code == base_code == 1
-    assert base_sigs == current, sorted(base_sigs - current)
+    assert base_sigs == current_sigs, sorted(base_sigs - current_sigs)
 
 
 def test_a_real_removal_is_still_a_removal(tmp_path: Path) -> None:

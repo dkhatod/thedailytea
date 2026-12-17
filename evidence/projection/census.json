@@ -835,17 +835,18 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 9,
+   "prints": 10,
    "targets": [
     "land-check",
     "land-suite",
     "tip-audit"
    ],
    "importers": [
+    "scripts/known_reds.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 348,
+   "lines": 403,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2053,11 +2054,11 @@
    ]
   },
   "tip-audit": {
-   "total": 63,
+   "total": 65,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 24,
+   "records": 26,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2993,7 +2994,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 38991,
+  "orphan_lines": 39046,
   "views_without_ir": 0
  }
 }

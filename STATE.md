@@ -1,27 +1,32 @@
-# STATE — lane land-q58
+# STATE — lane land-q59 (landing `lane/land-suite-parallel`)
 
-Landing `lane/selection-cost-pass2` @ `d738f8433` (14 commits off `b88af8a04`, stacked on
-`lane/test-window-receipts`) on top of `origin/land/final5` = `c7178e1f5` (which already carries
-`lane/test-window-receipts` from land-q57). Worktree `/tmp/wt-lq58`; branch `lane/land-q58`;
-worklog `evidence/worklogs/lanes/land-q58.md`.
+Landing `lane/land-suite-parallel` @ `718f1c833cbf` onto `origin/land/final5` = `480625e49`.
+Worktree `/tmp/wt-lq59`; branch `lane/land-q59`; worklog `evidence/worklogs/lanes/land-q59.md`.
 
-## Replay
+## Replay (done)
 
-The 10 `lane/test-window-receipts` commits in the lane were already in the floor (rebased by
-land-q57, different shas), so only the 14 selection-cost commits were replayed onto `c7178e1f5`.
-Conflicts were derived-only and re-derived at the rebased tip:
+Rebased 9 lane commits onto `480625e49`; 3 wall/receipt-only commits arrived empty and were dropped
+(their readings are re-taken once at this tip). Conflicts resolved:
+`STATE.md` (per-lane, rewritten); `evidence/projection/census.json` (re-derived, universe 95);
+`docs/projection-layer-design.md` §6 (tip-audit consumer row re-derived); `scripts/tip_stamps.json`
+(wall-only commits resolved to base, walls re-read at the tip); `docs/concepts.md` (regenerated:
+1165 shared from 2608).
 
-- `STATE.md` (per-lane state — this file).
-- `evidence/projection/census.json` (95 in universe) and `scripts/reachable_pins.json` (live 302),
-  re-derived with `scripts/rederive.py`; `EXPECTED` 169 -> 170 in
-  `scripts/tests/test_script_cli_imports.py` because the base gained a script and the lane added
-  `scripts/tests_cap.py`.
-- `scripts/tests/test_verify_changed_selection.py` (`e973fa0ff` typed fixture) and
-  `scripts/tip_stamps.json` (`e973fa0ff`, `02234311d`, `d738f8433` wall re-reads) arrived as empty
-  after resolution — the base already carried the typed fixture and the stamps are re-read once at
-  the rebased tip by `make walls-refresh`.
+## Last thing that worked
+
+Owning tests at the rebased tip green except the expected census/doc drift (`tip-audit` consumer
+row) and stale wall certificates (Makefile moved — `make walls-refresh`).
+
+## Last thing that worked
+
+`make walls-refresh` re-read all four walls at `d3cee8c7a` (sabotage 43/43 BITE exit 0,
+parameter-proofs 17/17, scenarios 49 cases, parity 76 passed); owning tests 207 passed / 1 skipped;
+`make land-suite` parallel green (1847/4/0, 413.8 s, workers auto); `make land-check BASE=480625e49`
+6/6 green, tip-audit 66/66. `make log-lint` caught the worklog missing §10 and LOG rows; fixed
+in the worklog, receipt re-taken at that tree.
 
 ## Next command
 
-`make land-suite` once on the clean rebased tree, then `make land-check BASE=c7178e1f5`, then
-`tip-audit --require-tip`, merge `--no-ff` into `land/final5`, push, re-verify at the merge sha.
+Commit the re-taken receipt alone, re-run `make land-check BASE=480625e49` and
+`make tip-audit ARGS=--require-tip`, merge `--no-ff` into `land/final5`, push, re-verify at the
+merge sha.
