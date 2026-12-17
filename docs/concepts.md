@@ -8,11 +8,13 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1461 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2626 either way.
+- **1464 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2629 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
+- `make concepts ARGS=--families-py` — Python modules sharing a last stem word: the same signal for
+  `backend/app/`. It reports; it never moves a file.
 
 ## What this index cannot see
 
@@ -41,13 +43,13 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
 | `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
 | `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
-| `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
+| `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 9 | 12 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
 | `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 5 | 359 |
-| `create_sync_engine_from_settings` | `backend/app/db.py::create_sync_engine_from_settings` | Build a sync engine for migrations and scripts. | 5 | 24 |
 | `to_sync_url` | `backend/app/db.py::to_sync_url` | Return `url` with the sync psycopg driver explicit. | 5 | 6 |
 | `_Job` | `backend/app/worker.py::_Job` | — | 4 | 9 |
 | `_run_compose` | `backend/app/worker.py::_run_compose` | — | 4 | 147 |
+| `create_sync_engine_from_settings` | `backend/app/db.py::create_sync_engine_from_settings` | Build a sync engine for migrations and scripts. | 4 | 24 |
 | `alembic_config` | `backend/app/migrations.py::alembic_config` | Build the Alembic config. | 3 | 12 |
 | `safe_exception` | `backend/app/logging_utils.py::safe_exception` | — | 3 | 13 |
 | `SignupMode` | `backend/app/config.py::SignupMode` | §10 signup modes, the first-start default for `instance_settings`. | 2 | 6 |
@@ -82,7 +84,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `TypeSpec` | `backend/app/composition/typography.py::TypeSpec` | The frozen type spec of one edition (docs/composer-design.md §11). | 42 | 32 |
+| `TypeSpec` | `backend/app/composition/typography.py::TypeSpec` | The frozen type spec of one edition (docs/composer-design.md §11). | 41 | 32 |
 | `ItemRef` | `backend/app/composition/pipeline.py::ItemRef` | One candidate: the latest version of an item, in the caller's pool. | 19 | 23 |
 | `Block` | `backend/app/composition/arrange.py::Block` | A block and the items that landed in it, in reading order. | 15 | 28 |
 | `PageGeometry` | `backend/app/composition/sheet.py::PageGeometry` | The frozen page: size, margins and the 12-column grid. | 13 | 92 |

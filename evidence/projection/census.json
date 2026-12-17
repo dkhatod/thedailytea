@@ -321,21 +321,6 @@
    "why": "argument (BRIEF=): one brief's premise rows"
   },
   {
-   "module": "scripts/check_dead_names.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 8,
-   "targets": [
-    "dead-names"
-   ],
-   "importers": [],
-   "ir": [],
-   "lines": 528,
-   "tool": "",
-   "cls": "different",
-   "why": "gate: triage table over an AST scan, exit 1 is verdict"
-  },
-  {
    "module": "scripts/check_doc_citations.py",
    "found_by": "printer",
    "functions": [],
@@ -362,7 +347,10 @@
    "targets": [
     "verify-static-changed"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/context_budget.py",
+    "scripts/context_map.py"
+   ],
    "ir": [
     "concepts"
    ],
@@ -475,7 +463,7 @@
    "functions": [
     "render"
    ],
-   "prints": 15,
+   "prints": 12,
    "targets": [
     "concepts",
     "find",
@@ -483,12 +471,13 @@
    ],
    "importers": [
     "scripts/claim_kit.py",
+    "scripts/concept_families.py",
     "scripts/upkeep.py"
    ],
    "ir": [
     "concepts"
    ],
-   "lines": 698,
+   "lines": 688,
    "tool": "",
    "cls": "view",
    "why": "docs/concepts.md ledger -> one row per concept"
@@ -612,9 +601,7 @@
    "prints": 2,
    "targets": [
     "reel",
-    "reel-loop",
-    "reel-serve",
-    "reel-warm"
+    "reel-loop"
    ],
    "importers": [
     "scripts/edition_reel/loop.py"
@@ -676,7 +663,6 @@
    "functions": [],
    "prints": 3,
    "targets": [
-    "faces",
     "faces-check"
    ],
    "importers": [],
@@ -789,7 +775,6 @@
    "functions": [],
    "prints": 6,
    "targets": [
-    "faces",
     "faces-check"
    ],
    "importers": [],
@@ -852,7 +837,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 583,
+   "lines": 586,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1473,9 +1458,10 @@
    ],
    "ir": [
     "collected",
+    "receipts",
     "taxonomy"
    ],
-   "lines": 637,
+   "lines": 647,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -1531,13 +1517,13 @@
    "module": "scripts/tests_cmd.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 8,
+   "prints": 7,
    "targets": [
     "tests"
    ],
    "importers": [],
    "ir": [],
-   "lines": 277,
+   "lines": 276,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1582,7 +1568,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 694,
+   "lines": 690,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -1947,11 +1933,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 88,
+   "total": 98,
    "code": 42,
-   "docs": 11,
+   "docs": 14,
    "tests": 21,
-   "records": 14,
+   "records": 21,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2021,9 +2007,9 @@
    ]
   },
   "selftest": {
-   "total": 87,
+   "total": 89,
    "code": 32,
-   "docs": 7,
+   "docs": 9,
    "tests": 23,
    "records": 25,
    "code_files": [
@@ -2087,11 +2073,11 @@
    ]
   },
   "tip-audit": {
-   "total": 97,
+   "total": 109,
    "code": 29,
    "docs": 5,
    "tests": 17,
-   "records": 46,
+   "records": 58,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2144,11 +2130,11 @@
    ]
   },
   "scorecard": {
-   "total": 45,
+   "total": 46,
    "code": 20,
    "docs": 11,
    "tests": 2,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2987,7 +2973,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 21,
+  "json": 24,
   "brief": 0
  },
  "byte_baselines": {
@@ -3018,32 +3004,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19861,
+  "explain map": 19777,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 48,
-  "targets": 112,
+  "targets": 108,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 74,
+  "non_gate": 70,
   "unclassified": 0
  },
  "counts": {
-  "universe": 96,
+  "universe": 95,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 88,
+  "orphans": 87,
   "views": 23,
   "one_off": 27,
-  "different": 38,
+  "different": 37,
   "unclassified": 0,
-  "view_share": 0.261,
+  "view_share": 0.264,
   "found_by": {
    "renderer": 34,
-   "printer": 54
+   "printer": 53
   },
-  "orphan_lines": 40044,
+  "orphan_lines": 39514,
   "views_without_ir": 0
  }
 }
