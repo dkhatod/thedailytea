@@ -7,6 +7,19 @@
 
 ```jsonl
 {"t": "2026-12-16T20:31:38-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-16T20:32:00-05:00", "stamp": "observed", "cmd": "git fetch origin && git rev-parse origin/land/final5 lane/land-suite-parallel", "exit": 0, "why": "re-derived: floor 480625e49, lane 718f1c833cbf, merge-base 0aab0be8e"}
+{"t": "2026-12-16T20:34:00-05:00", "stamp": "observed", "cmd": "git coworktree add -b lane/land-q59 /tmp/wt-lq59 origin/land/final5", "exit": 0, "why": "re-derived: own worktree; the main checkout was dirty and left alone"}
+{"t": "2026-12-16T20:37:00-05:00", "stamp": "derived", "cmd": "git rebase --onto origin/land/final5 0aab0be8e (9 commits)", "exit": 0, "why": "re-derived: 3 empty wall/receipt commits dropped; 6 conflicts, all derived, re-derived"}
+{"t": "2026-12-16T20:38:00-05:00", "stamp": "derived", "cmd": "python3 evidence/projection/census.py (repeated at each resolution)", "exit": 0, "why": "re-derived: census 95 universe; tip-audit consumer row re-derived with it"}
+{"t": "2026-12-16T20:39:00-05:00", "stamp": "derived", "cmd": "python3 scripts/concepts.py --write", "exit": 0, "why": "re-derived: ledger 1165 shared from 2608"}
+{"t": "2026-12-16T20:40:00-05:00", "stamp": "derived", "cmd": "uv run pytest (owning 8 files, serial)", "exit": 1, "why": "expected two reds: census/doc row drift and stale wall certificates naming Makefile"}
+{"t": "2026-12-16T20:42:00-05:00", "stamp": "observed", "cmd": "make walls-refresh", "exit": 0, "why": "all four walls re-read at d3cee8c7a: sabotage 43/43 BITE, parameter-proofs 17/17, scenarios 49 cases, parity 76 passed"}
+{"t": "2026-12-16T20:43:00-05:00", "stamp": "observed", "cmd": "uv run pytest (owning 13 files, -n auto --dist loadfile -p no:randomly)", "exit": 0, "why": "207 passed, 1 skipped (test_view clean-read baseline waits for the suite receipt)"}
+{"t": "2026-12-16T20:44:44-05:00", "stamp": "observed", "cmd": "make land-suite  (clean tree, rg on PATH, 1500 s alarm)", "exit": 0, "why": "parallel receipt: 1847 passed / 4 skipped / 0 failed, 413.8 s, workers auto, digest 0a15e05c67ac"}
+{"t": "2026-12-16T20:47:00-05:00", "stamp": "derived", "cmd": "make land-check BASE=480625e49", "exit": 0, "why": "6 of 6 green: owner-tests, parity 76, sizes 0 over, static delta 0 introduced, pins match, tip-audit 66/66"}
+{"t": "2026-12-16T20:49:00-05:00", "stamp": "derived", "cmd": "uv run ruff check . && uv run ruff format --check . && uv run pyrefly check . --project-excludes harness-local/** ...", "exit": 0, "why": "0 findings; 2394 files formatted; 0 pyrefly errors"}
+{"t": "2026-12-16T20:50:00-05:00", "stamp": "derived", "cmd": "uv run lint-imports", "exit": 1, "why": "12 kept, 1 broken: app.curated.flow -> app.curated.styles (pre-existing floor red, reported not fixed)"}
+{"t": "2026-12-16T20:51:00-05:00", "stamp": "observed", "cmd": "make log-lint", "exit": 1, "why": "my own log was red: no §10 block and LOG held only the opening row — fixed here, then the receipt is re-taken at this tree"}
 ```
 
 ## 1. Where I started, and why there
@@ -79,3 +92,17 @@ repeat cost by naming the followup file in the brief, but the brief already carr
 - `make walls-refresh` after the Makefile move re-signs all four walls (evidenced: 2 tip-audit tests
   red naming `Makefile` stale).
 - Parallel `make land-suite` wall at this tip ~380 s at 2 workers (unevidenced until the run).
+
+## 10. Tools I did not use, and why
+- `make find` — `not_needed`: the brief named the files and `rg` was on PATH after `export PATH=~/.pi/agent/bin:$PATH`.
+- `make explain` — `not_used`: the gates I met were named by their own tests' `next  …` lines; no per-gate lookup was needed.
+- `make cost` — `not_run`: the only heavy commands were priced by their own receipts (land-suite 413.8 s, walls 177 s).
+- `make verdict` — `not_needed`: `make land-check` and the owning tests answered "is this red mine" directly.
+- `make lanes` — `not_needed`: worked in `/tmp/wt-lq59` on a fresh branch; the main checkout's dirty tree was never touched.
+
+## 11. What I got wrong, and what caught it
+The first worklog I wrote was red in `make log-lint`: no §10 block, and `## LOG` carried only the
+opening row. I had read `WORKLOG.md`'s block shape and still wrote prose; the lint is the reason it
+was caught in the same lane. Fixing it changed a tracked file, so the receipt committed before the
+fix no longer matched the tree; I uncommitted it, restored the base receipt, committed the log fix
+and re-ran `make land-suite` on the final tree rather than leaving a digest that named another tree.
