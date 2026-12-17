@@ -53,9 +53,9 @@ def test_bradley_terry_orders_the_panel_and_carries_intervals() -> None:
 
 
 def test_bradley_terry_splits_ties_evenly() -> None:
-    """A tie is half a win each; two tied pages rate the same."""
+    """One tie is half a win each: the two tied pages rate the same."""
     ratings = pairwise.bradley_terry(
-        [_contest("owner", "a", "b", tie=True), _contest("owner", "b", "a", tie=True)],
+        [_contest("owner", "a", "b", tie=True)],
         resamples=30,
         seed=1,
     )
