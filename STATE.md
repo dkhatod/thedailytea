@@ -19,7 +19,7 @@
 `check_sizes --changed origin/land/final5` 6 files 0 over (arrange 334/334, search 359/359);
 `static_delta --base origin/land/final5` PASS; seam gate passed; `rederive.py` every pin matches,
 0 of 4 walls stale (sabotage/parameter-proofs/scenarios/parity all green at 69501c320);
-`tip-audit --require-tip` **69/70** (the one red is the lander's land-suite receipt at 682f0295c);
+`tip-audit --require-tip` **78/79** (0/4 stale; the one red is the lander's land-suite receipt at 682f0295c);
 `log-lint` own lane green. Page identity on the 5 reviewed editions (12..16): `edition_items`
 canonical sha identical 5/5, `layout.candidate_budget` identical 5/5; against lane after only the
 probe-date closing word differs, against base code the non-derived diff is only `params.tried`.
