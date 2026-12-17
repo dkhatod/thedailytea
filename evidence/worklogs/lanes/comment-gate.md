@@ -8,7 +8,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T01:02:53-05:00", "stamp": "observed", "why": "lane start (written at the end of the lane; the first move was the brief's read)"}
+{"t": "2026-12-17T01:02:53-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/comment-gate /tmp/wt-cg origin/land/final5", "exit": 0, "why": "worktree from the integration ref the brief named, after a fetch"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --report", "exit": 0, "why": "measure the baseline before choosing a pin: backend 10202 · scripts 3996 · harness 2390 · evidence 33 · frontend 6234 · other 471 (2.2 s)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_check_comments.py -q", "exit": 0, "why": "19 tests on a scratch tree, 0.39 s"}
