@@ -1,9 +1,10 @@
 """A comment is dead weight unless it carries a pragma or proves a constraint we cannot change.
 
-The repository is 16 640 unmarked prose comments deep in Python (backend 10 158 · scripts
-3 866 · harness 2 387 · evidence 33 · other 196) and thousands more in the frontend, and nothing
-mechanical said a word about a new one. This is the gate: a ratchet per area, and a changed-files
-form that reds the moment a lane adds an unmarked comment.
+The repository carries 23 294 unmarked comments at the pins this file ships with - 17 060 across
+the five non-frontend rows (backend 10 200 · scripts 3 988 · harness 2 388 · evidence 14 ·
+other 470) and 6 234 in the frontend row - and nothing mechanical said a word about a new one.
+This is the gate: a ratchet per area, and a changed-files form that reds the moment a lane adds
+an unmarked comment.
 
 **Scope is code comments only.** Python: `tokenize` COMMENT tokens - a `#` inside a string is not
 a comment, and a docstring is not a COMMENT token (docstrings are the API surface and stay).
@@ -23,6 +24,7 @@ Python pragmas (`PY_PRAGMAS`, matched against the token text):
     ^#\\s*-\\*-.*coding[:=]             emacs coding cookie
     ^#\\s*coding[:=]                    PEP 263 coding cookie
     ^#\\s*noqa\\b                        ruff/flake8, any suffix
+    ^#\\s*ruff:\\s*noqa\\b                ruff, whole-file (a real pragma on this tree)
     ^#\\s*type:\\s*ignore\\b             mypy/pyright/pyrefly
     ^#\\s*pyrefly:\\s*ignore\\b          pyrefly
     ^#\\s*fmt:\\s*(?:off|on|skip)\\b      ruff format
@@ -52,8 +54,10 @@ file with six rows rather than six files: a row per area is the unit of change, 
 different areas never touch the same bytes of JSON.
 
 **The exit code.** Whole tree: 1 when any area's count is above its pin (at pin 0 that is any
-unmarked comment at all), 2 on a refusal (bad area, a raise, an unreadable file, no base).
-`--changed`: 1 for each unmarked comment on a line this change added, 0 otherwise.
+unmarked comment at all), 2 on a refusal (bad area, a raise, an unreadable file, no base, a pin
+file with an unknown row) - and a refusal is never 1, so a caller can tell "counted prose" from
+"measured nothing". `--changed`: 1 for each unmarked comment on a line this change added, 0
+otherwise.
 
     python scripts/check_comments.py                  # the gate: counts against the pins
     python scripts/check_comments.py --report         # per area and the ten worst files
@@ -64,12 +68,16 @@ unmarked comment at all), 2 on a refusal (bad area, a raise, an unreadable file,
 
 **What the scanner cannot see.** Python is exact (`tokenize`). The frontend scanner is a state
 machine over strings (single, double, backtick with `${}` nesting), regex literals (a `/` starts a
-regex only after an operator or keyword, so `a / b / c` is arithmetic, not a regex), line comments,
-block comments and HTML comments; it does not parse JSX. `.svelte` is read as two passes: the
-`<script>` and `<style>` blocks as JS, and the markup only for `<!-- -->` and `{/* */}` - a `<!--`
-written inside an attribute value would count, and CSS comments in `<style>` other than `/* */`
-are skipped because the JS pass owns them. Regex-versus-division after an identifier is the one
-known ambiguity; it costs at most one miscounted line and is stated here rather than guessed at.
+regex after an operator, a keyword, or at the start of a line, so `a / b / c` is arithmetic, not a
+regex), line comments, block comments and HTML comments; it does not parse JSX. Every newline it
+skips inside a string, a template or a regex is counted, so the line it reports is the file's own
+- `--changed` matches the diff's line numbers, not a count that drifted. `.svelte` is read in three
+passes: `<script>` as JS, `<style>` for CSS `/* */` comments only (CSS has no `//` comment, so
+`url(http://x/y.png)` is a URL, not prose), and the markup only for `<!-- -->` and `{/* */}` - a
+`<!--` written inside an attribute value would count, and so would a `/* */` inside a CSS string
+literal. Regex-versus-division is decided for an operator, a keyword and a line start; after a
+`)` or an identifier on the same line a `/` is division, so a regex carrying a comment-like `//`
+or `/*` there would be misread - stated here rather than guessed at.
 """
 
 from __future__ import annotations
@@ -106,6 +114,7 @@ PY_PRAGMAS = (
     re.compile(r"^#\s*-\*-.*coding[:=]"),
     re.compile(r"^#\s*coding[:=]"),
     re.compile(r"^#\s*noqa\b"),
+    re.compile(r"^#\s*ruff:\s*noqa\b"),
     re.compile(r"^#\s*type:\s*ignore\b"),
     re.compile(r"^#\s*pyrefly:\s*ignore\b"),
     re.compile(r"^#\s*fmt:\s*(?:off|on|skip)\b"),
@@ -124,6 +133,18 @@ JS_PRAGMAS = (
 )
 
 PRAGMA, WHY, UNMARKED = "pragma", "why", "unmarked"
+
+REFUSAL_EXIT = 2
+
+
+def refuse(message: str) -> SystemExit:
+    """The exit a refusal raises: 2, never 1 - 1 is the gate's own red.
+
+    A caller must tell a refusal (nothing was measured) from a red (prose was counted). The
+    message goes to stderr.
+    """
+    print(message, file=sys.stderr)
+    return SystemExit(REFUSAL_EXIT)
 
 
 @dataclass(frozen=True)
@@ -197,7 +218,11 @@ def scan_python(text: str, rel: str) -> list[Comment]:
 
 
 def _skip_string(text: str, index: int, quote: str) -> int:
-    """Index past a quoted string/template literal that starts at `index` (on the quote)."""
+    """Index past a quoted string/template literal that starts at `index` (on the quote).
+
+    The caller owns the newlines between `index` and the returned index (see `scan_js`): a
+    three-line template literal that did not move `line` shifted every comment after it.
+    """
     index += 1
     length = len(text)
     while index < length:
@@ -261,11 +286,11 @@ REGEX_LEADERS = "(,=:[!&|?{};+-*%<>~^"
 def _regex_context(text: str, index: int) -> bool:
     """Whether a `/` at `index` starts a regex literal: after an operator, a keyword, or a line."""
     probe = index - 1
+    saw_newline = False
     while probe >= 0 and text[probe] in " \t\r\n":
+        saw_newline = saw_newline or text[probe] == "\n"
         probe -= 1
-    if probe < 0 or text[probe] in REGEX_LEADERS:
-        return True
-    if text[probe] == "\n":
+    if saw_newline or probe < 0 or text[probe] in REGEX_LEADERS:
         return True
     word = re.search(r"([A-Za-z_$][\w$]*)$", text[max(0, probe - 9) : probe + 1])
     return bool(
@@ -285,7 +310,9 @@ def scan_js(text: str, rel: str) -> list[Comment]:
             line += 1
             index += 1
         elif char in "'\"`":
-            index = _skip_string(text, index, char)
+            end = _skip_string(text, index, char)
+            line += text.count("\n", index, end)
+            index = end
         elif char == "/" and index + 1 < length and text[index + 1] == "/":
             end = text.find("\n", index)
             end = length if end == -1 else end
@@ -300,20 +327,37 @@ def scan_js(text: str, rel: str) -> list[Comment]:
             line += raw.count("\n")
             index = end
         elif char == "/" and _regex_context(text, index):
-            index = _skip_regex(text, index)
+            end = _skip_regex(text, index)
+            line += text.count("\n", index, end)
+            index = end
         else:
             index += 1
     return found
 
 
+def scan_css(text: str, rel: str) -> list[Comment]:
+    """CSS comments: `/* */` only - CSS has no `//`, so `url(http://x/y.png)` is a URL."""
+    return [
+        Comment(
+            rel,
+            area_of(rel),
+            text.count("\n", 0, match.start()) + 1,
+            match.group(0),
+            classify(match.group(0), JS_PRAGMAS),
+        )
+        for match in re.finditer(r"/\*.*?\*/", text, re.DOTALL)
+    ]
+
+
 def scan_svelte(text: str, rel: str) -> list[Comment]:
-    """A `.svelte` file: `<script>`/`<style>` as JS, the markup for `<!-- -->` and `{/* */}`."""
+    """A `.svelte` file: `<script>` as JS, `<style>` as CSS, the markup for `<!-- -->`/`{/* */}`."""
     found: list[Comment] = []
     masked = list(text)
     for match in re.finditer(r"<(script|style)\b[^>]*>(.*?)</\1>", text, re.DOTALL):
         block = match.group(2)
         start_line = text.count("\n", 0, match.start(2)) + 1
-        for comment in scan_js(block, rel):
+        scanner = scan_css if match.group(1) == "style" else scan_js
+        for comment in scanner(block, rel):
             found.append(
                 Comment(
                     comment.rel,
@@ -370,7 +414,7 @@ def scan_files(root: Path, paths: list[Path]) -> list[Comment]:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
-            raise SystemExit(f"comments: cannot read {rel}: {exc}") from exc
+            raise refuse(f"comments: cannot read {rel}: {exc}") from exc
         comments.extend(scan_text(rel, text))
     return comments
 
@@ -391,12 +435,10 @@ def load_pins(path: Path | None = None) -> dict[str, int]:
         return dict.fromkeys(AREAS, 0)
     data = json.loads(target.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise SystemExit(f"comments: {target.name} is not an object of area -> count")
+        raise refuse(f"comments: {target.name} is not an object of area -> count")
     unknown = sorted(set(data) - set(AREAS))
     if unknown:
-        raise SystemExit(
-            f"comments: {target.name} has no pin row for area(s): {', '.join(unknown)}"
-        )
+        raise refuse(f"comments: {target.name} has no pin row for area(s): {', '.join(unknown)}")
     return {area: int(data.get(area, 0)) for area in AREAS}
 
 
@@ -429,7 +471,7 @@ def write_pins(
     raised = [name for name in chosen if new[name] > pins[name]]
     if raised:
         detail = "; ".join(f"{name} {pins[name]} -> {new[name]}" for name in raised)
-        raise SystemExit(
+        raise refuse(
             f"comments: --write refuses a raise ({detail}): a pin may only fall; delete the "
             "unmarked comment, mark the constraint '# why: <reason> · <owner>', or fix the cause"
         )
@@ -451,7 +493,7 @@ def added_lines(root: Path, base: str) -> dict[str, set[int]]:
         cwd=root,
     )
     if diff.code != 0:
-        raise SystemExit(
+        raise refuse(
             f"comments: cannot diff against {base!r}: {diff.stderr.strip() or 'git refused'}"
         )
     added: dict[str, set[int]] = {}
@@ -469,14 +511,14 @@ def added_lines(root: Path, base: str) -> dict[str, set[int]]:
         ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"], cwd=root
     )
     if untracked.code != 0:
-        raise SystemExit(f"comments: cannot list untracked files: {untracked.stderr.strip()}")
+        raise refuse(f"comments: cannot list untracked files: {untracked.stderr.strip()}")
     for rel in untracked.stdout.splitlines():
         if rel.endswith(PY_SUFFIXES + JS_SUFFIXES):
             path = root / rel
             try:
                 added[rel] = set(range(1, len(path.read_text(encoding="utf-8").splitlines()) + 1))
             except OSError as exc:
-                raise SystemExit(f"comments: cannot read {rel}: {exc}") from exc
+                raise refuse(f"comments: cannot read {rel}: {exc}") from exc
     return added
 
 

@@ -350,16 +350,12 @@ def test_line_leading_regex_is_not_a_block_comment() -> None:
     """A statement-leading regex is a regex: it must not swallow the next line's comment."""
     text = "const x = 1\n/foo\\/*bar/.test(s)\n// real comment\n"
     comments = check_comments.scan_js(text, "frontend/src/a.ts")
-    assert [(comment.line, comment.kind) for comment in comments] == [
-        (3, check_comments.UNMARKED)
-    ]
+    assert [(comment.line, comment.kind) for comment in comments] == [(3, check_comments.UNMARKED)]
 
 
 def test_svelte_style_block_is_css_not_js() -> None:
     """`url(http://x/y.png)` in `<style>` is a URL, never a `//` comment."""
-    text = (
-        "<style>\n.a { background: url(http://x/y.png); }\n</style>\n<p>x</p>\n"
-    )
+    text = "<style>\n.a { background: url(http://x/y.png); }\n</style>\n<p>x</p>\n"
     assert check_comments.scan_svelte(text, "frontend/src/a.svelte") == []
 
 

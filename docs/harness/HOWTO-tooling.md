@@ -22,7 +22,7 @@ defaults to `HEAD`.
 in `make verify-static-changed`) counts unmarked prose comments per area in Python (`tokenize`; a `#`
 in a string is not a comment, docstrings stay) and in `.ts`/`.js`/`.mjs`/`.svelte`, against a pin per
 area in `scripts/comment_pins.json` that may only fall (`--write` refuses a raise). What may stay:
-a tool pragma from the allow-list in the script's docstring (`# noqa`, `# type: ignore`,
+a tool pragma from the allow-list in the script's docstring (`# noqa`, `# ruff: noqa`, `# type: ignore`,
 `// @ts-expect-error`, `<!-- svelte-ignore -->`, ...), or a constraint comment with the marker
 `# why: <reason> · <owner or ADR>` (`// why: ...` in the frontend; the dot is U+00B7). `make explain
 ARGS=check-comments` is the gate's own page; a sweep deletes comments for one area and lowers that
