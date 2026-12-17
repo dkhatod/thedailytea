@@ -56,6 +56,7 @@ from app.curated.facts import FactsError, build_facts
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
+from app.curated.flow import memo as memo_mod
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
 from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block

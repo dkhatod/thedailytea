@@ -26,6 +26,7 @@ from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -673,7 +674,7 @@ def _context(
     from .blocks import BlockContext
 
     return BlockContext(
-        values=dict(values), item=item, type_scale=type_scale or TypeScale(), rows=tuple(rows)
+        values=dict(values), item=item, type_scale=type_scale or A4_SCALE, rows=tuple(rows)
     )
 
 

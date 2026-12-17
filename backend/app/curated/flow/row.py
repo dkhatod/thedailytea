@@ -20,12 +20,14 @@ from functools import lru_cache
 from app.curated.contracts.body_cut import PreviewGrid
 from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts, source_display_name
+from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
+from . import memo as memo_mod
 from .pieces import box_of, item_words
 
 #: The least lines a brief takes: a one-line brief is a label, not a brief (owner, 16 Nov).
@@ -320,7 +322,40 @@ def fit_brief(
     The brief takes as many of the item's own sentences as fit the box, in order, and stops on
     a full stop; a text with no sentence mark that fits prints no brief at all, and the cell
     keeps its title and its foot. A brief never ends in an ellipsis.
+
+    The answer is a pure function of the frozen objects passed (the item, the style, the
+    cuts, the frame scale and the box), so the request's memo keeps it: the page end asks
+    the same cell the same question across every candidate of one walk.
     """
+    memo = memo_mod.active()
+    if memo is not None:
+        key = (id(style), id(cuts), id(item), width, id(type_scale), lines)
+        hit = memo.briefs.get(key)
+        if (
+            hit is not None
+            and hit[0] is style
+            and hit[1] is cuts
+            and hit[2] is item
+            and hit[3] is type_scale
+        ):
+            memo.hits["brief"] += 1
+            return hit[4]
+    value = _fit_brief(style, cuts, item, width, type_scale, lines)
+    if memo is not None:
+        memo.misses["brief"] += 1
+        memo.briefs[key] = (style, cuts, item, type_scale, value)
+        memo._bounded(memo.briefs)
+    return value
+
+
+def _fit_brief(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    item: ItemFacts,
+    width: int,
+    type_scale: TypeScale | None,
+    lines: int,
+) -> str:
     text = str(item_words(style, item)["item.brief"])
     if echoes_title(text, item.title):
         return ""
@@ -384,7 +419,7 @@ def _render(
     return render(
         style,
         block,
-        BlockContext(values=dict(values), item=item, type_scale=type_scale or TypeScale()),
+        BlockContext(values=dict(values), item=item, type_scale=type_scale or A4_SCALE),
         width,
         cuts,
     )

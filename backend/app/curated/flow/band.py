@@ -21,6 +21,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from . import memo as memo_mod
 from .picture_moves import picture_treatment
 from .pieces import block_item, item_words
 from .row import fit_brief, preview_grid
@@ -208,7 +209,84 @@ def _refusal(
     return None
 
 
+def _form_key(form: BandForm) -> tuple[object, ...]:
+    """Every field of the form row the render reads (a new row is one field here)."""
+    return (
+        form.name,
+        form.min_share,
+        form.max_share,
+        form.preference,
+        form.columns,
+        form.brief_lines,
+        form.picture,
+        form.without_picture,
+        form.rows,
+        form.rows_brief_lines,
+        form.anchor,
+    )
+
+
 def _rendered(
+    style: Style,
+    shape: EditionShape,
+    frame_id: str,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    form: BandForm,
+    story: str,
+    width: int,
+    type_scale: TypeScale | None,
+) -> BandChoice | str:
+    """The form's parts for this pool, or the cause that refused it (memoised per request).
+
+    The band is the page end's largest measured question: every form and row count asks the
+    same stories at the same widths across every candidate of the walk. The answer depends
+    only on the frozen style, shape, cuts, facts, ids, form, story, width and scale, so the
+    request's memo keeps it (see `flow.memo`).
+    """
+    memo = memo_mod.active()
+    if memo is None:
+        return _rendered_uncached(
+            style, shape, frame_id, cuts, facts, ids, form=form, story=story, width=width,
+            type_scale=type_scale,
+        )
+    key = (
+        id(style),
+        id(shape),
+        frame_id,
+        id(cuts),
+        id(facts),
+        tuple(ids),
+        _form_key(form),
+        story,
+        width,
+        id(type_scale),
+    )
+    hit = memo.bands.get(key)
+    if (
+        hit is not None
+        and hit[0] is style
+        and hit[1] is cuts
+        and hit[2] is facts
+        and hit[3] is type_scale
+        and hit[4] is shape
+    ):
+        memo.hits["band"] += 1
+        answer = hit[5]
+        return replace(answer, parts=list(answer.parts)) if isinstance(answer, BandChoice) else answer
+    answer = _rendered_uncached(
+        style, shape, frame_id, cuts, facts, ids, form=form, story=story, width=width,
+        type_scale=type_scale,
+    )
+    memo.misses["band"] += 1
+    memo.bands[key] = (style, cuts, facts, type_scale, shape, answer)
+    memo._bounded(memo.bands)
+    return answer
+
+
+def _rendered_uncached(
     style: Style,
     shape: EditionShape,
     frame_id: str,

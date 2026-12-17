@@ -79,6 +79,12 @@ class TypeScale(CuratedModel):
         )
 
 
+#: The A4 type scale every block renders with when no frame scale is handed in. One shared
+#: instance so a measure cache can key a render on the scale's identity; the model is frozen
+#: and states nothing, so sharing it cannot change a render.
+A4_SCALE: TypeScale = TypeScale()
+
+
 class Frame(CuratedModel):
     """One page shape the style composes for: A4 desktop, or the phone (plan §2.7).
 

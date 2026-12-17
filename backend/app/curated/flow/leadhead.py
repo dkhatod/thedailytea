@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import ItemFacts, Picture, PictureBand
+from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -78,7 +79,7 @@ def head_parts(
             scale=scale,
             picture=picture,
             picture_stated=picture_stated,
-            type_scale=type_scale or TypeScale(),
+            type_scale=type_scale or A4_SCALE,
             picture_span_px=picture_span_px,
         ),
         width_px,

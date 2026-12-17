@@ -54,6 +54,7 @@ def settle_winner(
     compose: Compose,
     pinned: Pinned,
     cut_ends: Mapping[str, int] | None = None,
+    critique: Callable[[PagePlan], PagePlan] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
@@ -248,6 +249,17 @@ def settle_winner(
             extent = plan.extent.model_copy(update={"read": read})
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
             paper = again(caps)
+    # The critic's findings ride the paper that prints, in the one place they always stood:
+    # after the composed paper's own reasons and before the walk's trace (`winner.trace`),
+    # which the pinned paper carries at its end. Every trial the settle discarded paid no
+    # critic; the page the reader gets carries the same findings in the same order.
+    if critique is not None and winner.candidate is not None:
+        base = len(paper.findings) - len(winner.trace)
+        suggested = critique(paper)
+        added = suggested.findings[len(paper.findings) :]
+        paper = paper.model_copy(
+            update={"findings": [*paper.findings[:base], *added, *paper.findings[base:]]}
+        )
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
     paper = _with_floor_findings(style, paper, shortened) if shortened else paper

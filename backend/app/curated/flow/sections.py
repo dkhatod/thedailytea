@@ -18,6 +18,7 @@ from collections.abc import Callable, Mapping, Sequence
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -105,7 +106,7 @@ def build(
         scale=scale,
         lead_picture=lead_picture,
         lead_picture_stated=lead_picture_stated,
-        type_scale=type_scale or TypeScale(),
+        type_scale=type_scale or A4_SCALE,
         pairing_on_cover=pairing_on_cover,
         arrangements=dict(arrangements or {}),
         templates=dict(templates or {}),

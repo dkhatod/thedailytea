@@ -27,6 +27,7 @@ from .arrangement_cost import _cost
 from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
+from . import memo as memo_mod
 from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
@@ -71,6 +72,7 @@ def cuts_for(style: Style) -> dict[str, Cut]:
     return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
 
 
+@memo_mod.scoped
 def compose(
     *,
     style: Style,
@@ -125,11 +127,24 @@ def compose(
         min_chars=style.pages.shape(plan.inputs.preset.time).blurb_min_chars
     )
 
+    memo = memo_mod.active()
+
+    def critique(paper: PagePlan) -> PagePlan:
+        """The critic's findings on the one paper that prints (C2, the single carrier).
+
+        Every candidate is ranked without them (the judge reads pages, never these reasons),
+        so they are computed on the survivor `settle_winner` hands back rather than on every
+        trial the walk discards: the same findings, in the same place on the same paper.
+        """
+        with timed(on_stage, "compose.critic"):
+            return _with_axis_findings(paper, judge, frame)
+
     def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
         """The callback the walk calls: one candidate, at one scale, in this edition's frame.
 
         `run` walks it and `pinned` recomposes it, so the two paths cannot measure a paper two
-        different ways.
+        different ways. The request's memo answers a compose whose inputs are equal to one it
+        already made (the exact key names everything `_compose_at` reads; `flow.memo`).
         """
 
         def composed_at(
@@ -140,6 +155,24 @@ def compose(
             frame: Frame,
             step: float,
         ) -> PagePlan:
+            key = memo_mod.compose_key(
+                memo,
+                style=style,
+                facts=facts,
+                cuts=cuts,
+                frame_id=frame.frame_id,
+                step=step,
+                already_settled=settled,
+                cut_ends=cut_ends,
+                goodbye=goodbye,
+                candidate=chosen,
+                plan=chosen.plan,
+            )
+            remembered = memo.composed.get(key)
+            if remembered is not None:
+                memo.composed.move_to_end(key)
+                memo.hits["compose"] += 1
+                return remembered
             paper = _compose_at(
                 style,
                 chosen.plan,
@@ -157,8 +190,9 @@ def compose(
                 drawer=chosen.treatment("recipe"),
                 words=more_words,
             )
-            with timed(on_stage, "compose.critic"):
-                return _with_axis_findings(paper, judge, frame)
+            memo.misses["compose"] += 1
+            memo.remember_compose(key, paper)
+            return paper
 
         return composed_at
 
@@ -265,6 +299,7 @@ def compose(
             compose=run,
             pinned=pinned,
             cut_ends=cut_ends,
+            critique=critique,
         )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)

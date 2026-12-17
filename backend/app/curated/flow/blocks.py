@@ -22,6 +22,7 @@ from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, Tex
 from app.curated.contracts.picture_scale import (
     PictureScale,
 )
+from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import (
@@ -306,7 +307,7 @@ class BlockContext:
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
     picture: Picture | None = None
     """The picture this block prints, when it is not the item's own: a body's inline image."""
-    type_scale: TypeScale = field(default_factory=TypeScale)
+    type_scale: TypeScale = field(default_factory=lambda: A4_SCALE)
     """The frame's type factors: a phone sets the text faces and the display faces smaller."""
     picture_stated: bool = False
     """Whether `picture` is the whole truth: a block told to print no picture prints none."""
