@@ -125,7 +125,7 @@ named patterns.
 | `scripts/concepts.py` | 698 | renderer | concepts, find, upkeep | concepts | docs/concepts.md ledger -> one row per concept |
 | `scripts/config_explain.py` | 216 | renderer | config | settings_model | backend/app/config.py Settings -> one row per key |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims, receipts, report_sources, reviews, visibility_lake | instrument registry -> rate/population census |
-| `scripts/escape_rate.py` | 148 | renderer | escape-rate | visibility_lake | selection_runs + land-suite truth runs -> the landing's escape rate |
+| `scripts/escape_rate.py` | 147 | renderer | escape-rate | visibility_lake | selection_runs + land-suite truth runs -> the landing's escape rate |
 | `scripts/escapes.py` | 700 | renderer | escapes, view | explain_tables, reds, reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
 | `scripts/facts.py` | 367 | renderer | fact, facts | facts, report_sources | evidence/facts.jsonl -> one row per fact |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
@@ -205,7 +205,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces, faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 641 | printer | land-check, land-suite, tip-audit | — | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 611 | printer | land-check, land-suite, tip-audit | — | gate runner: land-check sequences the existing verbs |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |

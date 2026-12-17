@@ -41,7 +41,10 @@ red is the lander's), worklog.
   (land_check 611/641, escape_rate 147/148, test_land_check 665/700).
 - `static_delta --base 78da8f061`: PASS, 0 introduced.
 - `rederive.py`: census 96, EXPECTED 175 -> 176, reachable live 309 -> 310; report/stamps
-  pending the clean-tree re-run.
+  re-read sabotage (47/47 BITE) + parameter-proofs (18/18) at 8ee7f88e8.
+- `docs/projection-layer-design.md` §3 line counts re-derived: escape_rate 148 -> 147,
+  land_check 641 -> 611 (`test_projection_census.py` 10 passed).
+- Seam gate `harness.py check --fail-on-seam --base 78da8f061`: no seam touches, exit 0.
 
 ## Last thing that worked
 
