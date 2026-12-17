@@ -61,9 +61,10 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
    source's uncommitted run rolls back and the deferral retries it after `DEFER_AFTER_S` (ids
    are stable, the defer row is written in its own committed session). Only refused work
    (4xx, robots, SSRF; the reason is on its run) or work superseded by a newer attempt (the fence
-   refuses its store) is dropped. Pinned by `test_substack_refresh_db.py`
+   refuses its store) is dropped. Pinned by `test_refresh_defer_db.py`
    (`test_a_cut_source_rolls_back_its_uncommitted_rows_and_keeps_its_deferral`,
-   `test_a_slow_source_is_cut_off_at_the_deadline`).
+   `test_a_source_cut_at_the_deadline_is_deferred_300s_and_skipped_next_run`) and
+   `test_substack_refresh_db.py`'s deadline test.
 4. **Completeness accounting and honesty.** `IngestResult` carries `items_pending`,
    `pictures_skipped` and `next_check_at`; the ingest log states them; `make grab-probe` prints a
    per-source completeness row (`offered`, `stored_new`, `invalid`, `pending`,

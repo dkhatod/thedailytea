@@ -38,7 +38,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 36 | 50 |
+| `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 37 | 50 |
 | `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
 | `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 11 | 12 |
@@ -951,7 +951,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `TypedFailure` | `backend/app/plugins/sdk.py::TypedFailure` | A typed error a fetch returns when it cannot produce items. | 31 | 13 |
-| `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 25 | 7 |
+| `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 26 | 7 |
 | `PluginHost` | `backend/app/plugins/host.py::PluginHost` | Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR. | 24 | 74 |
 | `Item` | `backend/app/plugins/sdk.py::Item` | The open item envelope (§3). | 15 | 15 |
 | `RenderedPage` | `backend/app/plugins/sdk.py::RenderedPage` | The result of a stealth render (ADR-0036). | 13 | 10 |
@@ -1053,6 +1053,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `active_state_literals` | `backend/app/services/job_lifecycle.py::active_state_literals` | Return the declared active states in stable graph order. | 4 | 3 |
 | `followed_style` | `backend/app/services/paper_desks.py::followed_style` | Give this paper only its followed Google News topics, before or after fetch. | 4 | 13 |
 | `from_settings` | `backend/app/services/instance_app.py::from_settings` | The environment's values, as an app. | 4 | 8 |
+| `refresh_profile_sources` | `backend/app/services/refresh.py::refresh_profile_sources` | Ingest every enabled, unmuted source linked to the paper. | 4 | 79 |
 | `transition` | `backend/app/services/job_lifecycle.py::transition` | — | 4 | 3 |
 | `version_row` | `backend/app/services/ingest_store.py::version_row` | One version row from a fetched item. | 4 | 28 |
 | `CuratedFailure` | `backend/app/services/curated_compose.py::CuratedFailure` | The curated engine will not print this paper, and the job must say why. | 3 | 24 |
@@ -1065,7 +1066,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `kind_tags` | `backend/app/services/sources.py::kind_tags` | The item kinds a plugin emits, as tags a section can route by. | 3 | 14 |
 | `owed_addresses` | `backend/app/services/picture_owed_walk.py::owed_addresses` | Every address this payload owes a measurement for, in payload order, once each. | 3 | 27 |
 | `picture_urls` | `backend/app/services/cutouts.py::picture_urls` | Every original picture address the stored payloads state, by explicit path. | 3 | 23 |
-| `refresh_profile_sources` | `backend/app/services/refresh.py::refresh_profile_sources` | Ingest every enabled, unmuted source linked to the paper. | 3 | 79 |
 | `squeeze` | `backend/app/services/text.py::squeeze` | One line of text, with every run of whitespace collapsed to one space. | 3 | 5 |
 | `utcnow` | `backend/app/services/clock.py::utcnow` | — | 3 | 2 |
 | `with_resolved` | `backend/app/services/layout_resolved.py::with_resolved` | `layout` with each block's two answers beside it, ready for a settings read. | 3 | 19 |
@@ -1243,7 +1243,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `slow` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | p95 total_ms per test over the last N runs (default 20); worst first. | 16 | 18 |
+| `slow` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | p95 total_ms per test over the last N runs (default 20); worst first. | 17 | 18 |
 | `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template, output columns, and the one policy bit. | 13 | 20 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 9 | 2 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 9 | 87 |

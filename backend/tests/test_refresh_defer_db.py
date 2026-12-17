@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import Database
 from app.plugins.host import LoadedPlugin
 from app.services.refresh import refresh_profile_sources
-from tests.feeds import FakeWeb, sign_up
+from tests.feeds import FakeWeb
 from tests.test_substack_refresh_db import _paper_with
 
 pytestmark = pytest.mark.slow

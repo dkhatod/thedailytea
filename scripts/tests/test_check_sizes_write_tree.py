@@ -23,7 +23,8 @@ PINNED_ROWS_50 = "e8c03ba3d98bb065b6742636e27b6762cc055070aba47bc8d2f67fc8798b66
 #: test_ci_names_the_size_gate.py; test_curated_walk_templates.py; test_verify_jobs.py;
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
 #: land_train.py, test_land_train*.py (land-train-pass2); explain_provenance_rows.py,
-#: census_classes_different.py, test_refresh_defer_db.py, test_telemetry_source.py (refresh-decisions-1-pass2).
+#: census_classes_different.py, test_refresh_defer_db.py, test_telemetry_source.py
+#: (refresh-decisions-1-pass2).
 PINNED_WRITTEN_50 = "9a806fadba6e82ecb44a4f4921bbf62972be3014efcab0c76ce0bdd8f956783a"
 
 
