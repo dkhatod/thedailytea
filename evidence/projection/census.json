@@ -328,7 +328,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 529,
+   "lines": 528,
    "tool": "",
    "cls": "different",
    "why": "gate: triage table over an AST scan, exit 1 is verdict"
@@ -519,11 +519,10 @@
    ],
    "prints": 7,
    "targets": [
-    "cost",
-    "tests"
+    "cost"
    ],
    "importers": [
-    "scripts/tests_cmd.py"
+    "scripts/tests_cap.py"
    ],
    "ir": [
     "explain_tables"
@@ -836,17 +835,18 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 9,
+   "prints": 10,
    "targets": [
     "land-check",
     "land-suite",
     "tip-audit"
    ],
    "importers": [
+    "scripts/known_reds.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 348,
+   "lines": 403,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1515,7 +1515,7 @@
    "ir": [
     "receipts"
    ],
-   "lines": 298,
+   "lines": 287,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1655,7 +1655,7 @@
    "module": "scripts/verify_changed.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 11,
+   "prints": 14,
    "targets": [
     "verify-changed"
    ],
@@ -1663,7 +1663,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 338,
+   "lines": 405,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -2054,11 +2054,11 @@
    ]
   },
   "tip-audit": {
-   "total": 61,
+   "total": 69,
    "code": 25,
-   "docs": 2,
+   "docs": 3,
    "tests": 11,
-   "records": 23,
+   "records": 30,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2752,7 +2752,7 @@
    ]
   },
   "scenarios": {
-   "paths": 125,
+   "paths": 119,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2794,22 +2794,16 @@
     "harness/bin/scrub_floor.py",
     "harness/bin/tdt_test_visibility/",
     "harness/bin/tdt_test_visibility/__init__.py",
-    "harness/bin/tdt_test_visibility/binding.py",
-    "harness/bin/tdt_test_visibility/collection.py",
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
-    "harness/bin/tdt_test_visibility/env_names.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
-    "harness/bin/tdt_test_visibility/killer.py",
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
-    "harness/bin/tdt_test_visibility/native.py",
-    "harness/bin/tdt_test_visibility/reason_codes.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
     "harness/bin/tdt_test_visibility/run_completion.py",
@@ -2820,7 +2814,7 @@
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
-    "harness/bin/tdt_test_visibility/vtsummary.py",
+    "harness/bin/tdt_test_visibility/verify_selection.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
     "harness/core/home.py",
@@ -3002,7 +2996,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39034,
+  "orphan_lines": 39144,
   "views_without_ir": 0
  }
 }
