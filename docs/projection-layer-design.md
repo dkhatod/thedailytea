@@ -367,7 +367,7 @@ floor):
 
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
-The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 37,
+The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 38,
 parameter-proofs 68, scenarios 120, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 

@@ -2625,7 +2625,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 37,
+   "paths": 38,
    "universe": 5,
    "command": "make sabotage",
    "declared": [
@@ -2663,6 +2663,7 @@
     "scripts/check_doc_citations.py",
     "scripts/explain_provenance.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
     "scripts/sabotage_catalogue.py",
