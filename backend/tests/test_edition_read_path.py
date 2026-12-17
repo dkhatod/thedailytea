@@ -144,9 +144,7 @@ async def test_conditional_detail_answers_304_with_no_body(
     assert "accept-encoding" in second.headers.get("vary", "").lower()
 
     # A weak form of the same validator still matches (If-None-Match compares weakly).
-    weak = await client.get(
-        f"/v1/editions/{edition_id}", headers={"if-none-match": f"W/{etag}"}
-    )
+    weak = await client.get(f"/v1/editions/{edition_id}", headers={"if-none-match": f"W/{etag}"})
     assert weak.status_code == 304
     assert weak.content == b""
 

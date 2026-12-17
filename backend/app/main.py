@@ -123,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await engine.dispose()
+
     app = FastAPI(lifespan=lifespan)
     app.state.engine = engine
     app.state.settings = settings
@@ -198,7 +199,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
             except Exception:
                 logger.info("readyz: could not read alembic script directory")
-
         body = {"database": database, "migration_head": current_head, "status": status}
         return JSONResponse(body, status_code=200 if status == "ok" else 503)
 

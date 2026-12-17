@@ -1,7 +1,7 @@
 """Edition lookup by number: the open path without a list scan (read-path-1).
 
 `findEdition` on the reader side paged `GET /v1/profiles/{id}/editions?limit=100` until the
-number appeared: 1–5 requests, up to 100 summaries each. This route resolves the number,
+number appeared: 1-5 requests, up to 100 summaries each. This route resolves the number,
 its nearest older/newer neighbours and the sidebar's newest page in one HTTP call, scoped
 to the caller (another reader's paper is 404, never 403).
 """

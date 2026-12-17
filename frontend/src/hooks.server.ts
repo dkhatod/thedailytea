@@ -6,7 +6,7 @@
  * server answered 137 KB / 656 KB of HTML with no `content-encoding` and no
  * `Cache-Control`. Gzip is at the default level; brotli is deliberately not run per request.
  */
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import {

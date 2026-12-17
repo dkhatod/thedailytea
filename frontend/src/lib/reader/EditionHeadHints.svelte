@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { EditionPageData } from '#lib/layout/types';
-	import { editionHeadHints } from '#lib/reader/readPathHints';
+	import type { EditionPageData } from '../layout/types';
+	import { editionHeadHints } from './readPathHints';
 
 	let { data }: { data: EditionPageData } = $props();
 	const hints = $derived(
@@ -24,6 +24,6 @@
 		/>
 	{/each}
 	{#if hints.speculation}
-		<script type="speculationrules">{hints.speculation}</script>
+		{@html `<script type="speculationrules">${hints.speculation}</script>`}
 	{/if}
 </svelte:head>

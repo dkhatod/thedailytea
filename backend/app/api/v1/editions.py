@@ -18,7 +18,7 @@ from time import perf_counter
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -301,7 +301,7 @@ async def list_editions(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
-) -> JSONResponse:
+) -> Response:
     await _own_profile_id(session, user.id, profile_id)
     decoded = _decode_cursor(cursor) if cursor is not None else None
     rows = await query_editions(
@@ -338,7 +338,7 @@ async def get_edition(
     request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JSONResponse:
+) -> Response:
     row = await session.execute(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
@@ -443,7 +443,7 @@ async def get_edition_plan(
     frame: str = Query(default="a4"),
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JSONResponse:
+) -> Response:
     """One frame of a curated edition's page plan, for the reader to draw (ADR-0089 §6).
 
     The plan row is the artifact, so the read is the scope: another reader's edition has no
@@ -475,7 +475,7 @@ async def get_edition_cuts(
     request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JSONResponse:
+) -> Response:
     owned = await session.scalar(
         text("SELECT 1 FROM editions WHERE id = :id AND user_id = :u"),
         {"id": edition_id, "u": user.id},

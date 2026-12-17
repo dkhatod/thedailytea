@@ -13,36 +13,36 @@ import uuid
 from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-_ITEM_COUNT = (
-    " (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei"
-    " WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,"
-)
-_CUT_COUNT = (
-    " (SELECT count(*) FROM edition_cuts c WHERE c.edition_id = e.id AND c.user_id = :u)"
-    " AS cut_count,"
-)
-_COLUMNS = (
-    "e.id, e.number, e.composed_at, e.status, e.cut_window_count, e.cut_seen_count,"
-    + _ITEM_COUNT
-    + _CUT_COUNT
-)
 _MATCH_SQL = text(
-    "SELECT "
-    + _COLUMNS
-    + " (SELECT max(o.number) FROM editions o"
-    " WHERE o.profile_id = e.profile_id AND o.user_id = :u AND o.number < e.number)"
-    " AS previous_number,"
-    " (SELECT min(o.number) FROM editions o"
-    " WHERE o.profile_id = e.profile_id AND o.user_id = :u AND o.number > e.number)"
-    " AS next_number"
-    " FROM editions e JOIN profiles p ON p.id = e.profile_id AND p.user_id = e.user_id"
-    " WHERE e.profile_id = :p AND e.user_id = :u AND e.number = :n"
+    """
+    SELECT e.id, e.number, e.composed_at, e.status,
+           e.cut_window_count, e.cut_seen_count,
+           (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
+             WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
+           (SELECT count(*) FROM edition_cuts c
+             WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count,
+           (SELECT max(o.number) FROM editions o
+             WHERE o.profile_id = e.profile_id AND o.user_id = :u
+               AND o.number < e.number) AS previous_number,
+           (SELECT min(o.number) FROM editions o
+             WHERE o.profile_id = e.profile_id AND o.user_id = :u
+               AND o.number > e.number) AS next_number
+      FROM editions e
+      JOIN profiles p ON p.id = e.profile_id AND p.user_id = e.user_id
+     WHERE e.profile_id = :p AND e.user_id = :u AND e.number = :n
+    """
 )
 _NEIGHBOURS_SQL = text(
-    "SELECT "
-    + _COLUMNS.rstrip(",")
-    + " FROM editions e"
-    " WHERE e.profile_id = :p AND e.user_id = :u AND e.number IN (:prev, :next)"
+    """
+    SELECT e.id, e.number, e.composed_at, e.status,
+           e.cut_window_count, e.cut_seen_count,
+           (SELECT count(DISTINCT ei.item_version_id) FROM edition_items ei
+             WHERE ei.edition_id = e.id AND ei.user_id = :u) AS item_count,
+           (SELECT count(*) FROM edition_cuts c
+             WHERE c.edition_id = e.id AND c.user_id = :u) AS cut_count
+      FROM editions e
+     WHERE e.profile_id = :p AND e.user_id = :u AND e.number IN (:prev, :next)
+    """
 )
 
 
@@ -54,9 +54,7 @@ class EditionLookupRepo:
         self, *, profile_id: uuid.UUID, user_id: uuid.UUID, number: int
     ) -> RowMapping | None:
         """The edition summary plus the numbers of its nearest older/newer neighbours."""
-        rows = await self._session.execute(
-            _MATCH_SQL, {"p": profile_id, "u": user_id, "n": number}
-        )
+        rows = await self._session.execute(_MATCH_SQL, {"p": profile_id, "u": user_id, "n": number})
         return rows.mappings().first()
 
     async def neighbours(

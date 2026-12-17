@@ -27,19 +27,17 @@ def if_none_match_matches(header: str | None, etag: str) -> bool:
     if not header:
         return False
     for candidate in header.split(","):
-        token = candidate.strip()
-        if token == "*":
+        tag = candidate.strip()
+        if tag == "*":
             return True
-        if token.startswith("W/"):
-            token = token[2:].strip()
-        if token == etag:
+        if tag.startswith("W/"):
+            tag = tag[2:].strip()
+        if tag == etag:
             return True
     return False
 
 
-async def etag_body(
-    request: Request, body: Mapping[str, object], cache_control: str
-) -> Response:
+async def etag_body(request: Request, body: Mapping[str, object], cache_control: str) -> Response:
     """The JSON answer with `ETag`/`Cache-Control`/`Vary`, or a bodiless 304."""
     etag = etag_for(body)
     headers = {"ETag": etag, "Cache-Control": cache_control, "Vary": "Accept-Encoding"}

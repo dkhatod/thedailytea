@@ -141,7 +141,13 @@ URLs.
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.
 - Cursor pagination on lists. Editions are immutable, so reads send long-lived
-  `private` cache headers and an ETag.
+  `private` cache headers and a strong ETag; a matching `If-None-Match` answers
+  **304** with no body (RFC 9110 §13.1.2), and every such read states
+  `Vary: Accept-Encoding`. JSON answers above 1 KB are gzipped on the internal hop
+  (`app/http_compression.py`); brotli is not run per request.
+- The reader's open path resolves an edition by number in one call:
+  `GET /v1/profiles/{id}/editions/by-number/{number}` (edition, nearest older/newer
+  neighbours, newest sidebar page — another reader's paper is 404).
 - Secrets are write-only. The API returns only `has_secret: true`.
 - Configurable size and count caps: layout JSON, source config, sources per
   user, papers per user.
@@ -153,7 +159,7 @@ URLs.
 | Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save; `GET /profiles/{id}/status` (why the paper is late or missing: one status reason plus notes; ADR-0044, docs/composition.md §5) |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise; a failed job states `error` — the code — and `reason` — `{kind, code, params}`, e.g. the stage a curated paper could not be printed at) |
-| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
+| History | `GET .../editions`, `GET .../editions/by-number/{number}` (read-path-1: the edition summary, its nearest older/newer neighbours and the newest sidebar page in one call), `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
 | Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
 | Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads` (an open), `PUT /editions/{id}/reads/{item_id}` (every other act on one printed piece: seen unopened, a quick leave, a depth in basis points, a dismissal; one monotonic merge into one row, ADR-0096 amendment 1 §4.1), `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`, `DELETE /reads` (forget what I opened: clears reads, depth and passes; dismissals survive); `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
@@ -171,6 +177,22 @@ Page `load` functions call the API on the internal network through the generated
 client, forwarding the session cookie. A catch-all `/api/*` proxy serves
 browser-initiated calls (strips hop-by-hop headers, caps body size, performs the
 Origin check). The app sets security headers including a strict CSP.
+
+**The read path (`frontend/src/hooks.server.ts`, read-path-1).** The built server gzips
+SSR HTML at the default level and names a strong ETag over the bytes sent; SvelteKit
+answers a matching `If-None-Match` with 304. The edition page carries
+`Cache-Control: private, max-age=300, stale-while-revalidate=86400` and
+`Vary: Accept-Encoding`. The edition route preloads the curated plan
+(`as="fetch"`, `crossorigin="use-credentials"`, `media="(min-width: 700px)"`) and the
+two curated house faces of the first sheet, and emits one **moderate** `<script
+type="speculationrules">` prefetch for the neighbouring older edition only — never
+the archive. The plan route (`/api/editions/[id]/plan/[frame]`) answers its own ETag
+and 304 with `Cache-Control: private, max-age=31536000, immutable`. The
+server-rendered reading-order edition is not hidden from JavaScript readers: it is
+the first frame until the reader has a frame and a plan, so opening an edition shows
+paper before hydration. Off-screen curated sheets use `content-visibility: auto` with
+`contain-intrinsic-size`, curated faces use `font-display: swap`, and the page-1
+picture is `fetchpriority="high"`.
 
 Notebook appearance uses the dedicated SvelteKit `/api/notebook/prefs` route
 (GET/PUT). It forwards the session, browser Origin and public host to the
