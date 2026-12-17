@@ -1,7 +1,7 @@
 # repo-hygiene-pass2 — work log
 
-**Wall clock:** 2026-12-16T22:05:19-05:00 → 22:22:00-05:00 (17 min)   **Commands:** 24   **Guarded seconds:** unknown
-**Tip at start:** 96cc33350   **Tip at end:** debbf61fa   **Files touched:** 10
+**Wall clock:** 2026-12-16T22:05:19-05:00 → 22:25:00-05:00 (20 min)   **Commands:** 31   **Guarded seconds:** unknown
+**Tip at start:** 96cc33350   **Tip at end:** bb0c65110   **Files touched:** 10
 
 ## LOG
 
@@ -33,6 +33,9 @@
 {"t": "~22:19", "stamp": "derived", "cmd": "make verdict BASE=96cc33350", "exit": 2, "why": "UNKNOWN: no verify-fast run in the lake measures this sha; a lane does not run verify-fast (HEAD.md), so the suite evidence is the lander's"}
 {"t": "~22:19", "stamp": "derived", "cmd": "make log-lint", "exit": 1, "why": "25 of 56 tracked logs red across the corpus (pre-existing); repo-hygiene-pass2.md is NOT among them"}
 {"t": "2026-12-16T22:19:54-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_worktree_prune.py scripts/tests/test_script_cli_imports.py scripts/tests/test_explain_targets.py scripts/tests/test_explain_provenance.py scripts/tests/test_view.py scripts/tests/test_projection_census.py scripts/tests/test_static_argv_parity.py -q", "exit": 0, "why": "the 7 owning tests the repo-hygiene worklog names: 100 passed, 1 skipped in 101.57 s — the claim is true again at this tree (the review read 1 failed, 99 passed, 1 skipped at 96cc33350)"}
+{"t": "~22:23", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "final pass at bb0c65110: census unchanged, report --check green, 0 of 4 walls to re-read — every pin matches this tree"}
+{"t": "~22:24", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 0, "why": "final commit: 10 passed in 2.76 s; the committed-census node alone 1 passed in 3.02 s"}
+{"t": "~22:24", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "final commit bb0c65110: 65/66 pass, 1 red (suite receipt — the lander's), 0 of 4 walls STALE, tree clean"}
 ```
 
 ## 1. Where I started, and why there
@@ -175,7 +178,8 @@ Nothing blocked. Two tools would have saved a loop:
 - Pre-existing reds reported, not mine: `make verdict` UNKNOWN (exit 2 — no verify-fast run in the
   lake at this sha, which a lane must not run); `make log-lint` exit 1 (25 of 56 tracked logs red
   corpus-wide, `repo-hygiene-pass2.md` not among them); `make tip-audit ARGS=--require-tip` exit 1
-  with the 1 suite-receipt red (the lander's `make land-suite`) (`evidenced`).
+  with the 1 suite-receipt red (the lander's `make land-suite`) — 65/66, 0 of 4 walls STALE, tree
+  clean at the final commit `bb0c65110` (`evidenced`).
 - Fixed while here: `test_check_sizes_write_tree.py` 1 failed at base -> green at the final tree
   (12 passed with guard + delta) (`evidenced`).
 - Dead-end + recon cost: ~40 s total, `unevidenced` rough.
