@@ -148,7 +148,7 @@ def test_first_minute() -> None:
     make = shutil.which("make")
     assert make, "make is not on PATH: the door cannot be opened, which is the finding"
     done = proc.run(
-        [make, "help"], cwd=REPO, timeout=120
+        [make, "--no-print-directory", "help"], cwd=REPO, timeout=120
     )  # a fixed argv, never a caller's: the door is ours
     assert done.code == 0, (
         f"`make help` exits {done.code}, so the first minute is a refusal:\n"

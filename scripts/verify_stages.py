@@ -55,13 +55,15 @@ def parse(spec: str) -> Stage:
 
 
 def stage_env() -> dict[str, str]:
-    """The environment without make's jobserver flags.
+    """The environment without make's jobserver flags or its sub-make depth.
 
     A nested make that inherits `MAKEFLAGS` but not the jobserver's descriptors warns and falls back
     to `-j1`; the stages are sequential anyway, so the flags buy nothing and the warning is noise.
+    `MAKELEVEL` goes too: GNU make 4.3 prints `make[1]: Entering directory ...` for any make it
+    believes is a sub-make, so a stage that spawns `make` inherited a banner no pinned page counted.
     """
     env = dict(os.environ)
-    for key in ("MAKEFLAGS", "MFLAGS"):
+    for key in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL"):
         env.pop(key, None)
     return env
 
