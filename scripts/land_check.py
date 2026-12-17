@@ -76,7 +76,11 @@ def suite_workers(value: str | None = None) -> str:
 def suite_argv(
     python: str, junit: Path | str, *, tests: str = "scripts/tests", workers: str | None = None
 ) -> tuple[str, ...]:
-    """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share."""
+    """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share.
+
+    `-p no:randomly` is the repo's standard guard: a ratchet reads a set, and a frozen test whose
+    verdict depended on which test ran before it would flip between nights (measured 16 Dec).
+    """
     return (
         python,
         "-m",
