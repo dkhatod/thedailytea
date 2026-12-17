@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 from app.services.ingest import run_ingest
@@ -121,8 +122,6 @@ async def test_a_plugins_skipped_budget_and_the_run_state_reach_the_result(monke
     source = SimpleNamespace(enabled=True, archived=False, plugin_id="test", config={})
 
     async def fake_fetch(*args: object, **kwargs: object) -> list[object]:
-        from typing import Any, cast
-
         ctx = cast(Any, kwargs["ctx"])
         ctx.state["accounting"] = {"offered": 5, "skipped_by_budget": 3}
         ctx.state["next_check_at"] = "2026-12-17T12:05:00+00:00"
