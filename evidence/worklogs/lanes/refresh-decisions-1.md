@@ -132,7 +132,10 @@ grab-completeness-scout study settled the lossless shapes I adopted.
 
 ## 10. Tools I did not use, and why (an enum)
 
-`make find` — not_known before first grep (I grepped). `make explain` — not_known.
-`make cost` — not_known. `make verdict` — not_known (used `static_delta --base`).
-`make reds` — not_needed. `make lanes` — not_known. `make verify-changed` — wrong_shape
-(fell back to the whole suite for plugin paths).
+`make find` — not_known before first grep (I grepped).
+`make explain` — not_known.
+`make cost` — not_known.
+`make verdict` — not_known (used `static_delta --base`).
+`make reds` — not_needed.
+`make lanes` — not_known.
+`make verify-changed` — wrong_shape (fell back to the whole suite for plugin paths).

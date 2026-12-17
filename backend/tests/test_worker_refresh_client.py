@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import httpx
 
@@ -50,7 +50,7 @@ def test_a_source_inside_its_deferral_window_is_not_due() -> None:
     live, deferred = uuid.uuid4(), uuid.uuid4()
     linked = [_Linked(_Source(live)), _Linked(_Source(deferred))]
     due = refresh_defer.due_source_ids(
-        linked,
+        cast(Any, linked),
         None,
         now=now,
         not_before={deferred: now + dt.timedelta(seconds=60)},
@@ -83,7 +83,7 @@ async def test_the_deadline_cut_writes_a_next_attempt_for_each_source(monkeypatc
     now = dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.UTC)
     source_id = uuid.uuid4()
     await refresh_defer.record_deferrals(
-        lambda: FakeSession(),  # type: ignore[arg-type,return-value]
+        cast(Any, lambda: FakeSession()),
         user_id=uuid.uuid4(),
         source_ids=[source_id],
         now=now,
