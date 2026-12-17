@@ -58,6 +58,13 @@
 - Sizes/static/seam/verify-changed/rederive/tip-audit/log-lint receipts: see final commit and
   STATE.md.
 
+- Final receipts at 016cc30c8: verify-changed BASE=0ddc4e9c1 green (321 passed, 1 skipped, 273.6 s);
+  static_delta PASS 0 introduced; sizes 0 over budget (census.py 778 at debt); seam passed;
+  tip-audit 69/70 (suite receipt is the lander's); rederive every pin matches, 0/4 walls stale.
+- Pre-existing flake reproduced on base 0ddc4e9c1: `test_claim_kit.py::test_a_five_path_claim_
+  reads_each_index_once` fails with a cold `.cache/concepts.json` (cached_index rebuild surveys
+  twice); warm cache passes.
+
 ## LOG
 
 ```jsonl
