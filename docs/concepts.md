@@ -8,11 +8,13 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1449 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2614 either way.
+- **1451 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2616 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
+- `make concepts ARGS=--families-py` — Python modules sharing a last stem word: the same signal for
+  `backend/app/`. It reports; it never moves a file.
 
 ## What this index cannot see
 
