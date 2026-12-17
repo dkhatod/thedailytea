@@ -184,9 +184,12 @@ per distinct printed shape, a bounded per-process facts memo, and a bounded iden
 `settle_winner`, before the walk's trace) and a hand-drawn frame's colophon is appended once, on
 the settled paper. Independent trials (scale steps, fill rungs, axis trials, editor alternates)
 fan out through `backend/app/curated/fanout.py` over forked copies of the warm worker process,
-collected in the walk's order; `TDT_COMPOSE_WORKERS` (declared in Settings) overrides the
-capacity profile's rung (`harness/harness.toml`). The measured ladder and proofs live in
-`records/studies/compose-walk-10x-2026-12-17.md`; the bench is unchanged.
+collected in the walk's order and reaped in `finally`; a child answers within `RECV_TIMEOUT_S`
+(`TimeoutError`) and no child outlives the parent (daemons). Width resolves explicit >
+`TDT_COMPOSE_WORKERS` > `Settings.compose_workers` (a value in `.env`) > the capacity profile's
+rung (`harness/harness.toml`); peak RSS per worker is not measured (the bench records no RSS).
+The measured ladder and proofs live in `records/studies/compose-walk-10x-2026-12-17.md`; the
+bench is unchanged.
 
 ### Set 11, reconciled
 

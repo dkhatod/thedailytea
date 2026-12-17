@@ -76,8 +76,8 @@ def _probe_costs(monkeypatch: pytest.MonkeyPatch, day: str) -> list[int]:
 
         return probe
 
-    def counting_fill(plan, style, caps, paper, again, tried):
-        return fill(plan, style, caps, paper, counted(again), tried)
+    def counting_fill(plan, style, caps, paper, again, tried, executor=None):
+        return fill(plan, style, caps, paper, counted(again), tried, executor=executor)
 
     def counting_section(plan, facts, style, caps, paper, again):
         return section(plan, facts, style, caps, paper, counted(again))
@@ -97,10 +97,13 @@ def _probe_costs(monkeypatch: pytest.MonkeyPatch, day: str) -> list[int]:
 def test_a_desk_papers_probe_already_composes_the_paper_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The control: a paper with desks reaches `book.pinned`, so each probe composes once."""
+    """The control: a paper with desks reaches `book.pinned`, so each probe composes at most once."""
     costs = _probe_costs(monkeypatch, PINNED_DAY)
     assert costs, "this day never reaches the fill ladder: pick a day that asks for a move"
-    assert set(costs) == {1}, f"{PINNED_DAY} probes cost {sorted(set(costs))} compositions"
+    # The compose memo serves a probe whose (frame, candidate, step, caps) was already drawn
+    # in the settle loop with zero compositions; any other probe is pinned to one.
+    assert set(costs) <= {0, 1}, f"{PINNED_DAY} probes cost {sorted(set(costs))} compositions"
+    assert 1 in costs, "every probe was a memo hit: the composition count is dead"
 
 
 @pytest.mark.xfail(

@@ -83,3 +83,59 @@ def test_the_axis_findings_run_on_the_printing_paper_not_on_every_candidate() ->
     # frame critiques once, in `settle_winner`).
     assert len(judge.calls) <= 3 < len(steps) + 2
     assert composed.findings
+
+
+def test_the_colophon_is_drawn_once_and_finish_paper_runs_once(monkeypatch) -> None:
+    """One colophon inside the settle, appended once on the settled paper.
+
+    The walk's own result carries the colophon it would print without a ledger; the settle
+    recomposes the chosen paper and draws the colophon exactly once, in `finish_paper`,
+    after every settling pass. Moving the colophon back inside the settle (`pinned` calls
+    `_with_colophon`, `finish=None`) reds here: `settle_colophons` grows per pass and
+    `finish` is zero.
+    """
+    from collections import Counter
+    from functools import wraps
+    from typing import Any
+
+    from app.curated.flow import book
+
+    counts: Counter[str] = Counter()
+    with_colophon = book._with_colophon
+    settle = book.settle_winner
+    in_settle = [False]
+
+    @wraps(with_colophon)
+    def counting_colophon(*args: Any, **kwargs: Any) -> Any:
+        counts["colophons"] += 1
+        if in_settle[0]:
+            counts["settle_colophons"] += 1
+        return with_colophon(*args, **kwargs)
+
+    @wraps(settle)
+    def counting_settle(**kwargs: Any) -> Any:
+        finish = kwargs.get("finish")
+        if finish is not None:
+
+            @wraps(finish)
+            def counting_finish(*args: Any, **opts: Any) -> Any:
+                counts["finish"] += 1
+                return finish(*args, **opts)
+
+            kwargs = {**kwargs, "finish": counting_finish}
+        in_settle[0] = True
+        try:
+            return settle(**kwargs)
+        finally:
+            in_settle[0] = False
+
+    monkeypatch.setattr(book, "_with_colophon", counting_colophon)
+    monkeypatch.setattr(book, "settle_winner", counting_settle)
+    style, _day_unused, plan, facts = _day()
+    paper = compose_book(
+        style=style, plan=plan, facts=facts, frame_id="a4", judge=_CountingJudge(), strict=True
+    )
+    assert paper.pages
+    assert counts["finish"] == 1, counts
+    assert counts["settle_colophons"] == 1, counts
+    assert counts["colophons"] == 2, counts

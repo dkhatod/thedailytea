@@ -61,6 +61,8 @@ def test_the_same_inputs_answer_one_compose_key_and_any_difference_another() -> 
     equal_copy = key(candidate=Candidate({}, {}, {}, plan, reasons=(reason,)))
     assert equal_copy == base
     changed = {
+        "style": key(style=style.model_copy(update={"name": "another-style"})),
+        "cuts": key(cuts={**cuts, "another-cut": next(iter(cuts.values()))}),
         "frame_id": key(frame_id="phone"),
         "step": key(step=0.5),
         "already_settled": key(already_settled=True),
