@@ -2079,9 +2079,9 @@
    ]
   },
   "tip-audit": {
-   "total": 75,
+   "total": 76,
    "code": 27,
-   "docs": 3,
+   "docs": 4,
    "tests": 12,
    "records": 33,
    "code_files": [
