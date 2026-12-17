@@ -30,10 +30,11 @@ from urllib.parse import urlsplit
 
 import httpx
 
-#: Requests in flight to one host at once. 8 so the header-read cap (MAX_CONCURRENT = 8)
-#: is not silently throttled to 4 when the pictures share one host (measured: guardian's
-#: 46 header reads sat behind the 4-slot host cap).
-HOST_CONCURRENCY = 8
+#: Requests in flight to one host at once. 16 so the header-read cap (MAX_CONCURRENT = 8) is
+#: never throttled when pictures share one host (measured: guardian's 46 header reads sat behind
+#: the 4-slot host cap), and one YouTube source's 15 Shorts HEADs fit in one wave (live
+#: 2026-12-17: 15 HEADs 2.65-3.19 s at 8 in flight, 1.61 s at 16). The burst stays 8.
+HOST_CONCURRENCY = 16
 #: Token bucket: burst then refill rate (requests a second) per host.
 HOST_BURST = 8
 HOST_RATE_PER_S = 32.0
