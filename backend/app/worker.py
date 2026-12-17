@@ -30,7 +30,7 @@ from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.jobs import COMPOSE, INGEST
 from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
-from app.services.worker_refresh import (  # noqa: F401 — re-exported for callers and tests
+from app.services.worker_refresh import (
     _fetch_one,
     _refresh,
     refreshes_before_compose,
