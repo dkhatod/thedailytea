@@ -15,10 +15,18 @@ is left is the fallback: a declared load site, a file nothing imports, and a tre
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from harness.core import proc  # pyrefly: ignore[missing-import]  # after the sys.path insert
-from scripts import impact
+# This module imports the repo packages at collection time: the xdist worker that collects it
+# under `make tests -n` has no rootdir on `sys.path` (importlib mode; the root conftest insert is
+# skipped in workers), so the insert is its own -- the same one `harness/tests` modules make.
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import impact  # noqa: E402
 
 MAKEFILE = "selftest:\n\t@echo ok\n"
 MODULE = "VALUE = 1\n"

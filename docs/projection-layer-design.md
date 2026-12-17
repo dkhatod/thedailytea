@@ -156,7 +156,7 @@ named patterns.
 | `scripts/judge.py` | 145 | printer | judge | — | argument (PLAN=): the critic's numbers for one stored plan |
 | `scripts/land_gate.py` | 191 | printer | land-gate | events | one static-gate run at a merge sha, recorded to the lake |
 | `scripts/measure.py` | 653 | renderer | measure,owns | index_doc | argument (TERM=) over the measure index (INDEX_DOC) |
-| `scripts/mem_profile.py` | 455 | renderer | cost,tests | — | argument query: prices one selection's memory |
+| `scripts/mem_profile.py` | 455 | renderer | cost | — | argument query: prices one selection's memory |
 | `scripts/mutation_probe.py` | 548 | printer | mutation-score | — | one mutation run's detection report |
 | `scripts/ops_page.py` | 274 | renderer | ops | — | the five sections of one `make ops` run (page half) |
 | `scripts/owns.py` | 389 | renderer | owns | styles | argument (TERM=) over the ownership index |
@@ -192,7 +192,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs,law-check,verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces,faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 550 | printer | land-check,land-suite,tip-audit | — | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 583 | printer | land-check,land-suite,tests,tip-audit | — | gate runner: land-check sequences the existing verbs |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
@@ -204,7 +204,7 @@ named patterns.
 | `scripts/static_delta.py` | 341 | printer | explain,verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
 | `scripts/test_taxonomy.py` | 637 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
 | `scripts/test_value.py` | 692 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
-| `scripts/tests_cmd.py` | 287 | printer | tests | receipts | runs one pytest selection under memguard; summary echo |
+| `scripts/tests_cmd.py` | 277 | printer | tests | — | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 518 | printer | verdict | escalation,explain_tables | driver of the verdict page; page is verdict_answer.py |
 | `scripts/verify_changed.py` | 404 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 147 | printer | verify-commit,verify-fast | — | gate runner: runs a gate's stages |
@@ -288,7 +288,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 84 | 41 | 11 | 20 | 12 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 85 | 30 | 7 | 23 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 82 | 26 | 4 | 13 | 39 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 13 test files (228 matching lines: `test_tip_audit.py` 101, `test_tip_stamps.py` 50, `test_view.py` 21, `test_tip_inputs.py` 21, `test_land_check.py` 19, eight smaller files 16) |
+| tip-audit | 84 | 26 | 4 | 13 | 41 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 13 test files (228 matching lines: `test_tip_audit.py` 101, `test_tip_stamps.py` 50, `test_view.py` 21, `test_tip_inputs.py` 21, `test_land_check.py` 19, eight smaller files 16) |
 | scorecard | 44 | 19 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -296,7 +296,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-84 + 85 + 82 + 44 = 295 file mentions.
+84 + 85 + 84 + 44 = 297 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 

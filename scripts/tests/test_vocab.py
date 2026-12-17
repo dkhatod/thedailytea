@@ -13,11 +13,17 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
-from harness.core import proc  # pyrefly: ignore[missing-import]
-from scripts import vocab
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import vocab  # noqa: E402
 
 MAKEFILE = """\
 .PHONY: alpha selftest

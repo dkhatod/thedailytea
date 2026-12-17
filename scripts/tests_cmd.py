@@ -33,6 +33,11 @@ Time is the guard's clock: `scripts/memguard.sh` measures the seconds and the pe
 every 0.5 s (so a very short run reports a peak of 0 MB) and its clock is whole seconds, which is
 why the summary line prints `41 s` and not `41.2 s` -- one clock for the number the lake stores.
 
+**The selected run is parallel at the profile clamp.** More than one selected file runs pytest
+through xdist with the shared `land_check.worker_flags` (`-n 2` on `laptop-shared`, `-n 4` on
+`laptop-solo`, `-n auto` on `ci`); one file stays serial. A 28-file selection that took 249.5 s
+serially is the reason: the selection path was the last serial suite in the tree.
+
 Usage:
     make tests FILES="a.py b.py" [WHY="…"] [TIMEOUT=600] [MEM=4000] [DESELECT="<nodeid>"]
 
@@ -42,8 +47,6 @@ Exit: the child's own, as above; 2 for a usage error (no FILES, or a deselect wi
 from __future__ import annotations
 
 import argparse
-import contextlib
-import json
 import os
 import subprocess
 import sys
@@ -55,8 +58,17 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
-import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from land_check import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+    SuiteConfigError,
+    clamped_workers,
+    worker_flags,
+)
 from tests_cap import cap_line  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from tests_record import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+    counts_of,
+    fold_receipt,
+    guard_of,
+)
 
 GUARD = REPO / "scripts" / "memguard.sh"
 RUNNER = ("uv", "run", "python", "scripts/pytest_counts.py")
@@ -65,6 +77,10 @@ USAGE = (
 )
 #: The one flag whose absence of a reason this tool refuses. Named in the refusal itself.
 UNEXPLAINED = "--deselect"
+
+#: Parallel starts at two selected files: one file is one process already and must not pay xdist's
+#: worker spawn, and xdist's startup is measured against a two-file selection in the proof.
+PARALLEL_FROM = 2
 
 #: When `verify-changed` sets `TDTOBS_TESTS_OBSERVE=<stage>`, the guarded pytest runs through
 #: `observe run <stage>` so the run carries per-test rows; a bare `make tests` stays receipt-only.
@@ -101,13 +117,22 @@ def refusal(files: Sequence[str], deselects: Sequence[str], why: str) -> str | N
     return None
 
 
-def child(files: Sequence[str], deselects: Sequence[str], args: str = "") -> list[str]:
-    """The canonical command: pytest's counts runner, the selection, then one flag per deselect.
+def child(
+    files: Sequence[str], deselects: Sequence[str], args: str = "", *, width: str | None = None
+) -> list[str]:
+    """The canonical command: counts runner, the selection, `-q`, the worker flags, the deselects.
 
     `-q` is the lane's own habit (it keeps one line per failure instead of a header block), and
     nothing here changes what pytest decides -- `scripts/pytest_counts.py` only records it.
+
+    A selection of two or more files runs in parallel at the profile clamp with the shared
+    `land_check.worker_flags` (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci` --
+    `width` defaults to `land_check.clamped_workers()`); a single file stays serial because xdist
+    would only add worker startup to a run that is one process anyway.
     """
     argv = [*RUNNER, *files, "-q"]
+    if len(files) >= PARALLEL_FROM:
+        argv += list(worker_flags(clamped_workers() if width is None else width))
     for one in deselects:
         argv += [UNEXPLAINED, one]
     return [*argv, *args.split()]
@@ -192,46 +217,6 @@ def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
     return done.wait()
 
 
-def counts_of(receipt: Path) -> dict[str, int] | None:
-    """The runner's counts, or ``None`` when it wrote none (killed, crashed, usage error)."""
-    path = receipt.with_suffix(".counts.json")
-    if not path.is_file():
-        return None
-    with contextlib.suppress(ValueError, OSError):
-        got = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(got, dict):
-            return {str(key): int(value) for key, value in got.items() if isinstance(value, int)}
-    return None
-
-
-def guard_of(receipt: Path) -> mem_profile.Receipt | None:
-    """The guard's own verdict line: peak, seconds and the exit it saw. `None` = not measured."""
-    if not receipt.is_file():
-        return None
-    with contextlib.suppress(ValueError):
-        return mem_profile.parse_receipt(receipt.read_text(errors="replace"))
-    return None
-
-
-def fold_receipt() -> str:
-    """Fold every unread receipt into the lake; a failure is a warning, never the run's exit.
-
-    The lake is the merge question's input, so a receipt that never lands is a run `make verdict`
-    calls UNKNOWN -- but the run itself already happened, and its exit code is the runner's.
-    """
-    try:
-        sys.path.append(str(REPO / "harness" / "bin"))
-        from tdt_test_visibility import lake, lake_receipts
-
-        conn = lake.connect()
-        try:
-            return f"   lake: {lake_receipts.ingest_receipts(conn)} receipt(s) folded in"
-        finally:
-            conn.close()
-    except Exception as exc:  # the lake is a record, not the measurement
-        return f"   lake: not folded ({type(exc).__name__}: {exc})"
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tests_cmd.py", description=__doc__.splitlines()[0])
     parser.add_argument("--files", default=os.environ.get("TDTOBS_TESTS_FILES", ""))
@@ -250,11 +235,16 @@ def main(argv: list[str] | None = None) -> int:
     if (why := refusal(files, deselects, args.why)) is not None:
         print(why, file=sys.stderr)
         return 2
+    try:
+        width = clamped_workers()  # the profile clamp; a malformed knob refuses before pytest
+    except SuiteConfigError as exc:
+        print(f"tests: exit 2 — NOT MEASURED: {exc}", file=sys.stderr)
+        return 2
 
     with tempfile.TemporaryDirectory(prefix="tdt-tests-") as tmp:
         receipt = Path(tmp) / "guard.receipt"
         code = run_guarded(
-            observed(child(files, deselects, args.args)),
+            observed(child(files, deselects, args.args, width=width)),
             cap_mb=args.mem,
             timeout=args.timeout,
             receipt=receipt,

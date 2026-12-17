@@ -1,27 +1,29 @@
-# STATE — lane land-q65 (landing lane/ci-green-code onto land/final5)
+# STATE — lane land-q66 (landing lane/verify-changed-parallel onto land/final5)
 
-Base = `origin/land/final5` @ `9b69d8f89`; lane reviewed at `feeadeb3d`; worktree `/tmp/wt-lq65`;
-branch `lane/land-q65`; worklog `evidence/worklogs/lanes/land-q65.md`; review verdict
-`harness-local/agent-workflow/reviews/ci-green-code.json` (0 blockers, 5 followups with markers).
+Base = `origin/land/final5` @ `3ba49ad90`; lane reviewed at `83a7078410a`; worktree `/tmp/wt-lq66`;
+branch `lane/land-q66` (rebased lane on `q66-rebased`); worklog
+`evidence/worklogs/lanes/land-q66.md`; review verdict
+`harness-local/agent-workflow/reviews/verify-changed-parallel.json` (0 blockers, 4 followups).
 
 ## Rebase
 
-- `git rebase --onto origin/land/final5 90565a148 feeadeb3d`: 14 lane commits -> 10 kept, 4
-  derived-only dropped empty after resolving `docs/projection-layer-design.md`,
-  `evidence/projection/census.json` and `scripts/tip_stamps.json` to base (`--ours`).
-- **Reconciled `scripts/verify_stages.py::stage_env()`** (landed q64 contract + this lane): pops
-  `MAKEFLAGS`, `MFLAGS` **and** `MAKELEVEL`, then sets `MAKEFLAGS=--no-print-directory`; the
-  docstring states both reasons in 9 lines so the file stays at its recorded budget 147.
-- **Tests from both lanes hold without growing a recorded budget**:
-  `scripts/tests/test_verify_stages.py` stays at its base 175 lines (workflow test pinning
-  `MAKEFLAGS=--no-print-directory` + `MFLAGS` pop); ci-green-code's MAKELEVEL-pop unit test was
-  split out to `scripts/tests/test_stage_env.py` (30 lines, no budget row) — the guard's own
-  "split the file" route, since `--write` refuses to raise a recorded budget.
-- Derived at the rebased tip: census land_check lines 507 -> 550, prints 13 -> 14; tip-audit
-  consumers 80/26/4/13/37 -> 81/26/4/13/38 (the lane worklog record); doc §3 and §6 re-quoted
-  (sum 84+85+81+44 = 294); `check_sizes --write` dry run green (no recorded row moved).
+- `git rebase --onto origin/land/final5 8abaa7ce6 83a7078410a`: 11 lane commits -> 6 kept, 5
+  derived-only dropped empty after resolving `scripts/tip_stamps.json` (twice), `census.json`,
+  `size_budgets.json` and `test_check_sizes_write_tree.py` to base (`--ours`).
+- Reconciled conflicts by keeping both sides: `scripts/tests/test_land_check.py` (HEAD's
+  review-gate tests + the lane's 3 worker-flag tests), `scripts/land_check.py` docstring (HEAD's
+  `--lane` paragraph + the lane's `worker_flags`/`clamped_workers` paragraph),
+  `docs/harness/HOWTO-tooling.md` (one paragraph: lane's selected-path sentence inserted before
+  HEAD's "**CI calls them**" sentence). `STATE.md` took the lane's version, then this landing's.
+- Derived at the rebased tip: sizes `tests_cmd 277`, `tests_record 64`, `test_tests_cmd_parallel
+  131`, `test_tool_inventory 170`, both >=50 name sets re-pinned; census 95 in universe
+  (land_check 583 lines + `tests` target, tests_cmd 277 prints 8 ir [], mem_profile targets
+  `cost`), EXPECTED 172 (tests_record.py), reachable live 304, tip-audit consumers
+  83|26|4|13|40, §3/§6 re-quoted (sum 296); report page re-derived; walls refreshed (sabotage
+  47/47 BITE, parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
 
 ## Next command
 
-`make land-suite` ONCE on the clean tree, commit its receipt alone, then `make land-check
-BASE=9b69d8f89 LANE=ci-green-code`, tip-audit `--require-tip`, merge `--no-ff`, push.
+`make land-suite` ONCE on the clean tree, commit the receipt alone, then `make land-check
+BASE=3ba49ad90 LANE=verify-changed-parallel`, `make tip-audit ARGS=--require-tip`, merge
+`--no-ff`, push, re-run `--require-tip` + owning tests at the post-merge sha.
