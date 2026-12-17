@@ -13,7 +13,11 @@
 {"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_land_check.py scripts/tests/test_escape_rate.py -q", "exit": 0, "why": "23 passed: observed run row + receipt, selection record, escape-rate 7 states/args"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census 96 universe, EXPECTED 174, reachable 308, report page, walls refresh 47/47 BITE"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "70/71: the one red is the suite receipt (lander's, never run land-suite in a lane)"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base c0ca5ef29", "exit": 0, "why": "owning tests over the lane's diff at the final tree"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base c0ca5ef29", "exit": 1, "why": "first run: 1453 passed / 3 failed (provenance row, doc census numbers, view full-budget byte)"}
+{"t": null, "stamp": "none", "cmd": "mutation proofs in a throwaway worktree: drop stage filter / mode filter / receipt digest check / run-row stage check", "exit": 0, "why": "4/4 mutations red the named test (see §3)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base c0ca5ef29", "exit": 1, "why": "second run: 1454 passed / 2 failed (explain_provenance circular import; PINNED_WRITTEN_50 after new module)"}
+{"t": null, "stamp": "none", "cmd": "make escape-rate", "exit": 0, "why": "real shared lake: 3 recorded selections, 0 judged -> NOT MEASURED (no land-suite truth run yet)"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "70/71 at the final commit: only the suite receipt is red (the lander's)"}
 ```
 
 ## 1. Where I started, and why there
