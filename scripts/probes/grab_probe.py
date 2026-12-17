@@ -35,6 +35,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import time
 import uuid
 from collections import defaultdict
@@ -43,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+PLUGINS = ROOT / "plugins"
 sys.path.insert(0, str(ROOT / "backend"))
 
 #: Which source the current task is ingesting; set by the `run_ingest` wrapper.
@@ -391,7 +393,7 @@ async def main(args: argparse.Namespace) -> None:
 
     pid = uuid.UUID(args.profile)
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - one directory before any work starts
     install_wrappers()
 
     if not args.full_compose:
@@ -404,8 +406,9 @@ async def main(args: argparse.Namespace) -> None:
 
     settings = load_settings()
     perf_dir = settings.performance_dir
-    assert perf_dir, "TDT_PERFORMANCE_DIR is not set"
-    loaded, failed = register_plugins(Path("plugins").resolve(), settings.plugins_dir)
+    if not perf_dir:
+        raise SystemExit("TDT_PERFORMANCE_DIR is not set")
+    loaded, failed = register_plugins(PLUGINS, settings.plugins_dir)
     plugins = {p.manifest.id: p for p in loaded}
     engine = db.create_async_engine_from_settings(settings)
     sf = async_sessionmaker(engine, expire_on_commit=False)
@@ -487,7 +490,9 @@ async def main(args: argparse.Namespace) -> None:
 
     async with sf() as session:
         job_row = (
-            await session.execute(sql("select state, last_error from jobs where id=:i"), {"i": job_id})
+            await session.execute(
+                sql("select state, last_error from jobs where id=:i"), {"i": job_id}
+            )
         ).one()
         runs = (
             await session.execute(
@@ -542,23 +547,22 @@ async def main(args: argparse.Namespace) -> None:
     for s in spans:
         if s["source_id"] in per_source and s["stage"] in ("source", "fetch", "store"):
             per_source[s["source_id"]][f"span_{s['stage']}_ms"] = int(s["ms"])
-    for sid, row in per_source.items():
+    for _sid, row in per_source.items():
         row["source_ms"] = (
             row.get("span_source_ms")
             or row.get("run_ms")
             or round(row["phases_ms"].get("run_ingest.total", 0))
         )
         row["local_ms"] = round(row["source_ms"] - row["net_ms"], 1)
-        row["unexplained_ms"] = round(
-            row["source_ms"] - sum(v for k, v in row["phases_ms"].items() if k != "run_ingest.total"), 1
-        )
+        other = sum(v for k, v in row["phases_ms"].items() if k != "run_ingest.total")
+        row["unexplained_ms"] = round(row["source_ms"] - other, 1)
 
     budgets: dict[str, int] = {"reads": 0, "deduped": 0, "skipped": 0}
     for b in BUDGETS:
         for key, value in b.stats().items():
             budgets[key] = budgets.get(key, 0) + value
     budgets["peak"] = max((b.peak for b in BUDGETS), default=0)
-    header_events = [e for e in HEADER_EVENTS]
+    header_events = list(HEADER_EVENTS)
     record: dict[str, Any] = {
         "issue": args.issue,
         "warm": not args.cold,
@@ -570,7 +574,7 @@ async def main(args: argparse.Namespace) -> None:
         "job_state": job_row[0],
         "job_error": job_row[1],
         "wall_ms": round(wall_ms, 1),
-        "spans": {k: v for k, v in sorted(stage_ms.items())},
+        "spans": dict(sorted(stage_ms.items())),
         "wait": dict(WAIT_INFO),
         "loop_stall": {
             "total_ms": round(STALL["total_ms"], 1),
@@ -598,7 +602,7 @@ async def main(args: argparse.Namespace) -> None:
         f"({d.get('slowest_source_ms')}ms) tail_share={d.get('tail_share')}"
         f" local_sum={d.get('local_sum_ms')}ms items={fp['rows']} fp={fp['sha256'][:12]}"
     )
-    for sid, row in sorted(per_source.items(), key=lambda kv: -kv[1]["source_ms"]):
+    for _sid, row in sorted(per_source.items(), key=lambda kv: -kv[1]["source_ms"]):
         print(
             f"  {row['label']:<34} {row.get('status', '-'):<8} {row['source_ms']:>6}ms"
             f" net={row['net_ms']:>6} local={row['local_ms']:>6}"
@@ -612,7 +616,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--profile", default=os.environ.get("GRAB_PROFILE", ""))
     p.add_argument("--issue", type=int, default=0)
-    p.add_argument("--out", default="/tmp/rf1")
+    p.add_argument("--out", default=str(Path(tempfile.gettempdir()) / "grab-probe"))
     p.add_argument("--trigger", choices=("manual", "schedule"), default="manual")
     p.add_argument("--first-edition", action="store_true")
     p.add_argument("--full-compose", action="store_true")

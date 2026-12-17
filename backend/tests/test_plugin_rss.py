@@ -396,4 +396,6 @@ async def test_parsing_a_feed_does_not_stall_the_event_loop(rss) -> None:
         await task
     assert isinstance(items, list) and len(items) == 40
     assert gaps, "the ticker never ran: the loop was blocked from the start"
-    assert max(gaps) < 60.0, f"the loop stalled {max(gaps):.0f} ms while a feed parsed ({parse_ms:.0f} ms of parse)"
+    assert max(gaps) < 60.0, (
+        f"the loop stalled {max(gaps):.0f} ms while a feed parsed ({parse_ms:.0f} ms of parse)"
+    )
