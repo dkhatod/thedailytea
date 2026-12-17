@@ -112,7 +112,7 @@ def run_id_from_pointer(path: Path) -> str | None:
 
 
 def run_id_in_lake(conn: Any, run_id: str) -> bool:
-    """Whether a `runs` row carries ``run_id`` — a join is claimed only when it exists (followup 2)."""
+    """Whether a `runs` row carries ``run_id``: a join is claimed only when it exists."""
     return conn.execute("SELECT 1 FROM runs WHERE run_id = ?", [run_id]).fetchone() is not None
 
 
@@ -137,8 +137,7 @@ def _is_lock_error(exc: BaseException) -> bool:
     """Whether ``exc`` is DuckDB's write-lock contest rather than a real lake failure."""
     text = f"{type(exc).__name__}: {exc}".lower()
     return any(
-        mark in text
-        for mark in ("could not set lock", "conflicting lock", "write-write conflict")
+        mark in text for mark in ("could not set lock", "conflicting lock", "write-write conflict")
     )
 
 
@@ -231,7 +230,7 @@ def record_shadow(base: str, *, root: Path | None = None, pr: str = "local") -> 
     Best-effort by contract: an exception propagates to the caller, which prints why and never
     changes the gate's exit code.
     """
-    from . import lake, selector
+    from . import selector
 
     repo = Path(root) if root is not None else Path.cwd()
     run_id = selection_id()

@@ -407,6 +407,20 @@ run verify-changed -- uv run python scripts/pytest_counts.py …` and the lake g
 receipt-only contract; only the gate asks for the observed run, because its `selection_runs` row
 must join one.
 
+**Every `verify-changed` run also records the nodeid-level shadow selection** — default on, no flag:
+the gate asks `selector.select_tests` the same question `observe affected --record` asks at the
+landing and writes one `selection_runs` row at the tree's `head_sha` (`mode` `coverage`/`fallback`/
+`all` — the selector's own post-fallback mode, never a pre-fallback file list — with its nodeids,
+reasons and changed files, under a `sel-…` selection id) beside the file-level row. The escape
+loop's denominator is a nodeid-level row at `head_sha`, so this lights it on every lane and PR, not
+only at landings. The printed line is `shadow selection recorded · mode <m> · <n> nodeid(s) ·
+selection id <id>`; the file-level row prints `selection recorded · run <id> · mode <mode> · <n>
+test file(s) joined to the run`, or `selection recorded · not measured (selection id <id>) …` when
+the lake does not hold the published run id yet. Recording is telemetry: a lake failure prints
+`selection NOT recorded: <reason>` / `shadow selection NOT recorded: <reason>` and **never changes
+the gate's exit code**, and a fallback row's `selected_nodeids` is empty (the whole suite ran, so
+nothing was selected — the pre-fallback candidate files are not a selection).
+
 **The receipt can be priced in CPU (capacity lane).** `seconds` alone conflates a run asleep on IO
 with one that took four cores for the same wall time, and that conflation is how a profiler would
 recommend the wrong rung. `scripts/memguard.sh` now writes, beside `peak_mb` and `seconds`:
@@ -880,7 +894,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
 | `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted), at most `MAX_WORKTREE_BLOBS` = 5 000 pairs per run | `make verdict`'s content join (ADR-0192); `verified.jsonl`'s closure (`INCREMENTAL.md`); the flake detector's "same inputs" key (`FLAKES.md`) |
-| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its observed test-bearing run (or a `sel-…` id when none started; `mode` = `verify-changed:*`) | `reach`, selector backtests, `make verify-changed`, `report selection-cost` |
+| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its observed test-bearing run (or a `sel-…` id when none started; `mode` = `verify-changed:*`), or the `verify-changed` run's nodeid-level shadow row (`mode` `coverage`/`fallback`/`all`, a `sel-…` id) | `reach`, selector backtests, `make verify-changed`, `report selection-cost` |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
@@ -906,7 +920,7 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 
 - No `--help` per subcommand; USAGE now names every group, flag detail lives here. Unknown report / non-integer `--limit` ⇒ same USAGE, exit 2, offender unnamed — check spellings with `report --list`.
 - Empty lake ≠ zero: pre-first-ingest `sql` says `no lake data yet`; after `$OBS ingest` on an empty home, same queries return real 0-row tables.
-- Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards. It scores only the shadow selector's nodeid-level rows (`mode` `coverage`/`fallback`/`all`); `verify-changed` rows are file-level and stay unscored.
+- Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards. It scores only nodeid-level rows (`mode` `coverage`/`fallback`/`all`) — the landing's shadow selection and the one every `verify-changed` run now writes; `verify-changed` file-level rows (`mode` `verify-changed:*`) stay unscored.
 - Constants, not parameters: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
 - Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is

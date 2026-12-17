@@ -224,7 +224,9 @@ def test_a_fallback_run_joins_the_inner_verify_fast_test_bearing_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=()))
+    monkeypatch.setattr(
+        selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=())
+    )
     probe = tmp_path / "test_probe.py"
     probe.write_text("def test_ok():\n    assert True\n")
     run = RealFallbackRun(probe)
@@ -258,7 +260,9 @@ def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=()))
+    monkeypatch.setattr(
+        selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=())
+    )
     run = FakeRunner()
     code = verify_changed.main(
         ["--base", "HEAD"],
@@ -267,15 +271,13 @@ def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
         select=lambda _root, _base: _selection(),
     )
     assert code == 0, run.calls
-    recorded = _rows(
-        "SELECT run_id, mode FROM selection_runs WHERE mode LIKE 'verify-changed:%'"
-    )
+    recorded = _rows("SELECT run_id, mode FROM selection_runs WHERE mode LIKE 'verify-changed:%'")
     assert len(recorded) == 1, recorded
     run_id, mode = recorded[0]
     assert run_id.startswith("sel-"), run_id
     assert mode == "verify-changed:selected"
     assert _rows("SELECT 1 FROM runs WHERE run_id = ?", [run_id]) == [], "no fabricated run"
-    # The shadow row is recorded too, under its own selection id: no observed run, no fabricated join.
+    # The shadow row is recorded too, under its own selection id: no observed run, no fake join.
     shadow = _shadow_rows()
     assert len(shadow) == 1 and shadow[0][0].startswith("sel-"), shadow
     md = _report_md(tmp_path)
@@ -295,7 +297,7 @@ def _shadow(
     mode: str = "coverage",
     nodeids: tuple[str, ...] = ("scripts/tests/test_mod.py::test_ok",),
 ) -> selector.Selection:
-    """One shadow-selector answer: its nodeids and its post-fallback mode, as `select_tests` returns."""
+    """One shadow-selector answer: its nodeids and post-fallback mode, as `select_tests` gives."""
     found = selector.Selection(
         mode=mode, base="HEAD", head=_head_sha(), changed_files=["scripts/mod.py"]
     )
@@ -357,9 +359,7 @@ def test_a_fallback_run_records_shadow_mode_fallback_and_the_post_fallback_nodei
     monkeypatch.setattr(
         selector,
         "select_tests",
-        lambda *_a, **_k: _shadow(
-            mode="fallback", nodeids=("scripts/tests/test_mod.py::test_fb",)
-        ),
+        lambda *_a, **_k: _shadow(mode="fallback", nodeids=("scripts/tests/test_mod.py::test_fb",)),
     )
     code = verify_changed.main(
         ["--base", "HEAD"],
@@ -380,7 +380,9 @@ def test_a_fallback_row_never_stores_the_pre_fallback_candidate_files(
 ) -> None:
     """followup 4: a fallback runs the whole suite; `selected_nodeids` must not name a subset."""
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=()))
+    monkeypatch.setattr(
+        selector, "select_tests", lambda *_a, **_k: _shadow(mode="fallback", nodeids=())
+    )
     code = verify_changed.main(
         ["--base", "HEAD"],
         run=FakeRunner(),
@@ -436,7 +438,7 @@ def test_a_lake_failure_is_printed_and_never_changes_the_exit_code(
 def test_a_locked_lake_is_retried_so_the_selection_row_lands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """followup 3's root cause: another lane holds the DuckDB write lock; the row must still land."""
+    """followup 3's root cause: another lane holds the DuckDB write lock; the row still lands."""
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
     real = lake.connect
     calls = {"n": 0}
@@ -491,7 +493,7 @@ def test_two_concurrent_selection_writers_both_land_a_row(
     kids = []
     for pr in ("one", "two"):
         ready = tmp_path / f"ready-{pr}"
-        kid = subprocess.Popen(
+        kid = subprocess.Popen(  # noqa: S603 - argv, never a shell
             [
                 sys.executable,
                 "-c",
