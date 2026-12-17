@@ -35,7 +35,7 @@
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 34d5c55b4", "exit": 0, "why": "seam gate passed (plugins, schema checks executed)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches the final tree; walls re-read (sabotage 46/47 1 baseline red, parameter-proofs 17/17 green, scenarios 49, parity 76)"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70 pass, 0 of 4 walls STALE; only red is the suite receipt (evidence/suite_green.json at 99eede796287) — land-suite is the lander's, never run in a lane"}
-{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "extraction-probes-1.md green after the §10 block (36 other pre-existing logs red)"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 2, "why": "extraction-probes-1.md green after the §10 block; command exit 2 only for other lanes' pre-existing red logs"}
 ```
 
 ## 1. Where I started, and why there
