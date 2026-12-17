@@ -96,9 +96,10 @@ def test_the_walk_composes_no_candidate_at_a_step_it_composed_already(
     assert repeats == {}, f"the walk recomposed (frame, candidate, step) keys: {repeats}"
 
     arrangements = len(search.candidates(plan, style))
+    declined = len(arrangement_offer.arrangement_offers(plan, style)) - arrangements
     family = sum(len(names) for names in search.templates_for(plan).values())
-    # The declined incumbent scale walk (len(STEPS)) still counts in the allowance denominator.
-    expected = int((arrangements + family + 1) * len(STEPS) * 0.10)
+    # The declined arrangement option and the crown's incumbent walk (len(STEPS)) still count.
+    expected = int((arrangements + declined + family + 1) * len(STEPS) * 0.10)
     assert allowance == [expected], (allowance, expected)
 
 
