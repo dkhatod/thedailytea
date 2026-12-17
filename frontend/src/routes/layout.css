@@ -150,19 +150,29 @@
 
 /*
  * The edition page is also the no-JS reading path. SvelteKit server-renders it
- * before the reader can measure, so a reload would paint the whole paper and
- * then snap to the reader. app.html marks scripting before the first paint; the
- * edition stays in the DOM (it hydrates normally) but never shows, and the desk
- * takes its place for the one frame before the reader mounts.
+ * before the reader can measure, and the first frame is that paper: showing it
+ * immediately beats a dark desk while the plan and JS arrive (read-path-1).
+ * Reader.svelte keeps this fallback on screen until the camera has a grid and a
+ * plan, so hydration replaces a paper with a paper, not a blank desk.
  */
-html[data-js] .edition-fallback {
-	position: fixed;
-	inset: 0;
-	background: var(--reader-desk, var(--desk));
+
+/* A curated sheet outside the viewport skips style, layout and paint until the
+ * camera brings it back. The box is stated inline (width/height), and the
+ * intrinsic size keeps its place if a skipped sheet is measured. The reading
+ * spread stays ready (`.is-ready`); print walks every sheet through the renderer. */
+.curated-sheet {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 720px auto 1020px;
 }
 
-html[data-js] .edition-fallback > * {
-	display: none;
+.curated-sheet.is-ready {
+	content-visibility: visible;
+}
+
+@media print {
+	.curated-sheet {
+		content-visibility: visible;
+	}
 }
 
 /* A sheet of newsprint: fixed width, paper grain, a lift off the desk. */
