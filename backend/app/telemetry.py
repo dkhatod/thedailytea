@@ -32,13 +32,12 @@ from pathlib import Path
 import duckdb
 import psutil
 
+from app import telemetry_stages
 from app.telemetry_kinds import parse_kinds
 from app.telemetry_report import answer
 from app.telemetry_retention import acquire_lease, maintenance_lock, prune_inactive
 
 logger = logging.getLogger("app.telemetry")
-_SOURCE_STAGES = frozenset({"source", "fetch", "store"})
-_ALLOWED = frozenset({"refresh", "pictures", "compose", "persist", "job"}) | _SOURCE_STAGES
 _OUTCOMES = frozenset({"ok", "partial", "skipped", "failed", "cancelled"})
 _QUEUE_SIZE = 2048
 # Request spans outnumber job stages by orders of magnitude; a bounded queue
@@ -113,14 +112,14 @@ class PerformanceRecorder:
     ) -> None:
         if "jobs" not in self.kinds:
             return
-        if stage not in _ALLOWED or outcome not in _OUTCOMES:
+        if stage not in telemetry_stages.ALLOWED_STAGES or outcome not in _OUTCOMES:
             self.dropped += 1
             return
         # Jobs use integer IDs; reject arbitrary strings to avoid storing content.
         if not job_id.isascii() or not job_id.isdecimal() or len(job_id) > 20:
             self.dropped += 1
             return
-        if (stage in _SOURCE_STAGES) != (source_id is not None):
+        if (stage in telemetry_stages.SOURCE_STAGES) != (source_id is not None):
             self.dropped += 1
             return
         if source_id is not None:

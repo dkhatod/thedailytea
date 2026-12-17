@@ -84,7 +84,7 @@ async def refresh_profile_sources(
     ]
 
     async def one(source_id: uuid.UUID) -> IngestResult | None:
-        started = time.monotonic()
+        started = time.monotonic() if on_source is not None else 0.0
         outcome = "failed"
         async with session_factory() as session:
             try:
