@@ -191,21 +191,6 @@ class Judge:
         )
         return (*stated, *self.art_findings(plan))
 
-    def colophon_findings(self, plan: PagePlan) -> tuple[Reason, ...]:
-        """The critic findings the colophon's reason counts can read, and nothing more.
-
-        `colophon_facts._reasons` counts only findings whose code carries a
-        `colophon.reason.<code>` label and whose `params.item` is a printed story; the art
-        rules that can state such a code are `critic.art.COLOPHON_RULES`. A settled pass
-        that draws the colophon for its numbers pays only them; the paper the reader gets
-        still carries every finding of `axis_findings`.
-        """
-        if self.style is None or self.editorial is None or self.facts is None:
-            return ()
-        from .art import colophon_reasons
-
-        return colophon_reasons(plan, self.editorial, self.facts, self.style)
-
     def art_findings(self, plan: PagePlan) -> tuple[Reason, ...]:
         """Every art-direction finding about this paper, or none when the judge lacks its inputs.
 

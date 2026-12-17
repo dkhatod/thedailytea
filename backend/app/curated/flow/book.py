@@ -131,10 +131,6 @@ def compose(
 
     memo = memo_mod.active()
     workers = executor if executor is not None else fanout.SerialExecutor()
-    #: Pre-colophon papers by their settled paper's pages list identity: the art law reads the
-    #: pages a paper prints before the colophon is appended (the colophon pages are furniture,
-    #: not a body page the air rule judges).
-    pre_colophon: dict[int, PagePlan] = {}
 
     def critique(paper: PagePlan) -> PagePlan:
         """The critic's findings on the one paper that prints (C2, the single carrier).
@@ -145,36 +141,6 @@ def compose(
         """
         with timed(on_stage, "compose.critic"):
             return _with_axis_findings(paper, judge, frame)
-
-    def colophon_critique(paper: PagePlan) -> PagePlan:
-        """The findings a hand-drawn frame's colophon counts, without the rest of the law.
-
-        `colophon_facts._reasons` counts labelled codes only (`critic.art.COLOPHON_RULES`),
-        so a pinned pass that draws the colophon for its numbers reads those rules alone; the
-        full findings arrive on the paper the reader gets, in `settle_winner`.
-        """
-        reader = getattr(judge, "colophon_findings", None)
-        if reader is None:
-            return paper
-        with timed(on_stage, "compose.critic"):
-            return paper.model_copy(update={"findings": [*paper.findings, *reader(paper)]})
-
-    def critique_for_print(bare: PagePlan) -> PagePlan:
-        """Full critic findings on the paper that prints, read on its pre-colophon pages.
-
-        The art law's air rule treats the paper's last page differently from a body page, so
-        it is read on the pages a paper prints before the colophon furniture is appended,
-        exactly as an every-candidate critique read them. The findings are the full law; only
-        the colophon's own counts used `colophon_critique`.
-        """
-        source = pre_colophon.get(id(bare.pages))
-        probe = (
-            bare
-            if source is None
-            else source.model_copy(update={"findings": list(bare.findings)})
-        )
-        with timed(on_stage, "compose.critic"):
-            return _with_axis_findings(probe, judge, frame)
 
     def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
         """The callback the walk calls: one candidate, at one scale, in this edition's frame.
@@ -385,27 +351,22 @@ def compose(
         paper = paper.model_copy(
             update={"findings": [*paper.findings, *first.trace], "score": chosen.score}
         )
+        # A hand-drawn frame's colophon is furniture appended after the settle: the settle's
+        # decisions read the body pages and the printed bodies, never the colophon pages, so
+        # the one colophon the reader gets is drawn once, on the settled paper
+        # (`book.compose.finish`). Every pass of the settle stays a pure compose.
+        return paper
+
+    def finish_paper(paper: PagePlan, settled: EditorialPlan) -> PagePlan:
+        """A hand-drawn frame's colophon, drawn once on the settled paper before its S reasons.
+
+        The critic's findings are already on the paper (in their place before the walk's
+        trace), so the colophon counts the same labelled reasons it counted when every
+        settling pass drew it; the settle's decisions never read the colophon pages.
+        """
         if will_render_composition(settled, facts, style, frame.frame_id):
             return paper
-        # A hand-drawn frame's colophon counts findings the reader will see there, so it is
-        # drawn on a copy carrying just those (`colophon_critique`); the paper stays bare so
-        # `settle_winner` puts the full critic findings on the paper that prints, in one place.
-        colophon = _with_colophon(
-            style,
-            settled,
-            facts,
-            tables,
-            frame,
-            colophon_critique(paper),
-        )
-        pre_colophon[id(colophon.pages)] = paper
-        return paper.model_copy(
-            update={
-                "pages": colophon.pages,
-                "reading_order": colophon.reading_order,
-                "ledger": colophon.ledger,
-            }
-        )
+        return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, cut_ends, variants)
     with timed(on_stage, "compose.settle_pinned"):
@@ -418,8 +379,9 @@ def compose(
             compose=run,
             pinned=pinned,
             cut_ends=cut_ends,
-            critique=critique_for_print,
+            critique=critique,
             executor=workers,
+            finish=finish_paper,
         )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)

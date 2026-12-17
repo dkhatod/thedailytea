@@ -82,29 +82,6 @@ def reasons(
     return tuple(row.finding for row in check(plan, editorial, facts, style))
 
 
-#: The art rules whose findings the colophon's reason counts can read: the ones whose codes
-#: carry a `colophon.reason.<code>` label in the style (`colophon_facts._reasons` counts only
-#: labelled codes with a printed item). A settled pass that hands the colophon these four
-#: rules' findings prints the same colophon as the full law — the rest of the art judge is
-#: only read on the paper the reader gets.
-COLOPHON_RULES: tuple[str, ...] = ("legible", "fitted", "hidden", "stills")
-
-
-def colophon_reasons(
-    plan: PagePlan,
-    editorial: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    style: Style,
-) -> tuple[Reason, ...]:
-    """The findings the colophon's reason counts read, from `COLOPHON_RULES` alone."""
-    ctx = Context.of(plan, editorial, facts, style)
-    return tuple(
-        row.finding
-        for name in COLOPHON_RULES
-        for rule in (ART_RULES[name],)
-        for row in rule(ctx)
-        if f"colophon.reason.{row.finding.code}" in style.labels
-    )
 
 
 __all__ = ["ART_RULES", "check", "reasons"]

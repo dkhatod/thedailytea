@@ -56,6 +56,7 @@ def settle_winner(
     cut_ends: Mapping[str, int] | None = None,
     critique: Callable[[PagePlan], PagePlan] | None = None,
     executor: Any | None = None,
+    finish: Callable[[PagePlan, EditorialPlan], PagePlan] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
@@ -260,6 +261,8 @@ def settle_winner(
     # critic; the page the reader gets carries the same findings in the same order.
     if critique is not None and recomposed and winner.candidate is not None:
         paper = with_critique(paper, winner.trace, critique)
+    if finish is not None and recomposed and winner.candidate is not None:
+        paper = finish(paper, plan)
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
     paper = _with_floor_findings(style, paper, shortened) if shortened else paper
