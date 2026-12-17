@@ -21,8 +21,11 @@
 arrangement_offer.py 38); `rederive` ran (census 95, report unchanged, scenarios re-read green);
 `tip-audit --require-tip` **65/66**: the one red is the lander's `suite green at this tree` receipt
 (read at e058b0691 = `origin/land/final5`; reproduced at base 3b2992c3e: 65/67). `make verify-changed`:
-static green, its `make tests` stage (254 files) was killed at the 600 s timebox and re-run with
-`TIMEOUT=2300` in the background (`make tests FILES="$(cat /tmp/cpl2-run/files.txt)" TIMEOUT=2300`).
+static green, its `make tests` stage (254 files) was killed at the 600 s timebox (exit 124) and, re-run
+with `TIMEOUT=2300`, killed again at the **4000 MB guessed memory cap** (exit 137, 0 failing, 17 % in
+at 1168 s, peak 4102 MB) — a wide gate for the owner. Neighbour tests run directly: 58 passed,
+8 skipped (12 s) for `compose_plans/book/compose_db/cache_isolation/compose_page`, plus 37 passed +
+1 xfailed and 4 passed for the other six files named in the worklog.
 **Next command:** land after `lane/curated-prune-templates`; the lander runs `make land-suite`.
 
 **Open question:** the `+0.5`/`+1.0` scale steps (1 010 ms/issue) wait on the budget-as-input design;
