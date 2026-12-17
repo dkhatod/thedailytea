@@ -78,14 +78,32 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="land-suite",
         does=(
-            "runs `uv run pytest scripts/tests -q --junitxml=...` on a clean tree and writes "
-            "`evidence/suite_green.json` (digest over `git ls-files -s` minus the receipt)"
+            "runs the full `scripts/tests` suite on a clean tree through `observe run land-suite` "
+            "(parallel xdist argv; the truth run's `runs`/`test_results` rows land in the lake) "
+            "and writes `evidence/suite_green.json` from that run row (digest over `git "
+            "ls-files -s` minus the receipt); with `BASE=<tip>` it first records the landing's "
+            "shadow selection at the tree's head sha (`observe affected --record`)"
         ),
         because=(
             "its exit code is pytest's own and the answer is the receipt it writes, which "
             "tip-audit's suite check grades; a dirty tree is refused (exit 2) and a failing "
             "suite writes no receipt, so it is not a fourth verify-* gate. CI invokes it on the "
             "merge candidate (verify.yml's land-suite job, push to `land/**`)"
+        ),
+    ),
+    NonGate(
+        target="escape-rate",
+        does=(
+            "prints the landing's escape rate over the last recorded shadow selections: "
+            "`NOT MEASURED` / `judged — 0 not-selected failure pairs` / `K of N not-selected "
+            "failure pairs`, with the excused / pre-existing split and the over-selection "
+            "(selected nodeids that passed over selected nodeids the truth run contained) — one "
+            "line per landing from `impact_numbers.escape_report` over `compute_escapes`"
+        ),
+        because=(
+            "a reading, not a gate: thresholds stay reported until ≥12 judged landings "
+            "(records/studies/escape-evaluation-2026-12-16.md), so exit 0 covers both `K of N` "
+            "and NOT MEASURED; exit 2 only refuses an argument the tool cannot honour"
         ),
     ),
     NonGate(

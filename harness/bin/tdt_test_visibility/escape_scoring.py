@@ -23,13 +23,23 @@ from .selector_common import (
     is_flaky,
 )
 
+#: The stage the landing's truth run writes: `scripts/land_check.py::run_suite` runs the full
+#: `scripts/tests` suite through `observe run land-suite -- ...`, so this stage is the full
+#: universe at the landed sha. Another observed stage at the same sha (a partial fast run, e.g.
+#: `ci-backend-fast`) is NOT a truth run: tests it never executed would read as "no escapes".
+TRUTH_STAGE = "land-suite"
 
-def _clean_runs_at(conn: Any, sha: str | None, *, with_tests: bool) -> list[str]:
+
+def _clean_runs_at(
+    conn: Any, sha: str | None, *, with_tests: bool, stage: str | None = None
+) -> list[str]:
     """Trusted observed runs whose clean git snapshot measured exactly ``sha``.
 
     A run at another sha, or on a dirty tree, is not a truth run for a
     selection recorded at ``sha``: its failures are not attributable to that
-    tree. ``with_tests`` excludes receipt/crashed runs that measured no tests.
+    tree. ``with_tests`` excludes receipt/crashed runs that measured no tests;
+    ``stage`` names one stage (the landing's full `land-suite` truth run) and
+    leaves the base-failure question open when ``None``.
     """
     if not sha:
         return []
@@ -37,17 +47,22 @@ def _clean_runs_at(conn: Any, sha: str | None, *, with_tests: bool) -> list[str]
         "SELECT r.run_id FROM runs r JOIN git_snapshots g ON g.run_id = r.run_id"
         " WHERE g.sha = ? AND g.dirty = false AND r.verdict IN ('green', 'red')"
     )
+    params: list[Any] = [sha]
+    if stage is not None:
+        sql += " AND r.stage = ?"
+        params.append(stage)
     if with_tests:
         sql += " AND EXISTS (SELECT 1 FROM test_results t WHERE t.run_id = r.run_id)"
     sql += " ORDER BY r.started_at DESC, r.run_id DESC"
-    return [str(row[0]) for row in _rows(conn, sql, [sha])]
+    return [str(row[0]) for row in _rows(conn, sql, params)]
 
 
 def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -> dict[str, Any]:
     """Score a recorded selection against the truth run at its sha.
 
-    A truth run is a trusted observed run whose clean git snapshot is the
-    selection's ``head_sha`` -- another sha's run never counts. A failure pair
+    A truth run is the landing's full `stage='land-suite'` observed run whose clean git snapshot
+    is the selection's ``head_sha`` -- another sha's run, a dirty tree or another stage (a
+    partial run at the same sha) never counts. A failure pair
     (nodeid, signature) in the truth run escapes unless its nodeid was selected,
     the nodeid was already failing at the ``base_sha`` (pre-existing), the nodeid
     is flaky on prior history, or the signature was seen before the selection.
@@ -71,7 +86,7 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     selected = {str(n) for n in (selected_raw or [])}
     created = _as_naive(created_raw)
 
-    truth_ids = _clean_runs_at(conn, head_sha, with_tests=True)
+    truth_ids = _clean_runs_at(conn, head_sha, with_tests=True, stage=TRUTH_STAGE)
     outcomes: dict[str, set[str]] = {}
     pairs: set[tuple[str, str]] = set()
     if truth_ids:
@@ -152,6 +167,7 @@ def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -
     result: dict[str, Any] = {
         "run_id": selection_run_id,
         "pr": str(pr),
+        "head_sha": head_sha,
         "judged": judged,
         "truth_runs": len(truth_ids),
         "escaped": len(escaped_pairs),

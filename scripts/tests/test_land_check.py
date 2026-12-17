@@ -218,48 +218,82 @@ def test_suite_mode_refuses_a_dirty_tree_with_exit_2_and_writes_no_receipt(tmp_p
     assert not (root / land_check.RECEIPT).exists()
 
 
-def _fake_pytest(code: int, junit: bool = True):
-    def fake(argv, *, cwd=None, timeout=None):
+def _lake(path: Path):
+    """Read-only connection to a temp lake the test built (duckdb is a project dependency)."""
+    import duckdb
+
+    return duckdb.connect(str(path), read_only=True)
+
+
+def _fake_observed(code: int, run_id: str = "run-1"):
+    """A fake `observe run land-suite`: writes its run id to the caller's file, returns pytest's."""
+
+    def fake(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
         if argv[0] == "git":
             return proc.run(argv, cwd=cwd, timeout=timeout)
-        if junit and code == 0:
-            target = Path(cwd or ".") / land_check.JUNIT
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                '<testsuite tests="3" failures="0" errors="0" skipped="1"></testsuite>\n',
-                encoding="utf-8",
-            )
-        return Ran(
-            code, "1 passed\n" if code == 0 else "1 failed\n", "", tuple(str(a) for a in argv)
+        Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
+            json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
         )
+        return Ran(code, "1 passed\n" if code == 0 else "1 failed\n", "", argv)
 
     return fake
 
 
-def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(
+_GREEN_ROW = {
+    "stage": "land-suite",
+    "exit_code": 0,
+    "verdict": "green",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 1,
+}
+
+
+def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _repo(tmp_path)
-    seen: list[tuple[str, ...]] = []
+    seen: list[tuple[tuple[str, ...], dict[str, str]]] = []
+    asked: list[str | None] = []
+    observed = _fake_observed(0)
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         if argv[0] != "git":
-            seen.append(argv)
-        return _fake_pytest(0)(argv, cwd=cwd, timeout=timeout)
+            seen.append((argv, dict(env or {})))
+        return observed(argv, cwd=cwd, env=env, timeout=timeout)
 
+    def fake_row(run_id):
+        asked.append(run_id)
+        return dict(_GREEN_ROW)
+
+    monkeypatch.setattr(land_check, "run_row", fake_row)
     monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
     assert land_check.run_suite(root=root, run=fake, python="py") == 0
-    argv = seen[-1]
-    assert argv[:3] == ("py", "-m", "pytest")
-    assert argv[argv.index("-n") + 1] == "auto"
-    assert argv[argv.index("--dist") + 1] == "loadfile"
-    assert argv[argv.index("-p") + 1] == "no:randomly"
+    argv, env = seen[-1]
+    assert argv[:5] == (
+        "py",
+        str(land_check.OBSERVE),
+        "run",
+        "land-suite",
+        "--",
+    )
+    pytest_argv = argv[5:]
+    assert pytest_argv[:3] == ("py", "-m", "pytest")
+    assert pytest_argv[pytest_argv.index("-n") + 1] == "auto"
+    assert pytest_argv[pytest_argv.index("--dist") + 1] == "loadfile"
+    assert pytest_argv[pytest_argv.index("-p") + 1] == "no:randomly"
+    assert not any("--junitxml" in one for one in pytest_argv), (
+        "the observer refuses a caller's --junitxml: the counts come from the run row"
+    )
+    assert land_check.RUN_ID_OUT_ENV in env, "the caller needs the run's own id"
+    assert asked == ["run-1"], "the receipt's counts are that run row's, never a parsed log"
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 1)
     assert receipt["digest"] == land_check.tree_digest(root)
     assert receipt["sha"] == land_check.head_sha(root)
-    assert receipt["junit"] == land_check.JUNIT
+    assert receipt["run"] == "run-1"
     assert receipt["workers"] == "auto"
     assert set(receipt) == {
         "digest",
@@ -269,14 +303,14 @@ def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(
         "skipped",
         "seconds",
         "workers",
-        "junit",
+        "run",
         "when",
     }
 
     capped = _repo(tmp_path / "cap")
     monkeypatch.setenv(land_check.WORKERS_ENV, "3")
     assert land_check.run_suite(root=capped, run=fake, python="py") == 0
-    assert seen[-1][seen[-1].index("-n") + 1] == "3"
+    assert seen[-1][0][seen[-1][0].index("-n") + 1] == "3"
     assert json.loads((capped / land_check.RECEIPT).read_text())["workers"] == "3"
 
     refused = _repo(tmp_path / "refused")
@@ -288,8 +322,92 @@ def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(
 
     red_root = _repo(tmp_path / "red")
     monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
-    assert land_check.run_suite(root=red_root, run=_fake_pytest(1, junit=False), python="py") == 1
+    assert land_check.run_suite(root=red_root, run=_fake_observed(1), python="py") == 1
     assert not (red_root / land_check.RECEIPT).exists(), "a failing suite must write no receipt"
+
+    # Exit 0 from pytest is not enough: the run row is the truth, and a row that is missing,
+    # not `land-suite`, or not green refuses the receipt instead of certifying it.
+    for index, bad in enumerate(
+        (None, {**_GREEN_ROW, "stage": "verify"}, {**_GREEN_ROW, "failed": 1})
+    ):
+        bad_root = _repo(tmp_path / f"bad-{index}")
+        monkeypatch.setattr(land_check, "run_row", lambda _run_id, row=bad: row)
+        assert land_check.run_suite(root=bad_root, run=_fake_observed(0), python="py") == 2
+        assert not (bad_root / land_check.RECEIPT).exists()
+
+
+def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real observer, real temp lake: one `runs` row, its `test_results`, one git snapshot at the
+    tree's sha, and a receipt whose digest survives committing only the receipt."""
+    root = _repo(tmp_path)
+    (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n", encoding="utf-8")
+    (root / "scripts" / "tests").mkdir(parents=True)
+    (root / "scripts" / "tests" / "test_ok.py").write_text(
+        "def test_ok():\n    assert True\n", encoding="utf-8"
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "suite")
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+
+    assert land_check.run_suite(root=root) == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    conn = _lake(tmp_path / "vis" / "visibility.duckdb")
+    try:
+        runs = conn.execute(
+            "SELECT stage, exit_code, verdict, passed, failed FROM runs WHERE run_id = ?",
+            [receipt["run"]],
+        ).fetchall()
+        results = conn.execute(
+            "SELECT nodeid, outcome FROM test_results WHERE run_id = ?", [receipt["run"]]
+        ).fetchall()
+        snapshots = conn.execute(
+            "SELECT sha, dirty FROM git_snapshots WHERE run_id = ?", [receipt["run"]]
+        ).fetchall()
+    finally:
+        conn.close()
+    assert runs == [("land-suite", 0, "green", 1, 0)], runs
+    assert results == [("scripts/tests/test_ok.py::test_ok", "passed")], results
+    assert snapshots == [(land_check.head_sha(root), False)], snapshots
+    assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (1, 0, 0)
+    before = land_check.tree_digest(root)
+    assert receipt["digest"] == before
+    _git(root, "add", land_check.RECEIPT)
+    _git(root, "commit", "-qm", "receipt only")
+    assert land_check.tree_digest(root) == before, "committing only the receipt keeps the digest"
+    audit = tip_audit.Audit()
+    land_check.suite_green(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.OK]
+
+
+def test_the_landing_records_its_shadow_selection_at_the_head_sha(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`BASE=<tip>` records one `selection_runs` row at the tree's head sha before the suite:
+    `escape_report` can then join the truth run to a selection with no federation."""
+    root = _repo(tmp_path)
+    base = land_check.head_sha(root)
+    (root / "a.py").write_text("VALUE = 2\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "head")
+    head = land_check.head_sha(root)
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+
+    code, detail = land_check.record_selection(base, root)
+    assert code == 0, detail
+    assert head[:12] in detail and "mode=" in detail, detail
+    conn = _lake(tmp_path / "vis" / "visibility.duckdb")
+    try:
+        rows = conn.execute("SELECT pr, head_sha, mode FROM selection_runs").fetchall()
+    finally:
+        conn.close()
+    assert len(rows) == 1, rows
+    pr, head_sha, mode = rows[0]
+    assert pr == head and head_sha == head
+    assert mode in ("coverage", "fallback", "all"), mode
+    capsys.readouterr()
 
 
 def test_missing_or_non_sha_base_is_exit_2_not_measured(capsys: pytest.CaptureFixture[str]) -> None:
