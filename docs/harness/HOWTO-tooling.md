@@ -39,7 +39,8 @@ than felt.
 **`verify-static-changed` runs the doc-citation sweep in both arms (+2.5 s).**
 `scripts/check_doc_citations.py` joined `SCOPED_STATIC` and the 0-python arm on 17 Dec, after a review
 measured `verify-static-changed BASE=0ddc4e9c1` green over 51 files while the sweep exited 1 on a root
-page's citation (`STATE.md:31` -> `scripts/explain_provenance.py:569`, range past the file). It takes
+page's citation (`STATE.md:31` pointed at the `trial-report` row, now
+`scripts/explain_provenance_rows.py:565`; the sweep said `range past the file`). It takes
 no file list: its floor (`FLOOR_CITATIONS`) is a whole-tree count per population, so a subset run is
 NOT_MEASURED, not faster. Measured on this tree, warm: 2.72 / 2.36 / 2.78 s alone; the python-changed
 arm 9.48 s -> 11.95 s median (3 runs each: 9.69/9.48/9.27 without, 11.84/11.95/12.49 with) and the
@@ -175,7 +176,8 @@ than felt.
 **`verify-static-changed` runs the doc-citation sweep in both arms (+2.5 s).**
 `scripts/check_doc_citations.py` joined `SCOPED_STATIC` and the 0-python arm on 17 Dec, after a review
 measured `verify-static-changed BASE=0ddc4e9c1` green over 51 files while the sweep exited 1 on a root
-page's citation (`STATE.md:31` -> `scripts/explain_provenance.py:569`, range past the file). It takes
+page's citation (`STATE.md:31` pointed at the `trial-report` row, now
+`scripts/explain_provenance_rows.py:565`; the sweep said `range past the file`). It takes
 no file list: its floor (`FLOOR_CITATIONS`) is a whole-tree count per population, so a subset run is
 NOT_MEASURED, not faster. Measured on this tree, warm: 2.72 / 2.36 / 2.78 s alone; the python-changed
 arm 9.48 s -> 11.95 s median (3 runs each: 9.69/9.48/9.27 without, 11.84/11.95/12.49 with) and the
