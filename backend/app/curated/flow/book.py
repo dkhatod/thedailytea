@@ -27,7 +27,8 @@ from .arrangement_cost import _cost
 from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
-from . import fanout, memo as memo_mod
+from . import memo as memo_mod
+from .. import fanout
 from .compose_settle import settle_winner, with_critique
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions

@@ -609,6 +609,7 @@ def make_plan_set(
     cadence: Mapping[str, int] | None = None,
     no_fit_ids: Collection[str] = (),
     style: Style | None = None,
+    executor: object | None = None,
 ) -> PlanSet:
     """Build the incumbent and one whole plan per admissible form and lead.
 
@@ -633,28 +634,39 @@ def make_plan_set(
     # placement a desk gave room to may not be in the whole day's selection, and its own cut
     # and reasons are what the judge chose (`editor/desk_plan.py`).
     emitted = {placement.item.item_id: placement for placement in placements}
-    for choice in eligible_leads(placements)[1:] if placements else ():
-        alternate = make_plan(
-            edition,
-            cut_rule=cut_rule,
-            words_per_minute=words_per_minute,
-            cadence=cadence,
-            no_fit_ids=no_fit_ids,
-            style=style,
-            lead_override=emitted[choice.item_id],
-        )
-        variants.append(PlanVariant(alternate, "lead", choice.reason, choice.reason))
+    lead_choices = list(eligible_leads(placements)[1:]) if placements else []
+    decisions = []
     if style is not None and base.lead is not None:
         items, entries = printed_items(base, facts)
-        decisions = select_routes(
-            items,
-            entries,
-            style=style,
-            desk_ids=style.desk_ids() if style else (),
-            desks={desk.desk_id for desk in base.desks if desk.item_ids},
+        decisions = list(
+            select_routes(
+                items,
+                entries,
+                style=style,
+                desk_ids=style.desk_ids() if style else (),
+                desks={desk.desk_id for desk in base.desks if desk.item_ids},
+            )[1:]
         )
-        for decision in decisions[1:]:
-            alternate = make_plan(
+    # Every alternate is one whole `make_plan` over the same edition and the same base, so
+    # the alternates are independent: measure them in one batch over the fan-out (the parent
+    # already holds the edition), and append them in the editor's own order below.
+    tasks = [
+        (
+            lambda choice=choice: make_plan(
+                edition,
+                cut_rule=cut_rule,
+                words_per_minute=words_per_minute,
+                cadence=cadence,
+                no_fit_ids=no_fit_ids,
+                style=style,
+                lead_override=emitted[choice.item_id],
+            )
+        )
+        for choice in lead_choices
+    ]
+    tasks += [
+        (
+            lambda decision=decision: make_plan(
                 edition,
                 cut_rule=cut_rule,
                 words_per_minute=words_per_minute,
@@ -663,14 +675,26 @@ def make_plan_set(
                 style=style,
                 route_override=decision,
             )
-            variants.append(
-                PlanVariant(
-                    alternate,
-                    "form",
-                    decision.selection.reasons[0],
-                    _lead_reason(alternate, facts),
-                )
+        )
+        for decision in decisions
+    ]
+    if len(tasks) > 1 and executor is not None:
+        alternates = executor.map(tasks)  # type: ignore[attr-defined]
+    else:
+        alternates = [task() for task in tasks]
+    for index, choice in enumerate(lead_choices):
+        variants.append(PlanVariant(alternates[index], "lead", choice.reason, choice.reason))
+    offset = len(lead_choices)
+    for index, decision in enumerate(decisions):
+        alternate = alternates[offset + index]
+        variants.append(
+            PlanVariant(
+                alternate,
+                "form",
+                decision.selection.reasons[0],
+                _lead_reason(alternate, facts),
             )
+        )
     return PlanSet(tuple(variants))
 
 

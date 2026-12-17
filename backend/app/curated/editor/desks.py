@@ -61,6 +61,24 @@ def stated_rooms(source_desks: Mapping[str, str | None]) -> dict[str, str]:
     return {desk: "usual" for desk in source_desks.values() if desk}
 
 
+_OPEN: dict[tuple[object, ...], tuple[object, object, object, object, tuple[DeskRecord, ...]]] = {}
+_OPEN_MAX = 256
+
+
+def _open_key(
+    style: Style,
+    rooms: Mapping[str, str] | None,
+    hidden: Collection[str],
+    order: Mapping[str, int] | None,
+) -> tuple[object, ...]:
+    return (
+        id(style),
+        tuple(sorted((rooms or {}).items())),
+        tuple(sorted(hidden)),
+        tuple(sorted((order or {}).items())),
+    )
+
+
 def open_desks(
     style: Style,
     rooms: Mapping[str, str] | None = None,
@@ -77,6 +95,19 @@ def open_desks(
     (ADR-0138). `order` moves a desk to the reader's position; desks it does not name keep the
     style's order after those it does, among siblings. A parent precedes its children.
     """
+    key = _open_key(style, rooms, hidden, order)
+    hit = _OPEN.get(key)
+    rooms_key = key[1]
+    hidden_key = key[2]
+    order_key = key[3]
+    if (
+        hit is not None
+        and hit[0]() is style  # type: ignore[operator]
+        and hit[1] == rooms_key
+        and hit[2] == hidden_key
+        and hit[3] == order_key
+    ):
+        return hit[4]
     stated = rooms or {}
     placed = order or {}
     kept = [
@@ -109,7 +140,13 @@ def open_desks(
     # Do not drop a malformed cycle; the style validator can report it independently.
     for row in kept:
         append_tree(row)
-    return tuple(result)
+    out = tuple(result)
+    if len(_OPEN) >= _OPEN_MAX:
+        _OPEN.clear()
+    import weakref
+
+    _OPEN[key] = (weakref.ref(style), rooms_key, hidden_key, order_key, out)
+    return out
 
 
 def _outranks(

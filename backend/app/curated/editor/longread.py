@@ -64,9 +64,15 @@ class LongRead:
     """
 
 
+_COMMERCE: dict[int, tuple[object, bool]] = {}
+
+
 def is_commerce(item: ItemFacts) -> bool:
     """Whether the facts state that this item sells something (owner decision 24)."""
-    return (
+    hit = _COMMERCE.get(id(item))
+    if hit is not None and hit[0]() is item:  # type: ignore[operator]
+        return hit[1]
+    answer = (
         judge_form(
             title=item.title,
             deck=item.deck,
@@ -75,6 +81,12 @@ def is_commerce(item: ItemFacts) -> bool:
         ).form
         == "commerce"
     )
+    if len(_COMMERCE) >= 4096:
+        _COMMERCE.clear()
+    import weakref
+
+    _COMMERCE[id(item)] = (weakref.ref(item), answer)
+    return answer
 
 
 def prints_full(plan: EditorialPlan, item_id: str) -> bool:

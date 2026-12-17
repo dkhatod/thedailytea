@@ -133,6 +133,16 @@ def judge_form(
 #: that reuse an id from borrowing an answer. Only the printed form is stored.
 _FORM_MAX = 4096
 _FORMS: dict[tuple[object, ...], Form] = {}
+#: Fast path by the item object itself: the same immutable facts object asks for its form
+#: many times in one editorial pass (a weak reference, so no facts are kept alive here).
+_ITEM_FORMS: dict[int, tuple[object, Form]] = {}
+
+
+def _item_form(item: "ItemFacts") -> Form | None:
+    hit = _ITEM_FORMS.get(id(item))
+    if hit is not None and hit[0]() is item:  # type: ignore[operator]
+        return hit[1]
+    return None
 
 
 def _form_key(item: ItemFacts) -> tuple[object, ...]:
@@ -156,6 +166,9 @@ def form_of(item: ItemFacts) -> Form:
     Both layers read this rule: the editor refuses a commerce lead, and the composer
     names the same form on a printed row. One function keeps them from disagreeing.
     """
+    known = _item_form(item)
+    if known is not None:
+        return known
     key = _form_key(item)
     form = _FORMS.get(key)
     if form is None:
@@ -171,6 +184,11 @@ def form_of(item: ItemFacts) -> Form:
         if len(_FORMS) >= _FORM_MAX:
             _FORMS.clear()
         _FORMS[key] = form
+    if len(_ITEM_FORMS) >= _FORM_MAX:
+        _ITEM_FORMS.clear()
+    import weakref
+
+    _ITEM_FORMS[id(item)] = (weakref.ref(item), form)
     return form
 
 

@@ -56,7 +56,7 @@ from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
-from app.curated.flow import fanout as fanout_mod
+from app.curated import fanout as fanout_mod
 from app.curated.flow import memo as memo_mod
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
@@ -466,6 +466,7 @@ class CuratedComposeService:
         for entry in capped:
             source_id = source_by_item[str(entry["item_id"])]
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
+        executor = fanout_mod.executor()
         with timed(on_stage, "compose.editorial"):
             variants = await self.editorial_set(
                 profile=profile,
@@ -479,6 +480,7 @@ class CuratedComposeService:
                 cut_rule=style.body_cut,
                 style=style,
                 fullest_desk=fullest_desk,
+                executor=executor,
             )
         return CuratedRun(
             edition_id=edition_id,
@@ -493,7 +495,7 @@ class CuratedComposeService:
                 goodbye=goodbye_words(getattr(profile, "schedule", None), now),
                 variants=variants.variants,
                 on_stage=on_stage,
-                executor=fanout_mod.executor(),
+                executor=executor,
             ),
             left_out=tuple(left_out),
         )
@@ -657,6 +659,7 @@ class CuratedComposeService:
         cut_rule: CutRule,
         style: Style | None = None,
         fullest_desk: str | None = None,
+        executor: object | None = None,
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(
@@ -677,4 +680,5 @@ class CuratedComposeService:
                 words_per_minute=words_per_minute,
                 cut_rule=cut_rule,
                 style=style,
+                executor=executor,
             )

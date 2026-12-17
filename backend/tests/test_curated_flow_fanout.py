@@ -11,7 +11,8 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from app.curated.flow import arrange, fanout, search, settle_ends
+from app.curated import fanout
+from app.curated.flow import arrange, search, settle_ends
 from app.curated.flow.book import compose as compose_book
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
