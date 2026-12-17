@@ -1,7 +1,7 @@
 # selection-shadow-dedupe — work log
 
-**Wall clock:** 2026-12-16T22:18:00-05:00 → 2026-12-16T23:05:00-05:00 (~47 min)   **Commands:** 21   **Guarded seconds:** ~94 s (`verify-changed` 83.7 s + static 8.0 s; walls-refresh 154 s reported separately)
-**Tip at start:** f5d410729   **Tip at end:** 9ef96365d (+ the stamp/worklog commits)   **Files touched:** 8
+**Wall clock:** 2026-12-16T22:18:00-05:00 → 2026-12-16T23:05:00-05:00 (~47 min)   **Commands:** 19 LOG rows (18 commands + the lane-start row)   **Guarded seconds:** verify-changed 83.7 s + 75.3 s, walls-refresh 111.8 s (measured)
+**Tip at start:** f5d410729   **Tip at end:** ef2fccac1 (+ this worklog commit)   **Files touched:** 9
 
 ## LOG
 
@@ -21,6 +21,10 @@
 {"t": "~22:50", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base f5d410729", "exit": 0, "why": "PASS — 0 introduced in ruff/format/pyrefly/sizes"}
 {"t": "~22:51", "stamp": "derived", "cmd": "make verdict BASE=f5d410729", "exit": 2, "why": "UNKNOWN: escalated — selector.py and verify_selection.py are on the lake declared list, so the verdict gate stands aside and names verify-fast (not run in a lane)"}
 {"t": "~22:52", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "65/68 at 9ef96365d — suite receipt (lander's), sabotage+scenarios stamps staled by my three edited inputs"}
+{"t": "~22:55", "stamp": "derived", "cmd": "make walls-refresh", "exit": 0, "why": "sabotage green 43/43 guards bit (43 BITE) 106.4 s; scenarios green 49 cases 5.4 s; recorded at 8a5e6d488"}
+{"t": "~22:58", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "65/66 at ef2fccac1 · 0 of 4 wall(s) STALE · the one red is the lander's suite receipt (evidence/suite_green.json read at df63cdd2)"}
+{"t": "~23:00", "stamp": "derived", "cmd": "make verify-changed BASE=f5d410729 (final commit ef2fccac1)", "exit": 0, "why": "green · static 8.3 s + tests 63.6 s = 75.3 s · 16 of 823 test file(s) · 1 shadow row, 292 nodeids"}
+{"t": "~23:01", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed --base f5d410729; uv run python scripts/static_delta.py --base f5d410729", "exit": 0, "why": "5 changed file(s) 0 over budget/ceiling; static_delta PASS"}
 ```
 
 ## 1. Where I started, and why there
@@ -97,7 +101,10 @@ have stopped the search in one command.
 
 - `make verify-changed BASE=f5d410729`: 83.7 s (static 8.0 s + 16 test files 72.8 s), run twice for
   the two static reds (E501, then the size budget) — the second full run paid the suite again.
-- `make walls-refresh`: **reported by the verb** as sabotage 144.5 s + scenarios 9.1 s ≈ 154 s.
+- `make walls-refresh` at `8a5e6d488`: **reported by the verb** as sabotage 144.5 s + scenarios 9.1 s
+  (estimated), measured 106.4 s + 5.4 s = 111.8 s; both green, recorded in `scripts/tip_stamps.json`.
+- `make verify-changed BASE=f5d410729` twice more (static-red fix, then the final commit): 83.7 s and
+  75.3 s.
 
 ## 7. What I would delete, and what I would keep
 
@@ -125,6 +132,8 @@ have stopped the search in one command.
   contended lake write (5.4 s → 4.2 s).
 - Lost to dead ends (evidenced): ≈2 min on probe #1's shared-lake mistake; 1 `timeout` command;
   17 s of re-paid static stage on `verify-changed` (8.0 + 8.9).
+- Tip audit before/after the walls refresh (evidenced): 65/68 · 2 walls STALE → 65/66 · 0 STALE;
+  the re-read cost 111.8 s (wall-clock, §6).
 - `unevidenced`: ≈10 min reading the fewest lines that could answer each question.
 
 ## 10. Tools I did not use, and why
@@ -139,4 +148,6 @@ have stopped the search in one command.
 - `make verify-fast` / `verify-full` — not_run: HEAD.md forbids a wide gate in a lane; the verdict
   escalation names verify-fast, so that is a question for the owner (reported).
 - `make land-suite` — not_run (the lander's; the brief says report the suite-receipt red, never run it).
-- `make walls-refresh` — ran at the final clean commit (see the report).
+- `make walls-refresh` — ran on the clean tree at `8a5e6d488`: sabotage 43/43 BITE (106.4 s) and
+  scenarios 49 cases (5.4 s), both green; `make tip-audit ARGS=--require-tip` then read 65/66 with
+  only the lander's suite receipt red and 0 of 4 walls stale.
