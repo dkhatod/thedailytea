@@ -3,6 +3,7 @@
 **Tip at start:** 4be8047f5 (`origin/land/final5`)   **Tip at end:** (final sha in the report)   **Files touched:** 11
 ## LOG
 ```jsonl
+{"t": "2026-12-17T10:15:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "2026-12-17T10:22:00-05:00", "stamp": "observed", "cmd": "git coworktree add -b lane/ci-owner-tests-red /tmp/wt-ciot origin/land/final5", "exit": 0, "why": "worktree at 4be8047f5; read the brief, HEAD.md, land_check.py, tests_cmd.py, verify_changed.py, verify.yml"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --plan --base 3ba49ad90", "exit": 0, "why": "the CI selection at 4be8047f5: 20 test files of 827"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --plan --base 9b69d8f89 (worktree at 3ba49ad90)", "exit": 0, "why": "the previous push's selection: 34 test files of 826"}
@@ -125,3 +126,16 @@ locals now come from one `(guard.seconds, guard.peak_mb) if guard else (None, No
   layout only; the next CI push is the outside judge.
 - GPU/CPU/disk: container peak 165 MB, local 21-file selection peak 1 328 MB (first run, cold), 734 MB
   later; `docker` image pulls ~200 MB.
+
+## 10. Tools I did not use, and why
+- `make find TERM=owner-tests` — `not_used`: ran it, 0 of 2 614 concepts matched; the owner was the
+  brief's own (`land_check._summary`), so nothing to build inline.
+- `make explain ARGS=land-check` — `not_used`: ran it; it answered `not a gate of its own` (the
+  decision lives in `explain_non_gates.py`), so the gate's answer came from `land_check.py` itself.
+- `make cost CMD='pytest scripts/tests' ARGS=--cap 4000` — `not_present`: exit 2, no memory lake in
+  this worktree (`.cache/tdt-visibility/memory.jsonl` is not carried by `coworktree`); `make tests`
+  said the same thing in one line: `cap 4000 MB guessed: no recorded peak for 21 of 21 file(s)`.
+- `make verdict` — `not_present`: exit 2 UNKNOWN, nothing measured at this sha in this worktree for
+  the same missing lake; every red I met was reproducible in one command, so no join was needed.
+- `make lanes CLAIM=scripts/tests_cmd.py LANE=ci-owner-tests-red` — `not_used` as a claim (0 concepts
+  indexed for `tests_cmd`); the lane worked alone and `git status` was clean at every commit.
