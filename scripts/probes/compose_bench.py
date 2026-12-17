@@ -48,7 +48,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -197,16 +196,16 @@ def _migrate(scratch_url: str, perf_dir: Path) -> None:
         DATABASE_DIRECT_URL=scratch_url,
         TDT_PERFORMANCE_DIR=str(perf_dir),
     )
-    done = subprocess.run(  # noqa: S603 — fixed argv, this tree's own migrate script
-        [sys.executable, str(ROOT / "scripts" / "migrate.py")],
+    from harness.core import proc
+
+    done = proc.run(
+        (sys.executable, str(ROOT / "scripts" / "migrate.py")),
         cwd=ROOT,
         env=env,
-        capture_output=True,
-        text=True,
         timeout=240,
     )
-    if done.returncode != 0:
-        last = (done.stderr or done.stdout).strip().splitlines()[-3:]
+    if done.code != 0:
+        last = str(done.stderr or done.stdout).strip().splitlines()[-3:]
         raise Refusal(f"migrations failed on the scratch DB: {' | '.join(last)}")
 
 
@@ -448,14 +447,10 @@ async def _drive(
 
 
 def _git_commit() -> str:
-    done = subprocess.run(
-        ["git", "rev-parse", "HEAD"],  # noqa: S607 — git on PATH, fixed argv
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=10,
-    )
-    return done.stdout.strip() if done.returncode == 0 else ""
+    from harness.core import proc
+
+    done = proc.run(("git", "rev-parse", "HEAD"), cwd=ROOT, timeout=10)
+    return str(done.stdout).strip() if done.code == 0 else ""
 
 
 def _freeze_command(pool: Path) -> str:

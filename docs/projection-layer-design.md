@@ -185,7 +185,7 @@ named patterns.
 | `scripts/check_sizes.py` | 439 | printer | check-sizes,check-sizes-changed,check-sizes-delta,upkeep,verdict,verify-static,verify-static-changed | budgets,escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 503 | printer | reel,reel-loop,reel-serve,reel-warm | — | builds, serves and warms the edition reel |
-| `scripts/probes/compose_bench.py` | 695 | printer | bench | — | compose bench: median compose ms over a frozen pool on a throwaway DB |
+| `scripts/probes/compose_bench.py` | 690 | printer | bench | — | compose bench: median compose ms over a frozen pool on a throwaway DB |
 | `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
 | `scripts/evidence.py` | 298 | printer | evidence,lane-start | receipts | resolves and prints an evidence path (CLI echo) |
 | `scripts/export_faces.py` | 145 | printer | faces,faces-check | styles | writes the reader's @font-face blocks and face variables from the style rows |

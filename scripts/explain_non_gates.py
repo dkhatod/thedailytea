@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from explain_discovery_pages import DISCOVERY_PAGES  # pyrefly: ignore[missing-import]
 from explain_non_gates_lane import LANE_NON_GATES  # pyrefly: ignore[missing-import]
+from explain_non_gates_probes import PROBE_NON_GATES  # pyrefly: ignore[missing-import]
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 
 # Why each of these is not a gate. The rule is in the module docstring: the answer must be in
@@ -37,9 +38,12 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 # arrive from the census or from a red somebody blamed on the wrong thing.
 # `LANE_NON_GATES` is spliced first: the four look-up verbs moved to their own table when this one
 # reached 699 of its 700 lines, and `explain_non_gates_lane.py` says where that line is drawn.
+# `PROBE_NON_GATES` is the composition probes (`engine-ab`, `bench`), split when that ceiling
+# came back for the third time (`explain_non_gates_probes.py`).
 NON_GATES: tuple[NonGate, ...] = (
     *LANE_NON_GATES,
     *DISCOVERY_PAGES,
+    *PROBE_NON_GATES,
     NonGate(
         target="adoption",
         does=(
@@ -315,31 +319,6 @@ NON_GATES: tuple[NonGate, ...] = (
         target="dev-worker",
         does="runs the ingest worker loop with RUN_WORKER=1",
         because="a loop that never returns: there is no exit code to read as an answer",
-    ),
-    NonGate(
-        target="engine-ab",
-        does=(
-            "composes one day two ways, shoots every page of both, and writes the A/B row "
-            '(costs, pages differ, foot · air · hole) beside the sheets; `ARGS="--render-only"` '
-            "re-renders the row from costs.json and changes.json without composing"
-        ),
-        because=(
-            "an evidence run, not a verdict: `--expect none` exits 0 with pages that differ, and "
-            "the answer is the table it prints and the sheets beside it, never the exit code"
-        ),
-    ),
-    NonGate(
-        target="bench",
-        does=(
-            "composes one warm-up plus N issues from the frozen pool on a throwaway DB, writes "
-            "the median compose span, the family rows the tree records and the page-side "
-            "identity as JSON (scripts/probes/compose_bench.py)"
-        ),
-        because=(
-            "an evidence run, not a verdict: the answer is the JSON and the table it prints, and "
-            "exit 2 only says NOT MEASURED (no frozen pool, no snapshot header, n < 5 with "
-            "`--record`); no product path is gated"
-        ),
     ),
     NonGate(
         target="reviews",
