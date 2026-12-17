@@ -11,13 +11,11 @@ the surviving base-tree namers and their closure — not fall back to the whole 
 
 ## Next command
 
-Write `scripts/impact_deletion.py` (base-tree namers via one `git show` for base `harness.toml`
-+ one `git cat-file --batch` for candidate texts), add `imports_from_text` to
-`selector_closure.py`, wire into `scripts/impact.py::select` (keep `impact.py` at 689 lines so
-`evidence/projection/census.json` + `docs/projection-layer-design.md` stay pinned), then
-`uv run pytest scripts/tests/test_impact_base.py -q`.
+Commit, `uv run python scripts/rederive.py` at the clean tree, `make verify-changed
+BASE=8ed86c438`, `make tip-audit ARGS=--require-tip` (the 1 suite-receipt red is the lander's).
 
 ## Last thing that worked
 
-Red tests written in `scripts/tests/test_impact_base.py` (tests a–g): 3 red
-(`…dropped_the_import…`, `…does_not_widen…`, `…surviving_helper…`), 14 green at base.
+`scripts/impact_deletion.py` (base-tree namers: one `git show` for base `harness.toml` + one
+`git cat-file --batch` for candidate texts) + `selector_closure.imports_from_text` + `impact.py`
+wiring: `scripts/tests/test_impact_base.py` 17 passed, owning 8-file run 110 passed in 52.75 s.

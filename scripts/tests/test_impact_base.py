@@ -8,7 +8,8 @@ suite back and say so. A scoped gate that silently ran fewer tests than the risk
 slow one it replaces.
 
 The attribution ladder is `scripts/impact.py`'s `select()`: imports, then pytest (a `conftest.py`,
-a changed test file, a helper nothing names in a test directory), then a deletion's importers. What
+a changed test file, a helper nothing names in a test directory), then a deletion's importers
+(statements still in the tree and files that named the path at `base`). What
 is left is the fallback: a declared load site, a file nothing imports, and a tree that declares no
 `[visibility]` layout.
 """
