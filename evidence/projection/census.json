@@ -1136,7 +1136,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 625,
+   "lines": 687,
    "tool": "",
    "cls": "different",
    "why": "source-grab instrument: per-source/per-stage timing, the worker path"
@@ -3020,7 +3020,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39989,
+  "orphan_lines": 40051,
   "views_without_ir": 0
  }
 }
