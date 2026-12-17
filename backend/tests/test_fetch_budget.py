@@ -108,7 +108,7 @@ async def test_a_host_spends_its_concurrency_together_not_one_request_at_a_time(
         answers = await asyncio.gather(*(http.get(f"https://news.test/{n}") for n in range(12)))
     assert all(answer.status_code == 200 for answer in answers)
     assert peak == HOST_CONCURRENCY, f"peak in flight was {peak}, the cap is {HOST_CONCURRENCY}"
-    assert HOST_CONCURRENCY >= 4, "a per-host cap below the story fan-out would serialise it"
+    assert HOST_CONCURRENCY >= 8, "the per-host cap matches the header-read fan-out of 8"
 
 
 def test_retry_after_accepts_both_seconds_and_an_http_date() -> None:

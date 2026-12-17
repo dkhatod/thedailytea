@@ -30,10 +30,12 @@ from urllib.parse import urlsplit
 
 import httpx
 
-#: Requests in flight to one host at once.
-HOST_CONCURRENCY = 4
+#: Requests in flight to one host at once. 8 so the header-read cap (MAX_CONCURRENT = 8)
+#: is not silently throttled to 4 when the pictures share one host (measured: guardian's
+#: 46 header reads sat behind the 4-slot host cap).
+HOST_CONCURRENCY = 8
 #: Token bucket: burst then refill rate (requests a second) per host.
-HOST_BURST = 4
+HOST_BURST = 8
 HOST_RATE_PER_S = 8.0
 
 #: The synthetic answer a deferred request gets, and the header that names it.

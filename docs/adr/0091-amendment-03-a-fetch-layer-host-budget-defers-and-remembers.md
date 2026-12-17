@@ -34,8 +34,8 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
 ## Decision
 
 1. **The fetch layer owns per-host pacing and deferral** (`app/fetch/budget.py`, wrapped into
-   `build_client`). One `HostBudget` per fetch client: a per-host token bucket (`HOST_BURST = 4`,
-   `HOST_RATE_PER_S = 8.0`), a per-host concurrency cap (`HOST_CONCURRENCY = 4`), `Retry-After`
+   `build_client`). One `HostBudget` per fetch client: a per-host token bucket (`HOST_BURST = 8`,
+   `HOST_RATE_PER_S = 8.0`), a per-host concurrency cap (`HOST_CONCURRENCY = 8`), `Retry-After`
    (integer seconds or HTTP-date) defers its host, and `Cache-Control: max-age` defers that
    address. Pacing waits for a token (our own politeness); a deferred host is **not** waited for
    and **not** an exception: the transport answers `429` with `Retry-After` and
@@ -121,7 +121,7 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
 - Conditional GET validators are not wired into `rss`/`substack` in this lane.
 - Substack free truncated posts still do not call `fetch_story`, and its archive is not paginated
   past its newest 25 rows.
-- Whether per-host token-bucket numbers (`4 / 8 / 4`) fit every publisher; they are rows to tune
+- Whether per-host token-bucket numbers (`8 / 8 / 8`) fit every publisher; they are rows to tune
   from the probe, like `FETCH_PER_RUN`.
 
 ## Alternatives considered
