@@ -33,6 +33,11 @@ Time is the guard's clock: `scripts/memguard.sh` measures the seconds and the pe
 every 0.5 s (so a very short run reports a peak of 0 MB) and its clock is whole seconds, which is
 why the summary line prints `41 s` and not `41.2 s` -- one clock for the number the lake stores.
 
+**The selected run is parallel at the profile clamp.** More than one selected file runs pytest
+through xdist with the shared `land_check.worker_flags` (`-n 2` on `laptop-shared`, `-n 4` on
+`laptop-solo`, `-n auto` on `ci`); one file stays serial. A 28-file selection that took 249.5 s
+serially is the reason: the selection path was the last serial suite in the tree.
+
 Usage:
     make tests FILES="a.py b.py" [WHY="…"] [TIMEOUT=600] [MEM=4000] [DESELECT="<nodeid>"]
 
@@ -56,6 +61,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from land_check import SuiteConfigError, clamped_workers, worker_flags  # noqa: E402
 from tests_cap import cap_line  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 GUARD = REPO / "scripts" / "memguard.sh"
@@ -65,6 +71,10 @@ USAGE = (
 )
 #: The one flag whose absence of a reason this tool refuses. Named in the refusal itself.
 UNEXPLAINED = "--deselect"
+
+#: Parallel starts at two selected files: one file is one process already and must not pay xdist's
+#: worker spawn, and xdist's startup is measured against a two-file selection in the proof.
+PARALLEL_FROM = 2
 
 #: When `verify-changed` sets `TDTOBS_TESTS_OBSERVE=<stage>`, the guarded pytest runs through
 #: `observe run <stage>` so the run carries per-test rows; a bare `make tests` stays receipt-only.
@@ -101,13 +111,22 @@ def refusal(files: Sequence[str], deselects: Sequence[str], why: str) -> str | N
     return None
 
 
-def child(files: Sequence[str], deselects: Sequence[str], args: str = "") -> list[str]:
-    """The canonical command: pytest's counts runner, the selection, then one flag per deselect.
+def child(
+    files: Sequence[str], deselects: Sequence[str], args: str = "", *, width: str | None = None
+) -> list[str]:
+    """The canonical command: counts runner, the selection, `-q`, the worker flags, the deselects.
 
     `-q` is the lane's own habit (it keeps one line per failure instead of a header block), and
     nothing here changes what pytest decides -- `scripts/pytest_counts.py` only records it.
+
+    A selection of two or more files runs in parallel at the profile clamp with the shared
+    `land_check.worker_flags` (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci` --
+    `width` defaults to `land_check.clamped_workers()`); a single file stays serial because xdist
+    would only add worker startup to a run that is one process anyway.
     """
     argv = [*RUNNER, *files, "-q"]
+    if len(files) >= PARALLEL_FROM:
+        argv += list(worker_flags(clamped_workers() if width is None else width))
     for one in deselects:
         argv += [UNEXPLAINED, one]
     return [*argv, *args.split()]
@@ -250,11 +269,16 @@ def main(argv: list[str] | None = None) -> int:
     if (why := refusal(files, deselects, args.why)) is not None:
         print(why, file=sys.stderr)
         return 2
+    try:
+        width = clamped_workers()  # the profile clamp; a malformed knob refuses before pytest
+    except SuiteConfigError as exc:
+        print(f"tests: exit 2 — NOT MEASURED: {exc}", file=sys.stderr)
+        return 2
 
     with tempfile.TemporaryDirectory(prefix="tdt-tests-") as tmp:
         receipt = Path(tmp) / "guard.receipt"
         code = run_guarded(
-            observed(child(files, deselects, args.args)),
+            observed(child(files, deselects, args.args, width=width)),
             cap_mb=args.mem,
             timeout=args.timeout,
             receipt=receipt,
