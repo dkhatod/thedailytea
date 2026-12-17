@@ -9,8 +9,9 @@ Review spec: harness-local/agent-workflow/reviews/refresh-decisions-1.json (4 bl
    (async -> {}) and assert outcome "deferred"; pin the defer row written.
 2. Blocker 2: remove 5 `# type: ignore` with proper typing (budget.py 1, test_fetch_budget.py 1,
    test_ingest_accounting.py 3) -> parity 380.
-3. Blocker 3: docs/projection-layer-design.md:48 census.py::CLASSES -> census_classes.py::CLASSES
-   (sabotage baseline green -> 47/47).
+3. Blocker 3: the doc-citation sweep must read 0 bad citations (sabotage baseline green ->
+   47/47); our merge keeps the tip doc's census_classes.py CLASSES citation, and this
+   STATE page must not reintroduce the moved-symbol citation.
 4. Blocker 4 + gap 8/9: re-quote completeness/floor/reader-wait/failing-sources numbers from
    tip/results.jsonl in study, both ADR amendments, STATE; fix prior 10x study drift.
 5. Gap 5: ADR-0091 am.03 point 3 — make the ADR say the truth (single commit after run_ingest

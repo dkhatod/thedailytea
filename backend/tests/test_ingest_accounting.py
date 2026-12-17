@@ -8,19 +8,22 @@ from __future__ import annotations
 
 import uuid
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
+from app.plugins.host import LoadedPlugin
 from app.services.ingest import run_ingest
+from app.services.ingest_context import HostContext
 
 
 async def test_a_plugins_pending_count_survives_into_the_ingest_result(monkeypatch) -> None:
     source_id = uuid.uuid4()
     source = SimpleNamespace(enabled=True, archived=False, plugin_id="test", config={})
 
-    async def fake_fetch(*args: object, **kwargs: object) -> list[object]:
-        ctx = kwargs["ctx"]
-        ctx.state["accounting"] = {"offered": 3, "fetched": 1, "pending": 2, "expired": 0}  # type: ignore[union-attr]
-        ctx.state["next_check_at"] = "2026-12-17T12:05:00+00:00"  # type: ignore[union-attr]
+    async def fake_fetch(*args: object, **kwargs: Any) -> list[object]:
+        ctx = cast(HostContext, kwargs["ctx"])
+        ctx.state["accounting"] = {"offered": 3, "fetched": 1, "pending": 2, "expired": 0}
+        ctx.state["next_check_at"] = "2026-12-17T12:05:00+00:00"
         return []  # the items were stored earlier; the accounting is the result under test
 
     sources = MagicMock()
@@ -48,7 +51,7 @@ async def test_a_plugins_pending_count_survives_into_the_ingest_result(monkeypat
         AsyncMock(),
         user_id=uuid.uuid4(),
         source_id=source_id,
-        plugins={"test": plugin},  # type: ignore[dict-item]
+        plugins={"test": cast(LoadedPlugin, plugin)},
         http=MagicMock(),
     )
     assert result.items_pending == 2
