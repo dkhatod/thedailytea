@@ -158,4 +158,5 @@ def test_the_tie_duplicate_arrangement_offer_is_not_offered_and_the_budget_holds
     assert counts["composes_before_axes"] == len(walked_maps) * len(STEPS), counts
     assert allowance == [expected], (allowance, expected)
     chosen = next(one for one in composed.paper.findings if one.code == arrange.CHOSEN)
-    assert "brief_columns" not in chosen.params["tried"], chosen.params["tried"]
+    tried = str(chosen.params["tried"])
+    assert "brief_columns" not in tried, tried
