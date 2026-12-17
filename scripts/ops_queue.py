@@ -88,7 +88,20 @@ def branch_gates(branch: str, base: str, where: Path, budget: int) -> tuple[str,
     """
     started = time.monotonic()
     for label, argv in (
-        ("sizes", ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base, "--quiet"]),
+        (
+            "sizes",
+            [
+                "uv",
+                "run",
+                "python",
+                "scripts/check_sizes.py",
+                "--changed",
+                base,
+                "--base",
+                base,
+                "--quiet",
+            ],
+        ),
         ("static", ["uv", "run", "python", "scripts/static_delta.py", "--base", base]),
     ):
         left = budget - int(time.monotonic() - started)
