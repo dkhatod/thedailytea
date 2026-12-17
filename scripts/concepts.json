@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1165,
-  "inline": 1461,
-  "total": 2626
+  "shared": 1180,
+  "inline": 1500,
+  "total": 2680
  },
  "concepts": [
   {
@@ -14,8 +14,8 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 35,
-   "lines": 50
+   "consumers": 39,
+   "lines": 31
   },
   {
    "name": "Settings",
@@ -24,7 +24,7 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 32,
+   "consumers": 31,
    "lines": 335
   },
   {
@@ -35,7 +35,17 @@
    "area": "backend",
    "purpose": "",
    "consumers": 15,
-   "lines": 94
+   "lines": 93
+  },
+  {
+   "name": "work_tick",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "work_tick",
+   "area": "backend",
+   "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
+   "consumers": 11,
+   "lines": 128
   },
   {
    "name": "load_settings",
@@ -48,34 +58,14 @@
    "lines": 12
   },
   {
-   "name": "work_tick",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "work_tick",
-   "area": "backend",
-   "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
-   "consumers": 8,
-   "lines": 128
-  },
-  {
    "name": "PerformanceRecorder",
    "kind": "class",
    "path": "backend/app/telemetry.py",
    "symbol": "PerformanceRecorder",
    "area": "backend",
    "purpose": "A best-effort recorder; errors and overload never escape to the caller.",
-   "consumers": 5,
+   "consumers": 6,
    "lines": 359
-  },
-  {
-   "name": "create_sync_engine_from_settings",
-   "kind": "function",
-   "path": "backend/app/db.py",
-   "symbol": "create_sync_engine_from_settings",
-   "area": "backend",
-   "purpose": "Build a sync engine for migrations and scripts.",
-   "consumers": 5,
-   "lines": 24
   },
   {
    "name": "to_sync_url",
@@ -105,7 +95,17 @@
    "area": "backend",
    "purpose": "",
    "consumers": 4,
-   "lines": 147
+   "lines": 152
+  },
+  {
+   "name": "create_sync_engine_from_settings",
+   "kind": "function",
+   "path": "backend/app/db.py",
+   "symbol": "create_sync_engine_from_settings",
+   "area": "backend",
+   "purpose": "Build a sync engine for migrations and scripts.",
+   "consumers": 4,
+   "lines": 24
   },
   {
    "name": "alembic_config",
@@ -114,6 +114,16 @@
    "symbol": "alembic_config",
    "area": "backend",
    "purpose": "Build the Alembic config.",
+   "consumers": 3,
+   "lines": 12
+  },
+  {
+   "name": "register_plugins",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "register_plugins",
+   "area": "backend",
+   "purpose": "Discover plugins; log loaded and skipped.",
    "consumers": 3,
    "lines": 12
   },
@@ -178,6 +188,16 @@
    "lines": 22
   },
   {
+   "name": "etag_body",
+   "kind": "function",
+   "path": "backend/app/http_caching.py",
+   "symbol": "etag_body",
+   "area": "backend",
+   "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "event_loop_factory",
    "kind": "function",
    "path": "backend/app/db.py",
@@ -218,16 +238,6 @@
    "lines": 6
   },
   {
-   "name": "register_plugins",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "register_plugins",
-   "area": "backend",
-   "purpose": "Discover plugins; log loaded and skipped.",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "run_migrations",
    "kind": "function",
    "path": "backend/app/migrations.py",
@@ -254,7 +264,7 @@
    "symbol": "get_session",
    "area": "backend/api",
    "purpose": "One session per request.",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 5
   },
   {
@@ -264,7 +274,7 @@
    "symbol": "require_same_origin",
    "area": "backend/api",
    "purpose": "Refuse a state-changing request from an origin we do not accept (§1 CSRF).",
-   "consumers": 26,
+   "consumers": 27,
    "lines": 27
   },
   {
@@ -284,7 +294,7 @@
    "symbol": "require_user",
    "area": "backend/api",
    "purpose": "The caller behind the session cookie; 401 when absent or invalid.",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 12
   },
   {
@@ -354,7 +364,7 @@
    "symbol": "TypeSpec",
    "area": "backend/composition",
    "purpose": "The frozen type spec of one edition (docs/composer-design.md §11).",
-   "consumers": 42,
+   "consumers": 41,
    "lines": 32
   },
   {
@@ -364,7 +374,7 @@
    "symbol": "ItemRef",
    "area": "backend/composition",
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
-   "consumers": 19,
+   "consumers": 22,
    "lines": 23
   },
   {
@@ -1184,7 +1194,7 @@
    "symbol": "AppError",
    "area": "backend/core",
    "purpose": "Base for every error the API turns into a problem+json response.",
-   "consumers": 28,
+   "consumers": 29,
    "lines": 5
   },
   {
@@ -1204,7 +1214,7 @@
    "symbol": "ProviderApp",
    "area": "backend/core",
    "purpose": "The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to.",
-   "consumers": 11,
+   "consumers": 13,
    "lines": 11
   },
   {
@@ -8644,8 +8654,8 @@
    "symbol": "build_client",
    "area": "backend/fetch",
    "purpose": "The client handed to plugins as `ctx.http`.",
-   "consumers": 8,
-   "lines": 19
+   "consumers": 10,
+   "lines": 20
   },
   {
    "name": "RenderService",
@@ -8654,7 +8664,7 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 5,
+   "consumers": 7,
    "lines": 33
   },
   {
@@ -8718,6 +8728,16 @@
    "lines": 2
   },
   {
+   "name": "BudgetTransport",
+   "kind": "class",
+   "path": "backend/app/fetch/budget.py",
+   "symbol": "BudgetTransport",
+   "area": "backend/fetch",
+   "purpose": "Applies a `HostBudget` around the guarded transport.",
+   "consumers": 2,
+   "lines": 30
+  },
+  {
    "name": "FetchedPage",
    "kind": "class",
    "path": "backend/app/fetch/scrape.py",
@@ -8728,6 +8748,16 @@
    "lines": 10
   },
   {
+   "name": "HostBudget",
+   "kind": "class",
+   "path": "backend/app/fetch/budget.py",
+   "symbol": "HostBudget",
+   "area": "backend/fetch",
+   "purpose": "One run's per-host pacing, concurrency and deferral windows.",
+   "consumers": 2,
+   "lines": 79
+  },
+  {
    "name": "ResponseTooLargeError",
    "kind": "class",
    "path": "backend/app/fetch/__init__.py",
@@ -8736,6 +8766,16 @@
    "purpose": "The response body exceeded the size cap.",
    "consumers": 2,
    "lines": 2
+  },
+  {
+   "name": "next_check_after",
+   "kind": "function",
+   "path": "backend/app/fetch/budget.py",
+   "symbol": "next_check_after",
+   "area": "backend/fetch",
+   "purpose": "The longer of the response's own next-check signals, or `None`.",
+   "consumers": 2,
+   "lines": 4
   },
   {
    "name": "StarterSource",
@@ -8754,7 +8794,7 @@
    "symbol": "TypedFailure",
    "area": "backend/plugins",
    "purpose": "A typed error a fetch returns when it cannot produce items.",
-   "consumers": 30,
+   "consumers": 32,
    "lines": 13
   },
   {
@@ -8764,7 +8804,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 22,
+   "consumers": 29,
    "lines": 7
   },
   {
@@ -8774,7 +8814,7 @@
    "symbol": "PluginHost",
    "area": "backend/plugins",
    "purpose": "Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR.",
-   "consumers": 22,
+   "consumers": 27,
    "lines": 74
   },
   {
@@ -8784,7 +8824,7 @@
    "symbol": "Item",
    "area": "backend/plugins",
    "purpose": "The open item envelope (§3).",
-   "consumers": 12,
+   "consumers": 16,
    "lines": 15
   },
   {
@@ -8794,7 +8834,7 @@
    "symbol": "RenderedPage",
    "area": "backend/plugins",
    "purpose": "The result of a stealth render (ADR-0036).",
-   "consumers": 12,
+   "consumers": 14,
    "lines": 10
   },
   {
@@ -8824,8 +8864,18 @@
    "symbol": "http_failure",
    "area": "backend/plugins",
    "purpose": "The typed failure for a feed response status; `None` when it is a success.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 22
+  },
+  {
+   "name": "parse_feed",
+   "kind": "function",
+   "path": "backend/app/plugins/feedparse.py",
+   "symbol": "parse_feed",
+   "area": "backend/plugins",
+   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
+   "consumers": 8,
+   "lines": 51
   },
   {
    "name": "ScrapeRecipe",
@@ -8836,16 +8886,6 @@
    "purpose": "A URL plus the selectors that turn its listing into fields (ADR-0069).",
    "consumers": 7,
    "lines": 12
-  },
-  {
-   "name": "parse_feed",
-   "kind": "function",
-   "path": "backend/app/plugins/feedparse.py",
-   "symbol": "parse_feed",
-   "area": "backend/plugins",
-   "purpose": "Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.",
-   "consumers": 7,
-   "lines": 51
   },
   {
    "name": "ScrapedPage",
@@ -8864,7 +8904,7 @@
    "symbol": "article_blocks",
    "area": "backend/plugins",
    "purpose": "The article, not the page around it: ads, nav and subscribe appeals go.",
-   "consumers": 6,
+   "consumers": 5,
    "lines": 84
   },
   {
@@ -8964,7 +9004,7 @@
    "symbol": "BaseRepository",
    "area": "backend/repositories",
    "purpose": "Parent of every user-scoped repository.",
-   "consumers": 28,
+   "consumers": 29,
    "lines": 41
   },
   {
@@ -8974,18 +9014,8 @@
    "symbol": "NotFoundError",
    "area": "backend/repositories",
    "purpose": "No row, or no row *for this user* — the two are deliberately the same.",
-   "consumers": 23,
+   "consumers": 25,
    "lines": 14
-  },
-  {
-   "name": "PoolCandidate",
-   "kind": "class",
-   "path": "backend/app/repositories/editions.py",
-   "symbol": "PoolCandidate",
-   "area": "backend/repositories",
-   "purpose": "A pool candidate plus the snapshot fields cut rows need.",
-   "consumers": 18,
-   "lines": 13
   },
   {
    "name": "SourceRepository",
@@ -8994,8 +9024,18 @@
    "symbol": "SourceRepository",
    "area": "backend/repositories",
    "purpose": "",
-   "consumers": 14,
+   "consumers": 15,
    "lines": 498
+  },
+  {
+   "name": "EditionReadRepo",
+   "kind": "class",
+   "path": "backend/app/repositories/editions.py",
+   "symbol": "EditionReadRepo",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 12,
+   "lines": 199
   },
   {
    "name": "ProfileRepository",
@@ -9008,24 +9048,24 @@
    "lines": 128
   },
   {
-   "name": "EditionReadRepo",
-   "kind": "class",
-   "path": "backend/app/repositories/editions.py",
-   "symbol": "EditionReadRepo",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 11,
-   "lines": 197
-  },
-  {
    "name": "rowcount",
    "kind": "function",
    "path": "backend/app/repositories/base.py",
    "symbol": "rowcount",
    "area": "backend/repositories",
    "purpose": "Rows affected by a DML statement.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 10
+  },
+  {
+   "name": "PoolRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/pool.py",
+   "symbol": "PoolRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 203
   },
   {
    "name": "EditionPagePlanRepo",
@@ -9038,23 +9078,13 @@
    "lines": 33
   },
   {
-   "name": "PoolRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/pool.py",
-   "symbol": "PoolRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 7,
-   "lines": 203
-  },
-  {
    "name": "Profile",
    "kind": "class",
    "path": "backend/app/repositories/editions.py",
    "symbol": "Profile",
    "area": "backend/repositories",
    "purpose": "The profile row as the composer needs it, locked.",
-   "consumers": 6,
+   "consumers": 7,
    "lines": 9
   },
   {
@@ -9075,7 +9105,17 @@
    "area": "backend/repositories",
    "purpose": "Reads and revokes one user's sessions.",
    "consumers": 4,
-   "lines": 77
+   "lines": 64
+  },
+  {
+   "name": "SourceDeferRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/source_defer.py",
+   "symbol": "SourceDeferRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 59
   },
   {
    "name": "DeskChoice",
@@ -9116,6 +9156,26 @@
    "purpose": "Whether one of this reader's items holds a picture at a given url.",
    "consumers": 3,
    "lines": 44
+  },
+  {
+   "name": "Source",
+   "kind": "class",
+   "path": "backend/app/repositories/edition_sources.py",
+   "symbol": "Source",
+   "area": "backend/repositories",
+   "purpose": "One source of one paper: what it is, and what the reader made of it.",
+   "consumers": 3,
+   "lines": 20
+  },
+  {
+   "name": "SourceNameRepository",
+   "kind": "class",
+   "path": "backend/app/repositories/source_names.py",
+   "symbol": "SourceNameRepository",
+   "area": "backend/repositories",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 51
   },
   {
    "name": "UserRepository",
@@ -9165,7 +9225,7 @@
    "area": "backend/repositories",
    "purpose": "",
    "consumers": 2,
-   "lines": 144
+   "lines": 120
   },
   {
    "name": "ProfileDeskRepository",
@@ -9198,16 +9258,6 @@
    "lines": 8
   },
   {
-   "name": "SourceNameRepository",
-   "kind": "class",
-   "path": "backend/app/repositories/source_names.py",
-   "symbol": "SourceNameRepository",
-   "area": "backend/repositories",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 51
-  },
-  {
    "name": "SourcePluginRepo",
    "kind": "class",
    "path": "backend/app/repositories/source_plugins.py",
@@ -9216,6 +9266,16 @@
    "purpose": "The plugin id of each of this reader's sources.",
    "consumers": 2,
    "lines": 12
+  },
+  {
+   "name": "EditionSummary",
+   "kind": "class",
+   "path": "backend/app/schemas/editions.py",
+   "symbol": "EditionSummary",
+   "area": "backend/schemas",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 9
   },
   {
    "name": "AppearancePrefsPayload",
@@ -9344,7 +9404,7 @@
    "symbol": "ComposeService",
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
-   "consumers": 21,
+   "consumers": 23,
    "lines": 491
   },
   {
@@ -9354,8 +9414,8 @@
    "symbol": "run_ingest",
    "area": "backend/services",
    "purpose": "Fetch one source and write what changed.",
-   "consumers": 11,
-   "lines": 170
+   "consumers": 13,
+   "lines": 211
   },
   {
    "name": "validate_layout",
@@ -9366,16 +9426,6 @@
    "purpose": "Raise `InvalidLayoutError` unless `layout` is a schema-3 layout.",
    "consumers": 10,
    "lines": 50
-  },
-  {
-   "name": "HostContext",
-   "kind": "class",
-   "path": "backend/app/services/ingest.py",
-   "symbol": "HostContext",
-   "area": "backend/services",
-   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
-   "consumers": 9,
-   "lines": 9
   },
   {
    "name": "Decoded",
@@ -9428,6 +9478,16 @@
    "lines": 15
   },
   {
+   "name": "PictureFactsStore",
+   "kind": "class",
+   "path": "backend/app/services/picture_facts_store.py",
+   "symbol": "PictureFactsStore",
+   "area": "backend/services",
+   "purpose": "A directory of one JSON record per address.",
+   "consumers": 7,
+   "lines": 79
+  },
+  {
    "name": "record_quality",
    "kind": "function",
    "path": "backend/app/services/picture_sizes.py",
@@ -9458,6 +9518,26 @@
    "lines": 43
   },
   {
+   "name": "enqueue_compose",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "enqueue_compose",
+   "area": "backend/services",
+   "purpose": "Enqueue a manual compose job, or return the active one for this key.",
+   "consumers": 6,
+   "lines": 18
+  },
+  {
+   "name": "refresh_profile_sources",
+   "kind": "function",
+   "path": "backend/app/services/refresh.py",
+   "symbol": "refresh_profile_sources",
+   "area": "backend/services",
+   "purpose": "Ingest every enabled, unmuted source linked to the paper.",
+   "consumers": 6,
+   "lines": 45
+  },
+  {
    "name": "JobState",
    "kind": "class",
    "path": "backend/app/services/job_lifecycle.py",
@@ -9468,24 +9548,14 @@
    "lines": 6
   },
   {
-   "name": "PictureFactsStore",
-   "kind": "class",
-   "path": "backend/app/services/picture_facts_store.py",
-   "symbol": "PictureFactsStore",
-   "area": "backend/services",
-   "purpose": "A directory of one JSON record per address.",
-   "consumers": 5,
-   "lines": 79
-  },
-  {
-   "name": "enqueue_compose",
+   "name": "enqueue",
    "kind": "function",
    "path": "backend/app/services/jobs.py",
-   "symbol": "enqueue_compose",
+   "symbol": "enqueue",
    "area": "backend/services",
-   "purpose": "Enqueue a manual compose job, or return the active one for this key.",
+   "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
    "consumers": 5,
-   "lines": 18
+   "lines": 30
   },
   {
    "name": "provenance",
@@ -9506,16 +9576,6 @@
    "purpose": "`layout` without the `feed` keys schema 3 no longer reads.",
    "consumers": 5,
    "lines": 22
-  },
-  {
-   "name": "IngestResult",
-   "kind": "class",
-   "path": "backend/app/services/ingest.py",
-   "symbol": "IngestResult",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 7
   },
   {
    "name": "SubjectBudget",
@@ -9590,12 +9650,22 @@
   {
    "name": "HeaderBudget",
    "kind": "class",
-   "path": "backend/app/services/picture_sizes.py",
+   "path": "backend/app/services/picture_headers.py",
    "symbol": "HeaderBudget",
    "area": "backend/services",
    "purpose": "One run's allowance of picture-header reads, with a ceiling and no repeats.",
    "consumers": 3,
-   "lines": 50
+   "lines": 98
+  },
+  {
+   "name": "IngestResult",
+   "kind": "class",
+   "path": "backend/app/services/ingest_result.py",
+   "symbol": "IngestResult",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 18
   },
   {
    "name": "Store",
@@ -9618,14 +9688,14 @@
    "lines": 30
   },
   {
-   "name": "enqueue",
+   "name": "edition_header",
    "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "enqueue",
+   "path": "backend/app/services/edition_header.py",
+   "symbol": "edition_header",
    "area": "backend/services",
-   "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
+   "purpose": "The edition's number, date and source snapshot.",
    "consumers": 3,
-   "lines": 30
+   "lines": 18
   },
   {
    "name": "fetch_source_now",
@@ -9638,6 +9708,16 @@
    "lines": 37
   },
   {
+   "name": "fill_changed",
+   "kind": "function",
+   "path": "backend/app/services/picture_headers.py",
+   "symbol": "fill_changed",
+   "area": "backend/services",
+   "purpose": "Record picture sizes on the rows a run is about to insert, and only those.",
+   "consumers": 3,
+   "lines": 36
+  },
+  {
    "name": "kind_tags",
    "kind": "function",
    "path": "backend/app/services/sources.py",
@@ -9646,6 +9726,16 @@
    "purpose": "The item kinds a plugin emits, as tags a section can route by.",
    "consumers": 3,
    "lines": 14
+  },
+  {
+   "name": "owed_addresses",
+   "kind": "function",
+   "path": "backend/app/services/picture_owed_walk.py",
+   "symbol": "owed_addresses",
+   "area": "backend/services",
+   "purpose": "Every address this payload owes a measurement for, in payload order, once each.",
+   "consumers": 3,
+   "lines": 27
   },
   {
    "name": "picture_urls",
@@ -9658,24 +9748,14 @@
    "lines": 23
   },
   {
-   "name": "record_sizes",
+   "name": "probe_scorecard",
    "kind": "function",
-   "path": "backend/app/services/picture_sizes.py",
-   "symbol": "record_sizes",
+   "path": "backend/app/services/completeness.py",
+   "symbol": "probe_scorecard",
    "area": "backend/services",
-   "purpose": "The payload with each unsized picture's real size recorded, and how many it filled.",
+   "purpose": "Fill each probe source row's completeness fields and score the paper.",
    "consumers": 3,
-   "lines": 38
-  },
-  {
-   "name": "refresh_profile_sources",
-   "kind": "function",
-   "path": "backend/app/services/refresh.py",
-   "symbol": "refresh_profile_sources",
-   "area": "backend/services",
-   "purpose": "Ingest every enabled, unmuted source linked to the paper.",
-   "consumers": 3,
-   "lines": 85
+   "lines": 34
   },
   {
    "name": "squeeze",
@@ -9686,6 +9766,16 @@
    "purpose": "One line of text, with every run of whitespace collapsed to one space.",
    "consumers": 3,
    "lines": 5
+  },
+  {
+   "name": "utcnow",
+   "kind": "function",
+   "path": "backend/app/services/clock.py",
+   "symbol": "utcnow",
+   "area": "backend/services",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 2
   },
   {
    "name": "with_resolved",
@@ -9716,6 +9806,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "HostContext",
+   "kind": "class",
+   "path": "backend/app/services/ingest_context.py",
+   "symbol": "HostContext",
+   "area": "backend/services",
+   "purpose": "The `FetchContext` the host hands a plugin (app.plugins.sdk).",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "PageTabs",
@@ -9766,16 +9866,6 @@
    "purpose": "The source's plugin has no recorded config schema.",
    "consumers": 2,
    "lines": 12
-  },
-  {
-   "name": "_sized",
-   "kind": "function",
-   "path": "backend/app/services/picture_sizes.py",
-   "symbol": "_sized",
-   "area": "backend/services",
-   "purpose": "One picture's dict, with `width`/`height` if the file states them and none was set.",
-   "consumers": 2,
-   "lines": 34
   },
   {
    "name": "_state_cutout",
@@ -9878,16 +9968,6 @@
    "lines": 19
   },
   {
-   "name": "edition_header",
-   "kind": "function",
-   "path": "backend/app/services/edition_header.py",
-   "symbol": "edition_header",
-   "area": "backend/services",
-   "purpose": "The edition's number, date and source snapshot.",
-   "consumers": 2,
-   "lines": 33
-  },
-  {
    "name": "editor_choices",
    "kind": "function",
    "path": "backend/app/services/paper_desks.py",
@@ -9978,6 +10058,16 @@
    "lines": 87
   },
   {
+   "name": "list_editions",
+   "kind": "function",
+   "path": "backend/app/services/editions.py",
+   "symbol": "list_editions",
+   "area": "backend/services",
+   "purpose": "One page of the caller's editions, newest first (keyset cursor).",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
    "name": "list_paper_sources",
    "kind": "function",
    "path": "backend/app/services/papers.py",
@@ -9986,6 +10076,16 @@
    "purpose": "The paper's sources with health and latest run.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "load_provider_apps",
+   "kind": "function",
+   "path": "backend/app/services/instance_app.py",
+   "symbol": "load_provider_apps",
+   "area": "backend/services",
+   "purpose": "The provider apps in force, for a caller that holds a session factory.",
+   "consumers": 2,
+   "lines": 11
   },
   {
    "name": "mark_read",
@@ -10026,6 +10126,16 @@
    "purpose": "Fetch a recipe once and return its first items, or raise PreviewError.",
    "consumers": 2,
    "lines": 19
+  },
+  {
+   "name": "probe_debt",
+   "kind": "function",
+   "path": "backend/app/services/completeness.py",
+   "symbol": "probe_debt",
+   "area": "backend/services",
+   "purpose": "The pool-held debt and history a probe needs: last success, item moments, pending/owed.",
+   "consumers": 2,
+   "lines": 36
   },
   {
    "name": "probe_page",
@@ -10078,6 +10188,16 @@
    "lines": 50
   },
   {
+   "name": "source_counts",
+   "kind": "function",
+   "path": "backend/app/services/edition_counts.py",
+   "symbol": "source_counts",
+   "area": "backend/services",
+   "purpose": "`(pending stories, owed pictures)` by source alias, only nonzero entries.",
+   "consumers": 2,
+   "lines": 13
+  },
+  {
    "name": "starter_catalog",
    "kind": "function",
    "path": "backend/app/services/onboarding_setup.py",
@@ -10106,16 +10226,6 @@
    "purpose": "Plan every tag edit for one user and its effect on each selector.",
    "consumers": 2,
    "lines": 47
-  },
-  {
-   "name": "utcnow",
-   "kind": "function",
-   "path": "backend/app/services/clock.py",
-   "symbol": "utcnow",
-   "area": "backend/services",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 2
   },
   {
    "name": "wait_for_sources",
@@ -10744,7 +10854,7 @@
    "symbol": "REPORTS_WINDOWS",
    "area": "harness/tdt_test_visibility",
    "purpose": "p95 total_ms per test over the last N runs (default 20); worst first.",
-   "consumers": 15,
+   "consumers": 17,
    "lines": 18
   },
   {
@@ -10756,6 +10866,16 @@
    "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
    "consumers": 13,
    "lines": 20
+  },
+  {
+   "name": "signatures",
+   "kind": "spec",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
+   "consumers": 11,
+   "lines": 16
   },
   {
    "name": "canonical",
@@ -10776,16 +10896,6 @@
    "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
    "consumers": 9,
    "lines": 87
-  },
-  {
-   "name": "signatures",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Signatures by seen_count (desc) with the distinct tests carrying them as failures.",
-   "consumers": 9,
-   "lines": 16
   },
   {
    "name": "digest_bytes",
@@ -10998,6 +11108,16 @@
    "lines": 29
   },
   {
+   "name": "_rows",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/selector_common.py",
+   "symbol": "_rows",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
+   "consumers": 3,
+   "lines": 7
+  },
+  {
    "name": "blind-spots",
    "kind": "spec",
    "path": "harness/bin/tdt_test_visibility/reports_sql/routes.py",
@@ -11168,6 +11288,16 @@
    "lines": 1
   },
   {
+   "name": "_as_naive",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/selector_common.py",
+   "symbol": "_as_naive",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
+  },
+  {
    "name": "_module_of",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/selector_imports.py",
@@ -11206,6 +11336,16 @@
    "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
    "consumers": 2,
    "lines": 21
+  },
+  {
+   "name": "compute_escapes",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/escape_scoring.py",
+   "symbol": "compute_escapes",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Score a recorded selection against the truth run at its sha.",
+   "consumers": 2,
+   "lines": 130
   },
   {
    "name": "delete_sql",
@@ -11266,6 +11406,16 @@
    "purpose": "Detect a pytest token; never rewrite the caller's selection or flags.",
    "consumers": 2,
    "lines": 68
+  },
+  {
+   "name": "is_flaky",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/selector_common.py",
+   "symbol": "is_flaky",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Spike definition: failures and passes under more than one signature.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "load_events",
