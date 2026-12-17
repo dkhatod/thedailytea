@@ -14,11 +14,17 @@ Measured (probe JSONs + study in shared `records/studies/visuals-10x-2026-12-17.
 Owning tests: 310 passed / 18 skipped (picture files + matte_refusals + performance_telemetry +
 pictures_probe + explain_provenance/targets).
 
-## Next command
-- Final checks at the committed tip: `make verify-changed BASE=90565a148`, `check_sizes --changed
-  90565a148`, `static_delta --base 90565a148`, seam check, `scripts/rederive.py` (clean tree),
-  `make tip-audit ARGS=--require-tip`, `make log-lint`.
-- No merge, no push; handoff to the lander.
+## Final checks at the tip (all green except the lander's suite receipt)
+- `make verify-changed BASE=90565a148`: green, 839 passed / 141 skipped / 0 failed, 78 files,
+  run 20261217T095903-8ba197b552.
+- `check_sizes --changed 90565a148`: exit 0, 0 over budget, 1 over ceiling named debt
+  (census.py 780/929 budget); `static_delta --base 90565a148`: PASS 0 introduced; seam: no
+  seam touches; `rederive.py`: exit 0 (census 96/88, EXPECTED 171, reachable 304, report
+  --check green, 0 walls to re-read); `tip-audit --require-tip`: 69/70, 1 red = suite receipt
+  (lander's), 0 of 4 walls STALE at 1af103337; walls read green at bfcd7152c (sabotage 47/47
+  BITE, parameter-proofs 17/17, scenarios 49, parity 76); `make log-lint`: this log green
+  (31 pre-existing reds unchanged).
+- Next: the lander's suite receipt and merge; no merge/push by this lane.
 
 ## Open question
 - A page-owed cut-out pass (matte for pictures a plan clips) is deferred, not lost: facts stay
