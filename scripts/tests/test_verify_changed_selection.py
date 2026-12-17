@@ -25,6 +25,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import uuid
 from pathlib import Path
 from typing import Any
@@ -521,6 +522,163 @@ def test_two_concurrent_selection_writers_both_land_a_row(
     assert [done[pr].code for pr in ready] == [0, 0], done
     rows = _rows("SELECT run_id, pr FROM selection_runs ORDER BY pr")
     assert sorted(pr for _id, pr in rows) == ["one", "two"], rows
+
+
+def _fe_selection() -> Selection:
+    """A frontend selection with one attributable test file: the second stage of a both-stage run."""
+    return Selection(
+        base="HEAD",
+        changed=("frontend/src/lib/thing.ts",),
+        tests=("frontend/tests/thing.test.ts",),
+        universe=20,
+        importers=1,
+        rule="imports",
+        runner="frontend",
+    )
+
+
+def test_a_both_stage_run_records_exactly_one_shadow_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The shadow selection is per tree/diff, not per stage: two active stages, one row.
+
+    A branch changing python and frontend runs both stages; before the fix each stage called
+    `_record_shadow`, writing two twin rows (different `sel-` ids, same `head_sha`/nodeids) that
+    `escape_report` double-counted as two selections for one run.
+    """
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setattr(selector, "select_tests", lambda *_a, **_k: _shadow())
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=FakeRunner(),
+        select=lambda _r, _b: _selection(tests=("scripts/tests/test_mod.py",)),
+        select_fe=lambda _r, _b: _fe_selection(),
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    shadow = _shadow_rows()
+    assert len(shadow) == 1, shadow
+    assert out.count("shadow selection recorded") == 1, out
+    # One cost row per stage is still right: each stage performed its own run.
+    cost = _rows("SELECT mode FROM selection_runs WHERE mode LIKE 'verify-changed:%'")
+    assert sorted(mode for (mode,) in cost) == [
+        "verify-changed:selected",
+        "verify-changed:selected",
+    ], cost
+
+
+def test_a_non_lock_lake_error_attempts_once_and_never_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the DuckDB lock contest is retried: a real lake failure surfaces on attempt one."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    calls = {"n": 0}
+    sleeps: list[float] = []
+
+    def broken(*_a: Any, **_k: Any) -> Any:
+        calls["n"] += 1
+        raise RuntimeError("IO Error: disk full")
+
+    monkeypatch.setattr(lake, "connect", broken)
+    monkeypatch.setattr(verify_selection, "time", types.SimpleNamespace(sleep=sleeps.append))
+    with pytest.raises(RuntimeError, match="disk full"):
+        verify_selection.record(
+            _selection(tests=()),
+            tmp_path / "missing.json",
+            mode="verify-changed:selected",
+            root=REPO,
+        )
+    assert calls["n"] == 1, calls
+    assert sleeps == [], sleeps
+
+
+def test_lock_retries_stop_sleeping_after_the_final_attempt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock that never clears wastes no delay after the last attempt: 7 sleeps, 4.2 s."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    calls = {"n": 0}
+    sleeps: list[float] = []
+
+    def contended(*_a: Any, **_k: Any) -> Any:
+        calls["n"] += 1
+        raise RuntimeError(
+            'IO Error: Could not set lock on file "visibility.duckdb":'
+            " Conflicting lock is held in python3.13 (PID 1) by user x"
+        )
+
+    monkeypatch.setattr(lake, "connect", contended)
+    monkeypatch.setattr(verify_selection, "time", types.SimpleNamespace(sleep=sleeps.append))
+    with pytest.raises(RuntimeError, match="Could not set lock"):
+        verify_selection.record(
+            _selection(tests=()),
+            tmp_path / "missing.json",
+            mode="verify-changed:selected",
+            root=REPO,
+        )
+    assert calls["n"] == verify_selection.LOCK_ATTEMPTS, calls
+    assert sleeps == pytest.approx(
+        [
+            verify_selection.LOCK_DELAY_S * (attempt + 1)
+            for attempt in range(verify_selection.LOCK_ATTEMPTS - 1)
+        ]
+    )
+    assert sum(sleeps) == pytest.approx(4.2), sum(sleeps)
+
+
+def test_escape_scoring_joins_a_later_run_on_created_at_not_head_sha(tmp_path: Path) -> None:
+    """The join is `created_at` only: `head_sha` is recorded on the row, never compared.
+
+    A failure after the selection on a *different* commit still counts as an escape, which is
+    the truth the docstrings now state (they read `created_at`/`head_sha` before).
+    """
+    from datetime import datetime
+
+    import duckdb
+
+    conn = duckdb.connect(str(tmp_path / "esc.duckdb"))
+    lake.ensure_schema(conn)
+    try:
+        conn.execute(
+            "INSERT INTO selection_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                "shadow-run",
+                "local",
+                "base-aaa",
+                "head-aaa",
+                [],
+                [],
+                [],
+                "coverage",
+                None,
+                None,
+                datetime(2026, 1, 2),
+            ],
+        )
+        conn.execute(
+            "INSERT INTO runs (run_id, started_at, finished_at, stage) VALUES (?, ?, ?, ?)",
+            ["later-run", datetime(2026, 1, 3), datetime(2026, 1, 3), "suite"],
+        )
+        conn.execute(
+            "INSERT INTO git_snapshots (run_id, sha, branch, dirty) VALUES (?, ?, ?, ?)",
+            ["later-run", "another-commit", "main", False],
+        )
+        conn.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, outcome, signature)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [
+                "later-run",
+                "backend/tests/test_x.py::test_y",
+                "backend/tests/test_x.py",
+                "failed",
+                "sig-1",
+            ],
+        )
+        report = impact_numbers.escape_report(conn, persist=False)
+    finally:
+        conn.close()
+    assert report["selections"] == 1, report
+    assert (report["escaped"], report["pairs"]) == (1, 1), report
 
 
 def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:
