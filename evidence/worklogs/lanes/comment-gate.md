@@ -2,7 +2,7 @@
 
 **Wall clock:** 2026-12-17T01:02:53-05:00 → 2026-12-17T02:05:00-05:00 (~62 min, start stamped late)
 **Commands:** 68 recorded here; the receipts in the lake carry the rest   **Guarded seconds:** unknown
-**Tip at start:** 8ed86c438 (origin/land/final5)   **Tip at end:** see `git log`
+**Tip at start:** 8ed86c438 (origin/land/final5)   **Tip at end:** 7c807bb30
 **Files touched:** 21 (17 runnable/doc, 4 pin/receipt tables)
 
 ## LOG
@@ -63,6 +63,9 @@ section); `grep`ing the Makefile for a target name instead of `make explain`.
 - **The gate's own eight comments deleted** — the changed form reddened on `check_comments.py`
   itself on the first `verify-changed` run. That is the gate working, and the reason the `scripts`
   pin is 3 988 and not 3 996.
+- **The byte-baseline note became a docstring paragraph** when a one-number edit to its first
+  line made the changed form red: 15 comment lines moved into `census.py`'s docstring, and the
+  `evidence` pin went 29 → 15. A comment you *edit* is a line you added.
 - **Order in `verify-static-changed`**: `check_sizes` before `check_comments`, because the sabotage
   entry `verify-static-changed-target` pads a file with 690 `# sabotage pad` lines and expects the
   size gate's `over budget`; with the comment gate first it reddened for the wrong reason
@@ -105,8 +108,8 @@ points at it instead of keeping a second copy.
 
 ## 8. What I would tell the next lane, in three lines
 
-1. **The sweep plan, in order:** `backend` (10 202) → `scripts` (3 988) → `harness` (2 389) →
-   `evidence`/`other` (500) → `frontend` (6 234, **paused by owner**; the gate covers it anyway).
+1. **The sweep plan, in order, at the pins this lane lands:** `backend` (10 201) → `scripts` (3 988) → `harness` (2 389) →
+   `evidence`/`other` (486) → `frontend` (6 234, **paused by owner**; the gate covers it anyway).
    Each sweep deletes comments in its area and runs
    `uv run python scripts/check_comments.py --write --area <area>`; `--write` refuses a raise, and
    the other five rows are not touched. A sweep that deletes a comment an honest constraint needs
