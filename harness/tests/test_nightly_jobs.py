@@ -93,6 +93,13 @@ def test_the_docs_place_the_full_verification_in_nightly() -> None:
     assert "it runs on the machine\n# making the change" not in nightly_head
     verify_head = (ROOT / ".github" / "workflows" / "verify.yml").read_text().split("jobs:", 1)[0]
     assert "on the machine making the change" not in verify_head
+    # Positive control: a header assertion over a stub proves nothing. Both cuts
+    # must reach the `name:` line, which sits past the whole comment block —
+    # verify.yml's own header says `# Seven jobs:` on line 3, so a substring cut
+    # returns three lines and every `not in` above stays green when the old
+    # sentence comes back.
+    assert "name: nightly" in nightly_head, nightly_head
+    assert "name: verify" in verify_head, verify_head
 
 
 def test_nightly_guards_job_has_history_and_ripgrep_for_make_selftest() -> None:
