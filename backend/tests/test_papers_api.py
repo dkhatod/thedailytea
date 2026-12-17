@@ -46,16 +46,15 @@ async def test_a_new_paper_needs_no_engine_column(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     """ADR-0088 amendment 38: every paper the API creates composes on the one curated
-    engine with no flag (the dropped columns are proven in `test_migration_legacy_engine_drop.py`)."""
+    engine with no flag (the dropped columns are proven in
+    `test_migration_legacy_engine_drop.py`)."""
     user_id = await reader(client, session)
     default = (await client.get("/v1/profiles/default")).json()
 
     created = await client.post("/v1/profiles", json={"name": "Second paper"})
     assert created.status_code == 201, created.text
 
-    rows = await session.execute(
-        text("SELECT id FROM profiles WHERE user_id = :u"), {"u": user_id}
-    )
+    rows = await session.execute(text("SELECT id FROM profiles WHERE user_id = :u"), {"u": user_id})
     assert {str(row["id"]) for row in rows.mappings()} == {default["id"], created.json()["id"]}
 
 

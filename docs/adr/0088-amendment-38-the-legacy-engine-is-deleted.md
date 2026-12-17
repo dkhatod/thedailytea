@@ -61,8 +61,8 @@ curated composer writes today (`composer_record.CURRENT_VERSION` =
 `tests/test_migration_legacy_engine_drop.py` pins it to the living constant). Its
 `edition_items` and `edition_cuts` rows (RESTRICT) are deleted first; `edition_page_plans`,
 `item_reads`, `publication_requests` and `qualifications` follow by `ON DELETE CASCADE`; the
-ratings `profile_item_seen.first_edition_id`, `item_highlights.origin_edition_id` and
-`atlas_snapshots.edition_id` go `NULL` by their own `ON DELETE SET NULL`. **`item_versions`
+ratings `profile_item_seen.first_edition_id` and `item_highlights.origin_edition_id` go
+`NULL` by their own `ON DELETE SET NULL`. **`item_versions`
 are untouched** — they are source content, not composition.
 
 This is **[[Destructive]] and [[Irreversible]]**. The rows deleted here are not restorable

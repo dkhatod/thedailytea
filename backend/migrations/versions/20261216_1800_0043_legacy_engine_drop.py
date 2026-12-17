@@ -14,9 +14,9 @@ code (S2/S3); this migration removes what the schema still carried for them:
 3. **Every stored edition not produced by the current curated composer** — legacy rows and
    old curated rows alike — with their dependent `edition_page_plans`, `edition_items` and
    `edition_cuts`. `item_versions` are source content and are untouched.
-   `profile_item_seen.first_edition_id`, `item_highlights.origin_edition_id` and
-   `atlas_snapshots.edition_id` go NULL by their own `ON DELETE SET NULL`; `item_reads`,
-   `publication_requests` and `qualifications` cascade with the edition.
+   `profile_item_seen.first_edition_id` and `item_highlights.origin_edition_id` go NULL
+   by their own `ON DELETE SET NULL`; `item_reads`, `publication_requests` and
+   `qualifications` cascade with the edition.
 
 The predicate names the current curated version the engine composes today,
 `curated/<SCHEMA_VERSION>` (`services/composer_record.CURRENT_VERSION`); the test

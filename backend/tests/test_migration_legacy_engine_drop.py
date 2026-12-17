@@ -29,8 +29,6 @@ from tests.db_server import migrate, migration_database, migration_schema_templa
 
 __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
-pytestmark = pytest.mark.slow
-
 BEFORE = "000000000042"  # parent revision; 0043 is its child
 
 USER = text(
@@ -233,6 +231,7 @@ def _count(engine: object, table: str) -> int:
         return int(connection.execute(_COUNT[table]).scalar_one())
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("migration_database", [BEFORE], indirect=True)
 def test_0043_deletes_old_editions_and_columns_and_keeps_the_current_payload(
     migration_database: URL,

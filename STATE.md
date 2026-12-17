@@ -28,3 +28,23 @@ Review and accept ADR-0088 amendment 38, then land; the only red is the stale
 backend/tests/test_migration_legacy_engine_drop.py backend/tests/test_edition_readable_404_db.py
 backend/tests/test_edition_plan_api.py -q` -> 15 passed; `static_delta --base 8abaa7ce6` PASS;
 sabotage 47/47 BITE, proofs 17/17, scenarios 49, parity 76; `check_doc_citations` green.
+
+## Pass 2 (lane/legacy-composer-s3-pass2, off `1027d161e`)
+
+Closed the reviewer's 2 blockers + 2 cheap followups (see
+`evidence/worklogs/lanes/legacy-composer-s3-pass2.md`):
+
+- `backend/tests/test_papers_api.py`: wrapped the docstring (ruff E501) + `ruff format`
+  (static_delta red introduced after the lane's earlier PASS).
+- `scripts/view.py`: `census` `full_budget_bytes` 18327 -> 18315 (matches
+  `evidence/projection/census.json` `explain map`; the literal stays a literal so the
+  test's equality check is not tautological).
+- `backend/tests/test_migration_legacy_engine_drop.py`: `pytest.mark.slow` moved from the
+  module to the DB test only, so the version pin runs under `-m "not slow"`.
+- 0043 docstring + ADR-0088 am.38: dropped the `atlas_snapshots.edition_id` clause (table
+  exists only on the unlanded atlas branch 0045).
+
+## Next command (lander)
+
+Re-derive at the final commit of this branch (done below), run the land suite on the merged
+tree, and land. The stale `evidence/suite_green.json` receipt is the lander's.
