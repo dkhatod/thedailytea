@@ -1,62 +1,53 @@
-# STATE — lane docs-followups-sweep
+# STATE — lane docs-followups-sweep-pass2
 
-Lane `lane/docs-followups-sweep` off `origin/land/final5` = `c0ca5ef29`. Worktree `/tmp/wt-dfs`.
-Worklog `evidence/worklogs/lanes/docs-followups-sweep.md`. Brief
-`harness-local/agent-workflow/briefs/docs-followups-sweep.md`.
+Lane `lane/docs-followups-sweep-pass2` off `lane/docs-followups-sweep` @ `e540e3c27` (that lane is
+**not** in `origin/land/final5` — `git branch -a --contains e540e3c27` names only it). Worktree
+`/tmp/wt-dfs2`. Worklog `evidence/worklogs/lanes/docs-followups-sweep-pass2.md`. Brief
+`harness-local/agent-workflow/briefs/docs-followups-sweep-pass2.md`; reviewed
+`harness-local/agent-workflow/reviews/docs-followups-sweep.json` (1 blocker + 4 followups).
 
-## Recon that decided the lane
+## What this pass closed
 
-- The floor still **has** the generated toolbelt card: `docs/harness/HEAD.md:102-116` holds the
-  `TOOLBELT-CARD` block, `scripts/toolbelt_card.py` + `scripts/tests/test_toolbelt_card.py` exist,
-  `make help` prints the card (12 rows) + one pointer, `toolbelt_card.MAX_LINES = 15`,
-  `FLOOR_ROWS = {"rows": 12}`. The deletion is **unlanded**: `lane/harness-router-no-card` tip
-  `95ad0ddf0` (reviewed 0 blockers) is not an ancestor of `origin/land/final5`.
-- So brief items 2 (`test_first_minute` pins the four verbs; MAX_LINES=6) and 3 (guard a re-added
-  `TOOLBELT-CARD` block) are premises of that unlanded branch, not of this tree: the floor's door
-  names `make find` and `make lanes CLAIM=` but **not** `make verify-changed`/`make land-gate`, and
-  a marker-absence guard would red on the floor (the block is here). Skipped with evidence in the
-  report and worklog; `scripts/tests/test_tool_inventory.py` is also edited by that branch.
-- `docs/harness/MAP.md` line 6-10 (dated snapshot at `9ee33fc8d`, "108 targets") left as written:
-  unlanded `lane/docs-truth-pass3` (in the land queue) edits exactly those lines. Measured today at
-  `c0ca5ef29`: 111 targets, 192 target-and-`.PHONY` lines.
+- **Blocker** (`scrub` 7 findings where `docs/composition-engine-operating.md:220-226` claims 6):
+  `evidence/worklogs/lanes/docs-followups-sweep.md:177` was this lane's **own** home path — reworded
+  without a literal path; its LOG row for the scrub run said `"exit": 0` → **1** (scrub exits 1 on
+  findings). `uv run harness/bin/harness.py scrub` now prints **6** findings, exit 1: the same six
+  lines (same file, line and text) that exist at `c0ca5ef29` — `arm-b1.md:23`,
+  `land-suite-parallel.md:37`, `land-suite-parallel.md:91`, `scripts-roles.md:4`,
+  `test-value-queue.md:111`, `scripts/tests/test_arm_trace.py:75`. The composition page sentence
+  **stands** (doc untouched).
+- **Followup 1** (text): `docs/harness/TOOLBELT.md:12-17` — "its last line printed" → the gate-table
+  command and its `# NN gates catalogued; …` census line (`make explain ARGS=--map`: 93 lines,
+  census at line 80, last line `#   law-check`); snapshot date 15 → **14 December 2026**
+  (`1084f1eaa` 14 Dec 11:47, table commit `688f938f4` 14 Dec 13:17). Numbers 111/35/3/73/0 and the
+  `c0ca5ef29` sha unchanged.
+- **Followup 2** (worklog truths): previous worklog header `Tip at end: b735a558b` → **`e540e3c27`**;
+  `Files touched: 11` → **9** (`git diff --name-only c0ca5ef29..e540e3c27`); §2 names **both**
+  `legacy-composer-s2-backend` (line 159) and `-pass2` (line 156).
+- **Followup 3** (trial-merge conflicts in 4 derived/state files) — **lander's**, not touched. The two
+  skipped items of the previous brief still premise the unlanded `lane/harness-router-no-card`.
 
-## Items done (item 1 + item 4)
+## The census trap this pass hit
 
-- `docs/harness/HOWTO-tooling.md`: scenarios 47 → **49** cases (measured `make scenarios`: 49 cases
-  · 6.4/6.6 s warm at `c0ca5ef29`), `verify-changed` sentence untouched; `explain_gates.py` budget
-  948 → **935** lines (`wc -l`, `scripts/size_budgets.json:1573`).
-- `docs/harness/TOOLBELT.md`: "The measured load, tonight" → a labelled snapshot (15 Dec 2026, base
-  `1084f1eaa`, `evidence/worklogs/lanes/harness-audit.md`), with today's count from `make explain
-  ARGS=--map` (111 targets · 35 with an entry · 3 alias · 73 declared non-gate at `c0ca5ef29`); card
-  row count 11 → **12** rows (`make help`, `toolbelt_card.FLOOR_ROWS`).
-- `docs/composition-engine-operating.md`: "19 findings at its scrub step / seam check and 169
-  harness tests pass" → measured at `c0ca5ef29`: seam check `uv run lint-imports` breaks *the
-  curated flow pours with the typesetter only* (`flow` imports `styles`), scrub 6 home-path findings
-  (`evidence/worklogs/lanes/` + `scripts/tests/test_arm_trace.py`), `pytest harness/tests -q` 1
-  failed / 1087 passed / 1 skipped (`test_product_facts.py::test_the_product_fact_count_only_falls`,
-  99 vs pin 96), other steps pass.
-- `docs/adr/0034-e2e-smoke-gate-and-nightly.md`: one-block supersession note under the header table
-  (16 Dec owner ruling: full verification in CI nightly, `make verify-full` the local equivalent;
-  points at `docs/testing-and-deployment.md` §1; history kept).
+`evidence/projection/census.py::consumers` greps the tracked tree: a file under `evidence/` is a
+**record** consumer. This pass's work log names the `tip-audit` target, so tip-audit's record leg
+moves 30 → 31 (total 69 → 70) and `docs/projection-layer-design.md` §6's rows and pinned sum
+(280 → 281) move with it, committed after the worklog. `STATE.md` stays an `explain` docs consumer
+(it names `explain_gates.py`) and a `tip-audit` docs consumer, so those legs do not move.
 
 ## Last thing that worked
 
-Final commit `871815803` on a clean tree. `make harness-docs` exit 0; owning doc tests
-(`test_harness_docs`, `test_tool_inventory`, `test_check_doc_headings`, `test_doc_whole_paths`,
-`test_vocab`, `test_explain*`) 169 passed / 1 skipped with `test_projection_census`, `test_view`;
-`make verify-changed BASE=c0ca5ef29` green (static 10.0 s + tests 93.8 s, 2 declared tests, run
-`20261217T042202-d1676f65e7`); `static_delta --base c0ca5ef29` PASS; `check_sizes --changed
-c0ca5ef29` vacuous (doc-only diff, no `.py`/`.svelte`); seam `--base c0ca5ef29` 0 touches;
-`rederive.py` at the final commit: every pin matches (census 95; explain consumer 85, tip-audit
-consumer 69; walls: sabotage re-read at `029e14222` 47/47 BITE, the other three at `34bae5cbd`).
-`make tip-audit ARGS=--require-tip` at `871815803`: 69/70, 0 of 4 walls STALE, 1 red = the stale
-`evidence/suite_green.json` receipt (read at `612400df7a68`) — **the lander's**, per the brief.
+`uv run python scripts/rederive.py` at the tip: every pin matches. Owning doc tests
+(`test_harness_docs`, `test_check_doc_headings`, `test_projection_census`, `test_view`) green on the
+clean tip. `make verify-changed BASE=e540e3c27`: 0 python changed, static stage 16.5 s. `static_delta
+--base e540e3c27` PASS; `check_sizes --changed e540e3c27` vacuous; seam `--base e540e3c27` 0 touches;
+`make harness-docs` exit 0. The walls audit (`ARGS=--require-tip`): 1 red = the stale
+`evidence/suite_green.json` receipt — **the lander's** (brief forbids `land-suite` here).
 
 ## Next command
 
-Lander: nothing code-shaped to resolve. Rebase onto the then-current floor, re-run `rederive.py`
-twice (dirty then clean) and a fresh `make land-suite` receipt; conflicts expected only in
-`STATE.md`, `census.json`, `tip_stamps.json`, `docs/projection-layer-design.md` §6 (derived).
-Items 2 and 3 of the brief are **not done and cannot be on this floor**: they need
-`lane/harness-router-no-card` (unlanded at `c0ca5ef29`) — see the work log §8 for the two
-test shapes to add once the toolbelt card is deleted.
+Lander: rebase onto the then-current floor and re-run `rederive.py` at the rebased clean tip; the
+conflict set is unchanged from the review (STATE.md, `docs/projection-layer-design.md` §6,
+`evidence/projection/census.json`, `scripts/tip_stamps.json`) with §6/`census.json` now one record
+consumer higher on tip-audit. No code changed on this branch, so no fresh suite receipt is needed
+for *this* pass — the floor's receipt is the one that is stale.
