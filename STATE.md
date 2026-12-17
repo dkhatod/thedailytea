@@ -1,8 +1,9 @@
-# STATE — lane extraction-probes-1-pass2 (close the census blocker, followups, merge onto final5)
+# STATE — lane extraction-probes-1-pass3 (remove the stale citation the final STATE note added; prove the citation sweep green at the final commit)
 
-Base = `lane/extraction-probes-1` @ `34aa4e13f` merged with `origin/land/final5` @ `0ddc4e9c1`
-(merge commit; 10 derived/docs/pins conflicts resolved to final5, `STATE.md` kept --ours), then
-re-derived at the final commit. Worktree `/tmp/wt-ep1p2`; branch `lane/extraction-probes-1-pass2`;
+Base = `lane/extraction-probes-1-pass2` @ `79b754cb9` merged with `origin/land/final5` @ `ab6df69e9`
+(merge commit; derived/docs/pins resolved to final5, `explain_provenance.py` kept as the rows-JSON
+loader with final5's row drops applied to the JSON, `trial_report.py` merged, `STATE.md` kept --ours),
+then re-derived at the final commit. Worktree `/tmp/wt-ep1p3`; branch `lane/extraction-probes-1-pass3`;
 worklogs `evidence/worklogs/lanes/extraction-probes-1.md` (pass 1) and
 `evidence/worklogs/lanes/extraction-probes-1-pass2.md`; raw data
 `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/records/studies/data/extraction-probes-1/`;
@@ -28,10 +29,15 @@ land-suite/verify-fast/verify-full never run.
 - **Merge re-derivation:** `check_sizes --write` filtered to the 50 touched code paths (14 lowered,
   28 added; the 247 sub-50 rows kept), both ≥50 pins moved (`PINNED_ROWS_50`, `PINNED_WRITTEN_50`);
   report and wall stamps refreshed at the committed tree.
-- **Merge defect fixed:** the projection doc's `explain_provenance.py:569` citation pointed past the
-  end after pass 1 split the provenance rows into `scripts/explain_provenance_rows.json`; re-pointed to
-  `scripts/explain_provenance_rows.json:903`, `check_doc_citations.py` green and sabotage 47/47 BITE
-  green (was 46/47, 1 BASELINE RED).
+- **Merge defect fixed:** the projection doc's citation to the old provenance source line pointed
+  past the end after pass 1 split the rows into `scripts/explain_provenance_rows.json`; re-pointed to
+  `scripts/explain_provenance_rows.json:863` (the tip-audit row). Pass3 removed the stale backticked
+  citation in this STATE note that had re-broken `check_doc_citations.py` at `79b754cb9`; the sweep
+  exits 0, sabotage 47/47 BITE green (was 46/47, 1 BASELINE RED).
+- **Pass3 merge onto final5:** 4 dropped targets removed from the provenance rows JSON
+  (`dead-names`, `faces`, `reel-serve`, `reel-warm`) and the tip-audit row takes final5's
+  `ci:verify.yml` invoker; `trial_report.py` keeps `grab-probe` and drops `faces`; re-derived at the
+  final commit.
 
 ## Next command
 Nothing pending: lane at its final commit; re-review and landing are the manager's (`make land-suite`
