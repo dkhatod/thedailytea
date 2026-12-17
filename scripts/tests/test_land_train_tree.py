@@ -136,7 +136,7 @@ def test_the_fallback_without_the_wrapper_copies_the_worktreeinclude_entries(
 def test_a_tree_still_missing_an_include_entry_is_refused_before_a_merge(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import worktree_provision
+    import worktree_provision  # pyrefly: ignore[missing-import]
 
     root = _provisioned_repo(tmp_path)
     floor = lt._floor(root)
@@ -158,7 +158,7 @@ def test_a_tree_still_missing_an_include_entry_is_refused_before_a_merge(
 def test_the_include_entries_round_trip_and_skip_lines_that_name_nothing(
     tmp_path: Path,
 ) -> None:
-    import worktree_provision
+    import worktree_provision  # pyrefly: ignore[missing-import]
 
     source = tmp_path / "source"
     (source / "harness-local/corpus").mkdir(parents=True)
@@ -179,7 +179,7 @@ def test_the_include_entries_round_trip_and_skip_lines_that_name_nothing(
 def test_verify_commit_prepares_its_tree_with_the_same_provisioner(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import verify_commit
+    import verify_commit  # pyrefly: ignore[missing-import]
 
     repo = tmp_path / "repo"
     repo.mkdir()
