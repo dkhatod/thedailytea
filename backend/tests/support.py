@@ -39,8 +39,7 @@ def app_settings(
 ) -> Settings:
     """Settings for database tests, built explicitly rather than from `.env`.
 
-    The throttle limits are high by default so tests that sign up or log in
-    many times do not trip them. Throttle tests pass a low value.
+    Throttle limits are high so tests do not trip them; throttle tests pass a low value.
     """
     return Settings(
         signup_attempts_per_hour=signup_attempts_per_hour,
@@ -52,6 +51,7 @@ def app_settings(
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),
         **connection_settings(connections),
+        telemetry=False,
     )
 
 

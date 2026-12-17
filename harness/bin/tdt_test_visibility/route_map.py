@@ -132,10 +132,10 @@ def _app_settings() -> Any:
     known = {"TDT_" + name.upper() for name in Settings.model_fields}
     foreign = {name for name in os.environ if name.startswith("TDT_") and name not in known}
     with _without_foreign_env(foreign):
-        # ``performance_dir`` empty on purpose: this app only ever contributes
+        # ``telemetry_dir`` empty on purpose: this app only ever contributes
         # routes, and the operator's telemetry directory must not be touched by
         # a report helper.
-        return Settings(database_url=DEAD_URL, secrets_key="k" * 32, performance_dir="")
+        return Settings(database_url=DEAD_URL, secrets_key="k" * 32, telemetry_dir="")
 
 
 def load_app(repo_root: Path | None = None) -> Any:

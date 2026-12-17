@@ -117,6 +117,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "by the currency test that fails when the committed block differs from a fresh render; "
         "the reader that matters is a lane before its first grep, which is not code",
     ),
+    Provenance("check-perf", "none", 1, "gate:verify-static"),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
     Provenance(
         "check-sizes-changed",
@@ -193,6 +194,8 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("bench", "harness/perf/bench.json", 0, "manual"),  # [[registered]], no code reader
+    Provenance("eval", "harness/perf/eval.json", 1, "manual"),  # read by check_perf.py
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
     Provenance("grab-probe", "none", 0, "manual"),
     Provenance(

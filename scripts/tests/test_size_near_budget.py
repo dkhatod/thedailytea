@@ -69,7 +69,7 @@ def test_a_file_at_ninety_five_percent_says_how_much_room_is_left(
     out = capsys.readouterr().out
     assert code == 0, "within the budget is not over it"
     assert "size: scripts/near.py: 95/100 lines (95 % of budget, 5 left)" in out
-    assert "0 over budget" in out
+    assert "100 % is normal" in out and "0 over budget" in out
 
 
 def test_a_file_with_room_left_is_silent(

@@ -12,38 +12,45 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import socket
 import time
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import db
 from app.core.connections import ProviderApp
 from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
-from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
+from app.plugins.host import LoadedPlugin
 from app.services.jobs import COMPOSE, INGEST
 from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+from app.worker_boot import (
+    RUN_WORKER_ENV,
+    beat_once,
+    beat_once_blocking,
+    catalog_blocking,
+    catalog_plugins,
+    register_plugins,
+    run_once,
+    worker_id,
+)
 from app.services.worker_refresh import (  # noqa: F401 — re-exported for callers and tests
     _fetch_client,
     _fetch_one,
     _refresh,
     refreshes_before_compose,
 )
+from app.worker_telemetry import JobTelemetry
 
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
 
-RUN_WORKER_ENV = "RUN_WORKER"
 # Matches `Settings.ingest_lead_time_minutes`; `worker_main` passes the setting.
 DEFAULT_LEAD = timedelta(minutes=15)
 HEARTBEAT_INTERVAL_S = 15
@@ -53,63 +60,24 @@ WORK_POLL_S = 1
 
 logger = logging.getLogger("app.worker")
 
-
-def worker_id() -> str:
-    """Stable per-process identity: <hostname>:<pid>."""
-    # `socket.gethostname()`, not `os.uname()`: the latter does not exist on
-    # Windows, where contributors run the worker natively.
-    return f"{socket.gethostname()}:{os.getpid()}"
-
-
-def register_plugins(
-    builtin_dir: Path, plugins_dir: Path | None
-) -> tuple[list[LoadedPlugin], list[SkippedPlugin]]:
-    """Discover plugins; log loaded and skipped. A skip is logged, never fatal."""
-    loaded, skipped = PluginHost(builtin_dir, plugins_dir).discover()
-    for plugin in loaded:
-        logger.info("plugin loaded: id=%s source=%s", plugin.manifest.id, plugin.source)
-    for item in skipped:
-        logger.info(
-            "plugin skipped: name=%s source=%s reason=%s", item.name, item.source, item.reason
-        )
-    return loaded, skipped
-
-
-async def catalog_plugins(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
-    """Record the loaded plugins in `plugins`, so the API can build settings
-    forms from their config schemas without importing plugin code (§7)."""
-    from app.services.plugins import record_loaded_plugins
-
-    async with session_factory() as session:
-        await record_loaded_plugins(session, (p.manifest for p in loaded))
-        await session.commit()
-
-
-def catalog_blocking(session_factory: async_sessionmaker, loaded: list[LoadedPlugin]) -> None:
-    import asyncio
-
-    asyncio.run(catalog_plugins(session_factory, loaded), loop_factory=db.event_loop_factory())
-
-
-async def beat_once(engine: AsyncEngine, wid: str) -> None:
-    """Write one heartbeat row. Called on boot and on every interval tick.
-
-    The engine is created once by the caller and disposed on exit: building
-    and tearing down a connection pool every 15 s beat is pure churn.
-    """
-    async with engine.begin() as conn:
-        await conn.execute(
-            text(
-                "INSERT INTO worker_heartbeat (worker_id, last_beat_at, info)"
-                " VALUES (:wid, now(), :info)"
-                " ON CONFLICT (worker_id) DO UPDATE SET"
-                " last_beat_at = now(), info = EXCLUDED.info"
-            ),
-            {
-                "wid": wid,
-                "info": json.dumps({"started_by": os.environ.get(RUN_WORKER_ENV, "")}),
-            },
-        )
+__all__ = [
+    "DEFAULT_LEAD",
+    "HEARTBEAT_INTERVAL_S",
+    "RUN_WORKER_ENV",
+    "WORK_POLL_S",
+    "_run_compose",
+    "_run_ingest",
+    "beat_once",
+    "beat_once_blocking",
+    "catalog_blocking",
+    "catalog_plugins",
+    "logger",
+    "register_plugins",
+    "work_tick",
+    "work_tick_blocking",
+    "worker_id",
+    "worker_main",
+]
 
 
 @dataclass(frozen=True)
@@ -122,6 +90,38 @@ class _Job:
     # Set on an `ingest` job made by "Fetch now": fetch only this source.
     source_id: uuid.UUID | None = None
     first_edition: bool = False
+
+
+async def _pool_is_empty(
+    session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Whether this paper's pool holds no stored item at all (the empty-pool guard)."""
+    row = await session.execute(
+        text(
+            "SELECT NOT EXISTS ("
+            " SELECT 1 FROM items i JOIN profile_sources ps"
+            " ON ps.source_id = i.source_id AND ps.user_id = i.user_id"
+            " WHERE i.user_id = :u AND ps.profile_id = :p)"
+        ),
+        {"u": user_id, "p": profile_id},
+    )
+    return bool(row.scalar_one())
+
+async def _queue_ingest(
+    session: AsyncSession, *, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID
+) -> None:
+    """Queue the background `ingest` job that finishes a manual press's refresh."""
+    from app.services.jobs import enqueue
+
+    await enqueue(
+        session,
+        kind=INGEST,
+        user_id=user_id,
+        profile_id=profile_id,
+        slot="manual",
+        run_at=now,
+        payload={"trigger": "manual"},
+    )
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -148,39 +148,6 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
         slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
         source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
         first_edition=data.get("first_edition") is True,
-    )
-
-
-async def _pool_is_empty(
-    session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
-) -> bool:
-    """Whether this paper's pool holds no stored item at all (the empty-pool guard)."""
-    row = await session.execute(
-        text(
-            "SELECT NOT EXISTS ("
-            " SELECT 1 FROM items i JOIN profile_sources ps"
-            " ON ps.source_id = i.source_id AND ps.user_id = i.user_id"
-            " WHERE i.user_id = :u AND ps.profile_id = :p)"
-        ),
-        {"u": user_id, "p": profile_id},
-    )
-    return bool(row.scalar_one())
-
-
-async def _queue_ingest(
-    session: AsyncSession, *, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID
-) -> None:
-    """Queue the background `ingest` job that finishes a manual press's refresh."""
-    from app.services.jobs import enqueue
-
-    await enqueue(
-        session,
-        kind=INGEST,
-        user_id=user_id,
-        profile_id=profile_id,
-        slot="manual",
-        run_at=now,
-        payload={"trigger": "manual"},
     )
 
 
@@ -332,6 +299,8 @@ async def _run_ingest(
 ) -> None:
     from app.services.jobs import finish_job
 
+    rec = JobTelemetry(telemetry, job.id)
+    started = time.monotonic()
     # Never raises for a source failure: each source records its own run.
     if job.source_id is not None:
         await _fetch_one(
@@ -344,6 +313,8 @@ async def _run_ingest(
             render,
             provider_apps,
             fence=(job.id, wid, attempt),
+            on_source=rec.source,
+            on_stage=rec.source_stage,
         )
     else:
         await _refresh(
@@ -357,6 +328,8 @@ async def _run_ingest(
             render,
             provider_apps,
             fence=(job.id, wid, attempt),
+            on_source=rec.source,
+            on_stage=rec.source_stage,
         )
     # Off the reader's path: a scheduled ingest just fed new versions into the debt, so pay a
     # bounded slice of them where no reader is waiting (ADR-0136). `pay_owed_for_paper` never
@@ -364,13 +337,7 @@ async def _run_ingest(
     if job.trigger == "schedule":
         stage = time.monotonic()
         await pay_owed_for_paper(session, user_id=user_id, http=http, limit=OWED_PER_INGEST)
-        if telemetry is not None:
-            try:
-                telemetry.span(
-                    str(job.id), "pictures", round((time.monotonic() - stage) * 1000), "ok"
-                )
-            except Exception:  # telemetry must never affect the edition
-                logger.warning("performance recording failed")
+        rec.stage("pictures", stage, "ok")
     finished = await finish_job(
         session,
         job.id,
@@ -380,6 +347,7 @@ async def _run_ingest(
         attempt=attempt,
         now=datetime.now(UTC),
     )
+    rec.stage("job", started, "ok" if finished else "failed")
     if not finished:
         logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
 
@@ -416,23 +384,7 @@ async def _run_compose(
     )
     stage = "refresh" if refreshing else "compose"
     stage_started = started
-
-    def record(name: str, since: float, outcome: str) -> None:
-        if telemetry is not None:
-            try:
-                telemetry.span(str(job.id), name, round((time.monotonic() - since) * 1000), outcome)
-            except Exception as exc:  # Telemetry must never affect the edition.
-                logger.warning("performance recording failed: %s", type(exc).__name__)
-
-    def record_source(source_id: uuid.UUID, duration_ms: int, outcome: str) -> None:
-        if telemetry is not None:
-            telemetry.span(str(job.id), "source", duration_ms, outcome, source_id=str(source_id))
-
-    def record_source_stage(
-        source_id: uuid.UUID, stage: str, duration_ms: int, outcome: str
-    ) -> None:
-        if telemetry is not None:
-            telemetry.span(str(job.id), stage, duration_ms, outcome, source_id=str(source_id))
+    rec = JobTelemetry(telemetry, job.id)
 
     logger.info(
         "compose job started",
@@ -451,11 +403,11 @@ async def _run_compose(
                 render,
                 provider_apps,
                 first_edition=job.first_edition,
-                on_source=record_source if telemetry is not None else None,
-                on_stage=record_source_stage if telemetry is not None else None,
+                on_source=rec.source,
+                on_stage=rec.source_stage,
                 fence=(job.id, wid, attempt),
             )
-            record("refresh", stage_started, "ok")
+            rec.stage("refresh", stage_started, "ok")
         elif job.trigger == "manual":
             await _queue_ingest(session, now=now, user_id=user_id, profile_id=job.profile_id)
         if job.first_edition:
@@ -465,7 +417,7 @@ async def _run_compose(
             # pays a bounded slice (ADR-0136). A repeat compose measures nothing: the store is
             # warm from the background pass that ran a lead before it (ADR-0127).
             await pay_owed_for_paper(session, user_id=user_id, http=http)
-            record("pictures", stage_started, "ok")
+            rec.stage("pictures", stage_started, "ok")
         stage = "compose"
         stage_started = time.monotonic()
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
@@ -473,10 +425,11 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
-        edition_id = await ComposeService(session).compose(
+        edition_id = await ComposeService(session, on_stage=rec.sink).compose(
             job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
         )
-        record("compose", stage_started, "ok")
+        rec.stage("compose", stage_started, "ok")
+        rec.totals("ok")
         stage = "persist"
         stage_started = time.monotonic()
         await session.commit()
@@ -491,12 +444,12 @@ async def _run_compose(
             result={"edition_id": str(edition_id)},
         )
         if not finished:
-            record("persist", stage_started, "failed")
-            record("job", started, "failed")
+            rec.stage("persist", stage_started, "failed")
+            rec.stage("job", started, "failed")
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
             return
-        record("persist", stage_started, "ok")
-        record("job", started, "ok")
+        rec.stage("persist", stage_started, "ok")
+        rec.stage("job", started, "ok")
         logger.info(
             "compose job succeeded",
             extra={
@@ -508,8 +461,10 @@ async def _run_compose(
             },
         )
     except Exception as exc:
-        record(stage, stage_started, "failed")
-        record("job", started, "failed")
+        if stage == "compose":
+            rec.totals("failed")
+        rec.stage(stage, stage_started, "failed")
+        rec.stage("job", started, "failed")
         # Do not attach exc_info: other handlers may print raw exception text.
         logger.error(
             "compose job failed",
@@ -566,12 +521,6 @@ def work_tick_blocking(
         ),
         loop_factory=db.event_loop_factory(),
     )
-
-
-def beat_once_blocking(engine: AsyncEngine, wid: str) -> None:
-    import asyncio
-
-    asyncio.run(beat_once(engine, wid), loop_factory=db.event_loop_factory())
 
 
 def worker_main() -> None:

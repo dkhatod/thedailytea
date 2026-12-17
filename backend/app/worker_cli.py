@@ -21,6 +21,7 @@ from app import db
 from app.config import load_settings
 from app.fetch.render import RenderService
 from app.services.instance_app import load_provider_apps
+from app.telemetry_boot import start_worker_recorder
 from app.worker import (
     HEARTBEAT_INTERVAL_S,
     RUN_WORKER_ENV,
@@ -65,17 +66,7 @@ def main() -> None:
     lead = timedelta(minutes=settings.ingest_lead_time_minutes)
     secrets_key = settings.secrets_key.get_secret_value()
     render = RenderService()  # the worker's stealth door (ADR-0036); never rendered by the API
-    telemetry = None
-    directory = settings.performance_dir
-    if directory:
-        try:
-            from app.telemetry import PerformanceRecorder
-
-            telemetry = PerformanceRecorder(Path(directory), worker_id=wid)
-            telemetry.start()
-        except Exception as exc:
-            logger.warning("performance recorder unavailable: %s", type(exc).__name__)
-            telemetry = None
+    telemetry = start_worker_recorder(settings, worker_id=wid)
     try:
         catalog_blocking(session_factory, loaded)
         last_beat = float("-inf")
