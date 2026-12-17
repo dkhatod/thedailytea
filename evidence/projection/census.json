@@ -2669,7 +2669,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 37,
+   "paths": 38,
    "universe": 5,
    "command": "make sabotage",
    "declared": [
@@ -2707,6 +2707,7 @@
     "scripts/check_doc_citations.py",
     "scripts/explain_provenance_rows.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
     "scripts/sabotage_catalogue.py",
@@ -2906,6 +2907,7 @@
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/impact_frontend.py",
     "scripts/lanes_ledger.py",
     "scripts/makefile_census.py",

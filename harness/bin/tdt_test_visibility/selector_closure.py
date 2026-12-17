@@ -342,8 +342,17 @@ def imports_split(root: Path, rel_file: str) -> tuple[set[str], set[str]]:
     but it is not a runtime consumer, and the two are printed differently.
     """
     try:
-        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError, ValueError):
+        text = (root / rel_file).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return set(), set()
+    return imports_from_text(text, rel_file)
+
+
+def imports_from_text(text: str, rel_file: str) -> tuple[set[str], set[str]]:
+    """`imports_split` over text read elsewhere (the base tree, via `git cat-file`)."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
         return set(), set()
     module = _module_of(rel_file)
     package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]
