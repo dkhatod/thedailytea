@@ -8,15 +8,15 @@
     },
     "parity": {
       "inputs": "75639eafbbec321f",
-      "seconds": 8.9,
-      "sha": "b73afd522",
-      "state": "red"
+      "seconds": 13.0,
+      "sha": "145698867",
+      "state": "green"
     },
     "sabotage": {
       "inputs": "ade341618e88a74c",
-      "seconds": 106.6,
-      "sha": "b73afd522",
-      "state": "red"
+      "seconds": 144.5,
+      "sha": "145698867",
+      "state": "green"
     },
     "scenarios": {
       "inputs": "f9d154cac829d1fd",
