@@ -1,21 +1,31 @@
-# Lane `land-train-derive-docs` — state
+# STATE — lane repo-context-layers-pass3 (on top of pass2 @ 299dce48c)
 
-**Done on this branch.** The three doc writers are mechanical and in `rederive` + `land_train.DERIVED`:
-- `docs/adr/README.md` — `scripts/adr_index.py --write` via `scripts/rederive_docs.py`
-- `docs/concepts.md` — `scripts/concepts.py --write` via `scripts/rederive_docs.py`
-- `docs/projection-layer-design.md` + `scripts/view.py` census `full_budget_bytes` — `scripts/projection_quotes.py --write`
-  (with `scripts/projection_doc.py`)
-`rederive.py` order: adr index + concepts (census counts those docs as consumers) → census → EXPECTED →
-reachable → projection quotes → report → stamps. `land_train.DERIVED` includes `rederive.DOC_PINS`.
-`rederive.py` 214/214 and `land_train.py` 685/685 (no ceiling raised).
+Base = `origin/land/final5` @ `9b69d8f89`; merged pass2 at `f70fa0ff2`; worktree `/tmp/wt-rcl3`;
+branch `lane/repo-context-layers-pass3`; worklog
+`evidence/worklogs/lanes/repo-context-layers-pass3.md`; review spec
+`harness-local/agent-workflow/reviews/repo-context-layers-pass2.json` (4 blockers, 7 followups).
 
-**Tests:** `scripts/tests/test_projection_quotes.py` (7), `scripts/tests/test_land_train_derived_docs.py`
-(9 synthetic + 1 real-train integration), `scripts/tests/test_rederive_docs.py` (8); `verify-changed` green
-102 passed / 1 skipped / 98 s.
+## Done
 
-**Checks run:** rederive clean; check_sizes 0 over; static_delta PASS; seam gate 0 seams; verify-changed green;
-tip-audit 69/70 (1 red = lander's suite receipt); log-lint this lane green (36 pre-existing reds); verify-docs
-blocked only by pre-existing scrub findings (same 6 at base). No merge, no push.
+- `docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md` (accepted), indexed
+  by `scripts/adr_index.py --write` (233 ADRs), one paragraph in `docs/decisions.md`.
+- Eight `CONTEXT.md` + index conform: core blocker 1/2/3, repositories blocker 4, harness governs
+  claim, composition/services paraphrase pointers, stamps at `9b69d8f89`, hard-coded counts dropped.
+- Gate: `ROOT_OWNED` iterates `[*_context_files(), INDEX]` (mutation M5 red); `_path_tokens` docstring
+  documents the classes it skips and a test pins them.
+- Derived: census re-derived (explain 87, selftest 87, tip-audit 81, scorecard 44), projection §6
+  re-quoted `87+87+81+44 = 299`, sabotage wall re-read 47/47 BITE at `73d68c48d`.
+- Checks green: agent-context + projection-census tests (15 passed), verify-changed (49 passed, 1
+  skipped), check_sizes --changed, verify-static-delta PASS, seam gate 3 checks, doc gates.
 
-**Next:** land `lane/land-train-derive-docs`; QUEUE-PLAN.md (shared) updated: 14 of 45 trainable (was 4),
-31 keep a source conflict (live queue 18 of 50).
+## Next command
+
+- Hand the branch to the lander; no merge, no push.
+- `make tip-audit ARGS=--require-tip` at `5bd382e98`: 69/70, 0 of 4 walls STALE, the one red is the
+  lander's suite receipt.
+- Final `rederive.py` after the worklog/STATE edit: clean no-op.
+
+## Open questions
+
+- The lander's suite receipt is stale by design for a lane; tip-audit's exact count is recorded in
+  the worklog §9/§6.
