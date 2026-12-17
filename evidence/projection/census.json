@@ -839,14 +839,16 @@
    "targets": [
     "land-check",
     "land-suite",
+    "tests",
     "tip-audit"
    ],
    "importers": [
     "scripts/known_reds.py",
+    "scripts/tests_cmd.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 403,
+   "lines": 435,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -950,13 +952,12 @@
    ],
    "prints": 15,
    "targets": [
-    "cost",
-    "tests"
+    "cost"
    ],
    "importers": [
     "scripts/cost.py",
     "scripts/peak.py",
-    "scripts/tests_cmd.py"
+    "scripts/tests_record.py"
    ],
    "ir": [],
    "lines": 455,
@@ -1507,15 +1508,13 @@
    "module": "scripts/tests_cmd.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 7,
+   "prints": 8,
    "targets": [
     "tests"
    ],
    "importers": [],
-   "ir": [
-    "receipts"
-   ],
-   "lines": 287,
+   "ir": [],
+   "lines": 277,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -2054,11 +2053,11 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
+   "total": 66,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 26,
+   "records": 27,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2994,7 +2993,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 39046,
+  "orphan_lines": 39068,
   "views_without_ir": 0
  }
 }
