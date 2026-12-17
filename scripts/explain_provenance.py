@@ -55,7 +55,6 @@ class Provenance:
 
 #: The bar, one row per target. The three cells and the invoker/reader convention are in
 #: `Provenance`'s docstring - one owner for that rule, so a lane cannot have to choose between two.
-#:
 #: Two renderings read this one table, so the short one cannot disagree with the long one: `make
 #: explain` prints every row, and `make card` prints the rows whose `question` is filled in - one
 #: line per row, the lane's own words and the command that answers it, generated into

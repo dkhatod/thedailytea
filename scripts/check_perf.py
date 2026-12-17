@@ -117,7 +117,11 @@ def _measured_problems(measured: dict[str, Any], pin: dict[str, Any]) -> list[st
     families = measured.get("families")
     shares = measured.get("family_share_pct")
     journeys = measured.get("journeys")
-    if not isinstance(families, dict) or not isinstance(shares, dict) or not isinstance(journeys, dict):
+    if (
+        not isinstance(families, dict)
+        or not isinstance(shares, dict)
+        or not isinstance(journeys, dict)
+    ):
         problems.append("snapshot journeys/families/family_share_pct are not objects")
     else:
         for family in sorted(pin.get("family_share_pct") or {}):
@@ -190,8 +194,12 @@ def _not_comparable(lines: list[str]) -> int:
     return 2
 
 
-def check(*, measured_path: Path | None = None, pin_path: Path | None = None,
-          raises_path: Path | None = None) -> int:
+def check(
+    *,
+    measured_path: Path | None = None,
+    pin_path: Path | None = None,
+    raises_path: Path | None = None,
+) -> int:
     pin_file = pin_path or PIN
     measured_file = measured_path or MEASURED
     raises_file = raises_path or RAISES
@@ -203,7 +211,9 @@ def check(*, measured_path: Path | None = None, pin_path: Path | None = None,
         return _not_measured(problems)
     measured = _load(measured_file)
     if measured is None:
-        return _not_measured([f"no measured snapshot at {measured_file} — run `make eval --record`"])
+        return _not_measured(
+            [f"no measured snapshot at {measured_file} — run `make eval --record`"]
+        )
     problems = _measured_problems(measured, pin)
     if problems:
         return _not_measured(problems)
@@ -285,7 +295,9 @@ def _write_pin(
                     " `pool_sha` in scripts/perf_raise_reasons.json"
                 ]
             )
-        changed.append(f"pool_sha {str(pin.get('pool_sha'))[:12]} -> {str(measured.get('pool_sha'))[:12]}")
+        changed.append(
+            f"pool_sha {str(pin.get('pool_sha'))[:12]} -> {str(measured.get('pool_sha'))[:12]}"
+        )
         pin = {**pin, "journeys": {}, "family_share_pct": {}}
     new_journeys: dict[str, Any] = dict(pin.get("journeys") or {})
     for key, value in (measured.get("journeys") or {}).items():
@@ -296,7 +308,9 @@ def _write_pin(
             if key not in raises:
                 refused.append(f"{key}: pin {old} -> measured {value} (raise has no reason row)")
             else:
-                changed.append(f"{key}: {old} -> {value} (raised, reason: {raises[key]['reason'][:60]})")
+                changed.append(
+                    f"{key}: {old} -> {value} (raised, reason: {raises[key]['reason'][:60]})"
+                )
         elif old != value:
             changed.append(f"{key}: {old} -> {value}")
         new_journeys[key] = value
@@ -307,7 +321,9 @@ def _write_pin(
         old = new_shares.get(key)
         if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:
             if key not in raises:
-                refused.append(f"family {key}: pin share {old} -> measured {value} (raise has no reason row)")
+                refused.append(
+                    f"family {key}: pin share {old} -> measured {value} (raise has no reason row)"
+                )
             else:
                 changed.append(
                     f"family {key}: {old} -> {value} (raised, reason: {raises[key]['reason'][:60]})"
@@ -334,14 +350,20 @@ def _write_pin(
     return 0
 
 
-def write(*, measured_path: Path | None = None, pin_path: Path | None = None,
-          raises_path: Path | None = None) -> int:
+def write(
+    *,
+    measured_path: Path | None = None,
+    pin_path: Path | None = None,
+    raises_path: Path | None = None,
+) -> int:
     pin_file = pin_path or PIN
     measured_file = measured_path or MEASURED
     raises_file = raises_path or RAISES
     measured = _load(measured_file)
     if measured is None:
-        return _not_measured([f"no measured snapshot at {measured_file} — run `make eval --record`"])
+        return _not_measured(
+            [f"no measured snapshot at {measured_file} — run `make eval --record`"]
+        )
     pin = _load(pin_file)
     template = pin or measured
     problems = [key for key in REQUIRED_MEASURED if key not in measured]

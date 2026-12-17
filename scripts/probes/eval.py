@@ -98,10 +98,7 @@ def _run_bench(args: argparse.Namespace) -> Path:
 
 
 def _load_bench(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
-    if args.bench_json is not None:
-        path = args.bench_json
-    else:
-        path = _run_bench(args)
+    path = args.bench_json if args.bench_json is not None else _run_bench(args)
     doc = eval_sources.load_json(path)
     if doc is None:
         raise Refusal(f"no readable bench JSON at {path} — run `make bench` first")
@@ -111,7 +108,7 @@ def _load_bench(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
 
 
 def _temp_pin(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Self-baseline before the first pin exists: the scorecard still reads ×1.00 and ×10x."""
+    """Self-baseline before the first pin exists: the scorecard still reads x1.00 and x10x."""
     scored = eval_sources.share_and_status(rows, None, 1.0)
     journeys = {
         row["pin"]: row["p50_ms"]
@@ -131,7 +128,7 @@ def _ms(value: float | None) -> str:
 
 
 def _ratio(value: float | None) -> str:
-    return "—" if value is None else f"{value:.2f}×"
+    return "—" if value is None else f"{value:.2f}x"
 
 
 def _print_scorecard(doc: Mapping[str, Any]) -> None:
@@ -142,7 +139,7 @@ def _print_scorecard(doc: Mapping[str, Any]) -> None:
     )
     header = (
         f"{'row':<24}{'kind':<9}{'n':>3}  {'p50 ms':>9}  {'p95 ms':>9}  {'share %':>7}"
-        f"  {'baseline':>9}  {'×base':>6}  {'×10x':>6}  status"
+        f"  {'baseline':>9}  {'xbase':>6}  {'x10x':>6}  status"
     )
     print(header)
     print("-" * len(header))
@@ -183,7 +180,7 @@ def _ladder_bar(baseline: float, current: float | None, width: int = 36) -> list
     else:
         speedup = baseline / current
         col = min(width, max(0, round(width * math.log10(max(speedup, 1.0)) / math.log10(10))))
-        tick = f"      ▲ now {current:,.0f} ms = {speedup:.2f}× of baseline"
+        tick = f"      ▲ now {current:,.0f} ms = {speedup:.2f}x of baseline"
     return ["".join(labels), "".join(bar), tick]
 
 

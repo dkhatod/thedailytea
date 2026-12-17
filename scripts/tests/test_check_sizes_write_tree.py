@@ -15,15 +15,11 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
-#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
-#: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
-#: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
-#: test_visibility_report_windows.py and test_verify_changed_selection.py;
-#: selection-cost-pass2 adds pointers.py, reports_sql/selection.py,
-#: report_stability_lake.py, test_visibility_report_selection.py; blind-selection-edges-pass2
-#: adds test_blind_inventory.py; ci-calls-floor-pass2 adds test_ci_names_the_size_gate.py.
-PINNED_WRITTEN_50 = "d4bef777e29d7c7f75907d851afe7a371d418f8809864ca4a3739867ec5b4a25"
+PINNED_ROWS_50 = "37f772505879e2fcaa8b2cfa58ec640ed9cf0bc979c3679163f3b52111f468ab"
+#: the eval-loop stack at the joined tip adds the perf bench + eval scripts and tests
+#: (probes/compose_bench*.py, probes/eval*.py, perf_loop); the >= 50 file set is pinned here so a
+#: split or a new file is a visible diff, derived by `make check-sizes` after the merge.
+PINNED_WRITTEN_50 = "37f772505879e2fcaa8b2cfa58ec640ed9cf0bc979c3679163f3b52111f468ab"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

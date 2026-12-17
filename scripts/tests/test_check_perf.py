@@ -344,9 +344,7 @@ def test_raise_reason_with_unknown_metric_is_red(
         monkeypatch,
         measured=measured_doc(),
         pin=pin_doc(),
-        raises={
-            "no_such_metric": {"reason": "stale", "owner": "owner", "expiry": "2026-12-30"}
-        },
+        raises={"no_such_metric": {"reason": "stale", "owner": "owner", "expiry": "2026-12-30"}},
     )
     assert check_perf.main([]) == 1
     assert "unknown metric" in capsys.readouterr().out

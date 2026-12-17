@@ -47,10 +47,7 @@ def bench_doc() -> dict:
         "compose.critic": 450.0,
     }
     compose = [1000.0, 2000.0, 3000.0, 4000.0, 5000.0]
-    issues = [
-        {"compose_ms": ms, "stage_ms": {stage: med for stage, med in medians.items()}}
-        for ms in compose
-    ]
+    issues = [{"compose_ms": ms, "stage_ms": dict(medians)} for ms in compose]
     return {
         "schema": "tdt.bench.v2",
         "label": "test",
@@ -77,7 +74,9 @@ def bench_doc() -> dict:
     }
 
 
-def span(job: str, stage: str, ms: float, *, source: str | None = None, outcome: str = "ok") -> dict:
+def span(
+    job: str, stage: str, ms: float, *, source: str | None = None, outcome: str = "ok"
+) -> dict:
     return {
         "job_id": job,
         "stage": stage,
@@ -165,7 +164,7 @@ def test_bench_rows_carry_raw_samples_and_shares() -> None:
 def test_warmup_issues_are_dropped_from_the_raw_samples() -> None:
     bench = bench_doc()
     bench["warmup"] = 1
-    warm = {"compose_ms": 99999.0, "stage_ms": {stage: 999.0 for stage in FAMILIES}}
+    warm = {"compose_ms": 99999.0, "stage_ms": dict.fromkeys(FAMILIES, 999.0)}
     bench["issues"] = [warm, *bench["issues"]]
     registry = eval_sources.load_registry()
     rows = eval_sources.measure(registry["row"], bench, eval_sources.Spans([], []))
@@ -353,9 +352,11 @@ def test_cli_prints_scorecard_leaderboard_and_ladder(
     eval_path = tmp_path / "eval.json"
     monkeypatch.setattr(eval_sources, "EVAL_JSON", eval_path)
     monkeypatch.setattr(eval_sources, "PIN_JSON", tmp_path / "missing_pin.json")
-    assert eval_cli.main(["--bench-json", str(bench_path), "--perf-dir", str(tmp_path / "none")]) == 0
+    assert (
+        eval_cli.main(["--bench-json", str(bench_path), "--perf-dir", str(tmp_path / "none")]) == 0
+    )
     out = capsys.readouterr().out
-    assert "row" in out and "p50 ms" in out and "×10x" in out
+    assert "row" in out and "p50 ms" in out and "x10x" in out
     assert "bottleneck leaderboard" in out
     assert "10x ladder" in out
     assert "baseline 3,000 ms → 2x 1,500 → 5x 600 → 10x 300 ms" in out

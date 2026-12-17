@@ -536,7 +536,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         find=(
             "        if float(current) > float(pinned) + 1e-9:\n"
             "            reds.append(\n"
-            '                f"family {family}: share {float(current):.1f} % > pin {float(pinned):.1f} %"\n'
+            '                f"family {family}: share {float(current):.1f} % > pin '
+            '{float(pinned):.1f} %"\n'
             "            )\n"
         ),
         replace="        if False:  # sabotaged: drop the share check\n            pass\n",
@@ -563,12 +564,14 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         find=(
             "        if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:\n"
             "            if key not in raises:\n"
-            '                refused.append(f"{key}: pin {old} -> measured {value} (raise has no reason row)")\n'
+            '                refused.append(f"{key}: pin {old} -> measured {value} (raise has '
+            'no reason row)")\n'
         ),
         replace=(
             "        if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:\n"
             "            if False:  # sabotaged: allow a raise without a row\n"
-            '                refused.append(f"{key}: pin {old} -> measured {value} (raise has no reason row)")\n'
+            '                refused.append(f"{key}: pin {old} -> measured {value} (raise has '
+            'no reason row)")\n'
         ),
         gate="uv run pytest scripts/tests/test_check_perf.py -q",
         expect="test_write_raise_refused_without_a_reason_row",

@@ -93,10 +93,12 @@ def _outliers(values: Sequence[float]) -> list[float]:
 
 def _sample_facts(values: Sequence[float]) -> dict[str, Any]:
     xs = [float(v) for v in values]
+    mid = _median(xs)
+    p95 = quantile(xs, 0.95)
     return {
         "n": len(xs),
-        "p50_ms": round(_median(xs), 1) if xs else None,
-        "p95_ms": round(quantile(xs, 0.95), 1) if xs else None,
+        "p50_ms": round(mid, 1) if mid is not None else None,
+        "p95_ms": round(p95, 1) if p95 is not None else None,
         "median_ci95_ms": _median_ci95(xs),
         "outliers_ms": _outliers(xs),
         "samples_ms": [round(v, 1) for v in xs],
@@ -110,13 +112,13 @@ def read_spans(perf_dir: Path) -> list[dict[str, Any]]:
         return []
     try:
         import duckdb
-    except Exception:  # noqa: BLE001 - an absent reader is NOT MEASURED, never a crash
+    except Exception:  # an absent reader is NOT MEASURED, never a crash
         return []
     rows: list[dict[str, Any]] = []
     for path in sorted(directory.glob("*.duckdb")):
         try:
             con = duckdb.connect(str(path), read_only=True)
-        except Exception:  # noqa: BLE001 - a locked/foreign segment is skipped like the lake does
+        except Exception:  # noqa: S112 - a locked/foreign segment is skipped like the lake
             continue
         try:
             cur = con.execute(
@@ -134,7 +136,7 @@ def read_spans(perf_dir: Path) -> list[dict[str, Any]]:
                         "ended_unix_ms": int(ended or 0),
                     }
                 )
-        except Exception:  # noqa: BLE001 - an old/foreign schema yields no spans
+        except Exception:  # noqa: S110 - an old/foreign schema yields no spans
             pass
         finally:
             con.close()
@@ -148,13 +150,13 @@ def read_product_spans(perf_dir: Path) -> list[dict[str, Any]]:
         return []
     try:
         import duckdb
-    except Exception:  # noqa: BLE001
+    except Exception:
         return []
     rows: list[dict[str, Any]] = []
     for path in sorted(directory.glob("*.duckdb")):
         try:
             con = duckdb.connect(str(path), read_only=True)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: S112 - a locked/foreign segment is skipped
             continue
         try:
             cur = con.execute("select method, route, status, duration_ms from product_spans")
@@ -167,7 +169,7 @@ def read_product_spans(perf_dir: Path) -> list[dict[str, Any]]:
                         "duration_ms": float(ms or 0.0),
                     }
                 )
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: S110 - an old/foreign schema yields no spans
             pass
         finally:
             con.close()
@@ -375,7 +377,7 @@ def measure(
 
 
 def share_and_status(
-    measured: Sequence[dict[str, Any]],
+    measured: Sequence[Mapping[str, Any]],
     pin: Mapping[str, Any] | None,
     tolerance: float,
 ) -> list[dict[str, Any]]:
@@ -440,7 +442,9 @@ def share_and_status(
     return out
 
 
-def _tools_and_machine(bench: Mapping[str, Any], profile: str) -> tuple[dict[str, Any], dict[str, Any]]:
+def _tools_and_machine(
+    bench: Mapping[str, Any], profile: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
     tools = {
         "python": platform.python_version(),
         "compose_bench_schema": bench.get("schema"),
@@ -475,9 +479,7 @@ def snapshot(
     basis = str(bases.get(profile, ""))
     scored = share_and_status(rows, pin, tolerance)
     journeys = {
-        row["pin"]: row["p50_ms"]
-        for row in scored
-        if row["kind"] == "journey" and row["pin"]
+        row["pin"]: row["p50_ms"] for row in scored if row["kind"] == "journey" and row["pin"]
     }
     family_share = {
         row["pin"]: row.get("share_pct")
@@ -547,4 +549,3 @@ def load_json(path: Path) -> dict[str, Any] | None:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
