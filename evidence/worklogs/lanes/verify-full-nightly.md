@@ -2,7 +2,7 @@
 
 **Wall clock:** 20:17 → 20:56 (~40 min)   **Commands:** ~55   **Guarded seconds:** unknown
 **Tip at start:** `origin/land/final5` = `c7178e1f5`   **Tip at end:** the `chore(receipt)` commit that closes this lane
-**Files touched:** 2 workflows, 2 docs pages, 1 test file, 2 explain registries, 5 derived pins
+**Files touched:** 2 workflows, 6 docs pages, 1 test file, 2 explain registries, 5 derived pins
 
 ## 1. Where I started, and why there
 
@@ -21,6 +21,13 @@ merged it (`102cb490f`, 33 files) before touching `verify.yml`.
 2. The doc/test line numbers in the brief (`docs/testing-and-deployment.md` l.67–74, `AGENTS.md` l.93–96) had
    moved to l.92–99 and l.103–109 — the *sentences* were the target and matched verbatim, so I edited by text,
    not by line.
+
+**Four pages the brief did not name carried the same stale claim** (`the weekly soak ... make verify-full`):
+`docs/decisions.md` l.144, `docs/testing-visibility.md` l.368, `docs/composition-engine-operating.md` l.216
+("the full local suite is not covered by that job") and `docs/development-setup.md` l.200 (the command table).
+A grep for `weekly soak` found them in one command; they are contradicted by the ruling in the same way the
+four named lines were, so they were corrected in the same lane (ADR 0034 stays as written — an ADR is the
+record of the decision it made, and the 16 Dec ruling supersedes it, not rewrites it).
 
 ## 2. The recon that paid, and the recon that did not
 Paid:
