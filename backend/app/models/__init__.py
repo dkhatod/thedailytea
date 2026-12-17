@@ -62,13 +62,11 @@ editions = Table(
     Column("page_count", Integer()),
     Column("geometry", JSONB()),
     Column("type_spec", JSONB()),
-    Column("layout_schema", SmallInteger(), nullable=False),
     # The quiet sections' one-line notes, with the page and row the composer
     # charged (ADR-0047). Nullable: an edition composed before the column has
     # none, and a paper whose sections all printed has none either.
     Column("notes", JSONB()),
-    Column("composer_plan", JSONB()),  # the intent plan beside the layout (ADR-0082)
-    Column("composer_reasons", JSONB()),  # why that engine composed it
+    Column("composer_plan", JSONB()),  # the curated edition's editorial plan (ADR-0089 §4)
 )
 
 edition_items = Table(

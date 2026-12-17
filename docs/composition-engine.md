@@ -11,11 +11,12 @@ The design lives in [`curated-edition-design.md`](curated-edition-design.md) and
 [`style-authoring.md`](style-authoring.md). This file answers a different question: **what does the
 code do now**.
 
-Two engines exist. `backend/app/curated/` composes a paper as **one page plan per frame**, drawn by
-the reader ([ADR-0088](adr/0088-the-curated-engine.md), [ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)).
-`backend/app/composition/` is the older pipeline. It still has live callers for legacy editions and
-[`composition.md`](composition.md) partly documents it; nothing here should be read as saying it is
-dead.
+One engine composes a paper. `backend/app/curated/` composes it as **one page plan per frame**, drawn
+by the reader ([ADR-0088](adr/0088-the-curated-engine.md),
+[ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)). The older `backend/app/composition/`
+pipeline and the legacy engine are deleted together with their stored editions
+([ADR-0088 amendment 38](adr/0088-amendment-38-the-legacy-engine-is-deleted.md)); there is no second
+engine and no stored edition the reader cannot render.
 
 ## The one law
 
@@ -299,15 +300,15 @@ The reader is the only surface that draws a curated paper. Its split:
 | The page | `frontend/src/lib/curated/Page.svelte` (`CuratedPage`) | One plan page: its stock, palette, primitives and drawing order. |
 | The primitives | `frontend/src/lib/curated/primitives/*.svelte` | Text, picture, rule, marks, rows, shape; the drawing vocabulary of ADR-0122. |
 | Drawing helpers | `frontend/src/lib/curated/drawing.ts`, `picture-src.ts`, `page-plan.ts`, `reader.ts` | CSS from a primitive's clip/transform/filter; picture and cut-out addresses; the plan's own lookups. |
-| The sheet | `frontend/src/lib/reader/Sheet.svelte` | The one place the two engines meet: a curated edition draws the plan's page, a legacy edition draws `PlacedSheet`. |
+| The sheet | `frontend/src/lib/reader/Sheet.svelte` | Every stored edition draws its plan page through `CuratedPage`; a local sample fixture without a plan falls back to `PlacedSheet`. |
 | The state | `frontend/src/lib/reader/state.svelte.ts` | Which frame, which page, the camera, and the plan read. |
 | The overlay | `frontend/src/lib/reader/ReaderModalArticle.svelte` → `ArticleReader.svelte` | The article a reader opens from the page. |
 
 **The frame split.** The reader asks for one frame from one url: `width < 700` asks for `phone`, else
-`a4` (`frontend/src/lib/reader/state.svelte.ts:831`). The plan is not inlined; the edition payload
-carries only its url (`frontend/src/lib/server/editions.ts:164`), which is
+`a4` (`frontend/src/lib/reader/state.svelte.ts:843`). The plan is not inlined; the edition payload
+carries only its url (`frontend/src/lib/server/editions.ts:162`), which is
 `/api/editions/<id>/plan/a4`. A phone request that answers 404 falls back to the A4 plan with a stated
-notice, and the A4 plan is also read for print (`state.svelte.ts:845-865`). The 700 px breakpoint is a
+notice, and the A4 plan is also read for print (`state.svelte.ts:860-880`). The 700 px breakpoint is a
 code constant today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 **The title is a button.** A title-level text primitive whose item is known draws as a real `<button>`
@@ -385,7 +386,7 @@ reproducible:
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
 | The plan route serves the row unchanged | `backend/app/api/v1/editions.py:383-418` |
-| The frame split | `frontend/src/lib/reader/state.svelte.ts:831` |
+| The frame split | `frontend/src/lib/reader/state.svelte.ts:843` |
 
 The engine's known gaps, its deliberate omissions and the red tests on this tip are in
 [`composition-engine-gaps.md`](composition-engine-gaps.md). The commands a person runs to see a paper

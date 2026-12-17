@@ -1,4 +1,4 @@
-"""Turning a decided paper into rows (docs/composition.md §7).
+"""Turning a decided paper into rows.
 
 `ComposeService` decides; this module writes what it decided, in the one order that
 keeps an edition readable at every instant: the edition (counters and geometry
@@ -46,7 +46,6 @@ async def write_edition(
         user_id=composed.user_id,
         notes=composed.notes,
         composer_plan=composed.composer_plan,
-        composer_reasons=composed.composer_reasons,
         cut_window_count=composed.window_cuts,
         cut_seen_count=composed.seen_cuts,
         page_count=composed.page_count,

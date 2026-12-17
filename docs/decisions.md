@@ -207,6 +207,20 @@ and only when none does, the newest merge whose subject names the lane at a word
 `merge-base(tip, the other parent)`. If land's history has merges but none is this lane's the test
 reds; only a history with no merge commits at all (squashed) falls back to an ancestor of `HEAD`.
 
+**Confirmed — the legacy composer, its columns and its stored editions are deleted (16 December
+2026).** Owner decisions recorded in ADR-0088 amendment 38: migration 0043 drops
+`profiles.composer` (+ CHECK), `profiles.layout` (+ its generated `layout_schema`),
+`editions.composer_reasons` and `editions.layout_schema`, and deletes every edition whose
+`composer_version` is not the current `curated/` + `SCHEMA_VERSION` (`curated/13`) with its
+`edition_page_plans`, `edition_items` and `edition_cuts`; `item_versions` stay. **Destructive and
+irreversible:** the deleted rows cannot be restored by a downgrade or by the old code; only a
+pre-migration backup holds them. The other three edition columns the brief called legacy
+(`frozen_layout`, `composer_plan`, `composer_version`) are curated-owned and were kept. A stored
+edition the reader cannot render is a plain 404 (no `unsupported_edition` contract). **Provisional**
+that the next edition a reader could want for a deleted day is a fresh compose rather than
+history: if a product need for old editions returns, it needs a restored backup and a reader
+contract, not a column back.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

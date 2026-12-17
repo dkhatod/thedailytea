@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { CONTRACT_EDITION, DEMO } from '../server/fixtures';
+import { DEMO } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
 import ReaderChrome from './ReaderChrome.svelte';
@@ -289,31 +289,6 @@ describe('the magazine cover', () => {
 		const html = cover(30);
 		expect(html).toContain('data-cover-grid');
 		expect((html.match(/<button/g) ?? []).length).toBe(30);
-	});
-});
-
-describe('the In Brief rail', () => {
-	it('opens with the block label the composer charged, in the rows above the rail', () => {
-		// row 6 is the seventh CSS line: the label sits in the two rows the
-		// composer reserved above the first brief, in the rail's own columns.
-		const html = sheet('A1', CONTRACT_EDITION);
-		expect(html).toContain('In Brief');
-		expect(html).toMatch(
-			/class="block-label[^"]*"[^>]*grid-row: 7 \/ span 2; grid-column: 9 \/ span 4/
-		);
-		// Only the first brief of the block carries the label.
-		expect((html.match(/block-label/g) ?? []).length).toBe(1);
-	});
-
-	it("prints each brief's source on the row the composer charged beneath its body", () => {
-		const html = sheet('A1', CONTRACT_EDITION);
-		// Two briefs on A1, each with its charged source line. The lead's own attribution is a
-		// line of the same shape now (`DK0343`: the item's source attributes every placement), and
-		// it is marked `data-attribution` so this counts the briefs' rows and not the lead's.
-		const sourceLines = html.match(
-			/<p class="font-label mt-1[^"]*"(?![^>]*data-attribution)[^>]*>Blackbird Spyplane<\/p>/g
-		);
-		expect(sourceLines?.length).toBe(2);
 	});
 });
 

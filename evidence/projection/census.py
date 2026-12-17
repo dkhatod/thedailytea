@@ -220,10 +220,6 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/verify_tally.py": ("one-off", "one fast-suite run: one line per test file"),
     # --- different: not a reader's report of a data population ------------------------------
     "scripts/adr_index.py": ("different", "gate: ADR index proof; exit is the verdict"),
-    "scripts/check_dead_names.py": (
-        "different",
-        "gate: triage table over an AST scan, exit 1 is verdict",
-    ),
     "scripts/check_doc_citations.py": (
         "different",
         "gate: citations name code that is still there; exit is the verdict",

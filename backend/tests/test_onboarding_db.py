@@ -232,8 +232,8 @@ async def test_selection_only_unlinks_unchecked_from_first_paper(
     kept, removed = shown[0], shown[1]
     other_profile = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at, composer)"
-            " SELECT user_id, 'Another paper', layout, schedule, next_compose_at, 'curated'"
+            "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+            " SELECT user_id, 'Another paper', schedule, next_compose_at"
             " FROM profiles WHERE id = :p AND user_id = :u RETURNING id"
         ),
         {"p": profile_id, "u": user_id},

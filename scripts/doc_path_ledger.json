@@ -5,6 +5,22 @@
       "backend/app/core/sources/extraction.py",
       "backend/tests/test_source_extraction_db.py"
     ],
+    "docs/adr/0016-measured-uncropped-paper-placements.md": [
+      "backend/app/composition/layout.py"
+    ],
+    "docs/adr/0019-a-section-finishes-its-stories.md": [
+      "backend/app/composition/page_contract.py"
+    ],
+    "docs/adr/0020-a-front-page-teaser-points-inside.md": [
+      "backend/app/composition/layout.py"
+    ],
+    "docs/adr/0021-a-picture-prints-at-its-own-size.md": [
+      "backend/app/composition/layout.py",
+      "backend/app/composition/page_contract.py"
+    ],
+    "docs/adr/0024-the-in-brief-rail-prints-at-the-thirteen-pixel-step.md": [
+      "backend/app/composition/page_contract.py"
+    ],
     "docs/adr/0037-item-time-axis.md": [
       "backend/app/rankers/__init__.py"
     ],
@@ -25,19 +41,46 @@
       "backend/tests/test_dk0164_band_probe.py",
       "backend/tests/test_dk0164_band_resume_probe.py",
       "backend/tests/test_dk0164_multi_grid_probe.py",
-      "backend/tests/test_dk0164_owned_queue_probe.py"
+      "backend/tests/test_dk0164_owned_queue_probe.py",
+      "backend/app/composition/plan.py",
+      "backend/tests/test_dk0164_contents_probe.py",
+      "backend/tests/test_dk0164_entry_probe.py",
+      "backend/tests/test_dk0164_hand_back_contract.py",
+      "backend/tests/test_dk0164_hand_back_service.py",
+      "backend/tests/test_dk0164_quiet_probe.py",
+      "backend/tests/test_dk0164_reconciliation_probe.py",
+      "backend/tests/test_dk0164_tag_collision_probe.py",
+      "backend/tests/test_dk0164_tag_routing_spec.py",
+      "backend/tests/test_dk0164_tile_probe.py"
+    ],
+    "docs/adr/0053-invariant-space-for-a-contents-block.md": [
+      "backend/tests/test_dk0164_hand_back_contents_probe.py",
+      "backend/tests/test_dk0164_reconciliation_probe.py"
     ],
     "docs/adr/0054-split-the-compose-service.md": [
-      "backend/tests/test_hand_back_limits.py"
+      "backend/tests/test_hand_back_limits.py",
+      "backend/tests/test_contents_reservation.py"
     ],
     "docs/adr/0056-release-a-duplicate-cut-that-guarded-nothing.md": [
       "backend/tests/test_duplicate_release.py",
-      "backend/tests/test_hand_back_limits.py"
+      "backend/tests/test_hand_back_limits.py",
+      "backend/app/composition/recovery.py",
+      "backend/app/composition/release.py"
+    ],
+    "docs/adr/0057-split-the-walk-at-its-strategies.md": [
+      "backend/app/composition/walk.py",
+      "backend/tests/test_dk0164_no_fit_probe.py",
+      "backend/tests/test_dk0164_tile_probe.py",
+      "backend/tests/test_walk_progress.py"
     ],
     "docs/adr/0059-a-blocks-spare-slots-come-from-the-archive.md": [
       "backend/app/services/archive.py",
       "backend/tests/test_archive_compose.py",
       "backend/tests/test_archive_fill.py"
+    ],
+    "docs/adr/0063-preserve-body-indices-when-removing-a-plate.md": [
+      "backend/app/composition/walk_state.py",
+      "backend/tests/test_composition_plate_indices.py"
     ],
     "docs/adr/0070-a-body-prints-only-when-it-is-whole.md": [
       "backend/tests/test_edition_preview.py"
@@ -46,7 +89,8 @@
       "backend/app/composition/stance.py",
       "backend/app/composition/banker.py",
       "backend/app/composition/pages.py",
-      "backend/app/composition/blocks.py"
+      "backend/app/composition/blocks.py",
+      "backend/app/composition/typography.py"
     ],
     "docs/adr/0072-amendment-02-justified-image-promotion.md": [
       "backend/app/composition/intent/pagination.py",
@@ -66,7 +110,14 @@
       "backend/app/services/layouts.py"
     ],
     "docs/adr/0076-block-settings-describe-intent.md": [
-      "backend/tests/test_block_defaults.py"
+      "backend/tests/test_block_defaults.py",
+      "backend/app/composition/block_defaults.py"
+    ],
+    "docs/adr/0077-a-name-nothing-calls-is-a-gate.md": [
+      "backend/tests/test_composition_dead_names.py"
+    ],
+    "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md": [
+      "backend/tests/test_composition_dead_names.py"
     ],
     "docs/adr/0078-a-look-is-chosen-by-what-the-item-carries.md": [
       "backend/app/services/layout_resolved.py"

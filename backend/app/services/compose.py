@@ -81,13 +81,8 @@ class Composed:
     # `composer_version` a checkable claim instead of a label.
     composer_plan: Mapping[str, object] | None = None
     # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
-    # with the edition and never updated; the legacy engine keeps none, because its
-    # page is `frozen_layout`.
+    # with the edition and never updated.
     page_plans: Mapping[str, Mapping[str, object]] | None = None
-    # Why this edition's engine composed it, as `{kind, code, params}`. No writer
-    # fills it since the legacy fallback was deleted (S2); the column stays NULL
-    # until S3 (migration 0043) drops it.
-    composer_reasons: tuple[Mapping[str, object], ...] = ()
     # Fingerprint of the effective inputs this edition was decided under
     # (layout + per-source priority): the evidence key its qualification
     # decisions are stored under (slice B3). "" = not fingerprinted (direct
@@ -181,9 +176,7 @@ class ComposeService:
         `today` is the paper as it stands. A draft `layout` and a `sketch` are
         legacy questions the curated engine never answers, so each is refused
         with a `{kind, code, params}` reason (never a silent fallback), as is
-        `fullest` without a desk. A `composer='legacy'` profile also composes
-        curated: the legacy engine is deleted (S2) and migration 0043 (S3)
-        drops the inert flag.
+        `fullest` without a desk.
         """
         if sketch:
             raise curated_compose.CuratedQuestionRefused("sketch")
@@ -217,7 +210,7 @@ class ComposeService:
             composed_at=now,
             trigger=trigger,
             # A curated edition has no legacy layout to freeze, so it freezes the style
-            # it was cut on; `layout_schema` stays NULL because no `schema` key is there.
+            # it was cut on.
             frozen_layout=run.frozen_layout,
             frozen_sources=run.frozen_sources,
             composer_version=run.version,

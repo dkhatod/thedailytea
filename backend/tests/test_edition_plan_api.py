@@ -60,7 +60,6 @@ async def composed_edition(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    composer: str = "curated",
     open_at: str | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """A paper with three feed entries, composed and committed. Returns (edition, profile)."""
@@ -68,10 +67,6 @@ async def composed_edition(
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     await session.execute(
         text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
-    )
-    await session.execute(
-        text("UPDATE profiles SET composer = :c WHERE id = :p"),
-        {"c": composer, "p": profile_id},
     )
     await link_source(
         session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
@@ -238,9 +233,16 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
             "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
             " status, frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/10', :u)"
+            " 'curated/' || :v, :u)"
         ),
-        {"e": edition_id, "p": profile_id, "d": NOW.date(), "now": NOW, "u": user},
+        {
+            "e": edition_id,
+            "p": profile_id,
+            "d": NOW.date(),
+            "now": NOW,
+            "u": user,
+            "v": SCHEMA_VERSION,
+        },
     )
     await EditionPagePlanRepo(session, user_id=user).add(
         edition_id=edition_id, plans={"a4": STORED_PLAN}
@@ -294,17 +296,6 @@ async def test_a_frame_that_was_never_composed_is_a_404(
     await auth(client, session, user)
     response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "no-frame"})
     assert response.status_code == 404
-
-
-async def test_a_legacy_flagged_paper_serves_the_curated_plan(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """`profiles.composer` is inert until S3 drops it: a legacy flag composes curated."""
-    user = await make_user(session)
-    edition_id, _ = await composed_edition(session, user_id=user, composer="legacy")
-    await auth(client, session, user)
-    response = await client.get(f"/v1/editions/{edition_id}/plan")
-    assert response.status_code == 200, response.text
 
 
 async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None:

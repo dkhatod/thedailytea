@@ -5,9 +5,10 @@ verified: 2026-12-16
 
 # Data model
 
-> **Legacy layout and placement fields in §5 still support existing callers** (retired as design
-> direction on 13 November 2026). For new composition work see
-> [the curated engine](composition-engine.md). Retention in §8 is policy, not a running job.
+> **The legacy composer is deleted** (ADR-0088 amendment 38, 16 Dec 2026): migration 0043 drops
+> its columns and deletes every stored edition not produced by the current curated composer. The
+> curated engine is the one composition path; see [the composition engine](composition-engine.md).
+> Retention in §8 is policy, not a running job.
 
 > Source of truth for: invariants, relationships in prose, retention rules.
 > The concrete DDL and the ER diagram live in `docs/schema.md`.
@@ -101,13 +102,9 @@ sign-in `state` can only be used by the user who began it. Tests assert each.
 
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
-`layout` (inert legacy JSON) and its generated `layout_schema`, `archived_at`,
-`composer` — `curated` (database default since migration 0042; ADR-0088 am.09).
-  S2 stopped writing either legacy choice: every paper is created on the curated
-  engine with an inert `{"schema": 3}` layout (the column is still NOT NULL), and the
-  `/layout` editor and layout preset were deleted. Migration 0043 (S3) drops
-  both columns. The SQL constraint still permits `intent`; it is not an active
-  engine, and no writer exists.
+`archived_at`. The legacy `layout` (+ generated `layout_schema`) and `composer`
+(+ its CHECK) columns were dropped by migration 0043 (ADR-0088 am.38): every
+paper composes on the curated engine, which reads no per-paper engine flag.
 - `profile_desks`: one row per paper and desk. `room`, `hidden` and `position` describe the section, not any one source. A section can contain many sources.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag,
   `desk`, `treatment`. This row is the **per-paper link**: alias, priority,
@@ -183,26 +180,24 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   items carry a paywall claim — the gate's tally over the items it loaded, an
   audit fact about the store; the preview's reader-facing count is scoped to a
   section and rides on that section's fill reading, docs/adr/0070),
-  composer version, the cut counters, and — since schema 3 — the page the
-  edition was composed onto: `page_count`, `geometry` (page size and margins),
-  `type_spec`, and `layout_schema` (2 or 3).
+  composer version, the cut counters, and `page_count`, `geometry`, `type_spec`.
 
-  A curated edition fills them differently, and says so rather than pretending: its
-  `frozen_layout` is the **style** it was cut on (name, version, frames) with no
-  `schema` key, so `layout_schema` is NULL — it has no layout. `composer_version` is
-  `curated/<schema>` (today `curated/1`), `composer_plan` holds the edition's editorial
-  plan and the critic's per-frame summary, and the pages themselves are in
-  `edition_page_plans`. `geometry` and `type_spec` stay empty objects.
-  `edition_items` still gets one row per printed item, with **no placement columns**:
-  `item_reads` and the article reader join it, and a row without a page is not a
-  placement (ADR-0089 §5).
-- **Old editions are inert, not recomposed.** The S2 backend composes curated only
-  and refuses a draft layout or sketch with a structured `{kind, code, params}`
-  reason; it never rewrites, recomposes or deletes an existing legacy or
-  curated-v1 edition row or its payloads (ADR-0088 am.09 §3, §6). Whether a
-  reader request for such a row answers 404 or `unsupported_edition` is the
-  still-open owner contract (am.09 cutover evidence, unsupported edition);
-  nothing in S2 claims it renders them.
+  Every stored edition is a curated one: `frozen_layout` holds the **style** it was
+  cut on (name, version, frames; the field keeps its historical name),
+  `composer_version` is `curated/<schema>` (today `curated/13`), `composer_plan`
+  holds the edition's editorial plan and the critic's per-frame summary, and the
+  pages themselves are in `edition_page_plans`. `geometry` and `type_spec` stay
+  empty objects. `edition_items` gets one row per printed item, with **no placement
+  columns**: `item_reads` and the article reader join it, and a row without a page
+  is not a placement (ADR-0089 §5).
+- **Only the current curated edition is readable; the rest are deleted.** Migration
+  0043 (ADR-0088 am.38) deletes every stored edition whose `composer_version` is
+  not `curated/<SCHEMA_VERSION>` — legacy rows and older curated ones alike — with
+  their `edition_page_plans`, `edition_items` and `edition_cuts` rows; `item_versions`
+  stay (source content). The API answers a plain 404 for any stored edition the
+  current reader cannot render, never a second error contract. The legacy
+  `layout_schema` and `composer_reasons` columns were dropped; `frozen_layout`,
+  `composer_plan` and `composer_version` stay because the curated composer owns them.
 - **Legacy placements only.** `edition_items` has one row per placement in this model. Schema
   3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
   grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,
@@ -424,8 +419,8 @@ so a future ranker needs no schema change.
     check runs *after* the window filter, so a seen row whose item is older than
     the longest permitted window plus a margin cannot change a compose outcome.
     No seen-row prune setting exists today. Removing a row can make a re-emitted article appear again.
-- **Derived values carry their version.** `profiles.schedule_schema` and
-  `profiles.layout_schema` are generated columns; `item_versions` carries
+- **Derived values carry their version.** `profiles.schedule_schema` is a
+  generated column; `item_versions` carries
   `content_hash_version` and, with `profile_item_seen`, `canonical_url_version`.
   A change to a normalization or hashing rule is then a backfill with a known
   scope, not a guess. Check each table’s migration for a `set_updated_at()` trigger. Where it is absent, the writer must advance `updated_at` itself, as it does for highlights.

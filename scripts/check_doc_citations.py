@@ -171,6 +171,22 @@ HISTORICAL: dict[tuple[str, str], str] = {
         "docs/adr/0100-sections-are-records.md",
         "backend/tests/test_curated_desk_records.py::test_the_six_default_records_reproduce_every_corpus_day",
     ): "named when ADR-0100 was accepted (4345e897) and never written; the claim needs its test",
+    (
+        "docs/adr/0053-invariant-space-for-a-contents-block.md",
+        "backend/app/composition/look_measure.py::contents_entry_px",
+    ): "legacy composer deleted by S3 (ADR-0088 amendment 38); the record keeps what it measured",
+    (
+        "docs/adr/0053-invariant-space-for-a-contents-block.md",
+        "backend/app/composition/page_bounds.py::POINTER_MAX_LINES",
+    ): "legacy composer deleted by S3 (ADR-0088 amendment 38); the record keeps what it measured",
+    (
+        "docs/adr/0053-invariant-space-for-a-contents-block.md",
+        "backend/app/composition/page_measure.py::pointer_headline",
+    ): "legacy composer deleted by S3 (ADR-0088 amendment 38); the record keeps what it measured",
+    (
+        "docs/adr/0088-amendment-09-curated-only-cutover.md",
+        "test_edition_plan_api.py::test_a_legacy_flagged_paper_serves_the_curated_plan",
+    ): "the flag and its test were deleted by S3 (amendment 38); the record keeps the decision",
 }
 
 

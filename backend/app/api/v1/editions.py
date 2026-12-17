@@ -45,7 +45,7 @@ from app.schemas.jobs import (
 )
 from app.schemas.page_plans import EditionPagePlanResponse
 from app.services import curated_preview
-from app.services.composer_record import plan_index_rows
+from app.services.composer_record import CURRENT_VERSION, plan_index_rows
 from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
@@ -278,6 +278,21 @@ async def list_editions(
     return await _etag_body(body.model_dump(mode="json"), _LIST_CACHE)
 
 
+async def _readable(session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID) -> bool:
+    """Whether this reader owns an edition the current composer can render.
+
+    Another reader's row, an edition written by a retired composer and an unknown id all
+    answer False, so every read collapses to the same plain 404 (`docs/auth-and-api.md` §3).
+    """
+    found = await session.scalar(
+        text(
+            "SELECT 1 FROM editions WHERE id = :id AND user_id = :u AND composer_version = :v"
+        ),
+        {"id": edition_id, "u": user_id, "v": CURRENT_VERSION},
+    )
+    return found is not None
+
+
 @router.get(
     "/editions/{edition_id}",
     response_model=EditionDetailResponse,
@@ -293,8 +308,9 @@ async def get_edition(
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
             " e.geometry, e.type_spec, e.composer_version, e.composer_plan, e.notes"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
+            " AND e.composer_version = :v"
         ),
-        {"id": edition_id, "u": user.id},
+        {"id": edition_id, "u": user.id, "v": CURRENT_VERSION},
     )
     edition = row.mappings().first()
     if edition is None:
@@ -303,23 +319,17 @@ async def get_edition(
     # page, and the article view fetches one item when a title is opened
     # (`GET /v1/item-versions/{id}`). Measured on the live dev paper, the unfiltered read was
     # 27.8 MB for 283 items and the database dropped the connection mid-stream.
-    curated = str(edition["composer_version"] or "").startswith("curated/")
-    columns = (
-        "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-        " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id, ei.item_version_id,"
-        " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
-        " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
-        " ei.block_start, ei.block_end, ei.lines"
-        if curated
-        else "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-        " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
-        " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
-        " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
-        " ei.block_start, ei.block_end, ei.lines, ei.display"
-    )
+    # An edition composed by another composer or an older schema is not readable here:
+    # the same plain 404 as an unknown id, never a second error shape (ADR-0088 am.38).
     items = await session.execute(
         text(
-            columns + " FROM edition_items ei"
+            "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+            " v.payload->>'open_at' AS open_at, v.type, v.published_at, v.item_id,"
+            " ei.item_version_id,"
+            " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
+            " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
+            " ei.block_start, ei.block_end, ei.lines"
+            " FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
             " ORDER BY ei.section_key, ei.position"
@@ -377,7 +387,7 @@ async def get_edition(
     )
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
-    drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}} if curated else None
+    drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}}
     return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 
@@ -397,6 +407,8 @@ async def get_edition_plan(
     plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
     plan was frozen with its edition.
     """
+    if not await _readable(session, user_id=user.id, edition_id=edition_id):
+        raise NotFoundError("page plan")
     plan = await stored_page_plan(session, user_id=user.id, edition_id=edition_id, frame_id=frame)
     if plan is None:
         raise NotFoundError("page plan")
@@ -422,11 +434,7 @@ async def get_edition_cuts(
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JSONResponse:
-    owned = await session.scalar(
-        text("SELECT 1 FROM editions WHERE id = :id AND user_id = :u"),
-        {"id": edition_id, "u": user.id},
-    )
-    if owned is None:
+    if not await _readable(session, user_id=user.id, edition_id=edition_id):
         raise NotFoundError("edition")
     rows = await session.execute(
         text(

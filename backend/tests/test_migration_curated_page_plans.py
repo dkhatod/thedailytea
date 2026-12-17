@@ -17,7 +17,6 @@ import uuid
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-from sqlalchemy.exc import IntegrityError
 
 from tests.db_server import migrate, migration_database, migration_schema_templates
 
@@ -26,6 +25,7 @@ __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtu
 pytestmark = pytest.mark.slow
 
 BEFORE = "000000000025"  # composer-engine revision, down_revision of 0026
+AFTER = "000000000026"  # this migration's own revision; 0043 later drops the column
 
 
 def composer_check(engine: object) -> str:
@@ -59,7 +59,7 @@ def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     assert "curated" not in composer_check(engine)
     assert page_plan_columns(engine) == []
 
-    assert migrate(url, "upgrade", "head").returncode == 0
+    assert migrate(url, "upgrade", AFTER).returncode == 0
     check = composer_check(engine)
     assert "'curated'" in check, "a paper must be able to select the curated engine"
     assert page_plan_columns(engine) == [
@@ -94,20 +94,22 @@ def insert_profile(connection: object, user_id: uuid.UUID, composer: str) -> Non
 
 
 @pytest.mark.parametrize("migration_database", ["head"], indirect=True)
-def test_the_check_refuses_an_engine_nobody_defined(migration_database: URL) -> None:
-    """The CHECK is the gate: `curated` is known, a fourth name is not."""
-    url = migration_database
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        user_id = connection.execute(
+def test_at_head_the_engine_column_and_its_check_are_gone(migration_database: URL) -> None:
+    """0043 (ADR-0088 am.38) drops the flag this CHECK guarded."""
+    engine = create_engine(migration_database)
+    with engine.connect() as connection:
+        columns = connection.execute(
             text(
-                "INSERT INTO users (username, password_hash, role)"
-                " VALUES (:u, 'x', 'user') RETURNING id"
-            ),
-            {"u": f"u{uuid.uuid4().hex[:12]}"},
+                "SELECT count(*) FROM information_schema.columns"
+                " WHERE table_schema = 'public' AND table_name = 'profiles'"
+                " AND column_name = 'composer'"
+            )
         ).scalar_one()
-        for engine_name in ("legacy", "curated"):
-            insert_profile(connection, user_id, engine_name)
-        with pytest.raises(IntegrityError):
-            insert_profile(connection, user_id, "bogus")
+        checks = connection.execute(
+            text(
+                "SELECT count(*) FROM pg_constraint"
+                " WHERE conname = 'profiles_composer_known'"
+            )
+        ).scalar_one()
+    assert columns == 0 and checks == 0
     engine.dispose()

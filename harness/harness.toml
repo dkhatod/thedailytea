@@ -6,7 +6,6 @@ corpus = "harness/corpus"
 [domain_paths]
 # Display names for protected paths. The executable proof is per path.
 plugins     = ["backend/app/plugins/"]
-composition = ["backend/app/composition/"]
 api         = ["openapi.json"]
 schema      = ["backend/app/repositories/", "backend/migrations/"]
 
@@ -20,7 +19,7 @@ schema      = ["backend/app/repositories/", "backend/migrations/"]
 #
 # `path_roots` is every directory that is a `sys.path` root -- `backend/` for the app,
 # `harness/bin/` for the tool, `scripts/` because the scripts import each other by bare name,
-# `scripts/probes/` because the composition A/B rig adds its own directory to `sys.path` (so
+# `scripts/probes/` because the edition A/B rig adds its own directory to `sys.path` (so
 # `import engine_ab_compose` in a probe resolves the same way a gate's bare import does),
 # `harness/` for `harness.core.*`, `plugins/` for a plugin installed by path, and `""` for a
 # top-level module -- so a dotted import name can be resolved to a file. `scan_roots` is every
@@ -49,7 +48,6 @@ enabled = true
 warn_paths = [
   "backend/app/plugins/",
   "backend/app/repositories/",
-  "backend/app/composition/",
   "backend/migrations/",
   "openapi.json",
 ]
@@ -65,7 +63,6 @@ warn_paths = [
   "uv run lint-imports",
   "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10",
 ]
-"backend/app/composition/" = ["uv run pytest backend/tests/test_composition_pipeline.py -q --durations=10"]
 "backend/migrations/"      = ["uv run pytest backend/tests/test_migration_graph.py -q --durations=10"]
 "openapi.json"             = ["uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"]
 
@@ -127,11 +124,6 @@ note  = "Regenerate TS client; CI fails on drift (§10)."
 paths = ["backend/migrations/"]
 tier  = "auto"
 note  = "Migration digest regenerates. Schema *decision*? Draft an ADR in docs/adr/."
-
-[[doc_triggers.rule]]
-paths = ["backend/app/composition/", "backend/app/rankers/"]
-tier  = "gated"
-note  = "New reason code or ranker → contract test + reason-code appendix. Draft an ADR."
 
 [[doc_triggers.rule]]
 paths = ["backend/app/curated/"]

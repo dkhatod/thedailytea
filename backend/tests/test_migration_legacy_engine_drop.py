@@ -213,9 +213,17 @@ def _columns(engine: object, table: str) -> set[str]:
     return {row[0] for row in rows}
 
 
+_COUNT = {
+    "item_versions": text("SELECT count(*) FROM item_versions"),
+    "edition_page_plans": text("SELECT count(*) FROM edition_page_plans"),
+    "edition_items": text("SELECT count(*) FROM edition_items"),
+    "edition_cuts": text("SELECT count(*) FROM edition_cuts"),
+}
+
+
 def _count(engine: object, table: str) -> int:
     with engine.connect() as connection:  # type: ignore[attr-defined]
-        return int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
+        return int(connection.execute(_COUNT[table]).scalar_one())
 
 
 @pytest.mark.parametrize("migration_database", [BEFORE], indirect=True)

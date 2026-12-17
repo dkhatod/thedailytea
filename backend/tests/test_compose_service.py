@@ -49,11 +49,10 @@ async def _paper(
     *,
     user_id: uuid.UUID,
     aliases: list[str] | None = None,
-    layout: dict | None = None,
     tags: dict[str, tuple[str, ...]] | None = None,
 ) -> tuple[uuid.UUID, dict[str, uuid.UUID]]:
     """A profile plus one enabled source per alias. Returns (profile_id, {alias: source_id})."""
-    profile = await seed_profile(session, user_id=user_id, layout=layout)
+    profile = await seed_profile(session, user_id=user_id)
     sources: dict[str, uuid.UUID] = {}
     for alias in aliases or ["alpha"]:
         source_id = await seed_source(
@@ -105,7 +104,7 @@ async def _curated_paper(session: AsyncSession, *, user_id: uuid.UUID, items: in
     curated engine needs and no fixture names are set here: the engine, and a
     plugin id the facts builder has an adapter for.
     """
-    profile = await seed_profile(session, user_id=user_id, composer="curated")
+    profile = await seed_profile(session, user_id=user_id)
     source = await seed_source(session, user_id=user_id, alias="alpha")
     await session.execute(text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source})
     await link_source(session, user_id=user_id, profile_id=profile, source_id=source, alias="alpha")

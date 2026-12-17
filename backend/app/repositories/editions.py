@@ -61,7 +61,7 @@ class PoolRead:
     refused_counts: dict[str, dict[str, int]]
 
 
-_PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
+_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 
 
@@ -72,9 +72,7 @@ class Profile:
     id: uuid.UUID
     user_id: uuid.UUID
     name: str
-    layout: dict[str, object]
     schedule: dict[str, object]
-    composer: str = "curated"  # which engine composes this paper (ADR-0088 am.09 step 1)
 
 
 @dataclass(frozen=True)
@@ -117,9 +115,7 @@ class EditionReadRepo:
             id=record["id"],
             user_id=record["user_id"],
             name=record["name"],
-            layout=record["layout"],
             schedule=record["schedule"],
-            composer=record["composer"],
         )
 
     async def next_edition_number(self, profile_id: uuid.UUID) -> int:

@@ -29,6 +29,10 @@ from app.curated.contracts.common import SCHEMA_VERSION
 CURATED_PREFIX = "curated/"
 """The prefix a version carries when the curated engine composed the edition (ADR-0089)."""
 
+CURRENT_VERSION = f"{CURATED_PREFIX}{SCHEMA_VERSION}"
+"""The version the curated composer writes today: the one a stored edition must carry to be read
+(`api/v1/editions.py` answers a plain 404 for any other, ADR-0088 am.38)."""
+
 PLAN_PREFIXES = (CURATED_PREFIX,)
 """The engines that store a plan on the edition row, and so earn a version naming them."""
 

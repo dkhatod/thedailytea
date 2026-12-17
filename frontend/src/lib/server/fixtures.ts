@@ -10,7 +10,6 @@
  * same length so their columns end together, and every section holds a number
  * of stories that fills its rows (see `storySpans`).
  */
-import contractEdition from "./fixtures/page-contract-edition-no1.json";
 import compactBriefEdition from "./fixtures/compact-brief-edition.json";
 import looksEdition from "./fixtures/looks-edition-no1.json";
 import type {
@@ -449,22 +448,11 @@ export const PLACED: Edition = {
   }),
 };
 
-/**
- * Edition No. 1, recomposed under the page contract (docs/page-contract.md):
- * one lead and two bounded briefs on A1, the lead's tail on A2. Generated from
- * the real edition's placements and item text by
- * `scripts/check_page_contract.py --recompose`; the JSON is data, not prose.
- */
-// SAFETY: the recomposition fixture has Edition-shaped data; JSON imports
-// widen discriminant literals. Reader and geometry tests exercise this snapshot.
-export const CONTRACT_EDITION = contractEdition as unknown as Edition;
-
 export const FIXTURES: Record<string, Edition> = {
   demo: DEMO,
   quiet: QUIET,
   limited: LIMITED,
   placed: PLACED,
-  contract: CONTRACT_EDITION,
 };
 
 /**

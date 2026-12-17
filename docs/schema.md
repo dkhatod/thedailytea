@@ -83,8 +83,6 @@ erDiagram
         jsonb schedule
         int schedule_schema
         timestamptz next_compose_at
-        jsonb layout
-        int layout_schema
         timestamptz archived_at
     }
     sources {
@@ -308,7 +306,7 @@ CREATE INDEX connection_states_expires_at_idx ON connection_states USING btree (
 ### 3.2 Papers
 
 A *paper* (also called a profile) is one configured newspaper: a
-schedule, a layout, and a set of linked sources. `profiles` holds the
+schedule and a set of linked sources. `profiles` holds the
 configuration and `profile_sources` the links, which is why a source can serve
 several papers at once. `profile_desks` records section choices per paper.
 
@@ -319,17 +317,12 @@ CREATE TABLE profiles (
     name TEXT NOT NULL,
     schedule JSONB NOT NULL,
     next_compose_at TIMESTAMPTZ,
-    layout JSONB NOT NULL,
-    layout_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
     schedule_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    composer TEXT DEFAULT 'curated' NOT NULL,  -- migration 0042 (legacy rows flipped; downgrade restores default only)
     PRIMARY KEY (id),
-    CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text, 'curated'::text]))),
     UNIQUE (id, user_id),
-    CHECK ((jsonb_typeof(layout) = 'object'::text)),
     CHECK ((jsonb_typeof(schedule) = 'object'::text))
 );
 ALTER TABLE profiles ADD CONSTRAINT profiles_user_id_fkey
@@ -605,10 +598,8 @@ CREATE TABLE editions (
     page_count INT,
     geometry JSONB,
     type_spec JSONB,
-    layout_schema INT GENERATED ALWAYS AS ... STORED,
     notes JSONB,
     composer_plan JSONB,
-    composer_reasons JSONB,
     PRIMARY KEY (id),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
@@ -1108,8 +1099,8 @@ ALTER TABLE read_clearings ADD CONSTRAINT read_clearings_user_id_fkey
   one.
 - Add columns only when nullability and default are clear.
 - Never `UPDATE` a row in `item_versions` or `editions`. That breaks history.
-- **Every persisted JSON or derived value carries its version.** `schedule` and
-  `layout` carry a generated `*_schema` column; `canonical_url` and
+- **Every persisted JSON or derived value carries its version.** `schedule`
+  carries a generated `schedule_schema` column; `canonical_url` and
   `content_hash` carry a `*_version`. A change to the derivation is a backfill
   scoped by that version.
 - **Every append-heavy table has a retention policy.** The registry test covers

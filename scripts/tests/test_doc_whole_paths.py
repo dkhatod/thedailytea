@@ -108,10 +108,12 @@ def test_the_whole_path_reader_prints_its_count(check: Any) -> None:
 
 #: The debt on 16 Dec, when the rule first read the tree: 40 absences in 18 ADRs, plus 14
 #: files deliberately deleted by the S2 backend cutover (ADR-0088 am.09) whose accepted ADRs
-#: still record them. A number, not a recount, because a pin that recomputes itself pins
-#: nothing: a lane that adds a phantom path and its licence in one commit leaves every other
-#: test in this file green.
-LEDGER_LENGTH = 54
+#: still record them. The S3 cutover (ADR-0088 am.38) deleted the legacy composer, its tests and
+#: its fixtures, adding 31 distinct whole-path citations across the ADRs that recorded them: the
+#: accepted decisions stay, the files they measured are gone. A number, not a recount, because a
+#: pin that recomputes itself pins nothing: a lane that adds a phantom path and its licence in
+#: one commit leaves every other test in this file green.
+LEDGER_LENGTH = 85
 
 
 def test_the_ledger_length_is_pinned(check: Any) -> None:

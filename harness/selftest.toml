@@ -687,15 +687,6 @@ probe is a release naming no path, and whether that refuses or no-ops is that to
 # are declared once in `[[excluded]]` below.
 
 [[registered]]
-entry = "scripts/check_dead_names.py"
-why = """`make dead-names` — the sweep for composition-tree names nothing calls. Registered rather than
-judged: its only refusal is a dead name that exists, and a row's `setup` runs inside the row's own
-lake, never in the tree, so no fixture can plant one without writing `backend/app/composition`.
-What it would answer is one line, `found nothing (searched dead names in backend/app/composition,
-at <sha>)`; what it must never do is say that while the sweep failed to read the tree, which is the
-refusal this row cannot buy and `scripts/check_dead_names.py`'s own parser errors are the proof of."""
-
-[[registered]]
 entry = "scripts/gen_schema_doc.py"
 why = """`make schema-doc` — the DDL page, read from the live database. Registered rather than judged
 because both of its inputs are outside this tree: a reachable dev database, and a database some other

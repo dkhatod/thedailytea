@@ -280,18 +280,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="dead-names",
-        does=(
-            "prints the composition tree's names that nothing calls, with the register row for "
-            "each, and exits 1 on one with none (scripts/check_dead_names.py, ADR-0077)"
-        ),
-        because=(
-            "the verdict is the table, not the code: the same sweep already gates inside "
-            "`verify-fast` as backend/tests/test_composition_dead_names.py, and this target is "
-            "the reader a lane opens when that test is red in a file it does not own"
-        ),
-    ),
-    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"

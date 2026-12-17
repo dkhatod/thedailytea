@@ -134,10 +134,11 @@ export async function loadEdition(
 		readNextEdition(reader, token, slug)
 	]);
 	const edition = toEdition(detail);
-	// The plan is one page source among two, and the reader fetches it only when the engine that
-	// wrote it says so: a legacy edition never pays for a request it cannot use. It stays out of
-	// this payload (1.36 MB to the browser) and travels on its own compressed url (ADR-0089 §7).
-	edition.planUrl = planUrlFor(found.match.id, edition.composerVersion);
+	// The plan is one page source among two, and the API serves only the current curated
+	// composer (ADR-0088 amendment 38), whose stored plan is always behind the detail. It
+	// stays out of this payload (1.36 MB to the browser) and travels on its own compressed
+	// url (ADR-0089 §7).
+	edition.planUrl = planUrlFor(found.match.id);
 	return {
 		slug,
 		// The id the reader records an open against (ADR-0096 §3c). The sample editions
@@ -152,17 +153,13 @@ export async function loadEdition(
 }
 
 /**
- * Where the reader reads the curated page plan, when the curated engine composed this edition
- * (ADR-0089 §7).
+ * Where the reader reads the curated page plan (ADR-0089 §7).
  *
- * The version string is the claim: `curated/<schema>` is written only when the plan was stored
- * with the edition (`composer_record.check_binding`), so this names a url exactly when there is a
- * plan behind it. The url is the reader's own route, which asks the internal API as this reader:
- * another reader's edition is a 404 there, and a failed read leaves the reader the page source its
- * payload already gives.
+ * Every stored edition the API serves was composed by the current curated engine and carries
+ * its page plan, so this names a url whenever a detail came back. The url is the reader's own
+ * route, which asks the internal API as this reader: another reader's edition is a 404 there.
  */
-function planUrlFor(editionId: string, composerVersion: string | undefined): string | null {
-	if (!composerVersion?.startsWith('curated/')) return null;
+function planUrlFor(editionId: string): string {
 	return `/api/editions/${encodeURIComponent(editionId)}/plan/a4`;
 }
 

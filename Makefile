@@ -1250,13 +1250,6 @@ brief-check:
 law-check:
 	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
-# --- Names nothing calls, in the composition tree (scripts/check_dead_names.py; ADR-0077 calls it the gate) ---
-# Parse-only, no import, so it costs one pass over the tree and cannot be poisoned by a fixture. The
-# run prints the triage table and exits 1 on a dead name with no register row. The same sweep runs
-# inside `verify-fast` as backend/tests/test_composition_dead_names.py; this target is the reader.
-.PHONY: dead-names
-dead-names:
-	uv run python scripts/check_dead_names.py $(ARGS)
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 

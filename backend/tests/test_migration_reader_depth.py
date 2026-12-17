@@ -53,23 +53,31 @@ def seed_printed_item(connection: object) -> tuple[uuid.UUID, uuid.UUID, uuid.UU
         ),
         {"s": source_id, "u": user_id},
     ).scalar_one()
-    profile_id = connection.execute(  # type: ignore[attr-defined]
+    # The seed runs at 0029 (layout/composer still exist) and at head (0043 dropped them):
+    # reader-depth facts do not depend on either column.
+    legacy_columns = connection.execute(  # type: ignore[attr-defined]
         text(
-            # composer named (curated exists at this seed revision, 0029+):
-            # reader-depth facts do not depend on the creation default.
-            "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
-            " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb, '{\"schema\": 1}'::jsonb, 'curated')"
-            " RETURNING id"
-        ),
-        {"u": user_id},
-    ).scalar_one()
+            "SELECT 1 FROM information_schema.columns"
+            " WHERE table_schema = 'public' AND table_name = 'profiles'"
+            " AND column_name = 'composer'"
+        )
+    ).scalar_one_or_none()
+    profile_sql = (
+        "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
+        " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb, '{\"schema\": 1}'::jsonb, 'curated')"
+        " RETURNING id"
+        if legacy_columns
+        else "INSERT INTO profiles (user_id, name, schedule)"
+        " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb) RETURNING id"
+    )
+    profile_id = connection.execute(text(profile_sql), {"u": user_id}).scalar_one()
     edition_id = connection.execute(  # type: ignore[attr-defined]
         text(
             "INSERT INTO editions (profile_id, number, local_date, composed_at, trigger, status,"
             " frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:p, 1, '2026-11-24', now(), 'manual', 'ready',"
             " '{\"schema\": 1}'::jsonb, '{}'::jsonb,"
-            " 'legacy/1', :u) RETURNING id"
+            " 'curated/13', :u) RETURNING id"
         ),
         {"p": profile_id, "u": user_id},
     ).scalar_one()

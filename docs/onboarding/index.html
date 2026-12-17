@@ -364,7 +364,7 @@ li { margin: 4px 0; }
     <tr><td><code>backend/app/migrations.py</code></td><td>Schema changes</td><td>Runs <code>alembic upgrade head</code> while holding a Postgres advisory lock, so two workers never migrate the database at once. <span class="cite">migrations.py:91</span></td></tr>
     <tr><td><code>backend/app/config.py</code></td><td>Settings</td><td>Typed settings read from environment variables. Migrations and the worker use <code>DATABASE_DIRECT_URL</code>. <span class="cite">config.py:50</span></td></tr>
     <tr><td><code>backend/app/core/auth/</code></td><td>Login and sessions</td><td>Argon2 password hashing, 256-bit session tokens (only the SHA-256 digest is stored), session rules, role changes. <span class="cite">core/auth/tokens.py:22</span></td></tr>
-    <tr><td><code>backend/app/composition/</code></td><td>The composer</td><td>The pure (no I/O) pipeline that decides which articles make today's edition, and records why each article was kept or cut. <span class="cite">composition/pipeline.py:153</span></td></tr>
+    <tr><td><code>backend/app/composition/</code></td><td>The composer</td><td>The pure (no I/O) pipeline that decides which articles make today's edition, and records why each article was kept or cut. <span class="cite">backend/app/curated/</span></td></tr>
     <tr><td><code>backend/app/plugins/</code></td><td>Plugin host + SDK</td><td>Finds and loads the plugins in <code>plugins/</code>. A failing plugin is skipped, never fatal. <span class="cite">plugins/host.py:47</span></td></tr>
     <tr><td><code>backend/app/repositories/</code></td><td>The SQL layer</td><td>The only place SQL lives. Each class is built with one user's id, which scopes every query (see Must know, item 1). <span class="cite">repositories/base.py:35</span></td></tr>
     <tr><td><code>backend/app/{api/v1, rankers, fetch, features}/</code></td><td>Empty packages</td><td>Reserved places for the next sub-projects; no code here yet. <span class="cite">docs/extension-seams.md</span></td></tr>
@@ -488,7 +488,7 @@ li { margin: 4px 0; }
     clock in; an edition plus decision records out. Per section: feed match, window, seen filter,
     duplicate check, claim check, rank, cap. It does no I/O and records its version.
     <span class="cite">docs/composition.md:19</span>
-    <details><summary>What exists in code</summary><div class="body"><code>composition/pipeline.py</code> implements steps 2&ndash;5 (window, seen, cross-source duplicate by canonical URL, cap) as a pure <code>select()</code>. Feed match, ranking, and claim checks are designed but not built; the stage list is closed — a new stage is a core change with an ADR. <span class="cite">backend/app/composition/pipeline.py:153, docs/composition.md:47</span></div></details>
+    <details><summary>What exists in code</summary><div class="body"><code>backend/app/curated/</code> implements steps 2&ndash;5 (window, seen, cross-source duplicate by canonical URL, cap) as a pure <code>select()</code>. Feed match, ranking, and claim checks are designed but not built; the stage list is closed — a new stage is a core change with an ADR. <span class="cite">backend/app/curated/</span></div></details>
   </div>
   <div class="gp-step" data-step="5" id="gp-s5">
     <span class="num">5</span><strong>The edition is frozen.</strong>
@@ -958,7 +958,7 @@ li { margin: 4px 0; }
   re-record the whole pool on every compose. Only the decisions a reader can act on
   (<code>cut_cap</code>, <code>cut_claimed_by_section</code>, <code>duplicate_of</code>) become rows. That is also what keeps
   the "Left out" page readable: it lists decisions, not a flood of automatic
-  noise. <span class="cite">docs/composition.md:100, backend/app/composition/pipeline.py:1</span></div>
+  noise. <span class="cite">backend/app/curated/</span></div>
 
   <h3>The window clock, explained</h3>
   <p>Why not use the fetch time? Because versions are pruned and re-fetched. An old,
@@ -967,7 +967,7 @@ li { margin: 4px 0; }
   <code>items.created_at</code> is the safe fallback: the item's age never resets. The pipeline
   even caps window parsing (<code>_MAX_WINDOW</code>) because the window string is user-authored
   JSON — an absurd value must be a validation message, not a 500.
-  <span class="cite">backend/app/composition/pipeline.py:120</span></p>
+  <span class="cite">backend/app/curated/</span></p>
 
   <h3>Where new stages go</h3>
   <p>The stage list is <strong>closed</strong>: a new stage is a core change with an ADR. The one
@@ -1372,7 +1372,7 @@ li { margin: 4px 0; }
     <li><strong>Schema.</strong> One baseline migration, all 19 tables, all invariants from the review baked in (ADR-0005). Local, <code>dailytea_test</code>, and the shared Supabase box all sit at <code>000000000001</code>.</li>
     <li><strong>Auth core.</strong> Argon2 passwords, 256-bit session tokens with SHA-256 digests, constant-time comparison, session rules, role operations. <span class="cite">backend/app/core/auth/</span></li>
     <li><strong>Plugin host.</strong> Discovery, manifest validation (SDK range, data class), load with skip-on-failure. The first-party RSS plugin is loaded as a stub. <span class="cite">backend/app/plugins/host.py:54, plugins/rss/plugin.toml:7</span></li>
-    <li><strong>Composer pipeline.</strong> Pure selection (window, seen, duplicate, cap), bounded cut volume, window clock. <span class="cite">backend/app/composition/pipeline.py:153</span></li>
+    <li><strong>Composer pipeline.</strong> Pure selection (window, seen, duplicate, cap), bounded cut volume, window clock. <span class="cite">backend/app/curated/</span></li>
     <li><strong>Foundations.</strong> Typed settings, migration runner under advisory lock, JSON logging with redaction, <code>/readyz</code> with migration-head check, <code>BaseRepository</code> scoping, retention registry with registry-vs-schema test. <span class="cite">backend/app/config.py:50, backend/app/migrations.py:91, backend/app/main.py:129</span></li>
     <li><strong>Docs.</strong> The full doc map: architecture, data model, composition, schema (generated DDL), user flows, auth/API, plugins, layout, extension seams, testing/deployment, onboarding, ADRs 0001&ndash;0005. <span class="cite">docs/ARCHITECTURE.md:163</span></li>
   </ul>
@@ -1452,7 +1452,7 @@ li { margin: 4px 0; }
   <ul>
     <li><strong>Fixed this session:</strong> <code>docs/user-flows.md:169</code> showed an <code>audit_log</code> insert with a <code>target_user_id</code> column; the DDL has <code>target_type</code>/<code>target_id</code>. Corrected.</li>
     <li><code>backend/app/core/retention.py</code> docstring cites the extinct revision <code>c3d4e5f6a7b8</code> (pre-squash). Cosmetic; the registry itself is correct.</li>
-    <li><code>composition/pipeline.py</code> names the window-clock fallback <code>first_seen_at</code>; the docs name the same value <code>items.created_at</code>. Same value, two names — the caller (not yet built) supplies it. Flag when the ingest code lands.</li>
+    <li><code>backend/app/curated/</code> names the window-clock fallback <code>first_seen_at</code>; the docs name the same value <code>items.created_at</code>. Same value, two names — the caller (not yet built) supplies it. Flag when the ingest code lands.</li>
     <li>Reasons <code>kind</code> values: <code>docs/data-model.md</code> lists <code>rule|cap|window|seen|decision_model</code>; <code>CutReason</code> codes in code are <code>cut_cap</code> etc. The kind/code split is as documented; confirm the <code>kind</code> for <code>duplicate_of</code> when the writer lands.</li>
   </ul>
 </section>

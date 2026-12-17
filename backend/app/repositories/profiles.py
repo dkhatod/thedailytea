@@ -22,8 +22,7 @@ from app.repositories.errors import NotFoundError
 class Profile:
     id: uuid.UUID
     name: str
-    layout: dict[str, Any]
-    schedule: dict[str, Any]
+    schedule: dict[str, object]
     next_compose_at: datetime | None
 
 
@@ -31,7 +30,7 @@ class ProfileRepository(BaseRepository):
     async def get(self, profile_id: uuid.UUID) -> Profile:
         row = await self._session.execute(
             text(
-                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM profiles"
                 " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
             ),
             {"id": profile_id, "user_id": self.user_id},
@@ -45,7 +44,7 @@ class ProfileRepository(BaseRepository):
         """Every live paper of this user, oldest first."""
         rows = await self._session.execute(
             text(
-                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM profiles"
                 " WHERE user_id = :user_id AND archived_at IS NULL"
                 " ORDER BY created_at, id"
             ),
@@ -57,7 +56,7 @@ class ProfileRepository(BaseRepository):
         """The user's oldest live paper, or None."""
         row = await self._session.execute(
             text(
-                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM profiles"
                 " WHERE user_id = :user_id AND archived_at IS NULL"
                 " ORDER BY created_at, id LIMIT 1"
             ),
@@ -69,7 +68,7 @@ class ProfileRepository(BaseRepository):
     async def list_for_timezone_change(self) -> list[Profile]:
         rows = await self._session.execute(
             text(
-                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                "SELECT id, name, schedule, next_compose_at FROM profiles"
                 " WHERE user_id = :user_id AND archived_at IS NULL FOR UPDATE"
             ),
             {"user_id": self.user_id},
@@ -93,15 +92,13 @@ class ProfileRepository(BaseRepository):
         schedule: dict[str, Any],
         next_compose_at: datetime | None,
     ) -> Profile:
-        """Create a paper. The legacy `layout` column is NOT NULL until migration 0043 drops
-        it (and its generated `layout_schema` needs an integer `schema`), so it holds an
-        inert `{"schema": 3}`; `composer` comes from its curated server default."""
+        """Create a paper. The legacy `layout` and `composer` columns were dropped by
+        migration 0043; the curated engine is the only composer."""
         row = await self._session.execute(
             text(
-                "INSERT INTO profiles (user_id, name, layout, schedule, next_compose_at)"
-                " VALUES (:user_id, :name, '{\"schema\": 3}'::jsonb,"
-                " CAST(:schedule AS jsonb), :next_compose_at)"
-                " RETURNING id, name, layout, schedule, next_compose_at"
+                "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+                " VALUES (:user_id, :name, CAST(:schedule AS jsonb), :next_compose_at)"
+                " RETURNING id, name, schedule, next_compose_at"
             ),
             {
                 "user_id": self.user_id,
@@ -121,7 +118,7 @@ class ProfileRepository(BaseRepository):
                 "UPDATE profiles SET schedule = CAST(:schedule AS jsonb),"
                 " next_compose_at = :next_compose_at"
                 " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
-                " RETURNING id, name, layout, schedule, next_compose_at"
+                " RETURNING id, name, schedule, next_compose_at"
             ),
             {
                 "id": profile_id,
@@ -140,7 +137,6 @@ def _profile(record: RowMapping) -> Profile:
     return Profile(
         id=record["id"],
         name=record["name"],
-        layout=record["layout"],
         schedule=record["schedule"],
         next_compose_at=record["next_compose_at"],
     )

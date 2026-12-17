@@ -27,7 +27,6 @@ ALLOWLIST: dict[str, str] = {
     # drills D3 finding).
     "test_ceiling_env_parameter.py": "fresh-process env-parameter probe; the symbol is the subject",
     # Inequality assertions (<= ceiling) on small fixtures; name listed in doc.
-    "test_page_contract.py": "inequality assertions, not sized to the default",
 }
 
 SYMBOL = re.compile(r"\bEDITION_PAGES_MAX\b")
