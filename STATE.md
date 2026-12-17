@@ -38,6 +38,6 @@ Base = `origin/land/final5` @ `90565a148`. Worktree `/tmp/wt-cgw`; branch
 
 ## Next command
 
-Commit worklog + STATE, re-run `make verify-changed BASE=90565a148`, `static_delta --base
-90565a148`, `check_sizes --changed 90565a148`, seam gate, `make tip-audit ARGS=--require-tip`
-(the 1 suite-receipt red is the lander's), then the report. No merge, no push.
+Check whether the worklog moved `scripts/rederive.py` (census); re-run `make tip-audit
+ARGS=--require-tip` and `make verify-changed BASE=90565a148` at the final commit (the 1
+suite-receipt red is the lander's), then the report. No merge, no push.
