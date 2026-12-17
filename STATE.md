@@ -24,8 +24,7 @@ branch `lane/agent-docs-1`; worklog `evidence/worklogs/lanes/agent-docs-1.md`. N
 
 ## Verified at the final tree
 
-- `make verify-changed BASE=34d5c55b4…`: green, 7 selected test files, static 11.6 s + tests
-  101.6 s.
+- `make verify-changed BASE=34d5c55b4…`: green, 7 selected test files, 111 passed, 1 skipped.
 - `check_sizes --changed`: 9 files, 0 over budget / 0 over ceiling; `static_delta --base`: 0
   introduced / 0 pre-existing; seam check: no seam touches; `rederive.py`: every pin matches (0
   walls stale).

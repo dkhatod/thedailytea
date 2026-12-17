@@ -127,13 +127,14 @@ doc gates) 4.3 s; `make verify-changed` 18.4 s.
 
 ## 9. Honest numbers
 
-- Owning tests: **64 passed, 0 failed**, 8 s (`uv run pytest` on the four files; evidenced by
-  `verify-changed` receipt `20261217T164511-e0cb6d31bb`). Red-first: all four files failed at
-  collection on `3131d07a5` before any script existed (evidenced).
+- Owning tests: **64 passed, 0 failed**, 6.6 s at the final tree (`uv run pytest` on the four
+  files). Red-first: all four files failed at collection on `3131d07a5` before any script existed
+  (evidenced).
 - Mutations: **12/12 bitten** (evidenced: `/tmp/mutate_ad1.py` run, 3 per script; each mutation
   restored after the targeted test failed).
-- `make verify-changed BASE=34d5c55b4…`: green, 4 selected test files, 64 passed, static 8.2 s +
-  tests 8.3 s = 18.4 s (evidenced).
+- `make verify-changed BASE=34d5c55b4…`: final run green, 7 selected test files (census + CLI-pin
+  edges joined after rederive), **111 passed, 1 skipped, 0 failed**, ~115 s (evidenced: rc 0,
+  `verify-changed: green` at `d786905d4`; first run at `e06d4837e` was 4 files / 64 passed).
 - `check_sizes --changed`: 8 files checked, 0 over budget / 0 over ceiling (evidenced).
 - `static_delta --base 34d5c55b4…`: 0 introduced / 0 pre-existing (evidenced).
 - Seam gate `harness.py check --fail-on-seam`: no seam touches (evidenced).
@@ -167,5 +168,6 @@ doc gates) 4.3 s; `make verify-changed` 18.4 s.
 {"t": "~11:46", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 34d5c55b4…; uv run python scripts/static_delta.py --base 34d5c55b4…; harness.py check --fail-on-seam", "exit": 0, "why": "sizes 8 files 0 over; static 0 introduced; no seam touches"}
 {"t": "~11:47", "stamp": "derived", "cmd": "uv run python /tmp/mutate_ad1.py", "exit": 0, "why": "12/12 mutations bitten (3 per script), each restored after the red"}
 {"t": "~11:48", "stamp": "derived", "cmd": "scripts --write-baseline/--write for evidence JSON; git commit", "exit": 0, "why": "evidence/context-budget.json, context-map.json, read-cut-baseline.json, docs-dupes-baseline.json committed"}
-{"t": "~11:50", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/EXPECTED/reachable/report/stamps at the final commit"}
+{"t": "~11:50", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/EXPECTED(177)/reachable(309); §6 re-quoted 25 json flags, consumers 86+85+91+45=307; sabotage wall re-read 47/47 BITE"}
+{"t": "~12:10", "stamp": "derived", "cmd": "make verify-changed BASE=34d5c55b4…", "exit": 0, "why": "final: 7 test files, 111 passed, 1 skipped, 0 failed, ~115 s"}
 ```
