@@ -91,8 +91,8 @@ log. Started the lane with a merge of `lane/repo-context-layers-pass2` @ `299dce
 - **No hard-coded freshness counts.** Removed `488` from the pass-2 work log (LOG row, §2, §9); the
   sweep prints the count at the tip. The tracked docs already omitted it.
 - **Re-derive, do not trust rerere.** The merge's resolved `census.json` still said 84/85/80/44; at
-  this tree `rederive.py` printed 87/87/81/44 (explain 87, selftest 87, tip-audit 81, scorecard 44)
-  and moved §6 to `87 + 87 + 81 + 44 = 299`.
+  this tree `rederive.py` printed 87/87/81/44 at the conform commit and 88/87/83/44 after this
+  work log and STATE existed (explain 88, selftest 87, tip-audit 83, scorecard 44; §6 re-quoted).
 
 ## 4. Dead ends, with their price
 
@@ -146,9 +146,9 @@ log. Started the lane with a merge of `lane/repo-context-layers-pass2` @ `299dce
 - `verify-changed BASE=9b69d8f89`: 49 passed, 1 skipped, 0 failed, 103.1 s, peak 1143 MB, 3 selected
   test files at `f45111a0f` — **evidenced** (run `20261217T101742-78b30b39e8`).
 - Sabotage wall re-read: 47/47 BITE, 136.1 s at `73d68c48d` — **evidenced** (`scripts/tip_stamps.json`).
-- Census consumers at the conform commit: explain 87, selftest 87, tip-audit 81, scorecard 44
-  (`87+87+81+44 = 299`) — **evidenced** (`evidence/projection/census.json`; the work log moves the
-  record counts, re-derived at the final commit).
+- Census consumers at the final tree: explain 88, selftest 87, tip-audit 83, scorecard 44
+  (`88+87+83+44 = 302`) — **evidenced** (`evidence/projection/census.json`, re-derived at the final
+  commit).
 - `check_doc_freshness`: exit 0; the sweep prints its counts (not quoted) — **evidenced**.
 - `make log-lint`: exit 2, 33 red of 82 tracked logs at this base, none this lane — **evidenced**
   (pre-existing at base; measured after writing this file).
