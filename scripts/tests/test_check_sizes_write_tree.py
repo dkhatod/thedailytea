@@ -15,7 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "216e38f7c42e71fdc4edff175dfd5f18f57010be57925b939d50ee9bb620db77"
+PINNED_ROWS_50 = "5f0f7d5c60c8211e165badc318005d95a624423f965754e405730a53bbd00f31"
 #: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
 #: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
 #: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
@@ -29,7 +29,7 @@ PINNED_ROWS_50 = "216e38f7c42e71fdc4edff175dfd5f18f57010be57925b939d50ee9bb620db
 #: lane/escape-at-landing adds scripts/escape_rate.py, scripts/tests/test_escape_rate.py,
 #: scripts/parameter_inputs_escape_rate.py and evidence/projection/census_tables.py, and
 #: re-records evidence/projection/census.py 929 -> 645 after that split.
-PINNED_WRITTEN_50 = "ab4794a6504f5b07374181097a8910173f74d042d9b1079402b4a2bedda26883"
+PINNED_WRITTEN_50 = "72a89c18abd1172cd55da8d21aa7daaad4542f7c3c8ce37468c86b4c2a866bf7"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

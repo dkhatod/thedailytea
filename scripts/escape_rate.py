@@ -13,8 +13,8 @@ inside the selection; and **K of N not-selected failure pairs** otherwise, over 
 pairs, with the excused / pre-existing split and the over-selection (selected nodeids that passed
 over selected nodeids the truth run contained).
 
-One scorer, one denominator: every number is `impact_numbers.escape_report` over
-`escape_scoring.compute_escapes`, the same functions `observe affected`'s `escapes:` line prints.
+One scorer, one denominator: every number is `impact_numbers.escape_scores` / `escape_totals`
+over `escape_scoring.compute_escapes`, the functions `observe affected`'s `escapes:` line prints.
 A reader, not a gate: exit 0 on every answer, NOT MEASURED included; exit 2 only for an argument
 this tool cannot honour.
 

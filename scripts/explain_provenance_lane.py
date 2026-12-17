@@ -10,7 +10,7 @@ about.
 
 from __future__ import annotations
 
-from explain_provenance import Provenance  # pyrefly: ignore[missing-import]
+from explain_provenance_row import Provenance  # pyrefly: ignore[missing-import]
 
 #: Rows spliced into `explain_provenance.PROVENANCE` in place of their former home.
 LANE_PROVENANCE: tuple[Provenance, ...] = (
