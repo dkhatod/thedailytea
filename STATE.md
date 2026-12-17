@@ -1,39 +1,32 @@
-# STATE — lane land-q61 (landing `lane/ci-calls-floor-pass2`)
+# STATE — lane lane/product-facts-red
 
-Landing `lane/ci-calls-floor-pass2` @ `102cb490fa` onto `origin/land/final5` = `c0ca5ef29`.
-Worktree `/tmp/wt-lq61`; branch `lane/land-q61`; worklog `evidence/worklogs/lanes/land-q61.md`.
+Fixing the CI-blocking `test_product_facts.py` red on `origin/land/final5` @ `8ed86c438`:
+`harness/bin/tdt_test_visibility` measured **99** vs pin **96** (core 48, bin top level 2 unchanged).
+Worktree `/tmp/wt-pfr`; branch `lane/product-facts-red`;
+worklog `evidence/worklogs/lanes/product-facts-red.md`.
 
-## Replay (done)
+## The three facts (found by counting, not guessing)
 
-Rebased 21 non-merge lane commits from merge-base `0aab0be8e` onto `c0ca5ef29`; 9 applied, 12
-derived-only commits (4 suite receipts, 4 wall reads, 2 census pins, 1 report page, 1 projection /
-size pin) dropped empty because their conflicts were resolved to the base and re-derived once at
-the rebased tip. Conflicts resolved by re-derivation: `evidence/projection/census.json`,
-`scripts/reachable_pins.json`, `scripts/tip_stamps.json`, `evidence/suite_green.json`,
-`harness/report/report.{md,html}`, `docs/projection-layer-design.md`, and the code/doc overlaps
-merged by hand (`Makefile` comment, `scripts/land_check.py` docstring, `docs/harness/HOWTO-tooling.md`
-floor paragraph, `scripts/tests/test_check_sizes_write_tree.py` comment).
+`selector_closure.py` went 6 -> 9 PRODUCT_FACT occurrences between `480625e49` and `c0ca5ef29`
+(lane `lane/blind-selection-edges-pass2`, commits `fad2a7933`/`ab9dbecf1`). The +3:
 
-Derived at the tip (`8137bb15e`): census 95 universe, explain catalogue 48 gates / map 19 849 B,
-EXPECTED 170 -> 171 (new `scripts/explain_shape_ci.py`), reachable live 302 -> 303, projection doc
-§2/§3/§6/§7 re-quoted (land_check 507 lines, consumers 84/82/73/44 = 283 mentions, 12 tip-audit test
-files 227 lines), `PINNED_WRITTEN_50` -> `d4bef777e9…` (harness/tests/test_ci_names_the_size_gate.py
-now >= 50 written), report page re-derived, walls re-read at `b9e3d651f` (sabotage 47/47 BITE exit 0,
-parameter-proofs 17/17, scenarios 49, parity 76). `RECORDED_BASELINES["tip-audit checks"]` stays 70
-(measured 70/70 with all four walls fresh; base already carried 70) and `tip-audit` stays 413 B.
+- `selector_closure.py:147` — `` `evidence/projection/census.json` `` -> reworded to
+  `(a projection's \`census.json\`, say)` (removes the `evidence/` path fact).
+- `selector_closure.py:148` — `` `scripts/impact.py` `` -> reworded to `the impact graph`.
+- `selector_closure.py:164` — `` `scripts/tests/test_blind_inventory.py` `` -> reworded to
+  `the blind-inventory pinning test`.
+
+Rewording is the honest form: these are docstring illustrations of the data seam
+(`[[visibility.data_edges]]` in `harness/harness.toml`), not runtime paths to read from data, and
+no pin moved (96 stays).
 
 ## Last thing that worked
 
-`uv run python scripts/rederive.py` at `8137bb15e`: every pin matches this tree; walls 0 of 4 to
-re-read; tip-audit 69/70 with the only red the stale suite receipt (expected before `make land-suite`).
-Owning tests (19 files, xdist 2 workers): 328 passed, 1 skipped in 85 s. `make land-check BASE=c0ca5ef29
-LANE=ci-calls-floor-pass2`: review + owner-tests (40 files selected, 249.4 s) + parity trio 76 (9.7 s)
-+ sizes (17 changed, 0 over budget) + static delta (0 introduced) green; pins was red only because the
-report page had not yet been committed, fixed forward in `8137bb15e`.
+`uv run pytest harness/tests/test_product_facts.py -q` -> 2 passed after the reword
+(counts 48 / 2 / 96). Mutation proof pending: restore one literal -> red.
 
 ## Next command
 
-`make land-suite` on the clean tree, commit `evidence/suite_green.json` alone, `make land-check
-BASE=c0ca5ef29 LANE=ci-calls-floor-pass2` (6/6), `make tip-audit ARGS=--require-tip` (70/70), merge
-`--no-ff` into `land/final5`, push `HEAD:refs/heads/land/final5`, `git ls-remote` == merge sha, re-run
-`--require-tip` + owning tests at the post-merge sha.
+Mutation proof, then `uv run pytest harness/tests -q` (full file set, ~250 s, alone),
+`make verify-changed BASE=8ed86c438`, `check_sizes --changed`, static delta `--base 8ed86c438`,
+`make rederive`, `make tip-audit`, commit, worklog.
