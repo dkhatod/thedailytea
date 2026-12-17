@@ -29,8 +29,12 @@ previous brief premise the unlanded `lane/harness-router-no-card`.
 {"t": "~00:20", "stamp": "derived", "cmd": "harness/devx/worklog_lint.py", "exit": 1, "why": "both lane logs of this sweep are clean; 26 other tracked logs red, pre-existing"}
 ```
 
-**Wall clock:** 00:02 → 00:34 (~32 min)   **Commands:** 25+   **Guarded seconds:** unknown (no guarded run)
-**Tip at start:** e540e3c27   **Tip at end:** the commit that carries this work log   **Files touched:** 4 (2 docs, worklog, STATE.md) + the derived files this pass re-derives
+**Wall clock:** 00:02 → 00:52 (~50 min)   **Commands:** 30+   **Guarded seconds:** 205.7 s (the
+sabotage wall re-read by `rederive.py`; receipt above, not a hand-run)
+**Tip at start:** e540e3c27   **Tip at end:** the commit that carries this work log (its parent is
+`03825968f`, where every check in §11 was run; the commit adds worklog text only)   **Files touched:**
+6 tracked-in-diff (2 docs pushed to a third — `docs/projection-layer-design.md` §6 moved with the
+census — plus worklog, `STATE.md`, `evidence/projection/census.json`, `scripts/tip_stamps.json`)
 
 ## 1. Where I started, and why there
 
@@ -105,15 +109,22 @@ directory in words, and `grep -n` over the two files it edits finds none.
 and buckets every hit: a file under `evidence/` is a **record** consumer. So a new lane worklog that
 names a page tool's needle moves that tool's record count, `evidence/projection/census.json`, the
 `docs/projection-layer-design.md` §6 rows and the pinned sum — and `test_projection_census` goes red
-until the §6 table is re-quoted. This pass's own work log is such a consumer (the audit wall target
-it logs is one of the four needles); the census and §6 move with it, in the commit after this one.
-Re-derive **after** the worklog is committed, never before.
+until the §6 table is re-quoted. This pass's own work log is such a consumer **twice** — it logs the
+`tip-audit` target and quotes the direct `scripts/explain.py` invocation — so explain's records moved
+13 → **14** (85 → **86**) and tip-audit's 30 → **31** (69 → **70**), sum 280 → **282**; the census and
+§6 moved with them in `563d83d8e`, the commit after the worklog's. `STATE.md` sits in the **docs**
+bucket (a root `*.md` outside `evidence/`), so a rewrite of it that dropped `explain_gates.py` or
+`tip-audit` would quietly shrink those legs — this pass kept both. Re-derive **after** the worklog is
+committed, never before.
 
 ## 6. Where I waited
 
 - `uv run pytest scripts/tests/…` (4 files): 144.4 s, the longest single step; run beside
-  `make harness-docs` (4 s) and the static trio.
-- `make verify-changed BASE=e540e3c27`: 16.5 s (0 python changed — the static stage is the answer).
+  `make harness-docs` (4 s) and the static trio. Re-run at the clean tip: 136.3 s.
+- `make verify-changed BASE=e540e3c27`: 16.5 s on the first pass (0 python changed — the static
+  stage is the answer), **162.9 s** at the final tip once `census.json` selected 2 declared tests.
+- `uv run python scripts/rederive.py` at the clean tip: 205.7 s — the sabotage wall was the one wall
+  whose inputs moved, so it re-read all 47 guards.
 - `make harness-docs` waited on nothing; the memguard receipt read exit 0, peak 40 MB of 2048 MB.
 
 ## 7. What I could not find
@@ -132,6 +143,7 @@ Re-derive **after** the worklog is committed, never before.
    the six findings the doc sentence names are pre-existing — do not "fix" them in a docs lane.
 2. A new file under `evidence/` that names one of the four page tools adds a **record consumer**;
    run `uv run python scripts/rederive.py` after the worklog commit and quote the moved §6 rows.
+   `STATE.md` is a **docs** consumer — keep the needles it already names if you rewrite it.
 3. `test_view` skips itself on a dirty tree — run it on the clean tip or it proves nothing.
 
 ## 9. Honest numbers
@@ -142,6 +154,33 @@ Re-derive **after** the worklog is committed, never before.
   date**), **evidenced** by the commands in §2.
 - Skipped: the whole 4-file lander conflict (followup 3) — not mine, **unevidenced** cost (a re-derive
   plus a fresh suite receipt at the rebased floor).
+
+## 11. Final checks, measured at `03825968f` (tree clean)
+
+- `uv run harness/bin/harness.py scrub` → **6 finding(s)**, exit **1**: `arm-b1.md:23`,
+  `land-suite-parallel.md:37`, `land-suite-parallel.md:91`, `scripts-roles.md:4`,
+  `test-value-queue.md:111`, `scripts/tests/test_arm_trace.py:75` — the six the composition page
+  names at `c0ca5ef29`, unchanged.
+- `make harness-docs` → exit 0: 26 old paths stay deleted · 14 pages under the 8192 B read cut · 12
+  over with a TL;DR.
+- Owning doc tests (`test_harness_docs`, `test_check_doc_headings`, `test_projection_census`,
+  `test_view`) → **73 passed, 1 skipped**, 136.3 s. The skip is `test_view.py:123` — the walls page
+  is red on the stale suite receipt, so there is no clean baseline to compare (the lander's red).
+  `test_projection_census` alone: 10 passed, 5.0 s.
+- `make verify-changed BASE=e540e3c27` → **green**: static 13.2 s + tests 147.0 s = 162.9 s, 1
+  changed file selected by declaration (`evidence/projection/census.json`), 2 declared tests
+  (`test_projection_census`, `test_view`).
+- `uv run python scripts/static_delta.py --base e540e3c27` → PASS (new 0, pre-existing 0);
+  `check_sizes --changed e540e3c27` → green, vacuous (no `.py`/`.svelte`); seam `--base e540e3c27` →
+  no seam touches detected.
+- `uv run python scripts/rederive.py` → every pin matches this tree; census 95 in the universe;
+  consumers explain **86** (records 14) and tip-audit **70** (records 31); walls: sabotage re-read at
+  `563d83d8e` (**47/47 BITE**, 205.7 s), parameter-proofs / scenarios / parity kept at `34bae5cbd`.
+- `make tip-audit ARGS=--require-tip` → **69/70**, 1 red, **0 of 4 walls STALE**, tree clean. The red
+  is `evidence/suite_green.json` stale at `612400df7a68` — the lander's; `make land-suite` is
+  forbidden in a lane by the brief.
+- `harness/devx/worklog_lint.py` → both logs of this sweep clean (the other 26 tracked logs red, §10
+  34 red, both pre-existing).
 
 ## 10. Tools I did not use, and why
 

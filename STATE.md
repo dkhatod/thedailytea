@@ -30,19 +30,28 @@ Lane `lane/docs-followups-sweep-pass2` off `lane/docs-followups-sweep` @ `e540e3
 ## The census trap this pass hit
 
 `evidence/projection/census.py::consumers` greps the tracked tree: a file under `evidence/` is a
-**record** consumer. This pass's work log names the `tip-audit` target, so tip-audit's record leg
-moves 30 → 31 (total 69 → 70) and `docs/projection-layer-design.md` §6's rows and pinned sum
-(280 → 281) move with it, committed after the worklog. `STATE.md` stays an `explain` docs consumer
-(it names `explain_gates.py`) and a `tip-audit` docs consumer, so those legs do not move.
+**record** consumer. This pass's work log names the `tip-audit` target **and** quotes the direct
+`scripts/explain.py` invocation, so two record legs move — explain 13 → 14 (total 85 → 86) and
+tip-audit 30 → 31 (total 69 → 70) — and `docs/projection-layer-design.md` §6's rows and pinned sum
+(280 → **282**) move with them, in `563d83d8e`, the commit after the worklog's. `STATE.md` stays an
+`explain` docs consumer (it names `explain_gates.py`) and a `tip-audit` docs consumer, so those legs
+do not move.
 
 ## Last thing that worked
 
-`uv run python scripts/rederive.py` at the tip: every pin matches. Owning doc tests
-(`test_harness_docs`, `test_check_doc_headings`, `test_projection_census`, `test_view`) green on the
-clean tip. `make verify-changed BASE=e540e3c27`: 0 python changed, static stage 16.5 s. `static_delta
---base e540e3c27` PASS; `check_sizes --changed e540e3c27` vacuous; seam `--base e540e3c27` 0 touches;
-`make harness-docs` exit 0. The walls audit (`ARGS=--require-tip`): 1 red = the stale
-`evidence/suite_green.json` receipt — **the lander's** (brief forbids `land-suite` here).
+Every check below ran at `03825968f` on a clean tree (the commit after it adds worklog text only):
+`uv run harness/bin/harness.py scrub` → **6 findings, exit 1**; `make harness-docs` exit 0 (26 old
+paths stay deleted · 14 pages under 8192 B · 12 over with a TL;DR); owning doc tests
+(`test_harness_docs`, `test_check_doc_headings`, `test_projection_census`, `test_view`) **73 passed,
+1 skipped** (the skip is `test_view.py:123` — no clean walls baseline while the suite receipt is
+stale), 136.3 s, `test_projection_census` 10 passed; `make verify-changed BASE=e540e3c27` green
+(static 13.2 s + tests 147.0 s, 2 declared tests); `static_delta --base e540e3c27` PASS;
+`check_sizes --changed e540e3c27` vacuous; seam `--base e540e3c27` 0 touches; `rederive.py` every pin
+matches (census 95; consumers explain 86 records 14, tip-audit 70 records 31; sabotage wall re-read
+at `563d83d8e`, 47/47 BITE, 205.7 s, the other three at `34bae5cbd`); `make tip-audit
+ARGS=--require-tip` **69/70, 1 red, 0 of 4 walls STALE**, the red being the stale
+`evidence/suite_green.json` receipt at `612400df7a68` — **the lander's** (brief forbids `land-suite`
+here); `harness/devx/worklog_lint.py`: both logs of this sweep clean.
 
 ## Next command
 
