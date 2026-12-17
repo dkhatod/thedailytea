@@ -98,6 +98,14 @@ def block_words(
     return count_words(text, list(items) if items else None, *extra_texts)
 
 
+#: Bounded identity memo: the settle and the cut trace ask the same immutable body for its
+#: breaks on every pass (measured 625 calls over 39 settles in one issue). The key names the
+#: body object and every parameter the rule reads; the body itself is held so an id cannot
+#: be recycled under a hit, and the map clears at the limit so nothing grows unbounded.
+_BREAKS: dict[tuple[object, ...], tuple[object, tuple[Break, ...]]] = {}
+_BREAKS_MAX = 2048
+
+
 def state_breaks(
     blocks: Sequence[BodyBlock],
     *,
@@ -113,6 +121,10 @@ def state_breaks(
     """
     if words_per_minute <= 0:
         raise ValueError("words_per_minute must be positive")
+    key: tuple[object, ...] = (id(blocks), words_per_minute, source_id, topic_shift_min)
+    hit = _BREAKS.get(key)
+    if hit is not None and hit[0] is blocks:
+        return hit[1]
     words = [
         block_words(block.kind, block.text, block.items, block.extra_word_texts())
         for block in blocks
@@ -143,7 +155,11 @@ def state_breaks(
                 reasons=reasons,
             )
         )
-    return tuple(found)
+    out = tuple(found)
+    if len(_BREAKS) >= _BREAKS_MAX:
+        _BREAKS.clear()
+    _BREAKS[key] = (blocks, out)
+    return out
 
 
 def _minutes(words: int, words_per_minute: int) -> int:
