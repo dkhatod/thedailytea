@@ -13,7 +13,7 @@ from __future__ import annotations
 CLASSES: dict[str, tuple[str, str]] = {
     # --- view: whole-store projection, bare `make <x>` --------------------------------------
     "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),
-    "scripts/concepts.py": ("view", "docs/concepts.md ledger -> one row per concept"),
+    "scripts/concepts.py": ("view", "scripts/concepts.json ledger -> one row per concept"),
     "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
     "scripts/escapes.py": (

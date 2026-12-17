@@ -282,7 +282,7 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 Eight pins move when a script or a scope moves, and each already had its own writer: the projection census
 (`evidence/projection/census.json`), the generated docs (`scripts/rederive_docs.py` owns the ADR index
-`docs/adr/README.md`, the concepts ledger `docs/concepts.md`, and `scripts/projection_quotes.py` re-quotes
+`docs/adr/README.md`, the concept ledger `scripts/concepts.json`, and `scripts/projection_quotes.py` re-quotes
 `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines), the script-population
 `EXPECTED` in `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`),
 the report page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
@@ -331,7 +331,7 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 Eight pins move when a script or a scope moves, and each already had its own writer: the projection census
 (`evidence/projection/census.json`), the generated docs (`scripts/rederive_docs.py` owns the ADR index
-`docs/adr/README.md`, the concepts ledger `docs/concepts.md`, and `scripts/projection_quotes.py` re-quotes
+`docs/adr/README.md`, the concept ledger `scripts/concepts.json`, and `scripts/projection_quotes.py` re-quotes
 `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines), the script-population
 `EXPECTED` in `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`),
 the report page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).

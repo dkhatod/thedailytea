@@ -29,17 +29,20 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
 CONCEPTS_WRITER, CONCEPTS_MD = "scripts/concepts.py", "docs/concepts.md"
+CONCEPTS_JSON = "scripts/concepts.json"
 QUOTES_WRITER = "scripts/projection_quotes.py"
 
 #: Every path the doc writers own; the train treats a conflict on one as mechanical.
-PATHS = frozenset({ADR_README, CONCEPTS_MD, projection_quotes.DOC, projection_quotes.VIEW})
+PATHS = frozenset(
+    {ADR_README, CONCEPTS_MD, CONCEPTS_JSON, projection_quotes.DOC, projection_quotes.VIEW}
+)
 
 #: (step name, writer script, paths the writer owns, verify args). `concepts.py --check` reads
 #: `HEAD`'s ledger by default, so the post-write check measures the working copy it just wrote;
 #: the other two checks already read the files on disk.
 STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("adr index", ADR_WRITER, (ADR_README,), ()),
-    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD,), ("--worktree",)),
+    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
 

@@ -1,7 +1,8 @@
 """The train absorbs the generated docs: a conflict on each resolves, a non-derived doc stops.
 
 Synthetic repo: every path `rederive_docs.PATHS` owns (`docs/adr/README.md`, `docs/concepts.md`,
-`docs/projection-layer-design.md`, `scripts/view.py`) conflicts when two lanes edit it, resolves
+`docs/projection-layer-design.md`, `scripts/concepts.json`, `scripts/view.py`) conflicts when two
+lanes edit it, resolves
 with `--ours` and the re-derive seam rewrites it; a conflict on a hand-written doc
 (`docs/decisions.md`) still stops the train naming the lane and the file. One real integration
 runs the train with the real `scripts/rederive.py` and the three real writers in a temp worktree
@@ -33,6 +34,7 @@ TRUNK = lt.TRUNK
 DOCS = {
     "docs/adr/README.md": "# ADR index\n\n<!-- BEGIN GENERATED -->\nfloor\n<!-- END -->\n",
     "docs/concepts.md": "# Concepts\n\nfloor ledger\n",
+    "scripts/concepts.json": "{}\n",
     "docs/projection-layer-design.md": "# P4 — the projection layer\n\nfloor doc\n",
     "scripts/view.py": 'VIEWS = (View(\n    name="census",\n    full_budget_bytes=19861,\n))\n',
     "docs/decisions.md": "# Decisions\n\nfloor decisions\n",

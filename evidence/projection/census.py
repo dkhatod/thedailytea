@@ -186,7 +186,7 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "modules": ["scripts/test_taxonomy_report.py", "scripts/test_health.py"],
     },
     "index": {
-        "reads": ["docs/concepts.md", "reachable_pins.json"],
+        "reads": ["scripts/concepts.json", "reachable_pins.json"],
         "modules": ["scripts/concepts.py", "scripts/reachable.py"],
     },
     "upkeep": {"reads": ["size_budgets.json"], "modules": ["scripts/upkeep.py"]},
