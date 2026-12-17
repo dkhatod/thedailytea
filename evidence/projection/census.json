@@ -884,6 +884,8 @@
    ],
    "importers": [],
    "ir": [
+    "budgets",
+    "concepts",
     "tip_stamps"
    ],
    "lines": 685,
@@ -1945,11 +1947,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 85,
-   "code": 41,
+   "total": 88,
+   "code": 42,
    "docs": 11,
-   "tests": 20,
-   "records": 13,
+   "tests": 21,
+   "records": 14,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1980,6 +1982,7 @@
     "scripts/land_gate.py",
     "scripts/makefile_census.py",
     "scripts/parameter_inputs.py",
+    "scripts/projection_quotes.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/report_facts.py",
@@ -2004,6 +2007,7 @@
     "scripts/tests/test_explain_targets.py",
     "scripts/tests/test_facts.py",
     "scripts/tests/test_piped.py",
+    "scripts/tests/test_projection_quotes.py",
     "scripts/tests/test_reader_floor.py",
     "scripts/tests/test_scripts_package.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2017,8 +2021,8 @@
    ]
   },
   "selftest": {
-   "total": 85,
-   "code": 30,
+   "total": 87,
+   "code": 32,
    "docs": 7,
    "tests": 23,
    "records": 25,
@@ -2045,6 +2049,8 @@
     "scripts/ops_types.py",
     "scripts/parameter_inputs.py",
     "scripts/parameter_proofs.py",
+    "scripts/projection_doc.py",
+    "scripts/projection_quotes.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
@@ -2081,11 +2087,11 @@
    ]
   },
   "tip-audit": {
-   "total": 91,
-   "code": 27,
+   "total": 96,
+   "code": 29,
    "docs": 5,
-   "tests": 15,
-   "records": 44,
+   "tests": 17,
+   "records": 45,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2104,6 +2110,8 @@
     "scripts/land_train.py",
     "scripts/measure.py",
     "scripts/parameter_proofs.py",
+    "scripts/projection_doc.py",
+    "scripts/projection_quotes.py",
     "scripts/reader_floor.py",
     "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
@@ -2122,8 +2130,10 @@
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
     "scripts/tests/test_land_train.py",
+    "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_parameter_proofs.py",
+    "scripts/tests/test_projection_quotes.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_audit.py",
@@ -2134,8 +2144,8 @@
    ]
   },
   "scorecard": {
-   "total": 44,
-   "code": 19,
+   "total": 45,
+   "code": 20,
    "docs": 11,
    "tests": 2,
    "records": 12,
@@ -2156,6 +2166,7 @@
     "scripts/explain_provenance.py",
     "scripts/fact_seeds.py",
     "scripts/ops.py",
+    "scripts/projection_quotes.py",
     "scripts/reachable_pins.json",
     "scripts/report.py",
     "scripts/trial_report.py"
