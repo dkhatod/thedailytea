@@ -11,7 +11,7 @@
 {"t": null, "stamp": "none", "cmd": "createdb dailytea_rf1_1217 && migrate.py && seed.py (profile 8eb9da88, 16 sources)", "exit": 0, "why": "scratch DB seeded from the dev pool"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/probes/grab_probe.py --issue 0..5 (base)", "exit": 0, "why": "base: wall p50 12 373 ms, fill 2 013, stalls 1 345, floor 3 909"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_picture_header_reads.py backend/tests/test_plugin_parse_offload.py", "exit": 1, "why": "red first: peak in flight 1 of 4; 100+ ms loop stall during a heavy Substack parse"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/probes/grab_probe.py --issue 0..5 (tip)", "exit": 0, "why": "tip: wall p50 10 479 ms, stalls 0, fill 1 130"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/probes/grab_probe.py --issue 0..5 (tip, final commit)", "exit": 0, "why": "tip: wall p50 10 323 ms, stalls 57 ms p50, fill 1 060 ms"}
 {"t": null, "stamp": "none", "cmd": "grab_stub_probe.py on /tmp/wt-rf1-base and /tmp/wt-rf1; diff items.txt", "exit": 0, "why": "identical stored items: 14 rows, sha256 a32ffd6d both"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=90565a148", "exit": 2, "why": "fell back to the whole suite (plugin files opened by path); static green, suite red from pins the lane had to re-derive"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=90565a148; check_sizes --changed --base; harness.py check --fail-on-seam --base", "exit": 0, "why": "static green for 19 files; 0 over budget; plugins seam check passed (gated review noted)"}
@@ -33,8 +33,10 @@ run gave the shape of the answer: the tail source spent 7.7–9.3 s in `store.fi
 - **Paid**: one `curl -w` loop over the 14 distinct source URLs (0.17–0.76 s) — it took 30 s to prove the origins
   were not the wall. `fetch.plugin`'s 9.4 s was `FETCH_DELAY_S = 1.0` between ten sequential story fetches.
 - **Paid**: the stall watcher. Without it `db.save_state` looked like 0.3–0.7 s on three sources; in isolation the
-  same write is 17–37 ms. The missing time was six Substack feeds' `parse_feed` (50–290 ms each) blocking the loop.
-  The fix (a worker thread) cut 1.3 s/run and was not on the brief's candidate list.
+  same write is 17–37 ms. The missing time was `parse_feed` blocking the loop: six Substack feeds (50–290 ms each)
+  and NPR's RSS feed (10 full-text entries, **106.5 ms** — found only after the first split left a 195–360 ms stall;
+  the guardian/bbc feeds I sampled first are 0.6–2.7 ms). The fix (worker threads) cut 1.3 s/run and was not on the
+  brief's candidate list.
 - **Did not pay**: conditional GET as a wall lever. `curl -sSI` + `If-None-Match`: guardian 304s (115 vs 278 ms),
   substack ETags are per-request nonces (200, same bytes), bbc has no ETag, youtube/google-news `no-store`.
   ≤0.16 s on 1 of 16 sources — measured, deferred with numbers.
@@ -51,6 +53,9 @@ run gave the shape of the answer: the tail source spent 7.7–9.3 s in `store.fi
   change under `app/plugins/` is gated and an SDK change needs an ADR. `asyncio.to_thread` is stdlib and the plugin
   boundary note allows it: no plugin-visible API changed, so no ADR. `story_text.py` is internal to fullstory and
   no plugin imports it.
+- **rss re-exports narrowed**: threading rss's parse needed 3 lines and the file sat at its 60-line budget;
+  `article_blocks`/`html_to_blocks` moved off the plugin module's imports (they live in `feedparse`, which is what
+  `test_rss_body.py` actually imports) and `__all__` became `["fetch", "parse_feed"]` (the two names its tests use).
 - **Did not touch ADR-0091 rule 4** (sequential 1.0 s story pacing): accepted owner ADR, 88 % of the remaining wall.
   **Did not change the manual press to compose from the pool** (ADR-0009; the 2026-12-02 revert is in
   `refreshes_before_compose`'s docstring). Both named with projections in the study.

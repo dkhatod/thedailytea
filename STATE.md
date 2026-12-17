@@ -4,9 +4,9 @@ Branch `lane/refresh-10x-1` from `origin/land/final5` = `90565a148`. Worktree `/
 
 ## Result
 
-- Base warm grab wall p50 **12 373 ms** → tip **10 479 ms** (1.18×), 16-source dev pool, scratch DB, worker path.
-  - local: parse CPU loop stall **1 345 → 0 ms** p50; picture header reads **2 013 → 1 130 ms** (1 → 4 in flight,
-    allowance pinned to the row-ordered plan); DB ~60 ms/run unchanged (measured, no cut needed).
+- Base warm grab wall p50 **12 373 ms** → tip **10 323 ms** (1.20×), 16-source dev pool, scratch DB, worker path.
+  - local: parse CPU loop stall **1 345 → 57 ms** p50; picture header reads **2 013 → 1 060 ms** (1 → 4 in flight,
+    allowance pinned to the row-ordered plan); DB ~70 ms/run unchanged (measured, no cut needed).
   - wall 10× is blocked by (1) ADR-0091 rule 4 story pacing sleep 9.0–9.4 s/run (owner-gated) and (2) youtube's own
     fan-out floor 3 559 ms. Projections + decisions: study §"The wall 10×".
 - Identical stored items: fixed-input stub differential byte-identical (14 rows, sha256 `a32ffd6d…`); live
@@ -16,9 +16,7 @@ Branch `lane/refresh-10x-1` from `origin/land/final5` = `90565a148`. Worktree `/
 
 - `backend/app/services/picture_headers.py` (new) — the run's header-read allowance, plan and sizes;
   `picture_sizes.py` re-exports them (644 → 398 lines).
-- `plugins/substack/substack/__init__.py` + `archive.py` — parse and paid-post rebuild via `asyncio.to_thread`.
-- `backend/app/plugins/fullstory.py` + `story_text.py` — story extraction via `asyncio.to_thread`.
-- `plugins/rss` unchanged (its parse measured 0.6–2.7 ms).
+- `plugins/substack/substack/__init__.py` + `archive.py`, `plugins/rss/rss/__init__.py`, `backend/app/plugins/fullstory.py` + `story_text.py` — parses and story extraction via `asyncio.to_thread` (NPR 106 ms; Substack 50–290 ms).
 - Probe `scripts/probes/grab_probe.py` (`make grab-probe`), registered beside `engine-ab`.
 - Tests: `test_picture_header_reads.py`, `test_plugin_parse_offload.py`, `scripts/tests/test_grab_probe.py`,
   `scripts/tests/test_census_classes.py` (+ the census/explain/selftest/docs pins they moved).
