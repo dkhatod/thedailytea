@@ -114,6 +114,10 @@ None ≥ 30 s. `make verify-changed` 20.8 s total (static 6.0 s + tests 11.6 s i
 - `make brief-check` — not_run (the brief's premises are prose, no `| premise | command |` table; I checked the two
   checkable ones by hand).
 - `make cost` — not_needed (everything here is < 25 s; no suite was started).
+- `make explain` — not_used (no red gate needed explaining: the brief named the failing assertion and its fix, and the
+  lane's own red test was diagnosed from its diff).
 - `make find` — not_used (the five places and the leftover patterns were named by the brief; `git grep` answered).
+- `make lanes` — not_used (single-lane worktree off a brief that named the five files; `git grep` for the old name was
+  the sweep, not a contention check).
 - `make verify-fast` / `verify-full` — not_run (forbidden in a lane; baseline was green at `8c4d8e04f`).
 - `make verdict` — not_run (no lake run for this lane's tiny change; not asked by the brief).

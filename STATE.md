@@ -36,4 +36,8 @@
 - `make check-sizes-changed BASE=8c4d8e04f` exit 0, vacuous green (SCOPES covers `.py`/`.svelte`; this lane
   touched `.ts` + 2 PNGs).
 - `make verify-static-delta BASE=8c4d8e04f` PASS: new 0; format/pyrefly/sizes 0 introduced, 0 pre-existing, 0 fixed.
-- `make log-lint` exit 2 on 22 pre-existing tracked logs; `demo-name-removal.md` is not among them.
+- `make log-lint` at `d779501bd` exit 2: the `§10` census named 48 tracked logs, 29 red, and `demo-name-removal.md`
+  was one of them (no rows for `make explain`, `make lanes`). The earlier sentence here — "22 pre-existing tracked
+  logs; not among them" — quoted the separate `## LOG`-rule list (22 red, which does not name the new log) as if it
+  were the `§10` census, and was wrong. Pass 2 adds the two `§10` rows (both `not_used`: the lane knew the kit and
+  `git grep` answered); measured output at the pass-2 tip is in "Verified at the code commit" below.
