@@ -4,10 +4,19 @@ No database, no argparse, no I/O beyond `write_record`: `scripts/probes/compose_
 owns the CLI and the throwaway database, this module owns every number it reports, so
 `scripts/tests/test_compose_bench.py` proves them without Postgres.
 
-`share` is a fraction of the compose median (0-1; multiply by 100 for percent) and
-`edition_items_sha256` is order-sensitive over the printed rows. `normalize_page_plan`
-replaces the edition id and every edition-derived `cut_id` with content digests, so two
-runs that print the same paper compare equal.
+`share_pct` is 100 x family median / compose median, one decimal -- the `compose-families`
+report's own arithmetic (`reports_sql/families.py`), so the pin's share and the lake's share are
+one number. `edition_items_sha256` is order-sensitive over the printed rows.
+`normalize_page_plan` replaces the edition id and every edition-derived `cut_id` with content
+digests, so two runs that print the same paper compare equal.
+
+**What is deterministic and what is the machine.** Everything `summarize` and `build_record`
+write is a function of the summary, the pool and the machine -- there is no clock-derived field
+in the committed record (the run's wall time lives in the per-run JSON under
+`harness-local/performance/bench/`). `profile`, `workers` and `cores` are the machine facts: the
+capacity profile the run was on, the width the `auto` worker knob resolved to under that rung
+(`resolve_workers`), and the cores it started from. Two runs on two machines therefore differ
+in exactly those three keys and nowhere else in the pinned numbers.
 """
 
 from __future__ import annotations
@@ -23,7 +32,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 
-SCHEMA = "tdt.bench.v1"
+SCHEMA = "tdt.bench.v2"
 POOL_MAGIC = "-- tdt-bench-pool v1"
 SNAPSHOT_RE = re.compile(r"^-- snapshot_at:\s*(\S+)\s*$")
 HEADER_RE = re.compile(r"^-- ([a-z_]+):\s*(.*?)\s*$")
@@ -236,8 +245,10 @@ def summarize(issues: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
     Each issue carries `compose_ms`, `stage_ms` (stage -> ms for that job), and the page-side
     identity (`edition_items_sha256`, `edition_items_rows`, `page_plan_bytes`,
-    `page_plan_sha256`). Median compose, family medians and shares of the compose median, and
-    the last issue's page-side identity (with the per-issue list beside it).
+    `page_plan_sha256`). Median compose, family medians and `share_pct` of the compose median
+    (100 x family median / compose median, one decimal -- the report's arithmetic), and the
+    last issue's page-side identity (`rows` and `normalized_bytes` are that issue's, never a
+    sum or a mean; `per_issue_sha256` carries every issue's digest beside them).
     """
     if not issues:
         raise Refusal("no issues to summarise")
@@ -257,7 +268,7 @@ def summarize(issues: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                 "measured": True,
                 "n": n,
                 "median_ms": fam,
-                "share": round(fam / p50, 4) if p50 else None,
+                "share_pct": round(100.0 * fam / p50, 1) if p50 else None,
             }
         elif seen:
             families[stage] = {
@@ -328,7 +339,16 @@ def pool_header(text: str) -> dict[str, str]:
 
 
 def redate_delta(snapshot_at: datetime, run_now: datetime) -> timedelta:
-    """Shift every snapshot timestamp by this so relative ages to `now` are unchanged."""
+    """Shift every snapshot timestamp by this so relative ages to `now` are unchanged.
+
+    **Measured deviation, kept as the *other* mechanism:** the bench pins the worker tick's clock
+    to the pool's `snapshot_at`, so `run_now == snapshot_at` and this delta is zero — `redate_sql`
+    is a no-op in a pinned run and is exercised pure here and in the tests. Re-dating to the wall
+    clock instead was measured flaky (two runs 15 minutes apart moved every `page_plan` digest and
+    issue 1's `edition_items` hash, because a shift across a local-midnight boundary moves
+    `age_days`). It stays because `_seed_pool` takes the delta as its one rule, and a future
+    unpinned mode must re-date rather than silently serve a stale snapshot.
+    """
     return run_now - snapshot_at
 
 
@@ -358,14 +378,38 @@ def _pool_meta(snapshot_at: str, profile: str, sources: int, items: int) -> dict
     }
 
 
+def resolve_workers(cores: int, width: int | None) -> int:
+    """The width the `auto` worker knob resolves to on this machine's capacity rung.
+
+    `auto` asks for every core (`cores`); a profile that names a width (`laptop-shared` -> 2,
+    `laptop-solo` -> 4) caps it, and a rung that names none (`ci`) caps nothing. This is the same
+    resolution xdist's auto hook makes for `pytest -n auto` (`harness/core/capacity_profile.py`),
+    so the record's `workers` and a receipt's clamped width are one number. The record carries
+    this resolved width, never the word `auto`.
+    """
+    if cores < 1:
+        raise Refusal(f"refusing: {cores!r} cores — a worker width needs at least one core")
+    return cores if width is None else min(cores, max(1, int(width)))
+
+
 def validate_record(record: Mapping[str, Any]) -> None:
-    """A record without `n` (>= 5) or a pool digest is refused, never written with a hole."""
+    """A record without `n` (>= 5), a pool digest or the machine is refused, never written.
+
+    The pin reads `profile` and `workers` to know whose band it compares against, so a hole there
+    is a record C would compare across machines; refusing here is what keeps that from happening.
+    """
     n = record.get("n")
     if not isinstance(n, int) or isinstance(n, bool) or n < MIN_N:
         raise Refusal(f"refusing to record: n={n!r} — the median needs at least {MIN_N} issues")
     sha = record.get("pool_sha")
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
         raise Refusal("refusing to record: no pool digest (`pool_sha`, 64 hex) to compare against")
+    profile = record.get("profile")
+    if not isinstance(profile, str) or not profile.strip():
+        raise Refusal("refusing to record: no capacity `profile` — the band is calibrated per rung")
+    workers = record.get("workers")
+    if not isinstance(workers, int) or isinstance(workers, bool) or workers < 1:
+        raise Refusal(f"refusing to record: workers={workers!r} — the resolved width is a count")
 
 
 def build_record(
@@ -376,9 +420,17 @@ def build_record(
     pool_sha: str,
     pool: Mapping[str, Any],
     warmup: int,
-    wall_s: float,
+    profile: str,
+    workers: int,
+    cores: int,
 ) -> dict[str, Any]:
-    """The committed `harness/perf/bench.json` shape: deterministic, no clock-derived field."""
+    """The committed `harness/perf/bench.json` shape: no clock-derived field, the machine named.
+
+    Deterministic for one summary, one pool and one machine: the pinned numbers are a function of
+    those three, and the run's wall time is deliberately absent (it lives in the per-run JSON).
+    `profile`, `workers` and `cores` are what the machine was, so a later band can say which rung
+    it was calibrated on.
+    """
     record: dict[str, Any] = {
         "schema": SCHEMA,
         "label": label,
@@ -387,12 +439,14 @@ def build_record(
         "warmup": warmup,
         "pool_sha": pool_sha,
         "pool": dict(pool),
+        "profile": profile,
+        "workers": workers,
+        "cores": cores,
         "compose_ms": list(summary.get("compose_ms", [])),
         "compose_p50_ms": summary.get("compose_p50_ms"),
         "families": dict(summary.get("families", {})),
         "edition_items": dict(summary.get("edition_items", {})),
         "page_plan": dict(summary.get("page_plan", {})),
-        "wall_s": round(float(wall_s), 3),
     }
     validate_record(record)
     return record

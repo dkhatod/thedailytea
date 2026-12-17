@@ -1,11 +1,17 @@
 """The frozen pool for the compose bench: write it from the dev DB, seed it re-dated.
 
 `--freeze-pool` copies one profile's sources, profile, items and item_versions out of the dev
-DB in a **read-only** transaction (no secrets) into a self-contained SQL script with a
-`snapshot_at` header. The header is the newest `fetched_at` the pool holds — the day the
-material was live — and the bench pins the composer's clock to it. `redate_sql` in
-`compose_bench_summary` can shift every snapshot timestamp to another clock; a pinned bench
-has a zero shift, which is why two runs on different days print the same paper.
+DB in a **read-only** transaction into a self-contained SQL script with a `snapshot_at` header.
+**No secrets, literally:** the `users` row the pool needs for its foreign keys is read for its
+identity columns only (`USER_COLUMNS` -- never `username`, never `password_hash`), and the
+emitted `users` row carries a placeholder name and a placeholder digest that no verifier accepts
+(`POOL_USERNAME`, `POOL_PASSWORD_HASH`), so no credential and no account name from the dev DB
+ever reaches `pool.sql`.
+
+The header's `snapshot_at` is the newest `fetched_at` the pool holds -- the day the material was
+live -- and the bench pins the composer's clock to it. `redate_sql` in `compose_bench_summary`
+can shift every snapshot timestamp to another clock; a pinned bench has a zero shift, which is
+why two runs on different days print the same paper.
 """
 
 from __future__ import annotations
@@ -18,24 +24,33 @@ from typing import Any
 
 from compose_bench_summary import POOL_MAGIC, Refusal  # pyrefly: ignore[missing-import]
 
+#: The `users` columns the pool reads: identity only. `username` and `password_hash` are
+#: deliberately absent -- the pool needs a row for the FK to `profiles.user_id`, never a way in.
+USER_COLUMNS: tuple[str, ...] = ("id", "timezone", "role", "onboarded_at")
+USER_SELECT = (
+    f"select {', '.join(USER_COLUMNS)}"
+    " from users where id=(select user_id from profiles where id=%s)"
+)
+#: What the pool's `users` row is called and what its digest column holds: both placeholders that
+#: satisfy the table's own NOT NULL / format checks (`^[a-z0-9_]{3,24}$`, `<> 'admin'`).
+POOL_USERNAME = "tdt_bench_pool"
+POOL_PASSWORD_HASH = "!"  # no password verifier accepts a digest that is not a digest
+
 
 def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:
     """Copy the profile's sources, profile, items and item_versions out of the dev DB.
 
-    Read-only on the source (a read-only transaction); no secrets are copied. The file is a
-    self-contained SQL script with a `snapshot_at` header (the newest `fetched_at` the pool
-    holds — its live moment, re-dated to `run_now` when seeded), loaded by `load_pool_file`.
+    Read-only on the source (a read-only transaction); no secrets, no account name (see the
+    module docstring). The file is a self-contained SQL script with a `snapshot_at` header (the
+    newest `fetched_at` the pool holds -- its live moment, re-dated to `run_now` when seeded),
+    loaded by `load_pool_file`.
     """
     import psycopg
 
     now = datetime.now(UTC)
     with psycopg.connect(source_db, options="-c default_transaction_read_only=on") as src:
         cur = src.cursor()
-        cur.execute(
-            "select id, username, password_hash, timezone, role, onboarded_at"
-            " from users where id=(select user_id from profiles where id=%s)",
-            (profile,),
-        )
+        cur.execute(USER_SELECT, (profile,))
         user = cur.fetchone()
         if user is None:
             raise Refusal(f"profile {profile} not found in the source DB")
@@ -110,7 +125,7 @@ def freeze_pool(*, pool: Path, profile: str, source_db: str) -> dict[str, int]:
         "users",
         ("id", "username", "password_hash", "timezone", "role", "onboarded_at"),
         ("uuid", "", "", "", "", "timestamptz"),
-        [user],
+        [(user[0], POOL_USERNAME, POOL_PASSWORD_HASH, user[1], user[2], user[3])],
     )
     emit(
         "profiles",

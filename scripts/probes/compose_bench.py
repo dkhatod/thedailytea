@@ -9,26 +9,45 @@ Why each piece is here (perf-loop design §1b):
 
 - **A frozen pool, never the network.** `--freeze-pool` copies the profile's sources, profile,
   items and item_versions out of the dev DB read-only into `harness-local/performance/bench/
-  pool.sql` (gitignored). The bench seeds that file into `dailytea_bench_<pid>` (created,
-  migrated by `scripts/migrate.py`, dropped unless `--keep`) and never fetches.
+  pool.sql` (gitignored), with a placeholder `users` row for the foreign keys and no username or
+  password digest from the dev DB (`compose_bench_pool.USER_SELECT`). The bench seeds that file
+  into `dailytea_bench_<pid>` (created, migrated by `scripts/migrate.py`, dropped unless
+  `--keep`) and never fetches.
 - **Pinned clock, never raw.** `load_pool` filters `event` items against the clock and ages
-  articles by `published_at`. The pool carries a `snapshot_at` header — the newest `fetched_at`
-  in the pool, its live moment — and the bench pins the worker tick's `now` to it, so a pool
+  articles by `published_at`. The pool carries a `snapshot_at` header -- the newest `fetched_at`
+  in the pool, its live moment -- and the bench pins the worker tick's `now` to it, so a pool
   copied from a dev DB that last fetched days ago prints the day it was live and two runs on
   different days print the same paper. A pool with no snapshot header is refused.
+  **Measured deviation (owner-reviewed 17 Dec):** with the clock pinned the re-date delta is zero,
+  so `redate_sql` is a no-op in a bench run and is exercised pure in the tests; re-dating to
+  `run_now` instead moved every `page_plan` digest and issue 1's `edition_items` hash across a
+  local-midnight boundary. And the scheduler is parked **+3650 days** before every issue rather
+  than set to null: `next_compose_at = null` let `schedule_due` seed a next slot and enqueue an
+  ingest whose id won the tick's single claim, leaving the bench's compose pending (measured).
 - **A throwaway recorder.** `TDT_PERFORMANCE_DIR` points at `/tmp/bench/perf`, so bench spans
   never reach the lake or `compose-stages` (there is no `bench` label: job ids are decimal).
+  The family shares come from that recorder's own rows for the run's job ids, never from the lake.
+- **The machine is on the record.** `build_record` writes `profile` (the capacity profile the run
+  was on), `workers` (the width the `auto` worker knob resolved to under that rung) and `cores`,
+  beside `pool_sha`. No clock-derived field is in the committed record: the wall time lives in the
+  per-run JSON under `harness-local/performance/bench/`.
 - **Median, one bench per run, n >= 5 to record, a 5 % band.** Comparisons live in `band()`;
-  `--record` refuses fewer than five issues and refuses a summary missing `n` or `pool_sha`.
+  `--record` refuses fewer than five issues and refuses a summary missing `n`, `pool_sha`, the
+  capacity `profile` or the resolved `workers`.
 
 The summariser (`median`, `band`, `summarize`, `edition_items_sha256`, `normalize_page_plan`,
 `redate_sql`, `build_record`) is pure and unit-tested without a database in
 `scripts/tests/test_compose_bench.py`. The runner below is thin on purpose.
 
 Family rows are the eight `compose.<family>` stages of the perf-loop design §1a (`facts`,
-`editorial`, `templates`, `arrangements`, `crowns`, `axes_trials`, `settle_pinned`, `critic`).
-On a tree that records no family stage (lane A not landed), every row is written `measured:
-false` with the reason — never a zero, never a guessed share.
+`editorial`, `templates`, `arrangements`, `crowns`, `axes_trials`, `settle_pinned`, `critic`)
+from lane A's `app.compose_families`. A measured row is `{measured: true, n, median_ms,
+share_pct}` -- `share_pct` is 100 x family median / compose median, the `compose-families`
+report's own arithmetic. Families are nested phases, not a partition, so the shares can add past
+100 %. On a tree that records no family stage, every row is written `measured: false` with the
+reason -- never a zero, never a guessed share. `edition_items.rows` and
+`page_plan.normalized_bytes` are the **last** measured issue's, not a sum: `per_issue_sha256`
+carries every issue's digest beside them.
 
 Exit codes: 0 measured and written · 2 NOT MEASURED (a refusal: no pool, no snapshot, n < 5 with
 `--record`, a failed or capped issue) · 1 unexpected failure. It decides nothing about the tree:
@@ -72,6 +91,7 @@ from compose_bench_summary import (  # pyrefly: ignore[missing-import]
     pool_snapshot_at,
     redate_delta,
     redate_sql,
+    resolve_workers,
     summarize,
     write_record,
 )
@@ -393,6 +413,22 @@ def _git_commit() -> str:
     return str(done.stdout).strip() if done.code == 0 else ""
 
 
+def _machine() -> dict[str, Any]:
+    """The machine this run is on: capacity profile, resolved `auto` width, cores.
+
+    The `auto` worker knob asks for every core and the capacity profile's rung caps it, the same
+    resolution xdist's `-n auto` gets (`harness/core/capacity_profile.py`). Recorded so a band can
+    name the rung it was calibrated on; the bench itself composes one issue in one process.
+    """
+    from harness.core.capacity import nproc
+    from harness.core.capacity_profile import load_profile
+
+    profile = load_profile()
+    cores = nproc()
+    workers = resolve_workers(cores=cores, width=profile.width)
+    return {"profile": profile.name, "workers": workers, "cores": cores}
+
+
 def _freeze_command(pool: Path) -> str:
     command = "uv run python scripts/probes/compose_bench.py --freeze-pool"
     if pool != DEFAULT_POOL:
@@ -507,10 +543,15 @@ def _run(args: argparse.Namespace) -> int:
         int(header.get("items", "0")),
     )
     out_dir: Path = args.out or DEFAULT_OUT
+    machine = _machine()
     if args.dry_run:
         print(f"pool: {pool}")
         print(f"pool_sha: {sha}")
         print(f"snapshot_at: {snapshot.isoformat()}")
+        print(
+            f"profile: {machine['profile']} · workers: {machine['workers']}"
+            f" (auto of {machine['cores']} cores)"
+        )
         print(
             f"plan: 1 scratch DB dailytea_bench_{os.getpid()}, migrate, seed, run"
             f" {args.warmup} warm-up + {args.n} issues (cap {args.issue_cap:g} s each)"
@@ -567,6 +608,7 @@ def _run(args: argparse.Namespace) -> int:
             "warmup": args.warmup,
             "pool_sha": sha,
             "pool": meta,
+            **machine,
             "wall_s": round(wall_s, 3),
             "issues": all_issues,
         }
@@ -585,10 +627,10 @@ def _run(args: argparse.Namespace) -> int:
                 pool_sha=sha,
                 pool=meta,
                 warmup=args.warmup,
-                wall_s=wall_s,
+                **machine,
             )
             record_path = write_record(record, args.record_path)
-        _print_summary(summary, run_path, record_path, meta, sha, wall_s)
+        _print_summary(summary, run_path, record_path, meta, sha, wall_s, machine)
         return 0
     finally:
         if not args.keep:
@@ -604,13 +646,14 @@ def _print_summary(
     meta: Mapping[str, Any],
     sha: str,
     wall_s: float,
+    machine: Mapping[str, Any],
 ) -> None:
     p50 = summary["compose_p50_ms"]
     print(f"compose p50: {p50:.0f} ms ({p50 / 1000.0:.2f} s) over {summary['n']} issues")
     print("per issue ms: " + " ".join(f"{ms:.0f}" for ms in summary["compose_ms"]))
     for stage, row in summary["families"].items():
         if row["measured"]:
-            print(f"  {stage}: median {row['median_ms']:.0f} ms, share {row['share'] * 100:.1f} %")
+            print(f"  {stage}: median {row['median_ms']:.0f} ms, share {row['share_pct']:.1f} %")
         else:
             print(f"  {stage}: NOT MEASURED — {row['why']}")
     items = summary["edition_items"]
@@ -620,6 +663,10 @@ def _print_summary(
         f" page_plan normalized {plan['normalized_bytes']} B ({plan['sha256'][:16]})"
     )
     print(f"pool_sha: {sha[:16]} ({meta['sources']} sources, {meta['items']} items)")
+    print(
+        f"profile: {machine['profile']} · workers: {machine['workers']}"
+        f" (auto of {machine['cores']} cores)"
+    )
     print(f"wrote {run_path}")
     if record_path is not None:
         print(f"wrote {record_path}")

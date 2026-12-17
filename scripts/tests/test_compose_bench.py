@@ -25,6 +25,7 @@ sys.path.insert(0, str(SCRIPTS / "probes"))
 sys.path.insert(0, str(ROOT))
 
 import compose_bench as bench  # noqa: E402  # pyrefly: ignore[missing-import]
+import compose_bench_pool as bench_pool  # noqa: E402  # pyrefly: ignore[missing-import]
 import compose_bench_summary as bench_summary  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -124,13 +125,17 @@ def test_the_summariser_takes_the_median_and_names_every_family() -> None:
     templates = summary["families"]["compose.templates"]
     assert templates["measured"] is True
     assert templates["median_ms"] == 22000.0
-    assert templates["share"] == pytest.approx(22000.0 / 47000.0, abs=1e-4)
+    # 100 x family median / compose median, one decimal: the report's own arithmetic
+    # (`reports_sql/families.py`: `round(100.0 * st.median_ms / nullif(m.median_ms, 0), 1)`).
+    assert templates["share_pct"] == 46.8
+    assert "share" not in templates, "one key for the share, in percent, as the report prints it"
     for stage in bench_summary.FAMILY_STAGES:
         row = summary["families"][stage]
         if stage != "compose.templates":
             assert row["measured"] is False
             assert "no `compose.facts` span" not in row["why"] or stage == "compose.facts"
             assert row["why"], "an unmeasured family says why, never a zero"
+            assert "share_pct" not in row and "median_ms" not in row
 
 
 def test_a_family_missing_from_one_issue_is_not_measured() -> None:
@@ -140,6 +145,25 @@ def test_a_family_missing_from_one_issue_is_not_measured() -> None:
     row = bench_summary.summarize(issues)["families"]["compose.facts"]
     assert row["measured"] is False
     assert "4 of 5" in row["why"]
+
+
+def test_no_family_span_at_all_is_measured_false_never_a_zero_share() -> None:
+    """The tree that records no `compose.<family>` stage (lane A absent) must not read as eight
+    families at 0 %: no stage, no share — every row `measured: false` with its reason."""
+    families = _summary()["families"]
+    assert set(families) == set(bench_summary.FAMILY_STAGES)
+    assert all(row["measured"] is False for row in families.values())
+    assert all("share_pct" not in row for row in families.values())
+    assert all("no `compose." in row["why"] for row in families.values())
+
+
+def test_the_auto_worker_knob_resolves_through_the_capacity_profile_rung() -> None:
+    """The knob is `auto` (every core); the profile's rung caps it, and a rung that names no
+    width (`ci`) caps nothing. The record carries the resolved width, never the word `auto`."""
+    assert bench_summary.resolve_workers(cores=18, width=2) == 2
+    assert bench_summary.resolve_workers(cores=2, width=2) == 2
+    assert bench_summary.resolve_workers(cores=18, width=None) == 18
+    assert bench_summary.resolve_workers(cores=18, width=4) == 4
 
 
 # --------------------------------------------------------------------------- the refusals
@@ -189,6 +213,7 @@ def test_recording_needs_five_issues(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_a_record_without_n_or_a_pool_digest_is_refused() -> None:
     """The committed record is the pin's input: a summary missing `n` or `pool_sha` is refused
     rather than written with a hole C would read as comparable."""
+    machine = {"profile": "laptop-shared", "workers": 2, "cores": 18}
     record = bench_summary.build_record(
         _summary(),
         label="baseline",
@@ -196,7 +221,7 @@ def test_a_record_without_n_or_a_pool_digest_is_refused() -> None:
         pool_sha="c" * 64,
         pool=bench_summary._pool_meta("2026-12-17T00:00:00+00:00", "p", 16, 726),
         warmup=1,
-        wall_s=300.0,
+        **machine,
     )
     for key in ("n", "pool_sha"):
         broken = dict(record)
@@ -211,7 +236,7 @@ def test_a_record_without_n_or_a_pool_digest_is_refused() -> None:
             pool_sha="c" * 64,
             pool=record["pool"],
             warmup=1,
-            wall_s=300.0,
+            **machine,
         )
     with pytest.raises(bench_summary.Refusal):
         bench_summary.build_record(
@@ -221,8 +246,35 @@ def test_a_record_without_n_or_a_pool_digest_is_refused() -> None:
             pool_sha="",
             pool=record["pool"],
             warmup=1,
-            wall_s=300.0,
+            **machine,
         )
+
+
+def test_a_record_without_the_machine_is_refused() -> None:
+    """The pin reads the record's `profile` and `workers` to know which machine the band was
+    calibrated on: a record with a hole there is refused, never written for C to compare."""
+    record = bench_summary.build_record(
+        _summary(),
+        label="baseline",
+        commit="c7178e1f5",
+        pool_sha="c" * 64,
+        pool=bench_summary._pool_meta("2026-12-17T00:00:00+00:00", "p", 16, 726),
+        warmup=1,
+        profile="laptop-shared",
+        workers=2,
+        cores=18,
+    )
+    for key, word in (("profile", "profile"), ("workers", "workers")):
+        broken = dict(record)
+        broken.pop(key)
+        with pytest.raises(bench_summary.Refusal, match=word):
+            bench_summary.validate_record(broken)
+    with pytest.raises(bench_summary.Refusal, match="profile"):
+        bench_summary.validate_record({**record, "profile": ""})
+    with pytest.raises(bench_summary.Refusal, match="workers"):
+        bench_summary.validate_record({**record, "workers": 0})
+    with pytest.raises(bench_summary.Refusal, match="workers"):
+        bench_summary.validate_record({**record, "workers": "auto"})
 
 
 # ---------------------------------------------------------------- the record and the hashes
@@ -239,13 +291,19 @@ def test_the_record_is_deterministic_and_carries_the_page_side_equality(tmp_path
         "pool_sha": "c" * 64,
         "pool": bench_summary._pool_meta("2026-12-17T00:00:00+00:00", "p", 16, 726),
         "warmup": 1,
-        "wall_s": 301.5,
+        "profile": "laptop-shared",
+        "workers": 2,
+        "cores": 18,
     }
     first = bench_summary.build_record(summary, **kwargs)
     second = bench_summary.build_record(summary, **kwargs)
     assert bench_summary.record_text(first) == bench_summary.record_text(second)
     assert json.loads(bench_summary.record_text(first)) == first
-    assert first["schema"] == "tdt.bench.v1"
+    assert first["schema"] == "tdt.bench.v2"
+    assert first["profile"] == "laptop-shared"
+    assert first["workers"] == 2 and first["cores"] == 18
+    assert "wall_s" not in first, "a clock-derived field never sits in the committed record"
+    assert "auto" not in json.dumps(first)
     assert first["n"] == 5 and first["warmup"] == 1
     assert first["compose_p50_ms"] == 47000.0
     assert len(first["compose_ms"]) == 5
@@ -393,6 +451,137 @@ def test_redate_shifts_every_snapshot_timestamp_by_the_same_delta() -> None:
     assert bench_summary.redate_sql(dt.timedelta(0)) == []
 
 
+# --------------------------------------------------------------------------- the freeze path
+
+
+def _fake_psycopg(monkeypatch: pytest.MonkeyPatch, executed: list[str]) -> None:
+    """A psycopg stand-in that records every statement the freeze path runs and answers the rows.
+
+    The freeze is one read-only transaction over six SELECTs; a fake cursor lets the owning test
+    read the SQL and the emitted pool text with no database, so the `no secrets` claim is checked
+    where it is made rather than trusted.
+    """
+
+    class _Cursor:
+        def execute(self, statement: Any, _params: Any = None) -> None:
+            executed.append(str(statement))
+            self._text = str(statement)
+
+        def fetchone(self) -> Any:
+            if self._text.startswith("select id, timezone"):
+                return _USER_ROW
+            return _PROFILE_ROW
+
+        def fetchall(self) -> list[Any]:
+            if self._text.startswith("select profile_id"):
+                return [_PROFILE_SOURCE_ROW]
+            if self._text.startswith("select s.id"):
+                return [_SOURCE_ROW]
+            if self._text.startswith("select v.id"):
+                return [_VERSION_ROW]
+            return [_ITEM_ROW]
+
+    class _Connection:
+        def __enter__(self) -> _Connection:
+            return self
+
+        def __exit__(self, *_exc: object) -> bool:
+            return False
+
+        def cursor(self) -> _Cursor:
+            return _Cursor()
+
+    class _Psycopg:
+        @staticmethod
+        def connect(*_args: Any, **_kwargs: Any) -> _Connection:
+            return _Connection()
+
+    monkeypatch.setitem(sys.modules, "psycopg", _Psycopg)
+
+
+_USER_ID = "11111111-1111-1111-1111-111111111111"
+_PROFILE_ID = "8eb9da88-e051-4c0b-bf82-b9bbfbd8ad2a"
+_SOURCE_ID = "22222222-2222-2222-2222-222222222222"
+_ITEM_ID = "33333333-3333-3333-3333-333333333333"
+_VERSION_ID = "44444444-4444-4444-4444-444444444444"
+_FETCHED = dt.datetime(2026, 12, 17, 12, 30, tzinfo=dt.UTC)
+#: The four identity columns the freeze reads from `users`; no credential among them.
+_USER_ROW = (_USER_ID, "UTC", "user", None)
+_PROFILE_ROW = (_PROFILE_ID, _USER_ID, "My paper", {}, {})
+_SOURCE_ROW = (
+    _SOURCE_ID,
+    _USER_ID,
+    "rss",
+    "Feed",
+    {},
+    ["news"],
+    True,
+    False,
+    None,
+    None,
+    None,
+    "hash",
+)
+_PROFILE_SOURCE_ROW = (_PROFILE_ID, _SOURCE_ID, None, 1, False, _USER_ID, None, None)
+_ITEM_ROW = (_ITEM_ID, _SOURCE_ID, "ext-1", _FETCHED, _USER_ID)
+_VERSION_ROW = (
+    _VERSION_ID,
+    _ITEM_ID,
+    "article",
+    1,
+    "Title",
+    "https://example.test/a",
+    "https://example.test/a",
+    1,
+    _FETCHED,
+    {"body": "text"},
+    b"digest",
+    1,
+    _FETCHED,
+    _USER_ID,
+    1,
+)
+
+
+def test_the_freeze_reads_no_username_or_password_hash_and_writes_no_credential(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pool is gitignored scratch, but its docstring claims `no secrets` and the dev user's
+    `username`/`password_hash` are not the bench's business: the users SELECT names identity
+    columns only, and the emitted `users` row is a placeholder that cannot authenticate."""
+    executed: list[str] = []
+    _fake_psycopg(monkeypatch, executed)
+    pool = tmp_path / "pool.sql"
+    counts = bench_pool.freeze_pool(pool=pool, profile=_PROFILE_ID, source_db="postgresql://x/y")
+    text = pool.read_text(encoding="utf-8")
+    assert counts == {"sources": 1, "items": 1, "versions": 1}
+    for statement in executed:
+        assert "password_hash" not in statement, statement
+        assert "username" not in statement, statement
+    user_statements = [statement for statement in executed if " from users " in statement]
+    assert len(user_statements) == 1
+    assert "timezone" in user_statements[0] and "role" in user_statements[0]
+    assert "INSERT INTO users (" in text
+    users_line = next(line for line in text.splitlines() if line.startswith("INSERT INTO users"))
+    assert users_line.startswith(
+        "INSERT INTO users (id, username, password_hash, timezone, role, onboarded_at) VALUES ("
+    )
+    assert bench_pool.POOL_USERNAME in users_line
+    assert bench_pool.POOL_PASSWORD_HASH in users_line
+    assert "-- snapshot_at: 2026-12-17T12:30:00+00:00" in text
+    assert "password_hash" not in text.replace(users_line, "")
+
+
+def test_the_pool_placeholder_user_satisfies_the_users_checks_without_a_credential() -> None:
+    """The placeholder has to satisfy the users table's own constraints (the username format
+    check, NOT NULL on both columns) while being no real credential: a pool that failed to seed
+    would red every bench, and one carrying a hash would be the leak this fix removes."""
+    assert bench_pool.POOL_USERNAME != "admin"
+    assert 3 <= len(bench_pool.POOL_USERNAME) <= 24
+    assert set(bench_pool.POOL_USERNAME) <= set("abcdefghijklmnopqrstuvwxyz0123456789_")
+    assert bench_pool.POOL_PASSWORD_HASH and "$" not in bench_pool.POOL_PASSWORD_HASH
+
+
 # ------------------------------------------------------------------------------ the dry run
 
 
@@ -406,6 +595,8 @@ def test_dry_run_names_the_pool_sha_and_the_plan(
     assert "pool_sha" in out
     assert "1 warm-up + 5 issues" in out
     assert bench_summary.pool_sha256(pool.read_bytes()) in out
+    # The machine the run would measure on: the capacity profile and the resolved worker width.
+    assert "profile:" in out and "workers:" in out
 
 
 # --------------------------------------------------------------------------- the make verb
