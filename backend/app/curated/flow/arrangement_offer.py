@@ -7,7 +7,8 @@ and a style without a Score keeps its old empty arrangement.
 The walk composes the first map only (`candidates`). The composer never reads the arrangement map
 (`section_types.Built.arrangements` has no reader), so every option prints the default's paper
 and ties its rank: study curated-prune-2026-12-16 re-run on the templates-pruned tree measured the
-news desk's `brief_columns` option at 0 wins in 12 warm candidates, 50/50 composes printing the
+news desk's `brief_columns` option at 0 wins in 10 warm candidates (0/12 with the cold issue),
+50/50 composes printing the
 default's paper and 10/10 rank tuples equal. `arrangement_offers` keeps the declared offer, which
 still counts in the allowance's denominator (`arrange.walked`); ADR-0088 amendment 39.
 """

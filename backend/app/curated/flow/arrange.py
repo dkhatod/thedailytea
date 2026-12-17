@@ -21,11 +21,12 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
-from . import axes, search
+from . import arrangement_offer, axes, search
 from . import score as score_flow
 from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
+from .paper_shape import prints_alike
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
 Score = search.Score
@@ -155,7 +156,8 @@ def walked(
     # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
     # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
     # arrangement options beside each desk's default (amendment 39) and the template family (38).
-    composed_calls += (len(arrangement_offers(seed, style)) - 1) * len(steps)
+    declined = len(arrangement_offers(seed, style)) - len(arrangement_offer.candidates(seed, style))
+    composed_calls += declined * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     candidate, composed, rank = search.crowns(
         style,
@@ -184,6 +186,9 @@ def walked(
     winner = 0 if base is not None else -1
     comparisons: list[Reason] = []
     for trial, axis in budgeted:
+        tried.append(trial.name())
+        if prints_alike(candidate, trial, style, facts):
+            continue
         paper, trial_rank = search.rank(
             style,
             seed,
@@ -197,7 +202,6 @@ def walked(
             trial,
             pinned_step=pinned,
         )
-        tried.append(trial.name())
         if not search.accepts(rank, trial_rank, slot=axis.slot):
             continue
         comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
@@ -329,9 +333,3 @@ def _rank(
         candidate,
         pinned_step=pinned_step,
     )
-
-
-def _name(arrangements: Mapping[str, str], templates: Mapping[str, str]) -> str:
-    parts = [f"{desk}:{name}" for desk, name in arrangements.items() if name]
-    parts += [f"{desk}@{name}" for desk, name in templates.items() if name]
-    return "+".join(parts)
