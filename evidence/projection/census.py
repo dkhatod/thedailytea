@@ -597,8 +597,9 @@ def consumers(needle: str) -> dict[str, object]:
         if f in {
             "docs/projection-layer-design.md",
             "scripts/tests/test_projection_census.py",
+            "STATE.md",
         } or f.startswith("evidence/projection/"):
-            # the census, its pinning test and the doc describing it are not consumers
+            # the census, its pinning test, its doc and mutable lane STATE are not consumers
             continue
         if f.startswith("docs/") or (f.endswith(".md") and not f.startswith("evidence/")):
             buckets["docs"].append(f)
