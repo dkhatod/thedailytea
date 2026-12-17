@@ -123,6 +123,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "the reader that matters is a lane before its first grep, which is not code",
     ),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
+    Provenance("check-comments", "none", 2, "gate:verify-static"),
     Provenance(
         "check-sizes-changed",
         "none",
