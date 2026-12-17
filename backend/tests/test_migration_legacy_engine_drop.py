@@ -45,10 +45,7 @@ SOURCE = text(
     "INSERT INTO sources (user_id, plugin_id, name, config_hash)"
     " VALUES (:u, 'rss', 'alpha', :h) RETURNING id"
 )
-ITEM = text(
-    "INSERT INTO items (user_id, source_id, external_id)"
-    " VALUES (:u, :s, :e) RETURNING id"
-)
+ITEM = text("INSERT INTO items (user_id, source_id, external_id) VALUES (:u, :s, :e) RETURNING id")
 VERSION = text(
     "INSERT INTO item_versions"
     " (user_id, item_id, type, schema_version, title, url, payload, content_hash,"
@@ -79,7 +76,7 @@ EDITION_ITEM = text(
 )
 EDITION_CUT = text(
     "INSERT INTO edition_cuts (edition_id, user_id, section_key, reasons)"
-    " VALUES (:e, :u, 'read', '[{\"kind\": \"limit\", \"code\": \"cut\", \"params\": {}}]'::jsonb)"
+    ' VALUES (:e, :u, \'read\', \'[{"kind": "limit", "code": "cut", "params": {}}]\'::jsonb)'
 )
 REASON = '[{"kind": "composer", "code": "fell-back", "params": {}}]'
 
@@ -93,9 +90,7 @@ def _seed(engine: object) -> dict[str, uuid.UUID]:
         tx = connection.begin()
         uid = connection.execute(USER, {"u": f"u{uuid.uuid4().hex[:12]}"}).scalar_one()
         pid = connection.execute(PROFILE, {"u": uid}).scalar_one()
-        sid = connection.execute(
-            SOURCE, {"u": uid, "h": f"h-{uuid.uuid4().hex}"}
-        ).scalar_one()
+        sid = connection.execute(SOURCE, {"u": uid, "h": f"h-{uuid.uuid4().hex}"}).scalar_one()
         iid = connection.execute(
             ITEM, {"u": uid, "s": sid, "e": f"e-{uuid.uuid4().hex[:8]}"}
         ).scalar_one()
@@ -169,31 +164,43 @@ def _seed(engine: object) -> dict[str, uuid.UUID]:
 def _payload(engine: object, edition: uuid.UUID) -> dict[str, object]:
     """The surviving edition's bytes and its children, read as sorted JSON text."""
     with engine.connect() as connection:  # type: ignore[attr-defined]
-        row = connection.execute(
-            text(
-                "SELECT frozen_layout::text AS frozen_layout,"
-                " frozen_sources::text AS frozen_sources, composer_version,"
-                " composer_plan::text AS composer_plan, notes::text AS notes,"
-                " page_count, cut_window_count, cut_seen_count"
-                " FROM editions WHERE id = :e"
-            ),
-            {"e": edition},
-        ).mappings().one()
-        plans = connection.execute(
-            text(
-                "SELECT frame_id, schema_version, page_plan::text AS page_plan"
-                " FROM edition_page_plans WHERE edition_id = :e ORDER BY frame_id"
-            ),
-            {"e": edition},
-        ).mappings().all()
-        items = connection.execute(
-            text(
-                "SELECT section_key, position, item_version_id, display::text AS display,"
-                " reasons::text AS reasons FROM edition_items WHERE edition_id = :e"
-                " ORDER BY section_key, position"
-            ),
-            {"e": edition},
-        ).mappings().all()
+        row = (
+            connection.execute(
+                text(
+                    "SELECT frozen_layout::text AS frozen_layout,"
+                    " frozen_sources::text AS frozen_sources, composer_version,"
+                    " composer_plan::text AS composer_plan, notes::text AS notes,"
+                    " page_count, cut_window_count, cut_seen_count"
+                    " FROM editions WHERE id = :e"
+                ),
+                {"e": edition},
+            )
+            .mappings()
+            .one()
+        )
+        plans = (
+            connection.execute(
+                text(
+                    "SELECT frame_id, schema_version, page_plan::text AS page_plan"
+                    " FROM edition_page_plans WHERE edition_id = :e ORDER BY frame_id"
+                ),
+                {"e": edition},
+            )
+            .mappings()
+            .all()
+        )
+        items = (
+            connection.execute(
+                text(
+                    "SELECT section_key, position, item_version_id, display::text AS display,"
+                    " reasons::text AS reasons FROM edition_items WHERE edition_id = :e"
+                    " ORDER BY section_key, position"
+                ),
+                {"e": edition},
+            )
+            .mappings()
+            .all()
+        )
     return {
         "edition": dict(row),
         "plans": [dict(r) for r in plans],
@@ -254,10 +261,7 @@ def test_0043_deletes_old_editions_and_columns_and_keeps_the_current_payload(
     assert not {"composer", "layout", "layout_schema"} & profile_columns
     with engine.connect() as connection:
         checks = connection.execute(
-            text(
-                "SELECT count(*) FROM pg_constraint"
-                " WHERE conname = 'profiles_composer_known'"
-            )
+            text("SELECT count(*) FROM pg_constraint WHERE conname = 'profiles_composer_known'")
         ).scalar_one()
     assert checks == 0, "the composer CHECK goes with its column"
     edition_columns = _columns(engine, "editions")

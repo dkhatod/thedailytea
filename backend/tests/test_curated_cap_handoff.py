@@ -41,7 +41,7 @@ async def test_run_caps_before_facts_and_hands_count_to_editor(monkeypatch) -> N
     monkeypatch.setattr(compose, "followed_style", AsyncMock(return_value=MagicMock()))
     monkeypatch.setattr(compose, "frozen_style", lambda _: {})
     monkeypatch.setattr(compose, "compose_plans", lambda **_: MagicMock())
-    profile = Profile(profile_id, user_id, "Paper", {}, {})
+    profile = Profile(profile_id, user_id, "Paper", {})
     result = await service.run(profile, now=now)
     assert len(service.facts.await_args_list[0].args[0]) == 40
     assert service.editorial_set.await_args_list[0].kwargs["capped"] == {str(source_id): 3}

@@ -45,6 +45,7 @@ depends_on = None
 #: would let a future schema bump change what this historical migration deletes.
 CURRENT_CURATED_VERSION = "curated/13"
 
+
 def upgrade() -> None:
     conn = op.get_bind()
     # RESTRICT children first; the CASCADE dependents follow their edition.

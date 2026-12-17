@@ -285,9 +285,7 @@ async def _readable(session: AsyncSession, *, user_id: uuid.UUID, edition_id: uu
     answer False, so every read collapses to the same plain 404 (`docs/auth-and-api.md` §3).
     """
     found = await session.scalar(
-        text(
-            "SELECT 1 FROM editions WHERE id = :id AND user_id = :u AND composer_version = :v"
-        ),
+        text("SELECT 1 FROM editions WHERE id = :id AND user_id = :u AND composer_version = :v"),
         {"id": edition_id, "u": user_id, "v": CURRENT_VERSION},
     )
     return found is not None

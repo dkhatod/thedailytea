@@ -22,7 +22,7 @@ from app.repositories.errors import NotFoundError
 class Profile:
     id: uuid.UUID
     name: str
-    schedule: dict[str, object]
+    schedule: dict[str, Any]
     next_compose_at: datetime | None
 
 

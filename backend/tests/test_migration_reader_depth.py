@@ -20,8 +20,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
-from tests.schema_seed import insert_profile
 from tests.db_server import migrate, migration_database, migration_schema_templates
+from tests.schema_seed import insert_profile
 
 __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
