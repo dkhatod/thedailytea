@@ -47,6 +47,16 @@ ROOT = Path(__file__).resolve().parents[2]
 PLUGINS = ROOT / "plugins"
 sys.path.insert(0, str(ROOT / "backend"))
 
+
+def completeness_scorecard(
+    per_source: dict[str, dict[str, Any]], *, now: datetime, cancelled_sources: int = 0
+) -> dict[str, Any]:
+    """Re-exported for the probe's test; the arithmetic lives in `app.services.completeness`."""
+    from app.services.completeness import completeness_scorecard as score
+
+    return score(per_source, now=now, cancelled_sources=cancelled_sources)
+
+
 #: Which source the current task is ingesting; set by the `run_ingest` wrapper.
 CURRENT: contextvars.ContextVar[str] = contextvars.ContextVar("grab_source", default="-")
 
@@ -103,7 +113,7 @@ def install_wrappers() -> None:
     import app.services.ingest as ingest_mod
     import app.services.ingest_store as store_mod
     import app.services.picture_sizes as sizes_mod
-    import app.services.refresh as refresh_mod
+    import app.services.refresh_batch as refresh_mod
     from app.repositories.pool import PoolRepository
     from app.repositories.source_names import SourceNameRepository
     from app.repositories.sources import SourceRepository
@@ -120,17 +130,9 @@ def install_wrappers() -> None:
             result = await orig_run_ingest(*a, **k)
         finally:
             _add("run_ingest.total", (time.perf_counter() - t0) * 1000.0)
-        next_check = getattr(result, "next_check_at", None)
-        INGEST_RESULTS[str(source_id)] = {
-            "status": result.status,
-            "error_code": result.error_code,
-            "items_seen": result.items_seen,
-            "items_new": result.items_new,
-            "items_invalid": result.items_invalid,
-            "items_pending": getattr(result, "items_pending", 0),
-            "pictures_skipped": getattr(result, "pictures_skipped", 0),
-            "next_check_at": next_check.isoformat() if next_check is not None else None,
-        }
+        from app.services.completeness import result_record
+
+        INGEST_RESULTS[str(source_id)] = result_record(result)
         return result
 
     ingest_mod.run_ingest = run_ingest_probe
@@ -387,6 +389,7 @@ async def main(args: argparse.Namespace) -> None:
     from app import db
     from app.config import load_settings
     from app.fetch.render import RenderService
+    from app.services.completeness import paper_summary, probe_debt, probe_scorecard
     from app.services.compose import ComposeService
     from app.services.instance_app import load_provider_apps
     from app.services.jobs import enqueue_compose
@@ -534,10 +537,19 @@ async def main(args: argparse.Namespace) -> None:
                 sql("select id, plugin_id, name from sources where user_id=:u"), {"u": user_id}
             )
         ).all()
+        debt = await probe_debt(
+            session,
+            user_id=user_id,
+            profile_id=pid,
+            source_ids=[r[0] for r in names],
+            now=datetime.now(UTC),
+        )
     fp = await fingerprint(sf, user_id)
     await engine.dispose()
 
     label_of = {str(r[0]): f"{r[1]}:{r[2]}" for r in names}
+    now_at = datetime.now(UTC)
+
     per_source: dict[str, dict[str, Any]] = {}
     for r in runs:
         sid = str(r[0])
@@ -567,15 +579,6 @@ async def main(args: argparse.Namespace) -> None:
             sum(v for k, v in row["phases_ms"].items() if k == "run_ingest.total"), 1
         )
         row["ingest_result"] = INGEST_RESULTS.get(sid)
-        result = row["ingest_result"] or {}
-        row["completeness"] = {
-            "offered": result.get("items_seen"),
-            "stored_new": result.get("items_new"),
-            "invalid": result.get("items_invalid"),
-            "pending": result.get("items_pending", 0),
-            "pictures_skipped": result.get("pictures_skipped", 0),
-            "next_check_at": result.get("next_check_at"),
-        }
     # The source span the worker measured (on_source) is the wall's own per-source total.
     for s in spans:
         if s["source_id"] in per_source and s["stage"] in ("source", "fetch", "store"):
@@ -599,21 +602,18 @@ async def main(args: argparse.Namespace) -> None:
     deferred_sources = len(
         [s for s in spans if s["stage"] == "source" and s.get("outcome") == "deferred"]
     )
-    completeness = {
-        "sources_deferred": deferred_sources,
-        "offered": sum(
-            (row.get("completeness") or {}).get("offered") or 0 for row in per_source.values()
-        ),
-        "stored_new": sum(
-            (row.get("completeness") or {}).get("stored_new") or 0 for row in per_source.values()
-        ),
-        "pending": sum(
-            row.get("completeness", {}).get("pending", 0) for row in per_source.values()
-        ),
-        "pictures_skipped": sum(
-            row.get("completeness", {}).get("pictures_skipped", 0) for row in per_source.values()
-        ),
-    }
+    cancelled_sources = len(
+        [s for s in spans if s["stage"] == "source" and s.get("outcome") == "cancelled"]
+    )
+    scorecard = probe_scorecard(
+        per_source, debt=debt, cancelled_sources=cancelled_sources, now=now_at
+    )
+    completeness = paper_summary(
+        per_source,
+        scorecard,
+        deferred_sources=deferred_sources,
+        cancelled_sources=cancelled_sources,
+    )
     record: dict[str, Any] = {
         "issue": args.issue,
         "warm": not args.cold,
@@ -656,16 +656,23 @@ async def main(args: argparse.Namespace) -> None:
         f" floor={d.get('network_floor_ms')}ms slowest={d.get('slowest_source')}"
         f"({d.get('slowest_source_ms')}ms) tail_share={d.get('tail_share')}"
         f" local_sum={d.get('local_sum_ms')}ms items={fp['rows']} fp={fp['sha256'][:12]}"
-        f" owed={completeness['pending']} deferred_sources={completeness['sources_deferred']}"
+        f" owed={completeness['owed']} completeness={completeness['completeness']:.4f}"
+        f" deferred_sources={completeness['sources_deferred']}"
+        f" cancelled={completeness['cancelled_sources']}"
+        f" failed_2x={len(completeness['sources_failed_past_2x_cadence'])}"
     )
     for _sid, row in sorted(per_source.items(), key=lambda kv: -kv[1]["source_ms"]):
+        comp = row.get("completeness") or {}
         print(
             f"  {row['label']:<34} {row.get('status', '-'):<8} {row['source_ms']:>6}ms"
             f" net={row['net_ms']:>6} local={row['local_ms']:>6}"
             f" hdr={row['header_reads']}({row['header_ms']}ms)"
-            f" new={row.get('items_new')} seen={row.get('items_seen')}"
-            f" pending={(row.get('completeness') or {}).get('pending', 0)}"
-            f" hdr_skipped={(row.get('completeness') or {}).get('pictures_skipped', 0)}"
+            f" offered={comp.get('offered', 0)} stored={comp.get('stored_new', 0)}"
+            f" invalid={comp.get('invalid', 0)}"
+            f" skipped={comp.get('skipped_by_budget', 0)}"
+            f" owed={comp.get('owed', 0)} deferred_s={comp.get('deferred_s', 0)}"
+            f" next_check_at={comp.get('next_check_at') or '-'}"
+            f" state={comp.get('state')}"
             f" err={row.get('error_code')}"
         )
 

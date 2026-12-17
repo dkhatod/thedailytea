@@ -192,7 +192,7 @@ TABLES: tuple[Table, ...] = (
     ),
     # Shadow-mode selection log (phase 4 step 2): one row per recorded `observe affected --record`;
     # reasons[i] is the ';'-joined reason list for selected_nodeids[i] (parallel arrays keep the row
-    # flat). escaped_* stay NULL until compute_escapes scores later runs.
+    # flat). escaped_* stay NULL until a truth run at the selection's head_sha judges it.
     Table(
         "selection_runs",
         "CREATE TABLE IF NOT EXISTS selection_runs (run_id VARCHAR, pr VARCHAR,"

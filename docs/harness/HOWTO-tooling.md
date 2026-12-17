@@ -12,9 +12,14 @@ law; this is the detail it points at.
 worktree; a brief that says plain `git worktree add` costs 200 MB of copy and contradicts the house rule.
 The wrapper takes the same options.
 
-**`check_sizes --changed HEAD` is vacuously green - never quote it as proof.** It compares the tree to
-itself, prints `green (vacuous: nothing changed)`, and certifies nothing. The meaningful form is
-`--changed <integration-ref>` (e.g. `origin/main`). The same trap in other tools: any check whose base
+**`check_sizes --changed HEAD` measures the working tree - never quote it as proof of a branch.**
+It compares the tree to itself: with nothing changed, no claim and no `--base` it refuses (exit 2);
+with nothing changed and a claim or `--base` it prints `green (vacuous: nothing changed)`, which
+certifies nothing; with changed files it checks the working tree. Every git spelling of HEAD (`@`,
+`HEAD~0`, `@{0}`) is that same form and refuses the same way, while a named ref that happens to point
+at HEAD is a named base and stays a vacuous green. The meaningful form is
+`--changed <integration-ref>` (e.g. `origin/main`); an empty diff against a named base is a
+vacuous green too, and the line says so. The same trap in other tools: any check whose base
 defaults to `HEAD`.
 
 ## `make quick` - the four stages a lane may run before a commit
@@ -28,7 +33,7 @@ than felt.
 |---|---|---|
 | `shape` | 20 s | eight whole-tree scans: raw-runner ban, the `STATE.md`/doc scan, headings vs base, page currency, the concept ledger, doc citations, census drift, `UNREGISTERED` instruments |
 | `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only |
-| `sizes` | 8 s | `check_sizes --changed <your claim's sha>` |
+| `sizes` | 8 s | `check_sizes --changed <base>` - the base `--base` gave (default `1084f1eaa`); a clean tree against it is a vacuous green, and the row prints that line |
 | `affected` | 15 s | the tests the lake says your change can reach |
 
 **`--discover` re-measures the candidate table.** A shape candidate is in the daily set only because
@@ -280,26 +285,36 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 ## `uv run python scripts/rederive.py` - the generated pins, one command in one order
 
-Eight pins move when a script or a scope moves, and each already had its own writer: the projection census
-(`evidence/projection/census.json`), the generated docs (`scripts/rederive_docs.py` owns the ADR index
-`docs/adr/README.md`, the concepts ledger `docs/concepts.md`, and `scripts/projection_quotes.py` re-quotes
-`docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines), the script-population
-`EXPECTED` in `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`),
-the report page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
-`rederive.py` runs those writers in the order that keeps them true: ADR index and concepts ledger first
-(the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes from
-the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero fails
-the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named (1),
-never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
+Ten pins move when a script or a scope moves, and each already had its own writer: the projection census
+(`evidence/projection/census.json`), the generated docs and size pins (`scripts/rederive_docs.py` owns the
+ADR index `docs/adr/README.md`, the concepts ledger `docs/concepts.md`, `scripts/projection_quotes.py`
+re-quoting `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines, and
+`scripts/size_pins.py` lowering stale rows of `scripts/size_budgets.json` and re-pinning both `>= 50` name
+hashes in `scripts/tests/test_check_sizes_write_tree.py`), the script-population `EXPECTED` in
+`scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
+page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
+`rederive.py` runs those writers in the order that keeps them true: size pins first (it refuses a raise
+before anything else rewrites a file; `size_budgets.json` does not feed the census), ADR index and concepts
+ledger (the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes
+from the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero
+fails the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named
+(1), never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
 (report page, stamps) with a line saying why: commit, then run it again. The table of what each pin
 derives, what it cannot, and the order is the docstring of `scripts/rederive.py`.
 
-`land_train.DERIVED` adds the four generated-doc paths (`rederive.DOC_PINS`): a train conflict whose every
+`land_train.DERIVED` adds the four generated-doc paths and the budget cluster (`rederive.DOC_PINS`:
+`scripts/size_budgets.json` + `scripts/tests/test_check_sizes_write_tree.py`): a train conflict whose every
 path is derived resolves to `--ours`, commits, and `scripts/rederive.py` rewrites it; a conflict on any
-hand-written doc still stops the train naming the lane and the path.
+hand-written doc, `harness/harness.toml`, `evidence/projection/census*.py` or code still stops the train
+naming the lane and the path. `scripts/size_pins.py` never raises a budget: the merged table is `--ours`,
+the filtered `check_sizes.py --write <paths>` lowers a stale row to the merged actual when lower (never the
+whole-tree form, which would drop the 247 recorded sub-50 rows), and a merged actual above the recorded
+budget refuses (exit 2 naming the file) so the train stops for a single lander or pass-2 lane. The edge:
+because `test_check_sizes_write_tree.py` is derived, `--ours` discards hand edits a lane made inside it
+(new test functions, comments) and only its two pin hashes are re-derived.
  **CI calls them** (`.github/workflows/verify.yml`): the backend job runs `make land-check BASE="$COMPARE_BASE"` on every pull request and push (`COMPARE_BASE` is the seam gate's expression — the PR base sha for `pull_request`, the push's `before` sha for pushes), and the `land-suite` job runs `make land-suite` on pushes to `land/**` only (the merge candidate) and uploads the receipt. The static commands the workflow used to spell out (ruff, pyrefly, `check_sizes`, `tip_audit --require-tip`) are gone from it: the floor is their one owner, and `uv run lint-imports` stays a CI-only step because the floor does not run it. Local cost of `land-check` on this lane at the rebased tip (base c0ca5ef29, `LANE=ci-calls-floor-pass2`): 296 s over a 40-test-file selection (249 s owner tests; static delta 7.3 s, parity trio 9.7 s, tip-audit 6.3 s); `verify-changed` alone was 11.9 s on a doc-only diff. CI adds setup-uv + `uv sync`, and the `static delta` stage syncs the base tree's venv on a cold cache — not measured here.
 
-**A queue of reviewed-clean branches lands as one train: `make land-train LANES="lane/a lane/b"` (or `BRANCHES=`).** `scripts/land_train.py` merges the ordered list into a fresh `origin/land/final5` (fetched first) in its own detached worktree, opened through `scripts/worktree_provision.py` (`git coworktree add` when the wrapper is installed, else `git worktree add --detach` plus a copy of `.worktreeinclude`'s entries so `.env`, `frontend/node_modules/` and `harness-local/` travel; a tree still missing an entry refuses with exit 2 before any merge), so one `land-suite` at the train tip covers k landing commits instead of k suites. Before any merge it checks every lane's `harness-local/agent-workflow/reviews/<lane>.json` with `review_verdict.check`; a missing verdict (exit 2 NOT MEASURED) or a non-empty `blockers` list (exit 1, naming the lane and the count) refuses the whole train, and a branch already an ancestor of the floor is skipped and named. Each merge is `--no-ff`; a conflict whose every path is a derived output (`rederive.py`'s pins, the report page, `tip_stamps.json`, the suite receipt) or the lander's own state page (`STATE.md`, which every lane writes at its tip - 22 of the 25 lanes queued at `c7178e1f5` conflict on it, so the train keeps it and writes its own at the tip) resolves to `--ours` and re-derives, while any other path stops the train naming the lane and the files at the last good merge (measured at `c7178e1f5`: 15 queued lanes also conflict on hand-maintained `docs/projection-layer-design.md` and 5 on `scripts/tests/test_check_sizes_write_tree.py` - those are pass-2 lane work, not a train step); a pass-2 lane resolves that. After each merge the diff-scoped half of `land-check` runs at the train tree (`verify_changed --base <floor>` + `check_sizes --changed <floor>`) so a branch is named at its own merge. At the tip: `rederive.py` -> `land_check.run_suite` once -> the receipt committed alone (a stray file beside it refuses) -> `land-check BASE=<floor>` -> `tip-audit --require-tip` -> the remote must still be at the floor sha (moved: stop, never force) -> fast-forward push to `land/final5` -> `git ls-remote` equals the pushed sha -> tip-audit and `scripts/tests/test_land_train.py` again at the pushed sha. `ARGS=--dry-run` prints each lane's verdict, skip state and predicted conflicts and changes nothing (no fetch, no worktree, no merge; `git merge-tree` writes objects only). A train of 1 is the single lander; a train of 0 refuses.
+**A queue of reviewed-clean branches lands as one train: `make land-train LANES="lane/a lane/b"` (or `BRANCHES=`).** `scripts/land_train.py` merges the ordered list into a fresh `origin/land/final5` (fetched first) in its own detached worktree, opened through `scripts/worktree_provision.py` (`git coworktree add` when the wrapper is installed, else `git worktree add --detach` plus a copy of `.worktreeinclude`'s entries so `.env`, `frontend/node_modules/` and `harness-local/` travel; a tree still missing an entry refuses with exit 2 before any merge), so one `land-suite` at the train tip covers k landing commits instead of k suites. Before any merge it checks every lane's `harness-local/agent-workflow/reviews/<lane>.json` with `review_verdict.check`; a missing verdict (exit 2 NOT MEASURED) or a non-empty `blockers` list (exit 1, naming the lane and the count) refuses the whole train, and a branch already an ancestor of the floor is skipped and named. Each merge is `--no-ff`; a conflict whose every path is a derived output (`rederive.py`'s pins, `rederive.DOC_PINS`' generated docs and budget cluster, the report page, `tip_stamps.json`, the suite receipt) or the lander's own state page (`STATE.md`, which every lane writes at its tip - so the train keeps it and writes its own at the tip) resolves to `--ours` and re-derives (the budget cluster lowers a stale row and re-pins both hashes, and refuses exit 2 naming the file when the merged actual exceeds the recorded budget - the train stops for a single lander or pass-2 lane), while any other path - `harness/harness.toml`, `evidence/projection/census*.py`, code - stops the train naming the lane and the files at the last good merge; a pass-2 lane resolves that. After each merge the diff-scoped half of `land-check` runs at the train tree (`verify_changed --base <floor>` + `check_sizes --changed <floor>`) so a branch is named at its own merge. At the tip: `rederive.py` -> `land_check.run_suite` once -> the receipt committed alone (a stray file beside it refuses) -> `land-check BASE=<floor>` -> `tip-audit --require-tip` -> the remote must still be at the floor sha (moved: stop, never force) -> fast-forward push to `land/final5` -> `git ls-remote` equals the pushed sha -> tip-audit and `scripts/tests/test_land_train.py` again at the pushed sha. `ARGS=--dry-run` prints each lane's verdict, skip state and predicted conflicts and changes nothing (no fetch, no worktree, no merge; `git merge-tree` writes objects only). A train of 1 is the single lander; a train of 0 refuses.
 
 **The train's bisect caveat.** Only the train **tip** carries a green suite receipt: the intermediate merge commits have no receipt matching their tree, and `tip-audit`/the suite check read `HEAD` only. Bisecting onto an intermediate merge lands on a tree you can test (`make land-suite` at that merge writes its own receipt), but `make tip-audit` there is red on `suite green at this tree` until the suite has run at that tree — the receipt is a statement about one tree, never inherited by its parents.
 
@@ -329,20 +344,30 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 ## `uv run python scripts/rederive.py` - the generated pins, one command in one order
 
-Eight pins move when a script or a scope moves, and each already had its own writer: the projection census
-(`evidence/projection/census.json`), the generated docs (`scripts/rederive_docs.py` owns the ADR index
-`docs/adr/README.md`, the concepts ledger `docs/concepts.md`, and `scripts/projection_quotes.py` re-quotes
-`docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines), the script-population
-`EXPECTED` in `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`),
-the report page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
-`rederive.py` runs those writers in the order that keeps them true: ADR index and concepts ledger first
-(the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes from
-the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero fails
-the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named (1),
-never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
+Ten pins move when a script or a scope moves, and each already had its own writer: the projection census
+(`evidence/projection/census.json`), the generated docs and size pins (`scripts/rederive_docs.py` owns the
+ADR index `docs/adr/README.md`, the concepts ledger `docs/concepts.md`, `scripts/projection_quotes.py`
+re-quoting `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines, and
+`scripts/size_pins.py` lowering stale rows of `scripts/size_budgets.json` and re-pinning both `>= 50` name
+hashes in `scripts/tests/test_check_sizes_write_tree.py`), the script-population `EXPECTED` in
+`scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
+page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
+`rederive.py` runs those writers in the order that keeps them true: size pins first (it refuses a raise
+before anything else rewrites a file; `size_budgets.json` does not feed the census), ADR index and concepts
+ledger (the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes
+from the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero
+fails the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named
+(1), never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
 (report page, stamps) with a line saying why: commit, then run it again. The table of what each pin
 derives, what it cannot, and the order is the docstring of `scripts/rederive.py`.
 
-`land_train.DERIVED` adds the four generated-doc paths (`rederive.DOC_PINS`): a train conflict whose every
+`land_train.DERIVED` adds the four generated-doc paths and the budget cluster (`rederive.DOC_PINS`:
+`scripts/size_budgets.json` + `scripts/tests/test_check_sizes_write_tree.py`): a train conflict whose every
 path is derived resolves to `--ours`, commits, and `scripts/rederive.py` rewrites it; a conflict on any
-hand-written doc still stops the train naming the lane and the path.
+hand-written doc, `harness/harness.toml`, `evidence/projection/census*.py` or code still stops the train
+naming the lane and the path. `scripts/size_pins.py` never raises a budget: the merged table is `--ours`,
+the filtered `check_sizes.py --write <paths>` lowers a stale row to the merged actual when lower (never the
+whole-tree form, which would drop the 247 recorded sub-50 rows), and a merged actual above the recorded
+budget refuses (exit 2 naming the file) so the train stops for a single lander or pass-2 lane. The edge:
+because `test_check_sizes_write_tree.py` is derived, `--ours` discards hand edits a lane made inside it
+(new test functions, comments) and only its two pin hashes are re-derived.

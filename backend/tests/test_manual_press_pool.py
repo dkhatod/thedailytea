@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from app.composition.pipeline import ItemRef
@@ -56,8 +56,15 @@ def candidate(alias: str, *, story_state: str | None = None) -> PoolCandidate:
     )
 
 
-def paper_source(alias: str) -> Source:
-    return Source(source_id=uuid.uuid4(), name=alias, alias=alias, priority=1, tags=())
+def paper_source(alias: str, *, next_fetch_at: datetime | None = None) -> Source:
+    return Source(
+        source_id=uuid.uuid4(),
+        name=alias,
+        alias=alias,
+        priority=1,
+        tags=(),
+        next_fetch_at=next_fetch_at,
+    )
 
 
 async def test_the_edition_names_a_source_whose_stories_are_queued() -> None:
@@ -84,3 +91,33 @@ async def test_the_edition_names_a_source_whose_stories_are_queued() -> None:
     )
     assert frozen["queued"]["pending"] == 1
     assert "pending" not in frozen["plain"]
+
+
+async def test_the_edition_names_a_source_inside_its_deferral_window() -> None:
+    """A source the deadline cut is deferred, never absent: the header names when it is due."""
+    profile = Profile(
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        name="Paper",
+        layout={},
+        schedule={"timezone": "UTC"},
+    )
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    when = now + timedelta(minutes=2)
+    _number, _day, frozen = await edition_header(
+        cast(Any, Reads()),
+        profile=profile,
+        sources=[paper_source("cut", next_fetch_at=when), paper_source("fine")],
+        pool=[],
+        refused={},
+        now=now,
+    )
+    assert frozen["cut"]["state"] == "deferred"
+    assert frozen["cut"]["next_check_at"] == when.isoformat()
+    assert frozen["cut"]["reason"] == {
+        "kind": "fetch",
+        "code": "deferred",
+        "params": {"deferred_s": 120, "next_check_at": when.isoformat()},
+    }
+    assert frozen["fine"]["state"] == "ok"
+    assert "next_check_at" not in frozen["fine"]

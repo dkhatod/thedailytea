@@ -16,10 +16,13 @@ from app.plugins.feedparse import http_failure
 from app.plugins.sdk import Item, TypedFailure
 
 # A feed lists about 20 posts; the archive's newest 50 always covers them.
-# The host accepts at most 25 and refuses any `offset` at all (checked
-# 2026-11-07): the archive is one page now, so this is also the number of posts
-# whose audience the plugin can learn.
+# The host accepts at most 25 and refuses an `offset` at all (checked
+# 2026-11-07); a cursor the response itself offers is the only way past the
+# newest page, so the plugin follows one when it is stated.
 ARCHIVE_LIMIT = 25
+
+#: Most archive pages one fetch reads while the feed lists a post the archive has not named.
+ARCHIVE_MAX_PAGES = 4
 
 _GENERATOR = re.compile(rb"<generator>\s*Substack\s*</generator>")
 
@@ -68,11 +71,20 @@ def is_substack_feed(document: bytes) -> bool:
 
 
 def parse_archive(document: bytes) -> dict[str, str] | TypedFailure:
-    """`slug -> audience` from an archive response, or a `parse_error`.
+    """`slug -> audience` from an archive response, or a `parse_error`."""
+    page = parse_archive_page(document)
+    if isinstance(page, TypedFailure):
+        return page
+    return page[0]
 
-    The endpoint answered a bare list until 2026-11-07 and answers
-    `{"posts": [...]}` now, so both envelopes are read: a body a host can change
-    without notice should not decide whether a source works.
+
+def parse_archive_page(document: bytes) -> tuple[dict[str, str], str | None] | TypedFailure:
+    """`(slug -> audience, next query suffix)` from one archive page.
+
+    The endpoint answered a bare list until 2026-11-07 and answers `{"posts": [...]}` now;
+    a paged envelope may also state a cursor (`next_cursor`, `cursor`, `next`) or an integer
+    `next_offset`, which becomes the next page's query suffix. Without one, the caller stops
+    and the posts it could not name stay `unverified` (stated, never dropped).
     """
     try:
         payload = json.loads(document)
@@ -81,13 +93,31 @@ def parse_archive(document: bytes) -> dict[str, str] | TypedFailure:
     posts = payload.get("posts") if isinstance(payload, dict) else payload
     if not isinstance(posts, list):
         return TypedFailure("parse_error", "archive is not a list")
-    return {
+    audiences = {
         post["slug"]: post["audience"]
         for post in posts
         if isinstance(post, dict)
         and isinstance(post.get("slug"), str)
         and isinstance(post.get("audience"), str)
     }
+    return audiences, _next_suffix(payload)
+
+
+def _next_suffix(payload: object) -> str | None:
+    """The next-page query suffix the archive envelope itself states, or `None`."""
+    if not isinstance(payload, dict):
+        return None
+    for key in ("next_cursor", "cursor"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            return f"&cursor={quote(value.strip(), safe='')}"
+    next_value = payload.get("next")
+    if isinstance(next_value, str) and next_value.strip():
+        return f"&cursor={quote(next_value.strip(), safe='')}"
+    offset = payload.get("next_offset")
+    if isinstance(offset, int) and not isinstance(offset, bool) and offset >= 0:
+        return f"&offset={offset}"
+    return None
 
 
 def post_slug(item: Item) -> str | None:

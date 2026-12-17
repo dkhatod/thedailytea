@@ -4,14 +4,17 @@ Synthetic repo: every path `rederive_docs.PATHS` owns (`docs/adr/README.md`, `do
 `docs/projection-layer-design.md`, `scripts/view.py`) conflicts when two lanes edit it, resolves
 with `--ours` and the re-derive seam rewrites it; a conflict on a hand-written doc
 (`docs/decisions.md`) still stops the train naming the lane and the file. One real integration
-runs the train with the real `scripts/rederive.py` and the three real writers in a temp worktree
-of this repo, then proves the train's tree passes `test_projection_census`, `concepts.py --check`
-and `adr_index.py --check`.
+runs the train with the real `scripts/rederive.py` and the real writers (the docs writers plus
+`scripts/size_pins.py` on a conflict over `scripts/tests/test_check_sizes_write_tree.py`) in a
+temp worktree of this repo, then proves the train's tree passes `test_projection_census`,
+`concepts.py --check`, `adr_index.py --check`, `size_pins.py --check` and the real
+`test_check_sizes_write_tree.py`.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -37,6 +40,35 @@ DOCS = {
     "scripts/view.py": 'VIEWS = (View(\n    name="census",\n    full_budget_bytes=19861,\n))\n',
     "docs/decisions.md": "# Decisions\n\nfloor decisions\n",
 }
+
+
+def _census_budget(text: str) -> str:
+    match = re.search(r'name="census",.*?full_budget_bytes=(\d+)', text, re.S)
+    assert match is not None, "view.py lost its census full_budget_bytes row"
+    return match.group(1)
+
+
+def _with_census_budget(text: str, value: int) -> str:
+    new = re.sub(
+        r'(name="census",.*?full_budget_bytes=)\d+',
+        lambda m: f"{m.group(1)}{value}",
+        text,
+        count=1,
+        flags=re.S,
+    )
+    assert new != text, "the census budget row did not move"
+    return new
+
+
+def _with_universe(text: str, count: int) -> str:
+    new = re.sub(
+        r"\*\*The universe today: \d+ modules\*\*",
+        f"**The universe today: {count} modules**",
+        text,
+        count=1,
+    )
+    assert new != text, "the universe-today line did not move"
+    return new
 
 
 class DocRecorder(lt.Recorder):
@@ -135,6 +167,27 @@ def _branch(tree: Path, floor: str, name: str, files: dict[str, str]) -> str:
     return sha
 
 
+def _branch_with_pin(
+    tree: Path, floor: str, name: str, files: dict[str, str], probe_rel: str
+) -> str:
+    """`_branch` plus a new >= 50 file and a real `size_pins --write` re-pin (budget conflict)."""
+    lt._git(tree, "checkout", "-q", "-b", name, floor)
+    for rel, text in files.items():
+        path = tree / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    probe = tree / probe_rel
+    probe.parent.mkdir(parents=True, exist_ok=True)
+    probe.write_text("".join(f"V{index} = {index}\n" for index in range(60)), encoding="utf-8")
+    ran = proc.run([sys.executable, "scripts/size_pins.py", "--write"], cwd=tree, timeout=120)
+    assert ran.code == 0, f"{ran.stdout}{ran.stderr}"
+    lt._git(tree, "add", "-A")
+    lt._git(tree, "commit", "-qm", f"{name}: {len(files) + 1} file(s)")
+    sha = lt._git(tree, "rev-parse", "HEAD").strip()
+    lt._git(tree, "checkout", "-q", "--detach", floor)
+    return sha
+
+
 def _review(tree: Path, lane: str, sha: str) -> None:
     directory = tree / lt.REVIEWS
     directory.mkdir(parents=True, exist_ok=True)
@@ -167,6 +220,8 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         f"lane/ltdd-b-{suffix}",
         f"lane/ltdd-c-{suffix}",
     )
+    probe_a = f"backend/tests/zz_budget_probe_a-{suffix}.py"
+    probe_b = f"backend/tests/zz_budget_probe_b-{suffix}.py"
     tree = tmp_path / f"ltdd-{suffix}"
     origin = tmp_path / f"ltdd-origin-{suffix}.git"
     train: Path | None = None
@@ -183,43 +238,42 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         base_concepts = (tree / concepts).read_text(encoding="utf-8")
         base_readme = (tree / readme).read_text(encoding="utf-8")
         base_view = (tree / view).read_text(encoding="utf-8")
+        base_budget = _census_budget(base_view)
         config_explain = (tree / "scripts/config_explain.py").read_text(encoding="utf-8")
-        sha_a = _branch(
+        sha_a = _branch_with_pin(
             tree,
             floor,
             lane_a,
             {
                 "scripts/config_explain.py": config_explain + "\n",
-                doc: base_doc.replace(
-                    "**The universe today: 96 modules**", "**The universe today: 95 modules**"
-                ),
+                doc: _with_universe(base_doc, 95),
                 concepts: base_concepts.replace("# Concepts\n", "# Concepts A\n"),
                 readme: base_readme.replace(
                     "### Everything else (", "### Everything else (9998 probe,"
                 ),
-                view: base_view.replace("full_budget_bytes=19801", "full_budget_bytes=19999"),
+                view: _with_census_budget(base_view, 19999),
                 "docs/adr/9998-probe-alpha.md": (
                     "# ADR-9998 — probe alpha\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
             },
+            probe_a,
         )
-        sha_b = _branch(
+        sha_b = _branch_with_pin(
             tree,
             floor,
             lane_b,
             {
-                doc: base_doc.replace(
-                    "**The universe today: 96 modules**", "**The universe today: 94 modules**"
-                ),
+                doc: _with_universe(base_doc, 94),
                 concepts: base_concepts.replace("# Concepts\n", "# Concepts B\n"),
                 readme: base_readme.replace(
                     "### Everything else (", "### Everything else (9997 probe,"
                 ),
-                view: base_view.replace("full_budget_bytes=19801", "full_budget_bytes=19998"),
+                view: _with_census_budget(base_view, 19998),
                 "docs/adr/9999-probe-beta.md": (
                     "# ADR-9999 — probe beta\n\n**Status:** proposed.\n\nBody prose only.\n"
                 ),
             },
+            probe_b,
         )
         facts = (tree / "scripts/facts.py").read_text(encoding="utf-8")
         sha_c = _branch(tree, floor, lane_c, {"scripts/facts.py": facts + "\n"})
@@ -253,10 +307,11 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         assert "| `scripts/config_explain.py` | 217 |" in final_doc, (
             "re-quoted from the moved census"
         )
-        assert "full_budget_bytes=19801" in (train / view).read_text(encoding="utf-8")
+        assert _census_budget((train / view).read_text(encoding="utf-8")) == base_budget
         assert "# Concepts\n" in (train / concepts).read_text(encoding="utf-8")
         final_readme = (train / readme).read_text(encoding="utf-8")
         assert "probe alpha" in final_readme and "probe beta" in final_readme
+        assert (train / probe_a).is_file() and (train / probe_b).is_file()
         for argv, tail in (
             (
                 [sys.executable, "-m", "pytest", "scripts/tests/test_projection_census.py", "-q"],
@@ -264,6 +319,17 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             ),
             ([sys.executable, "scripts/concepts.py", "--check"], 200),
             ([sys.executable, "scripts/adr_index.py", "--check"], 200),
+            ([sys.executable, "scripts/size_pins.py", "--check"], 200),
+            (
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "scripts/tests/test_check_sizes_write_tree.py",
+                    "-q",
+                ],
+                400,
+            ),
         ):
             ran = proc.run(argv, cwd=train, timeout=300)
             assert ran.code == 0, f"{' '.join(argv[1:])}: {ran.stdout[-tail:]}{ran.stderr[-2500:]}"

@@ -71,7 +71,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (202 ADRs, by number)
+### Everything else (203 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -209,6 +209,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0091** — amendment 01: an entry kept for its story — amendment 01: an entry kept for its story
 - **ADR-0091** — amendment 02: a fetched page trusts its extraction — amendment 02: a fetched page trusts its extraction
 - **ADR-0091** — amendment 03: a fetch-layer host budget paces, defers and remembers — amendment 03: a fetch-layer host budget paces, defers and remembers
+- **ADR-0091** — amendment 04: a deferral never outlives the window; backfill, honest pending, scorecard — amendment 04: a deferral never outlives the window; backfill, honest pending, scorecard
 - **ADR-0092** — an edition is a sequence of desks, each printed in a format — an edition is a sequence of desks, each printed in a format
 - **ADR-0093** — an item is a kind over facets, and any plugin prints — an item is a kind over facets, and any plugin prints
 - **ADR-0094** — A picture states what its pixels are, and a crop keeps its subject — A picture states what its pixels are, and a crop keeps its subject

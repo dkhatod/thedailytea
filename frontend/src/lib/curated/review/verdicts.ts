@@ -76,11 +76,6 @@ export function verdictsFor(book: VerdictBook, editionId: string): Record<string
 	return out;
 }
 
-/** How many features of an edition have a verdict, for the index. */
-export function verdictCount(book: VerdictBook, editionId: string): number {
-	return book.verdicts.filter((verdict) => verdict.edition === editionId).length;
-}
-
 /**
  * Save one verdict: replace this feature's line, and write the whole file atomically.
  *
