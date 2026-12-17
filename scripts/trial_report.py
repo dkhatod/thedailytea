@@ -158,6 +158,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         # Setup, rendering and experiment harnesses.
         "cover",
         "engine-ab",
+        "grab-probe",
         "faces",
         "faces-check",
         "judge",

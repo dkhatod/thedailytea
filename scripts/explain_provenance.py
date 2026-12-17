@@ -210,6 +210,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
+    Provenance("grab-probe", "none", 0, "manual"),
     Provenance(
         "evidence",
         "none",

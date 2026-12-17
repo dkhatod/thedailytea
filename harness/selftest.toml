@@ -756,6 +756,13 @@ refuses. The refusal is owned where a tree can be built along with the script:
 runs `scripts/reachable.py --check` as a stage gate. Landed 2026-12-16 without a row, so the
 manifest called `make reachable`'s script UNREGISTERED (new) and unrouted."""
 
+[[registered]]
+entry = "scripts/probes/grab_probe.py"
+why = """`make grab-probe` — one paper's source grab, per source and per stage, through the worker
+path with telemetry on. Registered rather than judged: it needs a seeded scratch DB and the live
+origins, so it decides nothing; the answer is the table it prints (recorded in
+`records/studies/source-grab-10x-2026-12-17.md`), never the exit code."""
+
 [[instrument]]
 name = "view"
 entry = "scripts/view.py"
