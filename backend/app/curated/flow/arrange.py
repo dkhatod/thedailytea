@@ -162,7 +162,7 @@ def walked(
     # every template compose printing the incumbent arrangement paper byte-for-byte
     # (ADR-0088 amendment 38). The arrangement options are not composed either: the composer
     # never reads the arrangement map, so every option prints the default's paper and ties its
-    # rank (0 wins in 12 warm candidates, 25/25 identical papers; ADR-0088 amendment 39).
+    # rank (0 wins in 12 warm candidates, 50/50 identical papers; ADR-0088 amendment 39).
     composed_calls += (len(search.arrangement_offers(seed, style)) - 1) * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     candidate, composed, rank = search.crowns(

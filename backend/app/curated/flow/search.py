@@ -78,7 +78,7 @@ def arrangement_offers(plan: EditorialPlan, style: Style) -> list[dict[str, str]
     The walk composes the first map only (`candidates`): `section_types.Built.arrangements` has
     no reader, so a desk's other `score.desk_options` names print the same paper and tie the
     same rank (study curated-prune-2026-12-16 re-run on the templates-pruned tree: the news
-    desk's `brief_columns` option won 0 of 12 warm candidates, 25/25 composes printed the
+    desk's `brief_columns` option won 0 of 12 warm candidates, 50/50 composes printed the
     default's paper, 10/10 rank tuples were equal). They stay declared offers and count in the
     allowance's denominator (`arrange.walked`).
     """
