@@ -1,21 +1,28 @@
-"""`make verify-changed` records what it selected, joined to the run it performed.
+"""`make verify-changed` records what it selected, joined to the test-bearing run it performed.
 
 `selection_runs` was 0 while every lane ran `verify-changed`: only `observe affected --record`
-wrote the table, and the gate that picks a selection never wrote one. The row is only useful
-if it joins: `selection_runs.run_id` is the run row the gate's child just recorded in the
-lake (`runs.run_id`), found through the guard's private copy of its own row
-(`MEMGUARD_ROW_COPY`) and `lake_receipts.receipt_run_id`.
+wrote the table, and the gate that picks a selection never wrote one. The row is only useful if
+it joins: `selection_runs.run_id` is the `runs.run_id` of the **observed pytest run** the gate
+performed (`observe run verify-changed -- uv run python scripts/pytest_counts.py …`, enabled by
+`TDTOBS_TESTS_OBSERVE`), which folds per-test rows into the lake. A guard receipt row carries no
+`test_results` on purpose and is never the join target.
 
-These tests drive the real chain: a real pytest through `scripts/tests_cmd.py` (which folds
-the guard's receipt into the lake) for a selected run, and a real `scripts/memguard.sh` row for
-a fallback run (nothing else folds it — the recorder must, or the join is impossible).
+A selection whose observed run never started (a fake runner, or the frontend floor, which has no
+observer) is recorded under a `sel-…` selection id: no `runs` row carries it, so
+`report selection-cost` shows it as *not measured* rather than inventing a join.
+
+These tests drive the real chain: a real pytest through `scripts/tests_cmd.py` (the gate's
+selected path) and a real `observe run verify-fast` (the fallback path), each writing per-test
+rows into a temp `VISIBILITY_HOME` lake.
 """
 
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -28,10 +35,9 @@ for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
-import tests_cmd  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
-from tdt_test_visibility import impact_numbers, lake  # noqa: E402
+from tdt_test_visibility import impact_numbers, lake, reports  # noqa: E402
 
 
 def _no_fe(_root: Path, _base: str) -> Selection:
@@ -54,10 +60,38 @@ def _selection(
     )
 
 
-def _probe(tmp_path: Path) -> Path:
-    path = tmp_path / "test_probe.py"
+def _repo_probe() -> tuple[str, Path]:
+    """A tiny test file at a repo-relative path: the shape `impact` selects."""
+    folder = REPO / ".cache" / f"selc-probe-{uuid.uuid4().hex}"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "test_probe.py"
     path.write_text("def test_ok():\n    assert True\n")
-    return path
+    return path.relative_to(REPO).as_posix(), folder
+
+
+def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
+    conn = lake.connect(read_only=True)
+    try:
+        return conn.execute(sql, params or []).fetchall()
+    finally:
+        conn.close()
+
+
+def _report_md(tmp_path: Path) -> str:
+    conn = lake.connect(read_only=True)
+    try:
+        return reports.run_report("selection-cost", conn=conn)
+    finally:
+        conn.close()
+
+
+def _report_row(md: str, run_id: str) -> dict[str, str]:
+    head = next(ln for ln in md.splitlines() if ln.startswith("| run_id |"))
+    header = [c.strip() for c in head.strip("|").split("|")]
+    lines = [ln for ln in md.splitlines() if ln.startswith(f"| {run_id} |")]
+    assert len(lines) == 1, f"expected one row for {run_id}, got {lines}\n{md}"
+    cells = [c.strip() for c in lines[0].strip("|").split("|")]
+    return dict(zip(header, cells, strict=True))
 
 
 class RealSelectedRun:
@@ -71,8 +105,10 @@ class RealSelectedRun:
         if argv[1] == "verify-static-changed":
             return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
         assert argv[1] == "tests", argv
+        import tests_cmd  # pyrefly: ignore[missing-import] - scripts/ on sys.path above
+
         files = " ".join(argv[2:]).removeprefix("FILES=").split()
-        old = os.environ.copy()
+        old = dict(os.environ)
         try:
             os.environ.clear()
             os.environ.update(kwargs.get("env") or old)
@@ -84,9 +120,10 @@ class RealSelectedRun:
 
 
 class RealFallbackRun:
-    """Emulates `make verify-fast` as one guarded command: a real memguard receipt row."""
+    """Emulates `make verify-fast`: the suite stage is `observe run verify-fast -- pytest …`."""
 
-    def __init__(self) -> None:
+    def __init__(self, probe: Path) -> None:
+        self.probe = probe
         self.calls: list[tuple[str, ...]] = []
 
     def __call__(self, argv: tuple[str, ...], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -94,58 +131,91 @@ class RealFallbackRun:
         if argv[1] == "verify-static-changed":
             return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
         assert argv[1] == "verify-fast", argv
-        env = kwargs.get("env") or dict(os.environ)
         done = proc_run(
-            ["sh", str(REPO / "scripts" / "memguard.sh"), "512", "30", "true"],
+            [
+                "uv",
+                "run",
+                "python",
+                "harness/bin/observe",
+                "run",
+                "verify-fast",
+                "--",
+                "uv",
+                "run",
+                "python",
+                "scripts/pytest_counts.py",
+                str(self.probe),
+                "-q",
+            ],
             cwd=REPO,
-            env=env,
-            timeout=60,
+            env=kwargs.get("env") or dict(os.environ),
+            timeout=120,
         )
         return subprocess.CompletedProcess(list(argv), done.code, stdout="", stderr="")
 
 
-def _rows(sql: str, params: list[Any] | None = None) -> list[tuple[Any, ...]]:
-    conn = lake.connect(read_only=True)
+class FakeRunner:
+    """A runner that performs nothing: the observed run never starts, so no run id exists."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, ...]] = []
+
+    def __call__(self, argv: tuple[str, ...], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        self.calls.append(tuple(argv))
+        return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
+
+
+def test_a_selected_run_joins_its_test_bearing_run_and_the_report_measures_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    rel, folder = _repo_probe()
     try:
-        return conn.execute(sql, params or []).fetchall()
+        run = RealSelectedRun()
+        selection = _selection(tests=(rel,))
+        code = verify_changed.main(
+            ["--base", "HEAD"],
+            run=run,
+            select_fe=_no_fe,
+            select=lambda _root, _base: selection,
+        )
+        assert code == 0, run.calls
+        joined = _rows(
+            "SELECT s.run_id, s.mode, s.selected_nodeids, s.reasons, s.changed_files,"
+            " r.stage, (SELECT count(*) FROM test_results tr WHERE tr.run_id = s.run_id)"
+            " FROM selection_runs s JOIN runs r USING (run_id)"
+        )
+        assert len(joined) == 1, joined
+        run_id, mode, nodeids, reasons, changed_files, stage, results = joined[0]
+        assert not run_id.startswith("receipt-"), run_id
+        assert stage == "verify-changed"
+        assert results >= 1
+        assert mode == "verify-changed:selected"
+        assert nodeids == [rel]
+        assert reasons == ["imports"] and len(reasons) == len(nodeids)
+        assert changed_files == ["scripts/mod.py"]
+
+        md = _report_md(tmp_path)
+        assert "0 rows matched" not in md, md
+        row = _report_row(md, run_id)
+        assert row["pr"] == "local"
+        assert row["mode"] == "verify-changed:selected"
+        assert row["selected_files"] == "1"
+        assert row["selected_tests"] == "1"
+        assert row["results"] == "1"
+        assert row["status"] == "measured"
+        assert row["share_pct"] == "100"
     finally:
-        conn.close()
+        shutil.rmtree(folder, ignore_errors=True)
 
 
-def test_a_selected_run_records_a_joinable_selection_row(
+def test_a_fallback_run_joins_the_inner_verify_fast_test_bearing_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    probe = _probe(tmp_path)
-    run = RealSelectedRun()
-    selection = _selection(tests=(str(probe),))
-    code = verify_changed.main(
-        ["--base", "HEAD"],
-        run=run,
-        select_fe=_no_fe,
-        select=lambda _root, _base: selection,
-    )
-    assert code == 0, run.calls
-    joined = _rows(
-        "SELECT s.run_id, s.mode, s.selected_nodeids, s.reasons, s.changed_files,"
-        " r.stage, r.run_id IS NOT NULL"
-        " FROM selection_runs s JOIN runs r USING (run_id)"
-    )
-    assert len(joined) == 1, joined
-    run_id, mode, nodeids, reasons, changed_files, stage, _present = joined[0]
-    assert run_id.startswith("receipt-"), run_id
-    assert stage == "receipt"
-    assert mode == "verify-changed:selected"
-    assert nodeids == [str(probe)]
-    assert reasons == ["imports"] and len(reasons) == len(nodeids)
-    assert changed_files == ["scripts/mod.py"]
-
-
-def test_a_fallback_run_folds_its_receipt_and_records_the_row(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    run = RealFallbackRun()
+    probe = tmp_path / "test_probe.py"
+    probe.write_text("def test_ok():\n    assert True\n")
+    run = RealFallbackRun(probe)
     selection = _selection(tests=(), fallback="no importer: scripts/mod.py")
     code = verify_changed.main(
         ["--base", "HEAD"],
@@ -155,15 +225,45 @@ def test_a_fallback_run_folds_its_receipt_and_records_the_row(
     )
     assert code == 0, run.calls
     joined = _rows(
-        "SELECT s.mode, s.selected_nodeids, s.changed_files, r.stage"
+        "SELECT s.run_id, s.mode, s.selected_nodeids, s.changed_files, r.stage,"
+        " (SELECT count(*) FROM test_results tr WHERE tr.run_id = s.run_id)"
         " FROM selection_runs s JOIN runs r USING (run_id)"
     )
     assert len(joined) == 1, joined
-    mode, nodeids, changed_files, stage = joined[0]
+    run_id, mode, nodeids, changed_files, stage, results = joined[0]
+    assert not run_id.startswith("receipt-"), run_id
+    assert stage == "verify-fast"
+    assert results >= 1, "fallback joins the inner test-bearing verify-fast run"
     assert mode == "verify-changed:fallback"
     assert nodeids == []
     assert changed_files == ["scripts/mod.py"]
-    assert stage == "receipt"
+    row = _report_row(_report_md(tmp_path), run_id)
+    assert row["status"] == "measured"
+    assert row["suite_ms"] != ""
+
+
+def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    run = FakeRunner()
+    code = verify_changed.main(
+        ["--base", "HEAD"],
+        run=run,
+        select_fe=_no_fe,
+        select=lambda _root, _base: _selection(),
+    )
+    assert code == 0, run.calls
+    recorded = _rows("SELECT run_id, mode FROM selection_runs")
+    assert len(recorded) == 1, recorded
+    run_id, mode = recorded[0]
+    assert run_id.startswith("sel-"), run_id
+    assert mode == "verify-changed:selected"
+    assert _rows("SELECT 1 FROM runs WHERE run_id = ?", [run_id]) == [], "no fabricated run"
+    md = _report_md(tmp_path)
+    row = _report_row(md, run_id)
+    assert row["status"] == "not measured"
+    assert row["selected_ms"] == "" and row["suite_ms"] == ""
 
 
 def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:

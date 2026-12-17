@@ -963,7 +963,7 @@ def test_every_description_is_a_catalogue_row() -> None:
 
 
 def test_empty_state_is_one_short_line_per_report() -> None:
-    """A report's absence line is data in `_shared`, beside the report's name.
+    """A report's absence line is data in `_catalogue.py`, beside the report's name.
 
     Before this, five reports could only explain an empty page in a
     1,400-character description: the renderer's note table was private.
@@ -1001,7 +1001,7 @@ def test_rendering_an_empty_page_uses_that_reports_note(
 
 
 def test_default_limit_is_per_report_data(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """desk-debt shows 200 rows because its entry says so, not because a table does."""
+    """desk-debt shows 200 rows because its `_catalogue.py` entry says so, not a table."""
     path = tmp_path / "desks.duckdb"
     conn = seed_conn(path)
     try:

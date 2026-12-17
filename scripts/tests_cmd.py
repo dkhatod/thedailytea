@@ -24,7 +24,10 @@ Five things were wrong with it, and each one has a home here:
 
 What a receipt is NOT: proof of *what* passed. It carries peak, seconds, command, exit and sha,
 and **no per-test rows**, so `verdict` reads it as evidence that something ran, never as
-executed-owner-test evidence.
+executed-owner-test evidence. The `verify-changed` gate sets `TDTOBS_TESTS_OBSERVE=<stage>`:
+the guarded pytest then runs through `observe run <stage>`, landing a test-bearing run with
+`test_results` beside the receipt so its `selection_runs` row can join one; a bare `make tests`
+stays receipt-only.
 
 Time is the guard's clock: `scripts/memguard.sh` measures the seconds and the peak, samples RSS
 every 0.5 s (so a very short run reports a peak of 0 MB) and its clock is whole seconds, which is
@@ -52,8 +55,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
-import cost  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's path
 import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from tests_cap import cap_line  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 GUARD = REPO / "scripts" / "memguard.sh"
 RUNNER = ("uv", "run", "python", "scripts/pytest_counts.py")
@@ -62,6 +65,17 @@ USAGE = (
 )
 #: The one flag whose absence of a reason this tool refuses. Named in the refusal itself.
 UNEXPLAINED = "--deselect"
+
+#: When `verify-changed` sets `TDTOBS_TESTS_OBSERVE=<stage>`, the guarded pytest runs through
+#: `observe run <stage>` so the run carries per-test rows; a bare `make tests` stays receipt-only.
+OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
+OBSERVE = ("uv", "run", "python", "harness/bin/observe", "run")
+
+
+def observed(argv: Sequence[str]) -> list[str]:
+    """Wrap the pytest child in `observe run <stage>` when the gate asks for a test-bearing run."""
+    stage = os.environ.get(OBSERVE_ENV, "").strip()
+    return [*OBSERVE, stage, "--", *argv] if stage else list(argv)
 
 
 def files_from(words: str) -> list[str]:
@@ -146,31 +160,6 @@ def ignored_deselect_line(deselects: Sequence[str], counts: dict[str, int] | Non
 def deselect_lines(deselects: Iterable[str], why: str) -> list[str]:
     """One indented line per deselect, carrying the reason it was allowed to run with."""
     return [f'   deselect {one} — WHY="{why.strip()}"' for one in deselects]
-
-
-def cap_line(files: Sequence[str], cap_mb: int, memory: Path | None = None) -> str:
-    """Price the cap from the memory lake, or say it was guessed -- never silently either.
-
-    `scripts/cost.py` owns what a file costs (`memory_history` is its reader), so this asks it
-    rather than keeping a second table. A file with no recorded peak makes the whole cap a guess:
-    the sum of the files that *were* measured is then a floor, not a price.
-    """
-    history = cost.memory_history(memory or cost.MEMORY)
-    peaks = {name: history[name].peak_mb for name in files if name in history}
-    unknown = [name for name in files if name not in history]
-    if unknown:
-        return (
-            f"   cap {cap_mb} MB guessed: no recorded peak for {len(unknown)} of {len(files)}"
-            f" file(s); make cost CMD='pytest {' '.join(files)}' ARGS='--cap {cap_mb}' prices it"
-        )
-    heaviest = max(peaks.values()) if peaks else 0
-    where = f"heaviest recorded {heaviest} MB"
-    if heaviest > cap_mb:
-        return (
-            f"   cap {cap_mb} MB would kill this run: {where}"
-            " (raise MEM only once `make cost` says why)"
-        )
-    return f"   cap {cap_mb} MB holds this selection: {where}"
 
 
 def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path) -> int:
@@ -265,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="tdt-tests-") as tmp:
         receipt = Path(tmp) / "guard.receipt"
         code = run_guarded(
-            child(files, deselects, args.args),
+            observed(child(files, deselects, args.args)),
             cap_mb=args.mem,
             timeout=args.timeout,
             receipt=receipt,

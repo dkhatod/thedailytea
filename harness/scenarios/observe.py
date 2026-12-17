@@ -11,9 +11,11 @@ verdict can be traced to one of the two.
 from __future__ import annotations
 
 import io
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -82,14 +84,23 @@ def _caller(tree: Path) -> str:
     printed. `select` is the shipped `impact.select`, so the two renderings are one selection.
     """
     answer = Answer()
-    _capture(
-        answer,
-        lambda: verify_changed.main(
-            ["--base", "HEAD"],
-            run=_green,
-            select=lambda _root, base: impact.select(tree, base),
-        ),
-    )
+    saved = os.environ.get("VISIBILITY_HOME")
+    with tempfile.TemporaryDirectory(prefix="scenario-vc-") as home:
+        os.environ["VISIBILITY_HOME"] = str(Path(home) / "runs")
+        try:
+            _capture(
+                answer,
+                lambda: verify_changed.main(
+                    ["--base", "HEAD"],
+                    run=_green,
+                    select=lambda _root, base: impact.select(tree, base),
+                ),
+            )
+        finally:
+            if saved is None:
+                os.environ.pop("VISIBILITY_HOME", None)
+            else:
+                os.environ["VISIBILITY_HOME"] = saved
     return answer.text
 
 

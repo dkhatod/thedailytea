@@ -519,11 +519,10 @@
    ],
    "prints": 7,
    "targets": [
-    "cost",
-    "tests"
+    "cost"
    ],
    "importers": [
-    "scripts/tests_cmd.py"
+    "scripts/tests_cap.py"
    ],
    "ir": [
     "explain_tables"
@@ -1515,7 +1514,7 @@
    "ir": [
     "receipts"
    ],
-   "lines": 298,
+   "lines": 287,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1663,7 +1662,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 382,
+   "lines": 402,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -2054,11 +2053,11 @@
    ]
   },
   "tip-audit": {
-   "total": 62,
+   "total": 63,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 23,
+   "records": 24,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2750,8 +2749,8 @@
    ]
   },
   "scenarios": {
-   "paths": 127,
-   "universe": 21,
+   "paths": 119,
+   "universe": 16,
    "command": "make scenarios",
    "declared": [
     "harness/bin/tdt_test_visibility/",
@@ -2788,12 +2787,10 @@
     "harness/bin/emails.py",
     "harness/bin/env.py",
     "harness/bin/gitutil.py",
-    "harness/bin/observe",
     "harness/bin/scrub.py",
     "harness/bin/scrub_floor.py",
     "harness/bin/tdt_test_visibility/",
     "harness/bin/tdt_test_visibility/__init__.py",
-    "harness/bin/tdt_test_visibility/commands.py",
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
@@ -2803,7 +2800,6 @@
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
-    "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
@@ -2821,7 +2817,6 @@
     "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
-    "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
@@ -2848,7 +2843,6 @@
     "scripts/edition_reel/reel.py",
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
-    "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
@@ -2858,13 +2852,10 @@
     "scripts/harness_docs.py",
     "scripts/impact.py",
     "scripts/impact_frontend.py",
-    "scripts/lanes.py",
     "scripts/lanes_ledger.py",
-    "scripts/law_check.py",
     "scripts/makefile_census.py",
     "scripts/ops.py",
     "scripts/page_png.py",
-    "scripts/quick.py",
     "scripts/reader_floor.py",
     "scripts/run_drills.py",
     "scripts/sabotage.py",
@@ -3002,7 +2993,7 @@
    "renderer": 34,
    "printer": 53
   },
-  "orphan_lines": 38982,
+  "orphan_lines": 38991,
   "views_without_ir": 0
  }
 }
