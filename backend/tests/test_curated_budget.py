@@ -133,7 +133,7 @@ def _day() -> tuple[Any, Any, dict[str, Any]]:
 def test_the_arrangement_walk_stops_at_the_budget(monkeypatch: Any) -> None:
     style, plan, facts = _day()
     frame = style.frames[0]
-    paper = SimpleNamespace(scale_step=0.0, findings=[])
+    paper: Any = SimpleNamespace(scale_step=0.0, findings=[])
     composed: list[float] = []
 
     def compose_at(
@@ -156,7 +156,7 @@ def test_the_template_walk_stops_at_the_budget(monkeypatch: Any) -> None:
     style, plan, facts = _day()
     frame = style.frames[0]
     candidate = Candidate({}, {}, {}, plan)
-    paper = SimpleNamespace(scale_step=0.0, findings=[])
+    paper: Any = SimpleNamespace(scale_step=0.0, findings=[])
     composed: list[float] = []
 
     def compose_at(
@@ -189,7 +189,7 @@ def test_the_crowned_walk_stops_at_its_loop_head_on_the_budget() -> None:
     style, plan, facts = _day()
     frame = style.frames[0]
     candidate = Candidate({}, {}, {}, plan)
-    paper = SimpleNamespace(scale_step=0.0, findings=[])
+    paper: Any = SimpleNamespace(scale_step=0.0, findings=[])
 
     class Judge:
         def __call__(self, _paper: Any, _frame: Any) -> float:
@@ -221,7 +221,7 @@ def test_each_crown_trial_is_guarded_at_the_loop_head() -> None:
     style, plan, facts = _day()
     frame = style.frames[0]
     candidate = Candidate({}, {}, {}, plan)
-    paper = SimpleNamespace(scale_step=0.0, findings=[])
+    paper: Any = SimpleNamespace(scale_step=0.0, findings=[])
     composed: list[float] = []
 
     def compose_at(
@@ -262,7 +262,7 @@ def test_the_scale_walk_stops_at_the_budget() -> None:
     style, plan, facts = _day()
     frame = style.frames[0]
     candidate = Candidate({}, {}, {}, plan)
-    paper = SimpleNamespace(scale_step=0.0, findings=[])
+    paper: Any = SimpleNamespace(scale_step=0.0, findings=[])
     steps: list[float] = []
 
     def compose_at(
@@ -282,9 +282,10 @@ def test_the_scale_walk_stops_at_the_budget() -> None:
 
 def test_the_section_end_pass_stops_at_the_budget() -> None:
     class Paper:
-        printed_bodies = {"body": object()}
+        def __init__(self) -> None:
+            self.printed_bodies: dict[str, Any] = {"body": object()}
 
-    paper = Paper()
+    paper: Any = Paper()
 
     def again(_caps: Any) -> Any:
         raise AssertionError("a section end must not be recomposed after the budget")
@@ -346,4 +347,3 @@ def test_the_settle_drift_loop_stops_at_the_budget(monkeypatch: Any) -> None:
     assert active is not None
     settle = [one for one in active.reasons if one.params.get("stage") == "settle"]
     assert settle == [_expired("settle", 0)]
-
