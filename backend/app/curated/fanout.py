@@ -10,20 +10,27 @@ style, facts and the request's measure memo are inherited copy-on-write, so no i
 pickled and a child starts in milliseconds. Children run a slice of the batch's closures and
 send their results back through a pipe; the parent collects every result by input order, so
 the walk's own order is the only order that exists and no result can depend on which child
-finished first. Each child exits after its slice and the parent reaps it in `finally`;
-a child that dies is joined and terminated. A child that raises is re-run serially in the
-parent, which raises the original exception unchanged (no pickled exception loses its type).
+finished first. Each child exits after its slice and the parent reaps it in `finally`
+(`reap`: join, then terminate and join a child still alive); children are daemons so none
+outlives an abruptly killed parent. A child that raises is re-run serially in the parent,
+which raises the original exception unchanged (no pickled exception loses its type). A child
+that exits without a result (EOF) is not re-run: that death is not deterministic, so it
+raises `RuntimeError`; a child that does not answer within `RECV_TIMEOUT_S` raises
+`TimeoutError` and the `finally` cleanup still terminates and joins it.
 
 **The width is the machine's rung, not a constant here.** `harness/harness.toml` owns the
 capacity rungs (`[profile.<name>] max_njobs`); this module reads that same table under the
 same selection (`TDTOBS_PROFILE` > `CI` > the owner-hold file > the table default) so a
 shared laptop keeps its two workers and `ci` uses its cores (capped at `MAX_WORKERS`). A
 backend deployed without the harness table composes serially: one worker, the honest
-default. `TDT_COMPOSE_WORKERS` (declared in `Settings`) overrides the rung for one run.
+default. `TDT_COMPOSE_WORKERS` (declared in `Settings`) overrides the rung for one run; a
+value in `.env` or an injected `Settings` reaches the executor through
+`Settings.compose_workers` when the process environment is unset.
 
 **Memory is accounted per worker.** Each child is a copy-on-write fork that only writes its
 own measure memo (bounded at `memo.MAX_MEASURED` entries) and one composed paper; the parent
-pays one page-table copy per child. The study records peak RSS per worker on the bench.
+pays one page-table copy per child. Peak RSS per worker was **not measured**: the bench
+records no RSS (`evidence/worklogs/lanes/compose-walk-speed-1.md`).
 """
 
 from __future__ import annotations
@@ -42,6 +49,10 @@ T = TypeVar("T")
 #: bound the copy-on-write memory a single compose request can multiply.
 MAX_WORKERS = 8
 ENV = "TDT_COMPOSE_WORKERS"
+#: How long the parent waits for one child's result before raising `TimeoutError`.
+RECV_TIMEOUT_S = 300.0
+#: How long `reap` waits for a child to exit before terminating it.
+JOIN_TIMEOUT_S = 10.0
 
 
 class Executor(Protocol):
@@ -64,8 +75,9 @@ class SerialExecutor:
 class ProcessExecutor:
     """Fork-per-batch workers over the parent's warm memory (see the module docstring)."""
 
-    def __init__(self, width: int) -> None:
+    def __init__(self, width: int, timeout: float = RECV_TIMEOUT_S) -> None:
         self.width = max(1, min(MAX_WORKERS, int(width)))
+        self.timeout = timeout
 
     def map(self, tasks: Sequence[Callable[[], T]]) -> list[T]:
         batch = list(tasks)
@@ -73,22 +85,30 @@ class ProcessExecutor:
             return [task() for task in batch]
         workers = min(self.width, len(batch))
         context = mp.get_context("fork")
-        chunks = [batch[index::workers] for index in range(workers)]
-        result: list[Any] = [None] * len(batch)
+        indices = slice_indices(len(batch), workers)
+        chunks = [[batch[index] for index in one] for one in indices]
+        arrivals: list[tuple[Sequence[int], Sequence[Any]]] = []
         processes: list[Any] = []
         connections: list[Any] = []
         try:
             for chunk in chunks:
                 parent, child = context.Pipe(duplex=False)
-                process = context.Process(target=_run_slice, args=(child, chunk), daemon=False)
+                # daemon: a child that spawns nothing must not outlive an abruptly killed parent.
+                process = context.Process(target=_run_slice, args=(child, chunk), daemon=True)
                 process.start()
                 child.close()
                 processes.append(process)
                 connections.append(parent)
             for worker, parent in enumerate(connections):
+                if not parent.poll(self.timeout):
+                    raise TimeoutError(
+                        f"compose fan-out worker {worker} did not answer in {self.timeout}s"
+                    )
                 try:
                     status, *rest = parent.recv()
-                except EOFError as exc:  # pragma: no cover - a child killed mid-batch
+                except EOFError as exc:
+                    # A child that died without a result is not re-run: unlike a raised
+                    # exception, its death is not deterministic.
                     raise RuntimeError("compose fan-out worker exited without a result") from exc
                 if status != "ok":
                     # Deterministic failure: re-run this slice serially so the parent raises
@@ -98,17 +118,36 @@ class ProcessExecutor:
                     raise RuntimeError(  # pragma: no cover - serial re-run raises first
                         f"compose fan-out worker failed: {rest[0]}: {rest[1]}"
                     )
-                for offset, value in enumerate(rest[0]):
-                    result[worker + offset * workers] = value
+                arrivals.append((indices[worker], rest[0]))
         finally:
             for parent in connections:
                 parent.close()
-            for process in processes:
-                process.join(timeout=10)
-                if process.is_alive():  # pragma: no cover - a child stuck past its slice
-                    process.terminate()
-                    process.join(timeout=10)
-        return result
+            reap(processes)
+        return place(arrivals, len(batch))
+
+
+def slice_indices(count: int, width: int) -> list[list[int]]:
+    """The input indices each worker carries: strided slices (`worker`, `worker + width`, ...)."""
+    workers = min(max(1, int(width)), max(1, count))
+    return [list(range(worker, count, workers)) for worker in range(workers)]
+
+
+def place(arrivals: Sequence[tuple[Sequence[int], Sequence[T]]], count: int) -> list[T]:
+    """Place each `(indices, values)` arrival at its input index, in whatever order it arrived."""
+    out: list[Any] = [None] * count
+    for indices, values in arrivals:
+        for index, value in zip(indices, values, strict=True):
+            out[index] = value
+    return out
+
+
+def reap(processes: Sequence[Any], timeout: float = JOIN_TIMEOUT_S) -> None:
+    """Join every child, then terminate and join any still alive past the timeout."""
+    for process in processes:
+        process.join(timeout=timeout)
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=timeout)
 
 
 def _run_slice(child: Any, chunk: Sequence[Callable[[], Any]]) -> None:
@@ -124,18 +163,36 @@ def _run_slice(child: Any, chunk: Sequence[Callable[[], Any]]) -> None:
 
 
 def resolve_width(configured: int | None = None) -> int:
-    """The fan-out width for this process: configured > env > the capacity rung > serial."""
+    """The fan-out width for this process: explicit > env > Settings > the capacity rung."""
     if configured is not None and configured > 0:
         return min(MAX_WORKERS, int(configured))
     raw = os.environ.get(ENV, "").strip()
     if raw.isdigit() and int(raw) > 0:
         return min(MAX_WORKERS, int(raw))
+    from_settings = _settings_width()
+    if from_settings > 0:
+        return from_settings
     return _capacity_width()
+
+
+def _settings_width() -> int:
+    """`Settings.compose_workers` (0 when unset, or when configuration cannot load).
+
+    The setting is declared with `TDT_COMPOSE_WORKERS` as its alias and reads `.env`; the
+    environment check above already covers a live variable, so this is how a value in `.env`
+    or an injected `Settings` reaches the executor.
+    """
+    try:
+        from app.config import load_settings
+
+        return min(MAX_WORKERS, max(0, int(load_settings().compose_workers)))
+    except Exception:
+        return 0
 
 
 def _capacity_width() -> int:
     """Read the repo's capacity table for the rung this process is on (1 when absent)."""
-    table = Path(__file__).resolve().parents[4] / "harness" / "harness.toml"
+    table = Path(__file__).resolve().parents[3] / "harness" / "harness.toml"
     if not table.is_file():
         return 1
     import tomllib

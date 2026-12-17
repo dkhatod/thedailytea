@@ -152,15 +152,26 @@ def walked(
         """A scale walk's composes in one batch: the same count and cost ledger as serial.
 
         The batch measures with the pure `cost`; this records the charges under the
-        candidate's identity, charges one call per step and returns the winning paper.
+        candidate's identity, charges one call per step and returns the winning paper. A direct
+        caller's compose carries no `.batch` (only `book._compose_at` builds one), so the steps
+        measure here serially, in step order, with the same count and cost ledger.
         """
         nonlocal composed_calls
         raw_batch = getattr(compose_at, "batch", None)
-        if raw_batch is None:  # pragma: no cover - the drawer always carries a batch
-            raise FlowError("the scale walk has no compose batch")
-        charges, paper, step, charged = raw_batch(
-            style, chosen, facts, cuts, frame, step_list, cost
-        )
+        if raw_batch is None:
+            papers: dict[float, PagePlan] = {}
+            charges: list[tuple[float, float]] = []
+            for one in step_list:
+                drawn = compose_at(style, chosen, facts, cuts, frame, one)
+                papers[one] = drawn
+                charges.append((one, cost(drawn, one, style, frame)))
+            charged_by_step = dict(charges)
+            winner = min(step_list, key=lambda one: charged_by_step[one])
+            paper, step, charged = papers[winner], winner, charged_by_step[winner]
+        else:
+            charges, paper, step, charged = raw_batch(
+                style, chosen, facts, cuts, frame, step_list, cost
+            )
         composed_calls += len(step_list)
         identity = identity_of(chosen)
         last_identity[0] = identity
