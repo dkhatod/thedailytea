@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from typing import Any
 
 from app.compose_families import OnStage
 from app.curated.contracts.common import Reason
@@ -44,6 +45,7 @@ from .arrange_compat import (
 from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
+from .errors import FlowError
 from .paper_shape import prints_alike
 from .stage_timer import timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
@@ -102,6 +104,7 @@ def walked(
     variants: tuple[Variant, ...] = (),
     sequence_reason: SequenceReason | None = None,
     on_stage: OnStage | None = None,
+    executor: Any | None = None,
 ) -> Composed:
     """Compose, keeping the choice it made and the reasons it printed.
 
@@ -229,25 +232,74 @@ def walked(
         budgeted, notes = axes.trials(
             variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
         )
-        for trial, axis in budgeted:
+        initial_rank = rank
+        precomputed: dict[int, tuple[tuple[float, ...], PagePlan | None]] = {}
+        width = max(1, int(getattr(executor, "width", 1)))
+        if executor is not None and width > 1:
+            pending = [
+                index
+                for index, (trial, _axis) in enumerate(budgeted)
+                if not prints_alike(candidate, trial, style, facts)
+            ]
+            if len(pending) > 1:
+
+                def rank_trial(index: int) -> tuple[int, tuple[float, ...], PagePlan | None]:
+                    trial, axis = budgeted[index]
+                    paper, trial_rank = search.rank(
+                        style,
+                        seed,
+                        facts,
+                        cuts,
+                        frame,
+                        steps,
+                        counted_compose,
+                        counted_cost,
+                        judge,
+                        trial,
+                        pinned_step=pinned,
+                    )
+                    kept = (
+                        paper
+                        if search.accepts(initial_rank, trial_rank, slot=axis.slot)
+                        else None
+                    )
+                    return index, trial_rank, kept
+
+                chunks = [pending[i::width] for i in range(min(width, len(pending)))]
+                measured = executor.map(
+                    [(lambda chunk=chunk: [rank_trial(i) for i in chunk]) for chunk in chunks]
+                )
+                for chunk_out in measured:
+                    for index, trial_rank, kept in chunk_out:
+                        precomputed[index] = (trial_rank, kept)
+        for index, (trial, axis) in enumerate(budgeted):
             tried.append(trial.name())
             if prints_alike(candidate, trial, style, facts):
                 continue
-            paper, trial_rank = search.rank(
-                style,
-                seed,
-                facts,
-                cuts,
-                frame,
-                steps,
-                counted_compose,
-                counted_cost,
-                judge,
-                trial,
-                pinned_step=pinned,
-            )
+            if index in precomputed and rank == initial_rank:
+                trial_rank, paper = precomputed[index]
+                composed_calls += 1
+                bucket = step_costs.setdefault(identity_of(trial), {})
+                bucket[pinned] = -trial_rank[1]
+                if paper is None and search.accepts(rank, trial_rank, slot=axis.slot):
+                    raise FlowError("fan-out rank lost the paper of an accepted trial")
+            else:
+                paper, trial_rank = search.rank(
+                    style,
+                    seed,
+                    facts,
+                    cuts,
+                    frame,
+                    steps,
+                    counted_compose,
+                    counted_cost,
+                    judge,
+                    trial,
+                    pinned_step=pinned,
+                )
             if not search.accepts(rank, trial_rank, slot=axis.slot):
                 continue
+            assert paper is not None
             comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
             candidate, composed, rank = trial, paper, trial_rank
             if axis.source == "plan_variant":

@@ -312,6 +312,7 @@ def compose(
                 variants=variants,
                 sequence_reason=sequence_reason,
                 on_stage=on_stage,
+                executor=workers,
             )
             winner_paper = (
                 with_critique(walked.paper, walked.trace, critique)
