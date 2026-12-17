@@ -206,7 +206,7 @@ def test_no_context_file_copies_a_rule_the_repository_root_owns() -> None:
 
 
 def test_no_context_file_or_index_states_an_unowned_tree_count() -> None:
-    """A number about the tree rots with the tree; name its owner (a command or constant) or drop it."""
+    """A number about the tree rots with the tree; name its owner or drop it."""
     for path in [*_context_files(), INDEX]:
         where = path.relative_to(ROOT).as_posix()
         found = TREE_COUNT.findall(path.read_text(encoding="utf-8"))

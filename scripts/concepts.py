@@ -38,7 +38,8 @@ Counting rules, so a number can be argued with: a consumer is a distinct file th
 (`from m import Name`, aliases included) or uses it qualified through an import alias
 (`import m as x` … `x.Name`). Text matches outside an import are not consumers.
 
-Usage: `python scripts/concepts.py [--check | --write | --find TERM | --families | --families-py] [--worktree]`.
+Usage: `python scripts/concepts.py [--check | --write | --find TERM | --families |
+--families-py] [--worktree]`.
 """
 
 from __future__ import annotations
@@ -52,10 +53,14 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import concept_families  # pyrefly: ignore[missing-import]
 import concept_scan  # pyrefly: ignore[missing-import]
 import tree_source  # pyrefly: ignore[missing-import]
-from concept_families import CAMEL, consumers_text, families, families_py  # pyrefly: ignore[missing-import]
+from concept_families import (  # pyrefly: ignore[missing-import]
+    CAMEL,
+    consumers_text,
+    families,
+    families_py,
+)
 from concept_scan import (  # pyrefly: ignore[missing-import]
     area_of,
     first_sentence,
