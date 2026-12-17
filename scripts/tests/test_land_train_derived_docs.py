@@ -4,9 +4,11 @@ Synthetic repo: every path `rederive_docs.PATHS` owns (`docs/adr/README.md`, `do
 `docs/projection-layer-design.md`, `scripts/view.py`) conflicts when two lanes edit it, resolves
 with `--ours` and the re-derive seam rewrites it; a conflict on a hand-written doc
 (`docs/decisions.md`) still stops the train naming the lane and the file. One real integration
-runs the train with the real `scripts/rederive.py` and the three real writers in a temp worktree
-of this repo, then proves the train's tree passes `test_projection_census`, `concepts.py --check`
-and `adr_index.py --check`.
+runs the train with the real `scripts/rederive.py` and the real writers (the docs writers plus
+`scripts/size_pins.py` on a conflict over `scripts/tests/test_check_sizes_write_tree.py`) in a
+temp worktree of this repo, then proves the train's tree passes `test_projection_census`,
+`concepts.py --check`, `adr_index.py --check`, `size_pins.py --check` and the real
+`test_check_sizes_write_tree.py`.
 """
 
 from __future__ import annotations
@@ -135,6 +137,21 @@ def _branch(tree: Path, floor: str, name: str, files: dict[str, str]) -> str:
     return sha
 
 
+def _pin_branch(tree: Path, floor: str, name: str, rel_new: str) -> str:
+    """A lane adding a >= 50 file and re-pinning the two name hashes with the real writer."""
+    lt._git(tree, "checkout", "-q", "-b", name, floor)
+    path = tree / rel_new
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"V{index} = {index}\n" for index in range(60)), encoding="utf-8")
+    ran = proc.run([sys.executable, "scripts/size_pins.py", "--write"], cwd=tree, timeout=120)
+    assert ran.code == 0, f"{ran.stdout}{ran.stderr}"
+    lt._git(tree, "add", "-A")
+    lt._git(tree, "commit", "-qm", f"{name}: new >= 50 file and re-pinned names")
+    sha = lt._git(tree, "rev-parse", "HEAD").strip()
+    lt._git(tree, "checkout", "-q", "--detach", floor)
+    return sha
+
+
 def _review(tree: Path, lane: str, sha: str) -> None:
     directory = tree / lt.REVIEWS
     directory.mkdir(parents=True, exist_ok=True)
@@ -162,11 +179,15 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "rerere.enabled")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
     suffix = uuid.uuid4().hex[:8]
-    lane_a, lane_b, lane_c = (
+    lane_a, lane_b, lane_c, lane_d, lane_e = (
         f"lane/ltdd-a-{suffix}",
         f"lane/ltdd-b-{suffix}",
         f"lane/ltdd-c-{suffix}",
+        f"lane/ltdd-d-{suffix}",
+        f"lane/ltdd-e-{suffix}",
     )
+    probe_a = "backend/tests/zz_budget_probe_a.py"
+    probe_b = "backend/tests/zz_budget_probe_b.py"
     tree = tmp_path / f"ltdd-{suffix}"
     origin = tmp_path / f"ltdd-origin-{suffix}.git"
     train: Path | None = None
@@ -223,9 +244,16 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         )
         facts = (tree / "scripts/facts.py").read_text(encoding="utf-8")
         sha_c = _branch(tree, floor, lane_c, {"scripts/facts.py": facts + "\n"})
-        _review(tree, lane_a, sha_a)
-        _review(tree, lane_b, sha_b)
-        _review(tree, lane_c, sha_c)
+        sha_d = _pin_branch(tree, floor, lane_d, probe_a)
+        sha_e = _pin_branch(tree, floor, lane_e, probe_b)
+        for lane, sha in (
+            (lane_a, sha_a),
+            (lane_b, sha_b),
+            (lane_c, sha_c),
+            (lane_d, sha_d),
+            (lane_e, sha_e),
+        ):
+            _review(tree, lane, sha)
         rec = lt.Recorder()
         cmds = land_train.Commands(
             rederive=land_train.default_rederive,
@@ -237,7 +265,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         )
         code = land_train.run(
             tree,
-            [lane_a, lane_b, lane_c],
+            [lane_a, lane_b, lane_c, lane_d, lane_e],
             base=floor,
             remote=str(origin),
             commands=cmds,
@@ -257,6 +285,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         assert "# Concepts\n" in (train / concepts).read_text(encoding="utf-8")
         final_readme = (train / readme).read_text(encoding="utf-8")
         assert "probe alpha" in final_readme and "probe beta" in final_readme
+        assert (train / probe_a).is_file() and (train / probe_b).is_file()
         for argv, tail in (
             (
                 [sys.executable, "-m", "pytest", "scripts/tests/test_projection_census.py", "-q"],
@@ -264,11 +293,22 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             ),
             ([sys.executable, "scripts/concepts.py", "--check"], 200),
             ([sys.executable, "scripts/adr_index.py", "--check"], 200),
+            ([sys.executable, "scripts/size_pins.py", "--check"], 200),
+            (
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "scripts/tests/test_check_sizes_write_tree.py",
+                    "-q",
+                ],
+                400,
+            ),
         ):
             ran = proc.run(argv, cwd=train, timeout=300)
             assert ran.code == 0, f"{' '.join(argv[1:])}: {ran.stdout[-tail:]}{ran.stderr[-2500:]}"
     finally:
-        for name in (lane_a, lane_b, lane_c):
+        for name in (lane_a, lane_b, lane_c, lane_d, lane_e):
             proc.run(("git", "branch", "-D", name), cwd=REPO)
         for path in (train, tree):
             if path is not None:

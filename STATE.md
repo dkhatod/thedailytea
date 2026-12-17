@@ -10,4 +10,6 @@ in `rederive.DOC_PINS` / `land_train.DERIVED` via a new `scripts/size_pins.py` (
 `test_check_sizes_write_tree.py` PINNED_WRITTEN_50 — the stacked new >=50 files (the derive-docs scripts), which
 is exactly what the new writer re-pins.
 
-**Next command:** write the red tests for `scripts/size_pins.py`, then the writer, then wire `rederive_docs.py`.
+**Checks owed at the end:** verify-changed, sizes, static, seam, rederive at the FINAL commit, `tip-audit --require-tip` (the lander's suite receipt), `make log-lint`.
+
+**Next command:** commit the derived census/docs and run the real-train integration.
