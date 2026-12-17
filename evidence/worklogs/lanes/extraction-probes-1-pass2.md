@@ -1,7 +1,7 @@
 # extraction-probes-1-pass2 — work log
 
-**Wall clock:** 2026-12-17T14:40:00-05:00 → (open)   **Commands:** 18   **Guarded seconds:** unknown
-**Tip at start:** 34aa4e13f   **Tip at end:** see `git log -1`   **Files touched:** 8 + worklog
+**Wall clock:** 2026-12-17T14:40:00-05:00 → 2026-12-17T15:55:00-05:00 (~75 min)   **Commands:** 24   **Guarded seconds:** unknown
+**Tip at start:** 34aa4e13f   **Tip at end:** see `git log -1`   **Files touched:** 9 + worklog
 
 ## LOG
 
