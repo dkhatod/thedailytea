@@ -362,7 +362,10 @@
    "targets": [
     "verify-static-changed"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/context_budget.py",
+    "scripts/context_map.py"
+   ],
    "ir": [
     "concepts"
    ],
@@ -1947,11 +1950,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 88,
+   "total": 93,
    "code": 42,
-   "docs": 11,
+   "docs": 14,
    "tests": 21,
-   "records": 14,
+   "records": 16,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2021,9 +2024,9 @@
    ]
   },
   "selftest": {
-   "total": 87,
+   "total": 89,
    "code": 32,
-   "docs": 7,
+   "docs": 9,
    "tests": 23,
    "records": 25,
    "code_files": [
@@ -2087,11 +2090,11 @@
    ]
   },
   "tip-audit": {
-   "total": 97,
+   "total": 100,
    "code": 29,
    "docs": 5,
    "tests": 17,
-   "records": 46,
+   "records": 49,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2144,11 +2147,11 @@
    ]
   },
   "scorecard": {
-   "total": 45,
+   "total": 46,
    "code": 20,
    "docs": 11,
    "tests": 2,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2987,7 +2990,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 21,
+  "json": 25,
   "brief": 0
  },
  "byte_baselines": {
