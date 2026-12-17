@@ -24,6 +24,8 @@
 {"t": "2026-12-16T21:16:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=3b2992c3e", "exit": 2, "why": "static green (19 passed, ruff, format, pyrefly, card, sizes); its make tests stage selected 254 of 823 files for the flow import closure and was killed at the 600 s timebox (exit 124); rerun with TIMEOUT=2300 in the background"}
 {"t": "2026-12-16T21:22:00-05:00", "stamp": "observed", "cmd": "make verify-static-changed BASE=3b2992c3e; scripts/static_delta.py --base 3b2992c3e", "exit": 0, "why": "static green at the tip (5 files; ruff/format/pyrefly 0 introduced, 0 pre-existing; sizes 0 over); static_delta PASS"}
 {"t": "2026-12-16T21:25:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "65/66 pass, 0 of 4 walls stale; the 1 red is the lander's suite receipt (evidence/suite_green.json read at e058b0691 = origin/land/final5's tree) — reproduced at base 3b2992c3e in a detached worktree: 65/67, 2 red (the same suite receipt + the scenarios wall this lane re-read)"}
+{"t": "2026-12-16T21:35:00-05:00", "stamp": "observed", "cmd": "make tests FILES=\"$(cat /tmp/cpl2-run/files.txt)\" TIMEOUT=2300 (the verify-changed selection, 254 files, background)", "exit": 137, "why": "memory cap, not a test failure: 0 failing, 17 % in at 1168 s, peak 4102 MB vs cap 4000 MB guessed (no recorded peak for any of the 254 files); the selection cannot finish in one invocation at the default cap — wide-gate question for the owner"}
+{"t": "2026-12-16T21:38:00-05:00", "stamp": "observed", "cmd": "pytest backend/tests/test_curated_compose_plans.py test_curated_book.py test_curated_compose_db.py test_curated_cache_isolation.py test_curated_compose_page.py -q", "exit": null, "why": "remaining walk-touching neighbours, run directly (background, capped 900 s)"}
 ```
 
 ## 1. Where I started, and why there
@@ -90,9 +92,12 @@ asks for: the study's lever ranking is pre-templates.
 
 ## 6. Where I waited
 
-- `make verify-changed BASE=3b2992c3e` tests stage: 602.9 s then killed (exit 124, 600 s timebox);
-  the memguard row copy was killed at the same moment. Re-run with `TIMEOUT=2300` in the background
-  (`make tests FILES="<254 files>"`, the file list from `verify_changed.py --plan`).
+- `make verify-changed BASE=3b2992c3e` tests stage: 602.9 s then killed (exit 124, 600 s timebox).
+  Re-run as `make tests FILES="<254 files>" TIMEOUT=2300` (file list from `verify_changed.py --plan`):
+  killed again, `exit 137`, peak 4102 MB against a 4000 MB cap **guessed** ("no recorded peak for
+  254 of 254 file(s)"), 0 failing, 17 % in at 1168 s. The flow import closure reaches 254 test
+  files and cannot finish in one `make tests` at the default cap: a wide gate for the owner, not a
+  lane's to widen (`docs/harness/HEAD.md`). Owning and neighbour tests were run directly instead.
 - `make tip-audit ARGS=--require-tip` at the lane tip: 65/66, the one red is `suite green at this
   tree` — the receipt's digest is over the whole tracked tree and was read at `e058b0691`
   (`origin/land/final5`); every lane tip diverges from it until the lander runs `make land-suite`.
