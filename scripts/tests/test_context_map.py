@@ -122,7 +122,11 @@ def test_describe_file_gives_layer_context_owner_tests_commands_and_inbound(tmp_
     assert record["tests"] == []
     assert record["commands"] == ["uv run pytest backend/tests/test_foo.py -q"]
     assert record["triggers"] == [
-        {"paths": ["backend/app/foo/"], "tier": "gated", "note": "Foo contract. Review docs/guide.md."}
+        {
+            "paths": ["backend/app/foo/"],
+            "tier": "gated",
+            "note": "Foo contract. Review docs/guide.md.",
+        }
     ]
     assert record["inbound"] == ["docs/other.md"]
     assert record["inbound_count"] == 1

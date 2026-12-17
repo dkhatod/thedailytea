@@ -74,7 +74,7 @@ def test_budgets_are_data_with_the_scout_values() -> None:
     assert by_id["L5"]["read"] is False
     assert budget.ALWAYS_READ_BUDGET == 8192
     assert budget.TASK_BUDGET == 32 * 1024
-    assert budget.TOKEN_NOTE == "bytes / 4 (approximation, not a tokenizer)"
+    assert budget.APPROXIMATION_NOTE == "bytes / 4 (approximation, not a tokenizer)"
 
 
 def test_clean_fixture_is_within_budget_and_green(tmp_path: Path, capsys: Any) -> None:
@@ -212,7 +212,7 @@ def test_scoreboard_has_the_five_rows_and_counts(tmp_path: Path) -> None:
     assert board["red_gates"] == {}
     assert set(board["task_minimal_bytes"]) == {"T1", "T2", "T3"}
     assert doc["layers"]["L4"]["files"] == 2
-    assert doc["token_note"] == budget.TOKEN_NOTE
+    assert doc["token_note"] == budget.APPROXIMATION_NOTE
 
 
 def test_write_and_check_evidence(tmp_path: Path, capsys: Any) -> None:

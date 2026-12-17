@@ -64,11 +64,11 @@ def test_scope_includes_docs_and_agents_pages_not_records() -> None:
 
 def test_tldr_must_open_a_line_within_the_first_20_lines() -> None:
     head = ["# Page", "", "intro line"] + ["filler"] * 11
-    early = "\n".join(head + ["**TL;DR:** the signpost.", "body"]) + "\n"
+    early = "\n".join([*head, "**TL;DR:** the signpost.", "body"]) + "\n"
     assert cut.has_tldr(early)
-    plain = "\n".join(head + ["TL;DR: the signpost."]) + "\n"
+    plain = "\n".join([*head, "TL;DR: the signpost."]) + "\n"
     assert cut.has_tldr(plain)
-    late = "\n".join(head + ["filler"] * 6 + ["**TL;DR:** too late."]) + "\n"
+    late = "\n".join([*head, *(["filler"] * 6), "**TL;DR:** too late."]) + "\n"
     assert not cut.has_tldr(late)
     prose = "\n".join(["# Page", "", "A page that needs more opens with a `**TL;DR:**`."]) + "\n"
     assert not cut.has_tldr(prose)
@@ -92,7 +92,10 @@ def test_scan_finds_big_pages_without_tldr_and_counts_them(tmp_path: Path) -> No
     assert result["scope_pages"] == 4
     assert result["over_cut"] == 2
     assert result["with_tldr"] == 1
-    assert result["top"][0] == {"path": "docs/big.md", "bytes": (root / "docs/big.md").stat().st_size}
+    assert result["top"][0] == {
+        "path": "docs/big.md",
+        "bytes": (root / "docs/big.md").stat().st_size,
+    }
 
 
 def test_write_baseline_then_check_is_green(tmp_path: Path) -> None:
@@ -132,9 +135,7 @@ def test_check_reds_when_a_baseline_entry_is_not_improved(tmp_path: Path, capsys
     assert "not improved" in out and "docs/big.md" in out
 
 
-def test_check_reds_on_a_stale_row_until_the_baseline_shrinks(
-    tmp_path: Path, capsys: Any
-) -> None:
+def test_check_reds_on_a_stale_row_until_the_baseline_shrinks(tmp_path: Path, capsys: Any) -> None:
     root = repo(tmp_path, {"docs/big.md": BIG})
     baseline = tmp_path / "baseline.json"
     assert cut.main(["--root", str(root), "--write-baseline", "--out", str(baseline)]) == 0
@@ -157,6 +158,7 @@ def test_write_baseline_refuses_to_add_or_grow_a_row(tmp_path: Path, capsys: Any
     assert cut.main(["--root", str(root), "--write-baseline", "--out", str(baseline)]) == 0
     before = baseline.read_bytes()
     write(root, "docs/new-big.md", BIG)
+    git(root, "add", "-A")
     assert cut.main(["--root", str(root), "--write-baseline", "--out", str(baseline)]) == 1
     assert baseline.read_bytes() == before
     assert "refuse" in capsys.readouterr().out.lower()
@@ -199,7 +201,7 @@ def test_default_report_prints_count_and_top_ten(tmp_path: Path, capsys: Any) ->
 
 @pytest.mark.parametrize("size,offender", [(8192, False), (8193, True)])
 def test_the_cut_is_exactly_8192_bytes(tmp_path: Path, size: int, offender: bool) -> None:
-    body = "# P\n\n" + ("a" * (size - 6))
+    body = "# P\n\n" + ("a" * (size - 5))
     assert len(body.encode()) == size
     root = repo(tmp_path, {"docs/exact.md": body})
     result = cut.scan(root)

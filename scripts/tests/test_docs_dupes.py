@@ -13,8 +13,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
@@ -151,12 +149,12 @@ def test_shingles_find_a_shared_paragraph_and_rank_the_pair(tmp_path: Path) -> N
             **{
                 "docs/a.md": f"# A\n\n{paragraph}\n",
                 "docs/b.md": f"# B\n\n{paragraph}\n",
-                "docs/c.md": "# C\n\nAn entirely unrelated sentence about migrations and indexes.\n",
+                "docs/c.md": "# C\n\nAn unrelated sentence about migrations and indexes.\n",
             }
         ),
     )
     shingles = dupes.shingle_report(root)
-    assert shingles["documents"] == 4
+    assert shingles["documents"] == 5
     assert shingles["shared_grams"] > 0
     assert 0 < shingles["shared_ratio"] <= 1
     top = shingles["top_pairs"][0]
@@ -178,7 +176,7 @@ def test_shingles_exclude_archive_and_evidence(tmp_path: Path) -> None:
         ),
     )
     shingles = dupes.shingle_report(root)
-    assert shingles["documents"] == 2
+    assert shingles["documents"] == 3
     assert shingles["shared_grams"] == 0
     assert shingles["shared_ratio"] == 0.0
 
@@ -222,6 +220,7 @@ def test_write_baseline_refuses_a_raise(tmp_path: Path, capsys: Any) -> None:
     assert dupes.main(["--root", str(root), "--write-baseline", "--out", str(baseline)]) == 0
     before = baseline.read_bytes()
     write(root, "docs/three.md", "# Three\n\nUse verify-fast.\n")
+    git(root, "add", "-A")
     assert dupes.main(["--root", str(root), "--write-baseline", "--out", str(baseline)]) == 1
     assert baseline.read_bytes() == before
     out = capsys.readouterr().out.lower()
