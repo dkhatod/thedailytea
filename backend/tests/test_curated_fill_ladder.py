@@ -166,9 +166,7 @@ def test_the_ladder_runs_on_the_settled_paper_and_fills_it(monkeypatch: Any) -> 
         measured.append(paper.printed_bodies[ITEM].end_block)
         return real_openings(style, paper, tried)
 
-    #: `fill_ladder` is split out of `settle_ends` and binds `_fill_openings` by value, so the
-    #: patch must land on the module that calls it, not on its defining module.
-    monkeypatch.setattr(fill_ladder, "_fill_openings", openings)
+    monkeypatch.setattr(fill_ladder, "_fill_openings", openings)  # bound by value (split module)
     #: The search's choice, as `settle_winner` reads it: a candidate exists, so the settle replays
     #: the pinned walk and never composes again (`compose` below is the fallback it does not take).
     winner = Composed(
