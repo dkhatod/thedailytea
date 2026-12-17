@@ -14,6 +14,8 @@
 {"t": "~13:38", "stamp": "observed", "cmd": "make verify-changed BASE=34d5c55b4 --plan", "exit": 0, "why": "fallback named: plugin files opened by path; whole-suite fallback not run in a lane"}
 {"t": "~13:40", "stamp": "observed", "cmd": "uv run pytest -q backend/tests/test_fetch_budget.py ... (17 files, TEST_DATABASE_URL=...); plugin tests (6 files)", "exit": 0, "why": "63 passed (DB deferral/rollback included) and 153 passed"}
 {"t": "~13:45", "stamp": "derived", "cmd": "uv run pytest -q scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py", "exit": 0, "why": "76 passed; type-ignore population 380"}
+{"t": "~14:00", "stamp": "derived", "cmd": "uv run python scripts/sabotage.py --strict-coverage --only card-currency (after anchoring it on explain_provenance_rows.py)", "exit": 0, "why": "47/47 BITE; the card-currency mutation anchor moved with the provenance split"}
+{"t": "~14:05", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (clean trip 409fb8a28) && make tip-audit ARGS=--require-tip", "exit": 0, "why": "walls green at 409fb8a28: sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76; tip-audit 69/70 with only the suite receipt red (lander's)"}
 ```
 
 **Wall clock:** 2026-12-17T12:45:00-05:00 → 2026-12-17T14:05:00-05:00 (80 min, open)

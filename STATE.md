@@ -74,8 +74,13 @@ Review spec: harness-local/agent-workflow/reviews/refresh-decisions-1.json (4 bl
   ("load site: plugins/rss/rss/__init__.py, plugins/substack/substack/__init__.py,
   plugins/youtube/youtube/__init__.py is opened by path, not imported") and the whole-suite fallback
   was not run in the lane (HEAD: never verify-fast/full in a lane); owning tests + walls run instead.
-- `rederive.py` at the final commit (census/EXPECTED/reachable/report/stamps); `tip-audit
-  --require-tip`; `log-lint`: see worklog receipts below.
+- `rederive.py` at the final commit fa9... (clean): census 97, EXPECTED 174, reachable live 307,
+  report --check green, 0 of 4 walls stale.
+- Walls re-read at 409fb8a28 (green each): sabotage 47/47 BITE exit 0 (136.1 s), parameter-proofs
+  17/17 (65.4 s), scenarios 49 (6.9 s), parity 76 passed (11.9 s); stamps committed alone
+  (fa8722300). `tip-audit --require-tip`: 69/70, 0 of 4 STALE, only red = the suite receipt
+  (lander's `make land-suite`).
+- `log-lint`: this lane's log passes (not in the red list; 36 pre-existing red histories).
 
 ## Next command
 Lander: review, merge, land-suite for the suite receipt at the merge tree, push. Gated tier: both
