@@ -69,7 +69,29 @@ selection, receipts, tests_cmd, memguard) 84 passed.
 - `static_delta --base c7178e1f5`: **PASS** (0 introduced, 0 pre-existing).
 - `scripts/rederive.py`: census 95, EXPECTED 170, reachable 302, report page unchanged; walls
   re-read: sabotage 43/43 (exit 0), parity 76 passed, parameter-proofs 17/17, scenarios 49.
-- `make tip-audit ARGS=--require-tip`: recorded after `make land-suite` (see below).
+- `make land-suite` (clean tree, 765 s): **green** — 1854 passed, 4 skipped, 0 failed; receipt
+  `evidence/suite_green.json` digest `1f763b4e867d`, sha `ce08597a9fe4`; committed alone.
+- `make tip-audit ARGS=--require-tip`: **66/66, 0 red, 0 of 4 walls STALE**, tree clean.
+
+### The 6 land-suite reds the merge produced (all fixed forward)
+
+A first `make land-suite` after the merge read 6 failed / 1848 passed in 986 s:
+
+1. `test_check_sizes_write_tree::test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget` —
+   the stack shrank `run_core.py` 619→566, `test_visibility_report_stability.py` 432→136,
+   `tests_cmd.py` 298→287 but final5 carried the old budgets. Fixed with the **filtered**
+   `check_sizes.py --write <3 paths>`; the unfiltered `--write` is a trap — it drops every
+   under-50-line budget from the table (596-line diff) and was reverted. Then `PINNED_WRITTEN_50`
+   was re-pinned to the merged union (`db6b192e…`).
+2. `test_concepts::test_the_committed_ledger_is_not_stale` — `docs/concepts.md` taken from the
+   stack at merge time; `make concepts ARGS=--write` + commit (the `--check` compares against
+   HEAD, so it stays red until committed).
+3. `test_projection_census` ×3 — §3 line counts (`tests_cmd.py` 298→287, `verify_changed.py`
+   382→437), §6 consumer counts (tip-audit 62/25/3/11/23 → 64/25/3/11/25; sum 270 → 272) and
+   wall inputs (scenarios 127 → 119; `scripts/lanes.py` is parameter-proofs only now) — all
+   followed `census.json`.
+4. `test_mem_profile::test_the_real_guard_writes_a_line_this_parser_reads` — 30 s memguard cap
+   hit under 1848 concurrent tests; passes alone (41 s) — load flake, not a defect.
 
 ## Dead ends and their price
 
