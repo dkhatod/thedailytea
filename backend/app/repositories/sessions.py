@@ -72,19 +72,6 @@ class SessionRepository(BaseRepository):
         digest = tokens.hash_token(current_token) if current_token is not None else None
         return self._summary(record, current_digest=digest)
 
-    async def revoke(self, session_id: uuid.UUID) -> None:
-        """Revoke one of this user's sessions, or raise `NotFoundError` (404).
-
-        A delete that matches no row is the same answer as one that matches
-        another user's row, so the caller cannot probe (§3).
-        """
-        result = await self._session.execute(
-            text("DELETE FROM sessions WHERE id = :id AND user_id = :user_id"),
-            {"id": session_id, "user_id": self.user_id},
-        )
-        if rowcount(result) == 0:
-            raise NotFoundError("session")
-
     async def revoke_others(self, *, keep_token: str) -> int:
         """Revoke this user's sessions except the one presenting `keep_token`."""
         result = await self._session.execute(

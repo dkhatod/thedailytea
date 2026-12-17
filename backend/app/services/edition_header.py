@@ -4,33 +4,19 @@ An edition is numbered and dated by the paper, not by the engine that printed it
 both composers read the same header here rather than each keeping its own copy. The
 legacy composer carried these three reads inside `ComposeService.header` until the
 curated engine arrived (step 5, `TASK-DK0377`); one home is what keeps a curated paper's
-numbering and dating identical to a legacy paper's.
+numbering and dating identical to a legacy paper's. The snapshot itself (counts, state
+word, deferral) is `edition_counts.frozen_sources`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime
 
-from app.composition.pipeline import ItemRef
-from app.core.schedule import parse_timezone
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
-
-#: "Fresh" for the source snapshot: the source produced something within a day.
-FRESH_WINDOW = timedelta(hours=24)
-
-
-def local_date(now: datetime, schedule: Mapping[str, object]) -> date:
-    """The edition's `local_date`: the owner's calendar day, UTC on failure.
-
-    The schedule contract (parsing, DST rules, slot math) is `app.core.schedule`
-    (rule L); here only the calendar day is needed.
-    """
-    try:
-        tz = parse_timezone(schedule["timezone"])
-    except (KeyError, ValueError):
-        return now.astimezone(UTC).date()
-    return now.astimezone(tz).date()
+from app.services.edition_counts import FRESH_WINDOW as FRESH_WINDOW
+from app.services.edition_counts import frozen_sources
+from app.services.edition_day import local_date
 
 
 async def edition_header(
@@ -45,24 +31,9 @@ async def edition_header(
     """The edition's number, date and source snapshot. Reads only.
 
     `refused` is what the pool's paywall gate turned away, per source alias
-    (`app.composition.paywall`): the count is frozen here because the items
-    behind it are, by design, not in the edition. A source with no claim at
-    all is absent from it, so an ordinary feed's snapshot is unchanged.
+    (`app.composition.paywall`); `pending` counts queued stories and `owed_pictures`
+    the unmeasured ones, so an omission is named (ADR-0091 am. 03/04).
     """
     number = await reads.next_edition_number(profile.id)
-    pool_by_source: dict[str, list[ItemRef]] = {}
-    for candidate in pool:
-        pool_by_source.setdefault(candidate.ref.source_alias, []).append(candidate.ref)
-    frozen_sources: dict[str, dict[str, object]] = {
-        source.alias: {
-            "source_id": str(source.source_id),
-            "name": source.name,
-            "priority": source.priority,
-            "fresh": any(
-                ref.clock >= now - FRESH_WINDOW for ref in pool_by_source.get(source.alias, [])
-            ),
-            **({"paywall": refused[source.alias]} if source.alias in refused else {}),
-        }
-        for source in sources
-    }
-    return number, local_date(now, profile.schedule), frozen_sources
+    frozen = frozen_sources(sources, pool, refused, now)
+    return number, local_date(now, profile.schedule), frozen

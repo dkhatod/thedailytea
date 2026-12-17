@@ -87,7 +87,7 @@ def face_blocks(style: Style) -> list[str]:
                     f"\tsrc: url('/fonts/curated/{font.file}') format('woff2');",
                     "\tfont-weight: 400;",
                     "\tfont-style: normal;",
-                    "\tfont-display: block;",
+                    "\tfont-display: swap;",
                     "}",
                 ]
             )

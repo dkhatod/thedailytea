@@ -848,7 +848,9 @@ export class ReaderState {
   this.frameNotice = null;
   const url = (name: string) => base.replace(/[^/]+$/, name);
   const read = async (name: string) => {
-   const response = await fetch(url(name));
+   // `include` matches the head preload's `crossorigin="use-credentials"` so the
+   // preloaded plan is reused instead of fetched a second time (read-path-1).
+   const response = await fetch(url(name), { credentials: 'include' });
    if (!response.ok) return { status: response.status, plan: null };
    const plan = await response.json() as PagePlan;
    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);

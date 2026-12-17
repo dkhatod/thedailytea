@@ -10,14 +10,18 @@ Plugins receive the client built here as `ctx.http`. It enforces:
   and every address must be public. Private, loopback, link-local, multicast,
   reserved and unspecified ranges are rejected.
 - **A redirect limit.**
+- **A per-host budget** (`app.fetch.budget`, ADR-0091 am. 03): a token bucket and a
+  concurrency cap per host, and a deferral window from `Retry-After` (seconds or
+  HTTP-date) or `Cache-Control: max-age`. A deferred request answers 429 with
+  `Retry-After` and `X-Tea-Host-Budget: deferred` — a return flag, never an exception
+  and never a drop.
 
 Known MVP gap: the check resolves the name, then the connection resolves it
 again (a DNS-rebinding window). Pinning the checked address needs a custom
 connection pool; recorded in docs/adr/0009.
 
-Not yet here (docs/plugins.md §5): per-host rate limits, retry with backoff,
-and the shared response cache. Conditional GETs need the SDK to let a plugin
-write `ctx.state`, which is a separate SDK change.
+Not yet here (docs/plugins.md §5): retry with backoff and the shared response
+cache. Conditional GETs are a plugin's own `ctx.state` (ETag, If-Modified-Since).
 
 This module imports nothing from the domain layers (import-linter contract
 "The fetch layer does not depend on domain layers").
@@ -25,19 +29,23 @@ This module imports nothing from the domain layers (import-linter contract
 
 from __future__ import annotations
 
-import asyncio
-import ipaddress
-import socket
-from collections.abc import Awaitable, Callable
-
 import httpx
+
+from app.fetch.address import Resolver, is_public_address, system_resolver
+from app.fetch.budget import BudgetTransport, HostBudget
+
+__all__ = [
+    "BlockedDestinationError",
+    "ResponseTooLargeError",
+    "build_client",
+    "is_public_address",
+    "system_resolver",
+]
 
 USER_AGENT = "TheDailyTea/0.1 (+self-hosted feed reader)"
 DEFAULT_TIMEOUT_S = 10.0
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 5
-
-Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
 class BlockedDestinationError(httpx.TransportError):
@@ -46,24 +54,6 @@ class BlockedDestinationError(httpx.TransportError):
 
 class ResponseTooLargeError(httpx.TransportError):
     """The response body exceeded the size cap."""
-
-
-async def system_resolver(host: str, port: int) -> list[str]:
-    """Every address `host` resolves to, through the OS resolver."""
-    loop = asyncio.get_running_loop()
-    infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    return [str(info[4][0]) for info in infos]
-
-
-def is_public_address(address: str) -> bool:
-    """True only for globally routable unicast addresses."""
-    try:
-        ip = ipaddress.ip_address(address.split("%", 1)[0])
-    except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    return ip.is_global and not ip.is_multicast
 
 
 class GuardedTransport(httpx.AsyncBaseTransport):
@@ -137,8 +127,9 @@ def build_client(
     `inner` and `resolver` exist for tests: pass an `httpx.MockTransport` and a
     fake resolver to exercise the guard without the network.
     """
+    guarded = GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes)
     return httpx.AsyncClient(
-        transport=GuardedTransport(inner, resolver=resolver, max_bytes=max_bytes),
+        transport=BudgetTransport(guarded, budget=HostBudget()),
         timeout=httpx.Timeout(timeout_s),
         follow_redirects=True,
         max_redirects=MAX_REDIRECTS,

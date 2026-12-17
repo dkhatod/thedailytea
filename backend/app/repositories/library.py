@@ -236,11 +236,6 @@ _BUNDLES = (
     " GROUP BY t ORDER BY count(*) DESC, t"
 )
 
-# A bulk edit resolves its selection to ids first, so these two statements are
-# one fixed shape: no filter reaches a write. The selection is read and written
-# in one transaction, so a bulk edit is still all-or-nothing.
-_IDS = "SELECT s.id" + _FROM + " WHERE s.user_id = :user_id AND s.archived_at IS NULL" + _FILTERS
-
 # `set_*` say which field the reader stated; an unstated field keeps its value,
 # so a PATCH of one field never clears the others (`None` does clear a field).
 _UPDATE_LINKS = (
@@ -264,12 +259,6 @@ _ONE_LINK = (
     " FROM profile_sources ps"
     " WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id"
     " AND ps.source_id = :source_id"
-)
-
-_COUNT_LINKS = (
-    "SELECT count(*) FROM profile_sources ps"
-    " WHERE ps.user_id = :user_id AND ps.profile_id = :profile_id"
-    " AND ps.source_id = ANY(CAST(:ids AS uuid[]))"
 )
 
 
@@ -321,18 +310,6 @@ class LibraryRepository(BaseRepository):
             by_kind=by_kind,
             by_bundle=by_bundle,
         )
-
-    async def filtered_ids(self, filters: LibraryFilters) -> list[uuid.UUID]:
-        """Every source the filters select, for a bulk edit over a filter."""
-        rows = await self._session.execute(
-            text(_IDS),
-            {
-                **_filter_params(filters),
-                "user_id": self.user_id,
-                "quiet_days": QUIET_DAYS,
-            },
-        )
-        return [row[0] for row in rows.all()]
 
     async def link(self, *, profile_id: uuid.UUID, source_id: uuid.UUID) -> PaperSource:
         """One paper's link, or `NotFoundError` for a source it does not hold."""
@@ -399,18 +376,6 @@ class LibraryRepository(BaseRepository):
                 {"user_id": self.user_id, "profile_id": profile_id, "ids": source_ids},
             )
         )
-
-    async def count_links(self, *, profile_id: uuid.UUID, source_ids: list[uuid.UUID]) -> int:
-        """How many of these ids are links of this user in this paper.
-
-        The all-or-nothing check: a bulk edit that names one source the paper
-        does not hold writes nothing, so a stale id cannot half-apply.
-        """
-        row = await self._session.execute(
-            text(_COUNT_LINKS),
-            {"user_id": self.user_id, "profile_id": profile_id, "ids": source_ids},
-        )
-        return int(row.scalar_one())
 
     # --- Internals -----------------------------------------------------------
 

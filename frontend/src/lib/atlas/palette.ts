@@ -43,8 +43,3 @@ export const GROUND = {
 	day: { paper: '#f5efe3', ink: '#1f1a14', accent: '#7a2a18', muted: '#6f6656' },
 	night: { paper: '#171310', ink: '#f0e6d2', accent: '#d97b5a', muted: '#a8977d' }
 } as const;
-
-/** A hue key for any shelf index, so any number of shelves gets a colour. */
-export function hueKeyFor(index: number): string {
-	return HUE_ORDER[index % HUE_ORDER.length];
-}

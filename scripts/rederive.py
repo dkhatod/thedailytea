@@ -3,8 +3,8 @@
 A new script this week cost five hand bumps: `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin `scripts/reachable_pins.json`,
 the projection census `evidence/projection/census.json`, the report page
-`harness/report/report.{md,html}`, and the wall stamps `scripts/tip_stamps.json`; the generated
-docs (ADR index, concepts ledger, projection quotes) are `rederive_docs.py`'s. Each has one
+`harness/report/report.{md,html}`, the wall stamps `scripts/tip_stamps.json`, and the budget pins
+(`size_budgets.json` + its pin test) and generated docs are `rederive_docs.py`'s. Each has one
 writer; this is the order they run in, and what each pin can and cannot derive:
 
     pin                                 derived by                       cannot derive
@@ -22,13 +22,13 @@ writer; this is the order they run in, and what each pin can and cannot derive:
                                         tree)                            wall: only its own
                                                                          command's run signs it
 
-**Order.** `rederive_docs` rewrites the ADR index and the concepts ledger first: the census counts
-those two docs as consumers. `census.py` next: it walks the tracked tree (module set, Makefile
-targets, wall inputs), so a moved scope is read before anything derived from that population. Then
-`EXPECTED` and the reachable counts, both plain reads of the same tree, then the projection quotes
-from the fresh census. Then the report page: live facts (`check_sizes`, `explain --map`) move with
-the scope table or Makefile; provenance names the commit and cleanliness it measured. Last stamps:
-`refresh` compares each wall's `git ls-tree HEAD` input digest, true at a commit, never mid-edit.
+**Order.** `rederive_docs` runs the size pins first (a raise refuses before anything writes), then
+the ADR index and concepts ledger: the census counts those two docs as consumers. `census.py` next:
+it walks the tracked tree (module set, Makefile targets, wall inputs), so a moved scope is read
+before anything derived from that population. Then `EXPECTED`, reachable counts, and projection
+quotes from the fresh census. Then the report page: live facts (`check_sizes`, `explain --map`)
+move with the scope table or Makefile; provenance names the commit and cleanliness it measured.
+Last stamps: `refresh` compares each wall's `git ls-tree HEAD` input digest, true at a commit.
 
 **A dirty tree** gets the worktree-derived pins (census, EXPECTED, reachable, docs) and skips the
 commit-pinned report and stamps, saying why: they name a commit, not this tree. Commit, run again.

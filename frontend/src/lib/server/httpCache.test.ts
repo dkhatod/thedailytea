@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import {
+	appendVary,
+	acceptsGzip,
+	EDITION_HTML_CACHE_CONTROL,
+	etagFor,
+	ifNoneMatchMatches,
+	PLAN_CACHE_CONTROL,
+	weakEtagFor
+} from './httpCache';
+
+describe('HTTP validators and encoding (read-path-1)', () => {
+	it('builds a strong ETag from the exact bytes', () => {
+		const etag = etagFor('hello');
+		expect(etag.startsWith('"') && etag.endsWith('"')).toBe(true);
+		expect(etagFor('hello')).toBe(etag);
+		expect(etagFor('hello!')).not.toBe(etag);
+	});
+
+	it('builds a weak ETag shared across content-codings, from the JSON bytes', () => {
+		const etag = weakEtagFor('{"pages":[]}');
+		expect(etag.startsWith('W/"') && etag.endsWith('"')).toBe(true);
+		expect(weakEtagFor('{"pages":[]}')).toBe(etag);
+		expect(weakEtagFor('{"pages":[1]}')).not.toBe(etag);
+	});
+
+	it('matches If-None-Match weakly, over lists, and for *', () => {
+		const etag = etagFor('body');
+		expect(ifNoneMatchMatches(etag, etag)).toBe(true);
+		expect(ifNoneMatchMatches(`W/${etag}`, etag)).toBe(true);
+		// A stored strong tag still matches a weak validator (both drop W/).
+		const weak = weakEtagFor('body');
+		expect(ifNoneMatchMatches(etag, weak)).toBe(true);
+		expect(ifNoneMatchMatches(weak, weak)).toBe(true);
+		expect(ifNoneMatchMatches(`"other", ${etag}`, etag)).toBe(true);
+		expect(ifNoneMatchMatches('*', etag)).toBe(true);
+		expect(ifNoneMatchMatches('"other"', etag)).toBe(false);
+		expect(ifNoneMatchMatches(null, etag)).toBe(false);
+		expect(ifNoneMatchMatches('', etag)).toBe(false);
+	});
+
+	it('accepts gzip only when the client allows it', () => {
+		expect(acceptsGzip('gzip, br')).toBe(true);
+		expect(acceptsGzip('br;q=1, gzip;q=0.5')).toBe(true);
+		expect(acceptsGzip('gzip;q=0')).toBe(false);
+		expect(acceptsGzip('identity')).toBe(false);
+		expect(acceptsGzip(null)).toBe(false);
+	});
+
+	it('appends Vary without clobbering an existing value', () => {
+		expect(appendVary(null, 'Accept-Encoding')).toBe('Accept-Encoding');
+		expect(appendVary('cookie', 'Accept-Encoding')).toBe('cookie, Accept-Encoding');
+		expect(appendVary('Cookie, accept-encoding', 'Accept-Encoding')).toBe(
+			'Cookie, accept-encoding'
+		);
+	});
+
+	it('keeps the edition HTML private and the plan immutable', () => {
+		expect(EDITION_HTML_CACHE_CONTROL).toContain('private');
+		expect(EDITION_HTML_CACHE_CONTROL).toContain('stale-while-revalidate');
+		expect(PLAN_CACHE_CONTROL).toBe('private, max-age=31536000, immutable');
+	});
+});
