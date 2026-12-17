@@ -187,6 +187,12 @@ def install() -> None:
         return timed_fetch
 
     ps._whole_from = whole_from
+    # Modules that imported `_whole_from` by name before this wrap: rebind so the probe counts
+    # every picture the pass reads (measured 2026-12-18: the wrap missed `picture_owed`, so a
+    # tree that had just decoded 8 pictures reported `decoded=0`).
+    for module in (po, psl):
+        if hasattr(module, "_whole_from"):
+            module._whole_from = whole_from
 
 
 def _collect_urls(node: Any, out: set[str]) -> None:

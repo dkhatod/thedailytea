@@ -150,3 +150,19 @@ def test_registered_as_a_non_gate_verb() -> None:
     assert 'target="pictures-probe"' in non_gates
     provenance = (SCRIPTS / "explain_provenance.py").read_text()
     assert '"pictures-probe"' in provenance
+
+
+def test_install_wraps_the_whole_file_fetch_for_every_caller() -> None:
+    """RED before: `picture_owed` imported `_whole_from` by name before the wrap, so the pass's
+    eight fetches read as `decoded=0` in the probe's JSON (measured 2026-12-18 on c9b96b43f)."""
+    from pictures_probe import install
+
+    import app.services.picture_owed as po
+    import app.services.picture_sizes as ps
+
+    before = ps._whole_from
+    install()
+    assert ps._whole_from is not before, "the probe wraps the whole-file fetch"
+    assert getattr(po, "_whole_from", ps._whole_from) is ps._whole_from, (
+        "a module holding a pre-wrap binding would under-report its decodes"
+    )

@@ -421,6 +421,8 @@ def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:
     """
 
     async def fetch(url: str) -> Decoded:
+        from app.fetch import ResponseTooLargeError
+
         try:
             async with http.stream("GET", url, headers={"Accept": "image/*"}) as response:
                 if response.status_code >= 400:
@@ -434,6 +436,10 @@ def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:
                     if len(chunks) > MAX_DECODE_BYTES:
                         return Decoded(refused=True)
                 return Decoded(body=bytes(chunks))
+        except ResponseTooLargeError:
+            # The guarded client's byte cap answered before the decode's own ceiling could read
+            # the file: a cost decision about the bytes, never a fact about the picture.
+            return Decoded(refused=True)
         except (httpx.HTTPError, TimeoutError):
             return Decoded()
 

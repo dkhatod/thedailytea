@@ -26,9 +26,9 @@ import uuid
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services import picture_sizes
 from app.services.picture_facts_store import PictureFactsStore
 from app.services.picture_passes import DecodePasses
-from app.services.picture_sizes import _whole_from
 from app.services.picture_slice import (
     OWED_PER_COMPOSE as OWED_PER_COMPOSE,
 )
@@ -106,10 +106,13 @@ async def pay_owed_for_paper(
     if http is None:
         # The tick may hand no client (a scheduled ingest's refresh builds and closes its own):
         # the pass builds one rather than returning before reading a picture (measured
-        # 2026-12-17: the pass was handed None and decoded zero pictures in production).
+        # 2026-12-17: the pass was handed None and decoded zero pictures in production). Its
+        # byte cap is the decode's own ceiling (`MAX_DECODE_BYTES`, 8 MB), not the fetch
+        # layer's 5 MB default: a 5-8 MB picture the decode accepts used to hit the transport
+        # cap and became a failed slice, retried on every run.
         from app.fetch import build_client
 
-        async with build_client() as client:
+        async with build_client(max_bytes=picture_sizes.MAX_DECODE_BYTES) as client:
             await pay_owed_for_paper(
                 session, user_id=user_id, http=client, limit=limit, passes=passes
             )
@@ -118,7 +121,7 @@ async def pay_owed_for_paper(
         stats = await pay_owed(
             session,
             user_id=user_id,
-            fetch=_whole_from(http),
+            fetch=picture_sizes._whole_from(http),
             limit=limit,
             passes=passes if passes is not None else DecodePasses(),
         )

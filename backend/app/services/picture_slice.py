@@ -12,8 +12,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.picture_budgets import MatteBudget, SubjectBudget
 from app.services.picture_decode import measure_body
 from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
+from app.services.picture_owed_state import OwedStateStore, facts_params
 from app.services.picture_passes import DecodePasses
 from app.services.picture_sizes import Decoded
 
@@ -37,10 +39,11 @@ OWED_PER_INGEST = 16
 type DecodeFetch = Callable[[str], Awaitable[Decoded]]
 
 #: How many pictures one slice fetches and measures at once when it spends no matting model.
-#: Downloads overlap and the CPU passes run in threads (Pillow and onnxruntime release the GIL);
-#: the cap is half the cores at most, so the machine's other work stays alive. A slice that
-#: spends the matte runs one picture at a time: a photograph's matte peaks at 13.6 GB resident
-#: (measured 2026-12-17, birefnet-portrait) and two in one process is how a run reaches 15 GB.
+#: Downloads overlap and each picture's CPU passes run in their own thread (Pillow and
+#: onnxruntime release the GIL), measured 1.6x on 8 real pictures with u2netp; the cap is half
+#: the cores at most, so the machine's other work stays alive. A slice that spends the matte runs
+#: one picture at a time: a photograph's matte peaks at 13.6 GB resident (measured 2026-12-17,
+#: birefnet-portrait) and two in one process is how a run reaches 15 GB.
 PICTURE_BATCH = max(1, min(4, (os.cpu_count() or 2) // 2))
 
 
@@ -136,23 +139,40 @@ async def owed_rows(
     user_id: uuid.UUID,
     store: PictureFactsStore | None = None,
     limit: int = OWED_PER_COMPOSE,
+    state: OwedStateStore | None = None,
+    params: Mapping[str, Any] | None = None,
+    now: float | None = None,
+    only: Collection[str] | None = None,
+    respect_clock: bool = True,
 ) -> list[Owed]:
-    """The paper's latest versions whose picture states no facts, cheapest first.
+    """The paper's latest versions whose picture states no facts, **oldest owed first**.
 
     `DISTINCT ON` reads the version the paper actually prints; a newer version that measured its
     picture wins over an older one that did not, and an archived source states nothing to print.
     An address the store already answers is not owed: the store is the record of what has been
-    measured, and a debt list that ignored it would pay the same pictures for ever.
+    measured, and a debt list that ignored it would pay the same pictures for ever. The order is
+    the debt's own age (`items.created_at`, nulls first, then item id), fair across a pool whose
+    item order is insertion order (Linkwarden's `getLinkBatchFairly`: oldest owed first).
+
+    `only` narrows the debt to a set of addresses (the page-need join point: pay exactly the
+    pictures the plan prints); `state` is the attempt ledger (`picture_owed_state`): a key that
+    is deferred with a clock still in the future or out of attempts is still owed, but not
+    attempted again on this slice. `params` is the attempt's idempotency params
+    (`facts_params()` by default).
     """
     facts = store or PictureFactsStore.at()
+    ledger = state or OwedStateStore.at()
+    attempt_params = facts_params() if params is None else dict(params)
     rows = await session.execute(
         text(
-            "SELECT DISTINCT ON (iv.item_id) iv.item_id, iv.payload"
+            "SELECT item_id, payload FROM ("
+            " SELECT DISTINCT ON (iv.item_id) iv.item_id, iv.payload, i.created_at"
             " FROM item_versions iv"
             " JOIN items i ON i.id = iv.item_id"
             " JOIN sources s ON s.id = i.source_id"
             " WHERE i.user_id = :u AND s.archived_at IS NULL"
             " ORDER BY iv.item_id, iv.revision DESC"
+            ") latest ORDER BY latest.created_at ASC NULLS FIRST, latest.item_id ASC"
         ),
         {"u": user_id},
     )
@@ -162,6 +182,8 @@ async def owed_rows(
         address = owed_address(row["payload"])
         if address is None:
             continue
+        if only is not None and address not in only:
+            continue
         if address in seen:
             # A stock picture shared by twelve items is one address and one decode: the debt is
             # per address, so the slice does not spend its allowance on the same file twice.
@@ -169,6 +191,9 @@ async def owed_rows(
         seen.add(address)
         stored = facts.read(address)
         if stored is not None and stored.facts_version == FACTS_VERSION:
+            continue
+        record = ledger.read(address, attempt_params)
+        if respect_clock and record is not None and not record.may_attempt(now):
             continue
         owed.append(
             Owed(item_id=row["item_id"], address=address, lead=owed_lead(row["payload"], address))
@@ -178,6 +203,22 @@ async def owed_rows(
     return owed
 
 
+async def count_owed(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    store: PictureFactsStore | None = None,
+) -> int:
+    """How many distinct pictures this paper still owes a measurement, whatever their clock.
+
+    The reader-visible count: deferred and failed-but-owed keys count (they are still owed);
+    only a measured address or a stated absence leaves the debt. One query, no limit.
+    """
+    return len(
+        await owed_rows(session, user_id=user_id, store=store, limit=1 << 30, respect_clock=False)
+    )
+
+
 async def measure_owed(
     owed: Iterable[Owed],
     fetch: DecodeFetch,
@@ -185,6 +226,9 @@ async def measure_owed(
     store: PictureFactsStore | None = None,
     passes: DecodePasses | None = None,
     batch: int | None = None,
+    state: OwedStateStore | None = None,
+    params: Mapping[str, Any] | None = None,
+    now: float | None = None,
 ) -> dict[str, int]:
     """Measure each owed picture once, stating its facts under its address.
 
@@ -193,12 +237,21 @@ async def measure_owed(
     run may spend one. A picture already in the store costs one file read and no network, and a
     repeated address in the same slice costs nothing after its first.
 
-    A slice that spends no matting model (`passes.cutouts` false) fetches and measures up to
-    `PICTURE_BATCH` pictures at once — the downloads overlap, the CPU passes run in worker threads
-    and every picture's facts are its own, so the result does not depend on the batching. A slice
-    that may spend the matte stays sequential: one photograph's matte is 13.6 GB resident.
+    A slice that spends no matting model (`passes.cutouts` false) fetches up to `PICTURE_BATCH`
+    pictures at once and measures **each picture in its own thread** (`asyncio.gather` of
+    per-picture `to_thread`): the CPU passes of one batch really overlap, measured 1.6x on 8
+    real pictures with u2netp, and every picture's facts are its own, so the result does not
+    depend on the batching. A slice that may spend the matte stays one picture at a time: one
+    photograph's matte is 13.6 GB resident.
+
+    Each outcome lands in the attempt ledger (`picture_owed_state`): a measured picture is
+    `success`, a failed one `failure` with its reason and one more attempt. The key is the
+    address plus `params` (`facts_params()` by default), so the same measurement is never
+    repeated for the same version.
     """
     facts = store or PictureFactsStore.at()
+    ledger = state or OwedStateStore.at()
+    attempt_params = facts_params() if params is None else dict(params)
     stats = {"owed": 0, "measured": 0, "known": 0, "failed": 0}
     todo: list[Owed] = []
     seen: set[str] = set()
@@ -219,14 +272,29 @@ async def measure_owed(
         chunk = todo[start : start + size]
         reads = await asyncio.gather(*(_read(fetch, one.address) for one in chunk))
         if size > 1:
-            filled_flags = await asyncio.to_thread(_measure_chunk, chunk, reads, passes)
+            outcomes = await asyncio.gather(
+                *(
+                    asyncio.to_thread(_measure_one, one, read, passes)
+                    for one, read in zip(chunk, reads, strict=True)
+                )
+            )
         else:
-            filled_flags = _measure_chunk(chunk, reads, passes)
-        for one, filled in zip(chunk, filled_flags, strict=True):
+            outcomes = [
+                _measure_one(one, read, passes) for one, read in zip(chunk, reads, strict=True)
+            ]
+        for one, (filled, why) in zip(chunk, outcomes, strict=True):
+            moment = time.time() if now is None else float(now)
             if filled:
                 stats["measured"] += 1
+                ledger.record_success(one.address, attempt_params, now=moment)
             else:
                 stats["failed"] += 1
+                ledger.record_failure(
+                    one.address,
+                    attempt_params,
+                    why or {"kind": "picture", "code": "failed", "params": {}},
+                    now=moment,
+                )
                 logger.info("owed picture not measured item=%s", one.item_id)
     return stats
 
@@ -240,22 +308,27 @@ async def _read(fetch: DecodeFetch, address: str) -> Decoded:
         return Decoded()
 
 
-def _measure_chunk(
-    chunk: list[Owed], reads: list[Decoded], passes: DecodePasses | None
-) -> list[bool]:
-    """The CPU half of one batch: decode, measure and state each picture from bytes in hand.
+def _measure_one(
+    one: Owed, read: Decoded, passes: DecodePasses | None
+) -> tuple[bool, dict[str, Any] | None]:
+    """One picture's CPU half: decode, measure and state it from bytes already in hand.
 
-    Runs in a worker thread when the slice is batched: Pillow's decode and onnxruntime's sessions
-    release the GIL, so the model passes of a batch really overlap.
+    Runs in the picture's own worker thread when the slice is batched: Pillow's decode and
+    onnxruntime's sessions release the GIL, so the passes of one batch really overlap. When the
+    read failed, the answer is the reason, not a fact.
     """
-    filled: list[bool] = []
-    for one, read in zip(chunk, reads, strict=True):
-        if read.refused or read.skipped or (read.body is None and not read.empty):
-            filled.append(False)
-            continue
-        picture: dict[str, Any] = {"image": {"url": one.address}}
-        _payload, done = measure_body(
-            picture, read.body or b"", url=one.address, passes=passes, lead=one.lead
-        )
-        filled.append(done)
-    return filled
+    if read.refused:
+        return False, {"kind": "picture", "code": "refused", "params": {}}
+    if read.skipped:
+        return False, {"kind": "picture", "code": "skipped", "params": {}}
+    if read.body is None and not read.empty:
+        return False, {"kind": "picture", "code": "transport", "params": {}}
+    if read.empty:
+        return False, {"kind": "picture", "code": "absent", "params": {}}
+    picture: dict[str, Any] = {"image": {"url": one.address}}
+    _payload, done = measure_body(
+        picture, read.body or b"", url=one.address, passes=passes, lead=one.lead
+    )
+    if not done:
+        return False, {"kind": "picture", "code": "absent", "params": {}}
+    return True, None

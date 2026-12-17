@@ -14,6 +14,7 @@ the cut-out's, made where the run is made (`services/ingest.py`) so a run states
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -286,12 +287,34 @@ def _state_cutout(
     store = CutoutStore.at()
     stored = store.read(key)
     if stored is None:
+        from app.services.picture_admission import admit_peak
+        from app.services.picture_owed_state import DEFER_SECONDS, OwedStateStore, cutout_params
+
+        gate = admit_peak(row.peak_mb)
+        if not gate.admitted:
+            # The machine lacks the headroom this row's stated `peak_mb` budgets (12,000 MB for
+            # a photograph, measured 13.6 GB RSS): defer before the forward instead of being
+            # OOM-killed. Nothing is stated about the picture, so the cut-out stays owed and
+            # the reason is recorded on the attempt ledger with a retry clock.
+            owed_key = url if isinstance(url, str) and url else key
+            OwedStateStore.at().record_deferred(
+                owed_key,
+                cutout_params(row.model),
+                gate.reason or {"kind": "picture", "code": "memory_headroom", "params": {}},
+                retry_after=time.time() + DEFER_SECONDS,
+            )
+            return
         if not passes.matte.admit(row):
             _state_absence(picture, "over_budget")
             return
         measured = matting.matte_of(row, body)
         if measured is None:
             passes.matte.spend(0.0, made=False)
+            OwedStateStore.at().record_failure(
+                url if isinstance(url, str) and url else key,
+                cutout_params(row.model),
+                {"kind": "picture", "code": "no_subject", "params": {"model": row.model}},
+            )
             _state_absence(picture, "no_subject")
             return
         passes.matte.spend(measured.seconds)
@@ -315,6 +338,11 @@ def _state_cutout(
             _state_absence(picture, "provenance_inconsistent")
             return
     _state_offer(picture, fact)
+    from app.services.picture_owed_state import OwedStateStore, cutout_params
+
+    OwedStateStore.at().record_success(
+        url if isinstance(url, str) and url else key, cutout_params(row.model)
+    )
 
 
 def _provenance_on_hit(

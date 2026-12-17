@@ -18,7 +18,6 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -34,8 +33,18 @@ from app.fetch import build_client
 from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
-from app.services.jobs import COMPOSE, INGEST
+from app.services.jobs import INGEST
 from app.services.picture_owed import pay_background, pay_first_edition
+from app.services.picture_page_need import page_need_hook
+from app.worker_jobs import (
+    _Job as _Job,
+)
+from app.worker_jobs import (
+    _job as _job,
+)
+from app.worker_jobs import (
+    refreshes_before_compose as refreshes_before_compose,
+)
 
 if TYPE_CHECKING:
     from app.telemetry import PerformanceRecorder
@@ -123,59 +132,6 @@ def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) ->
             await engine.dispose()
 
     asyncio.run(_beat_and_close(), loop_factory=db.event_loop_factory())
-
-
-@dataclass(frozen=True)
-class _Job:
-    id: int
-    kind: str
-    profile_id: uuid.UUID
-    trigger: str
-    slot: datetime | None
-    # Set on an `ingest` job made by "Fetch now": fetch only this source.
-    source_id: uuid.UUID | None = None
-    first_edition: bool = False
-
-
-def refreshes_before_compose(*, trigger: str, first_edition: bool) -> bool:
-    """Every manual press fetches before it composes (ADR-0009; docs/user-flows.md §2a).
-
-    "Generate now" waits for the fetch inside the job, so a press on an empty pool
-    prints the reader's posts and a press whose fetch fails states that failure on
-    the source. `first_edition` does not gate the fetch — it only selects the longer
-    refresh budget in `_refresh`. Scheduled composes do not fetch: their ingest job
-    ran a lead time earlier. Narrowing this to first editions (2026-12-02) made a
-    generate-now press compose the pool as it stood: empty editions, no new posts,
-    and a failing source that never stated `failed`/`unreachable`.
-    """
-    return trigger == "manual"
-
-
-def _job(job_id: int, kind: str, payload: object) -> _Job:
-    """A claimed job's kind and payload: the paper, the trigger, the slot.
-
-    `jobs.payload` is `jsonb`, so psycopg hands it over as a `dict` already; a
-    `str` is accepted too, in case a caller or driver returns raw JSON. A
-    compose payload without a trigger predates the scheduler: it is manual.
-    """
-    data = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
-    if not isinstance(data, dict):
-        raise TypeError("job payload is not an object")
-    if kind not in (COMPOSE, INGEST):
-        raise ValueError(f"unknown job kind: {kind}")
-    trigger = str(data.get("trigger", "manual"))
-    if trigger not in ("manual", "schedule", "catchup"):
-        raise ValueError(f"unknown trigger: {trigger}")
-    slot = data.get("slot")
-    return _Job(
-        id=job_id,
-        kind=kind,
-        profile_id=uuid.UUID(data["profile_id"]),
-        trigger=trigger,
-        slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
-        source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
-        first_edition=data.get("first_edition") is True,
-    )
 
 
 async def work_tick(
@@ -540,8 +496,13 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
+        hook = page_need_hook(session, user_id=user_id, http=http, record=record)
         edition_id = await ComposeService(session).compose(
-            job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
+            job.profile_id,
+            now=now,
+            trigger=trigger,
+            request_key=f"job:{job.id}",
+            after_plan=hook,
         )
         record("compose", stage_started, "ok")
         stage = "persist"

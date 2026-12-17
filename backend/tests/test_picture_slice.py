@@ -205,3 +205,32 @@ def test_cheap_passes_hold_the_slice_not_the_eager_cap() -> None:
     assert cheap.subject.admit() is False
     assert isinstance(cheap.matte, MatteBudget) and isinstance(cheap.subject, SubjectBudget)
     assert background_passes(limit=16).cutouts is True
+
+
+async def test_a_batch_and_a_serial_slice_state_byte_identical_facts(
+    store: PictureFactsStore,
+) -> None:
+    """Per-picture threads change the wall clock, never the facts: batch=1 and batch=3 agree."""
+    import json
+
+    from app.services.picture_slice import cheap_passes
+
+    addresses = [f"https://img.test/det-{i}.png" for i in range(4)]
+    bodies = {address: png(1200 + i * 40, 800) for i, address in enumerate(addresses)}
+
+    async def fetch(url: str) -> Decoded:
+        return Decoded(body=bodies[url])
+
+    owed = [Owed(item_id=uuid.uuid4(), address=address) for address in addresses]
+
+    async def facts_for(batch: int, root: Path) -> str:
+        import os
+
+        os.environ["DERIVED_PICTURE_DIR"] = str(root)
+        await measure_owed(owed, fetch, passes=cheap_passes(4), batch=batch)
+        facts = {address: PictureFactsStore.at().read(address).facts for address in addresses}
+        return json.dumps(facts, sort_keys=True, default=str)
+
+    serial = await facts_for(1, store.root.parent / "serial")
+    threaded = await facts_for(3, store.root.parent / "threaded")
+    assert serial == threaded

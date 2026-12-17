@@ -2200,6 +2200,11 @@ export interface components {
             quiet_sections?: components["schemas"]["QuietSection"][];
             /** Notes */
             notes?: components["schemas"]["EditionNote"][];
+            /**
+             * Owed Pictures
+             * @default 0
+             */
+            owed_pictures: number;
             /** Page Count */
             page_count?: number | null;
             /** Geometry */
@@ -2388,6 +2393,11 @@ export interface components {
             quiet_sections?: components["schemas"]["QuietSection"][];
             /** Notes */
             notes?: components["schemas"]["EditionNote"][];
+            /**
+             * Owed Pictures
+             * @default 0
+             */
+            owed_pictures: number;
             /** Page Count */
             page_count?: number | null;
             /** Geometry */

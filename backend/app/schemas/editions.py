@@ -11,6 +11,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.edition_cuts import (
+    EditionCutEntry as EditionCutEntry,
+)
+from app.schemas.edition_cuts import (
+    EditionCutsResponse as EditionCutsResponse,
+)
+
 
 class EditionSummary(BaseModel):
     id: str
@@ -189,6 +196,8 @@ class EditionDetailResponse(BaseModel):
     # The same quiet sections as a line each, with the page and row they print
     # on. Absent for an edition composed before notes existed.
     notes: list[EditionNote] = Field(default_factory=list)
+    # Distinct printed pictures still owed measured facts (ADR-0127): the reader-visible debt.
+    owed_pictures: int = 0
     # The page the edition was composed for, frozen with it.
     page_count: int | None = None
     geometry: dict[str, object] | None = None
@@ -227,17 +236,3 @@ class EditionPreviewResponse(EditionDetailResponse):
     # the plan *is* the page, so the preview draws it with no edition to ask. `None` for a
     # legacy preview; the whole set of frames is refused as too big to carry inline.
     page_plans: dict[str, object] | None = None
-
-
-class EditionCutEntry(BaseModel):
-    section_key: str
-    item_id: str | None = None
-    item_version_id: str | None = None
-    source_id: str | None = None
-    title: str | None = None
-    url: str | None = None
-    reasons: list[dict[str, object]]
-
-
-class EditionCutsResponse(BaseModel):
-    items: list[EditionCutEntry]
