@@ -1,7 +1,7 @@
 # page-plan-wire-1 — work log
 
 **Wall clock:** 2026-12-17T15:33:00-05:00 (lane-start written at the end; recon began ~14:35) → 2026-12-17T16:35:00-05:00 (~120 min)   **Commands:** ~100   **Guarded seconds:** ~1400
-**Tip at start:** 0ddc4e9c1 (`origin/land/final5`)   **Tip at end:** 40d5e3934 + this log/STATE commit   **Files touched:** 32
+**Tip at start:** 0ddc4e9c1 (`origin/land/final5`)   **Tip at end:** ea98c347e + this log/STATE commit   **Files touched:** 32
 
 ## LOG
 
@@ -29,6 +29,7 @@
 {"t": "~16:19", "stamp": "observed", "cmd": "make verify-changed BASE=0ddc4e9c1 (run 3)", "exit": 1, "why": "tests: 1277 passed / 4 failed / 1 skipped · 254 s; failures: 2 tip_audit (parameter-proofs stamp pending → fixed next) + 2 source-plugin pre-existing at base"}
 {"t": "~16:28", "stamp": "observed", "cmd": "uv run python scripts/rederive.py (attempt 4, after committing 3 stamps)", "exit": 0, "why": "every pin matches this tree; parameter-proofs green 17/17 at ff25f916c"}
 {"t": "~16:30", "stamp": "observed", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "69/70 pass; 0/4 walls stale; the one red is the lander's suite receipt stale (receipt = lander's)"}
+{"t": "~16:35", "stamp": "observed", "cmd": "make verify-changed BASE=0ddc4e9c1 (final run at ea98c347e)", "exit": 1, "why": "tests: 1279 passed / 2 failed / 1 skipped / 1 teardown error · 254 s peak 1265 MB; static stage green 16 files; 2 failed = source-plugin pre-existing at base; error = migration DROP DATABASE WITH FORCE privilege under concurrent lane load, passed standalone in 2.40 s"}
 ```
 
 ## 1. Where I started, and why there
@@ -152,7 +153,7 @@ Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-pa
   `test_openapi_*` all green (42 passed before the split; re-run after: see report); frontend `npx vitest run` **173
   files / 1,720 tests**; `npm run check` 0 errors / 3 pre-existing warnings; `scripts/tests/test_gen_schema_doc.py`
   2 tests.
-- **verify-changed:** run 1 selected 119 test files / 1,224 tests (1215 passed, 2 skipped, 7 failed — 3 ours since fixed, 2 duckdb lock contention, 2 source-plugin pre-existing). Run 3 selected 122 test files / 1,282 tests (1277 passed, 1 skipped, 4 failed — 2 tip_audit waiting on the parameter-proofs stamp, 2 source-plugin pre-existing at base); 254 s, peak 1267 MB. Static stage green for 16 files. Final run: see report.
+- **verify-changed:** run 1 selected 119 test files / 1,224 tests (1215 passed, 2 skipped, 7 failed — 3 ours since fixed, 2 duckdb lock contention, 2 source-plugin pre-existing). Run 3 selected 122 test files / 1,282 tests (1277 passed, 1 skipped, 4 failed — 2 tip_audit waiting on the parameter-proofs stamp, 2 source-plugin pre-existing at base); 254 s, peak 1267 MB. **Final run (ea98c347e): 1,279 passed / 2 failed / 1 skipped / 1 teardown error · 254 s, peak 1265 MB; static green 16 files.** The 2 failed (`test_source_plugin_add_db.py::test_an_anilist_user_is_added_and_prints_in_the_paper`, `test_source_plugin_add_media_db.py::test_a_google_news_search_is_added_and_its_headlines_print`) reproduce at base `0ddc4e9c1` in a clean worktree; the teardown error (`test_migration_reader_depth.py`, DROP DATABASE WITH FORCE InsufficientPrivilege) is shared-Postgres contention and passes standalone in 2.40 s.
 - **rederive at final commit:** census/concepts/projection quotes/EXPECTED/reachable/report all green; walls refreshed green: sabotage 47/47 (221.8 s), scenarios green, parity 76 passed (11.4 s), parameter-proofs 17/17 (58.9 s measured, 605 s wall while queued behind 4/4 capacity held by other lanes). The refusal in attempt 3 was capacity starvation, not a red reading.
 - **tip-audit --require-tip:** 69/70 checks pass, 0 of 4 walls stale, all 4 wall stamps ok; the one red is `evidence/suite_green.json` stale at f23be2b0534a — the lander's receipt (brief: never run land-suite in a lane).
 
