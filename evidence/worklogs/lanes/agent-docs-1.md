@@ -1,7 +1,7 @@
 # agent-docs-1 — work log
 
 **Wall clock:** 2026-12-17T11:31:36-05:00 → ~12:05 (derived from commit times; ~34 min)   **Commands:** 12 logged   **Guarded seconds:** owning tests 8 s (64 passed) · verify-changed 18.4 s (static 8.2 + tests 8.3)
-**Tip at start:** 34d5c55b4   **Tip at end:** see last commit on `lane/agent-docs-1`   **Files touched:** 16 new/extended (8 script/test files, 4 evidence JSON, STATE, worklog; log/study data outside the branch)
+**Tip at start:** 34d5c55b4   **Tip at end:** see last commit on `lane/agent-docs-1`   **Files touched:** 14 new/extended (8 script/test files, 4 evidence JSON, STATE, worklog; log/study data outside the branch)
 
 ## 1. Where I started, and why there
 
@@ -60,9 +60,9 @@ blind-inventory treats new `scripts/*.py`.
   clauses split as the scout did — `user_id`, `404_not_403`, `append_only`, `never_update`,
   `plugins_sdk`, `reasons_shape`, `never_log_secrets` — plus the `verify_fast` command rule), owner
   `AGENTS.md`. Population = tracked `*.md` minus `docs/adr/`, `docs/archive/`, `evidence/` and the
-  owner: **152 docs, avg 9.9** restatements/rule (scout 10.9 on 385 docs; including the evidence
-  worklogs moves avg to **14.8** — records are the difference). Shingles second, 5-gram word
-  overlap over 387 docs (excl. archive/evidence): **12,647 of 581,982 shared = 2.2 %**, top pairs
+  owner: **152 docs, avg 9.9** restatements/rule (scout 10.9 on 385 docs; the evidence worklogs are
+  records and excluded). Shingles second, 5-gram word
+  overlap over 387 docs (excl. archive/evidence): **12,649 of 582,195 shared = 2.2 %**, top pairs
   `docs/test-value.md ↔ harness/report/test-value.md` 30.9 % (rendered copy),
   `emil-design-eng ↔ review-animations` 25.7 %.
 - **`context_map` degrades honestly.** No `CONTEXT.md` exists on this tip, so every path prints
@@ -114,7 +114,7 @@ doc gates) 4.3 s; `make verify-changed` 18.4 s.
   `docs/curated-edition-implementation-plan.md` §§1–10 (58,698 B) per scout §7.5, which also cuts
   the two biggest routed-set pages.
 - **Keep:** `docs/dupes` rule-owner table as a pytest-visible deny-list — the 2.2 % shingle signal
-  alone would stay green while `verify-fast` is restated in 19 non-ADR docs.
+  alone would stay green while `verify-fast` is restated in 18 non-ADR docs.
 
 ## 8. What I would tell the next lane, in three lines
 
