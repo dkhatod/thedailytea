@@ -2056,9 +2056,9 @@
   "tip-audit": {
    "total": 63,
    "code": 25,
-   "docs": 3,
+   "docs": 2,
    "tests": 11,
-   "records": 24,
+   "records": 25,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2755,7 +2755,7 @@
    ]
   },
   "scenarios": {
-   "paths": 126,
+   "paths": 127,
    "universe": 21,
    "command": "make scenarios",
    "declared": [
@@ -2820,6 +2820,7 @@
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
+    "harness/bin/tdt_test_visibility/verify_selection.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
     "harness/core/home.py",
