@@ -325,10 +325,13 @@ With no claim and no `--base` there is no change set to split, so the tool print
 `static_delta`'s sizes row asks the same question (`check_sizes --changed BASE --base BASE`), so a
 neighbour's standing debt can no longer arrive there as *introduced*, and
 `scripts/check_sizes_delta.py` is that answer as a table (`make check-sizes-delta BASE=<ref>`).
-The landing floor's sizes stage (`check_sizes --changed <base> --base <base>`), `land_gate`,
-`quick`, `ops_queue` and `make check-sizes-changed BASE=<ref>` all pass the same pair, so
-`make land-check BASE=<tip>` at an empty diff (`HEAD == BASE`) reads the vacuous green instead
-of the tool's "name a base" refusal (exit 2).
+Every caller names one base for both flags through `verdict_sources.sizes_argv(base)` — the
+landing floor's sizes stage, `verify_commit`, `land_train`'s per-branch step, `land_gate`, `quick`,
+`ops_queue`, `verdict`, `static_delta`, `sabotage_catalogue` — and `make check-sizes-changed
+BASE=<ref>` / `verify-static-changed` carry the same pair (pinned by test; the Makefile cannot
+import). The sweep in `scripts/tests/test_land_check_sizes.py` refuses any new script or Makefile
+caller that spells `check_sizes --changed` without `--base`, so `make land-check BASE=<tip>` at an
+empty diff (`HEAD == BASE`) reads the vacuous green instead of the tool's "name a base" refusal.
 
 The first line is one of four, and the fourth exists so the other three cannot lie:
 
