@@ -1994,14 +1994,13 @@
    ]
   },
   "selftest": {
-   "total": 86,
-   "code": 31,
+   "total": 85,
+   "code": 30,
    "docs": 7,
    "tests": 23,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
-    ".github/workflows/verify.yml",
     "Makefile",
     "harness/bin/tdt_test_visibility/commands.py",
     "harness/core/registry.py",

@@ -37,6 +37,7 @@ ALLOWED_BLOCKING = frozenset(
             "backend",
             "Install frontend tree (verify-changed's whole-suite fallback)",
         ),
+        ("verify", "backend", "Install ripgrep"),
         ("verify", "backend", "Create disposable test database"),
         ("verify", "backend", "Apply migrations to the disposable test database"),
         ("verify", "backend", "Test gate verdict (observed rc)"),
@@ -47,6 +48,7 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "e2e", "Install Chromium"),
         ("verify", "env-matrix", "Install"),
         ("verify", "land-suite", "Install"),
+        ("verify", "land-suite", "Install ripgrep"),
         ("verify", "docker-boot", "Stack logs (on failure)"),
     }
 )

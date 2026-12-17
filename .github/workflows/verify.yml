@@ -68,9 +68,9 @@ env:
   COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
   # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
   # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every
-  # `make` a test spawns (`make help` in test_first_minute, `make selftest` in test_ops_verdicts)
-  # then prints `Entering directory`. The flag is read from the child's environment, so one
-  # workflow-level value covers both jobs and every step they run; verify_stages.stage_env
+  # sub-make a test spawns (test_first_minute's 18-line cap and test_ops_verdicts' empty-output
+  # assertion) then prints `Entering directory`. The flag is read from the child's environment,
+  # so one workflow-level value covers both jobs and every step they run; verify_stages.stage_env
   # re-sets it after its jobserver scrub.
   MAKEFLAGS: --no-print-directory
 
