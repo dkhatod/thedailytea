@@ -32,10 +32,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "harness/core/capacity_report.py": ("view", "receipts lake -> per-command-class p50/p95"),
     "harness/session/report.py": ("view", "session lake -> aggregate"),
     "harness/bin/claims.py": ("view", "claims.jsonl -> the claims page"),
-    "scripts/lanes.py": (
-        "view",
-        "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)",
-    ),
+    "scripts/lanes.py": ("view", "the shared lane ledger (tea-lanes) -> lanes page (0 calls)"),
     "scripts/reachable.py": (
         "view",
         "module graph + reachable_pins.json -> reachability table (rows via report_lines)",
@@ -114,10 +111,7 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
-    "scripts/probes/grab_probe.py": (
-        "different",
-        "source-grab instrument: per-source/per-stage timing, the worker path",
-    ),
+    "scripts/probes/grab_probe.py": ("different", "source-grab probe: per-source/stage timing"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (
         "different",
