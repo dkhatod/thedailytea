@@ -14,6 +14,7 @@ the cut-out's, made where the run is made (`services/ingest.py`) so a run states
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -33,20 +34,24 @@ class SubjectBudget:
         self.reads = 0
         self._max_enlarged = max(0, max_enlarged)
         self.enlarged = 0
+        # One slice measures its pictures in threads, so an admitted pass is counted under a lock.
+        self._lock = threading.Lock()
 
     def admit_enlargement(self) -> bool:
         """Whether this run may spend one enlargement (a poster candidate costs ~1 s)."""
-        if self.enlarged >= self._max_enlarged:
-            return False
-        self.enlarged += 1
-        return True
+        with self._lock:
+            if self.enlarged >= self._max_enlarged:
+                return False
+            self.enlarged += 1
+            return True
 
     def admit(self) -> bool:
         """Whether this run may spend one subject pass."""
-        if self.reads >= self._max:
-            return False
-        self.reads += 1
-        return True
+        with self._lock:
+            if self.reads >= self._max:
+                return False
+            self.reads += 1
+            return True
 
     def stats(self) -> dict[str, int]:
         return {"subjects": self.reads, "enlarged": self.enlarged}
@@ -73,20 +78,23 @@ class MatteBudget:
         self.seconds = 0.0
         self.made = 0
         self.refused = 0
+        self._lock = threading.Lock()
 
     def admit(self, row: Any) -> bool:
         """Whether this run may spend one matte pass of this row's model."""
         cap = row.max_per_run if self._cap is None else max(0, self._cap)
-        if self.seconds >= self._max_seconds or self._per_row.get(row.model, 0) >= cap:
-            self.refused += 1
-            return False
-        self._per_row[row.model] = self._per_row.get(row.model, 0) + 1
-        return True
+        with self._lock:
+            if self.seconds >= self._max_seconds or self._per_row.get(row.model, 0) >= cap:
+                self.refused += 1
+                return False
+            self._per_row[row.model] = self._per_row.get(row.model, 0) + 1
+            return True
 
     def spend(self, seconds: float, *, made: bool = True) -> None:
         """Record what one pass cost: a picture that failed still spent its time."""
-        self.seconds += max(0.0, float(seconds))
-        self.made += 1 if made else 0
+        with self._lock:
+            self.seconds += max(0.0, float(seconds))
+            self.made += 1 if made else 0
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -110,6 +118,11 @@ class DecodePasses:
     subject: SubjectBudget = field(default_factory=SubjectBudget)
     matte: MatteBudget = field(default_factory=MatteBudget)
     owed_cutouts: bool = False
+    #: Whether this run may spend the matting model at all. A slice that does not owes the
+    #: cut-out still: `owes_cutout` keeps it a question until a run that spends one answers it.
+    cutouts: bool = True
+    #: Whether this run may spend the upscaler on a poster candidate.
+    enlarge: bool = True
 
     def owes_cutout(self, picture: dict[str, Any], *, lead: bool = True) -> bool:
         """Whether this picture still owes a cut-out offer or a stated reason for having none."""
@@ -123,7 +136,39 @@ class DecodePasses:
         facts = picture.get("picture_facts")
         if not isinstance(facts, dict):
             return True
-        return "cutout" not in facts and "cutout_absent" not in facts
+        # A dumped record states both keys; "no answer yet" is a null value, not a missing key.
+        return facts.get("cutout") is None and facts.get("cutout_absent") is None
+
+
+def cheap_passes(limit: int = MAX_SUBJECTS_PER_RUN) -> DecodePasses:
+    """The passes a reader's first edition pays: the facts a page needs to print and crop.
+
+    The decode, the measure (with the text detector) and the subject mask — the numbers a page
+    reads to place, shape and crop a picture. It spends neither the matting cut-out (a poster
+    treatment's clip: 7 s and 13.6 GB a photograph, measured) nor the upscaler (a plate's need):
+    measured on the 16-source pool, 31.1 s of 37.7 s of the picture stage for four leads the page
+    never printed. A picture whose cut-out is not measured states nothing about it, so a pass that
+    spends the matting model (`owed_cutouts`) still owes it the answer.
+
+    `subject` reads every picture of the slice it was made for: the owed slice is already the
+    ceiling, so the five-pass cap the eager ingest needed would drop the second half of it.
+    """
+    return DecodePasses(
+        subject=SubjectBudget(max_reads=max(0, limit), max_enlarged=0),
+        matte=MatteBudget(max_per_row=0),
+        cutouts=False,
+        enlarge=False,
+    )
+
+
+def background_passes(limit: int = MAX_SUBJECTS_PER_RUN) -> DecodePasses:
+    """The passes the background pass pays, off the reader's path: the full set, slice-bounded.
+
+    A scheduled ingest feeds the debt and no reader is waiting, so the cut-out and the enlargement
+    the first edition skips are measured here, for the slice's own pictures (the subject cap is the
+    slice, not the eager ingest's five).
+    """
+    return DecodePasses(subject=SubjectBudget(max_reads=max(0, limit)))
 
 
 def _state_enlargement(
@@ -337,6 +382,10 @@ def _state_cutout(
     )
     if row is None:
         _state_absence(picture, why or "not_eligible")
+        return
+    if not passes.cutouts:
+        # The run does not spend the matting model: nothing stated, so the picture still owes a
+        # cut-out answer to a pass that does (D237).
         return
     key = matting.digest(row.model, body)
     store = CutoutStore.at()

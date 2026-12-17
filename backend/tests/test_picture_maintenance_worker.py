@@ -132,3 +132,35 @@ async def test_a_repeat_compose_measures_nothing(monkeypatch):
     monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
     await _drive_compose(monkeypatch, _job(4, "manual"), pay_owed)
     pay_owed.assert_not_awaited()
+
+
+@pytest.mark.asyncio()
+async def test_a_scheduled_ingest_gives_the_pictures_pass_a_client(monkeypatch):
+    """RED before: the tick handed `http=None` to a pass that returns at once on a missing client.
+
+    `_refresh` builds and closes its own client, so in production the scheduled ingest's picture
+    pass read zero pictures; the pass needs a client of its own when the tick has none.
+    """
+    pay_owed = AsyncMock()
+    monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
+    await _drive_ingest(monkeypatch, _job(5, "schedule", source=True), pay_owed)
+    kwargs = pay_owed.await_args.kwargs  # type: ignore[union-attr]
+    assert kwargs.get("http") is not None, "the pictures pass got no client"
+    passes = kwargs.get("passes")
+    assert passes is not None and passes.cutouts is True, "the background pass pays the full set"
+
+
+@pytest.mark.asyncio()
+async def test_a_first_edition_compose_gives_the_pictures_pass_a_client_and_cheap_passes(
+    monkeypatch,
+):
+    """RED before: no client (the pass no-ops) and no cheap-pass split (matte 31.1 s on the path)."""
+    pay_owed = AsyncMock()
+    monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
+    await _drive_compose(monkeypatch, _job(6, "manual", first_edition=True), pay_owed)
+    kwargs = pay_owed.await_args.kwargs  # type: ignore[union-attr]
+    assert kwargs.get("http") is not None, "the first-edition pictures pass got no client"
+    passes = kwargs.get("passes")
+    assert passes is not None
+    assert passes.cutouts is False, "the reader's slice must not spend the matting model"
+    assert passes.enlarge is False, "the reader's slice must not spend the upscaler"

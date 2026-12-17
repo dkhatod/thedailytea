@@ -20,7 +20,9 @@ could still disagree with the payloads — for a fact that is a pure function of
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -31,7 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
-from app.services.picture_sizes import Decoded, DecodePasses, record_quality
+from app.services.picture_sizes import Decoded, DecodePasses, measure_body
 
 logger = logging.getLogger("app.pictures")
 
@@ -48,6 +50,13 @@ OWED_PER_INGEST = 16
 
 type DecodeFetch = Callable[[str], Awaitable[Decoded]]
 
+#: How many pictures one slice fetches and measures at once when it spends no matting model.
+#: Downloads overlap and the CPU passes run in threads (Pillow and onnxruntime release the GIL);
+#: the cap is half the cores at most, so the machine's other work stays alive. A slice that
+#: spends the matte runs one picture at a time: a photograph's matte peaks at 13.6 GB resident
+#: (measured 2026-12-17, birefnet-portrait) and two in one process is how a run reaches 15 GB.
+PICTURE_BATCH = max(1, min(4, (os.cpu_count() or 2) // 2))
+
 
 @dataclass(frozen=True)
 class Owed:
@@ -55,6 +64,9 @@ class Owed:
 
     item_id: uuid.UUID
     address: str
+    #: Whether the address is the item's own lead picture (not a body still): only a lead may
+    #: spend the matting model (`tools.lead_only`), so the debt states the payload's own shape.
+    lead: bool = True
 
 
 def owed_address(payload: Mapping[str, Any] | None) -> str | None:
@@ -89,6 +101,23 @@ def owed_address(payload: Mapping[str, Any] | None) -> str | None:
     return address.strip()
 
 
+def owed_lead(payload: Mapping[str, Any] | None, address: str) -> bool:
+    """Whether the owed address is the item's own lead picture, from the payload's own shape."""
+    if not isinstance(payload, Mapping):
+        return True
+    for key in ("image", "image_extra_large"):
+        picture = payload.get(key)
+        if not isinstance(picture, Mapping):
+            continue
+        url = picture.get("url")
+        form = picture.get("best_form")
+        if isinstance(form, Mapping) and isinstance(form.get("url"), str) and form["url"].strip():
+            url = form["url"]
+        if isinstance(url, str) and url.strip() == address:
+            return True
+    return False
+
+
 async def owed_rows(
     session: AsyncSession,
     *,
@@ -116,14 +145,22 @@ async def owed_rows(
         {"u": user_id},
     )
     owed: list[Owed] = []
+    seen: set[str] = set()
     for row in rows.mappings().all():
         address = owed_address(row["payload"])
         if address is None:
             continue
+        if address in seen:
+            # A stock picture shared by twelve items is one address and one decode: the debt is
+            # per address, so the slice does not spend its allowance on the same file twice.
+            continue
+        seen.add(address)
         stored = facts.read(address)
         if stored is not None and stored.facts_version == FACTS_VERSION:
             continue
-        owed.append(Owed(item_id=row["item_id"], address=address))
+        owed.append(
+            Owed(item_id=row["item_id"], address=address, lead=owed_lead(row["payload"], address))
+        )
         if len(owed) >= max(0, limit):
             break
     return owed
@@ -135,31 +172,81 @@ async def measure_owed(
     *,
     store: PictureFactsStore | None = None,
     passes: DecodePasses | None = None,
+    batch: int | None = None,
 ) -> dict[str, int]:
     """Measure each owed picture once, stating its facts under its address.
 
-    The same decode the ingest runs (`record_quality`), so the store gains everything a payload
+    The same decode the ingest runs (`measure_body`), so the store gains everything a payload
     would have carried: capacity, palette, the subject, the enlargement, and the cut-out when the
-    run may spend one. A picture already in the store costs one file read and no network.
+    run may spend one. A picture already in the store costs one file read and no network, and a
+    repeated address in the same slice costs nothing after its first.
+
+    A slice that spends no matting model (`passes.cutouts` false) fetches and measures up to
+    `PICTURE_BATCH` pictures at once — the downloads overlap, the CPU passes run in worker threads
+    and every picture's facts are its own, so the result does not depend on the batching. A slice
+    that may spend the matte stays sequential: one photograph's matte is 13.6 GB resident.
     """
     facts = store or PictureFactsStore.at()
     stats = {"owed": 0, "measured": 0, "known": 0, "failed": 0}
+    todo: list[Owed] = []
+    seen: set[str] = set()
     for one in owed:
         stats["owed"] += 1
+        if one.address in seen:
+            stats["known"] += 1
+            continue
+        seen.add(one.address)
         stored = facts.read(one.address)
         if stored is not None and stored.facts_version == FACTS_VERSION:
             stats["known"] += 1
             continue
-        payload, filled = await record_quality(
-            {"image": {"url": one.address}}, fetch, limit=1, passes=passes
-        )
-        if filled:
-            stats["measured"] += 1
+        todo.append(one)
+    parallel = passes is None or not passes.cutouts
+    size = max(1, batch if batch is not None else (PICTURE_BATCH if parallel else 1))
+    for start in range(0, len(todo), size):
+        chunk = todo[start : start + size]
+        reads = await asyncio.gather(*(_read(fetch, one.address) for one in chunk))
+        if size > 1:
+            filled_flags = await asyncio.to_thread(_measure_chunk, chunk, reads, passes)
         else:
-            stats["failed"] += 1
-            logger.info("owed picture not measured item=%s", one.item_id)
-        del payload
+            filled_flags = _measure_chunk(chunk, reads, passes)
+        for one, filled in zip(chunk, filled_flags, strict=True):
+            if filled:
+                stats["measured"] += 1
+            else:
+                stats["failed"] += 1
+                logger.info("owed picture not measured item=%s", one.item_id)
     return stats
+
+
+async def _read(fetch: DecodeFetch, address: str) -> Decoded:
+    """One whole-file read; a transport failure is a failed picture, never a failed run."""
+    try:
+        return await fetch(address)
+    except Exception as exc:  # noqa: BLE001 - a dead host must not fail the pass
+        logger.info("owed picture fetch failed: %s", type(exc).__name__)
+        return Decoded()
+
+
+def _measure_chunk(
+    chunk: list[Owed], reads: list[Decoded], passes: DecodePasses | None
+) -> list[bool]:
+    """The CPU half of one batch: decode, measure and state each picture from bytes in hand.
+
+    Runs in a worker thread when the slice is batched: Pillow's decode and onnxruntime's sessions
+    release the GIL, so the model passes of a batch really overlap.
+    """
+    filled: list[bool] = []
+    for one, read in zip(chunk, reads, strict=True):
+        if read.refused or read.skipped or (read.body is None and not read.empty):
+            filled.append(False)
+            continue
+        picture: dict[str, Any] = {"image": {"url": one.address}}
+        _payload, done = measure_body(
+            picture, read.body or b"", url=one.address, passes=passes, lead=one.lead
+        )
+        filled.append(done)
+    return filled
 
 
 async def pay_owed(
@@ -169,12 +256,15 @@ async def pay_owed(
     fetch: DecodeFetch,
     limit: int = OWED_PER_COMPOSE,
     store: PictureFactsStore | None = None,
+    passes: DecodePasses | None = None,
 ) -> dict[str, int]:
     """Pay a bounded slice of this paper's debt. Never raises for one picture."""
     owed = await owed_rows(session, user_id=user_id, store=store, limit=limit)
     if not owed:
         return {"owed": 0, "measured": 0, "known": 0, "failed": 0}
-    return await measure_owed(owed, fetch, store=store, passes=DecodePasses())
+    return await measure_owed(
+        owed, fetch, store=store, passes=passes if passes is not None else DecodePasses()
+    )
 
 
 __all__ = [
@@ -194,24 +284,46 @@ async def pay_owed_for_paper(
     user_id: uuid.UUID,
     http: httpx.AsyncClient | None,
     limit: int = OWED_PER_COMPOSE,
+    passes: DecodePasses | None = None,
 ) -> None:
     """Pay a bounded slice of a paper's unmeasured pictures into the store (ADR-0127, ADR-0136).
 
     A pass's allowance is smaller than a busy feed, so the debt is derived from the pool and paid
     in slices: the worker's background pass after a scheduled ingest, off the reader's path
     (`OWED_PER_INGEST`), and a bounded slice before a first edition, on the path
-    (`OWED_PER_COMPOSE`). The measurement lands in `PictureFactsStore` against the picture's
-    address, so a new picture prints everything the next render reads. Never fatal: a paper
-    without its last pictures prints.
+    (`OWED_PER_COMPOSE`). `passes` states which model passes the slice may spend: the first
+    edition pays the cheap facts only (`cheap_passes`), the background pays the full set. The
+    measurement lands in `PictureFactsStore` against the picture's address, so a new picture
+    prints everything the next render reads. Never fatal: a paper without its last pictures
+    prints.
     """
     from app.services.picture_sizes import _whole_from
 
     if http is None:
         return
     try:
-        stats = await pay_owed(session, user_id=user_id, fetch=_whole_from(http), limit=limit)
+        stats = await pay_owed(
+            session,
+            user_id=user_id,
+            fetch=_whole_from(http),
+            limit=limit,
+            passes=passes if passes is not None else DecodePasses(),
+        )
     except Exception as exc:  # a derived store or a dead host is not a paper's failure
         logger.warning("owed pictures: %s", type(exc).__name__)
         return
     if stats["owed"]:
         logger.info("owed pictures paid", extra=stats)
+
+
+__all__ = [
+    "OWED_PER_COMPOSE",
+    "OWED_PER_INGEST",
+    "PICTURE_BATCH",
+    "Owed",
+    "measure_owed",
+    "owed_address",
+    "owed_lead",
+    "owed_rows",
+    "pay_owed",
+]

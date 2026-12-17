@@ -310,7 +310,29 @@ async def _measured(
         # A transport failure says nothing about the picture: a transient timeout must not
         # drop a photograph from the paper.
         return picture, False
-    quality = measure(read.body) if read.body else None
+    return measure_body(
+        picture, read.body or b"", url=url, form_url=form_url, passes=passes, lead=lead
+    )
+
+
+def measure_body(
+    picture: dict[str, Any],
+    body: bytes,
+    *,
+    url: str,
+    form_url: str | None = None,
+    passes: DecodePasses | None = None,
+    lead: bool = True,
+) -> tuple[dict[str, Any], bool]:
+    """One picture's stated facts from its own bytes, and whether it stated any.
+
+    The pure half of a decode: no network, no allowance, safe to run in a worker thread. The
+    address's facts are written to the store **after** every pass has spoken, because the store
+    is what the page reads: a picture fact stored before the subject, the cut-out and the
+    enlargement landed would state the pixels and silently drop what the models measured (measured
+    2026-12-17: eight pictures paid four mattes and a page that saw none of them).
+    """
+    quality = measure(body) if body else None
     if quality is None:
         # The address answered and holds no readable picture: no bytes, a page where an image
         # should be, or a file Pillow refuses. That is a fact the page must have: a frame that
@@ -337,17 +359,18 @@ async def _measured(
         picture["colour"] = quality.colour
     picture["palette"] = quality.palette
     picture["picture_facts"] = facts_payload(quality, url=url).model_dump(mode="json")
-    _remember_facts(picture["picture_facts"], url, read.body or b"")
-    _state_subject(picture, read.body or b"", passes.subject if passes is not None else None)
-    _state_cutout(picture, read.body or b"", passes, lead=lead)
-    _state_enlargement(
-        picture,
-        read.body or b"",
-        passes.subject if passes is not None else None,
-        width=quality.px_w,
-        height=quality.px_h,
-    )
+    _state_subject(picture, body, passes.subject if passes is not None else None)
+    _state_cutout(picture, body, passes, lead=lead)
+    if passes is None or passes.enlarge:
+        _state_enlargement(
+            picture,
+            body,
+            passes.subject if passes is not None else None,
+            width=quality.px_w,
+            height=quality.px_h,
+        )
     _state_size(picture, quality, url)
+    _remember_facts(picture["picture_facts"], url, body)
     return picture, True
 
 

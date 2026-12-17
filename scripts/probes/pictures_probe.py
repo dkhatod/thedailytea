@@ -145,6 +145,7 @@ def install() -> None:
     _wrap("boxes_of", td, "text_detect")
     _wrap("boxes_in", pt, "picture_text.boxes_in")
     _wrap("record_quality", ps, "record_quality")
+    _wrap("measure_body", ps, "measure_body")
     _wrap("pay_owed_for_paper", po, "pay_owed_for_paper")
     _wrap("measure_owed", po, "measure_owed")
     _wrap("state_poster_facts", pp, "state_poster_facts")
