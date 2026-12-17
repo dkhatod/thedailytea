@@ -31,19 +31,7 @@ SKIP = {".git", ".venv", "node_modules", "harness-local", "__pycache__", ".cache
 BACKTICK = re.compile(r"`([^`\n]+)`")
 HEADING = re.compile(r"^## (.+?)\s*$", re.M)
 LINE_NUMBER = re.compile(r":\d+(?:-\d+)?$")
-SUFFIXES = (
-    ".py",
-    ".md",
-    ".toml",
-    ".json",
-    ".jsonl",
-    ".svelte",
-    ".ts",
-    ".yml",
-    ".yaml",
-    ".sh",
-    ".onnx",
-)
+TOP_LEVEL = {"Makefile", "AGENTS.md", "pyproject.toml"}
 
 
 def _context_files() -> list[Path]:
@@ -89,7 +77,7 @@ def _path_tokens(text: str) -> list[str]:
         if not token or any(ch in token for ch in " <>*?=$|\"'(),…"):
             continue
         base = LINE_NUMBER.sub("", token.split("::", 1)[0]).rstrip("/")
-        if base == "Makefile" or "/" in base or base.endswith(SUFFIXES):
+        if base in TOP_LEVEL or "/" in base:
             found.append(token)
     return found
 
