@@ -70,7 +70,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
-            "per step; it adds no measurement of its own and its receipt check lives in tip-audit"
+            "per step; it adds no measurement of its own and its receipt check lives in "
+            "tip-audit. CI invokes it (verify.yml's `Landing floor` step): the floor is one verb "
+            "there, not a gate of its own"
         ),
     ),
     NonGate(
@@ -82,7 +84,8 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "its exit code is pytest's own and the answer is the receipt it writes, which "
             "tip-audit's suite check grades; a dirty tree is refused (exit 2) and a failing "
-            "suite writes no receipt, so it is not a fourth verify-* gate"
+            "suite writes no receipt, so it is not a fourth verify-* gate. CI invokes it on the "
+            "merge candidate (verify.yml's land-suite job, push to `land/**`)"
         ),
     ),
     NonGate(
