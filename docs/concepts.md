@@ -7,8 +7,8 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1167 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1452 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+- **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1454 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
   until a second consumer appears; `make find TERM=<term>` searches all 2619 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
@@ -41,15 +41,15 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
 | `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
 | `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
-| `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 12 | 12 |
-| `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 10 | 128 |
-| `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 7 | 359 |
+| `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 11 | 12 |
+| `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 9 | 128 |
+| `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 6 | 359 |
 | `create_sync_engine_from_settings` | `backend/app/db.py::create_sync_engine_from_settings` | Build a sync engine for migrations and scripts. | 5 | 24 |
 | `to_sync_url` | `backend/app/db.py::to_sync_url` | Return `url` with the sync psycopg driver explicit. | 5 | 6 |
 | `_Job` | `backend/app/worker.py::_Job` | — | 4 | 9 |
 | `_run_compose` | `backend/app/worker.py::_run_compose` | — | 4 | 147 |
-| `register_plugins` | `backend/app/worker.py::register_plugins` | Discover plugins; log loaded and skipped. | 4 | 12 |
 | `alembic_config` | `backend/app/migrations.py::alembic_config` | Build the Alembic config. | 3 | 12 |
+| `register_plugins` | `backend/app/worker.py::register_plugins` | Discover plugins; log loaded and skipped. | 3 | 12 |
 | `safe_exception` | `backend/app/logging_utils.py::safe_exception` | — | 3 | 13 |
 | `SignupMode` | `backend/app/config.py::SignupMode` | §10 signup modes, the first-start default for `instance_settings`. | 2 | 6 |
 | `_JsonFormatter` | `backend/app/main.py::_JsonFormatter` | — | 2 | 15 |
@@ -927,7 +927,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `build_client` | `backend/app/fetch/__init__.py::build_client` | The client handed to plugins as `ctx.http`. | 8 | 19 |
-| `RenderService` | `backend/app/fetch/render.py::RenderService` | One per process. | 7 | 33 |
+| `RenderService` | `backend/app/fetch/render.py::RenderService` | One per process. | 6 | 33 |
 | `RenderError` | `backend/app/fetch/render.py::RenderError` | A render that produced no page. | 4 | 7 |
 | `ScrapeError` | `backend/app/fetch/scrape.py::ScrapeError` | A recipe that could not be fetched or resolved. | 4 | 10 |
 | `ScrapeService` | `backend/app/fetch/scrape.py::ScrapeService` | Resolve one recipe against one page, through the host's fetch layer. | 3 | 35 |
@@ -981,20 +981,20 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `BaseRepository` | `backend/app/repositories/base.py::BaseRepository` | Parent of every user-scoped repository. | 28 | 41 |
 | `NotFoundError` | `backend/app/repositories/errors.py::NotFoundError` | No row, or no row *for this user* — the two are deliberately the same. | 23 | 14 |
 | `PoolCandidate` | `backend/app/repositories/editions.py::PoolCandidate` | A pool candidate plus the snapshot fields cut rows need. | 18 | 13 |
-| `SourceRepository` | `backend/app/repositories/sources.py::SourceRepository` | — | 16 | 498 |
+| `SourceRepository` | `backend/app/repositories/sources.py::SourceRepository` | — | 15 | 498 |
 | `ProfileRepository` | `backend/app/repositories/profiles.py::ProfileRepository` | — | 12 | 128 |
 | `EditionReadRepo` | `backend/app/repositories/editions.py::EditionReadRepo` | — | 11 | 197 |
 | `rowcount` | `backend/app/repositories/base.py::rowcount` | Rows affected by a DML statement. | 11 | 10 |
-| `PoolRepository` | `backend/app/repositories/pool.py::PoolRepository` | — | 9 | 203 |
+| `PoolRepository` | `backend/app/repositories/pool.py::PoolRepository` | — | 8 | 203 |
 | `EditionPagePlanRepo` | `backend/app/repositories/page_plans.py::EditionPagePlanRepo` | The page plans of one reader's curated editions. | 7 | 33 |
 | `Profile` | `backend/app/repositories/editions.py::Profile` | The profile row as the composer needs it, locked. | 6 | 9 |
 | `Profile` | `backend/app/repositories/profiles.py::Profile` | — | 4 | 6 |
 | `SessionRepository` | `backend/app/repositories/sessions.py::SessionRepository` | Reads and revokes one user's sessions. | 4 | 77 |
-| `SourceNameRepository` | `backend/app/repositories/source_names.py::SourceNameRepository` | — | 4 | 51 |
 | `DeskChoice` | `backend/app/repositories/profile_desks.py::DeskChoice` | — | 3 | 5 |
 | `ItemVersionRead` | `backend/app/repositories/item_versions.py::ItemVersionRead` | — | 3 | 45 |
 | `LinkedSource` | `backend/app/repositories/sources.py::LinkedSource` | A source as one paper sees it: with its alias, priority and mute flag. | 3 | 17 |
 | `PictureScopeRepo` | `backend/app/repositories/pictures.py::PictureScopeRepo` | Whether one of this reader's items holds a picture at a given url. | 3 | 44 |
+| `SourceNameRepository` | `backend/app/repositories/source_names.py::SourceNameRepository` | — | 3 | 51 |
 | `UserRepository` | `backend/app/repositories/users.py::UserRepository` | — | 3 | 75 |
 | `Account` | `backend/app/repositories/users.py::Account` | A user as login needs it. | 2 | 10 |
 | `AccountRepository` | `backend/app/repositories/account.py::AccountRepository` | — | 2 | 30 |
@@ -1026,8 +1026,8 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `compose_plans` | `backend/app/services/curated_compose.py::compose_plans` | Compose and judge every frame the style declares, or the frames named here. | 32 | 79 |
-| `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 23 | 491 |
-| `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 13 | 170 |
+| `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 22 | 491 |
+| `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 12 | 170 |
 | `HostContext` | `backend/app/services/ingest.py::HostContext` | The `FetchContext` the host hands a plugin (app.plugins.sdk). | 10 | 9 |
 | `validate_layout` | `backend/app/services/layouts.py::validate_layout` | Raise `InvalidLayoutError` unless `layout` is a schema-3 layout. | 10 | 50 |
 | `Decoded` | `backend/app/services/picture_sizes.py::Decoded` | What one whole-file read came to: its bytes, or why there are none. | 8 | 21 |
@@ -1035,18 +1035,18 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Composed` | `backend/app/services/compose.py::Composed` | Everything one compose decided, before a single row is written. | 7 | 64 |
 | `DecodePasses` | `backend/app/services/picture_passes.py::DecodePasses` | One run's allowance of the model passes a decode may spend: the subject and the cut-out. | 7 | 26 |
 | `InvalidLayoutError` | `backend/app/services/layouts.py::InvalidLayoutError` | A layout the validator refuses. | 7 | 15 |
-| `enqueue_compose` | `backend/app/services/jobs.py::enqueue_compose` | Enqueue a manual compose job, or return the active one for this key. | 7 | 18 |
 | `record_quality` | `backend/app/services/picture_sizes.py::record_quality` | The payload with each picture measured from its own pixels, and how many it filled. | 7 | 72 |
 | `CutoutStore` | `backend/app/services/cutout_store.py::CutoutStore` | A directory of cut-out plates and their facts, keyed by digest, with no database. | 6 | 54 |
 | `MatteBudget` | `backend/app/services/picture_passes.py::MatteBudget` | One run's allowance of cut-outs: a count per row, and the run's own seconds ceiling. | 6 | 43 |
 | `PictureFactsStore` | `backend/app/services/picture_facts_store.py::PictureFactsStore` | A directory of one JSON record per address. | 6 | 79 |
+| `enqueue_compose` | `backend/app/services/jobs.py::enqueue_compose` | Enqueue a manual compose job, or return the active one for this key. | 6 | 18 |
 | `JobState` | `backend/app/services/job_lifecycle.py::JobState` | — | 5 | 6 |
-| `enqueue` | `backend/app/services/jobs.py::enqueue` | Enqueue a `kind` job for a paper's slot, or return the active one for its key. | 5 | 30 |
 | `provenance` | `backend/app/services/cutout_store.py::provenance` | The sidecar's record, or `None` when it is missing or malformed: fail closed, never guess. | 5 | 30 |
 | `without_legacy_feed_keys` | `backend/app/services/layouts.py::without_legacy_feed_keys` | `layout` without the `feed` keys schema 3 no longer reads. | 5 | 22 |
 | `IngestResult` | `backend/app/services/ingest.py::IngestResult` | — | 4 | 7 |
 | `SubjectBudget` | `backend/app/services/picture_passes.py::SubjectBudget` | One run's allowance of subject passes, counted so a run can say what it did not read. | 4 | 25 |
 | `active_state_literals` | `backend/app/services/job_lifecycle.py::active_state_literals` | Return the declared active states in stable graph order. | 4 | 3 |
+| `enqueue` | `backend/app/services/jobs.py::enqueue` | Enqueue a `kind` job for a paper's slot, or return the active one for its key. | 4 | 30 |
 | `followed_style` | `backend/app/services/paper_desks.py::followed_style` | Give this paper only its followed Google News topics, before or after fetch. | 4 | 13 |
 | `from_settings` | `backend/app/services/instance_app.py::from_settings` | The environment's values, as an app. | 4 | 8 |
 | `transition` | `backend/app/services/job_lifecycle.py::transition` | — | 4 | 3 |
@@ -1056,7 +1056,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `check_binding` | `backend/app/services/composer_record.py::check_binding` | Refuse a version that does not name the engine whose work is stored. | 3 | 30 |
 | `fetch_source_now` | `backend/app/services/sources.py::fetch_source_now` | Queue a fetch of one source for the worker and wait for it. | 3 | 37 |
 | `kind_tags` | `backend/app/services/sources.py::kind_tags` | The item kinds a plugin emits, as tags a section can route by. | 3 | 14 |
-| `load_provider_apps` | `backend/app/services/instance_app.py::load_provider_apps` | The provider apps in force, for a caller that holds a session factory. | 3 | 11 |
 | `picture_urls` | `backend/app/services/cutouts.py::picture_urls` | Every original picture address the stored payloads state, by explicit path. | 3 | 23 |
 | `refresh_profile_sources` | `backend/app/services/refresh.py::refresh_profile_sources` | Ingest every enabled, unmuted source linked to the paper. | 3 | 85 |
 | `squeeze` | `backend/app/services/text.py::squeeze` | One line of text, with every run of whitespace collapsed to one space. | 3 | 5 |
@@ -1069,8 +1068,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `RecipePreviewError` | `backend/app/services/recipe_preview.py::RecipePreviewError` | — | 2 | 7 |
 | `ScopedPictures` | `backend/app/services/picture_scope.py::ScopedPictures` | The route's scope as the reader reaches it: the cheap read first, then the proof. | 2 | 23 |
 | `SettingsUnavailableError` | `backend/app/services/plugins.py::SettingsUnavailableError` | The source's plugin has no recorded config schema. | 2 | 12 |
-| `_plugin_config` | `backend/app/services/ingest.py::_plugin_config` | The config the plugin gets: the stored config plus its decrypted secrets. | 2 | 19 |
-| `_save_plugin_state` | `backend/app/services/ingest.py::_save_plugin_state` | Persist plugin state, but never fail a run because a plugin put a non-JSON value in it. | 2 | 12 |
 | `_state_cutout` | `backend/app/services/picture_passes.py::_state_cutout` | State the picture's cut-out, or why it has none: the offer the page negotiates with. | 2 | 73 |
 | `_state_subject` | `backend/app/services/picture_passes.py::_state_subject` | State the picture's subject, when the run may spend one pass and the model is here. | 2 | 14 |
 | `_whole_from` | `backend/app/services/picture_sizes.py::_whole_from` | A whole-file fetch over the run's client, for a decode. | 2 | 26 |
@@ -1093,6 +1090,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `inspect_page` | `backend/app/services/recipe_desk.py::inspect_page` | Read a page once, keep it open, and say what it offers. | 2 | 27 |
 | `item_candidates` | `backend/app/services/recipe_outline.py::item_candidates` | The blocks on this page that repeat, best first. | 2 | 87 |
 | `list_paper_sources` | `backend/app/services/papers.py::list_paper_sources` | The paper's sources with health and latest run. | 2 | 6 |
+| `load_provider_apps` | `backend/app/services/instance_app.py::load_provider_apps` | The provider apps in force, for a caller that holds a session factory. | 2 | 11 |
 | `mark_read` | `backend/app/services/reads.py::mark_read` | — | 2 | 12 |
 | `plan_tag_changes` | `backend/app/services/source_tags.py::plan_tag_changes` | Plan the tag edit for every source, in alias order. | 2 | 41 |
 | `plugin_timeout_s` | `backend/app/services/plugins.py::plugin_timeout_s` | The plugin's own fetch budget from its manifest, or None when unknown. | 2 | 14 |
