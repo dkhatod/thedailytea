@@ -18,8 +18,8 @@ exists. A branch already an ancestor of the floor (or of an earlier train member
 named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 
 - a clean merge runs the diff-scoped half of the floor at the train tree -- `verify_changed.py
-  --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor>` -- so a
-  branch that breaks its owner tests is named at its own merge, not at the tip;
+  --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor> --base
+  <floor>` -- so a branch that breaks its owner tests is named at its own merge, not at the tip;
 - a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs plus the
   suite receipt) or the lander's own state page (`TRAIN_OWNED`: `STATE.md`) resolves mechanically
   (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and the train
@@ -84,6 +84,7 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import report  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -136,16 +137,11 @@ def default_rederive(tree: Path) -> int:
     return proc.run((sys.executable, "scripts/rederive.py"), cwd=tree, timeout=1800).code
 
 
-def default_suite(tree: Path) -> int:
-    """`land_check.run_suite`: the single owner of the suite argv and of the receipt's shape."""
-    return land_check.run_suite(tree)
-
-
 def default_per_branch(tree: Path, base: str) -> int:
     """The diff-scoped half of the floor: owner tests by the diff, then sizes -- each a subset."""
     for argv in (
         (sys.executable, "scripts/verify_changed.py", "--base", base),
-        (sys.executable, "scripts/check_sizes.py", "--changed", base),
+        (sys.executable, *verdict_sources.sizes_argv(base)),
     ):
         ran = proc.run(argv, cwd=tree, timeout=1800)
         if ran.code != 0:
@@ -178,7 +174,7 @@ def default_own_tests(tree: Path) -> int:
 def default_commands() -> Commands:
     return Commands(
         rederive=default_rederive,
-        suite=default_suite,
+        suite=land_check.run_suite,
         per_branch=default_per_branch,
         floor_check=default_floor_check,
         tip_audit=default_tip_audit,

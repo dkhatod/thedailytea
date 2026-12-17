@@ -24,12 +24,20 @@ from verdict_answer import (  # pyrefly: ignore[missing-import] - scripts/ is no
     Escalated,
     Found,
     Red,
+    executed,  # noqa: F401 - re-export: moved to verdict_answer, `sources.executed` stays public
 )
 
 #: The command each reader below consumed, so every fact it produced can name its source.
 STATIC_COMMAND = "uv run python scripts/static_delta.py --base {base}"
-SIZES_COMMAND = "uv run python scripts/check_sizes.py --changed {base} --base {base}"
 LAKE_COMMAND = 'uv run python harness/bin/observe sql "SELECT ... FROM runs JOIN git_snapshots"'
+
+
+def sizes_argv(base: str, script: str = "scripts/check_sizes.py") -> tuple[str, ...]:
+    """`check_sizes.py` over the change set since `base`, measured against the same `base`."""
+    return (script, "--changed", base, "--base", base)
+
+
+SIZES_COMMAND = "uv run python " + " ".join(sizes_argv("{base}"))
 
 #: `render()` in static_delta prints one header per check: the counts, then the tool's own exit
 #: note in parentheses (`(ruff check exit 1, base ruff check exit 1)`). The note is prose for a
@@ -282,17 +290,6 @@ def read_escalations(document: Path, changed: Sequence[str]) -> tuple[Escalated,
                 if matched:
                     found.append(Escalated(path, name, reason))
     return tuple(sorted(found, key=lambda one: (one.path, one.family)))
-
-
-def executed(path: str, tested: Iterable[str]) -> bool:
-    """Whether a test path has a row in the lake: the path, or its tail.
-
-    The lake records a Vitest node's path without the `frontend/` prefix
-    (`src/lib/paper/sources.test.ts`) while the tree has `frontend/src/...`, so an exact join
-    would report every frontend test as unexecuted. Match the path or its tail — the same rule
-    `make who` prints, and both call this one function so the two answers cannot drift.
-    """
-    return any(path == one or path.endswith("/" + one) for one in tested)
 
 
 # --- the lake, read as SQL over the observer's own schema ------------------------------

@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import ops  # the caller; imported lazily by it, so this module is always loaded after it
+from verdict_sources import sizes_argv  # pyrefly: ignore[missing-import]
 
 # --- step 2: the landing queue ----------------------------------------------------------------
 QUEUE_RE = re.compile(r"^origin/land/queue(\d+)$")
@@ -88,20 +89,7 @@ def branch_gates(branch: str, base: str, where: Path, budget: int) -> tuple[str,
     """
     started = time.monotonic()
     for label, argv in (
-        (
-            "sizes",
-            [
-                "uv",
-                "run",
-                "python",
-                "scripts/check_sizes.py",
-                "--changed",
-                base,
-                "--base",
-                base,
-                "--quiet",
-            ],
-        ),
+        ("sizes", ["uv", "run", "python", *sizes_argv(base), "--quiet"]),
         ("static", ["uv", "run", "python", "scripts/static_delta.py", "--base", base]),
     ):
         left = budget - int(time.monotonic() - started)

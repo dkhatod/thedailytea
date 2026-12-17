@@ -43,6 +43,7 @@ from life_sources import (  # noqa: E402  # pyrefly: ignore[missing-import]
     REACHABLE,
     reachability,
 )
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Where a landing's checkout goes. Outside every worktree, so no source scan or `git status`
 #: sees it, and named by sha, so a rerun finds the same tree instead of a second copy.
@@ -54,7 +55,7 @@ STAGE = "land-gate"
 
 GATES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("explain", "scripts/explain.py", ()),
-    ("check_sizes", "scripts/check_sizes.py", ("--changed", "{base}", "--base", "{base}")),
+    ("check_sizes", "scripts/check_sizes.py", sizes_argv("{base}")[1:]),
     ("static_delta", "scripts/static_delta.py", ("--base", "{base}")),
 )
 

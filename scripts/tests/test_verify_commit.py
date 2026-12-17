@@ -395,13 +395,13 @@ def test_one_unclassified_target_is_a_red_census(tmp_path: Path, capsys) -> None
 
 def test_nothing_changed_against_the_base_is_named_vacuous(tmp_path: Path, capsys) -> None:
     """A sha equal to the base measures an empty set: green, and useless without the warning."""
-    code, printed = run_all(
-        tmp_path, capsys, stored(), select=selected(tmp_path, python=(), tests=())
-    )
-
+    fake = stored()
+    code, printed = run_all(tmp_path, capsys, fake, select=selected(tmp_path, python=(), tests=()))
     assert code == 0
     assert "VACUOUS:" in printed
     assert "origin/main" in printed.split("VACUOUS:")[1]
+    sizes = fake.argv_naming("check_sizes.py")
+    assert sizes[-4:] == ("--changed", "origin/main", "--base", "origin/main")
 
 
 def test_the_tree_cost_is_printed_with_the_table(tmp_path: Path, capsys) -> None:

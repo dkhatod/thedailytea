@@ -64,6 +64,7 @@ from verdict_sources import (  # noqa: E402 - after ROOT  # pyrefly: ignore[miss
     read_escalations,
     read_sizes,
     read_static,
+    sizes_argv,
 )
 
 #: The exit contract. UNKNOWN is 2, the observer's own "no evidence" code, never zero.
@@ -192,9 +193,7 @@ def gather(base: str | None, *, slow: bool, timeout: float, lane: str | None = N
 
     static_code, static_text = gate(["scripts/static_delta.py", "--base", ref], timeout)
     stats = read_static(static_text, static_code, command=static_command)
-    sizes_code, sizes_text = gate(
-        ["scripts/check_sizes.py", "--changed", ref, "--base", ref], timeout
-    )
+    sizes_code, sizes_text = gate(list(sizes_argv(ref)), timeout)
     sized = read_sizes(sizes_text, sizes_code, command=sizes_command)
 
     ran: list[Ran] = [

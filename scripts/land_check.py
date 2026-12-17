@@ -59,6 +59,7 @@ import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibli
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
@@ -407,14 +408,7 @@ def run_checks(
         ),
         (
             "sizes",
-            lambda: _code_summary(
-                _step(
-                    "sizes",
-                    (python, "scripts/check_sizes.py", "--changed", base, "--base", base),
-                    root,
-                    run,
-                )
-            ),
+            lambda: _code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
         ),
         (
             "static delta",

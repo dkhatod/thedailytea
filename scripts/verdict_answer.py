@@ -26,6 +26,7 @@ a red is a red.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
 import explain_gates  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's search path
@@ -33,6 +34,17 @@ import explain_gates  # pyrefly: ignore[missing-import] - scripts/ is not on pyr
 #: The gates this verdict must hear from before it can say SAFE. Everything else in the
 #: catalogue is disclosed as not run (`not_run`) and is never silently assumed green.
 REQUIRED: tuple[str, ...] = ("verify-static", "check-sizes", "verify-fast")
+
+
+def executed(path: str, tested: Iterable[str]) -> bool:
+    """Whether a test path has a row in the lake: the path, or its tail.
+
+    The lake records a Vitest node's path without the `frontend/` prefix
+    (`src/lib/paper/sources.test.ts`) while the tree has `frontend/src/...`, so an exact join
+    would report every frontend test as unexecuted. Match the path or its tail — the same rule
+    `make who` prints, and both call this one function so the two answers cannot drift.
+    """
+    return any(path == one or path.endswith("/" + one) for one in tested)
 
 
 @dataclass(frozen=True)

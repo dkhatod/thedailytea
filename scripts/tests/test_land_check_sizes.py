@@ -1,14 +1,17 @@
-"""`make land-check BASE=<tip>` at an empty diff (HEAD == BASE) must read the vacuous green.
+"""Every size-gate caller pairs `--changed <base>` with `--base <base>`, and the floor reads green.
 
-The defect (q67): `land_check.py` ran `check_sizes.py --changed <base>` without `--base <base>`,
-so at HEAD == BASE the child saw no diff, no claim and no base and refused with exit 2 instead of
-`size: green (vacuous: nothing changed)`. The stubbed-runner test pins the exact argv against the
-one owner's spelling (`verdict_sources.SIZES_COMMAND`); the scratch-repo tests run the real child
-through `run_checks` at HEAD == BASE (vacuous green) and on a non-empty diff (measured).
+The defect (q67): `land_check.py`, `verify_commit.py` and `land_train.py` ran
+`check_sizes.py --changed <base>` without `--base <base>`, so at HEAD == BASE the child saw no
+diff, no claim and no base and refused with exit 2 instead of `size: green (vacuous: nothing
+changed)`. The stubbed-runner tests pin each caller's exact argv against the one owner
+(`verdict_sources.sizes_argv`), the scratch-repo tests run the real child at HEAD == BASE
+(vacuous green) and on a non-empty diff (measured), and the sweep reads every script/Makefile so
+a new unpaired caller cannot arrive silently.
 """
 
 from __future__ import annotations
 
+import ast
 import shlex
 import shutil
 import sys
@@ -21,9 +24,11 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_gate  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
 import ops_queue  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
+import verify_commit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -164,3 +169,147 @@ def test_the_makefile_size_callers_pair_changed_with_the_same_base() -> None:
     assert 'check_sizes.py --changed "$$base" --base "$$base"' in recipe, (
         "verify-static-changed must pass its resolved base as both floor and change set"
     )
+
+
+def test_sizes_argv_is_the_one_owner_of_the_pair() -> None:
+    """One helper spells the pair for every caller; no second copy may drift."""
+    assert verdict_sources.sizes_argv("abc1234") == (
+        "scripts/check_sizes.py",
+        "--changed",
+        "abc1234",
+        "--base",
+        "abc1234",
+    )
+
+
+def test_land_train_default_per_branch_pairs_changed_with_the_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A per-branch merge with an empty net diff must read vacuous green, not exit 2."""
+    seen: list[tuple[str, ...]] = []
+
+    def fake_run(argv, **_kw):
+        seen.append(tuple(str(one) for one in argv))
+        return Ran(0, "ok\n", "", tuple(argv))
+
+    monkeypatch.setattr(land_train.proc, "run", fake_run)
+    assert land_train.default_per_branch(tmp_path, "abc1234") == 0
+    assert seen[-1][1:] == (
+        "scripts/check_sizes.py",
+        "--changed",
+        "abc1234",
+        "--base",
+        "abc1234",
+    ), seen[-1]
+    assert seen[-1][0] == sys.executable
+
+
+def test_verify_commit_sizes_proof_is_the_vacuous_green_at_head_equal_base(
+    tmp_path: Path,
+) -> None:
+    """At HEAD == BASE the proof row is PASS/vacuous, not RED `no summary line` from exit 2."""
+    root, sha = _gate_repo(tmp_path)
+    seen: list[tuple[str, ...]] = []
+
+    def run_child(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(one) for one in argv)
+        if any(Path(one).name == "check_sizes.py" for one in argv):
+            seen.append(argv)
+            start = next(i for i, one in enumerate(argv) if Path(one).name == "check_sizes.py")
+            return proc.run((sys.executable, *argv[start:]), cwd=cwd, timeout=timeout)
+        return Ran(0, "ok\n", "", argv)
+
+    ctx = verify_commit.Ctx(tree=root, base=sha)
+    proof = next(one for one in verify_commit.PROOFS if one.label(ctx).startswith("check_sizes "))
+    row = verify_commit.measure(proof, ctx, run=run_child, timeout=60, index=1)
+    assert row.status == "PASS", (row.detail, row.red, row.text)
+    assert row.detail == "nothing changed, so nothing was checked"
+    assert "vacuous: nothing changed" in row.text
+    assert seen[-1][-4:] == ("--changed", sha, "--base", sha), seen[-1]
+
+
+def _unpaired_size_callers(root: Path) -> list[str]:
+    """Scripts and Makefile lines that spell check_sizes `--changed` without `--base`."""
+    offenders: list[str] = []
+    for path in sorted((root / "scripts").glob("*.py")):
+        if path.name == "check_sizes.py":
+            continue  # the gate defines the flag; it is not a caller
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+            and isinstance(node.body[0].value.value, str)
+        }
+        strings = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) not in docstrings:
+                    strings.append((node, node.value))
+            elif isinstance(node, ast.JoinedStr):
+                text = "".join(
+                    part.value
+                    for part in node.values
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str)
+                )
+                strings.append((node, text))
+        if not (
+            any("check_sizes.py" in text for _, text in strings)
+            or any(
+                isinstance(node, ast.Import)
+                and any(alias.name == "check_sizes" for alias in node.names)
+                for node in ast.walk(tree)
+            )
+        ):
+            continue
+        parents = {
+            child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+        }
+        for node, text in strings:
+            if "--changed" not in text or text.startswith("Makefile::"):
+                continue
+            scope = node
+            while scope in parents and not isinstance(
+                scope, (ast.Call, ast.List, ast.Tuple, ast.Set, ast.Dict)
+            ):
+                scope = parents[scope]
+            segment = ast.get_source_segment(source, scope) or text
+            if "--base" not in segment:
+                offenders.append(f"{path.relative_to(root)}:{node.lineno}: {segment.strip()}")
+    makefile = root / "Makefile"
+    if makefile.is_file():
+        for lineno, line in enumerate(makefile.read_text(encoding="utf-8").splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            if "check_sizes" in line and "--changed" in line and "--base" not in line:
+                offenders.append(f"Makefile:{lineno}: {line.strip()}")
+    return offenders
+
+
+def test_every_check_sizes_changed_caller_pairs_changed_with_the_base() -> None:
+    """The class fix: no script or Makefile recipe calls the gate unpaired."""
+    offenders = _unpaired_size_callers(SCRIPTS.parent)
+    assert offenders == [], "\n".join(offenders)
+
+
+def test_the_sweep_flags_an_unpaired_caller_in_a_scratch_tree(tmp_path: Path) -> None:
+    """The sweep is not vacuous: a new unpaired script or Makefile line is named."""
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "bad.py").write_text(
+        'ARGV = ["scripts/check_sizes.py", "--changed", "abc"]\n', encoding="utf-8"
+    )
+    (tmp_path / "scripts" / "good.py").write_text(
+        'ARGV = ["scripts/check_sizes.py", "--changed", "abc", "--base", "abc"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "Makefile").write_text(
+        "check:\n\tuv run python scripts/check_sizes.py --changed abc\n", encoding="utf-8"
+    )
+    found = _unpaired_size_callers(tmp_path)
+    assert any("bad.py" in one for one in found), found
+    assert any("Makefile" in one for one in found), found
+    assert not any("good.py" in one for one in found), found

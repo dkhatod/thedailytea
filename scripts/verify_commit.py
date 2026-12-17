@@ -58,6 +58,7 @@ sys.path.insert(0, str(ROOT))
 
 import verify_tally  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 from verify_stages import stage_env  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # ^ `scripts/` is not on pyrefly's search path (pyproject lists harness/bin and edition_reel), so a
@@ -292,9 +293,8 @@ def _lint(ctx: Ctx, run: Callable[..., proc.Ran], timeout: float) -> Answer:
 
 
 def _check_sizes(ctx: Ctx, run: Callable[..., proc.Ran], timeout: float) -> Answer:
-    """The lane's size answer for the files this commit touched, never the vacuous `HEAD` form."""
-    script = ctx.tree / "scripts" / "check_sizes.py"
-    ran = run(_uv("python", str(script), "--changed", ctx.base), cwd=ctx.tree, timeout=timeout)
+    """The lane's size answer for the files this commit touched, measured against its base."""
+    ran = run(_uv("python", *sizes_argv(ctx.base)), cwd=ctx.tree, timeout=timeout)
     summary = re.search(
         r"(\d+) changed file\(s\) checked, (\d+) over budget, (\d+) over ceiling", ran.output
     )
@@ -364,7 +364,7 @@ PROOFS: tuple[Proof, ...] = (
     Proof(lambda ctx: f"pytest {len(ctx.tests)} touched file(s)", _pytest, RED_LINE["pytest"]),
     Proof(lambda ctx: f"ruff / format / pyrefly ({len(ctx.linted)} changed file(s))", _lint),
     Proof(
-        lambda ctx: f"check_sizes --changed {ctx.base}",
+        lambda ctx: f"check_sizes --changed {ctx.base} --base {ctx.base}",
         _check_sizes,
         RED_LINE["check_sizes"],
     ),
