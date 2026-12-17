@@ -1948,9 +1948,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 102,
+   "total": 101,
    "code": 43,
-   "docs": 15,
+   "docs": 14,
    "tests": 21,
    "records": 23,
    "code_files": [
