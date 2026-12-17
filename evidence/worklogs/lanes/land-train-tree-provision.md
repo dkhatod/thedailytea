@@ -1,7 +1,7 @@
 # land-train-tree-provision — work log
 
-**Wall clock:** ~12:21 → 12:55 (34 min, derived; `make lane-start` ran late at 12:39:55)   **Commands:** 21   **Guarded seconds:** ~260 (walls) + ~50 (scoped gates) + ~37 (green scratch train)
-**Tip at start:** 34d5c55b4 (origin/land/final5)   **Tip at end:** `47a7904af` (+ this worklog commit)   **Files touched:** 13 (+ this log, STATE.md)
+**Wall clock:** ~12:21 → 13:05 (44 min, derived; `make lane-start` ran late at 12:39:55)   **Commands:** 20   **Guarded seconds:** ~275 (walls) + ~135 (scoped gates) + ~37 (green scratch train)
+**Tip at start:** 34d5c55b4 (origin/land/final5)   **Tip at end:** `d0c46d32b` (+ this worklog commit)   **Files touched:** 14 (+ STATE.md)
 
 ## LOG
 
@@ -23,6 +23,10 @@
 {"t": "~12:50", "stamp": "derived", "cmd": "make log-lint ARGS='--repo /tmp/wt-lttp'", "exit": 1, "why": "our log clean; 36 pre-existing tracked logs red in the baseline (un-scoped `make log-lint` timed out at 120 s while the scratch train ran)"}
 {"t": "~12:52", "stamp": "derived", "cmd": "make verify-docs BASE=34d5c55b4", "exit": 1, "why": "scrub named 1 home path in this worklog + 6 pre-existing findings; removed the home path; scrub then 6 pre-existing only; seam check 'no seam touches detected'"}
 {"t": "~12:54", "stamp": "derived", "cmd": "uv run python scripts/land_train.py lane/coverage-fixture-pollution lane/scrub-home-paths --base 34d5c55b4 --remote /tmp/lttp-scratch/remote2.git --suite-cmd 'python3 /tmp/lttp-scratch/fake_suite.py' --rederive-cmd true --floor-cmd true --tip-audit-cmd true --own-tests-cmd true", "exit": 0, "why": "green 2-lane scratch train in 37 s: merged both, receipt committed alone, pushed 412164c44 to the scratch remote (ls-remote == HEAD); tree had .env/node_modules/harness-local; test_check_search_truth 7 passed in 0.40 s"}
+{"t": "~12:56", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census tip-audit records 44->45 after the new worklog track; re-read sabotage 47/47 137.9 s at d60010a6f; next run 0 of 4 walls to re-read"}
+{"t": "~13:00", "stamp": "derived", "cmd": "make verify-changed BASE=34d5c55b4", "exit": 2, "why": "red: test_projection_census §6 tip-audit consumer counts (91/44 -> 92/45) after rederive; re-quoted §6 and the 306 sum; re-run green 95 passed, 1 skipped, static 6.9 s + tests 75.8 s = 84.3 s, peak 392 MB"}
+{"t": "~13:04", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70, 1 red = suite receipt stale at d0c46d32b (the lander's; never ran land-suite); 0 of 4 walls STALE"}
+{"t": "~13:05", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 34d5c55b4 && uv run python scripts/static_delta.py --base 34d5c55b4 && uv run harness/bin/harness.py check --fail-on-seam --base 34d5c55b4", "exit": 0, "why": "sizes 6 changed 0 over budget/ceiling; static_delta PASS 0 introduced; seam: no seam touches detected"}
 ```
 
 ## 1. Where I started, and why there
