@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -583,6 +584,23 @@ def test_the_pool_placeholder_user_satisfies_the_users_checks_without_a_credenti
 
 
 # ------------------------------------------------------------------------------ the dry run
+
+
+def test_the_bench_names_only_tdt_env_vars_settings_declares() -> None:
+    """`Settings` refuses any `TDT_` name it does not declare (`app/config_env.py`), so the
+    recorder directory the bench hands `scripts/migrate.py` and its own process must be spelled
+    the one name the app reads. A stale `TDT_PERFORMANCE_DIR` made migration fail and the bench
+    refuse `NOT MEASURED` before a single issue ran — measured on this stack."""
+    if str(ROOT / "backend") not in sys.path:
+        sys.path.insert(0, str(ROOT / "backend"))
+    from app.config import Settings  # noqa: PLC0415
+
+    known = Settings.tdt_env_names()
+    source = Path(bench.__file__).read_text(encoding="utf-8")
+    named = set(re.findall(r"\bTDT_[A-Z0-9_]+\b", source))
+    assert named, "the bench names the telemetry dir env var; a scan that finds none guards nothing"
+    assert named <= known, f"{sorted(named - known)} is not a name Settings declares"
+    assert bench.TELEMETRY_DIR_ENV in known
 
 
 def test_dry_run_names_the_pool_sha_and_the_plan(

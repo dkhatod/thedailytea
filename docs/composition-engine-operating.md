@@ -110,9 +110,10 @@ It times the composer (`work_tick` → `ComposeService.compose`) on a **throwawa
 `dailytea_bench_<pid>` (created, migrated by `scripts/migrate.py`, dropped unless `--keep`) seeded
 from the frozen pool `harness-local/performance/bench/pool.sql` (gitignored; `--freeze-pool`
 copies the profile's sources, profile, items and item_versions from the dev DB in a read-only
-transaction, no secrets, no network on the bench run). `profile_item_seen` is cleared and
-`next_compose_at` parked ten years out before every issue (null lets `schedule_due` seed a slot
-and enqueue an ingest that steals the tick's single claim); `TDT_PERFORMANCE_DIR` points at `/tmp/bench/perf` so
+transaction, no secrets — the `users` row is a placeholder, see below — and no network on the
+bench run). `profile_item_seen` is cleared and `next_compose_at` parked ten years out before
+every issue (null lets `schedule_due` seed a slot and enqueue an ingest that steals the tick's
+single claim); `TDT_TELEMETRY_DIR` points at `/tmp/bench/perf` so
 bench spans never reach the lake or `compose-stages` (no `bench` label exists: job ids are
 decimal).
 
@@ -128,24 +129,51 @@ local-midnight boundary moves `age_days`.) A pool with no `snapshot_at` header i
 
 **Flake control:** one warm-up plus `--n` measured issues (default 5), **median** compose span,
 never the mean; one bench per run; a **5 % band** (`band()`). `make bench ARGS="--record"` writes
-`harness/perf/bench.json` with `schema: tdt.bench.v1`, `compose_ms` per issue,
-`compose_p50_ms`, the eight `families` rows (a stage the tree does not record — lane A's
-`compose.<family>` spans — is written `measured: false` with the reason, never a zero or a
-guessed share; a measured row is `{measured, n, median_ms, share}`, share as a fraction of the
-compose median), `edition_items` (`sha256` of the printed rows in order, `rows`,
+`harness/perf/bench.json` with `schema: tdt.bench.v2`, `compose_ms` per issue, `compose_p50_ms`,
+the eight `families` rows (a stage the tree does not record — lane A's `compose.<family>` spans —
+is written `measured: false` with the reason, never a zero or a guessed share; a measured row is
+`{measured, n, median_ms, share_pct}`, and `share_pct` is **100 × family median / compose
+median**, one decimal — `reports_sql/families.py`'s own arithmetic, so the pin's share and the
+lake's share are one number; families are nested phases, not a partition, so shares can add past
+100 %), `edition_items` (`sha256` of the printed rows in order, `rows`,
 `per_issue_sha256`), `page_plan` (`normalized_bytes`, `sha256`, `per_issue_sha256` — the plan
 with `edition_id` and edition-derived `cut_id`s replaced by content digests so equality is the
-paper's), `pool_sha`, `pool`, `n`, `warmup`, `commit`, `wall_s`. The committed record is the
-input to C's pin (`scripts/perf_baseline.json` mirrors these keys: `compose_p50_ms`, family
-`share`s, `pool_sha`, `n`); a changed `pool_sha` means **not comparable**, never green. The
-per-run file `harness-local/performance/bench/<label>.json` also carries the per-issue detail.
+paper's), `pool_sha`, `pool`, `n`, `warmup`, `commit`, **`profile`, `workers`, `cores`** and no
+clock-derived field at all (the run's `wall_s` lives in the per-run JSON only). `profile` is the
+capacity profile the run was on (`laptop-shared`, `laptop-solo`, `ci`); `workers` is the width
+the `auto` worker knob resolved to under that rung — every core, capped by the profile's
+`max_njobs`, the same resolution `pytest -n auto` gets — and `cores` is what it started from.
+`validate_record` refuses a record missing `n`, `pool_sha`, `profile` or `workers`, so the pin can
+never compare a hole across machines. The committed record is the input to C's pin
+(`scripts/perf_baseline.json` mirrors these keys: `compose_p50_ms`, family `share_pct`s,
+`pool_sha`, `n`, `profile`, `workers`); a changed `pool_sha` means **not comparable**, never green.
+The per-run file `harness-local/performance/bench/<label>.json` also carries the per-issue detail
+and the wall time.
+
+**What the record's page-side numbers are, said where they are read.** `edition_items.rows` and
+`page_plan.normalized_bytes` are the **last** measured issue's, not a sum or a mean:
+`per_issue_sha256` carries every issue's digest beside them, and a gate that compares `rows` is
+comparing issue N.
+
+**Measured deviations from the design (§1b), kept because they were measured:** the clock is
+pinned to the pool's `snapshot_at`, so the re-date delta is zero and `redate_sql` is a no-op in a
+bench run (exercised pure in `test_compose_bench.py`); `next_compose_at` is parked **+3650 days**
+before every issue rather than set to null (null let `schedule_due` seed a next slot and enqueue
+an ingest whose id won the tick's single claim, leaving the bench's own compose pending). Both
+are in `scripts/probes/compose_bench.py`'s docstring, which owns them.
+
+**The frozen pool carries no credential.** `--freeze-pool` reads the `users` row for its identity
+columns only (`id, timezone, role, onboarded_at` — never `username`, never `password_hash`) and
+emits a placeholder name (`tdt_bench_pool`) and a placeholder digest (`!`) that no verifier
+accepts, so the pool's `no secrets` claim is literal (`compose_bench_pool.USER_COLUMNS`).
+`pool.sql` is gitignored; re-freeze it after this change (delete the old one first — the pool
+changes with the tree's schema and with the profile's material).
 
 **Refusals (exit 2, `NOT MEASURED`):** no frozen pool (prints the exact `--freeze-pool`
-command); a pool without `snapshot_at`; `--record` with `n < 5`; and recording a summary
-missing `n` or `pool_sha`. It decides nothing about the tree — the answer is the JSON and the
-table — and it cannot see: family shares until lane A lands `compose.<family>` spans; frontend
-render time; or a difference the page-side hash does not carry (findings and scores are not in
-the `edition_items` hash).
+command); a pool without `snapshot_at`; `--record` with `n < 5`; and recording a summary missing
+`n`, `pool_sha`, `profile` or `workers`. It decides nothing about the tree — the answer is the
+JSON and the table — and it cannot see: frontend render time, or a difference the page-side hash
+does not carry (findings and scores are not in the `edition_items` hash).
 
 ### Set 11, reconciled
 

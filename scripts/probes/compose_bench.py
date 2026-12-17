@@ -24,7 +24,7 @@ Why each piece is here (perf-loop design §1b):
   local-midnight boundary. And the scheduler is parked **+3650 days** before every issue rather
   than set to null: `next_compose_at = null` let `schedule_due` seed a next slot and enqueue an
   ingest whose id won the tick's single claim, leaving the bench's compose pending (measured).
-- **A throwaway recorder.** `TDT_PERFORMANCE_DIR` points at `/tmp/bench/perf`, so bench spans
+- **A throwaway recorder.** `TDT_TELEMETRY_DIR` points at `/tmp/bench/perf`, so bench spans
   never reach the lake or `compose-stages` (there is no `bench` label: job ids are decimal).
   The family shares come from that recorder's own rows for the run's job ids, never from the lake.
 - **The machine is on the record.** `build_record` writes `profile` (the capacity profile the run
@@ -104,6 +104,11 @@ for _path in (str(ROOT), str(ROOT / "backend"), str(ROOT / "scripts")):
 DEFAULT_POOL = ROOT / "harness-local" / "performance" / "bench" / "pool.sql"
 DEFAULT_OUT = ROOT / "harness-local" / "performance" / "bench"
 DEFAULT_PERF_DIR = Path("/tmp/bench/perf")  # noqa: S108 — throwaway recorder, never the lake
+#: The one env name `Settings` reads for the recorder's directory (`app/config_telemetry.py`).
+#: `Settings` refuses any `TDT_` name it does not declare (`app/config_env.py`), so the bench's
+#: old spelling made `scripts/migrate.py` fail and every bench refuse before measuring; this
+#: module names no other `TDT_` variable.
+TELEMETRY_DIR_ENV = "TDT_TELEMETRY_DIR"
 #: The dev reader's 16-source paper the perf studies measured (`curated-prune-2026-12-16`).
 DEFAULT_PROFILE = "8eb9da88-e051-4c0b-bf82-b9bbfbd8ad2a"
 
@@ -152,9 +157,11 @@ def _drop_db(base_url: str, name: str) -> None:
 def _migrate(scratch_url: str, perf_dir: Path) -> None:
     env = dict(os.environ)
     env.update(
-        DATABASE_URL=scratch_url,
-        DATABASE_DIRECT_URL=scratch_url,
-        TDT_PERFORMANCE_DIR=str(perf_dir),
+        {
+            "DATABASE_URL": scratch_url,
+            "DATABASE_DIRECT_URL": scratch_url,
+            TELEMETRY_DIR_ENV: str(perf_dir),
+        }
     )
     from harness.core import proc
 
@@ -493,7 +500,7 @@ def _parser() -> argparse.ArgumentParser:
         "--perf-dir",
         type=Path,
         default=DEFAULT_PERF_DIR,
-        help=f"throwaway TDT_PERFORMANCE_DIR (default: {DEFAULT_PERF_DIR})",
+        help=f"throwaway {TELEMETRY_DIR_ENV} (default: {DEFAULT_PERF_DIR})",
     )
     parser.add_argument(
         "--issue-cap",
@@ -576,7 +583,7 @@ def _run(args: argparse.Namespace) -> int:
     try:
         os.environ["DATABASE_URL"] = scratch
         os.environ["DATABASE_DIRECT_URL"] = scratch
-        os.environ["TDT_PERFORMANCE_DIR"] = str(perf_dir)
+        os.environ[TELEMETRY_DIR_ENV] = str(perf_dir)
         _migrate(scratch, perf_dir)
         # Pin the composer's clock to the pool's live moment (its `snapshot_at`). The worker's
         # tick clock is the injected `now` everywhere in compose (`worker.py:220`), so no
