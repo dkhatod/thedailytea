@@ -140,7 +140,7 @@ def test_the_cli_runs_as_a_child_without_pythonpath() -> None:
 
 
 def test_the_nightly_runs_the_suite_and_keeps_its_output(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The job is the invoker: a ratchet nothing runs is a list, and an unkept run is unread."""
     workflow = yaml.safe_load((REPO / ".github/workflows/nightly.yml").read_text())
@@ -172,4 +172,5 @@ def test_the_nightly_runs_the_suite_and_keeps_its_output(
     assert known_reds.run(tmp_path / "report.xml") == 0
     assert seen[-1][seen[-1].index("-n") + 1] == "4"
     monkeypatch.setenv("LAND_SUITE_WORKERS", "two")
-    assert known_reds.run(tmp_path / "report.xml") == known_reds.CONFIG
+    assert known_reds.main([]) == known_reds.CONFIG
+    assert "LAND_SUITE_WORKERS" in capsys.readouterr().err

@@ -132,11 +132,7 @@ def run(xml_path: Path) -> int:
     `LAND_SUITE_WORKERS` cap): one owner for the floor's suite and this nightly one.
     """
     xml_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        argv = suite_argv(sys.executable, xml_path)
-    except SuiteConfigError as exc:
-        print(f"known-reds: CONFIG -- {exc}", file=sys.stderr)
-        return CONFIG
+    argv = suite_argv(sys.executable, xml_path)
     return proc.run(argv, cwd=ROOT).code  # fixed argv, no shell; the seam takes the code
 
 
@@ -169,8 +165,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         or (Path(tempfile.mkdtemp(prefix="known-reds-")) / "scripts-tests.xml")
     )
     if args.report is None:
-        rc = run(xml_path)
-        if rc == CONFIG:
+        try:
+            rc = run(xml_path)
+        except SuiteConfigError as exc:
+            print(f"known-reds: CONFIG -- {exc}", file=sys.stderr)
             return CONFIG
         if rc not in (0, 1):
             print(
