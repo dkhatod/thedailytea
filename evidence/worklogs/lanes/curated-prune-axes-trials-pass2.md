@@ -1,8 +1,9 @@
 # curated-prune-axes-trials-pass2 — work log
 
-**Wall clock:** 2026-12-17T01:58:22-05:00 → 02:0x   **Commands:** ~28   **Guarded seconds:** unknown
-**Tip at start:** 5fac4f9a7   **Tip at end:** <final sha>   **Files touched:** 4 tracked prose + this
-worklog (5 tracked files, 0 python) + 3 untracked records copied into the shared data dir
+**Wall clock:** 2026-12-17T01:58:22-05:00 → 02:02   **Commands:** ~30   **Guarded seconds:** unknown
+**Tip at start:** 5fac4f9a7   **Tip at end:** 2d3ed3339 (census commit) + this worklog edit   **Files touched:** 6 tracked
+(STATE, docs/composition-engine.md, docs/decisions.md, the parent worklog, this worklog, evidence/projection/census.json
+— 0 python) + 3 untracked records copied into the shared data dir
 
 ## LOG
 
@@ -24,9 +25,10 @@ worklog (5 tracked files, 0 python) + 3 untracked records copied into the shared
 {"t": "2026-12-17T01:59:40-05:00", "stamp": "observed", "cmd": "uv run --offline pytest backend/tests/test_curated_walk_axis_repro.py backend/tests/test_curated_walk_reuse.py backend/tests/test_curated_walk_templates.py -q", "exit": 0, "why": "owning tests: 6 passed in 0.41 s (the worktree .venv imports /tmp/wt-cpa2/backend)"}
 {"t": "2026-12-17T01:59:50-05:00", "stamp": "observed", "cmd": "scripts/verify_changed.py --plan --base 5fac4f9a7; make verify-changed BASE=5fac4f9a7", "exit": 0, "why": "plan: no python changed against the base, so no test is attributable; static stage green in 8.6 s (doc sweeps green, 0 python files selected)"}
 {"t": "2026-12-17T02:00:00-05:00", "stamp": "observed", "cmd": "uv run --offline harness/bin/harness.py check --fail-on-seam --base 5fac4f9a7", "exit": 0, "why": "gated: doc change; no seam touches detected"}
-{"t": "2026-12-17T02:0x", "stamp": "observed", "cmd": "git commit docs(lane): worklog + state for pass2", "exit": 0, "why": "final tracked commit before the closing rederive"}
-{"t": "2026-12-17T02:0x", "stamp": "observed", "cmd": "uv run --offline python scripts/rederive.py (at the final commit, clean tree)", "exit": 0, "why": "census 95 / EXPECTED 169 / reachable unchanged; report+stamps re-read at the tip"}
-{"t": "2026-12-17T02:0x", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "the one red is the lander's stale suite receipt (evidence/suite_green.json), as the brief says; never land-suite"}
+{"t": "2026-12-17T02:00:41-05:00", "stamp": "observed", "cmd": "git commit docs(lane): worklog + state for pass2", "exit": 0, "why": "final tracked commit before the closing rederive"}
+{"t": "2026-12-17T02:00:48-05:00", "stamp": "observed", "cmd": "uv run --offline python scripts/rederive.py (after the worklog commit)", "exit": 0, "why": "census UPDATED: tip-audit total 65->66, records 26->27 (this worklog is a tracked record); report+stamps skipped on the dirty tree (census.json modified) -> committed census 2d3ed3339"}
+{"t": "2026-12-17T02:01:05-05:00", "stamp": "observed", "cmd": "uv run --offline python scripts/rederive.py (clean tree at 2d3ed3339)", "exit": 0, "why": "census 95 unchanged, EXPECTED 169 unchanged, reachable unchanged; report page unchanged (--check green); walls-refresh 0 of 4 to re-read; every pin matches this tree"}
+{"t": "2026-12-17T02:01:20-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "the one red is the lander's stale suite receipt (evidence/suite_green.json), as the brief says; never land-suite"}
 ```
 
 ## 1. Where I started, and why there
@@ -116,6 +118,8 @@ exactly the two lines the review described.
 
 ## 9. Honest numbers
 
+- Census moved once: tip-audit records 26 -> 27, total 65 -> 66 (`evidence/projection/census.json`, commit
+  `2d3ed3339`) because the pass2 worklog is a new tracked record — **evidenced** (rederive output above).
 - Blocker closed: 3 files (143 686 B) now in the shared records data dir — **evidenced** (ls +
   sha256 in the LOG).
 - Tracked prose drift fixed: 3 findings + 2 wrap sites in 1 doc + 2 sites in the prior lane's
