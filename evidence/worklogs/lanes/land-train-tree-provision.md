@@ -1,13 +1,13 @@
 # land-train-tree-provision — work log
 
-**Wall clock:** ~12:21 → 12:55 (34 min, derived; `make lane-start` ran late at 12:39:55)   **Commands:** 16   **Guarded seconds:** ~260 (walls) + ~50 (scoped gates)
-**Tip at start:** 34d5c55b4 (origin/land/final5)   **Tip at end:** (final commit below)   **Files touched:** 13 (+ this log, STATE.md)
+**Wall clock:** ~12:21 → 12:55 (34 min, derived; `make lane-start` ran late at 12:39:55)   **Commands:** 21   **Guarded seconds:** ~260 (walls) + ~50 (scoped gates) + ~37 (green scratch train)
+**Tip at start:** 34d5c55b4 (origin/land/final5)   **Tip at end:** `47a7904af` (+ this worklog commit)   **Files touched:** 13 (+ this log, STATE.md)
 
 ## LOG
 
 ```jsonl
 {"t": "2026-12-17T12:39:55-05:00", "stamp": "observed", "why": "lane start"}
-{"t": "~12:22", "stamp": "derived", "cmd": "git coworktree add -b lane/land-train-tree-provision /tmp/wt-lttp origin/land/final5", "exit": 0, "why": "worktree at 34d5c55b4; brief at /Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/briefs/land-train-tree-provision.md"}
+{"t": "~12:22", "stamp": "derived", "cmd": "git coworktree add -b lane/land-train-tree-provision /tmp/wt-lttp origin/land/final5", "exit": 0, "why": "worktree at 34d5c55b4; brief read from the shared checkout's harness-local/agent-workflow/briefs/land-train-tree-provision.md"}
 {"t": "~12:26", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_land_train.py scripts/tests/test_land_train_refusals.py -q", "exit": 0, "why": "baseline 23 passed before any edit"}
 {"t": "~12:28", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_land_train_tree.py -q", "exit": 1, "why": "red-first: 5 failed (no coworktree argv, no include copy in fallback, no refusal naming the entry, no helper, verify_commit tree unprovisioned)"}
 {"t": "~12:32", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_land_train_tree.py scripts/tests/test_land_train.py scripts/tests/test_land_train_refusals.py scripts/tests/test_verify_commit.py -q", "exit": 0, "why": "47 passed after scripts/worktree_provision.py + wiring land_train.open_tree and verify_commit.prepare_tree"}
@@ -19,6 +19,10 @@
 {"t": "~12:40", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70, 1 red = suite receipt stale at 002b1884d (the lander's; land-suite never run in a lane)"}
 {"t": "~12:40", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 34d5c55b4", "exit": 0, "why": "no seam touches detected (gated doc change)"}
 {"t": "~12:41", "stamp": "derived", "cmd": "make land-train LANES='lane/coverage-fixture-pollution lane/scrub-home-paths lane/dead-code-prune-1 lane/law-log-reds' BASE=34d5c55b4 ARGS='--dry-run'", "exit": 0, "why": "all 4 verdicts OK; predicted conflicts only STATE.md / tip_stamps.json / census.json"}
+{"t": "~12:44", "stamp": "derived", "cmd": "uv run python scripts/land_train.py <4 lanes> --base 34d5c55b4 --remote /tmp/lttp-scratch/remote.git --suite-cmd 'python3 /tmp/lttp-scratch/fake_suite.py' --rederive-cmd true --floor-cmd true --tip-audit-cmd true --own-tests-cmd true", "exit": 1, "why": "tree provisioned (all .worktreeinclude entries PRESENT); per-branch tests-fe ran and passed; stopped at dead-code-prune-1 per-branch exit 2 after a 9:59 python selection left 3 page-hash tests red (unrelated to provisioning); test_check_search_truth 7 passed in the tree"}
+{"t": "~12:50", "stamp": "derived", "cmd": "make log-lint ARGS='--repo /tmp/wt-lttp'", "exit": 1, "why": "our log clean; 36 pre-existing tracked logs red in the baseline (un-scoped `make log-lint` timed out at 120 s while the scratch train ran)"}
+{"t": "~12:52", "stamp": "derived", "cmd": "make verify-docs BASE=34d5c55b4", "exit": 1, "why": "scrub named 1 home path in this worklog + 6 pre-existing findings; removed the home path; scrub then 6 pre-existing only; seam check 'no seam touches detected'"}
+{"t": "~12:54", "stamp": "derived", "cmd": "uv run python scripts/land_train.py lane/coverage-fixture-pollution lane/scrub-home-paths --base 34d5c55b4 --remote /tmp/lttp-scratch/remote2.git --suite-cmd 'python3 /tmp/lttp-scratch/fake_suite.py' --rederive-cmd true --floor-cmd true --tip-audit-cmd true --own-tests-cmd true", "exit": 0, "why": "green 2-lane scratch train in 37 s: merged both, receipt committed alone, pushed 412164c44 to the scratch remote (ls-remote == HEAD); tree had .env/node_modules/harness-local; test_check_search_truth 7 passed in 0.40 s"}
 ```
 
 ## 1. Where I started, and why there
@@ -134,9 +138,13 @@ all PRESENT. Measured in that tree:
   provisioning defect (the fake `--rederive-cmd true` also skipped derived pins for that scratch run).
 
 A 2-lane scratch train (`coverage-fixture-pollution`, `scrub-home-paths`, same fake suite, remote
-`/tmp/lttp-scratch/remote2.git`) is the green end-to-end run; result recorded below when it ends.
-
-PENDING-2LANE-RESULT
+`/tmp/lttp-scratch/remote2.git`) is the green end-to-end run: **exit 0 in ~37 s** — merged both
+lanes with real per-branch `verify_changed`/`check_sizes`, committed the fake suite receipt alone
+(`evidence/suite_green.json`), pushed `412164c44f9dc47c29ca7602b246031205e5385c` to the scratch
+remote (`ls-remote` == tree HEAD). Its tree had `.env`, `frontend/node_modules`,
+`harness-local/corpus|AGENTS.md|review` all PRESENT and `scripts/tests/test_check_search_truth.py`
+**7 passed in 0.40 s** (with `rg` on PATH; a stripped PATH without `rg` fails 6, the test's own
+prerequisite). Origin `land/final5` stayed at `34d5c55b4`; both scratch train trees removed.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
