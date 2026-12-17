@@ -28,6 +28,9 @@ candidate_budget identical, tried 6 names/frame. Baseline axes 0/50 wins, 46/50 
   (`evidence/suite_green.json` read at e058b0691); 0 of 4 walls stale.
 - Doc scripts: `check_doc_citations`, `adr_index --check` (234 ADRs), `harness_docs`, `vocab` green.
 - `make verdict BASE=b2e14d5ce`: exit 2 UNKNOWN (tree had uncommitted edits; unlanded sha has no lake runs).
-- `make verify-changed BASE=b2e14d5ce`: see worklog log block (static + tests stage; flow import closure).
+- `make verify-changed BASE=b2e14d5ce`: started; `--plan` names 255 test files against the base (flow
+  import closure + new test); stopped at ~5 min in the tests stage (levers-2 measured the same closure
+  killed at the 600 s timebox, then 4000 MB cap) — owning neighbours ran directly (6 passed; 15 passed;
+  95 passed, 8 skipped, 1 xfailed in 284.94 s); static_delta PASS separately.
 **Next command:** finish neighbours result, commit final, run `rederive` on clean tree, `tip-audit
 --require-tip`, seam check; no merge/push.

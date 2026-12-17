@@ -36,6 +36,9 @@
 {"t": "~01:29", "stamp": "derived", "cmd": "scripts/check_doc_citations.py (after full path in amendment 40)", "exit": 0, "why": "every pointer names code that is there", "anchor": "before clock read 01:30:51"}
 {"t": "~01:30", "stamp": "derived", "cmd": "make verdict BASE=b2e14d5ce", "exit": 2, "why": "UNKNOWN: working tree differed from HEAD (uncommitted doc/worklog edits) and no lake runs at this unlanded sha", "anchor": "clock read 01:30:51"}
 {"t": "~01:30", "stamp": "derived", "cmd": "dropdb dailytea_cpa_1217 / _before / _after", "exit": 0, "why": "scratch DBs dropped per method", "anchor": "clock read 01:30:51"}
+{"t": "~01:31", "stamp": "derived", "cmd": "PYTHONPATH=/tmp/wt-cpa/backend uv run --offline pytest test_curated_emitters.py test_curated_lead_not_repeated.py test_curated_walk_axis_repro.py -q", "exit": 0, "why": "15 passed in 3.70 s (axis emitters neighbours + our 3 tests)", "anchor": "before commit 4f436e98a"}
+{"t": "~01:29", "stamp": "derived", "cmd": "UV_OFFLINE=1 make verify-changed BASE=b2e14d5ce (bg j2-rnmd2d73e)", "exit": 137, "why": "stopped at ~5 min in the tests stage: plan selects 255 test files (flow import closure; levers-2 measured 254 files killed at the 600 s timebox, then at 4000 MB). Wide gate for the owner; owning/neighbour tests run directly", "anchor": "bg started ~01:29, stopped ~01:34"}
+{"t": "~01:34", "stamp": "derived", "cmd": "scripts/verify_changed.py --plan --base b2e14d5ce", "exit": 0, "why": "plan: 255 test file(s) against b2e14d5ce", "anchor": "after stop"}
 ```
 
 ## 1. Where I started, and why there
@@ -109,8 +112,12 @@ code edit, so the paired run has the same seeded state on both sides (the study'
 - Owning-neighbour pytest selection (11 files including `test_curated_book.py`,
   `test_curated_compose_plans.py`, `test_curated_j5_judge.py`) ran in the background ~4-6 min,
   overlapping the docs edit; peak wall not instrumented.
-- `make verify-changed BASE=b2e14d5ce` tests stage hits the same 254-file flow closure / 600 s cap
-  the levers-2 worklog records; owning tests were run directly (see log).
+- `make verify-changed BASE=b2e14d5ce` was started; its plan selects **255** test files against
+  `b2e14d5ce` (the flow import closure plus our new test file), the same wide gate the levers-2
+  worklog records hitting the 600 s timebox and then the 4000 MB cap. It was stopped at ~5 min in
+  the tests stage rather than re-run as a wide gate; owning and neighbour tests were run directly
+  (6 passed; 15 passed; 95 passed, 8 skipped, 1 xfailed in 284.94 s; see log). Static delta PASS
+  separately at the same base.
 
 ## 7. What I would delete, and what I would keep
 
