@@ -1,27 +1,27 @@
 {
   "wall": {
     "parameter-proofs": {
-      "inputs": "2d6f4e2cb6683a70",
-      "seconds": 56.1,
-      "sha": "e5131db64",
+      "inputs": "ff4da94a431cdaa3",
+      "seconds": 65.7,
+      "sha": "b73afd522",
       "state": "green"
     },
     "parity": {
-      "inputs": "8ec474ec6b4801d0",
-      "seconds": 9.1,
-      "sha": "e973fa0ff",
-      "state": "green"
+      "inputs": "75639eafbbec321f",
+      "seconds": 8.9,
+      "sha": "b73afd522",
+      "state": "red"
     },
     "sabotage": {
-      "inputs": "41e61832aadb03b5",
-      "seconds": 101.5,
-      "sha": "e5131db64",
-      "state": "green"
+      "inputs": "ade341618e88a74c",
+      "seconds": 106.6,
+      "sha": "b73afd522",
+      "state": "red"
     },
     "scenarios": {
-      "inputs": "cd0f959037282583",
-      "seconds": 5.6,
-      "sha": "009da4d02",
+      "inputs": "f9d154cac829d1fd",
+      "seconds": 7.0,
+      "sha": "b73afd522",
       "state": "green"
     }
   }

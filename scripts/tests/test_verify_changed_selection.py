@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -490,31 +491,34 @@ def test_two_concurrent_selection_writers_both_land_a_row(
     conn.close()
     code = _CONCURRENT_CHILD.format(tool=str(TOOL_DIR), repo=str(REPO))
     go = tmp_path / "go"
-    kids = []
-    for pr in ("one", "two"):
-        ready = tmp_path / f"ready-{pr}"
-        kid = subprocess.Popen(  # noqa: S603 - argv, never a shell
-            [
+    ready = {pr: tmp_path / f"ready-{pr}" for pr in ("one", "two")}
+    done: dict[str, Any] = {}
+
+    def launch(pr: str) -> None:
+        done[pr] = proc_run(
+            (
                 sys.executable,
                 "-c",
                 code,
-                str(ready),
+                str(ready[pr]),
                 str(go),
                 str(tmp_path / f"missing-{pr}.json"),
                 pr,
-            ],
+            ),
             cwd=REPO,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
+            timeout=180,
         )
-        kids.append((kid, ready))
+
+    threads = [threading.Thread(target=launch, args=(pr,)) for pr in ready]
+    for thread in threads:
+        thread.start()
     deadline = time.time() + 90
-    while time.time() < deadline and not all(ready.exists() for _kid, ready in kids):
+    while time.time() < deadline and not all(path.exists() for path in ready.values()):
         time.sleep(0.02)
     go.write_text("1")
-    outs = [kid.communicate(timeout=120) for kid, _ready in kids]
-    assert [kid.returncode for kid, _ready in kids] == [0, 0], outs
+    for thread in threads:
+        thread.join(timeout=200)
+    assert [done[pr].code for pr in ready] == [0, 0], done
     rows = _rows("SELECT run_id, pr FROM selection_runs ORDER BY pr")
     assert sorted(pr for _id, pr in rows) == ["one", "two"], rows
 
