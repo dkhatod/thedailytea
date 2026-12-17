@@ -27,7 +27,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from harness.core.proc import run as proc_run  # pyrefly: ignore[missing-import]
 
 REPO = Path(__file__).resolve().parents[2]
 TOOL_DIR = REPO / "harness" / "bin"
@@ -35,6 +34,7 @@ for entry in (str(TOOL_DIR), str(REPO / "scripts"), str(REPO)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
+from harness.core.proc import run as proc_run  # noqa: E402  # pyrefly: ignore[missing-import]
 from scripts import verify_changed  # noqa: E402
 from scripts.impact import Selection  # noqa: E402
 from tdt_test_visibility import impact_numbers, lake, reports  # noqa: E402

@@ -17,10 +17,15 @@ The three paths, and the one rule that never silently empties:
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from harness.core import proc  # pyrefly: ignore[missing-import]
-from scripts import impact_frontend
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import impact_frontend  # noqa: E402
 
 
 def _git(root: Path, *args: str) -> str:
@@ -145,7 +150,6 @@ def test_a_docs_or_css_change_selects_no_frontend_source(tmp_path: Path) -> None
     assert found.fallback == "", "an asset change is skipped, not an unattributable source change"
 
 
-REPO = Path(__file__).resolve().parents[2]
 _SOURCE_SUFFIXES = (".ts", ".js", ".mjs", ".svelte")
 _CONFIG_NAMES = {
     "package.json",

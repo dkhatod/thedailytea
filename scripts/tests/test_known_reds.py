@@ -26,11 +26,14 @@ from pathlib import Path
 
 import pytest
 import yaml
-from harness.core import proc  # pyrefly: ignore[missing-import]
-from harness.core.ran import Ran  # pyrefly: ignore[missing-import]
-from scripts import known_reds
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts import known_reds  # noqa: E402
 
 
 def _case(node_id: str, passes: bool) -> ET.Element:

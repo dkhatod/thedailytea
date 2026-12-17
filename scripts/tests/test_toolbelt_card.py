@@ -23,13 +23,14 @@ import sys
 from pathlib import Path
 
 import pytest
-from harness.core import proc
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 import toolbelt_card  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = REPO / "Makefile"
 
