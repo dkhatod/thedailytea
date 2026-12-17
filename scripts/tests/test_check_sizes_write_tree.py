@@ -15,7 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "18d2f894bdbc83b301fd8ce1247a0ff3c660fb0104f9fae27d6167dfbcdddc72"
+PINNED_ROWS_50 = "e8c03ba3d98bb065b6742636e27b6762cc055070aba47bc8d2f67fc8798b66cf"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
@@ -24,8 +24,10 @@ PINNED_ROWS_50 = "18d2f894bdbc83b301fd8ce1247a0ff3c660fb0104f9fae27d6167dfbcdddc
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
 #: land_train.py, test_land_train*.py (land-train-pass2); projection_doc.py,
 #: projection_quotes.py, rederive_docs.py, test_land_train_derived_docs.py,
-#: test_projection_quotes.py, test_rederive_docs.py (land-train-derive-docs).
-PINNED_WRITTEN_50 = "431b9a7f9bf505b1e6300a7be504ba96a3cdade79e551e523198ac9db26d1562"
+#: test_projection_quotes.py, test_rederive_docs.py (land-train-derive-docs);
+#: explain_provenance_rows.py, census_classes_different.py, test_refresh_defer_db.py,
+#: test_telemetry_source.py (refresh-decisions-1-pass2).
+PINNED_WRITTEN_50 = "9a806fadba6e82ecb44a4f4921bbf62972be3014efcab0c76ce0bdd8f956783a"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

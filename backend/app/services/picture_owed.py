@@ -22,15 +22,15 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
 
 import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
+from app.services.picture_owed_walk import owed_address, owed_addresses
 from app.services.picture_sizes import Decoded, DecodePasses, record_quality
 
 logger = logging.getLogger("app.pictures")
@@ -55,38 +55,6 @@ class Owed:
 
     item_id: uuid.UUID
     address: str
-
-
-def owed_address(payload: Mapping[str, Any] | None) -> str | None:
-    """The address this payload owes a measurement for, or `None` when it owes nothing.
-
-    One rule, and it is the payload's own words: a picture with an address, no measured facts,
-    and not stated absent (`missing`, or a file a run refused at the byte ceiling). An item with
-    no picture owes nothing, and a measured item owes nothing however it was measured.
-    """
-    if not isinstance(payload, Mapping):
-        return None
-    image = payload.get("image")
-    if not isinstance(image, Mapping):
-        return None
-    if isinstance(image.get("picture_facts"), Mapping):
-        return None
-    if image.get("missing") is True:
-        return None
-    if image.get("unmeasured_reason") == "absent":
-        return None
-    # `refused` is owed again: the run would not spend the bytes, which is a decision about cost,
-    # not a fact about the file, and the next run may hold a different budget.
-    address = image.get("url")
-    if not isinstance(address, str) or not address.strip():
-        return None
-    form = image.get("best_form")
-    larger = form.get("url") if isinstance(form, Mapping) else None
-    if isinstance(larger, str) and larger.strip():
-        # A probed form is the address the page prints (`facts.pictures._best_form`), so it is
-        # the one a measurement is owed for: the thumbnail's facts would not describe it.
-        address = larger
-    return address.strip()
 
 
 async def owed_rows(
@@ -117,13 +85,13 @@ async def owed_rows(
     )
     owed: list[Owed] = []
     for row in rows.mappings().all():
-        address = owed_address(row["payload"])
-        if address is None:
-            continue
-        stored = facts.read(address)
-        if stored is not None and stored.facts_version == FACTS_VERSION:
-            continue
-        owed.append(Owed(item_id=row["item_id"], address=address))
+        for address in owed_addresses(row["payload"]):
+            stored = facts.read(address)
+            if stored is not None and stored.facts_version == FACTS_VERSION:
+                continue
+            owed.append(Owed(item_id=row["item_id"], address=address))
+            if len(owed) >= max(0, limit):
+                break
         if len(owed) >= max(0, limit):
             break
     return owed
@@ -183,6 +151,7 @@ __all__ = [
     "Owed",
     "measure_owed",
     "owed_address",
+    "owed_addresses",
     "owed_rows",
     "pay_owed",
 ]

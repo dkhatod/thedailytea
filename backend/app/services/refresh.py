@@ -9,8 +9,10 @@ measured 2026-12-02 (docs/composition.md §1).
 
 Rules:
 
-- **Bounded.** Every live source is fetched concurrently until `deadline_s`;
-  a cancelled source degrades its own slot, never the edition (principle 4).
+- **Bounded, and the deadline defers.** Every live source is fetched concurrently until
+  `deadline_s`; a source cut short writes `next_fetch_at = now + DEFER_AFTER_S` and is
+  owed until then — never a silent cancel (`refresh_defer`). A refused source states its
+  reason on its run, never the edition (principle 4).
 - **One transaction per source**, committed as soon as it finishes, so one
   source's database error cannot roll back another's items.
 - **Never raises** for a source failure. The returned results say what
@@ -32,9 +34,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.connections import ProviderApp
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage
-from app.repositories.sources import LinkedSource, SourceRepository
+from app.repositories.source_defer import SourceDeferRepository
+from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest import IngestResult, run_ingest
+from app.services.refresh_defer import due_source_ids, record_deferrals
 from app.services.refresh_wait import wait_for_sources
 
 logger = logging.getLogger("app.refresh")
@@ -70,18 +74,9 @@ async def refresh_profile_sources(
     """
     async with session_factory() as session:
         linked = await SourceRepository(session, user_id=user_id).list_for_profile(profile_id)
-
-    def fresh(ls: LinkedSource) -> bool:
-        return (
-            fresh_since is not None
-            and ls.last_run_status == "ok"
-            and ls.last_run_at is not None
-            and ls.last_run_at >= fresh_since
-        )
-
-    source_ids = [
-        ls.source.id for ls in linked if ls.source.enabled and not ls.muted and not fresh(ls)
-    ]
+        not_before = await SourceDeferRepository(session, user_id=user_id).next_fetch_at_map()
+    source_ids = due_source_ids(linked, fresh_since, now=now(), not_before=not_before)
+    deferred: list[uuid.UUID] = []
 
     async def one(source_id: uuid.UUID) -> IngestResult | None:
         started = time.monotonic()
@@ -113,7 +108,8 @@ async def refresh_profile_sources(
                 outcome = result.status
                 return result
             except asyncio.CancelledError:
-                outcome = "cancelled"
+                outcome = "deferred"
+                deferred.append(source_id)
                 raise
             except Exception as exc:  # a database error on one source stays there
                 await session.rollback()
@@ -129,4 +125,6 @@ async def refresh_profile_sources(
     tasks = [asyncio.create_task(one(source_id)) for source_id in source_ids]
     if not tasks:
         return []
-    return await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)
+    results = await wait_for_sources(tasks, deadline_s=deadline_s, settle_after_s=settle_after_s)
+    await record_deferrals(session_factory, user_id=user_id, source_ids=deferred, now=now())
+    return results

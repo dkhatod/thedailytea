@@ -212,7 +212,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="card-currency",
         guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_provenance.py",
+        target="scripts/explain_provenance_rows.py",
         find='call="FILE=scripts/explain_targets.py",',
         replace='call="FILE=scripts/impact.py",',
         gate="make card ARGS=--check",
