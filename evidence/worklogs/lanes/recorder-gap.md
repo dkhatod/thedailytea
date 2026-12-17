@@ -31,7 +31,7 @@ two were already attended and one (`verify-fast`'s suite stage) was not.
 ## LOG
 
 ```jsonl
-{"t": "2026-12-15T11:05:00-05:00", "stamp": "observed", "why": "lane start; worktree from land/final5 = 3b0a23b2f"}
+{"t": "2026-12-15T11:05:00-05:00", "stamp": "observed", "why": "lane start", "note": "worktree from land/final5 = 3b0a23b2f"}
 {"t": "2026-12-15T11:20:00-05:00", "stamp": "observed", "cmd": "git grep -n KIT_GUARD -- .", "exit": 0, "why": "the guard IS on this base: Makefile:13 plus seven recipes; the brief's premise is origin/main's"}
 {"t": "2026-12-15T11:22:00-05:00", "stamp": "observed", "cmd": "git show origin/main:Makefile | grep -c KIT_GUARD", "exit": 0, "why": "0 — origin/main ships a toolbelt-less Makefile: a finding, not my change"}
 {"t": "2026-12-15T11:31:00-05:00", "stamp": "observed", "cmd": "pytest scripts/tests/test_kit_receipts.py scripts/tests/test_kit_wiring.py -q", "exit": 1, "why": "red first: 3 failed, 7 passed — the gate is unguarded and the parser cannot see an eighth"}
@@ -49,3 +49,14 @@ two were already attended and one (`verify-fast`'s suite stage) was not.
   typed, not made. `harness-local/merge.sh` is the nearest owner.
 - **`origin/main` is the toolbelt-less tree.** Every lane that starts from `main` cannot emit a kit
   row at all — the denominator finding in `ADOPTION.md`, now with the gate added to it.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
