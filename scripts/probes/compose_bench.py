@@ -278,8 +278,12 @@ async def _one_issue(
 
     worker_id = f"compose-bench-{os.getpid()}-{slot}"
     async with session_factory() as session:
+        # Park the scheduler out of reach: `next_compose_at = null` makes `schedule_due` seed a
+        # next slot and enqueue an ingest whose id wins the tick's single claim, leaving the
+        # bench's own compose pending (measured: issue 1 ended `pending`).
         await session.execute(
-            sql("update profiles set next_compose_at = null where id=:p"), {"p": profile}
+            sql("update profiles set next_compose_at = :far where id = :p"),
+            {"p": profile, "far": bench_now + timedelta(days=3650)},
         )
         await session.execute(
             sql("delete from profile_item_seen where profile_id=:p and user_id=:u"),

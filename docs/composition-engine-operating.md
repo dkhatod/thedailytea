@@ -111,7 +111,8 @@ It times the composer (`work_tick` → `ComposeService.compose`) on a **throwawa
 from the frozen pool `harness-local/performance/bench/pool.sql` (gitignored; `--freeze-pool`
 copies the profile's sources, profile, items and item_versions from the dev DB in a read-only
 transaction, no secrets, no network on the bench run). `profile_item_seen` is cleared and
-`next_compose_at` nulled before every issue; `TDT_PERFORMANCE_DIR` points at `/tmp/bench/perf` so
+`next_compose_at` parked ten years out before every issue (null lets `schedule_due` seed a slot
+and enqueue an ingest that steals the tick's single claim); `TDT_PERFORMANCE_DIR` points at `/tmp/bench/perf` so
 bench spans never reach the lake or `compose-stages` (no `bench` label exists: job ids are
 decimal).
 
