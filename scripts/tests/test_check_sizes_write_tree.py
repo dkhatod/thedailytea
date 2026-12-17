@@ -16,11 +16,11 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
 PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
-#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
-#: land/final5 adds scripts/tests/test_view_claims.py; lane/ci-calls-floor grows
-#: scripts/tests/test_ci_names_the_size_gate.py past 50 lines (no recorded budget, like its
-#: 46 un-budgeted harness/tests siblings) and splits scripts/explain_shape_steps.py 79 -> 74.
-PINNED_WRITTEN_50 = "a874663a45273487835dcb2540514f60495872d718b7079860782b5511e3e790"
+#: the >= 50 written set at this tip (this lane merged lane/ci-calls-floor-pass2 onto
+#: land/final5 = c7178e1f5, so it carries both sides' rows): land_check.py,
+#: test_land_check.py, test_ci_names_the_size_gate.py past 50 lines, explain_shape_steps.py
+#: split 79 -> 74, and final5's test_view_claims.py -- a874663a -> b23c7fd1.
+PINNED_WRITTEN_50 = "b23c7fd17e16f3cc22a11f1e98dee84c17280c2a756e07a6d6494ca61c16e454"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
