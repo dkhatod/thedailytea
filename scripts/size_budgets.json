@@ -1590,7 +1590,7 @@
   "scripts/instance_curated_fonts.py": 260,
   "scripts/judge.py": 145,
   "scripts/kill_map.py": 202,
-  "scripts/land_train.py": 685,
+  "scripts/land_train.py": 681,
   "scripts/measure_printed.py": 464,
   "scripts/migrate.py": 73,
   "scripts/mutation_catalogue.py": 191,
@@ -1629,6 +1629,7 @@
   "scripts/tests/test_kill_map.py": 141,
   "scripts/tests/test_land_train.py": 569,
   "scripts/tests/test_land_train_refusals.py": 149,
+  "scripts/tests/test_land_train_tree.py": 202,
   "scripts/tests/test_measure_printed.py": 253,
   "scripts/tests/test_memguard.py": 155,
   "scripts/tests/test_mutation_probe.py": 503,
@@ -1664,7 +1665,8 @@
   "scripts/verdict_base.py": 149,
   "scripts/verdict_lake.py": 423,
   "scripts/verdict_sources.py": 537,
-  "scripts/verify_commit.py": 565,
+  "scripts/verify_commit.py": 564,
   "scripts/verify_stages.py": 147,
-  "scripts/verify_tally.py": 572
+  "scripts/verify_tally.py": 572,
+  "scripts/worktree_provision.py": 92
 }
