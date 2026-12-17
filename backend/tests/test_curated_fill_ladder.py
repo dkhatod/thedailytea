@@ -19,7 +19,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from app.curated.flow import compose_settle, settle_ends
+from app.curated.flow import compose_settle, fill_ladder, settle_ends
 from app.curated.flow.choices import Candidate, Composed
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -166,7 +166,9 @@ def test_the_ladder_runs_on_the_settled_paper_and_fills_it(monkeypatch: Any) -> 
         measured.append(paper.printed_bodies[ITEM].end_block)
         return real_openings(style, paper, tried)
 
-    monkeypatch.setattr(settle_ends, "_fill_openings", openings)
+    #: `fill_ladder` is split out of `settle_ends` and binds `_fill_openings` by value, so the
+    #: patch must land on the module that calls it, not on its defining module.
+    monkeypatch.setattr(fill_ladder, "_fill_openings", openings)
     #: The search's choice, as `settle_winner` reads it: a candidate exists, so the settle replays
     #: the pinned walk and never composes again (`compose` below is the fallback it does not take).
     winner = Composed(
