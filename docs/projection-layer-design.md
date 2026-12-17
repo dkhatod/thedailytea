@@ -169,7 +169,7 @@ named patterns.
 | `scripts/static_changed.py` | 130 | printer | verify-static-changed | — | argument (base) -> the changed-file query |
 | `scripts/static_delta_page.py` | 75 | renderer | verify-static-delta | — | one static-delta run's per-check rows (page half) |
 | `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
-| `scripts/verify_commit.py` | 565 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
+| `scripts/verify_commit.py` | 564 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
 | `scripts/verify_tally.py` | 572 | printer | verdict, verify-commit, verify-tally | — | one fast-suite run: one line per test file |
 
 ### different things (38)
@@ -196,7 +196,7 @@ named patterns.
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces, faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
 | `scripts/land_check.py` | 583 | printer | land-check, land-suite, land-train, tests, tip-audit | — | gate runner: land-check sequences the existing verbs |
-| `scripts/land_train.py` | 685 | printer | land-train | tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
+| `scripts/land_train.py` | 681 | printer | land-train | tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |

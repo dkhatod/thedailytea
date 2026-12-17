@@ -1,24 +1,24 @@
 """One owner for opening a temp worktree with the ignored files `.worktreeinclude` lists.
 
-`git coworktree add` (the house wrapper) shares APFS blocks and copies the ignored entries
-`.worktreeinclude` lists (`.env`, `frontend/node_modules/`, `harness-local/...`). A plain
-`git worktree add` - the fallback where the wrapper is not installed, and what `land_train.py`
-used to run everywhere - leaves them out: a frontend lane's `verify_changed` picks `make
-tests-fe` and dies `ERR_MODULE_NOT_FOUND`, and corpus-gated tests skip or go red (6 red in
-`test_check_search_truth.py` on a train tree, land-train-69). So the fallback copies the entries
-itself, and every caller checks the result: a tree still missing an entry is refused, never
-merged into or measured.
+`git coworktree add` (the house wrapper) shares APFS blocks and copies those entries
+(`.env`, `frontend/node_modules/`, `harness-local/...`); a plain `git worktree add` - the
+fallback where the wrapper is absent, and what `land_train.py` ran everywhere - leaves them out:
+a frontend lane's `verify_changed` picks `make tests-fe` and dies `ERR_MODULE_NOT_FOUND`, and
+corpus tests skip or go red (6 red in `test_check_search_truth.py`, land-train-69). The fallback
+copies them and the caller checks: a tree still missing an entry is refused, never measured.
 """
 
 from __future__ import annotations
 
 import shutil
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from harness.core import proc
-from harness.core.ran import Ran
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness.core import proc  # pyrefly: ignore[missing-import]
+from harness.core.ran import Ran  # pyrefly: ignore[missing-import]
 
 INCLUDE = ".worktreeinclude"
 TREE_TIMEOUT_S = 300.0
