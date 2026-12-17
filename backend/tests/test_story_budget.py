@@ -1,0 +1,203 @@
+"""The story fetch under a per-host budget: concurrent, queued, never dropped (ADR-0091 am. 03).
+
+Three behaviours the owner's decision changed:
+- story fetches run concurrently (the fetch layer paces each host), not one 1.0 s sleep apart;
+- a story the run cannot fetch is queued in `ctx.state["pending"]`, not forgotten (`capped`);
+- a deferral from `Retry-After` is honoured only inside the feed's own retention window.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+from typing import Any, cast
+
+import httpx
+
+from app.plugins import fullstory
+from app.plugins.sdk import Item
+
+AT = dt.datetime(2026, 12, 17, 7, 0, tzinfo=dt.UTC)
+
+
+def excerpt_item(url: str, *, external_id: str, published: dt.datetime = AT) -> Item:
+    item: dict[str, object] = {
+        "type": "article",
+        "schema_version": 1,
+        "external_id": external_id,
+        "title": f"Story {external_id}",
+        "url": url,
+        "published_at": published,
+        "payload": {
+            "title": f"Story {external_id}",
+            "url": url,
+            "summary": "Teaser.",
+            "body": [
+                {"kind": "paragraph", "text": "Teaser paragraph."},
+                {"kind": "paragraph", "text": "Read full article"},
+            ],
+        },
+    }
+    return cast(Item, item)
+
+
+def story_page(word_count: int = 180) -> bytes:
+    body = " ".join(f"word{n}" for n in range(word_count))
+    return (
+        "<html><body><article><h1>Story</h1>"
+        f"<p>{body}</p><p>{body}</p></article></body></html>"
+    ).encode()
+
+
+def story_of(item: Item) -> dict[str, Any]:
+    payload = item["payload"]
+    assert isinstance(payload, dict)
+    story = payload.get("story")
+    assert isinstance(story, dict)
+    return story
+
+
+class Context:
+    """Recorded transport with per-route status/headers and an in-flight counter."""
+
+    def __init__(
+        self,
+        *,
+        now: dt.datetime = AT,
+        delay: float = 0.0,
+        statuses: dict[str, int] | None = None,
+        headers: dict[str, dict[str, str]] | None = None,
+        state: dict[str, object] | None = None,
+    ) -> None:
+        self.requests: list[str] = []
+        self.state: dict[str, object] = state if state is not None else {}
+        self.logs: list[tuple[str, str]] = []
+        self.now_at = now
+        self._delay = delay
+        self._statuses = statuses or {}
+        self._headers = headers or {}
+        self.in_flight = 0
+        self.peak = 0
+        self.http = httpx.AsyncClient(transport=httpx.MockTransport(self._handler))
+
+    async def _handler(self, request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        self.requests.append(url)
+        self.in_flight += 1
+        self.peak = max(self.peak, self.in_flight)
+        try:
+            if self._delay:
+                await asyncio.sleep(self._delay)
+            status = self._statuses.get(url, 200)
+            headers = self._headers.get(url, {})
+            if url.endswith("/robots.txt"):
+                return httpx.Response(200, content=b"User-agent: *\n", headers=headers)
+            if status != 200:
+                return httpx.Response(status, headers=headers, content=b"")
+            return httpx.Response(
+                200,
+                content=story_page(),
+                headers={"content-type": "text/html", **headers},
+            )
+        finally:
+            self.in_flight -= 1
+
+    def log(self, level: str, message: str, *args: object) -> None:
+        self.logs.append((level, message))
+
+    def now(self) -> dt.datetime:
+        return self.now_at
+
+
+async def test_story_fetches_run_concurrently_not_one_at_a_time() -> None:
+    """Four stories on four hosts: the run overlaps them; a sequential loop held one in flight."""
+    items = [
+        excerpt_item(f"https://h{n}.test/story/{n}", external_id=f"s{n}", published=AT)
+        for n in range(4)
+    ]
+    ctx = Context(delay=0.04)
+    out = await fullstory.fetch_story(ctx, items)
+    assert [story_of(item)["state"] for item in out] == ["fetched"] * 4
+    assert ctx.peak >= 2, f"peak in flight was {ctx.peak}: the stories ran one after another"
+
+
+async def test_a_story_beyond_the_run_cap_is_queued_and_fetched_on_a_later_run() -> None:
+    """A cap defers; it never drops. The queued entries live in ctx.state['pending']."""
+    items = [excerpt_item(f"https://h{n}.test/story/{n}", external_id=f"s{n}") for n in range(3)]
+    first = Context()
+    out = await fullstory.fetch_story(first, items, cap=1)
+    assert [story_of(item)["state"] for item in out] == ["fetched", "capped", "capped"]
+    pending = first.state.get("pending")
+    assert isinstance(pending, dict) and set(pending) == {"s1", "s2"}, pending
+    for entry in pending.values():
+        assert isinstance(entry, dict) and isinstance(entry.get("next_check_at"), str)
+    accounting = first.state.get("accounting")
+    assert isinstance(accounting, dict)
+    assert accounting == {"offered": 3, "fetched": 1, "pending": 2}
+
+    second = Context(state=first.state)
+    out2 = await fullstory.fetch_story(second, items, cap=4)
+    assert [story_of(item)["state"] for item in out2] == ["fetched"] * 3
+    assert second.state.get("pending") == {}
+    fetched_urls = [u for u in second.requests if "/story/" in u]
+    assert sorted(fetched_urls) == ["https://h1.test/story/1", "https://h2.test/story/2"]
+
+
+async def test_a_host_retry_after_defers_the_story_and_keeps_it_pending() -> None:
+    """A 429 with Retry-After from the fetch-layer budget is a deferral, not a failure."""
+    url = "https://news.test/story/1"
+    items = [excerpt_item(url, external_id="s1")]
+    first = Context(statuses={url: 429}, headers={url: {"Retry-After": "30"}})
+    out = await fullstory.fetch_story(first, items)
+    story = story_of(out[0])
+    assert story["state"] == "capped", story
+    assert story.get("next_check_at") == (AT + dt.timedelta(seconds=30)).isoformat()
+    pending = first.state.get("pending")
+    assert isinstance(pending, dict) and "s1" in pending
+    assert first.requests.count(url) == 1
+
+    second = Context(now=AT + dt.timedelta(seconds=10), state=first.state)
+    out2 = await fullstory.fetch_story(second, items)
+    assert story_of(out2[0])["state"] == "capped"
+    assert second.requests.count(url) == 0, "a deferred story is not refetched before its check"
+
+    third = Context(now=AT + dt.timedelta(seconds=31), state=first.state)
+    out3 = await fullstory.fetch_story(third, items)
+    assert story_of(out3[0])["state"] == "fetched"
+    assert third.requests.count(url) == 1
+    assert third.state.get("pending") == {}
+
+
+async def test_a_deferral_inside_the_retention_window_waits_and_a_longer_one_fetches_now() -> None:
+    """Never defer past the feed's own retention window: then backfill the story now.
+
+    The feed states five entries an hour apart, so an entry stays offered for about four to
+    five hours. A 30 s Retry-After is inside that window (defer); a 30 h one would lose the
+    story (fetch it now, highest priority).
+    """
+    items = [
+        excerpt_item(
+            f"https://news.test/story/{n}",
+            external_id=f"s{n}",
+            published=AT - dt.timedelta(hours=n),
+        )
+        for n in range(5)
+    ]
+    short_url = items[0]["url"]
+    short = Context(
+        statuses={short_url: 429}, headers={short_url: {"Retry-After": "30"}}
+    )
+    out = await fullstory.fetch_story(short, items)
+    assert story_of(out[0])["state"] == "capped"
+    assert isinstance(short.state.get("pending"), dict) and "s0" in short.state["pending"]
+
+    long_url = items[0]["url"]
+    long_ctx = Context(
+        statuses={long_url: 429}, headers={long_url: {"Retry-After": "180000"}}
+    )
+    out_long = await fullstory.fetch_story(long_ctx, items)
+    assert story_of(out_long[0])["state"] in ("fetched", "failed", "paywall"), (
+        "a deferral past the retention window must fetch now, not lose the story"
+    )
+    assert long_ctx.requests.count(long_url) >= 1, "the story was not attempted at all"
+    assert "s0" not in (long_ctx.state.get("pending") or {})
