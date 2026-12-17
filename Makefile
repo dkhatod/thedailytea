@@ -334,8 +334,8 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
-	uv run python scripts/check_comments.py --changed "$$base" && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
+	uv run python scripts/check_comments.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------

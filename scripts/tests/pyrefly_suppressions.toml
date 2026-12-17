@@ -80,6 +80,12 @@ reason = "the hook is called with None on purpose: three sites prove it reads no
 
 [[suppression]]
 file = "evidence/projection/census.py"
+kind = "missing-import"
+count = 1
+reason = "`census_classes` is a sibling module on the path inserted beside the ROOT one, so pyrefly cannot resolve it; the house pattern is free only under scripts/ and harness/, and this file is under evidence/ where it needs this row."
+
+[[suppression]]
+file = "evidence/projection/census.py"
 tool = "type"
 kind = "dict-item"
 count = 1
