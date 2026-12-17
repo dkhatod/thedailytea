@@ -24,9 +24,13 @@ merged (census 97 / 89 / 39, EXPECTED 174, reachable 312, §6 re-quoted; parity 
   C6 (0 of 128 cross-issue compose_key duplicates). Shared study:
   `records/studies/compose-prefix-cache-1-2026-12-17.md`. Worklog:
   `evidence/worklogs/lanes/compose-prefix-cache-1.md`.
+- Final checks recorded in the worklog: verify-changed static green / tests killed at 4000 MB
+  memguard cap (exit 137, 0 failing; same as compose-walk), sizes 0 over, static_delta PASS,
+  seam clean, rederive clean at FINAL commit (walls 0 stale; sabotage 47/47, scenarios 49 re-read
+  green), tip-audit 69/70 (only lander's suite receipt), log-lint our log clean (41 pre-existing
+  reds unchanged), ADR citations fixed for the plan split.
 
 ## Next command
 
 None for the lancer: reviewer reads the worklog, shared study/data and branch
-`lane/compose-prefix-cache-1`; final checks (verify-changed, sizes, static, seam, rederive at FINAL
-commit, tip-audit --require-tip, log-lint) are recorded in the worklog/report.
+`lane/compose-prefix-cache-1`.

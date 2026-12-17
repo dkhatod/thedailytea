@@ -70,6 +70,28 @@ that did pay, restricted after the `PageFiller` lesson.
 3. `fill_last_page` cache was not attempted; band_answer already memoises form measurement, but the
    hole analysis (`page_holes`, `balance_last_spread`) still runs on every pass.
 
+## Checks run at the final tree
+
+- `make verify-changed BASE=34d5c55b4`: static green (verify-static-changed 128 files, doc checks
+  passed), tests killed at the 4000 MB memguard cap at 321 s (exit 137, peak 4002 MB, 1440/7307
+  done, 0 failing) — the same cap compose-walk hit; owning tests + static stand in.
+- Owning tests at tip: `test_curated_flow_prefix.py`, `test_curated_budget.py`,
+  `test_curated_flow_memo.py`, `test_curated_flow_fanout.py`, `test_curated_flow.py`,
+  `test_curated_pour.py`, `test_curated_walk_{axis_repro,reuse,templates,critic}.py`,
+  `test_page_accent.py`, `test_curated_head_carry.py`, `test_curated_settle_cost.py`: 88 passed,
+  1 xfailed; plus `test_projection_census.py` 10 passed.
+- `check_sizes --changed --base 34d5c55b4`: 128 changed, 0 over budget, 0 over ceiling (2 named
+  debt on branch not ours: branch_layout, test_visibility_lake).
+- `static_delta --base 34d5c55b4`: PASS (0 introduced ruff/format/pyrefly/sizes).
+- seam: `harness.py check --fail-on-seam --base 34d5c55b4` → no seam touches, exit 0.
+- `rederive.py` on the clean FINAL tree: census 97, EXPECTED 174, reachable 312, report
+  unchanged/check green, 0 of 4 walls stale; sabotage 47/47 green (115.7 s), scenarios 49 green
+  (4.9 s) re-read at 97e0a01f9; parameter-proofs/parity kept green at own shas.
+- `tip-audit --require-tip`: 69/70, only red = `suite green at this tree` stale (suite receipt is
+  the lander's; lane never runs land-suite/verify-fast/verify-full).
+- `log-lint`: our log not among the 41 pre-existing tracked reds (same 41 at base); new log adds
+  one passing enforced log.
+
 ## §10 Tools I did not use
 
 - `make find` — not_used: the brief, scout study and review JSON named every file.
