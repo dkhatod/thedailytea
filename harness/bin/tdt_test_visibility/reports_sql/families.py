@@ -2,10 +2,10 @@
 
 The worker records one aggregated `compose.<family>` span per family per compose job
 (`app.compose_families` owns the vocabulary) beside the job's `compose` span. This report
-joins the family rows to that job's `compose` span over the newest N compose jobs (a
-compose job is a `spans` row with stage `compose`; a reaped job keeps its id, so the
-window keeps that job's latest compose row and counts it once) and states n, median ms,
-p95 ms and each family's share of the window's compose median, worst first.
+joins the family rows over the newest N compose jobs (a compose job is a `spans` row with
+stage `compose`; a reaped job keeps its id, so the window keeps that job's latest compose
+row and each family's latest row, counting both once) and states n, median ms, p95 ms and
+each family's share of the window's compose median, worst first.
 
 Families are nested phases of one compose, not a partition: the critic runs inside the
 walk phases, so shares can add past 100 %. A family with no row in the window (an older
@@ -31,11 +31,11 @@ REPORTS_FAMILIES: dict[str, ReportSpec] = {
                   FROM spans WHERE stage = 'compose' ORDER BY job_id, ended_unix_ms DESC)),
         window_jobs AS (
             SELECT job_id, compose_ms FROM compose_jobs WHERE seq <= $runs_window),
-        window_median AS (
-            SELECT median(compose_ms) AS median_ms FROM window_jobs),
+        window_median AS (SELECT median(compose_ms) AS median_ms FROM window_jobs),
         family_rows AS (
-            SELECT s.stage, s.duration_ms FROM spans s JOIN window_jobs w USING (job_id)
-            WHERE s.stage LIKE 'compose.%'),
+            SELECT DISTINCT ON (s.job_id, s.stage) s.stage, s.duration_ms FROM spans s
+            JOIN window_jobs w USING (job_id) WHERE s.stage LIKE 'compose.%'
+            ORDER BY s.job_id, s.stage, s.ended_unix_ms DESC),
         stats AS (
             SELECT stage, count(*) AS n, median(duration_ms) AS median_ms,
                    quantile_cont(duration_ms, 0.95) AS p95_ms

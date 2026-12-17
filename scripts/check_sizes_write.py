@@ -9,6 +9,9 @@ ceiling with no written reason in `scripts/size_debt_reasons.json`). A new file 
 ceiling still gets its size; an equal or lower size is recorded as today; a recorded budget under
 50 lines is stale by rule, not a ceiling, so it is replaced rather than treated as a ratchet. Both
 forms are covered: the whole tree, and the filtered form for only the chosen files.
+
+A written budget equals the file's size, so 100 % of budget is the normal state of every
+recorded file, never a lane's leftover headroom.
 """
 
 from __future__ import annotations

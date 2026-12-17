@@ -101,7 +101,7 @@ async def _fetch_one(
 
     if plugins is None:
         return
-    started = time.monotonic()
+    started = time.monotonic() if on_source is not None else 0.0
     outcome = "failed"
     async with _fetch_client(http) as client, session_factory() as session:
         try:
