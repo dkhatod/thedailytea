@@ -25,11 +25,13 @@ Worktree `/tmp/wt-eal2`; branch `lane/escape-at-landing-pass2`, based on
 
 ## Next command
 
-Mutation red-proofs (drop `if base:` call; drop snapshot guard), doc sentence in
-`docs/harness/HOWTO-tooling.md`, then `make verify-changed BASE=78da8f061`,
-`check_sizes --changed`, `static_delta --base 78da8f061`, seam gate, `rederive`, `tip-audit`.
+`make verify-changed BASE=78da8f061`, `check_sizes --changed BASE=78da8f061`,
+`static_delta --base 78da8f061`, seam gate, `uv run python scripts/rederive.py` at the final
+commit, `make tip-audit ARGS=--require-tip` (the 1 suite-receipt red is the lander's).
 
 ## Last thing that worked
 
 `uv run pytest scripts/tests/test_land_check.py scripts/tests/test_escape_rate.py -q`:
-25 passed (13.9 s).
+25 passed (13.9 s). Mutation red proofs: dropping the `if base:` selection call reds both
+parametrized e2e cases; disabling the snapshot identity guard reds the bad-row loop (the
+other-sha row writes a receipt).
