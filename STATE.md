@@ -4,8 +4,9 @@
 `origin/land/final5`; 14 commits ahead).
 
 **What this lane is:** close the one BLOCKER in `reviews/repo-hygiene.json`: the final worklog commit
-`96cc33350` added a LOG row naming `scripts/tests/test_explain_targets.py`, a census consumer input,
-so committed `evidence/projection/census.json` is stale (explain 83→84 total, 12→13 records) and
+`96cc33350` added a LOG row naming a test file that matches the `explain` consumer grep, a census
+consumer input, so committed `evidence/projection/census.json` is stale (explain 83→84 total, 12→13
+records) and
 `test_the_committed_census_is_what_the_script_prints_now` exits 1.
 
 **Next command:** commit the prose edits (WORKLOG.md rule line, projection doc §6 numbers, lane
