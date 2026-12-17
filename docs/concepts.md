@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1173 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1498 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2671 either way.
+- **1180 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1500 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2680 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -40,9 +40,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 39 | 50 |
-| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 32 | 335 |
-| `create_app` | `backend/app/main.py::create_app` | — | 15 | 94 |
+| `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 39 | 31 |
+| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 31 | 335 |
+| `create_app` | `backend/app/main.py::create_app` | — | 15 | 93 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 11 | 128 |
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 6 | 359 |
@@ -58,6 +58,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `_job` | `backend/app/worker.py::_job` | A claimed job's kind and payload: the paper, the trigger, the slot. | 2 | 25 |
 | `assert_direct_connection` | `backend/app/migrations.py::assert_direct_connection` | Warn when the direct URL looks like a transaction pooler (§13). | 2 | 15 |
 | `create_async_engine_from_settings` | `backend/app/db.py::create_async_engine_from_settings` | Build the API/worker engine. | 2 | 22 |
+| `etag_body` | `backend/app/http_caching.py::etag_body` | The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304. | 2 | 7 |
 | `event_loop_factory` | `backend/app/db.py::event_loop_factory` | The loop factory psycopg's async mode needs: a selector loop on Windows. | 2 | 7 |
 | `origin_only` | `backend/app/config_connections.py::origin_only` | An origin only: http(s), a host, no path (the callback path is added). | 2 | 15 |
 | `prune_inactive` | `backend/app/telemetry_retention.py::prune_inactive` | Delete only recognized old or over-budget databases with no active owner. | 2 | 32 |
@@ -69,10 +70,10 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `get_session` | `backend/app/api/deps.py::get_session` | One session per request. | 26 | 5 |
-| `require_same_origin` | `backend/app/api/deps.py::require_same_origin` | Refuse a state-changing request from an origin we do not accept (§1 CSRF). | 26 | 27 |
+| `get_session` | `backend/app/api/deps.py::get_session` | One session per request. | 27 | 5 |
+| `require_same_origin` | `backend/app/api/deps.py::require_same_origin` | Refuse a state-changing request from an origin we do not accept (§1 CSRF). | 27 | 27 |
 | `current_user` | `backend/app/api/deps.py::current_user` | The user behind the `tdt_session` cookie, or 401. | 16 | 19 |
-| `require_user` | `backend/app/api/deps.py::require_user` | The caller behind the session cookie; 401 when absent or invalid. | 10 | 12 |
+| `require_user` | `backend/app/api/deps.py::require_user` | The caller behind the session cookie; 401 when absent or invalid. | 11 | 12 |
 | `get_settings` | `backend/app/api/deps.py::get_settings` | — | 6 | 2 |
 | `item_entry` | `backend/app/api/v1/edition_entries.py::item_entry` | One item row, as the reader receives it. | 4 | 56 |
 | `install_error_handlers` | `backend/app/api/errors.py::install_error_handlers` | — | 3 | 30 |
@@ -172,7 +173,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `AppError` | `backend/app/core/errors.py::AppError` | Base for every error the API turns into a problem+json response. | 28 | 5 |
+| `AppError` | `backend/app/core/errors.py::AppError` | Base for every error the API turns into a problem+json response. | 29 | 5 |
 | `AuthenticatedUser` | `backend/app/core/auth/service.py::AuthenticatedUser` | The user behind a verified session. | 23 | 13 |
 | `ProviderApp` | `backend/app/core/connections/__init__.py::ProviderApp` | The instance's registered app at a provider (its client ID and secret) and where the provider sends the browser back to. | 13 | 11 |
 | `measure` | `backend/app/core/picture_quality.py::measure` | The picture's measurements, or `None` for bytes that are not a picture Pillow reads. | 11 | 48 |
@@ -993,7 +994,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `EditionPagePlanRepo` | `backend/app/repositories/page_plans.py::EditionPagePlanRepo` | The page plans of one reader's curated editions. | 7 | 33 |
 | `Profile` | `backend/app/repositories/editions.py::Profile` | The profile row as the composer needs it, locked. | 7 | 9 |
 | `Profile` | `backend/app/repositories/profiles.py::Profile` | — | 4 | 6 |
-| `SessionRepository` | `backend/app/repositories/sessions.py::SessionRepository` | Reads and revokes one user's sessions. | 4 | 77 |
+| `SessionRepository` | `backend/app/repositories/sessions.py::SessionRepository` | Reads and revokes one user's sessions. | 4 | 64 |
 | `SourceDeferRepository` | `backend/app/repositories/source_defer.py::SourceDeferRepository` | — | 4 | 59 |
 | `DeskChoice` | `backend/app/repositories/profile_desks.py::DeskChoice` | — | 3 | 5 |
 | `ItemVersionRead` | `backend/app/repositories/item_versions.py::ItemVersionRead` | — | 3 | 45 |
@@ -1005,7 +1006,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `Account` | `backend/app/repositories/users.py::Account` | A user as login needs it. | 2 | 10 |
 | `AccountRepository` | `backend/app/repositories/account.py::AccountRepository` | — | 2 | 30 |
 | `CuratedHistoryRepo` | `backend/app/repositories/curated_history.py::CuratedHistoryRepo` | The two reads the curated editor's history is made of. | 2 | 41 |
-| `LibraryRepository` | `backend/app/repositories/library.py::LibraryRepository` | — | 2 | 144 |
+| `LibraryRepository` | `backend/app/repositories/library.py::LibraryRepository` | — | 2 | 120 |
 | `ProfileDeskRepository` | `backend/app/repositories/profile_desks.py::ProfileDeskRepository` | — | 2 | 47 |
 | `ReadRepository` | `backend/app/repositories/reads.py::ReadRepository` | — | 2 | 76 |
 | `SessionSummary` | `backend/app/repositories/sessions.py::SessionSummary` | One row of the user's session list (§1: users can list their sessions). | 2 | 8 |
@@ -1015,6 +1016,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
+| `EditionSummary` | `backend/app/schemas/editions.py::EditionSummary` | — | 3 | 9 |
 | `AppearancePrefsPayload` | `backend/app/schemas/appearance_prefs.py::AppearancePrefsPayload` | — | 2 | 7 |
 | `EditionItemEntry` | `backend/app/schemas/editions.py::EditionItemEntry` | — | 2 | 49 |
 | `EditionListResponse` | `backend/app/schemas/editions.py::EditionListResponse` | — | 2 | 3 |
@@ -1032,7 +1034,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `compose_plans` | `backend/app/services/curated_compose.py::compose_plans` | Compose and judge every frame the style declares, or the frames named here. | 32 | 79 |
-| `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 22 | 491 |
+| `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 23 | 491 |
 | `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 13 | 211 |
 | `validate_layout` | `backend/app/services/layouts.py::validate_layout` | Raise `InvalidLayoutError` unless `layout` is a schema-3 layout. | 10 | 50 |
 | `Decoded` | `backend/app/services/picture_sizes.py::Decoded` | What one whole-file read came to: its bytes, or why there are none. | 8 | 21 |
@@ -1098,6 +1100,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `get_source_settings` | `backend/app/services/sources.py::get_source_settings` | The source, its plugin's config schema, and which secrets are stored. | 2 | 15 |
 | `inspect_page` | `backend/app/services/recipe_desk.py::inspect_page` | Read a page once, keep it open, and say what it offers. | 2 | 27 |
 | `item_candidates` | `backend/app/services/recipe_outline.py::item_candidates` | The blocks on this page that repeat, best first. | 2 | 87 |
+| `list_editions` | `backend/app/services/editions.py::list_editions` | One page of the caller's editions, newest first (keyset cursor). | 2 | 15 |
 | `list_paper_sources` | `backend/app/services/papers.py::list_paper_sources` | The paper's sources with health and latest run. | 2 | 6 |
 | `load_provider_apps` | `backend/app/services/instance_app.py::load_provider_apps` | The provider apps in force, for a caller that holds a session factory. | 2 | 11 |
 | `mark_read` | `backend/app/services/reads.py::mark_read` | — | 2 | 12 |
@@ -1248,9 +1251,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `slow` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | p95 total_ms per test over the last N runs (default 20); worst first. | 17 | 18 |
 | `ReportSpec` | `harness/bin/tdt_test_visibility/reports_sql/_spec.py::ReportSpec` | One canned report: display text, SQL template, output columns, and the one policy bit. | 13 | 20 |
+| `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 11 | 16 |
 | `canonical` | `harness/bin/tdt_test_visibility/common.py::canonical` | — | 9 | 2 |
 | `error-budget` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget. | 9 | 87 |
-| `signatures` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Signatures by seen_count (desc) with the distinct tests carrying them as failures. | 9 | 16 |
 | `digest_bytes` | `harness/bin/tdt_test_visibility/common.py::digest_bytes` | — | 8 | 2 |
 | `digest_file` | `harness/bin/tdt_test_visibility/common.py::digest_file` | — | 8 | 6 |
 | `flakes` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Tests with both passes and failures in the window: flip rate over consecutive pass/fail run outcomes ('.' passed, 'F' failed); skips counted separately. | 7 | 41 |
@@ -1272,6 +1275,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `CommandShapeError` | `harness/bin/tdt_test_visibility/binding.py::CommandShapeError` | The caller's command has an ambiguous or conflicting reporter shape. | 3 | 6 |
 | `JsonCase` | `harness/bin/tdt_test_visibility/vitest.py::JsonCase` | — | 3 | 6 |
 | `_refresh_signatures` | `harness/bin/tdt_test_visibility/lake_ingest.py::_refresh_signatures` | Recompute seen_count/first/last for many signatures in ONE grouped scan. | 3 | 29 |
+| `_rows` | `harness/bin/tdt_test_visibility/selector_common.py::_rows` | Fail-soft query: a lake predating a table reads as empty, not a crash. | 3 | 7 |
 | `blind-spots` | `harness/bin/tdt_test_visibility/reports_sql/routes.py::REPORTS_ROUTES` | Handler modules that own at least one route and that no test covers, most routes owned first, then worst p95: a module behind three routes and no test is the bigger blind spot. | 3 | 28 |
 | `cache-hit` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Cache-stage spans by outcome (hit/miss effectiveness). | 3 | 13 |
 | `defect-density` | `harness/bin/tdt_test_visibility/reports_sql/quality.py::REPORTS_QUALITY` | Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures. | 3 | 42 |
@@ -1289,16 +1293,19 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `EventWriter` | `harness/bin/tdt_test_visibility/common.py::EventWriter` | Append events with (pid, local_sequence) identity, never a global seq. | 2 | 65 |
 | `JunitCase` | `harness/bin/tdt_test_visibility/vitest.py::JunitCase` | — | 2 | 6 |
 | `PAIR_LINES` | `harness/bin/tdt_test_visibility/reports_sql/_shared.py::PAIR_LINES` | One row per covered line of a ``pairs`` row. | 2 | 1 |
+| `_as_naive` | `harness/bin/tdt_test_visibility/selector_common.py::_as_naive` | — | 2 | 7 |
 | `_module_of` | `harness/bin/tdt_test_visibility/selector_imports.py::_module_of` | Dotted import name for a python file, sys.path roots stripped. | 2 | 23 |
 | `_parse_ts` | `harness/bin/tdt_test_visibility/lake_ingest.py::_parse_ts` | Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns. | 2 | 17 |
 | `command_signature` | `harness/bin/tdt_test_visibility/vitest.py::command_signature` | — | 2 | 15 |
 | `compose-stages` | `harness/bin/tdt_test_visibility/reports_sql/core.py::REPORTS` | Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans. | 2 | 21 |
+| `compute_escapes` | `harness/bin/tdt_test_visibility/escape_scoring.py::compute_escapes` | Score a recorded selection against the truth run at its sha. | 2 | 130 |
 | `delete_sql` | `harness/bin/tdt_test_visibility/schema.py::delete_sql` | ``table -> DELETE`` for tables whose rows belong to a run. | 2 | 11 |
 | `desk-debt` | `harness/bin/tdt_test_visibility/reports_sql/budget.py::REPORTS_BUDGET` | Debt by desk over the last N complete runs, worst first: failing results, flaky nodeids, p95 ms, skips; clean desks last. | 2 | 42 |
 | `env-attributed` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Pass/fail counts and fail rate per env bucket (corpus_present, model_files_present, pillow_version); compare the true/false buckets for lift. | 2 | 40 |
 | `expand_lines` | `harness/bin/tdt_test_visibility/coverage_collect.py::expand_lines` | Inverse of :func:`compress_lines` (a trailing odd value is dropped). | 2 | 7 |
 | `has_refusal` | `harness/bin/tdt_test_visibility/tablemd.py::has_refusal` | True when a report refused itself: a `trusted` cell that starts with ``REFUSED``. | 2 | 20 |
 | `inspect_command` | `harness/bin/tdt_test_visibility/binding.py::inspect_command` | Detect a pytest token; never rewrite the caller's selection or flags. | 2 | 68 |
+| `is_flaky` | `harness/bin/tdt_test_visibility/selector_common.py::is_flaky` | Spike definition: failures and passes under more than one signature. | 2 | 7 |
 | `load_events` | `harness/bin/tdt_test_visibility/summary.py::load_events` | — | 2 | 39 |
 | `measured_rows` | `harness/bin/tdt_test_visibility/tablemd.py::measured_rows` | Data rows a rendered page actually shows (0 = nothing matched). | 2 | 7 |
 | `mttr` | `harness/bin/tdt_test_visibility/reports_sql/windows.py::REPORTS_WINDOWS` | Days from a signature's first sighting to the first later run in which no test carried it — a resolved proxy, not a verified fix. | 2 | 45 |
