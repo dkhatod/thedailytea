@@ -202,7 +202,7 @@ named patterns.
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
 | `scripts/probes/compose_bench.py` | 684 | printer | bench | — | compose bench: median compose ms over a frozen pool on a throwaway DB |
 | `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
-| `scripts/probes/eval.py` | 257 | printer | eval | — | eval loop: scorecard, leaderboard, 10x ladder |
+| `scripts/probes/eval.py` | 256 | printer | eval | — | eval loop: scorecard, leaderboard, 10x ladder |
 | `scripts/quarantine.py` | 316 | renderer | flake-quarantine,verdict | collected | writes a flaky test into quarantine.toml |
 | `scripts/quick.py` | 691 | printer | quick | escalation,explain_tables | driver of the quick page; the page is quick_page.py |
 | `scripts/repo_search.py` | 299 | printer | search | — | wraps an external search binary; not a store projection |

@@ -1166,7 +1166,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 257,
+   "lines": 256,
    "tool": "",
    "cls": "different",
    "why": "eval loop: scorecard, leaderboard, 10x ladder"
@@ -3061,7 +3061,7 @@
    "renderer": 34,
    "printer": 56
   },
-  "orphan_lines": 40642,
+  "orphan_lines": 40641,
   "views_without_ir": 0
  }
 }
