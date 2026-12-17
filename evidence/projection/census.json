@@ -991,7 +991,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 489,
+   "lines": 496,
    "tool": "",
    "cls": "different",
    "why": "gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict"
@@ -1937,11 +1937,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 85,
+   "total": 86,
    "code": 42,
    "docs": 11,
    "tests": 20,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/obligations.toml",
@@ -3021,7 +3021,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39781,
+  "orphan_lines": 39788,
   "views_without_ir": 0
  }
 }
