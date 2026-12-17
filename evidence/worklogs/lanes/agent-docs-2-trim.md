@@ -95,6 +95,15 @@
   `origin/main`); plain `--check` stays `HEAD` by the `tree_source` design (a neighbour's
   uncommitted edit must not enter a committed ledger), so `--worktree` remains the
   uncommitted-tree check and `rederive_docs` passes it post-write.
+- Read-cut ratchet after the floor moved: 11 over-cut final5 pages lacked a TL;DR (2 new >8 KB
+  pages and 9 pages grown past their recorded bytes); added `**TL;DR:**` signposts to each and
+  shrank `evidence/read-cut-baseline.json` 92 -> 83 via `--write-baseline` (it refuses adds
+  and raises); the `scripts/explain_provenance_rows.py:592` citation was restored in
+  `docs/projection-layer-design.md` (final5's hand fix was lost to the derived `--ours`
+  resolution).
+- L2 after the floor moved: final5's three new `backend/app/curated/{contracts,facts,flow}/CONTEXT.md`
+  were 1564 / 1663 / 1714 B, over the 1,536 B budget; trimmed to 1528 / 1508 / 1535 B (pointers
+  kept), restoring context_budget violations 6 -> 5.
 
 ## 10. Tools I did not use, and why
 

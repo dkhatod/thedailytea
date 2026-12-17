@@ -75,15 +75,15 @@
           "path": "backend/app/curated/CONTEXT.md"
         },
         {
-          "bytes": 1564,
+          "bytes": 1528,
           "path": "backend/app/curated/contracts/CONTEXT.md"
         },
         {
-          "bytes": 1663,
+          "bytes": 1508,
           "path": "backend/app/curated/facts/CONTEXT.md"
         },
         {
-          "bytes": 1714,
+          "bytes": 1535,
           "path": "backend/app/curated/flow/CONTEXT.md"
         },
         {
@@ -108,14 +108,14 @@
         }
       ],
       "id": "L2",
-      "measured_bytes": 1714,
+      "measured_bytes": 1535,
       "name": "per-dir context",
-      "over": true,
-      "over_by": 178,
+      "over": false,
+      "over_by": 0,
       "read": true,
       "rule": "each CONTEXT.md <= 1.5 KB, pointers only",
       "target": "**/CONTEXT.md",
-      "total_bytes": 17156
+      "total_bytes": 16786
     },
     "L3": {
       "budget_bytes": 8192,
@@ -147,7 +147,7 @@
       "budget_bytes": 0,
       "files": 397,
       "id": "L4",
-      "measured_bytes": 3251112,
+      "measured_bytes": 3251834,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -194,7 +194,7 @@
       "adr_readme_links": 0,
       "adr_total": 236,
       "documents": 556,
-      "orphan_bytes": 3266719,
+      "orphan_bytes": 3267071,
       "orphan_docs": 405,
       "reachable_from_entries": 118
     },
@@ -218,7 +218,7 @@
       "T2": 45025,
       "T3": 46906
     },
-    "tracked_doc_bytes": 5138503,
+    "tracked_doc_bytes": 5138855,
     "tracked_doc_files": 556,
     "unverified_pages": 541,
     "verified_pages": 15
@@ -413,13 +413,12 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5138503,
+    "bytes": 5138855,
     "files": 556,
-    "lines": 75529,
+    "lines": 75538,
     "present_files": 556
   },
   "violations": [
-    "L2 backend/app/curated/flow/CONTEXT.md is 1714 B, over the 1536 B budget by 178 B",
     "L3 23 of 92 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
     "always-read stack is 13441 B, over the 8192 B budget by 5249 B",
     "T1 Change a composition stage minimal routed set is 65724 B, over the 32768 B first ratchet by 32956 B",
