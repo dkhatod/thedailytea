@@ -15,16 +15,16 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "35131f2a4fb02a311c7243ca2d409cdce5f5efaecbd3e24ab35944e92f213453"
-#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
-#: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
-#: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
-#: test_visibility_report_windows.py and test_verify_changed_selection.py;
-#: selection-cost-pass2 adds pointers.py, reports_sql/selection.py,
-#: report_stability_lake.py and test_visibility_report_selection.py; perf-loop-a adds
-#: worker_boot, compose_result, curated_facts, worker_source_telemetry, stage_timer (no row <50),
-#: arrange_compat, book_furniture, reports_sql/families, reports_sql/n_plus_one and the stage test.
-PINNED_WRITTEN_50 = "35131f2a4fb02a311c7243ca2d409cdce5f5efaecbd3e24ab35944e92f213453"
+PINNED_ROWS_50 = "67d94167c8261e91e712b3a537b98b3e62521670ba97f62f495d1c3d43c3e876"
+#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py; land/final5 adds
+#: scripts/tests/test_view_claims.py; test-window-receipts adds reports_sql/_catalogue.py,
+#: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py and
+#: test_verify_changed_selection.py; selection-cost-pass2 adds pointers.py, selection.py,
+#: report_stability_lake.py, test_visibility_report_selection.py; perf-loop-a adds worker_boot,
+#: compose_result, curated_facts, worker_source_telemetry, stage_timer (<50), arrange_compat,
+#: book_furniture, reports_sql/families, reports_sql/n_plus_one, the stage test; pass2 adds
+#: worker_telemetry, test_worker_compose_telemetry, and the compose-families reap test.
+PINNED_WRITTEN_50 = "67d94167c8261e91e712b3a537b98b3e62521670ba97f62f495d1c3d43c3e876"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

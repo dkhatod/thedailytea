@@ -64,8 +64,7 @@ def test_the_report_is_registered_with_a_catalogue_absence_line() -> None:
 def families_conn(tmp_path: Path):
     """Three compose jobs; the newest two are the default window when `runs_window=2`.
 
-    job 3 (newest): compose 1000 ms; templates 500, arrangements 200, critic 100,
-    facts 50 hidden from the window? no — facts 50, plus `compose.settle_pinned` 150.
+    job 3 (newest): compose 1000 ms; templates 500, arrangements 200, critic 100, facts 50.
     job 2: compose 600 ms; templates 300, arrangements 240, critic 60.
     job 1 (oldest): compose 900 ms; templates 900 — outside a 2-job window.
     """
@@ -111,22 +110,6 @@ def test_compose_families_window_median_p95_share_and_order(families_conn) -> No
     # facts ran in one of the two jobs only: n=1, its own p95 is its value.
     assert by_stage["compose.facts"][1:] == ["1", "50", "50", "6.3"]
     assert "9999" not in md, "a family with no compose job is outside the window"
-
-
-def test_a_job_with_two_compose_spans_is_one_compose_job(tmp_path: Path) -> None:
-    """A reaped-and-rerun job keeps its id; its two compose spans are one job, not two."""
-    conn = seed_conn(tmp_path / "twice.duckdb")
-    try:
-        # Same job id, crashed attempt flushed at 100 (900 ms), rerun at 200 (500 ms).
-        _span(conn, "1", "compose", 900, at=100)
-        _span(conn, "1", "compose", 500, at=200)
-        _span(conn, "1", "compose.templates", 300, at=200)
-        md = reports.run_report(REPORT, conn=conn, params={"runs_window": 2})
-    finally:
-        conn.close()
-    rows = _table_rows(md)
-    # One job in the window (its latest compose span, 500 ms): n=1, 300 / 500 = 60 %.
-    assert rows == [["compose.templates", "1", "300", "300", "60"]]
 
 
 def test_compose_families_empty_lake_says_why(tmp_path: Path) -> None:
