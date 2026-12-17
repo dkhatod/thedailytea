@@ -19,6 +19,9 @@ if str(SCRIPTS) not in sys.path:
 
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    impact_numbers,
+)
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -492,8 +495,6 @@ def test_run_suite_with_base_records_the_selection_and_escape_report_scores_it(
         assert (root / land_check.RECEIPT).is_file()
     else:
         assert not (root / land_check.RECEIPT).exists()
-
-    from harness.bin.tdt_test_visibility import impact_numbers
 
     conn = _lake(tmp_path / "vis" / "visibility.duckdb")
     try:

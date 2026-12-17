@@ -22,6 +22,10 @@ Worktree `/tmp/wt-eal2`; branch `lane/escape-at-landing-pass2`, based on
 - Followup 4: `run_row` joins `git_snapshots` (`sha`, `dirty`); `run_suite` refuses exit 2
   and writes no receipt when the snapshot sha is not this tree's head or `dirty` is not
   false. Bad-row loop covers other-sha and dirty rows.
+- Size split (check_sizes budget): `scripts/land_rows.py` owns the truth-run reads
+  (`run_row`, `published_run_id`), re-exported from `land_check.py`; the `--json` path tests
+  moved to `scripts/tests/test_escape_rate_json.py`. `check_sizes --changed 78da8f061`:
+  0 over budget (land_check 611/641, escape_rate 147/148, test_land_check 665/700).
 
 ## Next command
 

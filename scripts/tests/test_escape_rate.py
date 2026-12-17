@@ -159,12 +159,6 @@ def test_escape_rate_prints_not_measured_and_exits_0_with_no_lake(
     assert "NOT MEASURED" in out and "0 selections judged" in out
     assert "0 %" not in out, "absence must not read as a zero rate"
 
-    code, out = _run(capsys, "--json")
-    assert code == 0
-    data = json.loads(out)
-    assert data["last"] == 20 and data["landings"] == []
-    assert (data["report"]["selections"], data["report"]["judged"]) == (0, 0)
-
 
 def test_escape_rate_prints_not_measured_for_a_selection_with_no_truth_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -185,13 +179,6 @@ def test_escape_rate_prints_not_measured_for_a_selection_with_no_truth_run(
     assert code == 0
     assert "NOT MEASURED" in out and "0 selections judged of 1 recorded" in out
     assert "landing pr=42 run=sel-1 NOT MEASURED" in out
-
-    code, out = _run(capsys, "--json")
-    assert code == 0
-    data = json.loads(out)
-    assert data["report"]["judged"] == 0 and data["report"]["selections"] == 1
-    assert [row["run_id"] for row in data["landings"]] == ["sel-1"]
-    assert data["landings"][0]["judged"] is False
 
 
 def test_escape_rate_judges_a_green_truth_run_as_zero_escapes(
@@ -269,12 +256,6 @@ def test_escape_rate_last_window_and_json_and_from_lake_file(
 
     code, out = _run(capsys, "--from", str(tmp_path / "missing.duckdb"))
     assert code == 0 and "NOT MEASURED" in out
-
-    code, out = _run(capsys, "--json", "--from", str(tmp_path / "missing.duckdb"))
-    assert code == 0
-    missing = json.loads(out)
-    assert missing["landings"] == [] and missing["report"] is None
-    assert "missing.duckdb" in missing["lake"]
 
 
 def test_escape_rate_refuses_an_argument_it_cannot_honour(

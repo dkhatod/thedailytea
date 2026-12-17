@@ -11,15 +11,15 @@ because a base guessed from a stale claim is the failure `verify_changed.py` alr
 through `observe run land-suite -- <pytest argv>` so the truth run lands in the lake as one
 `runs` row (`stage='land-suite'`, `exit_code`, `verdict`, counts) with one `test_results` row per
 test and one `git_snapshots` row (`sha` = this tree, `dirty = false`). The receipt
-`evidence/suite_green.json` keeps `{digest, sha, passed, failed, skipped, xfail, tests, seconds, workers, run,
-when}`: `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with
-the receipt file itself excluded. Committing only the receipt therefore leaves the digest
-identical: the receipt names the tree's content, not the commit date or the receipt's own
-existence. `passed`/`failed`/`skipped`/`xfail` come from the observed run row -- the observer
-refuses a caller's `--junitxml` (`binding.inspect_command`), so no junit file is written by
-this floor -- `skipped` excludes xfails (the run row keeps them apart), `tests` is their sum
-(`passed + failed + skipped + xfail`, the run row's counted outcomes), and `run` is the row
-they came from. Before certifying the receipt, `run_suite` requires the truth run's joined
+`evidence/suite_green.json` keeps `{digest, sha, passed, failed, skipped, xfail, tests, seconds,
+workers, run, when}`: `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob
+sha1, path) with the receipt file itself excluded. Committing only the receipt therefore
+leaves the digest identical: the receipt names the tree's content, not the commit date or the
+receipt's own existence. `passed`/`failed`/`skipped`/`xfail` come from the observed run row --
+the observer refuses a caller's `--junitxml` (`binding.inspect_command`), so no junit file is
+written by this floor -- `skipped` excludes xfails (the run row keeps them apart), `tests` is
+their sum (`passed + failed + skipped + xfail`, the run row's counted outcomes), and `run` is
+the row they came from. Before certifying the receipt, `run_suite` requires the truth run's joined
 `git_snapshots` row to name this tree's head sha with `dirty = false`; a missing, dirty or
 other-sha snapshot refuses exit 2 and writes no receipt. A failing suite writes no receipt at
 all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the
@@ -60,7 +60,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -72,6 +71,7 @@ for _path in (str(ROOT),):
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_rows import published_run_id, run_row  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
@@ -492,60 +492,6 @@ def record_selection(
     )
 
 
-def run_row(run_id: str | None) -> dict[str, object] | None:
-    """The observed run row the receipt's counts come from, or ``None`` when there is none.
-
-    One read-only lake question (fail-soft: a missing lake or table reads as no row, never a
-    crash): the counts are the observer's own for the truth run, not a parsed log or junit file.
-    The row's `git_snapshots` join (`sha`, `dirty`; both ``None`` without a snapshot row) lets
-    `run_suite` refuse a receipt for a tree other than the one the run measured.
-    """
-    if not run_id:
-        return None
-    try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
-
-        conn = lake.connect(read_only=True)
-    except Exception:
-        return None
-    try:
-        row = conn.execute(
-            "SELECT r.stage, r.exit_code, r.verdict, r.passed, r.failed, r.skipped, r.xfail,"
-            " g.sha, g.dirty FROM runs r LEFT JOIN git_snapshots g ON g.run_id = r.run_id"
-            " WHERE r.run_id = ?",
-            [run_id],
-        ).fetchone()
-    except Exception:
-        return None
-    finally:
-        with suppress(Exception):
-            conn.close()
-    if not row:
-        return None
-    stage, exit_code, verdict, passed, failed, skipped, xfail, snapshot_sha, snapshot_dirty = row
-    return {
-        "stage": stage,
-        "exit_code": exit_code,
-        "verdict": verdict,
-        "passed": passed,
-        "failed": failed,
-        "skipped": skipped,
-        "xfail": xfail if isinstance(xfail, int) and not isinstance(xfail, bool) else 0,
-        "sha": snapshot_sha,
-        "dirty": snapshot_dirty,
-    }
-
-
-def _published_run_id(path: Path) -> str | None:
-    """The run id `observe run` published to the caller's private file, or ``None``."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    run_id = data.get("run") if isinstance(data, dict) else None
-    return run_id if isinstance(run_id, str) and run_id else None
-
-
 def run_suite(
     root: Path = ROOT,
     run: Runner = proc.run,
@@ -584,7 +530,7 @@ def run_suite(
         env = {**os.environ, RUN_ID_OUT_ENV: str(run_file)}
         ran = run((exe, str(OBSERVE), "run", STAGE, "--", *argv), cwd=root, env=env, timeout=3600)
         seconds = round(time.monotonic() - started, 1)
-        run_id = _published_run_id(run_file)
+        run_id = published_run_id(run_file)
     if ran.code != 0:
         said = _summary("parity", ran)
         print(f"land-suite: red — no green receipt written (pytest exit {ran.code}: {said})")
