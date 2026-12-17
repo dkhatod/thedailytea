@@ -347,9 +347,10 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [
+    "concepts",
     "explain_tables"
    ],
-   "lines": 412,
+   "lines": 415,
    "tool": "",
    "cls": "different",
    "why": "gate: citations name code that is still there; exit is the verdict"
@@ -476,7 +477,8 @@
    "module": "scripts/concepts.py",
    "found_by": "renderer",
    "functions": [
-    "render"
+    "render_data",
+    "render_index"
    ],
    "prints": 15,
    "targets": [
@@ -491,10 +493,10 @@
    "ir": [
     "concepts"
    ],
-   "lines": 698,
+   "lines": 716,
    "tool": "",
    "cls": "view",
-   "why": "docs/concepts.md ledger -> one row per concept"
+   "why": "scripts/concepts.json ledger -> one row per concept"
   },
   {
    "module": "scripts/config_explain.py",
@@ -2090,9 +2092,9 @@
    ]
   },
   "tip-audit": {
-   "total": 100,
+   "total": 99,
    "code": 29,
-   "docs": 5,
+   "docs": 4,
    "tests": 17,
    "records": 49,
    "code_files": [
@@ -2446,7 +2448,7 @@
   "fold": {
    "views": {
     "modules": 17,
-    "render": 831
+    "render": 844
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2457,7 +2459,7 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1800,
+   "total": 1813,
    "distinct": 22,
    "page_formatting_logic": 810,
    "different_renderers": {
@@ -2602,7 +2604,7 @@
    },
    "index": {
     "reads": [
-     "docs/concepts.md",
+     "scripts/concepts.json",
      "reachable_pins.json"
     ],
     "modules": [
@@ -2826,7 +2828,7 @@
     "docs/adr/0088-amendment-12-what-the-paper-printed.md",
     "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
     "docs/adr/0100-sections-are-records.md",
-    "docs/composition-engine-gaps.md",
+    "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
     "docs/concepts.md",
     "docs/harness/HEAD.md",
     "docs/harness/STANDARD-CHANGELOG.md",
@@ -3046,7 +3048,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 40044,
+  "orphan_lines": 40065,
   "views_without_ir": 0
  }
 }

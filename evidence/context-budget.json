@@ -1,7 +1,7 @@
 {
   "always_read": {
     "budget_bytes": 8192,
-    "bytes": 21320,
+    "bytes": 13431,
     "files": [
       "AGENTS.md",
       "docs/README.md",
@@ -10,15 +10,15 @@
     ],
     "missing": [],
     "over": true,
-    "over_by": 13128,
+    "over_by": 5239,
     "pages": [
       {
-        "bytes": 8046,
+        "bytes": 4066,
         "path": "AGENTS.md",
         "present": true
       },
       {
-        "bytes": 10041,
+        "bytes": 6132,
         "path": "docs/README.md",
         "present": true
       },
@@ -33,17 +33,17 @@
         "present": true
       }
     ],
-    "ratio": 2.6,
-    "tokens_approx": 5330
+    "ratio": 1.64,
+    "tokens_approx": 3357
   },
   "layers": {
     "L0": {
       "budget_bytes": 4096,
       "id": "L0",
-      "measured_bytes": 8046,
+      "measured_bytes": 4066,
       "name": "root router",
-      "over": true,
-      "over_by": 3950,
+      "over": false,
+      "over_by": 0,
       "read": true,
       "rule": "contracts + pointers only, read whole",
       "target": "AGENTS.md"
@@ -51,31 +51,64 @@
     "L1": {
       "budget_bytes": 6144,
       "id": "L1",
-      "measured_bytes": 10041,
+      "measured_bytes": 6132,
       "name": "task map",
-      "over": true,
-      "over_by": 3897,
+      "over": false,
+      "over_by": 0,
       "read": true,
       "rule": "one row per task: start here, then next question",
       "target": "docs/README.md"
     },
     "L2": {
       "budget_bytes": 1536,
-      "files": [],
+      "files": [
+        {
+          "bytes": 2370,
+          "path": "backend/app/composition/CONTEXT.md"
+        },
+        {
+          "bytes": 3746,
+          "path": "backend/app/core/CONTEXT.md"
+        },
+        {
+          "bytes": 2474,
+          "path": "backend/app/curated/CONTEXT.md"
+        },
+        {
+          "bytes": 2469,
+          "path": "backend/app/repositories/CONTEXT.md"
+        },
+        {
+          "bytes": 2495,
+          "path": "backend/app/services/CONTEXT.md"
+        },
+        {
+          "bytes": 2599,
+          "path": "docs/CONTEXT.md"
+        },
+        {
+          "bytes": 2421,
+          "path": "harness/CONTEXT.md"
+        },
+        {
+          "bytes": 2473,
+          "path": "scripts/CONTEXT.md"
+        }
+      ],
       "id": "L2",
-      "measured_bytes": 0,
+      "measured_bytes": 3746,
       "name": "per-dir context",
-      "over": false,
-      "over_by": 0,
+      "over": true,
+      "over_by": 2210,
       "read": true,
       "rule": "each CONTEXT.md <= 1.5 KB, pointers only",
       "target": "**/CONTEXT.md",
-      "total_bytes": 0
+      "total_bytes": 21047
     },
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1488627,
+      "measured_bytes": 1452376,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
@@ -83,26 +116,26 @@
         "docs/art-direction.md",
         "docs/auth-and-api.md",
         "docs/bombadil-trial-design.md",
-        "docs/composition-engine-gaps.md",
         "docs/composition-engine-operating.md",
         "docs/composition-engine.md",
         "docs/composition.md",
-        "docs/connect-spotify.md"
+        "docs/connect-spotify.md",
+        "docs/curated-edition-implementation-plan.md"
       ],
       "over": true,
-      "over_by": 37,
+      "over_by": 32,
       "over_cut": 50,
-      "pages": 92,
+      "pages": 91,
       "read": true,
       "rule": "<= 8 KB read whole OR a TL;DR in the first 20 lines; no byte cap",
       "target": "docs/**/*.md",
-      "without_tldr": 37
+      "without_tldr": 32
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 356,
+      "files": 364,
       "id": "L4",
-      "measured_bytes": 2905475,
+      "measured_bytes": 2841970,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -112,7 +145,7 @@
     },
     "L5": {
       "budget_bytes": 0,
-      "files": 1932,
+      "files": 1941,
       "id": "L5",
       "measured_bytes": 0,
       "name": "executable spec",
@@ -126,56 +159,56 @@
   "schema": 1,
   "scoreboard": {
     "always_read_budget": 8192,
-    "always_read_bytes": 21320,
-    "always_read_over_by": 13128,
+    "always_read_bytes": 13431,
+    "always_read_over_by": 5239,
     "duplicate_rules": {
-      "avg": 9.9,
-      "in_scope_docs": 152,
+      "avg": 9.6,
+      "in_scope_docs": 158,
       "per_rule": {
         "404_not_403": 16,
         "append_only": 14,
         "never_log_secrets": 4,
         "never_update": 4,
         "plugins_sdk": 1,
-        "reasons_shape": 11,
-        "user_id": 11,
+        "reasons_shape": 10,
+        "user_id": 10,
         "verify_fast": 18
       },
-      "restatements": 79,
+      "restatements": 77,
       "rules": 8
     },
     "orphans": {
       "adr_orphans": 166,
       "adr_readme_links": 0,
-      "adr_total": 232,
-      "documents": 505,
-      "orphan_bytes": 2886069,
-      "orphan_docs": 362,
-      "reachable_from_entries": 110
+      "adr_total": 233,
+      "documents": 519,
+      "orphan_bytes": 2935539,
+      "orphan_docs": 372,
+      "reachable_from_entries": 114
     },
     "read_cut": {
-      "offenders": 101,
+      "offenders": 93,
       "over_cut": 114,
-      "scope_pages": 345,
-      "with_tldr": 13
+      "scope_pages": 347,
+      "with_tldr": 21
     },
     "red_gates": {
       "concepts_check": 0,
       "harness_docs": 0
     },
     "task_linked_bytes": {
-      "T1": 126669,
+      "T1": 95157,
       "T2": 68586,
-      "T3": 188779
+      "T3": 190759
     },
     "task_minimal_bytes": {
-      "T1": 72151,
-      "T2": 52355,
-      "T3": 54785
+      "T1": 64262,
+      "T2": 44466,
+      "T3": 46896
     },
-    "tracked_doc_bytes": 4852277,
-    "tracked_doc_files": 505,
-    "unverified_pages": 491,
+    "tracked_doc_bytes": 4763097,
+    "tracked_doc_files": 519,
+    "unverified_pages": 505,
     "verified_pages": 14
   },
   "tasks": [
@@ -194,22 +227,22 @@
           "present": true
         },
         {
-          "bytes": 103435,
+          "bytes": 71923,
           "path": "docs/curated-edition-design.md",
           "present": true
         }
       ],
-      "linked_bytes": 126669,
+      "linked_bytes": 95157,
       "linked_missing": [],
-      "linked_tokens_approx": 31667,
+      "linked_tokens_approx": 23789,
       "minimal": [
         {
-          "bytes": 8046,
+          "bytes": 4066,
           "path": "AGENTS.md",
           "present": true
         },
         {
-          "bytes": 10041,
+          "bytes": 6132,
           "path": "docs/README.md",
           "present": true
         },
@@ -229,12 +262,12 @@
           "present": true
         }
       ],
-      "minimal_bytes": 72151,
+      "minimal_bytes": 64262,
       "minimal_missing": [],
-      "minimal_tokens_approx": 18037,
+      "minimal_tokens_approx": 16065,
       "name": "Change a composition stage",
       "over": true,
-      "over_by": 39383
+      "over_by": 31494
     },
     {
       "budget_bytes": 32768,
@@ -261,12 +294,12 @@
       "linked_tokens_approx": 17146,
       "minimal": [
         {
-          "bytes": 8046,
+          "bytes": 4066,
           "path": "AGENTS.md",
           "present": true
         },
         {
-          "bytes": 10041,
+          "bytes": 6132,
           "path": "docs/README.md",
           "present": true
         },
@@ -286,19 +319,19 @@
           "present": true
         }
       ],
-      "minimal_bytes": 52355,
+      "minimal_bytes": 44466,
       "minimal_missing": [],
-      "minimal_tokens_approx": 13088,
+      "minimal_tokens_approx": 11116,
       "name": "Add a source plugin",
       "over": true,
-      "over_by": 19587
+      "over_by": 11698
     },
     {
       "budget_bytes": 32768,
       "id": "T3",
       "linked": [
         {
-          "bytes": 87258,
+          "bytes": 87609,
           "path": "docs/testing-visibility.md",
           "present": true
         },
@@ -308,7 +341,7 @@
           "present": true
         },
         {
-          "bytes": 32899,
+          "bytes": 34528,
           "path": "docs/harness/HOWTO-tooling.md",
           "present": true
         },
@@ -333,17 +366,17 @@
           "present": true
         }
       ],
-      "linked_bytes": 188779,
+      "linked_bytes": 190759,
       "linked_missing": [],
-      "linked_tokens_approx": 47194,
+      "linked_tokens_approx": 47689,
       "minimal": [
         {
-          "bytes": 8046,
+          "bytes": 4066,
           "path": "AGENTS.md",
           "present": true
         },
         {
-          "bytes": 10041,
+          "bytes": 6132,
           "path": "docs/README.md",
           "present": true
         },
@@ -358,28 +391,27 @@
           "present": true
         }
       ],
-      "minimal_bytes": 54785,
+      "minimal_bytes": 46896,
       "minimal_missing": [],
-      "minimal_tokens_approx": 13696,
+      "minimal_tokens_approx": 11724,
       "name": "Add a review gate",
       "over": true,
-      "over_by": 22017
+      "over_by": 14128
     }
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 4852277,
-    "files": 505,
-    "lines": 70965,
-    "present_files": 505
+    "bytes": 4763097,
+    "files": 519,
+    "lines": 70687,
+    "present_files": 519
   },
   "violations": [
-    "L0 root router AGENTS.md is 8046 B, over the 4096 B budget by 3950 B",
-    "L1 task map docs/README.md is 10041 B, over the 6144 B budget by 3897 B",
-    "L3 37 one-owner page(s) over 8192 B have no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
-    "always-read stack is 21320 B, over the 8192 B budget by 13128 B",
-    "T1 Change a composition stage minimal routed set is 72151 B, over the 32768 B first ratchet by 39383 B",
-    "T2 Add a source plugin minimal routed set is 52355 B, over the 32768 B first ratchet by 19587 B",
-    "T3 Add a review gate minimal routed set is 54785 B, over the 32768 B first ratchet by 22017 B"
+    "L2 backend/app/core/CONTEXT.md is 3746 B, over the 1536 B budget by 2210 B",
+    "L3 32 of 91 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
+    "always-read stack is 13431 B, over the 8192 B budget by 5239 B",
+    "T1 Change a composition stage minimal routed set is 64262 B, over the 32768 B first ratchet by 31494 B",
+    "T2 Add a source plugin minimal routed set is 44466 B, over the 32768 B first ratchet by 11698 B",
+    "T3 Add a review gate minimal routed set is 46896 B, over the 32768 B first ratchet by 14128 B"
   ]
 }

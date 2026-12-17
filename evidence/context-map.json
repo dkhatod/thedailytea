@@ -1,5 +1,38 @@
 {
-  "context_files": [],
+  "context_files": [
+    {
+      "dir": "backend/app/composition",
+      "path": "backend/app/composition/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/core",
+      "path": "backend/app/core/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/curated",
+      "path": "backend/app/curated/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/repositories",
+      "path": "backend/app/repositories/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/services",
+      "path": "backend/app/services/CONTEXT.md"
+    },
+    {
+      "dir": "docs",
+      "path": "docs/CONTEXT.md"
+    },
+    {
+      "dir": "harness",
+      "path": "harness/CONTEXT.md"
+    },
+    {
+      "dir": "scripts",
+      "path": "scripts/CONTEXT.md"
+    }
+  ],
   "data_edges": [
     {
       "glob": "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py",
@@ -416,19 +449,19 @@
   "link_graph": {
     "adr_orphans": 166,
     "adr_readme_links": 0,
-    "adr_total": 232,
+    "adr_total": 233,
     "adr_unreachable": 183,
-    "documents": 505,
-    "markdown_links": 386,
+    "documents": 519,
+    "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 167,
       "docs/archive": 7,
-      "docs/harness": 27,
-      "other": 137
+      "docs/harness": 25,
+      "other": 149
     },
-    "orphan_bytes": 2886069,
-    "orphan_docs": 362,
+    "orphan_bytes": 2935539,
+    "orphan_docs": 372,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -456,9 +489,15 @@
       ".agents/skills/test-driven-development/SKILL.md",
       "STATE.md",
       "backend/AGENTS.md",
+      "backend/app/composition/CONTEXT.md",
+      "backend/app/core/CONTEXT.md",
       "backend/app/core/models/README.md",
+      "backend/app/curated/CONTEXT.md",
+      "backend/app/repositories/CONTEXT.md",
+      "backend/app/services/CONTEXT.md",
       "backend/tests/fixtures/all_events/README.md",
       "backend/tests/fixtures/sources/itunes-listening/README.md",
+      "docs/CONTEXT.md",
       "docs/adr/0001-username-primary-identifier.md",
       "docs/adr/0006-signup-endpoint.md",
       "docs/adr/0008-persistence-core-expressions.md",
@@ -626,6 +665,7 @@
       "docs/adr/0191-the-merge-gate-asks-for-evidence-not-a-suite-run.md",
       "docs/adr/0193-a-shot-must-prove-it-rendered-the-plan-that-was-measured.md",
       "docs/adr/README.md",
+      "docs/agent-context/README.md",
       "docs/agent-context/TEMPLATE.md",
       "docs/archive/README.md",
       "docs/archive/e2-probe.md",
@@ -635,7 +675,6 @@
       "docs/archive/review-scope.md",
       "docs/archive/uncropped-paper-design.md",
       "docs/bombadil-trial-design.md",
-      "docs/composer-design.md",
       "docs/composer-extensibility.md",
       "docs/first-edition-performance-telemetry-design.md",
       "docs/harness/ANSWERING.md",
@@ -646,9 +685,7 @@
       "docs/harness/EXEMPLARS.md",
       "docs/harness/FLAKES.md",
       "docs/harness/FRAMEWORK.md",
-      "docs/harness/HEAD.md",
       "docs/harness/HOWTO-change.md",
-      "docs/harness/HOWTO-tooling.md",
       "docs/harness/INCREMENTAL.md",
       "docs/harness/LANDING.md",
       "docs/harness/LANE-RITUAL.md",
@@ -666,13 +703,12 @@
       "docs/harness/TOOLBELT.md",
       "docs/harness/WRITING.md",
       "docs/in-brief-rail-design.md",
-      "docs/layout-and-rendering.md",
       "docs/looks-and-arrangement-design.md",
       "docs/mockups/curated-edition/edition-1/README.md",
+      "docs/mockups/curated-edition/references/README.md",
       "docs/onboarding/db-overview.md",
       "docs/page-contract.md",
       "docs/paper-flow-design.md",
-      "docs/paper-page-design.md",
       "docs/projection-layer-design.md",
       "evidence/adoption-sample/README.md",
       "evidence/audit/TARGETS.md",
@@ -745,7 +781,9 @@
       "evidence/worklogs/lanes/land-quick.md",
       "evidence/worklogs/lanes/land-reviews.md",
       "evidence/worklogs/lanes/land-suite-parallel.md",
+      "evidence/worklogs/lanes/land-train-derive-docs.md",
       "evidence/worklogs/lanes/land-train-pass2.md",
+      "evidence/worklogs/lanes/land-train-tree-provision.md",
       "evidence/worklogs/lanes/land-train.md",
       "evidence/worklogs/lanes/landing-floor.md",
       "evidence/worklogs/lanes/lane-id.md",
@@ -765,6 +803,9 @@
       "evidence/worklogs/lanes/quick-honest.md",
       "evidence/worklogs/lanes/quick-verdict.md",
       "evidence/worklogs/lanes/recorder-gap.md",
+      "evidence/worklogs/lanes/repo-context-layers-pass2.md",
+      "evidence/worklogs/lanes/repo-context-layers-pass3.md",
+      "evidence/worklogs/lanes/repo-context-layers.md",
       "evidence/worklogs/lanes/rev-code.md",
       "evidence/worklogs/lanes/rev-gates.md",
       "evidence/worklogs/lanes/review-verdict.md",
@@ -784,6 +825,7 @@
       "frontend/AGENTS.md",
       "frontend/scripts/README-reader-gap.md",
       "frontend/src/lib/studies/notebook/README.md",
+      "harness/CONTEXT.md",
       "harness/corpus/README.md",
       "harness/report/report.md",
       "harness/report/test-value.md",
@@ -791,12 +833,13 @@
       "harness/scorecard/scorecard.md",
       "harness/session/README.md",
       "harness/tests/fixtures/p8-toy/README.md",
+      "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 110,
+    "reachable_from_entries": 114,
     "top_inbound": [
       {
-        "inbound": 17,
+        "inbound": 15,
         "path": "docs/composition-engine.md"
       },
       {
@@ -812,7 +855,7 @@
         "path": "docs/README.md"
       },
       {
-        "inbound": 7,
+        "inbound": 8,
         "path": "docs/extension-seams.md"
       }
     ]
