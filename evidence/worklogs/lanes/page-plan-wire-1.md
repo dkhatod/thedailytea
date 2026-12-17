@@ -301,8 +301,16 @@ numbers.
 `reader_plan.etag_for` returns `W/"…"` → `test_conditional_plan_answers_304_per_coding_with_a_strong_etag` failed,
 restored. M3 drop `credentials: 'include'` → `state.test.ts` 1 failed, restored.
 
-**Checks (pass 3).** Owning backend 83 passed; owning frontend vitest 5 files / 48 passed (state, readPathHints,
-plan server, httpCache, hooks.server) + identity/Print 2 files / 7 passed + `read-path.e2e.ts` 3 passed after the
-per-slice assertion; `npm run check` 0 errors / 3 pre-existing warnings; sizes 0 over (20 changed files); seam gate;
-static delta; rederive clean (walls refreshed, every pin matches, 0/4 stale); tip-audit; log-lint; verify-changed —
-results at the final commit in the lane report.
+**Checks (pass 3, final tree).** Owning backend 11 files / 83 passed (list above); owning frontend vitest 5 files /
+48 passed (state, readPathHints, plan server, httpCache, hooks.server) + identity/Print 2 files / 7 passed;
+`read-path.e2e.ts` 3 passed; `npm run check` 0 errors / 3 pre-existing warnings; `make verify-static-changed
+BASE=682f0295c` green (20 changed python files); `make verify-static-delta BASE=682f0295c` PASS (ruff/format/pyrefly 0
+introduced, 0 pre-existing); `make check-sizes-changed BASE=682f0295c` 20 changed files, **0 over budget, 0 over
+ceiling**; seam gate 4 checks passed (api, schema); `rederive.py` on the clean tree **every pin matches** (census 96,
+EXPECTED 184, reachable 321 live/9 manual/1 one-shot/0 orphan) and **0/4 walls stale** — sabotage re-read green
+**55/55 guards bit**, parameter-proofs 17/17, scenarios 49, parity 76 passed; `tip_audit --require-tip` 77/78, sole red
+= the lander's `evidence/suite_green.json` receipt (read at 219ba1e75cca), 0/4 walls STALE; census test
+`scripts/tests/test_projection_census.py` 10 passed; `make log-lint` own log not among the red lanes;
+`make verify-changed BASE=682f0295c` **green**: static 9.7 s, pytest **840 passed / 0 failed / 0 error / 513 skipped**
+(168.5 s), vitest 26 files / **259 passed**, Playwright `read-path.e2e.ts` **3 passed**. The pass-2 note about two
+pre-existing source-plugin failures + a migration teardown error did not recur in this selection (0 failed, 0 error).

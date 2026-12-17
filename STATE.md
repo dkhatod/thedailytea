@@ -21,13 +21,12 @@
   record only (ADR-0197 + §9 carry the numbers); leak `user_id` key mutation, weak-ETag mutation, `credentials`
   mutation all red then restored.
 
-**Checks so far.** Owning backend 11 files / 83 passed; owning vitest 5 files / 48 passed + identity 2 / 7;
-`read-path.e2e.ts` 3 passed; `npm run check` 0 errors / 3 pre-existing warnings; sizes 0 over (20 changed files);
-static-changed green. Final clean-tree rederive (walls refresh), verify-changed BASE=682f0295c, static delta, seam,
-`tip_audit --require-tip`, census test and log-lint are cited in the lane report at the final commit.
+**Checks.** Owning backend 11 files / 83 passed; owning vitest 5 files / 48 passed + identity 2 / 7; `read-path.e2e.ts`
+3 passed; `npm run check` 0 errors / 3 pre-existing warnings; sizes 20 changed files / 0 over; static-changed green;
+static-delta PASS (0 introduced, 0 pre-existing); seam 4 checks passed; rederive clean: every pin matches, 0/4 walls
+stale (sabotage 55/55, parameter-proofs 17/17, scenarios 49, parity 76); tip-audit 77/78 (sole red = lander's
+`suite_green.json`); census test 10 passed; log-lint own green; `verify-changed BASE=682f0295c` green (pytest 840
+passed / 0 failed / 513 skipped, vitest 26 files / 259 passed, Playwright 3 passed).
 
-**Next command.** Commit this worklog + STATE + census; run `uv run python scripts/rederive.py` on the clean tree
-(refreshes report + the 4 wall stamps), commit stamps/report, rederive clean again, then
-`scripts/tip_audit.py --require-tip` (only red = lander's `suite_green.json`), `scripts/tests/test_projection_census.py`,
-`worklog_lint.py`, `make verify-static-changed BASE=682f0295c`, `make verify-static-delta BASE=682f0295c`, seam and
-`make verify-changed BASE=682f0295c`.
+**Next command.** Commit this worklog + STATE, run `uv run python scripts/rederive.py` once on the clean tree (pins
+match, 0/4 stale), then hand off to re-review `page-plan-wire-1-pass3`. No merge/push done.
