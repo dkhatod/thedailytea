@@ -548,3 +548,22 @@ def test_the_worker_knob_is_honoured_and_clamped_by_the_rung(
     monkeypatch.setenv(land_check.WORKERS_ENV, "two")
     with pytest.raises(land_check.SuiteConfigError, match=land_check.WORKERS_ENV):
         land_check.clamped_workers()
+
+
+def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
+    tmp_path: Path,
+) -> None:
+    """`_summary` picked verify-changed's `selected 20 of 827`; the counts line is the answer."""
+    output = (
+        "verify-changed: selected 20 of 827 test file(s); 807 not selected, none of them reached\n"
+        "tests: 245 passed, 2 failed, 0 error, 0 deselected, 1 skipped · 76 s · exit 1\n"
+        "   FAILED scripts.tests.test_x::test_y — assert False\n"
+    )
+
+    def red(argv, *, cwd=None, timeout=None):
+        return Ran(1, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 1
+    assert detail.startswith("tests: 245 passed, 2 failed"), detail
+    assert "red: scripts.tests.test_x::test_y" in detail, detail
