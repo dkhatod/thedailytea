@@ -175,6 +175,19 @@ command); a pool without `snapshot_at`; `--record` with `n < 5`; and recording a
 JSON and the table — and it cannot see: frontend render time, or a difference the page-side hash
 does not carry (findings and scores are not in the `edition_items` hash).
 
+### The walk's speed levers (compose-walk-speed-1, 17 Dec 2026)
+
+A compose request keeps one `MeasureMemo` (`backend/app/curated/flow/memo.py`) for its frames:
+content-keyed composes, exact identity-keyed block/brief/band measures, one `Candidate.identity()`
+per distinct printed shape, a bounded per-process facts memo, and a bounded identity memo on
+`state_breaks`. The critic's `axis_findings` runs once per frame on the paper that prints (inside
+`settle_winner`, before the walk's trace) and a hand-drawn frame's colophon is appended once, on
+the settled paper. Independent trials (scale steps, fill rungs, axis trials, editor alternates)
+fan out through `backend/app/curated/fanout.py` over forked copies of the warm worker process,
+collected in the walk's order; `TDT_COMPOSE_WORKERS` (declared in Settings) overrides the
+capacity profile's rung (`harness/harness.toml`). The measured ladder and proofs live in
+`records/studies/compose-walk-10x-2026-12-17.md`; the bench is unchanged.
+
 ### Set 11, reconciled
 
 The owner judged set 11, which is `changes.json` **pair index 2** (the index numbers it **3**),

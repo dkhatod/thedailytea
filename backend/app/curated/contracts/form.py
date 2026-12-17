@@ -138,7 +138,7 @@ _FORMS: dict[tuple[object, ...], Form] = {}
 _ITEM_FORMS: dict[int, tuple[object, Form]] = {}
 
 
-def _item_form(item: "ItemFacts") -> Form | None:
+def _item_form(item: ItemFacts) -> Form | None:
     hit = _ITEM_FORMS.get(id(item))
     if hit is not None and hit[0]() is item:  # type: ignore[operator]
         return hit[1]

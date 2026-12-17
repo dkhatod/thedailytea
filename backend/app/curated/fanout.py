@@ -28,6 +28,7 @@ pays one page-table copy per child. The study records peak RSS per worker on the
 
 from __future__ import annotations
 
+import contextlib
 import multiprocessing as mp
 import os
 import traceback
@@ -115,11 +116,9 @@ def _run_slice(child: Any, chunk: Sequence[Callable[[], Any]]) -> None:
     try:
         values = [task() for task in chunk]
         child.send(("ok", values))
-    except BaseException as exc:  # noqa: BLE001 - the parent re-runs to raise the exact type
-        try:
+    except BaseException as exc:
+        with contextlib.suppress(Exception):  # broken pipe: the parent re-raises serially
             child.send(("error", type(exc).__name__, str(exc), traceback.format_exc()))
-        except Exception:  # pragma: no cover - broken pipe: the parent re-raises serially
-            pass
     finally:
         child.close()
 

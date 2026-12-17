@@ -17,12 +17,12 @@ from typing import Literal
 from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.page_draw import ClipRow
 from app.curated.contracts.page_plan import PictureRendition, PrimitiveRole, TextLine
 from app.curated.contracts.picture_scale import (
     PictureScale,
 )
-from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import (

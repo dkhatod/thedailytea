@@ -194,7 +194,11 @@ def _fill_settled(
                 if executor is not None and len(window) > 1:
                     papers = executor.map(  # type: ignore[attr-defined]
                         [
-                            (lambda end=end: again({**caps, item_id: end}))
+                            (
+                                lambda end=end, caps=caps, item_id=item_id: again(
+                                    {**caps, item_id: end}
+                                )
+                            )
                             for end in window
                         ]
                     )

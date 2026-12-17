@@ -10,8 +10,8 @@ from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part
 from . import memo as memo_mod
+from .blocks import BlockContext, Part
 from .branch_layout import _place
 from .errors import FlowError
 from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head

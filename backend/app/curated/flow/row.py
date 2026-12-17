@@ -24,10 +24,10 @@ from app.curated.contracts.frame import A4_SCALE
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from . import memo as memo_mod
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
-from . import memo as memo_mod
 from .pieces import box_of, item_words
 
 #: The least lines a brief takes: a one-line brief is a label, not a brief (owner, 16 Nov).

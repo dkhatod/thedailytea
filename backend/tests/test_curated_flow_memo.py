@@ -55,9 +55,8 @@ def test_the_same_inputs_answer_one_compose_key_and_any_difference_another() -> 
             return memo_mod.compose_key(memo, **args)
 
     base = key()
-    equal_copy = key(
-        candidate=Candidate({}, {}, {}, plan, reasons=(Reason(kind="layout", code="one", params={}),))
-    )
+    reason = Reason(kind="layout", code="one", params={})
+    equal_copy = key(candidate=Candidate({}, {}, {}, plan, reasons=(reason,)))
     assert equal_copy == base
     changed = {
         "frame_id": key(frame_id="phone"),

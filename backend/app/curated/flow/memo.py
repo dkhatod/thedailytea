@@ -27,12 +27,10 @@ import hashlib
 import json
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from functools import wraps
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any, TypeVar
-
-T = TypeVar("T")
+from functools import wraps
+from typing import Any
 
 #: Composed papers kept for an equal input inside one request: enough for the settle's
 #: immediate retries and a frame's repeated trial, small enough to bound memory (a paper
@@ -216,7 +214,7 @@ def compose_key(
 
 
 
-def scoped(fn: Callable[..., T]) -> Callable[..., T]:
+def scoped[T](fn: Callable[..., T]) -> Callable[..., T]:
     """Run `fn` inside the request's memo, reusing an outer caller's when one is active."""
 
     @wraps(fn)

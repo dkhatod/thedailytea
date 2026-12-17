@@ -69,7 +69,8 @@ class _CountingJudge:
 
 
 def test_the_axis_findings_run_on_the_printing_paper_not_on_every_candidate() -> None:
-    style, _day_, plan, facts = _day()
+    style, day_unused, plan, facts = _day()
+    del day_unused
     judge = _CountingJudge()
     steps = list(style.fit.scale_steps) or [0.0]
     composed = compose_book(

@@ -12,7 +12,7 @@ import dataclasses
 from typing import Any
 
 from app.curated import fanout
-from app.curated.flow import arrange, search, settle_ends
+from app.curated.flow import search, settle_ends
 from app.curated.flow.book import compose as compose_book
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
@@ -69,7 +69,7 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
                 chosen = row
         return charges, chosen[1], chosen[0], chosen[2]
 
-    setattr(compose_at, "batch", batch)
+    compose_at.batch = batch
     batched = search.best_at(
         None, None, {}, {}, None, steps, object(), compose_at, cost
     )  # type: ignore[arg-type]
@@ -101,8 +101,6 @@ def test_a_composed_frame_is_byte_identical_through_the_fan_out_seam() -> None:
 
 
 def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatch) -> None:
-    plans: dict[int, PagePlanStub] = {}
-
     class PagePlanStub:
         def __init__(self, size: int) -> None:
             self.size = size
@@ -147,7 +145,9 @@ def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatc
     serial = run(fanout.SerialExecutor())
     fake_one = run(PlainExecutor(width=1))
     fake_two = run(PlainExecutor(width=2))
-    norm = lambda out: (out[0], sorted(out[1]), out[2])
+    def norm(out):
+        return (out[0], sorted(out[1]), out[2])
+
     assert norm(serial) == norm(fake_one) == norm(fake_two), "the width cannot move the ladder"
     chosen, called, caps = fake_two
     assert chosen == caps[0] == 2, "the rung that first reached the target won"

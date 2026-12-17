@@ -32,6 +32,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compose_families import OnStage
+from app.curated import fanout as fanout_mod
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
@@ -56,8 +57,6 @@ from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
-from app.curated import fanout as fanout_mod
-from app.curated.flow import memo as memo_mod
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
 from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
@@ -69,8 +68,8 @@ from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, S
 from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 from app.services.curated_facts import _left_out as _left_out
-from app.services.curated_facts import facts_context_key, facts_with_memo
 from app.services.curated_facts import _stored as _stored
+from app.services.curated_facts import facts_context_key, facts_with_memo
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).

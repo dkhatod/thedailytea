@@ -18,24 +18,26 @@ from app.services import curated_facts
 
 
 def _stored(**overrides) -> StoredVersion:
-    base = dict(
-        item_id="item-1",
-        version_id="version-1",
-        source_id="source-1",
-        plugin_id="rss",
-        type="article",
-        payload={"title": "A title", "body": [{"kind": "paragraph", "text": "Words."}]},
-        title="A title",
-        url="https://example.test/a",
-        published_at=datetime(2026, 12, 1, tzinfo=UTC),
-        outlet="The Outlet",
-        stated_name=None,
-    )
+    base = {
+        "item_id": "item-1",
+        "version_id": "version-1",
+        "source_id": "source-1",
+        "plugin_id": "rss",
+        "type": "article",
+        "payload": {"title": "A title", "body": [{"kind": "paragraph", "text": "Words."}]},
+        "title": "A title",
+        "url": "https://example.test/a",
+        "published_at": datetime(2026, 12, 1, tzinfo=UTC),
+        "outlet": "The Outlet",
+        "stated_name": None,
+    }
     base.update(overrides)
     return StoredVersion(**base)
 
 
-def _call(stored: StoredVersion, context_key: str = "ctx", siblings: tuple[str, ...] = ()) -> ItemFacts:
+def _call(
+    stored: StoredVersion, context_key: str = "ctx", siblings: tuple[str, ...] = ()
+) -> ItemFacts:
     return curated_facts.facts_with_memo(
         stored,
         siblings=siblings,
@@ -45,7 +47,9 @@ def _call(stored: StoredVersion, context_key: str = "ctx", siblings: tuple[str, 
     )
 
 
-def test_one_build_per_exact_content_and_a_miss_on_any_change(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_one_build_per_exact_content_and_a_miss_on_any_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     curated_facts._FACTS.clear()
     calls: list[str] = []
     real = curated_facts.build_facts

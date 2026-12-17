@@ -275,7 +275,9 @@ def _rendered(
     ):
         memo.hits["band"] += 1
         answer = hit[5]
-        return replace(answer, parts=list(answer.parts)) if isinstance(answer, BandChoice) else answer
+        if not isinstance(answer, BandChoice):
+            return answer
+        return replace(answer, parts=list(answer.parts))
     answer = _rendered_uncached(
         style, shape, frame_id, cuts, facts, ids, form=form, story=story, width=width,
         type_scale=type_scale,

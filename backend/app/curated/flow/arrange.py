@@ -181,7 +181,7 @@ def walked(
             bucket[one] = value
         return charges, paper, step, charged  # type: ignore[return-value]
 
-    setattr(counted_compose, "batch", counted_batch)
+    counted_compose.batch = counted_batch
 
     reused_steps: list[int] = []
 
@@ -299,7 +299,8 @@ def walked(
                 )
             if not search.accepts(rank, trial_rank, slot=axis.slot):
                 continue
-            assert paper is not None
+            if paper is None:  # pragma: no cover - the precomputed rank keeps the paper
+                raise FlowError("the axis trial that won has no paper")
             comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
             candidate, composed, rank = trial, paper, trial_rank
             if axis.source == "plan_variant":
