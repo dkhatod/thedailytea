@@ -1,0 +1,131 @@
+"""`rederive_docs`: check first, write only on drift, verify, and refuse loudly.
+
+The seam is `_step(root, say, name, script, paths, verify)` with a fake writer recording its argv:
+green check runs nothing else; drift runs write then a verify check; a refusing check, a failed
+writer and a still-drifted file each return 2 and name why. `PATHS` is what the train derives.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
+for _path in (str(SCRIPTS), str(REPO)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import land_train  # noqa: E402  # pyrefly: ignore[missing-import]
+import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
+import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+FAKE = """{codes!r}
+"""
+
+
+def _writer(root: Path, check: int, write: int, verify: int) -> str:
+    """`scripts/fake_writer.py`: logs its argv and exits with the code for the mode."""
+    script = root / "scripts" / "fake_writer.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "with Path('calls.txt').open('a', encoding='utf-8') as log:\n"
+        "    log.write(' '.join(args) + '\\n')\n"
+        "codes = "
+        + repr(check)
+        + " if args == ['--check'] else "
+        + repr(verify)
+        + " if '--check' in args else "
+        + repr(write)
+        + "\n"
+        "raise SystemExit(codes)\n",
+        encoding="utf-8",
+    )
+    return "scripts/fake_writer.py"
+
+
+def _calls(root: Path) -> list[str]:
+    return (root / "calls.txt").read_text(encoding="utf-8").splitlines()
+
+
+def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
+    owned = {
+        "docs/adr/README.md",
+        "docs/concepts.md",
+        "docs/projection-layer-design.md",
+        "scripts/view.py",
+    }
+    assert owned == rederive_docs.PATHS
+    assert rederive_docs.PATHS <= land_train.DERIVED, "the train must resolve each owned path"
+    assert rederive.DOC_PINS == rederive_docs.PATHS
+
+
+def test_a_green_check_runs_nothing_else(tmp_path: Path) -> None:
+    script = _writer(tmp_path, check=0, write=0, verify=0)
+    said: list[tuple[str, str]] = []
+    assert rederive_docs._step(tmp_path, lambda s, m: said.append((s, m)), "x", script, ("p",)) == 0
+    assert _calls(tmp_path) == ["--check"]
+    assert "unchanged" in said[0][1]
+
+
+def test_drift_writes_then_verifies_with_the_working_copy_check(tmp_path: Path) -> None:
+    script = _writer(tmp_path, check=1, write=0, verify=0)
+    said: list[tuple[str, str]] = []
+    code = rederive_docs._step(
+        tmp_path, lambda s, m: said.append((s, m)), "concepts", script, ("p",), ("--worktree",)
+    )
+    assert code == 0
+    assert _calls(tmp_path) == ["--check", "--write", "--check --worktree"]
+    assert "updated" in said[0][1]
+
+
+def test_a_refusing_check_names_the_reason_and_never_writes(tmp_path: Path, capsys: object) -> None:
+    script = _writer(tmp_path, check=2, write=0, verify=0)
+    said: list[tuple[str, str]] = []
+    code = rederive_docs._step(tmp_path, lambda s, m: said.append((s, m)), "adr", script, ("p",))
+    assert code == 2
+    assert _calls(tmp_path) == ["--check"]
+    assert "refused" in said[0][1]
+
+
+def test_a_failed_writer_or_a_still_drifted_file_returns_refused(tmp_path: Path) -> None:
+    script = _writer(tmp_path, check=1, write=2, verify=0)
+    said: list[tuple[str, str]] = []
+    assert rederive_docs._step(tmp_path, lambda s, m: said.append((s, m)), "x", script, ("p",)) == 2
+    assert _calls(tmp_path) == ["--check", "--write"]
+    assert "writer failed" in said[0][1]
+
+    other = tmp_path / "second"
+    other.mkdir()
+    script = _writer(other, check=1, write=0, verify=1)
+    said.clear()
+    code = rederive_docs._step(other, lambda s, m: said.append((s, m)), "x", script, ("p",))
+    assert code == 2
+    assert _calls(other) == ["--check", "--write", "--check"]
+    assert "still drifted" in said[0][1]
+
+
+def test_the_three_steps_are_adr_then_concepts_then_projection_quotes() -> None:
+    names = [step[0] for step in rederive_docs.STEPS]
+    assert names == ["adr index", "concepts", "projection quotes"]
+    concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
+    assert concepts[3] == ("--worktree",), "concepts --check reads HEAD, the verify reads the copy"
+
+
+def test_the_sibling_scripts_import_in_a_child_with_no_pythonpath(tmp_path: Path) -> None:
+    """A new script must import cleanly with only its own directory on sys.path."""
+    for name in ("projection_quotes.py", "projection_doc.py", "rederive_docs.py"):
+        ran = proc.run(
+            [
+                sys.executable,
+                "-c",
+                f"import runpy; runpy.run_path({str(REPO / 'scripts' / name)!r})",
+            ],
+            cwd=tmp_path,
+            timeout=60,
+        )
+        assert ran.code == 0, f"{name}: {ran.stderr}"

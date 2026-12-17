@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import json
 import re
 import sys
 from pathlib import Path
@@ -37,6 +36,7 @@ from projection_doc import (  # noqa: E402  # pyrefly: ignore[missing-import]
     Rewrite,
     also_line,
     lead,
+    load_census,
     range_text,
     rewrite_view,
     section3,
@@ -228,6 +228,38 @@ def _doc_rewrites(rw: Rewrite, data: dict[str, Any], root: Path) -> None:
             r"\d[\d ]* B at a 19-char path, \d[\d ]* B at 23 chars",
             examples,
         )
+    tax = base["test-taxonomy report"]
+    tax19, tax23 = (space(tax["fixed"] + tax["path_factor"] * n) for n in (19, 23))
+
+    def tax_examples(m: re.Match[str]) -> str:
+        return (
+            f"{m.group(1)}{space(tax['fixed'])} B + {tax['path_factor']} {TIMES} repo path "
+            f"({tax19} B at a 19-char{m.group(2)}path, {tax23} B at 23)"
+        )
+
+    rw.sub(
+        "§7 taxonomy examples",
+        r"(`test-taxonomy --report` )\d[\d ]* B \+ \d+ "
+        + TIMES
+        + r" repo path \(\d[\d ]* B at a 19-char(\s+)path, \d[\d ]* B at 23\)",
+        tax_examples,
+    )
+    val = base["value-report refusal"]
+    val19, val23 = (space(val["fixed"] + val["path_factor"] * n) for n in (19, 23))
+
+    def val_examples(m: re.Match[str]) -> str:
+        return (
+            f"{m.group(1)}{space(val['fixed'])} B + {val['path_factor']} {TIMES} repo path "
+            f"({val19} B at 19 chars,{m.group(2)}{val23} B at 23)"
+        )
+
+    rw.sub(
+        "§7 value_report examples",
+        r"(`test_value --report` refusal )\d[\d ]* B \+ \d+ "
+        + TIMES
+        + r" repo path \(\d[\d ]* B at 19 chars,(\s+)\d[\d ]* B at 23\)",
+        val_examples,
+    )
     # §3 — the three orphan subsections, regenerated whole.
     start = rw.text.find("### named views")
     end = rw.text.find("## 4.")
@@ -612,18 +644,9 @@ def rewrite_doc(text: str, data: dict[str, Any], root: Path) -> tuple[str, list[
     return rw.text, rw.misses
 
 
-def _load(root: Path) -> dict[str, Any] | None:
-    path = root / CENSUS
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"projection-quotes: REFUSED — cannot read {CENSUS}: {exc}", file=sys.stderr)
-        return None
-
-
 def run(root: Path, write: bool) -> int:
     """Check or rewrite the doc and the view pins; return 0 green/unchanged, 1 drift, 2 refused."""
-    data = _load(root)
+    data = load_census(root, CENSUS)
     if data is None:
         return 2
     changes: dict[str, tuple[str, str, list[str]]] = {}

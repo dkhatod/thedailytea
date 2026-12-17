@@ -7,7 +7,9 @@ the document text and names every pattern it cannot find, so the writer refuses 
 
 from __future__ import annotations
 
+import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -305,3 +307,12 @@ def rewrite_view(text: str, base: dict[str, Any]) -> tuple[str, list[str]]:
         if name not in seen:
             misses.append(f"view.py: no full_budget_bytes row for view {name!r}")
     return "\n".join(lines), misses
+
+
+def load_census(root: Path, rel: str) -> Any:
+    """The census document, or None after naming why it could not be read."""
+    try:
+        return json.loads((root / rel).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"projection-quotes: REFUSED — cannot read {rel}: {exc}", file=sys.stderr)
+        return None
