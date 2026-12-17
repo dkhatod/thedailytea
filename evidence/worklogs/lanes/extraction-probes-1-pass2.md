@@ -16,6 +16,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_check_sizes_write_tree.py -q", "exit": 0, "why": "1 passed after the pins moved (was 1 failed)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census, concepts, projection quotes, reachable re-derived; report/stamps skipped on the dirty tree"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 0, "why": "10 passed (was 1 failed at 34aa4e13f)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_doc_citations.py", "exit": 1, "why": "merge defect: doc cited explain_provenance.py:569 after pass 1 split the rows into JSON; sabotage baseline red — fixed to explain_provenance_rows.json:903"}
+{"t": null, "stamp": "none", "cmd": "make sabotage (via rederive walls refresh)", "exit": 0, "why": "47/47 BITE green after the citation fix (was 46/47 1 BASELINE RED doc-citation-symbol)"}
 ```
 
 ## 1. Where I started, and why there
@@ -93,4 +95,40 @@ else ≥ 30 s besides the 4-file pytest set (~85 s).
 - `make lanes` — not_used: the lane worked in its own worktree.
 
 ## Final checks at the final commit (tree clean)
-- (filled after the checks run)
+- **Blocker proof:** `uv run pytest scripts/tests/test_projection_census.py -q` → **10 passed** at the
+  final commit (was 1 failed, 9 passed at 34aa4e13f). The cited 4-file set
+  (`test_projection_census.py` + `test_view.py` + `test_check_sizes_write_tree.py` +
+  `test_census_classes.py`) → **46 passed, 1 skipped** (skip = the clean 70/70 tip-audit baseline,
+  which a lane cannot reach while the lander's suite receipt is red).
+- **Census re-derived at the final commit:** census 97 universe, consumers explain 92 (43 code + 12
+  docs + 21 tests + 16 records), selftest 88, tip-audit 101, scorecard 45, sum 326; projection doc
+  §6 + `scripts/view.py` re-quoted; EXPECTED 177 unchanged; reachable live 310.
+- **Owning tests:** `backend/tests/test_fetch_budget.py` + `test_youtube_channel_cache.py` +
+  `test_picture_header_reads.py` + `test_ingest_accounting.py` + `test_plugin_youtube.py` →
+  **55 passed**. New guard red-first: `HOST_BURST = 8→16` and `HOST_RATE_PER_S = 32.0→64.0` each
+  failed the new test before it existed; 5 passed after.
+- **verify-changed:** `make verify-changed BASE=0ddc4e9c1` refuses to scope (the merged plugin load
+  sites are opened by path → whole-suite fallback; never verify-fast/full in a lane). Pass2-scoped
+  `scripts/verify_changed.py --base 69c0c6bb6` (the final5 merge commit): **green** — 4 test files,
+  50 passed, 0 failed, 1 skipped · static 12.1 s + tests 145.1 s = 159.8 s.
+- **Static:** `make verify-static-changed BASE=0ddc4e9c1` green for 51 files (0 over budget, 1 over
+  ceiling = recorded debt `plugins/youtube/youtube/__init__.py`); `make verify-static-delta
+  BASE=0ddc4e9c1` PASS (0 introduced, 0 pre-existing, 0 fixed).
+- **Seam:** `harness.py check --fail-on-seam --base 0ddc4e9c1` passed (3 seam checks: plugins,
+  schema).
+- **Sizes:** `check_sizes.py --write` filtered to the 50 touched code paths → 14 lowered, 28 added,
+  0 removed, the 247 sub-50 rows kept; both ≥50 pins moved; `test_check_sizes_write_tree.py` green.
+- **rederive at the final commit:** every pin unchanged — census, concepts, projection quotes,
+  EXPECTED 177, reachable live 310, report page `--check` green, **0 of 4 walls to re-read**, exit 0.
+- **tip-audit `--require-tip`:** **69/70 pass, 0 of 4 walls STALE**, tree clean, all 4 walls green
+  reads (sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76); the one red is the
+  lander's suite receipt (`make land-suite`, never run in a lane).
+- **log-lint:** `extraction-probes-1-pass2.md` green; `make log-lint` exits 2 only for the
+  pre-existing red logs of other lanes (41 tracked).
+- **One merge defect fixed on the way:** the projection doc cited `explain_provenance.py:569` after
+  pass 1 split the provenance rows into `explain_provenance_rows.json` (78-line module), making
+  `check_doc_citations.py` red and sabotage 46/47 with 1 BASELINE RED; re-pointed to
+  `scripts/explain_provenance_rows.json:903` (sabotage 47/47 BITE). The gitignored shared
+  `round5-source.json` was also copied from the main checkout's `scratch/anilist-art/` to the
+  worktree's `evidence/anilist-art/` so `test_scenarios.py` passes locally (pre-existing path gap;
+  untracked, not in the branch).
