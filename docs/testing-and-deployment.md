@@ -53,7 +53,10 @@ verified: 2026-12-16
   doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`
   and `npm audit` (dependency vulnerabilities), `zizmor` (workflow lint), and `gitleaks`
   (secret scan of full history, complementing `scrub`). Nightly only, never on a push:
-  `deptry` (declared dependencies vs the imports `backend/app` and `plugins/` make), the
+  the slow Python lane (`pytest backend/tests harness/tests -m slow` against Postgres 17, in
+  the `slow-tests` job — the same suite the `backend` job runs, so the 16 Dec ruling has a
+  runner that is not an author's laptop), `deptry` (declared dependencies vs the imports
+  `backend/app` and `plugins/` make), the
   two instrument alarms, `make sabotage` (every guard still fails when its own subject
   breaks) and bare `make flake-test` (the flake hunt still measures), and `scripts/tests`
   under `scripts/known_reds.py` (the suite CI ran before the floor; nightly schedules

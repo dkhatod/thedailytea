@@ -544,13 +544,12 @@ jobs:
 
   # The slow half of `make verify-full` (`pytest backend/tests harness/tests
   # -m slow`, 903 of 7 413 tests collected) -- the lane `coverage` above
-  # deliberately leaves out, since it runs `-m "not slow"`. v0.1 of the 16 Dec
-  # owner ruling (`verify-full` belongs in CI nightly, not in every PR) had no
-  # runner for this half at all, so a PR that stopped paying for it would have
-  # left the queue/lock/retention invariants exercised nowhere. verify.yml's
-  # backend job still runs them on a pull request today; this job is the same
-  # command in the nightly lane, so the ruling holds whichever way that PR cut
-  # goes.
+  # deliberately leaves out, since it runs `-m "not slow"`. The 16 Dec owner
+  # ruling (`verify-full` belongs in CI nightly, not in every PR) needs a
+  # runner for this half that is not an author's laptop: until this job, the
+  # only place those tests ran was verify.yml's `backend` job, on the pull
+  # request. That step still runs them today; this job is the same command in
+  # the nightly lane, so the ruling holds whichever way the PR cut goes.
   #
   # Postgres 17, the disposable TEST_DATABASE_URL and the migrations -- copied
   # from `coverage` above, itself verify.yml's backend shape -- are what make
