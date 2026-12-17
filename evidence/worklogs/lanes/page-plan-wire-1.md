@@ -1,0 +1,141 @@
+# page-plan-wire-1 — work log
+
+**Wall clock:** 2026-12-17T15:33:00-05:00 (lane-start written at the end; recon began ~14:35) → (open)   **Commands:** ~90   **Guarded seconds:** ~900
+**Tip at start:** 0ddc4e9c1 (`origin/land/final5`)   **Tip at end:** (see STATE)   **Files touched:** 20
+
+## LOG
+
+```jsonl
+{"t": "2026-12-17T15:33:00-05:00", "stamp": "observed", "why": "lane start"}
+```
+
+## 1. Where I started, and why there
+
+Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-path-scout-2026-12-17.md` (§1, §4.5,
+§4.6, §8), then the owners: `backend/app/api/v1/editions.py` (plan route, `_etag_body`),
+`backend/app/services/edition_plans.py`, `backend/app/repositories/page_plans.py`,
+`backend/app/api/v1` pictures-router pattern, `frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`,
+`frontend/src/lib/curated/page-plan.ts`, `frontend/src/lib/reader/state.svelte.ts`, and the reader components.
+
+**Premise corrections (three, all measured on this tree):**
+- `page.refs` **is read by the reader**: `frontend/src/lib/reader/memory.ts:62-78` `seenItemIds` (called by
+  `state.svelte.ts:740`) records page passes from `page.refs`. `page.blocks` **is read** by
+  `frontend/src/lib/reader/frameContinuity.ts:4-8` `mapFramePage` (`state.svelte.ts:884`). The scout's "refs
+  untouched" was false here; the projection keeps both (cost measured: 663,890 vs 659,505 raw, 45,285 vs 44,314 gzip
+  on the 60-item plan).
+- The stored-before-removed test (`test_edition_plan_api.py`) asserted "the stored plan is served as written" with
+  `continued_on`/`hard_edge` present on the wire. The brief's projection supersedes that premise (ADR-0196): the
+  test now proves the read still answers 200 without re-validation and that the **stored row** keeps those fields,
+  while the wire drops them.
+- `scripts/gen_schema_doc.py` is pinned blind in `scripts/blind_pins.json`; changing it made `verify-changed`
+  fall back to the whole suite ("no importer ... runs the whole suite instead"). The honest fix was a real consumer:
+  `scripts/tests/test_gen_schema_doc.py` (every generated table in `GROUPS`, read_clearings named as pre-existing
+  debt), declared in `harness/harness.toml`, pin lowered 18→17.
+
+## 2. The recon that paid, and the recon that did not
+
+- **Paid:** querying the dev DB read-only (`DATABASE_URL`, psql) reproduced the scout's no1-60 plan exactly
+  (`edition_id 799d65e3…`, stored 1,047,560 B, compact 954,783 B / gzip-9 92,251 B) and identified the 263-item
+  monster (`f7bbd432…`, 6,520,504 / 913,313), so every before/after byte number below is measured on the same rows
+  the study measured.
+- **Paid:** mechanically extracting the reader's field accesses (`primitive.|p.|prim.`, `page.`, `plan.` over
+  `frontend/src/lib/curated` + `frontend/src/lib/reader`, excluding review/tests) gave 48 primitive fields, 8 page
+  fields, 8 plan fields (+ `page_count`), and caught `refs`/`blocks` before they were dropped. It is the test's own
+  scanner, so a new field read by a component reds the pin.
+- **Paid:** a one-line `node -e` probe proved Node's `fetch` returns a **decoded** body while keeping
+  `content-encoding: gzip` (len 7, body `{"a":1}`). That decided the `/plan/wire` + `X-Plan-Encoding` hop:
+  SvelteKit streams the stored bytes and sets `Content-Encoding` itself.
+- **Did not pay:** trying to keep the new code in `editions.py` / `page_plans.py` / `edition_writer.py` /
+  `test_edition_plan_api.py` — `check_sizes --changed` named all five over budget (529/84/72/367/296 lines).
+  Splitting was cheaper than rework and is the stated rule.
+
+## 3. Decisions, and what decided them
+
+- **Projection owner:** `backend/app/services/reader_plan.py` (pure stdlib). Top-level keys are pinned **equal** to
+  `interface PagePlan` in `page-plan.ts` (badness/scale_step deleted there; `page_count` added as the one wire-only
+  field); page keys are the TS `Page` keys minus a classified dropped set (review/legacy fields) equal to the contract
+  Page fields plus legacy `continued_*`; primitive keys equal the fields the reader's code actually reads (48 of the
+  52 declared, 3 contract-only fields `kind/numbers/picture_rendition` and any legacy field dropped).
+- **Per-page split:** `?page=N` answers one page slice (metadata + that page's `reading_order` refs, `page_count` =
+  the whole plan's count). Reader: first open `?page=1`, draws it, then requests `2..page_count` one at a time; a
+  frame switch and the phone's A4 print read the whole plan in one answer (place matching needs all pages).
+- **Precompression at publish:** `edition_plan_wire` (migration `0043`, PK `(edition_id, frame_id, page_n)`,
+  `page_n=0` whole frame) stores gzip-9 (mtime 0) + strong ETag per slice, written in the edition transaction by
+  `edition_publish.write_edition` (the old `edition_writer.py` is a re-export shim because that module sat at its
+  72-line budget). Older editions without rows are projected + compressed on demand and cached in-process; plans are
+  write-once so the cache key is safe. No per-request compression; both JSON and gzip representations answer 304 and
+  `Cache-Control: private, max-age=31536000, immutable`; each representation has its own ETag (sha256 of its bytes).
+- **Layering splits forced by budgets:** routes → `app/api/v1/edition_plan.py` (included by `editions.py` like
+  `pictures.py`); wire SQL → `app/repositories/plan_wire.py`; wire write → `app/services/edition_publish.py`;
+  wire repo test → `tests/test_plan_wire_repo.py`; stored-before-removed test → `tests/test_edition_plan_wire.py`.
+- **Identity proof:** backend pins a committed projection fixture `frontend/src/lib/curated/fixtures/lead-reader.json`
+  to `reader_plan(lead.json)`; `frontend/src/lib/curated/wire-identity.render.test.ts` renders every page with
+  `svelte/server` from stored, projected whole, and one-page slice and asserts byte-identical DOM, assembled slices
+  == projected full, same order/frame/text lines/frame mapping; `edition_items` snapshot unchanged across wire reads.
+
+## 4. Dead ends, with their price
+
+- **Keeping the wire write in `EditionPagePlanRepo.add`** would have made a repository import a service projection
+  and still over-budgeted `page_plans.py`; splitting the publish owner cost one commit and one 8-line shim.
+- **Putting `edition_plan_wire` in the generator's list by adding a line** made `scripts/gen_schema_doc.py` 400
+  lines against a 399 budget; ruff format re-explodes compact lists. Solved by a 2-line section blurb (same meaning
+  kept in `data-model.md`). Price: two ruff/format round trips.
+- **Assuming the scout's 44,344 gzip included `refs`/`blocks`**: it did not (their "A-no-refs" 44,314; ours
+  45,285). Keeping the reader-read fields is the right trade; +~1 KB gzip.
+
+## 5. What I could not find
+
+- The scout's "first page 2,676 B gzip" is not page 1 of `799d65e3` under this projection: our page 1 (cover) slice
+  is **1,184 B gzip**; the scout's "first page" likely was page 1 with all top-level metadata kept plus a different
+  projection. Every first-page number here is measured from `wire_artifacts` on the stored plan.
+- No test pins `docs/schema.md` section 3 to a live DB, so the regenerated catalog is verified by eye against the
+  migrated scratch DB plus the new grouping test, not by a DB gate.
+
+## 6. Where I waited
+
+- The harness capacity gate held 4/4 CPU for other lanes' `observe run`/`parameter_proofs` runs; `verify-changed`
+  waited and then selected **119 test files / 1,224 tests** (script/docs/harness consumers), taking several minutes
+  with 2 workers. No command ran unbounded; the long one was logged to `/tmp/ppw1/vc2.log`.
+
+## 7. What I would delete, and what I would keep
+
+- **Deleted:** the old assertion in `test_edition_plan_api.py` that the wire serves the stored row unchanged; replaced
+  by the stored-row judge assertion in `test_edition_plan_wire.py`.
+- **Kept:** `page.refs` and `page.blocks` on the wire; the `edition_writer.py` re-export shim (pending lanes may
+  import it); `badness`/`scale_step` on the stored row only.
+
+## 8. What I would tell the next lane, in three lines
+
+1. `write_edition` now lives in `app.services.edition_publish`; `edition_writer.py` re-exports it — import either,
+   but new code imports `edition_publish`.
+2. `edition_plan_wire` holds `page_n=0` (whole frame) plus one row per page; `/v1/editions/{id}/plan/wire`
+   `encoding=gzip|identity` is the internal hop and `X-Plan-Encoding` is why Node fetch does not corrupt gzip.
+3. `page-plan.ts` is now the pinned reader contract: adding a field there reds `test_reader_plan.py` until
+   `reader_plan.py` classifies it and the edition is republished (old rows fall back on demand).
+
+## 9. Honest numbers
+
+- **Dev DB, gzip-9 (mtime 0), measured by `/tmp/ppw1/measure_final.py` importing `app.services.reader_plan`:**
+  - no1-60 (`799d65e3…`, 20 pages): stored **954,783 B / 92,251 B gzip** → reader projection **563,982 B /
+    31,622 B gzip** (−66 % gzip, 2.9×); top+page-only without primitive projection 663,890 / 45,285; page-1 slice
+    **1,184 B gzip**; max page slice 5,640 B; median 2,341 B.
+  - huge-263 (`f7bbd432…`, 62 pages): stored **6,520,504 / 913,313** → **2,032,926 / 121,959** (−87 % gzip,
+    7.5×); page-1 slice **2,251 B gzip**; max page 5,845 B.
+  - no3-14 (`e74c2108…`, 25 pages): 820,724 / 67,578 → 550,956 / 36,430; page 1 1,863 B gzip.
+- **Publish cost:** `wire_artifacts` on the 20-page plan = **18.5 ms** for 21 gzip-9 calls (measured twice,
+  `/tmp/ppw1/time_wire.py`). Brotli was not stored or measured here; the study's 327.8 ms brotli-11 figure is why it
+  is publish-only.
+- **Tests:** backend owning tests: `test_reader_plan.py` 5, `test_edition_plan_wire.py` 6, `test_plan_wire_repo.py`
+  1, plus `test_edition_plan_api.py`, `test_curated_page_plans_repo.py`, `test_migration_graph.py`,
+  `test_openapi_*` all green (42 passed before the split; re-run after: see report); frontend `npx vitest run` **173
+  files / 1,720 tests**; `npm run check` 0 errors / 3 pre-existing warnings; `scripts/tests/test_gen_schema_doc.py`
+  2 tests.
+- **verify-changed:** see report line (119 test files / 1,224 tests; static stage green for 16 files).
+
+## 10. Tools I did not use, and why (an enum, not a feeling)
+- `make find` — not_used (the brief named the files; read them directly)
+- `make explain` — not_used (no red gate to explain)
+- `make cost` — not_used (no heavy suite in this lane; owning tests < 15 s)
+- `make verdict` — not_run (no merge question; lane has no claim file)
+- `make reds` — not_run (no unexplained red; focused tests + static_delta answered)
+- `make lanes` — not_used (lane owns its own worktree)
