@@ -24,7 +24,7 @@ a run killed before auto-ingest, or an ingest that lost the write-lock race, rec
 selection id instead, which `report selection-cost` shows as *not measured* — never a claimed
 join. The selector's shadow row always carries a `sel-…` id: `selection_runs`'s PK is
 `(run_id, pr)` and the observed run's key belongs to the file-level row, while escape scoring
-joins on `created_at`/`head_sha`, not `run_id`.
+joins on `created_at` alone (`head_sha` is recorded on the row, never compared), not `run_id`.
 
 What the columns can honestly say:
 - `selected_nodeids` / `reasons` — the file-level row: the selected test **files** and the rule
@@ -85,8 +85,9 @@ _FALLBACK_MODE = "verify-changed:fallback"
 
 #: Bounded retry for DuckDB's single-writer lock. Two lanes sharing a `VISIBILITY_HOME` run
 #: `verify-changed` at once (an `observe` auto-ingest can hold the lake too): the loser waits for
-#: the winner to close rather than dropping its selection row. Worst case ~4 s, then the error
-#: surfaces to the caller's best-effort print — never to the gate's exit code.
+#: the winner to close rather than dropping its selection row. Worst case 4.2 s
+#: (`LOCK_DELAY_S * (1 + … + 7)` — no sleep after the final attempt), then the error surfaces to
+#: the caller's best-effort print — never to the gate's exit code.
 LOCK_ATTEMPTS = 8
 LOCK_DELAY_S = 0.15
 
@@ -158,7 +159,10 @@ def _with_lake_write(write: Callable[[Any], None]) -> None:
             if not _is_lock_error(exc):
                 raise
             last = exc
-            time.sleep(LOCK_DELAY_S * (attempt + 1))
+            # No sleep after the final attempt: there is nothing left to wait for, and a 5.4 s
+            # bound (8 delays) was 1.2 s of sleep spent after the retry budget was gone.
+            if attempt + 1 < LOCK_ATTEMPTS:
+                time.sleep(LOCK_DELAY_S * (attempt + 1))
     if last is not None:
         raise last
     raise RuntimeError("lake write failed without an error")  # pragma: no cover - unreachable
@@ -225,7 +229,8 @@ def record_shadow(base: str, *, root: Path | None = None, pr: str = "local") -> 
     ``selector.select_tests`` — the selector's own answer, mode ``coverage``/``fallback``/``all``
     after its own fallback (never a pre-fallback file list). The row is keyed by its own
     ``sel-…`` selection id: the PK ``(run_id, pr)`` reserves the observed run's key for the
-    file-level cost row, and escape scoring joins on ``created_at``/``head_sha``.
+    file-level cost row, and escape scoring joins on ``created_at`` only — the row's ``head_sha``
+    is recorded for the reader, not compared with any later run.
 
     Best-effort by contract: an exception propagates to the caller, which prints why and never
     changes the gate's exit code.

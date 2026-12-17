@@ -411,15 +411,23 @@ must join one.
 the gate asks `selector.select_tests` the same question `observe affected --record` asks at the
 landing and writes one `selection_runs` row at the tree's `head_sha` (`mode` `coverage`/`fallback`/
 `all` — the selector's own post-fallback mode, never a pre-fallback file list — with its nodeids,
-reasons and changed files, under a `sel-…` selection id) beside the file-level row. The escape
-loop's denominator is a nodeid-level row at `head_sha`, so this lights it on every lane and PR, not
-only at landings. The printed line is `shadow selection recorded · mode <m> · <n> nodeid(s) ·
-selection id <id>`; the file-level row prints `selection recorded · run <id> · mode <mode> · <n>
-test file(s) joined to the run`, or `selection recorded · not measured (selection id <id>) …` when
+reasons and changed files, under a `sel-…` selection id) beside the file-level row. **One shadow
+row per run, not per stage**: a branch that changes python and frontend runs two stages and two
+file-level cost rows, but the shadow selector answers one question about the tree and diff, so the
+row is written once after the stages (a per-stage call recorded a twin row and `escape_report`
+counted the run as two selections). The escape loop's denominator is a nodeid-level row at
+`head_sha`, so this lights it on every lane and PR, not only at landings. The printed line is
+`shadow selection recorded · mode <m> · <n> nodeid(s) · selection id <id>`; the file-level row
+prints `selection recorded · run <id> · mode <mode> · <n> test file(s) joined to the run`, or
+`selection recorded · not measured (selection id <id>) …` when
 the lake does not hold the published run id yet. Recording is telemetry: a lake failure prints
 `selection NOT recorded: <reason>` / `shadow selection NOT recorded: <reason>` and **never changes
 the gate's exit code**, and a fallback row's `selected_nodeids` is empty (the whole suite ran, so
-nothing was selected — the pre-fallback candidate files are not a selection).
+nothing was selected — the pre-fallback candidate files are not a selection). **What the row
+cannot see:** `selection_runs` has no dirty column — a row records the resolved `base_sha` and
+`head_sha` and cannot say the tree was modified, so a selection from a dirty worktree is scored
+like any other (an escape rate from a dirty tree is not a per-commit claim; check the run's
+`git_snapshots.dirty` before trusting one).
 
 **The receipt can be priced in CPU (capacity lane).** `seconds` alone conflates a run asleep on IO
 with one that took four cores for the same wall time, and that conflation is how a profiler would
@@ -894,7 +902,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
 | `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted), at most `MAX_WORKTREE_BLOBS` = 5 000 pairs per run | `make verdict`'s content join (ADR-0192); `verified.jsonl`'s closure (`INCREMENTAL.md`); the flake detector's "same inputs" key (`FLAKES.md`) |
-| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its observed test-bearing run (or a `sel-…` id when none started; `mode` = `verify-changed:*`), or the `verify-changed` run's nodeid-level shadow row (`mode` `coverage`/`fallback`/`all`, a `sel-…` id) | `reach`, selector backtests, `make verify-changed`, `report selection-cost` |
+| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its observed test-bearing run (or a `sel-…` id when none started; `mode` = `verify-changed:*`), or the `verify-changed` run's nodeid-level shadow row (`mode` `coverage`/`fallback`/`all`, a `sel-…` id, one row per run and not per stage) — no dirty column, so a modified tree records `base_sha`/`head_sha` only | `reach`, selector backtests, `make verify-changed`, `report selection-cost` |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |

@@ -494,13 +494,13 @@ def record_selection(conn: Any, selection: Selection, pr: str | int) -> str:
 def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -> dict[str, Any]:
     """Score later-run failures against a recorded selection (spike metric).
 
-    Later = runs started after the selection was recorded. A failure pair
-    (nodeid, signature) escapes unless its nodeid was selected, the nodeid
-    is flaky on prior history, or the signature was seen before the
-    selection. ``rate`` is escaped pairs over all not-selected failure
-    pairs. ``persist`` writes the score back onto the selection row; the
-    selection command scores read-only by default because that is how it
-    opens the lake.
+    Later = runs started after the selection was recorded, compared on ``created_at`` alone: the
+    selection row's ``head_sha`` is recorded for the reader, never joined, so a later run on a
+    different commit still counts (the rate is a lower bound, not a per-commit claim). A failure
+    pair (nodeid, signature) escapes unless its nodeid was selected, the nodeid is flaky on prior
+    history, or the signature was seen before the selection. ``rate`` is escaped pairs over all
+    not-selected failure pairs. ``persist`` writes the score back onto the selection row; the
+    selection command scores read-only by default because that is how it opens the lake.
     """
     rows = _rows(
         conn,
