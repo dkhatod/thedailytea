@@ -1,7 +1,7 @@
 # ci-owner-tests-red-pass2 — work log
 
 **Wall clock:** 2026-12-17T12:03:58-05:00 → 2026-12-17T12:25:00-05:00 (~21 min)   **Commands:** 26   **Guarded seconds:** ~840
-**Tip at start:** f17d64bb0 (after the stack merge, see §1)   **Tip at end:** (final commit)   **Files touched:** 12
+**Tip at start:** f17d64bb0 (after the stack merge, see §1)   **Tip at end:** a92ffc7eb (+ the worklog/STATE edit on top)   **Files touched:** 18
 
 ## LOG
 
@@ -19,13 +19,13 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "on the dirty post-merge tree: census 96 universe (land_check 586, tests_cmd 276 prints 7, tip-audit 92 = 27/5/15/45, orphan_lines 40051), EXPECTED 174 unchanged, reachable 305 -> 306; report/stamps skipped (dirty)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q (after census, before the doc quote)", "exit": 1, "why": "§3 land_check 583 != 586 and §6 tip-audit 91/27/5/15/44 != 92/27/5/15/45"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q (after re-quoting §3/§6 and the sum)", "exit": 0, "why": "10 passed; doc now reads 85 + 85 + 92 + 44 = 306"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at 96133e266)", "exit": 0, "why": "census/EXPECTED/reachable unchanged, report --check green, walls-refresh 4 of 4 re-read green (sabotage 47/47 BITE 163.6 s, proofs 17/17, scenarios 49, parity 76) and signed in tip_stamps.json"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at 96133e266)", "exit": 0, "why": "census/EXPECTED/reachable unchanged, report --check green, walls-refresh 4 of 4 re-read green (sabotage 47/47 BITE 163.6 s, proofs 17/17, scenarios 49, parity 76) and signed in tip_stamps.json; at the final tip the new worklog moved census's tip-audit record count to 93 (records 46), doc §6 re-quoted to 85+85+93+44=307, and sabotage re-read green at 9930ca9e1 (166.5 s) while the other 3 walls stayed at 96133e266"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 34d5c55b4", "exit": 0, "why": "10 changed files, 0 over budget, 0 over ceiling; tests_cmd 276/276, test_projection_census 700/700 unchanged, 3 tiny files <50 lines exempt"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 34d5c55b4", "exit": 0, "why": "PASS: 0 introduced in ruff format, pyrefly, check_sizes"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 34d5c55b4", "exit": 0, "why": "no seam touches (gated doc change: one owner per fact)"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=34d5c55b4", "exit": 0, "why": "green: selected 19 of 831 (15 files ran), static 10.9 s + tests 144.7 s = 158.6 s, 250 passed / 0 failed / 1 skipped, peak 609 MB, exit 0; the 4000 MB cap was not hit"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=34d5c55b4", "exit": 0, "why": "green at f17d64bb0 and again at a92ffc7eb: selected 19 of 831 (15 files ran), static 13.7 s + tests 248.3 s = 265.6 s, 250 passed / 0 failed / 1 skipped, peak 767 MB, exit 0; the 4000 MB cap was not hit"}
 {"t": null, "stamp": "none", "cmd": "planted 3-failing-test probe through tests_cmd.main then land_check._summary", "exit": 1, "why": "real red: counts line `tests: 0 passed, 3 failed ... exit 1`, 3 FAILED nodeids, cap line and lake line after; _summary picked the counts line"}
-{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 green at f17d64bb0, 0 of 4 walls STALE; only red is the lander's suite receipt evidence/suite_green.json (read at 99eede796)"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 green at a92ffc7eb on a clean tree, 0 of 4 walls STALE (sabotage 9930ca9e1, proofs/scenarios/parity 96133e266); only red is the lander's suite receipt evidence/suite_green.json (read at 99eede796)"}
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "36 pre-existing tracked logs red (not this lane); this log carries the block, an observed opening row and command rows"}
 ```
 
