@@ -31,19 +31,9 @@ DIFFERENT: dict[str, tuple[str, str]] = {
         "different",
         "gate: three halves of a repo-wide-search check; exit is the verdict",
     ),
-    "scripts/check_perf.py": ("different", "gate: perf pin vs snapshot; exit is the verdict"),
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
-    "scripts/probes/compose_bench.py": (
-        "different",
-        "compose bench: median compose ms over a frozen pool on a throwaway DB",
-    ),
-    "scripts/probes/eval.py": ("different", "eval loop: scorecard, leaderboard, 10x ladder"),
-    "scripts/probes/open_edition_probe.py": (
-        "different",
-        "browser probe: opens an edition in Chromium and writes performance samples",
-    ),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (
