@@ -55,6 +55,15 @@ tests = [
 why = "the test launches evidence/projection/census.py by argv; no import statement names it"
 
 [[visibility.data_edges]]
+glob = "evidence/projection/census_classes.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
+why = "the CLASSES table split out of evidence/projection/census.py; test_projection_census re-derives every class"
+
+[[visibility.data_edges]]
 glob = "evidence/projection/census.json"
 tests = [
   "scripts/tests/test_projection_census.py",

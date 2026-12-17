@@ -322,6 +322,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("land-check", "none", 0, "ci:verify.yml"),
     Provenance("land-suite", "the suite-green receipt it writes", 1, "ci:verify.yml"),
+    Provenance("land-train", "the suite-green receipt it lands at the train tip", 1, "manual"),
     Provenance(
         "lake",
         "none",
