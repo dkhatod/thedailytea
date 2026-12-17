@@ -15,12 +15,16 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
-#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
-#: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
-#: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
-#: test_visibility_report_windows.py and test_verify_changed_selection.py.
-PINNED_WRITTEN_50 = "db871e1268c471c962bc9603960ad610edd9a9b1483742ea915bd980e3f71e5c"
+PINNED_ROWS_50 = "67d94167c8261e91e712b3a537b98b3e62521670ba97f62f495d1c3d43c3e876"
+#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py; land/final5 adds
+#: scripts/tests/test_view_claims.py; test-window-receipts adds reports_sql/_catalogue.py,
+#: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py and
+#: test_verify_changed_selection.py; selection-cost-pass2 adds pointers.py, selection.py,
+#: report_stability_lake.py, test_visibility_report_selection.py; perf-loop-a adds worker_boot,
+#: compose_result, curated_facts, worker_source_telemetry, stage_timer (<50), arrange_compat,
+#: book_furniture, reports_sql/families, reports_sql/n_plus_one, the stage test; pass2 adds
+#: worker_telemetry, test_worker_compose_telemetry, and the compose-families reap test.
+PINNED_WRITTEN_50 = "67d94167c8261e91e712b3a537b98b3e62521670ba97f62f495d1c3d43c3e876"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

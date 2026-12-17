@@ -46,10 +46,12 @@ and web app, onboarding remains queued. (Or run them by hand: `uv run uvicorn
 app.main:create_app --factory --reload`, `cd frontend && npm run dev`, and
 `RUN_WORKER=1 uv run python -m app.worker`.)
 
-`make dev-worker` enables local performance telemetry in the private
-`harness-local/performance/` directory. Set `TDT_PERFORMANCE_DIR` to use another
-private directory, or set it to an empty value to disable recording. Starting the
-worker by hand does not enable telemetry unless this variable is set.
+The API and worker record local telemetry by default (job spans, HTTP request
+spans, resource samples) in the private `harness-local/performance/` directory,
+which `observe ingest` reads. Set `TDT_TELEMETRY_DIR` to use another private
+directory, `TDT_TELEMETRY_KINDS` (`jobs,http,resources`) to narrow what is
+written, or `TDT_TELEMETRY=false` (or an empty directory) to disable recording.
+`make dev-api` / `make dev-worker` pass the environment through unchanged.
 
 Open <http://127.0.0.1:5173>.
 

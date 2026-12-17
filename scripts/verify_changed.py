@@ -14,8 +14,11 @@ This target is the composition, in one order, with one selection:
    closure, and the tests that reach them through it. `make impact-base` *prints* that selection and
    this *runs* it, from the same `selection()` — a second path would eventually disagree;
 3. **the receipt** — one line saying what ran, what it cost, what was selected out of what, and
-   what was left out and why. `make tests` already lands the pytest run in the lake as a `receipt`
-   row (peak, seconds, command, exit, sha), so the run is visible to `make verdict`.
+   what was left out and why. The selected pytest runs through `observe run verify-changed`
+   (`TDTOBS_TESTS_OBSERVE`), so the lake holds a **test-bearing** run with `test_results`; the
+   gate records `selection_runs.run_id` as that run's id (the fallback joins the inner
+   `verify-fast` run), and a stage whose observed run never started records a `sel-…` selection
+   id the report shows as *not measured*. `make tests` on its own stays receipt-only.
 
 **The base is the resolver's, not a default.** `scripts/verdict_base.py` owns "which commit this
 lane diffs against" — `--base`, else the sha this checkout's claim recorded, else the merge base
@@ -219,26 +222,43 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
     return done.returncode, time.monotonic() - started
 
 
-def _record_selection(found: Selection, kind: str, row_copy: Path) -> None:
-    """Log what this stage selected against the run row its child wrote (best-effort).
+#: The observer stage the gate's selected child runs under, and the child env that lets it:
+#: `TDTOBS_RUN_ID_OUT` names the gate's private run-id file, `TDTOBS_TESTS_OBSERVE` asks
+#: `make tests` to wrap its guarded pytest in `observe run <stage>` (a receipt alone has no
+#: `test_results`, so it can never join the selection).
+OBSERVE_STAGE = "verify-changed"
+RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
+OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
+
+
+def _child_env(run_file: Path) -> dict[str, str]:
+    """The env for one stage's child: its observed run publishes the run id to `run_file`."""
+    return {RUN_ID_OUT_ENV: str(run_file), OBSERVE_ENV: OBSERVE_STAGE}
+
+
+def _record_selection(found: Selection, kind: str, run_file: Path) -> None:
+    """Log what this stage selected against the observed test-bearing run it performed.
 
     `scripts/impact.py` selects test *files*, so the row's `selected_nodeids` carries them with
     their rule as the reason, and `mode` names the route (`verify-changed:selected` or
-    `verify-changed:fallback`) so nodeid-level escape scoring never reads it. Recording is
-    telemetry: a failure is printed and never changes the gate's exit code.
+    `verify-changed:fallback`) so nodeid-level escape scoring never reads it. A stage whose
+    observed run never started records a `sel-…` selection id: the report shows it as *not
+    measured* and never invents a join. Recording is telemetry: a failure is printed and never
+    changes the gate's exit code.
     """
-    if not row_copy.is_file():
-        return
     mode = "verify-changed:selected" if kind == SELECTED else "verify-changed:fallback"
     try:
         from tdt_test_visibility import verify_selection
 
-        run_id = verify_selection.record(found, row_copy, mode=mode, root=ROOT)
+        run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT)
     except Exception as exc:  # telemetry may never fail the gate
         print(f"verify-changed: selection not recorded ({type(exc).__name__}: {exc})")
         return
-    if run_id is None:
-        print(f"verify-changed: selection not recorded — no run row at {row_copy.name}")
+    if run_id.startswith("sel-"):
+        print(
+            f"verify-changed: selection recorded · not measured (selection id {run_id})"
+            f" · mode {mode} · {len(found.tests)} test file(s)"
+        )
         return
     print(
         f"verify-changed: selection recorded · run {run_id} · mode {mode}"
@@ -252,7 +272,7 @@ def _run_stage(
     static_seconds: float,
     run: Runner,
     started: float,
-    row_copy: Path,
+    run_file: Path,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -264,8 +284,8 @@ def _run_stage(
                 f"  cap hit: {len(found.cap_hit)} file(s) sit more than {cap} import edges away"
                 " and are NOT selected: " + ", ".join(found.cap_hit[:MAX_LIST])
             )
-        code, seconds = _run([_suite_target(found)], run, env={"MEMGUARD_ROW_COPY": str(row_copy)})
-        _record_selection(found, kind, row_copy)
+        code, seconds = _run([_suite_target(found)], run, env=_child_env(run_file))
+        _record_selection(found, kind, run_file)
         print(
             f"verify-changed: whole suite {verdict(code)}"
             f" · static {static_seconds:.1f} s + suite {seconds:.1f} s"
@@ -282,9 +302,9 @@ def _run_stage(
     code, tests_seconds = _run(
         [_tests_target(found), found.files_arg()],
         run,
-        env={"MEMGUARD_ROW_COPY": str(row_copy)},
+        env=_child_env(run_file),
     )
-    _record_selection(found, kind, row_copy)
+    _record_selection(found, kind, run_file)
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
     # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
@@ -362,10 +382,10 @@ def main(
         )
         return 0
     with tempfile.TemporaryDirectory(prefix="tdt-vc-") as tmp:
-        copies = [Path(tmp) / f"row-{i}.json" for i in range(len(active))]
+        run_files = [Path(tmp) / f"run-{i}.json" for i in range(len(active))]
         codes = [
-            _run_stage(found, kind, static_seconds, run, started, row_copy)
-            for (found, kind), row_copy in zip(active, copies, strict=True)
+            _run_stage(found, kind, static_seconds, run, started, run_file)
+            for (found, kind), run_file in zip(active, run_files, strict=True)
         ]
     code = next((one for one in codes if one), 0)
     # After the verdict, and only where every selection actually ran: a plan printed before the run

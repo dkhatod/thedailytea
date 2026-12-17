@@ -57,7 +57,8 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Did my compose change a page? | `uv run python scripts/page_hashes.py --check` — the canonical plan of three cheap nights, hashed per `(day, frame, style)` (baseline: `backend/tests/page_hashes.json`); red names the day and the first path that moved, exit 2 when there is no baseline |
 | Did a doc lose a `##` section since the base? | `uv run python scripts/check_doc_headings.py` — every heading a change removed with no replacement anywhere in that file, with the `--allow '<file>:<heading>'` line that records a decision; a relevel or a move keeps the words and passes, a reword or a deletion fails; `--all` compares the whole corpus, exit 2 when there is no base or no tracked doc |
 | Slowest / regressed tests | `$OBS report slow` / `$OBS report regressions` |
-| Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — set `TDT_PERFORMANCE_DIR` on the API first (§3b) |
+| Slow product route / N+1 (runtime, not tests) | `$OBS report product-latency` / `$OBS report n-plus-one` — on by default; see §3b to override or disable |
+| Which family inside one compose job costs most | `$OBS report compose-families` — per `compose.<family>` over the last N compose jobs: n, median, p95, share % of the compose median, worst first (§3b) |
 | Slow or N+1 route with thin tests (both halves joined) | `$OBS report route-risk` — per route: p95, queries per row, then the handler module's covered lines, tests touching it and their failures (§3b) |
 | Product code no test covers | `$OBS report blind-spots` — handler modules with no covering test, most routes owned first (§3b) |
 | Where to add tests next (churn × thin coverage × failures) | `$OBS report risk-heatmap` — `$OBS ingest` refreshes the churn it multiplies (§10) |
@@ -69,6 +70,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
+| What did my selection cost? | `$OBS report selection-cost` — per `verify-changed` `selection_runs` row joined to its observed test-bearing run's results: selected files/tests, selected ms vs the run's test ms, share, worst 3 files, pr; a row with no test-bearing run is shown *not measured* |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
 | One pytest selection: one line, its exit, a lake row | `make tests FILES="a.py b.py" [WHY="…"] [MEM=4000]` — refuses an unexplained `--deselect`, prices the cap, folds a `receipt` row (§2c) |
 | Backfill / merge a lake | `$OBS ingest` / `$OBS ingest --from <path>` |
@@ -399,6 +401,13 @@ command, exit and sha. It has **no per-test rows**, so `make verdict` names it i
 cannot read it as an executed owner test: an absence of evidence stays UNKNOWN, and a receipt
 never pretends to fill it.
 
+**When `verify-changed` runs the selection, the pytest child is also observed.** The gate sets
+`TDTOBS_TESTS_OBSERVE=verify-changed` for its guarded `make tests`, so the child becomes `observe
+run verify-changed -- uv run python scripts/pytest_counts.py …` and the lake gets a
+**test-bearing** run (`test_results` included) beside the receipt. A bare `make tests` keeps the
+receipt-only contract; only the gate asks for the observed run, because its `selection_runs` row
+must join one.
+
 **The receipt can be priced in CPU (capacity lane).** `seconds` alone conflates a run asleep on IO
 with one that took four cores for the same wall time, and that conflation is how a profiler would
 recommend the wrong rung. `scripts/memguard.sh` now writes, beside `peak_mb` and `seconds`:
@@ -539,18 +548,23 @@ $OBS report desk-debt --runs-window 20                                          
 
 ## 3b. The product's own runtime (not only the suite)
 
-Set `TDT_PERFORMANCE_DIR` on the API (a private `0700` directory, or one it
-may create) and every request appends one `product_spans` row: route
-*template*, status, `duration_ms`, `query_count`, `rows_returned`,
+Telemetry is on by default. `Settings.telemetry_dir` defaults to
+`<repo>/harness-local/performance` — the private `0700` directory the recorder
+creates, the path the worker and API both write and `lake._performance_dir`
+already falls back to. `TDT_TELEMETRY=false` (or an empty `telemetry_dir`)
+disables it: no directory, thread, middleware or SQL listener. Override the
+path with `TDT_TELEMETRY_DIR` — the one env name — and narrow the kinds with `TDT_TELEMETRY_KINDS`
+(`jobs,http,resources`, empty = all). Every request appends one `product_spans`
+row: route *template*, status, `duration_ms`, `query_count`, `rows_returned`,
 `response_bytes`. `$OBS ingest` copies it into the lake beside the worker's job
-spans. Unset is the default and costs nothing — no middleware, no SQL listener,
-no file.
+spans.
 
 ```sh
-TDT_PERFORMANCE_DIR=~/.dailytea/performance make dev-api   # same var the worker already reads
+TDT_TELEMETRY_DIR=~/.dailytea/performance make dev-api   # optional override; default needs none
 $OBS ingest                                       # spans=<n> now counts request spans too
 $OBS report product-latency                       # per route: p50/p95/p99, queries, p95 vs prior window
 $OBS report n-plus-one                            # routes over 10 queries/request, with queries_per_row
+$OBS report compose-families                      # per compose family: n, median, p95, share of compose median
 $OBS report route-risk                            # per route: p95, queries/row, covered lines, tests, failures
 $OBS report blind-spots                           # handler modules no test covers, by routes owned
 $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 FROM product_spans GROUP BY route ORDER BY p95 DESC"
@@ -567,6 +581,15 @@ $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 F
   `reports_sql/routes.py` — reviewed code edits, not parameters; `failures` counts
   the module's failing tests over the newest `--runs-window` runs, while
   coverage itself is read over every retained run.
+- `compose-families` reads the worker's one aggregated row per compose family per job
+  (`compose.facts`, `.editorial`, `.arrangements`, `.templates`, `.crowns`, `.axes_trials`,
+  `.settle_pinned`, `.critic`; the vocabulary is `backend/app/compose_families.py` and the
+  recorder refuses anything else) joined to that job's `compose` span over the newest N
+  compose jobs. Families are nested phases, not a partition — the critic runs inside the walk
+  phases — so shares can add past 100 %; share is of the window's compose median and a family
+  with no row is absent, never a measured zero. One compose job is one `job_id`: a reaped job
+  keeps its id and can run again, so one job can hold two `compose` spans and the window keeps
+  the latest, counting that job once. `compose-stages` stays the all-spans table.
 - A window is *requests per route* (`--runs-window`, default 20) — the product
   has no test runs. Widen it (`--runs-window 500`) before trusting p99, and keep
   in mind that each window is each route against itself, so a rare slow route
@@ -613,13 +636,15 @@ Fan-in (files importing it), fan-out (files it imports) and the tests that reach
 
 **The branch answer is a ladder, and it names its rung.** `make impact-base BASE=<ref>` prints the same selection `make verify-changed` runs, and each rung is named on the verdict line: **`imports`** — the reverse closure, depth-capped at 4; **`pytest`** — a `conftest.py` covers every test under it, a changed test file runs itself (pytest loads that very file, and nothing has to import a leaf), and a helper no test names covers the tests in its directory; **`deletion`** — a removed file has no edge left to follow, so the import statements that named it are read from the tree and the tests that reach its importers are selected. The same verdict line carries the cap's cost (`depth ≤ 4 dropped N file(s)`) and the dropped files are listed, because a bound printed beside a selection is a measurement and a bound hidden behind one is a proof nobody made. The cap is measured, not guessed: a forward walk from all 753 test files on 15 Dec 2026 found 3 of 1 752 files reachable *only* through more than 4 edges (`backend/app/core/highlight_capture.py`, `backend/app/models/item_versions.py`, `backend/app/repositories/highlight_marks.py`), so a cap of 5 would buy those three and nothing else measured. What the ladder cannot place still hands the whole suite back and names the file; one of those causes is about the tree rather than the change — a checkout whose `harness/harness.toml` declares no `[visibility] path_roots` resolves no import name at all, and prints `no layout: …` instead of `nothing imports this` (20 of the 30 commits measured on 15 Dec 2026 sit in such trees). A helper in a test directory that no test names is the other side of the same coin: the single-file answer prints `no import statement names this, and it sits in a test directory …` and the branch answer selects that directory's tests.
 
-Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection; and **`make verify-changed` logs its file-level selection itself** — `selection_runs.run_id` is the run row the gate's child wrote (`runs.run_id`, read from the guard's private row copy), `selected_nodeids` carries the selected test *files* with their rule, and `mode` is `verify-changed:selected` or `verify-changed:fallback` (the escape score reads only the shadow selector's `coverage`/`fallback`/`all` rows). `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
+Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection; and **`make verify-changed` logs its file-level selection itself** — `selection_runs.run_id` is the **observed test-bearing run** the gate performed (`observe run verify-changed` via `TDTOBS_TESTS_OBSERVE`; the fallback joins the inner `observe run verify-fast`, whose run id `TDTOBS_RUN_ID_OUT` publishes to the gate's private file), `selected_nodeids` carries the selected test *files* with their rule, and `mode` is `verify-changed:selected` or `verify-changed:fallback` (the escape score reads only the shadow selector's `coverage`/`fallback`/`all` rows). A stage whose observed run never started (the frontend floor has no observer) records a `sel-…` selection id instead: no `runs` row carries it, so the report shows it as *not measured*. `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
 
 ```sh
 $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escaped_nodeids) AS escaped FROM selection_runs ORDER BY created_at DESC LIMIT 5"
 ```
 
 Thresholds reported, not gated (values in the `nightly.yml` comment); gating after enough evaluated windows, separate change.
+
+**What a selection cost:** `$OBS report selection-cost` joins each verify-changed `selection_runs` row to its **test-bearing** run (`_shared.TEST_RUNS`) and its `test_results` on `run_id` and the selected file (nodeid-shaped and `./`-prefixed entries normalised to a bare path), emitting `run_id`, `pr`, `mode`, selected files, timed tests, results, selected ms against the run's summed test ms, share, worst 3 files — plus `status` `measured` / `not measured`. **What it cannot see:** a row whose run is a receipt (`make tests` lands a receipt with no per-test rows by contract), a `sel-…` selection id (the frontend floor has no observer, so its row is recorded unmeasured), or a run with no `test_results` is shown **not measured** with NULL metrics, never dropped and never zero; shadow-selector rows (`mode` `coverage`/`fallback`/`all`) store nodeids and are not part of this report.
 
 ## 4b. Is this red mine?
 
@@ -854,7 +879,7 @@ a static scan of `backend/app` and `backend/tests`, no database, no browser.
 | Run dirs | `$VISIBILITY_HOME/<run-id>/` — `events.jsonl`, `manifest.json`, `summary.json/.md`, `native/`, `logs/` |
 | Default home | `.cache/tdt-visibility/runs/` (repo root; `make test-visible` sets it explicitly) |
 | Lake (+ index) | sibling of runs root: `visibility.duckdb` (+ `visibility.duckdb.ingest-index.json`) |
-| Product request spans | the API's `TDT_PERFORMANCE_DIR` (`*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
+| Product request spans | the API's `telemetry_dir` (default `<repo>/harness-local/performance`; `*.duckdb` per process) → `product_spans` on `$OBS ingest`; pruned by the same age rule as job spans |
 | Pointers | `<runs>/CURRENT`, `<runs>/last/<stage>.json` |
 
 ### Which table answers which question
@@ -870,7 +895,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
 | `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted), at most `MAX_WORKTREE_BLOBS` = 5 000 pairs per run | `make verdict`'s content join (ADR-0192); `verified.jsonl`'s closure (`INCREMENTAL.md`); the flake detector's "same inputs" key (`FLAKES.md`) |
-| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its run (`mode` = `verify-changed:*`) | `reach`, selector backtests, `make verify-changed` |
+| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its observed test-bearing run (or a `sel-…` id when none started; `mode` = `verify-changed:*`) | `reach`, selector backtests, `make verify-changed`, `report selection-cost` |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
@@ -899,11 +924,11 @@ Agent-loop routes (same binary, no `report` prefix): read-only `digest`, `brief 
 - Escape scoring (§4/§10) has no CLI *subcommand*: `observe affected` prints the line (§4) and nightly records the same numbers; inspect `selection_runs.escaped_*` afterwards. It scores only the shadow selector's nodeid-level rows (`mode` `coverage`/`fallback`/`all`); `verify-changed` rows are file-level and stay unscored.
 - Constants, not parameters: budget thresholds, the assumed timeout cap, coverage staleness age, retention bounds, `--strict-metric` metric names — values live in code/SQL (`reports_sql/budget.py`, `selector.py`, `lake.py`); this page names them without copying numbers. Changing any is a reviewed code change.
 - No per-run sequence in schema ⇒ polluter hints and `mttr` are correlations/proxies: reproduce before acting.
-- Nothing in CI starts the API with `TDT_PERFORMANCE_DIR`, so `product_spans` is
-  empty in CI lakes by construction: the product reports are a local/operator
-  tool until something schedules product traffic (a compose smoke run would do).
-  A long `TDT_PERFORMANCE_DIR` also fails silently — the recorder binds a Unix
-  socket there and macOS caps that path near 100 characters.
+- CI does not `observe ingest` API traffic, so `product_spans` is empty in CI
+  lakes by construction: the product reports are a local/operator tool until
+  something schedules product traffic (a compose smoke run would do). A long
+  `TDT_TELEMETRY_DIR` also fails silently — the recorder binds a Unix socket
+  there and macOS caps that path near 100 characters.
 
 ## Owners
 

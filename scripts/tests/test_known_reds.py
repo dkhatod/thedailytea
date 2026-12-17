@@ -27,6 +27,7 @@ from pathlib import Path
 import pytest
 import yaml
 from harness.core import proc  # pyrefly: ignore[missing-import]
+from harness.core.ran import Ran  # pyrefly: ignore[missing-import]
 from scripts import known_reds
 
 REPO = Path(__file__).resolve().parents[2]
@@ -138,7 +139,9 @@ def test_the_cli_runs_as_a_child_without_pythonpath() -> None:
     assert "usage" in str(ran.stdout).lower()
 
 
-def test_the_nightly_runs_the_suite_and_keeps_its_output() -> None:
+def test_the_nightly_runs_the_suite_and_keeps_its_output(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The job is the invoker: a ratchet nothing runs is a list, and an unkept run is unread."""
     workflow = yaml.safe_load((REPO / ".github/workflows/nightly.yml").read_text())
     steps = workflow["jobs"]["scripts-tests"]["steps"]
@@ -149,3 +152,25 @@ def test_the_nightly_runs_the_suite_and_keeps_its_output() -> None:
     ]
     assert kept, "the nightly keeps no artifact: a red the next morning cannot be read"
     assert kept[0].get("if") == "always()", "the artifact must survive the red it is evidence for"
+
+    seen: list[tuple[str, ...]] = []
+
+    def fake(argv, *, cwd=None, timeout=None):
+        seen.append(tuple(str(a) for a in argv))
+        return Ran(0, "", "", tuple(argv))
+
+    monkeypatch.setattr(known_reds.proc, "run", fake)
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
+    assert known_reds.run(tmp_path / "report.xml") == 0
+    argv = seen[-1]
+    assert argv[:3] == (sys.executable, "-m", "pytest")
+    assert argv[argv.index("-n") + 1] == "auto"
+    assert argv[argv.index("--dist") + 1] == "loadfile"
+    assert argv[argv.index("-p") + 1] == "no:randomly"
+    assert any(a.startswith("--junitxml=") for a in argv)
+    monkeypatch.setenv("LAND_SUITE_WORKERS", "4")
+    assert known_reds.run(tmp_path / "report.xml") == 0
+    assert seen[-1][seen[-1].index("-n") + 1] == "4"
+    monkeypatch.setenv("LAND_SUITE_WORKERS", "two")
+    assert known_reds.main([]) == known_reds.CONFIG
+    assert "LAND_SUITE_WORKERS" in capsys.readouterr().err

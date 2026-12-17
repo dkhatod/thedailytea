@@ -29,6 +29,10 @@ DEFAULT_LIMITS: dict[str, int] = {
 EMPTY_NOTES: dict[str, str] = {
     "cache-hit": "No cache-stage spans yet: telemetry absent, not a zero hit rate.",
     "order-dependent": "No candidates: the lake holds no alone/single-stage run to compare.",
+    "compose-stages": "No job spans in the lake: the worker never ran with telemetry on "
+    "(TDT_TELEMETRY) — nothing measured, not a fast issue.",
+    "compose-families": "No compose family spans in the lake: the worker never ran a compose "
+    "with telemetry on (TDT_TELEMETRY) — nothing measured, not a slow issue.",
     "error-budget": "No complete run in the lake yet, so there is no window to budget — not a "
     "clean suite.",
     "desk-debt": "No complete run in the lake yet, so no desk has debt to show — not a clean "
@@ -39,18 +43,20 @@ EMPTY_NOTES: dict[str, str] = {
     "not a healthy product.",
     "risk-heatmap": "No churn or coverage rows yet: run observe ingest after a pytest coverage "
     "run — nothing measured, not zero risk.",
-    "route-risk": "No product spans in the lake: the API never ran with TDT_PERFORMANCE_DIR set "
-    "— nothing measured, not a safe product.",
+    "route-risk": "No product spans in the lake: the API never ran with telemetry on "
+    "(TDT_TELEMETRY_DIR) — nothing measured, not a safe product.",
     "blind-spots": "Every route-owning module has a covering test — or no coverage was "
     "collected, which is 'not collected', not 'untested'.",
-    "product-latency": "No product spans in the lake: the API never ran with "
-    "TDT_PERFORMANCE_DIR set — not measured, not fast.",
-    "n-plus-one": "No product spans in the lake: the API never ran with TDT_PERFORMANCE_DIR "
-    "set — not measured, not fast.",
+    "product-latency": "No product spans in the lake: the API never ran with telemetry on "
+    "(TDT_TELEMETRY_DIR) — not measured, not fast.",
+    "n-plus-one": "No product spans in the lake: the API never ran with telemetry on "
+    "(TDT_TELEMETRY_DIR) — not measured, not fast.",
     "surface-usage": "No surface to rank: the registry is empty and nothing has been recorded "
     "yet, so this says nothing about what is used.",
     "mttc": "No red episode yet: nothing in the lake has failed, or no file was executed in two "
     "runs — 0 rows is nothing measured, not a zero time to cause.",
     "suite-wall": "No test-bearing run carries both started_at and finished_at yet — nothing "
     "measured, not a fast suite.",
+    "selection-cost": "No verify-changed selection recorded yet — a row whose run is a receipt "
+    "or a sel-… id is shown as not measured, never a zero cost.",
 }

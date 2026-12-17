@@ -35,17 +35,16 @@ setup-check:
 # Ports come from .env (API_PORT, WEB_PORT); defaults 8000/5173.
 API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
 WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
-TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
-	TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
+	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
 
 dev-web:
 	cd frontend && npm run dev
 
 dev-worker:
-	RUN_WORKER=1 TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run python -m app.worker
+	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
 # A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
@@ -851,10 +850,13 @@ walls-refresh:
 # parity trio, `check_sizes --changed`, the static delta, the pins re-derived and `tip-audit
 # --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
 # exit 2 NOT MEASURED when BASE is missing or is not a sha. `make land-suite` is the full
-# `scripts/tests` run on a clean tree, writing `evidence/suite_green.json` (digest over
-# `git ls-files -s` minus the receipt, so committing only the receipt keeps the digest); the
-# receipt is read by tip-audit's `suite green at this tree` check and never re-read by
-# `walls-refresh`. One script hosts both modes; the verbs and gates are unchanged.
+# `scripts/tests` run on a clean tree in parallel (`-n auto --dist loadfile -p no:randomly`;
+# `LAND_SUITE_WORKERS=2` caps the width, default `auto`, invalid refuses exit 2), writing
+# `evidence/suite_green.json` `{digest, sha, passed, failed, skipped, seconds, workers, junit,
+# when}` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps
+# the digest); the receipt is read by tip-audit's `suite green at this tree` check and never
+# re-read by `walls-refresh`. One script hosts both modes and owns the argv nightly's
+# `scripts/known_reds.py` reuses; the verbs and gates are unchanged.
 .PHONY: land-check land-suite
 land-check:
 	uv run python scripts/land_check.py $(CALLER_BASE_ARG)
