@@ -1,21 +1,19 @@
-# Lane repo-hygiene — state
+# STATE — lane/repo-hygiene-pass2
 
-Worktree `/tmp/wt-repo-hygiene` (brief's `/tmp/wt-rh` was occupied by lane/reachable); branch
-`lane/repo-hygiene`; base `origin/land/final5` = `c7178e1f5`.
+**Lane:** `lane/repo-hygiene-pass2` · base `lane/repo-hygiene` @ `96cc33350` (not yet landed in
+`origin/land/final5`; 14 commits ahead).
 
-Built `scripts/worktree_prune.py` (view + `--dry-run` / `--apply` pruner, pure `plan()`), tests in
-`scripts/tests/test_worktree_prune.py`, `make worktrees`, census row + `census_classes.py` split,
-provenance row, selftest registration, docs (`HOWTO-change.md`, `MAP.md`, `MANAGER.md`,
-`docs/projection-layer-design.md`), and ran the one-off pruner: 647 -> 441 worktrees, 208 removed,
-0 failed; walls re-read green; report page re-derived at the final commit.
+**What this lane is:** close the one BLOCKER in `reviews/repo-hygiene.json`: the final worklog commit
+`96cc33350` added a LOG row naming `scripts/tests/test_explain_targets.py`, a census consumer input,
+so committed `evidence/projection/census.json` is stale (explain 83→84 total, 12→13 records) and
+`test_the_committed_census_is_what_the_script_prints_now` exits 1.
 
-Final checks: owning tests 100 passed / 1 skipped; `verify-changed --plan` falls back to the whole
-suite because `evidence/projection/census.py` has no static importer (HEAD.md forbids verify-fast in
-a lane, so owning tests ran directly); `check-sizes --changed` 0 over budget / 1 named-debt ceiling;
-`static_delta` PASS; `tip-audit --require-tip` 65/66 (only suite green stale = lander receipt),
-0 of 4 walls stale; `rederive` unchanged at the final commit. No merge, no push.
+**Next command:** commit the prose edits (WORKLOG.md rule line, projection doc §6 numbers, lane
+worklog), then `uv run python scripts/rederive.py`, then commit the derived files last.
 
-Open question: none on the code; the one-off's kept 441 are detached 197, unmerged 193, queued 26,
-recent/dirty 20, protected 5. The lander removes its own worktree+branch after merge.
+**Open question:** none blocking.
 
-Last thing that worked: `uv run python scripts/rederive.py` at the clean tip.
+**Last thing that worked:** reproduced the red at the base tip —
+`uv run pytest scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now -q`
+→ 1 failed in 2.55 s; a plain `uv run python evidence/projection/census.py` printout gives
+`explain total=84 code=40 docs=11 tests=20 records=13`.
