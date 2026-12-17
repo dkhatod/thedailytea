@@ -9,7 +9,7 @@
 {"t": "2026-12-17T04:33:10-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/repo-context-layers-pass2 /tmp/wt-rcl2 origin/land/final5", "exit": 0, "why": "worktree at 772f1ea12; ~04:23, before lane-start was run"}
 {"t": null, "stamp": "none", "cmd": "git merge --no-commit fd9ef3687", "exit": 0, "why": "7 lane commits; 4 derived conflicts (STATE, projection §6, census, tip_stamps) resolved by the lane's re-derived values"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_doc_freshness.py", "exit": 0, "why": "12/56 top-level docs carry governs:+verified:; 488 unverified at this tree (blocker 2 evidence)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_doc_freshness.py", "exit": 0, "why": "12/56 top-level docs carry governs:+verified:; the sweep prints the unverified count at this tree (blocker 2 evidence; the count is not quoted here — it rots when a page is added)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_agent_context_layers.py -q", "exit": 1, "why": "red-first after the gate edit: `tools.json` missing + `{kind, code, params}` copied from AGENTS.md; flow/ then caught once the slash test moved before the rstrip"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_agent_context_layers.py -q", "exit": 0, "why": "4 passed after the three blockers and the shorthand fixes"}
 {"t": null, "stamp": "none", "cmd": "mutation: backend/app/curated/flow/ -> flw/", "exit": 1, "why": "gate bites the review's own escaped mutation"}
@@ -48,8 +48,8 @@ gitignored `harness-local/agent-workflow/reviews/`, not `reviews/`.
 - Paid: `git grep -n 'available()'` showed the core three skip silently through
   `picture_passes.py:149,205,235`; `model_absent` is `matte.py:219` alone.
 - Paid: `grep -l '^governs:' docs/*.md | wc -l` → 12 of 56; per-governing-doc `governs=`/`verified=`
-  → 4 of 8 index rows have a primary governing doc with neither; `check_doc_freshness.py` → 488
-  unverified. That is blocker 2's true claim, and it is why I dropped the promised-frontmatter
+  → 4 of 8 index rows have a primary governing doc with neither; `check_doc_freshness.py` prints
+  the unverified count at the tip. That is blocker 2's true claim, and it is why I dropped the promised-frontmatter
   sentence instead of naming a count that rots.
 - Paid (a blocker-3 catch the review missed): `harness/harness.toml` `[seam_warn]` lists five
   paths — `backend/app/curated/` is not one, so the curated file must not claim a seam check
@@ -127,7 +127,8 @@ gitignored `harness-local/agent-workflow/reviews/`, not `reviews/`.
   — **evidenced** (run `20261217T092845-be4edac091`).
 - Sabotage wall re-read by `rederive.py`: 47/47 BITE, 134.1 s at `c7a8b0e96` — **evidenced**
   (`scripts/tip_stamps.json`).
-- `check_doc_freshness`: 488 unverified, 14 verified, 2 "look here" — **evidenced** (exit 0).
+- `check_doc_freshness`: exit 0; the sweep prints the unverified/verified/look-here counts (not
+  quoted — the count changes with every added page) — **evidenced** (exit 0).
 - "The prose no longer restates the root rules" — **evidenced** only for the five phrases in
   `ROOT_OWNED`; a paraphrase is **unevidenced** and no gate can see it.
 - `tip-audit --require-tip` at `e81f2a611`, clean tree: 69/70, 0 of 4 walls STALE, the one red the

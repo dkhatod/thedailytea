@@ -1,12 +1,12 @@
 # Subsystem: composition — the legacy composer pipeline, still live for legacy editions
 
-Last verified against: 90565a148 (2026-12-17)
+Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `backend/app/composition/pipeline.py` · `backend/app/composition/arrange.py` · `backend/app/composition/layout.py` · `backend/app/composition/walk.py` · `backend/app/composition/plan.py` · `backend/app/composition/measure.py` · `backend/app/composition/typography.py` · `backend/app/composition/page_contract.py` · `backend/app/composition/page_check.py`
 
 ## Key contract/invariants
 - `docs/composition-engine.md` notes this is the older pipeline; it still has live callers for legacy editions and is not dead. `docs/composition.md` is superseded for the page model (ADR-0073) but its pipeline and ranker interface still ship.
 - Composition is a deterministic function: no I/O, no database, no clock of its own (the clock is injected); the same inputs always produce the same edition. It writes a frozen edition; opening one reads the frozen publication.
-- Every exclusion carries a structured reason and an unreasoned ranking is rejected — the reasons contract is `AGENTS.md`'s ("Non-negotiable contracts"); the vocabulary this legacy pipeline emits is `docs/composition.md` §5.
+- The reasons contract is `AGENTS.md`'s ("Non-negotiable contracts"); the vocabulary this legacy pipeline emits is `docs/composition.md` §5.
 - `harness/harness.toml` owns this layer's seam check and its gated doc trigger; both are read there, never restated here.
 
 ## Call/data flow

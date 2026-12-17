@@ -1,6 +1,6 @@
 # Subsystem: docs — intent, contracts, decisions and the harness standard
 
-Last verified against: 90565a148 (2026-12-17)
+Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `docs/README.md` · `docs/decision-guide.md` · `docs/adr/` · `docs/harness/` · `docs/archive/` · `docs/agent-context/` · `docs/mockups/` · `docs/concepts.md` · `docs/schema.md`
 
 ## Key contract/invariants

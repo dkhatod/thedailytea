@@ -1,12 +1,12 @@
 # Subsystem: scripts — one program per verb or role, the gates and views a lane types
 
-Last verified against: 90565a148 (2026-12-17)
+Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `scripts/law_check.py` · `scripts/check_doc_citations.py` · `scripts/check_sizes.py` · `scripts/explain.py` · `scripts/view.py` · `scripts/reachable.py` · `scripts/rederive.py` · `scripts/tests/` · `scripts/probes/` · `scripts/edition_reel/`
 
 ## Key contract/invariants
 - The role vocabulary, naming and the decision rule ("new thing -> where does it go?") are owned by `docs/harness/MAP.md`; this file only names the shape a reader of the path can rely on. A gate refuses (non-zero on a red), a view prints stored data and decides nothing, a probe never refuses, a library is imported and never typed.
 - Three-state exit everywhere: `0` measured and passed, `1` red/refused, `2` NOT MEASURED (never an empty green). The docstring's first line says what it does; its last says what it cannot see. A gate lives beside its refusal test at `scripts/tests/test_<name>.py`.
-- `scripts/check_sizes.py` owns the line ceilings for this layer (700 lines per `.py` file; see its `SCOPES`). `scripts/reachable.py` owns reachability; a script no gate/CI/registry reaches is `manual`, `one-shot` or `orphan` in `scripts/reachable_pins.json`.
+- `scripts/check_sizes.py` owns the line ceilings for this layer (its `SCOPES`). `scripts/reachable.py` owns reachability; a script no gate/CI/registry reaches is `manual`, `one-shot` or `orphan` in `scripts/reachable_pins.json`.
 - `scripts/check_doc_citations.py` reads citations in this directory too; a deleted script named in prose is a citation, a path followed by `::symbol` must still resolve.
 
 ## Call/data flow

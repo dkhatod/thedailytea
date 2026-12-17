@@ -1,6 +1,6 @@
 # Subsystem: curated — the editorial engine, staged by newsroom role
 
-Last verified against: 90565a148 (2026-12-17)
+Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `backend/app/curated/contracts/` · `backend/app/curated/facts/` · `backend/app/curated/editor/` · `backend/app/curated/typeset/` · `backend/app/curated/flow/` · `backend/app/curated/critic/` · `backend/app/curated/styles/` · `backend/app/curated/errors.py` · `backend/app/curated/dev/`
 
 ## Key contract/invariants
@@ -19,5 +19,5 @@ Relevant code: `backend/app/curated/contracts/` · `backend/app/curated/facts/` 
 - `make verify-changed BASE=<integration-ref>` — the tests the diff owns.
 
 ## Known risks or uncertainty
-- `backend/app/curated/flow/` is the largest stage (176 tracked files, 141 top-level entries) and names some files after shapes rather than roles; splitting `backend/app/curated/` and renaming lie-named files is deferred until the land queue drains.
+- `backend/app/curated/flow/` is the largest stage and names some files after shapes rather than roles; splitting `backend/app/curated/` and renaming lie-named files is deferred until the land queue drains.
 - A style row or measured constant in Python is a gap, not a precedent; check `docs/composition-engine-gaps.md` before adding one.

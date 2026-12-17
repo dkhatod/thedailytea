@@ -6,13 +6,16 @@ section, names a path that moved, or sits beside a directory the index forgot is
 a dead end, so this gate listens to the facts a doc cannot assert for itself:
 
 - a context file keeps every heading and metadata line the template carries, in the template order;
-- every path it names (and the index names) exists, and a `::symbol` is defined there. A token with
-  a `/` is a repository path from the root; a bare filename (`walk.py`) is one too when the root
-  has it (`pyproject.toml`) or beside the context file (`backend/app/composition/walk.py`); a
+- every path it names (and the index names) exists, and a `::symbol` is defined there —
+  subject to the filter `_path_tokens` documents (tokens with punctuation/glob characters and
+  bare names without a listed suffix are skipped by design). A token with a `/` is a repository
+  path from the root; a bare filename (`walk.py`) is one too when the root has it
+  (`pyproject.toml`) or beside the context file (`backend/app/composition/walk.py`); a
   shorthanded directory (`flow/`) is read from the root and so fails until it is spelled out;
 - the directories the index lists are exactly the directories that carry a `CONTEXT.md`;
-- no context file copies a rule the repository root already owns sentence-for-sentence
-  (`AGENTS.md` "Non-negotiable contracts"); it points at the owner.
+- no context file or the index contains a phrase from the deny list of root-owned rules
+  (`AGENTS.md` "Non-negotiable contracts"); it points at the owner instead. The list is five
+  short phrases, not a proof that a paraphrase is absent.
 
 What it cannot see: whether the prose is still the right summary of the code, or whether a
 paraphrase of a root rule is still a copy. It proves the pointer resolves, never that the contract
@@ -92,6 +95,16 @@ def _template() -> tuple[str, list[str], list[str]]:
 
 
 def _path_tokens(text: str) -> list[str]:
+    """Backticked tokens this gate treats as paths, and what it deliberately skips.
+
+    Skipped classes: any token containing a character in ` <>*?=$|"'(),…` (a glob, a call
+    like `available()`, a quoted alternative, an assignment, an ellipsis); the family name
+    `CONTEXT.md`; and a bare dotted token whose suffix is not in `FILE_SUFFIXES` (so
+    `app.features` is module prose, not a file, and `*.onnx` is caught by the character
+    rule). A token survives when it contains `/`, is a `TOP_LEVEL` name, or ends in a
+    listed suffix; `_check_token` then resolves `/`-tokens from the repository root and
+    bare names from the root or beside the context file.
+    """
     found: list[str] = []
     for raw in BACKTICK.findall(text):
         token = raw.strip()
@@ -175,10 +188,20 @@ def test_every_path_named_by_a_context_file_or_the_index_exists() -> None:
 
 
 def test_no_context_file_copies_a_rule_the_repository_root_owns() -> None:
-    for path in _context_files():
+    for path in [*_context_files(), INDEX]:
         where = path.relative_to(ROOT).as_posix()
         text = path.read_text(encoding="utf-8")
         for phrase in ROOT_OWNED:
             assert phrase not in text, (
                 f"{where}: copies AGENTS.md's `{phrase}`; point at AGENTS.md instead"
             )
+
+
+def test_path_token_filter_documents_the_classes_it_skips() -> None:
+    doc = _path_tokens.__doc__ or ""
+    for marker in ("<>*?=$|", "FILE_SUFFIXES", "TOP_LEVEL", "CONTEXT.md"):
+        assert marker in doc, f"`_path_tokens` docstring must name what it skips: {marker!r}"
+    assert _path_tokens("`docs/adr/*.md`") == []
+    assert _path_tokens("`available()`") == []
+    assert _path_tokens("`u2netp.onnx`") == []
+    assert _path_tokens("`scripts/CONTEXT.md`") == ["scripts/CONTEXT.md"]

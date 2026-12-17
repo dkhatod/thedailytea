@@ -1,12 +1,12 @@
 # Subsystem: harness — imported primitives plus the registries facts are stored in
 
-Last verified against: 90565a148 (2026-12-17)
+Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `harness/core/proc.py` · `harness/core/selftest.py` · `harness/bin/harness.py` · `harness/harness.toml` · `harness/selftest.toml` · `harness/parameter_proofs.toml` · `harness/tests/` · `harness/devx/` · `harness/report/` · `harness/README.md`
 
 ## Key contract/invariants
-- `harness/core/` is a library: imported, never typed at a shell, no argv, no product facts; two or more consumers or tests justify moving something here (`docs/harness/MAP.md` owns the decision rule). `harness/bin/harness.py` is the engine a lane types (`check`, `scrub`, `corpus`).
+- `harness/core/` is a library: imported, never typed at a shell, no argv, no product facts (`docs/harness/MAP.md` owns when a thing moves here). `harness/bin/harness.py` is the engine a lane types (`check`, `scrub`, `corpus`).
 - Facts live as data, not prose: `harness/harness.toml` owns seams, doc triggers and capacity rungs; `harness/selftest.toml` owns each instrument's row; `harness/parameter_proofs.toml` and `harness/quarantine.toml` own their registries. Point at them, never copy their rules into a doc.
-- `harness/README.md` carries `governs:`/`verified:` for `harness/bin/` and the scripts it names; `make harness-docs` proves the standard under `docs/harness/` has no second home.
+- `harness/README.md` frontmatter owns `governs:`/`verified:` for `harness/bin/`, `scripts/explain.py`, `scripts/cost.py` and `scripts/defect_replay.py` (not every script the page mentions); `make harness-docs` proves the standard under `docs/harness/` has no second home.
 - `harness/tests/` holds the harness's own gates (e.g. `harness/tests/test_named_paths.py`, `harness/tests/test_workflow_contexts_are_valid.py`).
 
 ## Call/data flow

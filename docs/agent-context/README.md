@@ -12,11 +12,17 @@ reports the doc unverified (several rows below name a governing doc with no such
 today) — and at the enforceable config — `pyproject.toml` import-linter contracts, `harness/harness.toml`
 seams and doc triggers, `scripts/check_sizes.py` scopes — and never restates a rule those files own. One
 owner per fact: the config is the rule, the doc is the contract, `CONTEXT.md` is the route between a path
-and them. Name paths repo-relative in backticks (a file like `backend/app/curated/contracts/common.py::Reason`
+and them. What a `CONTEXT.md` may state is the rule in
+`docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md`: a claim a mechanical
+gate pins (paths, headings, the deny list, targets) or a pointer to the owner of the fact (a module
+constant, `pyproject.toml` `[tool.importlinter]`, `harness/harness.toml`,
+`scripts/fetch_core_models.py::MODELS`, the test file) — no prose claim about a boundary, tunable, hash
+or test unless the gate pins it. Name paths repo-relative in backticks (a file like `backend/app/curated/contracts/common.py::Reason`
 or a target like `Makefile::verify-docs`); a bare filename is read as a sibling of the context file (or at
 the repository root when it is there), and a token containing a slash is always a repository path from
 the root, so a shorthanded directory fails until it is spelled out. `scripts/tests/test_agent_context_layers.py`
-holds the headings, the paths, the deny list of root-owned rules and the table below.
+holds the headings, the paths, the deny list of root-owned rules over every `CONTEXT.md` and this index,
+and the table below.
 
 ## Layers
 
@@ -39,7 +45,8 @@ holds the headings, the paths, the deny list of root-owned rules and the table b
    the one contract, the flow in about five lines, the command that proves it, the risk to recheck.
 3. Point at the governing doc — and, when its frontmatter has no `governs:`/`verified:`, say the page
    is unverified — and at the enforceable config; do not copy a rule from `AGENTS.md`,
-   `backend/AGENTS.md`, `pyproject.toml` or `harness/harness.toml`.
+   `backend/AGENTS.md`, `pyproject.toml` or `harness/harness.toml`, and state a boundary, tunable,
+   hash or test claim only as a pointer to its owner (`docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md`).
 4. Write every repository path you name repo-relative in backticks, or as a bare filename that is a
    sibling of the context file.
 5. Add a row to `## Layers` above, then run `uv run pytest scripts/tests/test_agent_context_layers.py -q`
