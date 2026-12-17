@@ -142,8 +142,8 @@ carries (for example the poster-cover margin) are still code constants in `edito
   the winning candidate's scale again through `best_at` (4/5 issues, 20/20 exact `(frame, candidate,
   step)` duplicates, 439 ms/issue) and now reads `composed.scale_step` (`flow/book.py:567`);
   `search.candidates` composes each printed desk's first `score.desk_options` name only, because
-  `Built.arrangements` has no reader - `news:brief_columns` won 0/12 warm candidates, tied `default`'s
-  rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
+  `Built.arrangements` has no reader - `news:brief_columns` won 0/10 warm candidates (0/12 with
+  the cold issue), tied `default`'s rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
   template family) and the crown's reused step still count in the candidate-budget denominator, so
   `layout.candidate_budget` keeps its bound and the trials stay at 10/issue (**ADR-0088 amendment
   39**). Paired before/after: compose p50 12.61 → 10.49 s, composes 72 → 57 per issue,
@@ -151,6 +151,18 @@ carries (for example the poster-cover margin) are still code constants in `edito
   The `+0.5`/`+1.0` scale steps were never chosen (0/30 unpinned `best_at`, 1 010 ms/issue) but
   pruning them drops the ladder 5 → 3 and the allowance denominator with it (bound 5 → 3, trials
   10 → 6/issue), so the prune waits on the budget-as-input design.
+- **Axis trials that would print the incumbent are declined before composing.** Re-measured on the
+  levers-2 tree: the declared axes (cover, score, lead) emitted 10 trials/issue, **0 won in 50**,
+  and **46/50 printed the incumbent paper byte-for-byte** (cover 10/10, score 36/36) and tied its
+  rank tuple; the 4 lead trials printed different papers and lost. `arrange.walked` checks
+  `flow/paper_shape.py::prints_alike` (plan, templates, crowns, resolved cover,
+  `recipe`/`immersive_plate` treatments, reasons; the arrangement map, other treatment domains and
+  the score record are unread by `book._compose_at`) and skips `search.rank` for a matching trial,
+  still listing it in `arrangement.chosen.tried` and in `layout.candidate_budget` (6 `tried` names
+  per frame, bound unchanged). Paired before/after: compose p50 5.00 → 4.33 s, composes 30 → 20 and
+  ranks 22 → 12 per issue; `edition_items` identical, page plans identical apart from
+  `edition_id`-derived leaves, findings identical (**ADR-0088 amendment 40**). A trial whose shape
+  differs is still composed and can win.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.

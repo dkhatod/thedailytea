@@ -123,7 +123,9 @@ def test_an_incumbent_reproducing_axis_trial_is_declined_and_counted(
     composed: Counter[str] = Counter()
     composes: list[tuple[str, float]] = []
 
-    def compose_at(style: Any, candidate: Candidate, facts: Any, cuts: Any, frame: Any, step: float):
+    def compose_at(
+        style: Any, candidate: Candidate, facts: Any, cuts: Any, frame: Any, step: float
+    ):
         composed[candidate.name()] += 1
         composes.append((candidate.name(), step))
         return paper
@@ -163,7 +165,6 @@ def test_an_incumbent_reproducing_axis_trial_is_declined_and_counted(
     assert score_notes[0].params["tried"] == 2, score_notes[0].params
 
 
-
 def test_printed_shape_names_every_candidate_field() -> None:
     """Every Candidate field is classified as read or ignored; a new field forces a decision."""
     from dataclasses import fields
@@ -172,7 +173,7 @@ def test_printed_shape_names_every_candidate_field() -> None:
 
     names = {one.name for one in fields(Candidate)}
     assert names - paper_shape.IGNORED_FIELDS == set(paper_shape.READ_FIELDS), names
-    assert paper_shape.IGNORED_FIELDS <= names, paper_shape.IGNORED_FIELDS
+    assert names >= paper_shape.IGNORED_FIELDS, paper_shape.IGNORED_FIELDS
 
     style = load_style()
     day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})
@@ -185,7 +186,7 @@ def test_printed_shape_names_every_candidate_field() -> None:
         return paper_shape.prints_alike(incumbent, trial, style, facts)
 
     assert alike(incumbent)
-    # Unread by `book._compose_at`: the arrangement map, an unread treatment domain, the score record.
+    # Unread by `book._compose_at`: arrangement map, an unread treatment domain, score record.
     assert alike(replace(incumbent, arrangements={"news": "brief_columns"}))
     assert alike(replace(incumbent, treatments={"score": "news_to_watching"}))
     assert alike(replace(incumbent, cover="quiet"))

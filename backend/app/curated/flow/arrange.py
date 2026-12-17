@@ -21,12 +21,12 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
-from . import axes, search
+from . import arrangement_offer, axes, search
 from . import score as score_flow
 from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
-from .paper_shape import prints_alike
 from .choices import Candidate, Composed, Variant
+from .paper_shape import prints_alike
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
 Score = search.Score
@@ -156,7 +156,8 @@ def walked(
     # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
     # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
     # arrangement options beside each desk's default (amendment 39) and the template family (38).
-    composed_calls += (len(arrangement_offers(seed, style)) - 1) * len(steps)
+    declined = len(arrangement_offers(seed, style)) - len(arrangement_offer.candidates(seed, style))
+    composed_calls += declined * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     candidate, composed, rank = search.crowns(
         style,
@@ -332,4 +333,3 @@ def _rank(
         candidate,
         pinned_step=pinned_step,
     )
-

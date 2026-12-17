@@ -6,7 +6,8 @@ Study curated-prune-2026-12-16 re-run on the templates-pruned tree (five warm 16
   five composes each, every one an exact `(frame, candidate, step)` duplicate of the arrangement
   walk's own compose (20/20). The incumbent paper already states the step it was composed at
   (`PagePlan.scale_step`), so the crown reuses it.
-- `news:brief_columns` is a second arrangement offer that never wins (0/12 warm candidates), ties
+- `news:brief_columns` is a second arrangement offer that never wins (0/10 warm candidates; 0/12
+with the cold issue), ties
   `default`'s whole rank tuple in 10/10 frame-candidates and prints the same papers. Pruning the
   offer is style data (`score.desk_options.news`).
 

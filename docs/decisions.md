@@ -147,10 +147,12 @@ second day or profile re-opens the family behind a measured gate.
 **Provisional — the walk reuses the crown's composed step and declines tie arrangements (16 December
 2026).** Re-measured on the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s):
 `search.crowns` recomposed the winning candidate's whole scale walk (20/20 exact `(frame, candidate,
-step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/12 warm candidates, 10/10
-rank ties with `default`, 25/25 identical papers - `Built.arrangements` has no reader). `crowns` now
+step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/10 warm candidates, 0/12 with
+the cold issue, 10/10 rank ties with `default`, 50/50 composes printing the default paper -
+`Built.arrangements` has no reader). `crowns` now
 reads `composed.scale_step`; `search.candidates` walks the default map only and
-`search.arrangement_offers` keeps the declared options, whose composes still count in the allowance
+`arrangement_offer.arrangement_offers` (`flow/arrangement_offer.py`) keeps the declared options,
+whose composes still count in the allowance
 denominator, so `layout.candidate_budget` keeps its bound and the trials stay at 10/issue. Paired
 before/after (same DB state, back-to-back): compose **p50 12.61 → 10.49 s** (−2.12 s, −16.8 %),
 composes 72 → 57/issue, `edition_items` identical, pages identical apart from `edition_id`-derived
@@ -159,6 +161,24 @@ hashes, the only non-derived diff is `layout.arrangement.chosen`'s `params.tried
 *Provisional:* non-default arrangement options are unmeasured beyond the news desk; a third option
 that changes a paper re-opens the decline. The `+0.5`/`+1.0` scale-step prune (1 010 ms/issue) waits
 on the budget-as-input design, because pruning the ladder drops the allowance denominator.
+
+**Provisional — the walk declines axis trials that would print the incumbent (17 December 2026).**
+Re-measured on the levers-2 tree (`b2e14d5ce`): the style-declared axes emit 10 trials/issue (cover
+1, score 4 per frame) and **0 win in 50 trials**; **46/50 print the incumbent paper byte-for-byte**
+(cover 10/10, score 36/36) and tie its rank tuple; the 4 lead trials print different papers and
+lose. `arrange.walked` now declines a trial whose `flow/paper_shape.py::prints_alike` matches the
+incumbent (plan, templates, crowns, resolved cover, `recipe`/`immersive_plate` treatments,
+reasons) before composing it, still counting it in `layout.candidate_budget` and
+`arrangement.chosen.tried` (6 names per frame, identical). Paired before/after (same DB state):
+compose **p50 5.00 → 4.33 s** (−0.67 s, −13.5 %), mean 4.99 → 4.13 s, composes 30 → 20/issue,
+ranks 22 → 12/issue, `axes_trials` 914.9 → 0 ms/issue; `edition_items` identical (51 rows),
+page plans identical apart from 27 `edition_id`-derived leaves per edition, 0 other diffs, findings
+equal modulo candidate `binding`
+([ADR-0088 amendment 40](adr/0088-amendment-40-the-walk-declines-axis-trials-that-print-the-incumbent.md)).
+*Provisional:* cross-day and cross-profile are unmeasured; a trial whose shape matches the
+incumbent's but whose paper or rank differs re-opens the shape (add the newly read field to
+`flow/paper_shape.py` in the same commit).
+
 **Confirmed — the merge bar is evidence about this change, not a green suite (owner's ruling,
 14 December 2026).** `make verdict` is the merge gate: for every module a change touches, an owner
 test executed at this sha must appear in the lake, and no failing nodeid may be absent from the
