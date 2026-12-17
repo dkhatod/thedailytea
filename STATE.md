@@ -1,34 +1,19 @@
-# Lane land-q57 — state
+# STATE — lane curated-prune-levers-2
 
-Landed `lane/test-window-receipts` @ `1e8175ecd` (10 commits off `b88af8a04`) rebased onto
-`origin/land/final5` = `0aab0be8e` (floor tip). Worktree `/tmp/wt-lq57`; branch `lane/land-q57`;
-worklog `evidence/worklogs/lanes/land-q57.md`. Rebase → merge `--no-ff`, push
-`HEAD:refs/heads/land/final5`.
+**Lane:** `lane/curated-prune-levers-2` @ base `origin/land/final5` = `c7178e1f5`, stacked on
+`lane/curated-prune-templates` @ `528fb141b` (merged `--no-ff` first, as the brief says: not in
+`origin/land/final5`). **Worktree:** `/tmp/wt-cpl2` · **Branch:** `lane/curated-prune-levers-2`.
+**Merge base for checks:** `3b2992c3e` (the stack merge).
 
-Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state),
-`docs/concepts.md` (regenerated at the replayed tree, 1164 shared of 2603), `evidence/projection/census.json`
-(95 in universe), `scripts/reachable_pins.json` (live 299 / manual 9 / one-shot 1 / orphan 2),
-`scripts/tip_stamps.json` (all four walls re-read green at the rebased tip: sabotage 43/43 BITE exit 0,
-parameter-proofs 17/17, scenarios 49 cases, parity 76 passed).
+**Next command:** re-run the probe (issues 6..10) on the paired scratch DBs after the code edit.
 
-Merge-only reds fixed forward: (1) the first `make land-suite` red on
-`test_check_sizes_write_tree.py` — recorded budgets for `reports_sql/_shared.py` (123 -> 87) and
-`core.py` (572 -> 236) re-recorded, `PINNED_WRITTEN_50` re-pinned for the five new >=50 files;
-(2) `scripts/tests/test_verify_changed_selection.py` carried a bare `# type: ignore[arg-type]`;
-the base's parity rule classifies it. Replaced with a typed keyword fixture (`003e8d7d2`), parity
-76 passed. `docs/projection-layer-design.md` §3 line count
-(`scripts/verify_changed.py` 335 → 382) and §6 wall-input sizes/matrix (scenarios 125 → 127;
-`scripts/lanes.py` now in parameter-proofs + scenarios) followed the census; `test_projection_census.py`
-10 passed.
+**Open question:** whether the `+0.5`/`+1.0` scale-step prune can be taken without shrinking the
+axis allowance (analysed: no — `composed_calls` drops, `layout.candidate_budget` 5 -> 3 and the
+editorial trials 10 -> 6/issue; the 14 Dec ruling forbids it; recorded as deferred on the
+budget-as-input design).
 
-Owning tests at the rebased tip: `verify_changed.py --base 0aab0be8e` selected 27 of 821 test
-files, 484 passed / 0 failed / 0 skipped, exit 0.
-
-Checks at the rebased tree: `sizes` — check_sizes --changed 0aab0be8e: 15 changed files, 0 over
-budget, 0 over ceiling; `static_delta --base 0aab0be8e`: PASS (0 new, 0 pre-existing); ruff check
-and ruff format --check: 0; pyrefly: 0 errors; parity trio: 76 passed; `lint-imports`: 1 pre-existing
-break (`app.curated.flow.page_air -> app.curated.styles`, l.72) reported, not fixed; owning tests
-484 passed.
-
-Next: `make land-suite` (once, the receipt committed alone), then `make land-check BASE=0aab0be8e`
-and `make tip-audit ARGS=--require-tip`, then merge `--no-ff` and push.
+**Last thing that worked:** post-templates probe on the merged tree: warm issues 1..5 compose p50
+9.72 s (load light), families: settle_pinned 3 291 ms/iss, arrangements 2 412, axes_trials 1 222,
+crowns_step 439; every unpinned `best_at` chose step 0.0 (24/24 warm, 27/30 with issue 0);
+`news:brief_columns` 0 wins / 12 and an exact rank tie + identical papers; crowns' incumbent
+`best_at` 20/20 composes exact `(frame, cand, step)` duplicates.
