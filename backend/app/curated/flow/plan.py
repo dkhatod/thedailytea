@@ -169,5 +169,3 @@ def _native_ink(
                     scope = row.scope if row is not None else HOUSE_SCOPE
                 out.append(native)
     return scope, out
-
-

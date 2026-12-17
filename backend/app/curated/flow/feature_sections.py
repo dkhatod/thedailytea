@@ -14,7 +14,6 @@ from the style's spacing and `notices` rules. It chooses no size.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 
 from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
@@ -38,6 +37,7 @@ from .openers import (
     opener_span_px,
 )
 from .pairing import pairing_items
+from .part_ops import with_part as replace
 from .pieces import (
     _image_item,
     block_item,

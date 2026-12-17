@@ -410,3 +410,30 @@ def test_arrange_identity_is_asked_once_per_request(monkeypatch) -> None:
         assert memo.identity_for(first) == one
         assert memo.identity_for(second) != one
         assert len(calls) == 2
+
+
+def test_width_invariance_is_an_invariant_for_the_walk() -> None:
+    """A3: widths 1/2/4/8 produce identical paper bytes on the same fixture.
+
+    The deterministic-winner rule: children are collected by input index, never by
+    completion, so the printed paper cannot depend on which worker finished first.
+    """
+    style = load_style()
+    day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})
+    plan = make_plan(day, cut_rule=style.body_cut, style=style)
+    facts = {item.item_id: item for item in day.pool}
+
+    def compose(executor: Any) -> str:
+        return compose_book(
+            style=style,
+            plan=plan,
+            facts=facts,
+            frame_id="a4",
+            judge=None,
+            strict=True,
+            executor=executor,
+        ).model_dump_json()
+
+    serial = compose(fanout.SerialExecutor())
+    for width in (1, 2, 4, 8):
+        assert compose(PlainExecutor(width=width)) == serial, f"width {width} moved the paper"

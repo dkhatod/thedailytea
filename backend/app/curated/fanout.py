@@ -29,8 +29,13 @@ value in `.env` or an injected `Settings` reaches the executor through
 
 **Memory is accounted per worker.** Each child is a copy-on-write fork that only writes its
 own measure memo (bounded at `memo.MAX_MEASURED` entries) and one composed paper; the parent
-pays one page-table copy per child. Peak RSS per worker was **not measured**: the bench
-records no RSS (`evidence/worklogs/lanes/compose-walk-speed-1.md`).
+pays one page-table copy per child. Peak RSS per worker was measured on the frozen bench pool
+(`pool_sha 3227f638`, 17 Dec 2026, `TDT_COMPOSE_WORKERS` 1/2/4/8, n=1 warm issue, 50 ms poll):
+the parent peaks at 428-469 MB, a fan-out child at 297-302 MB at widths 2/4/8 (the 8-worker
+worst case is therefore parent + 8 x ~300 MB if every child touches its whole memo); the width
+cap `MAX_WORKERS = 8` bounds that product. Measured data:
+`records/studies/data/compose-prefix-cache-1/c5_rss.json`; the shared study is
+`records/studies/compose-prefix-cache-1-2026-12-17.md`.
 """
 
 from __future__ import annotations

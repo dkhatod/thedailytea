@@ -26,7 +26,7 @@ from app.curated.contracts.minutes import printed_words_by_item
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from . import cut_trace
+from . import budget, cut_trace
 from .choices import Composed, Variant
 from .errors import FlowError
 from .page_keep import keeps_pages
@@ -99,7 +99,9 @@ def settle_winner(
         # The bound includes each body's possible cap moves and final stable passes.
         # Keep one extra pass per feature for the ledger and fill moves.
         bound = cut_trace.pass_bound(plan, facts) + len(plan.features)
-        for _ in range(bound):
+        for pass_index in range(bound):
+            if pass_index and budget.should_stop("settle", pass_index):
+                break
             words = printed_words_by_item(paper.pages)
             settled = plan.ledger.settle(words)
             before = cut_trace.page_fingerprints(
@@ -245,7 +247,9 @@ def settle_winner(
         # label disappear: the first pass prices it, the next paper drops it, and the
         # cut fingerprints still match. Settle that remaining drift without moving a
         # cap, so the masthead states the words the final paper actually prints.
-        for _ in range(3):
+        for drift_index in range(3):
+            if budget.should_stop("settle", drift_index):
+                break
             words = printed_words_by_item(paper.pages)
             settled = plan.ledger.settle(words)
             read = settled.number("edition.read").value

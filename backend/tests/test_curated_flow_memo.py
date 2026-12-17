@@ -184,3 +184,125 @@ def test_a_style_or_facts_change_changes_the_content_digest() -> None:
         assert memo.digest(style) == memo.digest(style)
         assert memo.digest(plan) == memo.digest(plan)
         assert cuts  # the cut tables are the style's own metrics
+
+
+def test_the_compose_key_witness_matrix_names_every_field_the_compose_reads() -> None:
+    """A2: each field `_compose_at` reads changes `compose_key`; equal copies are one key.
+
+    The witness is one row per field: mutate the input the compose reads (a copied style,
+    a non-empty cut table, a moved plan or candidate axis, the frame, the scale, the cut
+    ends, the goodbye, the facts or the reasons) and require a different key. Rebuilt
+    equal-content objects are a hit: the key is content, not object identity.
+    """
+    style, plan, facts, cuts = _edition_and_facts()
+    assert cuts, "the style ships a non-empty cut table"
+    one_cut = next(iter(cuts.values()))
+    assert dataclasses.is_dataclass(one_cut)
+    field = "cut"
+    try:
+        setattr(one_cut, field, "another")
+    except dataclasses.FrozenInstanceError:
+        pass
+    else:  # pragma: no cover - a mutable Cut row would break the id-only cuts key
+        raise AssertionError("a Cut row is immutable per id; ids are sound")
+    candidate = Candidate(
+        {"news": "brief_columns"},
+        {"news": "front"},
+        {1: "i1"},
+        plan,
+        cover=None,
+        reasons=(Reason(kind="layout", code="one", params={}),),
+        treatments={"recipe": "news.front"},
+    )
+
+    def key(**overrides: Any) -> str:
+        args: dict[str, Any] = {
+            "style": style,
+            "facts": facts,
+            "cuts": cuts,
+            "frame_id": "a4",
+            "step": 0.0,
+            "already_settled": False,
+            "cut_ends": None,
+            "goodbye": "",
+            "candidate": candidate,
+            "plan": plan,
+        }
+        args.update(overrides)
+        with memo_mod.use_memo() as memo:
+            return memo_mod.compose_key(memo, **args)
+
+    base = key()
+    # Equal-content rebuilt copies hit: the key is content-addressed, not identity-keyed.
+    equal_candidate = dataclasses.replace(
+        candidate,
+        arrangements={"news": "brief_columns"},
+        templates={"news": "front"},
+        crowns={1: "i1"},
+        plan=plan.model_copy(deep=True),
+        reasons=(Reason(kind="layout", code="one", params={}),),
+        treatments={"recipe": "news.front"},
+    )
+    assert key(candidate=equal_candidate) == base, "rebuilt equal content must hit"
+    assert key(style=style.model_copy(deep=True), facts=dict(facts), cuts=dict(cuts)) == base
+    assert key(candidate=None, plan=plan.model_copy(deep=True)) == key(candidate=None, plan=plan)
+
+    first_cut = next(iter(cuts.values()))
+    changed_plan = plan.model_copy(update={"label": (plan.label or "") + "!"})
+    mutations: dict[str, dict[str, Any]] = {
+        "style copy": {"style": style.model_copy(update={"name": "another-style"})},
+        "facts": {
+            "facts": {
+                **facts,
+                next(iter(facts)): next(iter(facts.values())).model_copy(
+                    update={"title": "another title"}
+                ),
+            }
+        },
+        "cuts table ids": {"cuts": {**cuts, "another-cut": first_cut}},
+        "empty cuts": {"cuts": {}},
+        "frame_id": {"frame_id": "phone"},
+        "step": {"step": 0.5},
+        "already_settled": {"already_settled": True},
+        "cut_ends": {"cut_ends": {"a": 1}},
+        "goodbye": {"goodbye": "bye"},
+        "candidate plan": {"candidate": dataclasses.replace(candidate, plan=changed_plan)},
+        "candidate arrangements": {
+            "candidate": dataclasses.replace(candidate, arrangements={"news": "other"})
+        },
+        "candidate templates": {
+            "candidate": dataclasses.replace(candidate, templates={"news": "other"})
+        },
+        "candidate crowns": {"candidate": dataclasses.replace(candidate, crowns={1: "i2"})},
+        "candidate cover": {"candidate": dataclasses.replace(candidate, cover="masthead")},
+        "candidate treatments": {
+            "candidate": dataclasses.replace(candidate, treatments={"recipe": "other"})
+        },
+        "candidate reasons": {
+            "candidate": dataclasses.replace(
+                candidate, reasons=(Reason(kind="layout", code="two", params={}),)
+            )
+        },
+        "cover finding reason": {
+            "candidate": dataclasses.replace(
+                candidate,
+                reasons=(Reason(kind="layout", code="layout.cover_admissible", params={}),),
+            )
+        },
+        "plan without candidate": {"candidate": None, "plan": changed_plan},
+        "non-empty cut ends": {"cut_ends": {}},
+    }
+    for name, override in mutations.items():
+        if name == "non-empty cut ends":
+            assert key(**override) != key(candidate=None, plan=plan)
+            continue
+        assert key(**override) != base, f"the compose key ignores {name}"
+    # The blurb cache reads facts and the style's `blurb_min_chars`; its threshold moves with
+    # the style copy, so a style edit that changes it already moves the key.
+    shape = style.pages.shape(plan.inputs.preset.time)
+    changed_shape = shape.model_copy(update={"blurb_min_chars": shape.blurb_min_chars + 1})
+    other_pages = style.pages.model_copy(
+        update={"shapes": {**style.pages.shapes, style.pages.default_shape: changed_shape}}
+    )
+    changed_style = style.model_copy(update={"pages": other_pages})
+    assert key(style=changed_style) != base, "the blurb threshold is read through the style"

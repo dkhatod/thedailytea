@@ -42,7 +42,6 @@ margin instead of filling to the last pixel (owner, 18 November 2026).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 
 from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
@@ -54,6 +53,7 @@ from app.curated.typeset import Cut
 from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed
+from ..part_ops import with_part as replace
 from ..pieces import item_words
 from .contents_extras import extras
 from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines

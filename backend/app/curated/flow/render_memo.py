@@ -8,7 +8,6 @@ unchanged. Only the plain context is cached — the identity key names every Blo
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
@@ -18,6 +17,7 @@ from .block_layout import TYPE_LEAD_PREFIX, _opened, render_primitives
 from .blocks import SLOT, BlockContext, Part
 from .errors import FlowError
 from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
+from .part_ops import with_part as replace
 
 
 @fit_lead_head
@@ -60,11 +60,8 @@ def render(
     key = _render_key(style, block_name, ctx, w_px, cuts, box) if memo is not None else None
     if memo is not None and key is not None:
         hit = memo.renders.get(key)
-        if (
-            hit is not None
-            and hit[0] is style
-            and hit[1] is cuts
-        ):
+        if hit is not None and hit[0] is style and hit[1] is cuts:
+            memo.renders.move_to_end(key)
             memo.hits["render"] += 1
             return list(hit[4])
     parts = _render_block(style, block_name, ctx, w_px, cuts)
@@ -131,8 +128,7 @@ def _render_key(
     if used is None:
         return None
     values = tuple(
-        (name, ctx.values[name]) if name in ctx.values else (name, _ABSENT)
-        for name in sorted(used)
+        (name, ctx.values[name]) if name in ctx.values else (name, _ABSENT) for name in sorted(used)
     )
     try:
         hash(values)
@@ -147,7 +143,9 @@ def _render_key(
         memo_mod.item_key(memo, ctx.item)
         if memo is not None
         else memo_mod.item_key(None, ctx.item),
-        memo_mod.scale_key(memo, ctx.type_scale) if memo is not None else _scale_text(ctx.type_scale),
+        memo_mod.scale_key(memo, ctx.type_scale)
+        if memo is not None
+        else _scale_text(ctx.type_scale),
         ctx.open,
         ctx.picture_stated,
         ctx.scale,

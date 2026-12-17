@@ -6,7 +6,6 @@ Numbers come from the ledger; visible values from style data.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 
 from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
@@ -20,6 +19,7 @@ from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed, keyed
 from ..more_entries import MoreEntries, MoreEntry
+from ..part_ops import with_part as replace
 from .end import (
     END_FOOT_AIR_PX,
     END_MARK,

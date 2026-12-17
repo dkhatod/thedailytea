@@ -12,7 +12,6 @@ composed pages are byte-identical.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Picture
@@ -25,6 +24,7 @@ from app.curated.typeset import Cut
 from . import koma
 from .blocks import BlockContext, Part, leaf
 from .column_widths import natural_part, widths_of
+from .part_ops import with_part as replace
 
 
 def _requires(node: StylePrimitive, ctx: BlockContext, findings: list[Reason]) -> bool:

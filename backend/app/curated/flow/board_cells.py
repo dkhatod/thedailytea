@@ -19,7 +19,6 @@ Three things make the seam thin, and each is why a second desk needs a style row
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 from typing import Any
 
 from app.curated.contracts.board import BoardBox, BoardEntry, BoardPlan, BoardRules
@@ -32,6 +31,7 @@ from app.curated.typeset import Cut
 from .blocks import BlockContext, Part
 from .board import pack_page
 from .branch_layout import _place as place
+from .part_ops import with_part as replace
 from .picture_width import picture_width
 
 #: How many widths a cell's words are measured at. The ladder is geometric: a band's width comes

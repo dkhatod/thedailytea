@@ -35,7 +35,7 @@ from app.curated.typeset import Cut
 from .errors import FlowError
 from .furniture.closing import panel_reserve
 from .plan import Edition
-from .pour import pour
+from .pour_cached import pour
 from .section_types import Section
 
 

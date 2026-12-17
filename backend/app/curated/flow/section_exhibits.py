@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Any
 
 from app.curated.contracts.common import Reason
@@ -15,6 +14,7 @@ from .desks import format_spec
 from .exhibit import Exhibit, suite_exhibit
 from .furniture.head import inset
 from .more_entries import _pool
+from .part_ops import with_part as replace
 from .printed import PrintedIds
 from .row import preview_grid
 from .section_types import Built, Section, make_section, record_drawn

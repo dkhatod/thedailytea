@@ -44,18 +44,20 @@ class MeasureMemo:
     """The one request's caches and identity digests (see the module docstring)."""
 
     def __init__(self) -> None:
-        self.briefs: dict[tuple[Any, ...], tuple[Any, ...]] = {}
-        self.renders: dict[tuple[Any, ...], tuple[Any, ...]] = {}
-        self.bands: dict[tuple[Any, ...], tuple[Any, ...]] = {}
+        self.briefs: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
+        self.renders: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
+        self.bands: OrderedDict[tuple[Any, ...], tuple[Any, ...]] = OrderedDict()
         self.composed: OrderedDict[str, Any] = OrderedDict()
+        self.pours: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
         self.slots: dict[tuple[int, str], tuple[object, frozenset[str]]] = {}
         self.scale_keys: dict[int, tuple[object, str]] = {}
+        self.pour_objs: dict[int, tuple[object, Any]] = {}
         self._digests: dict[int, tuple[object, str]] = {}
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
         self._identities: dict[tuple[Any, ...], tuple[object, str]] = {}
-        self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0}
-        self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0}
+        self.hits = {"brief": 0, "render": 0, "band": 0, "compose": 0, "pour": 0}
+        self.misses = {"brief": 0, "render": 0, "band": 0, "compose": 0, "pour": 0}
 
     # ---- identity digests (canonical content, computed once per object) ------
     def digest(self, obj: Any) -> str:
@@ -65,7 +67,7 @@ class MeasureMemo:
         if hit is not None and hit[0] is obj:
             return hit[1]
         if hasattr(obj, "model_dump_json"):
-            text = obj.model_dump_json()
+            text = obj.model_dump_json(warnings=False)
         else:
             text = json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
         value = hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -144,9 +146,10 @@ class MeasureMemo:
             self.composed.popitem(last=False)
 
     @staticmethod
-    def _bounded(store: dict[Any, Any]) -> None:
-        if len(store) > MAX_MEASURED:  # pragma: no cover - a long issue only
-            store.clear()
+    def _bounded(store: OrderedDict[Any, Any]) -> None:
+        """Keep a bounded store true LRU: drop the oldest entry, never clear the whole store."""
+        while len(store) > MAX_MEASURED:  # pragma: no cover - a long issue only
+            store.popitem(last=False)
 
 
 _ACTIVE: ContextVar[MeasureMemo | None] = ContextVar("curated_measure_memo", default=None)
@@ -262,7 +265,11 @@ def scale_key(memo: MeasureMemo, type_scale: Any) -> str:
     """
     if type_scale is None:
         return "default"
-    if not getattr(type_scale, "roles", None) and type_scale.text == 1.0 and type_scale.display == 1.0:
+    if (
+        not getattr(type_scale, "roles", None)
+        and type_scale.text == 1.0
+        and type_scale.display == 1.0
+    ):
         return "default"
     hit = memo.scale_keys.get(id(type_scale))
     if hit is not None and hit[0] is type_scale:
@@ -307,6 +314,7 @@ def band_answer(
         and hit[2] is facts
         and hit[4] is shape
     ):
+        memo.bands.move_to_end(key)
         memo.hits["band"] += 1
         return hit[5]
     answer = compute(

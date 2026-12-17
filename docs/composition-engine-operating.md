@@ -178,18 +178,37 @@ does not carry (findings and scores are not in the `edition_items` hash).
 ### The walk's speed levers (compose-walk-speed-1, 17 Dec 2026)
 
 A compose request keeps one `MeasureMemo` (`backend/app/curated/flow/memo.py`) for its frames:
-content-keyed composes, exact identity-keyed block/brief/band measures, one `Candidate.identity()`
-per distinct printed shape, a bounded per-process facts memo, and a bounded identity memo on
-`state_breaks`. The critic's `axis_findings` runs once per frame on the paper that prints (inside
+content-keyed composes, exact content-keyed block/brief/band measures, a content-keyed pour
+prefix cache for unchanged sections (`flow/pour_cached.py`), one `Candidate.identity()` per
+distinct printed shape, a bounded per-process facts memo, and a bounded identity memo on
+`state_breaks`. The block render key names every slot the block's own tree reads (not every
+unused slot the caller passed), the `TypeScale` content and the `ItemFacts` content — an equal
+copy of an item or a fresh default `TypeScale()` hits; a changed read, a changed cut table or
+a changed page offset misses. The measured stores are true LRUs (oldest entry dropped at
+`MAX_MEASURED`, never a whole-store clear); the pour cache only keys sections it can pin
+(every item, part, head, label and flag) and shares immutable pages, returning fresh lists.
+The critic's `axis_findings` runs once per frame on the paper that prints (inside
 `settle_winner`, before the walk's trace) and a hand-drawn frame's colophon is appended once, on
 the settled paper. Independent trials (scale steps, fill rungs, axis trials, editor alternates)
 fan out through `backend/app/curated/fanout.py` over forked copies of the warm worker process,
 collected in the walk's order and reaped in `finally`; a child answers within `RECV_TIMEOUT_S`
-(`TimeoutError`) and no child outlives the parent (daemons). Width resolves explicit >
-`TDT_COMPOSE_WORKERS` > `Settings.compose_workers` (a value in `.env`) > the capacity profile's
-rung (`harness/harness.toml`); peak RSS per worker is not measured (the bench records no RSS).
-The measured ladder and proofs live in `records/studies/compose-walk-10x-2026-12-17.md`; the
-bench is unchanged.
+(`TimeoutError`) and no child outlives the parent (daemons). Width cannot move the printed
+paper (`test_curated_flow_fanout.py::test_width_invariance_is_an_invariant_for_the_walk`, widths
+1/2/4/8 identical bytes). Width resolves explicit > `TDT_COMPOSE_WORKERS` >
+`Settings.compose_workers` (a value in `.env`) > the capacity profile's rung
+(`harness/harness.toml`). Peak RSS per worker is measured on the frozen bench pool
+(`pool_sha 3227f638`, 17 Dec 2026, widths 1/2/4/8, n=1 warm issue, 50 ms poll): parent
+428–469 MB, a fan-out child 297–302 MB at widths 2/4/8 (so the 8-worker cap bounds the product);
+data in `records/studies/data/compose-prefix-cache-1/c5_rss.json`. The measured ladder and
+proofs live in `records/studies/compose-walk-10x-2026-12-17.md`; the bench is unchanged.
+
+**Anytime guard (`book.compose(..., deadline_s=...)`).** `flow/budget.py` carries an internal
+deadline for one compose call. It is checked only at loop heads — a walk step, a settle pass,
+a fill-ladder window start (and never inside a started fill window, so R10 holds: a below-target
+rung kept by a window is never a mid-scan cut) — and a stop states one structured
+`layout.budget_expired {stage, steps}` reason per stopped stage, with the best whole paper
+completed so far. With no deadline (or one not reached) the result is byte-identical to the
+full search; `test_curated_budget.py` pins both the identity and the forced-budget reason.
 
 ### Set 11, reconciled
 

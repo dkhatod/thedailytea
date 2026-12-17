@@ -23,7 +23,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from .. import fanout
-from . import compose_batch, cut_trace, page_end
+from . import budget, compose_batch, cut_trace, page_end
 from . import memo as memo_mod
 from .accent import accent_parameters
 from .arrangement_cost import _cost
@@ -62,7 +62,7 @@ from .page_names import (
 )
 from .pieces import src_key
 from .plan import page_plan
-from .pour import pour
+from .pour_cached import pour
 from .sections import build, lead_on_cover
 from .settlement import settled_plan
 from .stage_timer import timed
@@ -74,6 +74,7 @@ def cuts_for(style: Style) -> dict[str, Cut]:
     return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
 
 
+@budget.guarded_compose
 @memo_mod.scoped
 def compose(
     *,
@@ -91,6 +92,7 @@ def compose(
     cannot_serve: Collection[str] = (),
     on_stage: OnStage | None = None,
     executor: fanout.Executor | None = None,
+    deadline_s: float | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 

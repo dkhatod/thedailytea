@@ -20,10 +20,11 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.contracts.style import AxisSpec, Frame, Style
+from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from . import arrangement_offer, axes, axes_batch, compose_batch, search
+from . import budget as compose_budget
 from . import memo as memo_mod
 from . import score as score_flow
 from .arrange_compat import (
@@ -49,6 +50,7 @@ from .errors import FlowError
 from .paper_shape import prints_alike
 from .stage_timer import timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
+from .walk_reasons import _comparison as _comparison
 
 __all__ = [
     "CHOSEN",
@@ -254,6 +256,8 @@ def walked(
             rank_trial=rank_trial,
         )
         for index, (trial, axis) in enumerate(budgeted):
+            if compose_budget.should_stop("walk", len(tried)):
+                break
             tried.append(trial.name())
             if prints_alike(candidate, trial, style, facts):
                 continue
@@ -313,22 +317,3 @@ def walked(
     trace = tuple(findings[len(composed.findings) :])
     paper = composed.model_copy(update={"findings": findings, "score": candidate.score})
     return Composed(paper=paper, candidate=candidate, step=paper.scale_step, trace=trace)
-
-
-def _comparison(
-    incumbent: Candidate, trial: Candidate, before: Rank, after: Rank, axis: AxisSpec
-) -> Reason:
-    """A new-axis win as a structured reason: names, key and numbers, never prose."""
-    slot = axis.slot
-    return Reason(
-        kind="layout",
-        code="layout.judge_comparison",
-        params={
-            "winner": trial.name(),
-            "runner_up": incumbent.name(),
-            "key": axis.name,
-            "winner_value": round(after[slot], 4) if len(after) > slot else 0.0,
-            "runner_value": round(before[slot], 4) if len(before) > slot else 0.0,
-            **search.diagnostics(before, after),
-        },
-    )

@@ -18,6 +18,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
+from . import budget
 from .page_keep import keeps_pages
 from .settle_measure import (
     _body_pages,
@@ -142,7 +143,9 @@ def _section_ends(
     `_lower_to_paragraphs` already leaves the fullest whole thought that fits the cap; a section
     end is a better CLOSE, so it is taken only when page 2 loses no more than a few lines for it.
     """
-    for item_id, body in paper.printed_bodies.items():
+    for index, (item_id, body) in enumerate(paper.printed_bodies.items()):
+        if budget.should_stop("settle", index):
+            break
         if _desk_page_cap(plan, style, item_id) is None:
             continue
         end = _section_end(plan, facts, style, item_id, body.end_block)

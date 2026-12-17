@@ -13,6 +13,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.fanout import Executor
 
+from . import budget
 from .settle_ends import FILL_TARGET, _fill_kept, _fill_openings
 
 
@@ -44,7 +45,11 @@ def _fill_settled(
             tried.add(item_id)
             best: tuple[float, dict[str, int], PagePlan] | None = None
             searched = 0
+            windows = 0
             while searched < len(ends):
+                if budget.should_stop("fill", windows):
+                    break
+                windows += 1
                 window = ends[searched : searched + width]
                 if executor is not None and len(window) > 1:
                     papers = executor.map(
