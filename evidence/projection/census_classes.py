@@ -114,6 +114,10 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
+    "scripts/probes/grab_probe.py": (
+        "different",
+        "source-grab instrument: per-source/per-stage timing, the worker path",
+    ),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (
         "different",
