@@ -317,6 +317,18 @@ NON_GATES: tuple[NonGate, ...] = (
         because="a loop that never returns: there is no exit code to read as an answer",
     ),
     NonGate(
+        target="pictures-probe",
+        does=(
+            "drives one issue through the worker path on a scratch pool and prints the picture "
+            "pipeline's worst-first leaderboard: stage ms (refresh · pictures · compose), "
+            "per-model inference ms, pictures decoded vs placed, and the plan digest"
+        ),
+        because=(
+            "an evidence run on a seeded pool, not a verdict: the answer is the leaderboard and "
+            "its raw JSON, and the exit code only says whether the worker job raised"
+        ),
+    ),
+    NonGate(
         target="engine-ab",
         does=(
             "composes one day two ways, shoots every page of both, and writes the A/B row "
