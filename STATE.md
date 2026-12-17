@@ -1,41 +1,52 @@
-# STATE — lane land-q60 (landing `lane/blind-selection-edges-pass2`)
+# STATE — lane docs-followups-sweep
 
-Landing `lane/blind-selection-edges-pass2` @ `0c8474e41` onto `origin/land/final5` = `8abaa7ce6`.
-Worktree `/tmp/wt-lq60`; branch `lane/land-q60`; worklog `evidence/worklogs/lanes/land-q60.md`.
+Lane `lane/docs-followups-sweep` off `origin/land/final5` = `c0ca5ef29`. Worktree `/tmp/wt-dfs`.
+Worklog `evidence/worklogs/lanes/docs-followups-sweep.md`. Brief
+`harness-local/agent-workflow/briefs/docs-followups-sweep.md`.
 
-## Replay (done)
+## Recon that decided the lane
 
-Rebased 13 non-merge lane commits onto `8abaa7ce6` from the lane's merge-base `c7178e1f5` (the lane
-had already merged an older `final5`). All conflicts were derived and resolved to the base, then
-re-derived at the rebased tip: `STATE.md` (per-lane, rewritten), `evidence/projection/census.json`
-(95 universe), `docs/projection-layer-design.md` (§3 impact 689 / verify_changed 404 lines; §6
-consumer rows tip-audit 67|25|3|11|28 and scorecard 44|19|11|2|12, mentions 276; §6 walls sabotage
-37), `docs/concepts.md` (1165 shared from 2610), `harness/report/report.{md,html}` (re-derived,
-empty), `scripts/tip_stamps.json` (walls re-read at the tip), `scripts/size_budgets.json`
-(sabotage_catalogue 262 → 259, shrunk).
+- The floor still **has** the generated toolbelt card: `docs/harness/HEAD.md:102-116` holds the
+  `TOOLBELT-CARD` block, `scripts/toolbelt_card.py` + `scripts/tests/test_toolbelt_card.py` exist,
+  `make help` prints the card (12 rows) + one pointer, `toolbelt_card.MAX_LINES = 15`,
+  `FLOOR_ROWS = {"rows": 12}`. The deletion is **unlanded**: `lane/harness-router-no-card` tip
+  `95ad0ddf0` (reviewed 0 blockers) is not an ancestor of `origin/land/final5`.
+- So brief items 2 (`test_first_minute` pins the four verbs; MAX_LINES=6) and 3 (guard a re-added
+  `TOOLBELT-CARD` block) are premises of that unlanded branch, not of this tree: the floor's door
+  names `make find` and `make lanes CLAIM=` but **not** `make verify-changed`/`make land-gate`, and
+  a marker-absence guard would red on the floor (the block is here). Skipped with evidence in the
+  report and worklog; `scripts/tests/test_tool_inventory.py` is also edited by that branch.
+- `docs/harness/MAP.md` line 6-10 (dated snapshot at `9ee33fc8d`, "108 targets") left as written:
+  unlanded `lane/docs-truth-pass3` (in the land queue) edits exactly those lines. Measured today at
+  `c0ca5ef29`: 111 targets, 192 target-and-`.PHONY` lines.
 
-Merge-only reds fixed forward:
-- `PINNED_WRITTEN_50` → `b113256a29bcfa5a2c44982f35767ecc1e1ea572bb4b38a0605e0febf0e9d430`
-  (lane adds `scripts/tests/test_blind_inventory.py` to final5's ≥50 written set) — first
-  `make land-suite` red (1 failed, 1860 passed, 4 skipped, 400.55 s).
-- `RECORDED_BASELINES["tip-audit checks"]` 66 → 70 and its quotes in projection §2/§7 and
-  `test_view.py` docstring (4 catalogue anchors at the merged tree); `census.json` moved, so
-  `make walls-refresh` re-read sabotage alone at `182e7cece` (47/47 BITE, exit 0).
+## Items done (item 1 + item 4)
 
-Wall reads: all four at `34bae5cbd` — sabotage 47/47 BITE exit 0, parameter-proofs 17/17, scenarios
-49 cases, parity 76 passed; sabotage re-read at `182e7cece` (47/47 BITE exit 0).
+- `docs/harness/HOWTO-tooling.md`: scenarios 47 → **49** cases (measured `make scenarios`: 49 cases
+  · 6.4/6.6 s warm at `c0ca5ef29`), `verify-changed` sentence untouched; `explain_gates.py` budget
+  948 → **935** lines (`wc -l`, `scripts/size_budgets.json:1573`).
+- `docs/harness/TOOLBELT.md`: "The measured load, tonight" → a labelled snapshot (15 Dec 2026, base
+  `1084f1eaa`, `evidence/worklogs/lanes/harness-audit.md`), with today's count from `make explain
+  ARGS=--map` (111 targets · 35 with an entry · 3 alias · 73 declared non-gate at `c0ca5ef29`); card
+  row count 11 → **12** rows (`make help`, `toolbelt_card.FLOOR_ROWS`).
+- `docs/composition-engine-operating.md`: "19 findings at its scrub step / seam check and 169
+  harness tests pass" → measured at `c0ca5ef29`: seam check `uv run lint-imports` breaks *the
+  curated flow pours with the typesetter only* (`flow` imports `styles`), scrub 6 home-path findings
+  (`evidence/worklogs/lanes/` + `scripts/tests/test_arm_trace.py`), `pytest harness/tests -q` 1
+  failed / 1087 passed / 1 skipped (`test_product_facts.py::test_the_product_fact_count_only_falls`,
+  99 vs pin 96), other steps pass.
+- `docs/adr/0034-e2e-smoke-gate-and-nightly.md`: one-block supersession note under the header table
+  (16 Dec owner ruling: full verification in CI nightly, `make verify-full` the local equivalent;
+  points at `docs/testing-and-deployment.md` §1; history kept).
 
 ## Last thing that worked
 
-Owning tests (`verify_changed --base 8abaa7ce6`): 415 passed / 1 skipped; parity trio 76 passed;
-`check_sizes --changed` 0 over; `static_delta` PASS (ruff/format/pyrefly 0); `verify-static-changed`
-green; `lint-imports` 12 kept / 1 broken pre-existing (`flow → styles` reported); concepts ledger
-matches tree; projection doc 10 passed; `make land-suite` at `01a35d874` green (1861 passed, 4
-skipped, 0 failed, 328.5 s, auto workers, digest 56b166292a46).
+Edits applied on a clean floor worktree; `uv run python scripts/check_doc_citations.py`,
+`adr_index.py --check`, `harness_docs.py`, `vocab.py` all exit 0 on the floor before the edits.
 
 ## Next command
 
-Commit this STATE + worklog, re-run `make land-suite` on the clean tree, commit the receipt alone,
-run `make land-check BASE=8abaa7ce6` (6 stages) + `make tip-audit ARGS=--require-tip` (70/70), merge
-`--no-ff` into `land/final5`, push `HEAD:refs/heads/land/final5`, verify `git ls-remote` == merge
-sha, and re-run `--require-tip` + owning tests at the post-merge sha.
+Run the owning doc tests (`scripts/tests/test_harness_docs.py`, `test_tool_inventory.py`,
+`test_explain*.py`, `test_check_doc_headings.py`), `make harness-docs`, `check_sizes --changed`,
+`static_delta --base c0ca5ef29`, `make verify-changed BASE=c0ca5ef29`, re-derive at the FINAL commit,
+`make tip-audit ARGS=--require-tip`; write the worklog; commit.
