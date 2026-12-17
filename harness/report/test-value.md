@@ -60,7 +60,7 @@ LOAD-BEARING (380)
 
 REDUNDANT (20)
      0.4s  backend/tests/test_appearance_contract.py::test_openapi_exposes_appearance_contract  [subset: backend/tests/test_main.py::test_readyz_reports_503_without_a_database kills all 1 of its mutants and more]
-       ?s  backend/tests/test_http_telemetry.py::test_unset_performance_dir_writes_nothing  [subset: backend/tests/test_main.py::test_readyz_reports_503_without_a_database kills all 3 of its mutants and more]
+       ?s  backend/tests/test_http_telemetry.py::test_master_off_writes_nothing  [subset: backend/tests/test_main.py::test_readyz_reports_503_without_a_database kills all 3 of its mutants and more]
        ?s  backend/tests/test_http_telemetry.py::test_request_writes_one_span_naming_the_route_template  [subset: backend/tests/test_main.py::test_readyz_reports_503_without_a_database kills all 3 of its mutants and more]
        ?s  backend/tests/test_http_telemetry.py::test_path_ids_collapse_to_the_template  [subset: backend/tests/test_main.py::test_readyz_reports_503_without_a_database kills all 3 of its mutants and more]
        ?s  backend/tests/test_main.py::test_healthz_is_liveness  [subset: backend/tests/test_main.py::test_readyz_reports_503_without_a_database kills all 3 of its mutants and more]
