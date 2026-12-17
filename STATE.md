@@ -1,43 +1,59 @@
-# STATE — lane demo-name-removal
+# STATE — lane demo-name-removal (pass 2: `lane/demo-name-removal-pass2`)
 
-**Branch:** `lane/demo-name-removal` off `origin/land/final5` = `8c4d8e04f`.
-**Worktree:** `/tmp/wt-demo` (coworktree, shares node_modules + `.env`).
+**Branch:** `lane/demo-name-removal-pass2` (continuation of `lane/demo-name-removal`, rebased onto the floor).
+**Base:** `origin/land/final5` = `0aab0be8e`. **Worktree:** `/tmp/wt-demo2` (coworktree, shares node_modules + `.env`).
 
-**Next command:** `uv run python scripts/rederive.py` at the committed tip, then
-`make tip-audit ARGS=--require-tip`, then write the report. No merge/push.
+**Next command:** `make tip-audit ARGS=--require-tip` at the re-derived tip, then the report. No merge/push.
+The `suite` check is the lander's: `make land-suite` on a clean tree rewrites `evidence/suite_green.json`'s digest.
 
 ## What exists
 
-- the demo paper name → `My paper` in the 5 tracked places: `frontend/src/lib/server/fixtures.ts:334`,
-  `frontend/src/lib/layout/types.ts:456` (docstring), `frontend/src/lib/layout/EditionPage.render.test.ts:30`,
-  `frontend/src/routes/papers/edition.e2e.ts:25` and `:105`. Chosen over `The Daily Tea` because the
-  h1 is `profiles.name` and the backend's `DEFAULT_PAPER_NAME` is `My paper`; `The Daily Tea` is also the
-  toolbar wordmark on the same page, so `toContain("The Daily Tea")` would pass on the wordmark and pin nothing.
-- Deleted `docs/images/first-edition-demo.png` and `docs/images/first-edition-fast-demo.png` — tracked,
-  0 references in any tracked file (no ADR/doc names them), added by `0353721ab Make first edition available
-  for a visual demo`.
-- Listed-not-deleted: `backend/_beat_demo.py` (one-off curated beat script, referenced only by
-  `scripts/check_sizes.py:93` EXEMPT), `frontend/src/lib/curated/fixtures/beat-demo.json` (its output,
-  referenced only by that script), `backend/tests/fixtures/plan_demo.json` + `plan_artpaper.json`
-  (unreferenced 644 KB snapshots of the "demo paper"/"art paper" measurements, tied to ADR prose).
-- Untracked `harness-local/agent-workflow/studies/` and `settings-{kept,letter,studio}/` listed for the
-  manager, not touched; the one remaining untracked mention of the old demo name is
-  `harness-local/agent-workflow/archive/2026-11/edition-locator-scope-plan.md:44`.
-- Brief premise correction: commit `299545c36` ("the sample edition is gone") is **not an ancestor** of
-  `origin/land/final5`; the sample editions (`SAMPLE_EDITIONS=1`, `fixtures.ts` DEMO/QUIET/LIMITED,
-  `edition.e2e.ts`) are still active and referenced. Left as-is (out of scope: only the demo name + unreferenced).
+- **Blocker closed (`reviews/demo-name-removal.json`):** `§10` of `evidence/worklogs/lanes/demo-name-removal.md`
+  now has rows for `make explain` and `make lanes` (both `not_used`: the log shows the lane knew the kit — it
+  lists `make find`/`cost`/`verdict` — and `git grep` answered). `make log-lint` at `69282e59f`: exit 2
+  (pre-existing reds only); §10 census 51 tracked logs / 31 red, `demo-name-removal.md` **not named** (it was
+  48 / 29 with the log named at `d779501bd`); kit-verb coverage 20 of 23 blocks; `## LOG` 53 tracked / 24 red,
+  not named either. The old STATE sentence quoted that separate `## LOG` list (22) as the §10 census; corrected
+  here and in the work log §11.
+- **The rename (unchanged, rebased):** the demo paper name → `My paper` in the 5 tracked places
+  (`frontend/src/lib/server/fixtures.ts:334`, `frontend/src/lib/layout/types.ts:456`,
+  `frontend/src/lib/layout/EditionPage.render.test.ts:30`, `frontend/src/routes/papers/edition.e2e.ts:25` and
+  `:105`), the two unreferenced demo PNGs deleted. Listed-not-deleted: `backend/_beat_demo.py`,
+  `frontend/src/lib/curated/fixtures/beat-demo.json`, `backend/tests/fixtures/plan_demo.json` +
+  `plan_artpaper.json`. Untracked `harness-local/` left untouched (one archive mention of the old name stays
+  for the manager).
+- **Followups taken:**
+  - `frontend/src/lib/layout/adapt.ts:38 DEFAULT_PAPER_NAME` "The Daily Tea" → "My paper" (the backend default
+    `backend/app/core/papers.py:12`), so API-served editions no longer render an h1 equal to the toolbar
+    wordmark; owning tests updated: `adapt.test.ts:65`, `edition.api.e2e.ts:21`.
+  - `EditionPage.render.test.ts:30` scoped to the h1: `/<h1[^>]*>\s*My paper\s*<\/h1>/`.
+  - `docs/third-party-assets.md:40`: dropped `docs/images/` (the two deleted PNGs were its only tracked files).
+- **Followups left:** the three sample fixtures still set `"paperName": "The Daily Tea"` —
+  `frontend/src/lib/server/fixtures/compact-brief-edition.json:3`,
+  `frontend/src/lib/server/fixtures/looks-edition-no1.json:3`,
+  `frontend/src/lib/server/fixtures/page-contract-edition-no1.json:3` (data-only; no test pins their paper
+  name); the untracked archive mention.
 
-## Verified at the code commit (`4d61505e7`)
+## Rebase onto the floor
 
-- Red: `fixtures.ts` alone changed → vitest 1 failed | 33 passed (34) at `EditionPage.render.test.ts:30`.
-- Green: all 5 updated → vitest 34 passed · `npm run check` (svelte-check) 0 errors, 3 warnings (same as base).
-- `make verify-changed BASE=8c4d8e04f` green · static 6.0 s + tests 11.6 s = 20.8 s · 16 test files,
-  24 Playwright e2e in `edition.e2e.ts` passed (9.3 s) · doc sweeps green (4 pre-existing STALE doc-currency lines).
-- `make check-sizes-changed BASE=8c4d8e04f` exit 0, vacuous green (SCOPES covers `.py`/`.svelte`; this lane
-  touched `.ts` + 2 PNGs).
-- `make verify-static-delta BASE=8c4d8e04f` PASS: new 0; format/pyrefly/sizes 0 introduced, 0 pre-existing, 0 fixed.
-- `make log-lint` at `d779501bd` exit 2: the `§10` census named 48 tracked logs, 29 red, and `demo-name-removal.md`
-  was one of them (no rows for `make explain`, `make lanes`). The earlier sentence here — "22 pre-existing tracked
-  logs; not among them" — quoted the separate `## LOG`-rule list (22 red, which does not name the new log) as if it
-  were the `§10` census, and was wrong. Pass 2 adds the two `§10` rows (both `not_used`: the lane knew the kit and
-  `git grep` answered); measured output at the pass-2 tip is in "Verified at the code commit" below.
+`lane/demo-name-removal` + pass 2 rebased onto `0aab0be8e`; only `STATE.md` conflicted (took the lane's version
+at the first applied commit). New lane shas: `0b4dfa90b` fixtures, `f10584eb0` worklog+state, `c66203e8a`
+elision, `e25a2a3d9` header clock, `8c8a9c666` §10 blocker fix, `a33d9c240` adapt default, `77040b555` h1
+assertion, `69282e59f` docs assets; the census/doc re-derive commit follows.
+
+## Verified at the pass-2 tip (BASE `0aab0be8e`)
+
+- Red-first (adapt): `adapt.test.ts` expecting 'My paper' → 1 failed | 32 passed (33); after the constant, 33
+  passed.
+- `npx vitest` on `adapt.test.ts` + `EditionPage.render.test.ts`: 67 passed · `npm run check`: 0 errors,
+  3 warnings (same as base).
+- Playwright `edition.e2e.ts` + `edition.api.e2e.ts`: 35 passed (24 + 11) in 12.7 s.
+- `make verify-changed BASE=0aab0be8e` green: 21 test files, vitest 232 passed, Playwright 35 passed, static
+  12.6 s + tests 16.3 s = 32.9 s.
+- `make check-sizes-changed BASE=0aab0be8e` exit 0, vacuous (SCOPES covers `.py`/`.svelte`; the diff has
+  none).
+- `make verify-static-delta BASE=0aab0be8e` PASS: new 0; format/pyrefly/sizes 0 introduced, 0 pre-existing,
+  0 fixed.
+- `make log-lint` exit 2 on pre-existing reds only; neither red list names `demo-name-removal.md`.
+- `make tip-audit ARGS=--require-tip`: 65/66 · 1 red (`suite`: `evidence/suite_green.json` read at the floor
+  sha; the lander runs `make land-suite`) · 0 of 4 walls STALE (wall inputs unmoved; no `walls-refresh` run).

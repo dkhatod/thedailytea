@@ -121,3 +121,37 @@ None ≥ 30 s. `make verify-changed` 20.8 s total (static 6.0 s + tests 11.6 s i
   the sweep, not a contention check).
 - `make verify-fast` / `verify-full` — not_run (forbidden in a lane; baseline was green at `8c4d8e04f`).
 - `make verdict` — not_run (no lake run for this lane's tiny change; not asked by the brief).
+
+## 11. Pass 2 — blocker closed, rebased on the floor, three followups
+
+Continuation lane `lane/demo-name-removal-pass2` (worktree `/tmp/wt-demo2`), rebased onto the floor
+`origin/land/final5` = `0aab0be8e`; only `STATE.md` conflicted (took the lane's version at the first applied
+commit) and the rename was not redone (rebased shas: `0b4dfa90b` fixtures, `f10584eb0` worklog, `c66203e8a`
+elision, `e25a2a3d9` header clock, `8c8a9c666` this §10 fix, `a33d9c240` adapt default, `77040b555` h1
+assertion, `69282e59f` docs).
+
+- **Blocker (`reviews/demo-name-removal.json`):** `make log-lint` at `d779501bd` exited 2:
+  `demo-name-removal.md: §10 names no row for make explain, make lanes`. Fixed by adding both rows above as
+  `not_used` — the log shows the lane knew the kit (`make find`/`cost`/`verdict` rows) and chose `git grep`, so
+  `not_known` would be false. STATE's "not among them" quoted the separate `## LOG` red list (22) as if it were
+  the §10 census. Measured at `69282e59f`: §10 enforced 51 tracked logs, 31 red, `demo-name-removal.md` **not
+  named** (it was 48 / 29 with the log named at `d779501bd`); kit-verb coverage 20 of 23 blocks; `## LOG`
+  enforced 53 tracked, 24 red, not named either.
+- **Followup taken — frontend fallback:** `frontend/src/lib/layout/adapt.ts:38 DEFAULT_PAPER_NAME` "The Daily
+  Tea" → "My paper" (backend `backend/app/core/papers.py:12`), so an API-served edition no longer renders an h1
+  equal to the toolbar wordmark; `adapt.test.ts:65` and `edition.api.e2e.ts:21` updated with it. Red-first:
+  `adapt.test.ts` expecting 'My paper' → 1 failed | 32 passed (33); after the constant, 33 passed; Playwright
+  35 passed (24 `edition.e2e.ts` + 11 `edition.api.e2e.ts`, 12.7 s).
+- **Followup taken — h1 scope:** `EditionPage.render.test.ts:30` is now
+  `/<h1[^>]*>\s*My paper\s*<\/h1>/` instead of a page-wide `toContain`; 67 vitest passed.
+- **Followup taken — docs:** `docs/third-party-assets.md:40` no longer names `docs/images/` (the two deleted PNGs
+  were its only tracked files); `docs/mockups/` remains.
+- **Followups left:** the three sample fixtures still carry `"paperName": "The Daily Tea"`
+  (`compact-brief-edition.json:3`, `looks-edition-no1.json:3`, `page-contract-edition-no1.json:3`) — data-only,
+  and no test pins their paper name; the untracked archive mention stays for the manager.
+- **Checks at the pass-2 tip (BASE `0aab0be8e`):** `make verify-changed` green (21 test files, vitest 232
+  passed, Playwright 35 passed, static 12.6 s + tests 16.3 s = 32.9 s); `npm run check` 0 errors / 3 warnings;
+  `make check-sizes-changed` exit 0 (vacuous: no `.py`/`.svelte` change); `make verify-static-delta` PASS (new
+  0; 0 introduced, 0 pre-existing, 0 fixed); `rederive.py` at the clean tip; `make tip-audit ARGS=--require-tip`
+  65/66 · 1 red (`suite`: `evidence/suite_green.json` read at the floor sha — the lander's `make land-suite`),
+  0 of 4 walls STALE (wall inputs unmoved, so no `walls-refresh`).
