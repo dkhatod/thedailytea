@@ -2968,7 +2968,6 @@
     "/v1/editions/{edition_id}/plan": {
       "get": {
         "tags": [
-          "editions",
           "editions"
         ],
         "summary": "Get Edition Plan",
@@ -3056,7 +3055,6 @@
     "/v1/editions/{edition_id}/plan/wire": {
       "get": {
         "tags": [
-          "editions",
           "editions"
         ],
         "summary": "Get Edition Plan Wire",
@@ -10754,14 +10752,26 @@
             "$ref": "#/components/schemas/PageRole"
           },
           "section": {
-            "type": "string",
-            "title": "Section",
-            "default": ""
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
           },
           "stock": {
-            "type": "boolean",
-            "title": "Stock",
-            "default": false
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock"
           },
           "palette": {
             "anyOf": [
@@ -10783,17 +10793,31 @@
             "description": "The drawing vocabulary's reader fields (see reader_plan.READER_PRIMITIVE_FIELDS); nested lines, shapes and clips stay whole."
           },
           "blocks": {
-            "items": {
-              "$ref": "#/components/schemas/BlockRef"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BlockRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Blocks"
           },
           "refs": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object",
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Refs"
           }
         },
@@ -10840,10 +10864,17 @@
             "title": "Pages"
           },
           "reading_order": {
-            "items": {
-              "$ref": "#/components/schemas/PrimitiveRef"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PrimitiveRef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Reading Order"
           },
           "native_face": {

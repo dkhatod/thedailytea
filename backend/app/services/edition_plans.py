@@ -36,8 +36,10 @@ from app.services.reader_plan import (
 
 #: On-demand wire artifacts for editions stored before publish precompression. Plans
 #: are write-once per (edition, frame), so a cache entry keyed by the row's key cannot
-#: answer a different document; the dict is cleared wholesale past the bound.
-_WIRE_CACHE: dict[tuple[str, str, int], PlanWire] = {}
+#: answer a different document; the reader is in the key so a warmed entry can never
+#: answer a foreign reader (the ownership read is the only check behind the cache).
+#: The dict is cleared wholesale past the bound.
+_WIRE_CACHE: dict[tuple[str, str, str, int], PlanWire] = {}
 _WIRE_CACHE_LIMIT = 512
 
 
@@ -99,7 +101,7 @@ async def reader_plan_wire(
     if stored_wire is not None:
         packed, etag = stored_wire
         return PlanWire(gzip=packed, etag=etag)
-    key = (str(edition_id), frame_id, page_n)
+    key = (str(user_id), str(edition_id), frame_id, page_n)
     cached = _WIRE_CACHE.get(key)
     if cached is not None:
         return cached

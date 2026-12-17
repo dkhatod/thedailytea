@@ -3225,16 +3225,10 @@ export interface components {
             /** N */
             n: number;
             role: components["schemas"]["PageRole"];
-            /**
-             * Section
-             * @default
-             */
-            section: string;
-            /**
-             * Stock
-             * @default false
-             */
-            stock: boolean;
+            /** Section */
+            section?: string | null;
+            /** Stock */
+            stock?: boolean | null;
             palette?: components["schemas"]["Palette"] | null;
             /**
              * Primitives
@@ -3244,11 +3238,11 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /** Blocks */
-            blocks?: components["schemas"]["BlockRef"][];
+            blocks?: components["schemas"]["BlockRef"][] | null;
             /** Refs */
             refs?: {
                 [key: string]: number;
-            };
+            } | null;
         };
         /**
          * ReaderPagePlan
@@ -3266,7 +3260,7 @@ export interface components {
             /** Pages */
             pages: components["schemas"]["ReaderPage"][];
             /** Reading Order */
-            reading_order?: components["schemas"]["PrimitiveRef"][];
+            reading_order?: components["schemas"]["PrimitiveRef"][] | null;
             native_face?: components["schemas"]["NativeFace"] | null;
             /**
              * Page Count

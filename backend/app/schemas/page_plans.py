@@ -23,8 +23,11 @@ class ReaderPage(BaseModel):
 
     n: int
     role: PageRole
-    section: str = ""
-    stock: bool = False
+    #: Optional and absent when the composer wrote none: the projection copies only keys the
+    #: stored page carries (the TS `Page` marks each optional), so a non-null schema default
+    #: would document a value the wire never sends.
+    section: str | None = None
+    stock: bool | None = None
     palette: Palette | None = None
     primitives: list[dict[str, Any]] = Field(
         default_factory=list,
@@ -33,8 +36,8 @@ class ReaderPage(BaseModel):
             "nested lines, shapes and clips stay whole."
         ),
     )
-    blocks: list[BlockRef] = Field(default_factory=list)
-    refs: dict[str, int] = Field(default_factory=dict)
+    blocks: list[BlockRef] | None = None
+    refs: dict[str, int] | None = None
 
 
 class ReaderPagePlan(BaseModel):
@@ -46,7 +49,7 @@ class ReaderPagePlan(BaseModel):
     palette: Palette
     print_palette: Palette | None = None
     pages: list[ReaderPage]
-    reading_order: list[PrimitiveRef] = Field(default_factory=list)
+    reading_order: list[PrimitiveRef] | None = None
     native_face: NativeFace | None = None
     page_count: int = Field(description="How many pages the whole plan has.")
 

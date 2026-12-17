@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import { ReaderState } from './state.svelte';
-import type { PagePlan, Palette } from '../curated/page-plan';
+import { orderedPrimitives, type PagePlan, type Palette } from '../curated/page-plan';
 import type { EditionPageData } from '../layout/types';
 
 const DATA: EditionPageData = {
@@ -364,6 +364,51 @@ describe('the split page plan (ADR-0197)', () => {
 		release(new Response(JSON.stringify({ ...THREE, page_count: 2, pages: [PAGES[1]] })));
 		await r.planRead;
 		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2]);
+		vi.unstubAllGlobals();
+	});
+
+	it("merges each slice's reading_order so a reordered page draws as the whole plan", async () => {
+		const text = (x: number) => ({
+			type: 'text' as const,
+			role: 'body' as const,
+			x_px: x,
+			y_px: 0,
+			w_px: 10,
+			h_px: 5
+		});
+		const page2 = {
+			n: 2,
+			role: 'body' as const,
+			section: 'read',
+			slack_px: 0,
+			primitives: [text(1), text(2)]
+		};
+		const reordered: PagePlan = {
+			...THREE,
+			pages: [PAGES[0], page2, PAGES[2]],
+			reading_order: [
+				{ page_n: 2, index: 1 },
+				{ page_n: 2, index: 0 }
+			]
+		};
+		// What the server's slice_plan sends: only that page's reading-order refs.
+		const sliced = (n: number): PagePlan => ({
+			...reordered,
+			pages: [reordered.pages[n - 1]],
+			reading_order: (reordered.reading_order ?? []).filter((ref) => ref.page_n === n)
+		});
+		vi.stubGlobal('fetch', async (url: string) =>
+			new Response(JSON.stringify(sliced(Number(pageOf(url).value))))
+		);
+		const r = curated();
+		await r.planRead;
+		if (!r.plan) throw new Error('the plan did not load');
+		const assembled = r.plan.pages[1];
+		expect(assembled).toBeDefined();
+		if (!assembled) return;
+		expect(orderedPrimitives(reordered, reordered.pages[1]).map((p) => p.x_px)).toEqual([2, 1]);
+		expect(orderedPrimitives(r.plan, assembled).map((p) => p.x_px)).toEqual([2, 1]);
+		expect(r.plan.reading_order).toEqual(reordered.reading_order);
 		vi.unstubAllGlobals();
 	});
 

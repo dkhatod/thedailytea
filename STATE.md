@@ -1,24 +1,15 @@
-# Lane `page-plan-wire-1` — state
+# Lane `page-plan-wire-1-pass2` — state
 
-**Where.** Base `0ddc4e9c1` (`origin/land/final5`), worktree `/tmp/wt-ppw1`, branch `lane/page-plan-wire-1`.
+**Where.** Branch `lane/page-plan-wire-1-pass2`, worktree `/tmp/wt-ppw1p2`, based on `lane/page-plan-wire-1` (f3baff330)
+merged with `origin/land/final5` (ab6df69e9). Page-plan ADR renumbered 0196 → **0197** (land's CONTEXT ADR stays 0196).
 
-**Done.** Reader wire (ADR-0197): `app/services/reader_plan.py` projection + per-page split + gzip-9/ETag,
-migration `0043 edition_plan_wire` + `app/repositories/plan_wire.py`, `edition_publish.write_edition` stores plans +
-precompressed slices (`edition_writer.py` re-export shim), routes `app/api/v1/edition_plan.py` (`/plan`,
-`/plan/wire`), SvelteKit route streams stored gzip with Content-Encoding/ETag/304/immutable cache, reader state reads
-`?page=1` then each page, fake-api updated, openapi + client regenerated, ADR-0197 + docs + schema catalog (with
-`edition_plan_wire` in 3.4, new grouping test, harness data_edge, blind pin 18→17, sabotage anchor 17), worklog.
+**Done in pass2.** Merge resolved by derivation: blind_pins 15 via `impact.blind_files`, sabotage anchor 15→16,
+`BLIND_PINNED = 15`, adr index/concepts/census/quote rederived. Leak fixed: `_WIRE_CACHE` keyed
+`(user_id, edition_id, frame_id, page_n)` + red-first on-demand test (owner warms, stranger 404; mutation reds with
+1293 B). Schema/OpenAPI: `ReaderPage` optional-absent fields optional, router tag de-duplicated, openapi.json +
+client.ts regenerated. Identity fixture: `lead.json` page 4 has non-empty `refs` + unique story `d-reading-r2`,
+test asserts non-null `mapFramePage` and `seenItemIds` on stored/projected/slice. Reader state merges each slice's
+`reading_order` (reordering fixture test).
 
-**Measured (dev DB, gzip-9 mtime 0).** no1-60 (799d65e3): 954,783/92,251 → 563,982/31,622; first page 1,184 B; max
-page 5,640 B. huge-263 (f7bbd432): 6,520,504/913,313 → 2,032,926/121,959; first page 2,251 B. Publish wire build
-18.5 ms for 20 pages.
-
-**Checks.** static-changed green (16 files); check_sizes 0 over budget/ceiling; static_delta --base 1084f1eaa PASS;
-seam gate passed (4 checks); backend owning tests + frontend 173 files/1720 tests + svelte-check 0 errors;
-rederive clean at 40d5e3934 (sabotage 47/47, scenarios, parity 76, parameter-proofs 17/17 green); tip-audit
---require-tip 69/70 (0/4 walls stale; red = lander's suite_green.json receipt); log-lint lane green (36 pre-existing
-reds elsewhere); verify-changed runs 1 and 3 reported only pre-existing source-plugin reds after our fixes; final
-run at this commit in the report.
-
-**Next command for the lander:** review and merge `lane/page-plan-wire-1`; run `make land-suite` at the landed tip
-to refresh the suite receipt.
+**Next command.** `gen_schema_doc` golden `render()`/`--check` test; re-measure gzip via `wire_artifacts()` and
+update ADR-0197/worklog; then commit worklog/STATE FIRST, rederive + refresh walls at the FINAL commit, re-review.

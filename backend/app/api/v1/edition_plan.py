@@ -32,8 +32,9 @@ from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services.edition_plans import reader_page_plan, reader_plan_wire
 from app.services.reader_plan import etag_for, json_bytes
 
-# No prefix of its own: `api/v1/editions.py` includes this router under `/v1`.
-router = APIRouter(tags=["editions"], dependencies=[Depends(require_same_origin)])
+# No prefix or tag of its own: `api/v1/editions.py` includes this router under `/v1`
+# with the `editions` tag, so repeating it here emitted `["editions", "editions"]`.
+router = APIRouter(dependencies=[Depends(require_same_origin)])
 
 #: The page plan is frozen with its edition: a year, private, never revalidated by URL change.
 _PLAN_CACHE = "private, max-age=31536000, immutable"

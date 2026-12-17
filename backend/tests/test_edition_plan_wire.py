@@ -219,6 +219,41 @@ async def test_another_readers_wire_slice_is_a_404(
         assert response.status_code == 404
 
 
+async def test_an_older_editions_on_demand_wire_is_scoped_to_its_reader(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """An edition with no `edition_plan_wire` rows: the warm in-process cache is the reader's too.
+
+    The on-demand path projects, compresses and caches in-process. The cache key must carry
+    the reader (or the ownership read must come first): otherwise the owner warming it lets
+    another reader read the owner's gzip bytes instead of the same 404 a stored row gives.
+    """
+    owner = await make_user(session)
+    stranger = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=owner)
+    await session.execute(
+        text("DELETE FROM edition_plan_wire WHERE edition_id = :e"), {"e": edition_id}
+    )
+    await session.commit()
+
+    params = {"frame": "a4", "page": 1}
+    await auth(client, session, owner)
+    warmed = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
+    assert warmed.status_code == 200
+    assert warmed.headers["x-plan-encoding"] == "gzip"
+    assert gzip.decompress(warmed.content)
+
+    await auth(client, session, stranger)
+    stolen = await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
+    assert stolen.status_code == 404, f"foreign reader got {len(stolen.content)} bytes"
+    assert stolen.content != warmed.content
+    assert (
+        await client.get(
+            f"/v1/editions/{edition_id}/plan/wire", params={**params, "encoding": "identity"}
+        )
+    ).status_code == 404
+
+
 # A stored plan that still carries fields the current contract dropped.
 STORED_PLAN: dict[str, object] = {
     "schema_version": "10",

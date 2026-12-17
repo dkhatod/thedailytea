@@ -4,6 +4,8 @@ import { render } from 'svelte/server';
 import PageView from './Page.svelte';
 import { frameOf, orderedPrimitives, textLines, type PagePlan } from './page-plan';
 import { mapFramePage } from '../reader/frameContinuity';
+import { seenItemIds } from '../reader/memory';
+import type { ReaderGeom } from '../reader/readerModel';
 
 /**
  * Proof of identity (ADR-0197): the DOM drawn from the projected + split plan is the
@@ -68,6 +70,11 @@ describe('the projected + split page plan draws the stored plan', () => {
 				primitive.h_px,
 				primitive.item_id ?? null
 			]);
+		// One sheet per group, so a page's spread keys are just its own plan key.
+		const geom = {
+			mode: 'newspaper',
+			desk: { groups: stored.pages.map((page) => ({ keys: [`P${page.n}`] })) }
+		} as unknown as ReaderGeom;
 		expect(frameOf(reader.full)).toEqual(frameOf(stored));
 		for (const [index, page] of stored.pages.entries()) {
 			const slice = reader.pages[index];
@@ -76,7 +83,20 @@ describe('the projected + split page plan draws the stored plan', () => {
 			expect(mapFramePage(reader.full, index, reader.full)).toBe(
 				mapFramePage(stored, index, stored)
 			);
+			expect(mapFramePage(slice, 0, reader.full)).toBe(mapFramePage(stored, index, stored));
+			const sliceGeom = {
+				mode: 'newspaper',
+				desk: { groups: slice.pages.map((candidate) => ({ keys: [`P${candidate.n}`] })) }
+			} as unknown as ReaderGeom;
+			expect(seenItemIds(geom, index, reader.full)).toEqual(seenItemIds(geom, index, stored));
+			expect(seenItemIds(sliceGeom, 0, slice)).toEqual(seenItemIds(geom, index, stored));
 		}
+		// The fixture must exercise both reader-read page fields: `refs` (seen items) and
+		// `blocks` (frame continuity), with a story only one page carries so the map is real.
+		const refPage = stored.pages.findIndex((page) => Object.keys(page.refs ?? {}).length > 0);
+		expect(refPage).toBeGreaterThanOrEqual(0);
+		expect(seenItemIds(geom, refPage, stored)).toContain('d-reading-r2');
+		expect(mapFramePage(stored, refPage, stored)).not.toBeNull();
 		expect(reader.pages.flatMap((slice) => textLines(slice))).toEqual(textLines(stored));
 	});
 });

@@ -907,7 +907,14 @@ export class ReaderState {
      this.frameNotice = 'The edition could not be loaded. Try again.';
      return;
     }
-    loaded = { ...loaded, pages: [...loaded.pages, page] };
+    const order = next.plan?.reading_order ?? [];
+    loaded = {
+     ...loaded,
+     pages: [...loaded.pages, page],
+     // Each slice carries only its page's refs; merge them so the assembled plan ranks a
+     // reordered page the same as the whole plan does after a frame switch or print.
+     ...(order.length > 0 ? { reading_order: [...(loaded.reading_order ?? []), ...order] } : {})
+    };
     this.source.edition.pagePlan = loaded;
     if (loaded.frame_id === 'a4') this.printPlan = loaded;
    }
