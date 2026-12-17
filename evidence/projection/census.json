@@ -1093,7 +1093,7 @@
     "parameter_proofs",
     "registry"
    ],
-   "lines": 481,
+   "lines": 487,
    "tool": "",
    "cls": "view",
    "why": "proofs registry + selftest -> per-number proof"
@@ -2711,8 +2711,8 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
-   "universe": 22,
+   "paths": 70,
+   "universe": 23,
    "command": "make parameter-proofs",
    "declared": [
     "harness/parameter_proofs.toml",
@@ -2742,6 +2742,7 @@
     "harness/bin/tdt_test_visibility/home.py",
     "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
+    "harness/bin/tdt_test_visibility/schema.py",
     "harness/core/__init__.py",
     "harness/core/capacity_report.py",
     "harness/core/home.py",
@@ -2767,6 +2768,7 @@
     "scripts/check_doc_citations.py",
     "scripts/check_sizes.py",
     "scripts/denominator.py",
+    "scripts/escape_rate.py",
     "scripts/escapes.py",
     "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
@@ -2979,7 +2981,7 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 34
+  "universe_in_any": 35
  },
  "flags": {
   "json": 21,
@@ -3038,7 +3040,7 @@
    "renderer": 35,
    "printer": 53
   },
-  "orphan_lines": 39575,
+  "orphan_lines": 39581,
   "views_without_ir": 0
  }
 }

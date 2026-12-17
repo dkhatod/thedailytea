@@ -15,7 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
+PINNED_ROWS_50 = "216e38f7c42e71fdc4edff175dfd5f18f57010be57925b939d50ee9bb620db77"
 #: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
 #: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
 #: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
@@ -25,8 +25,11 @@ PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cb
 #: adds scripts/tests/test_blind_inventory.py; lane/ci-calls-floor-pass2 adds
 #: scripts/tests/test_ci_names_the_size_gate.py past 50 lines (no recorded budget) and
 #: splits scripts/explain_shape_steps.py 79 -> 74; lane/escape-line-semantics adds
-#: escape_scoring.py and splits selector/escape tests into their own modules.
-PINNED_WRITTEN_50 = "b113256a29bcfa5a2c44982f35767ecc1e1ea572bb4b38a0605e0febf0e9d430"
+#: escape_scoring.py and splits selector/escape tests into their own modules;
+#: lane/escape-at-landing adds scripts/escape_rate.py, scripts/tests/test_escape_rate.py,
+#: scripts/parameter_inputs_escape_rate.py and evidence/projection/census_tables.py, and
+#: re-records evidence/projection/census.py 929 -> 645 after that split.
+PINNED_WRITTEN_50 = "ab4794a6504f5b07374181097a8910173f74d042d9b1079402b4a2bedda26883"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

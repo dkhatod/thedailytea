@@ -338,6 +338,20 @@ invoker = "the second number: `make escapes` reads escapes per landed gate per w
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--since 2099-01-01"], expect = "refuses" }
 
+# `scripts/escape_rate.py` is the landing's escape rate: `make escape-rate` joins the shadow
+# selection a landing recorded to the full `land-suite` truth run at the same clean sha. Both
+# probes answer on any tree: the valid one prints one line per recorded selection plus the
+# `escapes:` summary (NOT MEASURED, exit 0, is a legal answer — the line carries a value), and an
+# argument it cannot honour (`--nope`) exits 2 naming the argument, never a traceback.
+[[instrument]]
+name = "escape-rate"
+entry = "scripts/escape_rate.py"
+command = "make escape-rate"
+timeout = 25
+invoker = "the landing's escape rate: `make escape-rate` reads the lake's recorded selections and their `land-suite` truth runs, and `make selftest` (the nightly instrument step) runs this row"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--nope"], expect = "refuses" }
+
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 
 [[registered]]

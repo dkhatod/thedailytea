@@ -45,7 +45,7 @@ is a tool module only when a leg finds it: **8 tool modules are what the legs fo
 does not reach are named in `census.json` (`owned_not_in_universe`: `harness/scorecard/capture.py`,
 `facts.py`, `worktree.py`, `scripts/tip_inputs.py`) rather than silently assumed. Every other
 universe module is a page-orphan; each carries an adjudicated class and reason in
-`evidence/projection/census.py::CLASSES` / `census.json`.
+`evidence/projection/census_tables.py::CLASSES` / `census.json`.
 
 **The criterion** (in `evidence/projection/census.py::CRITERION`):
 
@@ -84,7 +84,7 @@ queries or one run's report.
 22/36 = 61.1 %; **4 label flips of 36 move it to 18/36 = 50.0 %** — the falsifier fails on the
 narrow set too. On the 88-orphan population each flip is 1.1 points and **0 flips** are needed to
 be below half. The labels are judgements, not measurements; the criterion is the defence, and the
-IR column now shows what each view reads (one pattern per store in `evidence/projection/census.py::IR`;
+IR column now shows what each view reads (one pattern per store in `evidence/projection/census_tables.py::IR`;
 `views_without_ir: 0`). Two specific corrections from applying the criterion to the old 22:
 `scripts/measure.py` and `scripts/owns.py` require an argument (`make measure TERM=`,
 `make owns TERM=`) and are **one-offs**, not views; and 6 views (`reds`, `reviews`, `claims`,
@@ -125,7 +125,7 @@ named patterns.
 | `scripts/facts.py` | 367 | renderer | fact, facts | facts, report_sources | evidence/facts.jsonl -> one row per fact |
 | `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
 | `scripts/life.py` | 444 | renderer | life | events | claims + receipts + events.jsonl -> lifecycle numbers |
-| `scripts/parameter_proofs.py` | 481 | renderer | parameter-proofs, tip-audit | parameter_proofs, registry | proofs registry + selftest -> per-number proof |
+| `scripts/parameter_proofs.py` | 487 | renderer | parameter-proofs, tip-audit | parameter_proofs, registry | proofs registry + selftest -> per-number proof |
 | `scripts/reachable.py` | 329 | printer | reachable, tip-audit, verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
 | `scripts/reds.py` | 700 | printer | escapes, reds | reds, reviews | evidence/reds.jsonl -> the failures page |
 | `scripts/report.py` | 507 | renderer | report | report_sources | seven facts from harness/report/sources -> the report page |
@@ -139,8 +139,7 @@ named patterns.
 | `scripts/view.py` | 406 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
 | `harness/bin/claims.py` | 626 | printer | claims, denominator, view | claims | claims.jsonl -> the claims page |
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
-| `harness/session/report.py` | 398 | renderer | report, session-report | receipts | session lake -> aggregate |
-### one-offs (27)
+| `harness/session/report.py` | 398 | renderer | report, session-report | receipts | session lake -> aggregate |### one-offs (27)
 
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
@@ -170,8 +169,7 @@ named patterns.
 | `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
 | `scripts/verify_commit.py` | 565 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
 | `scripts/verify_tally.py` | 572 | printer | verdict, verify-commit, verify-tally | — | one fast-suite run: one line per test file |
-| `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |
-### different things (37)
+| `harness/scenarios/run.py` | 328 | renderer | scenarios | — | one scenarios wall run's case table |### different things (37)
 
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
@@ -211,8 +209,7 @@ named patterns.
 | `harness/bin/harness.py` | 51 | printer | friction, verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
 | `harness/core/capacity.py` | 697 | printer | capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
-| `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |
-## 4. The named views they really are (14)
+| `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |## 4. The named views they really are (14)
 
 The 24 view-orphans and 4 tools fall into **14 named views**; each is a query over one store (or
 one index the tree already owns). The grouping is unchanged; module counts reflect the criterion
@@ -367,7 +364,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 37,
-parameter-proofs 68, scenarios 121, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 70, scenarios 121, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
