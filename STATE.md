@@ -28,6 +28,10 @@ land-suite/verify-fast/verify-full never run.
 - **Merge re-derivation:** `check_sizes --write` filtered to the 50 touched code paths (14 lowered,
   28 added; the 247 sub-50 rows kept), both ≥50 pins moved (`PINNED_ROWS_50`, `PINNED_WRITTEN_50`);
   report and wall stamps refreshed at the committed tree.
+- **Merge defect fixed:** the projection doc's `explain_provenance.py:569` citation pointed past the
+  end after pass 1 split the provenance rows into `scripts/explain_provenance_rows.json`; re-pointed to
+  `scripts/explain_provenance_rows.json:903`, `check_doc_citations.py` green and sabotage 47/47 BITE
+  green (was 46/47, 1 BASELINE RED).
 
 ## Next command
 Nothing pending: lane at its final commit; re-review and landing are the manager's (`make land-suite`
