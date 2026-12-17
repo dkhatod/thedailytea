@@ -36,7 +36,7 @@ import httpx
 HOST_CONCURRENCY = 8
 #: Token bucket: burst then refill rate (requests a second) per host.
 HOST_BURST = 8
-HOST_RATE_PER_S = 8.0
+HOST_RATE_PER_S = 32.0
 
 #: The synthetic answer a deferred request gets, and the header that names it.
 DEFERRED_STATUS = 429
