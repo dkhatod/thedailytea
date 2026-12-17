@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T17:00:00-05:00", "stamp": "observed", "why": "lane start; brief + pass2 review read"}
+{"t": "2026-12-17T17:00:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "2026-12-17T17:03:00-05:00", "stamp": "observed", "cmd": "git fetch; git coworktree add -b lane/compose-prefix-cache-1-pass3 /tmp/wt-cpc1p3 lane/compose-prefix-cache-1-pass2", "exit": 0}
 {"t": "2026-12-17T17:05:00-05:00", "stamp": "observed", "cmd": "uv run pytest -q backend/tests/test_curated_fill_ladder.py::test_the_ladder_runs_on_the_settled_paper_and_fills_it backend/tests/test_curated_crown.py::test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost", "exit": 1, "why": "reproduced both reds at d8cd7f7ce: 2 failed (ladder never measured; floor wins the trade)"}
 {"t": "2026-12-17T17:12:00-05:00", "stamp": "observed", "cmd": "fix stale seams: patch fill_ladder._fill_openings (bound by value) and search.templates_for (arrange_compat delegates there)", "exit": 0, "why": "red->green: 2 passed in 0.12 s; tests unchanged since 34d5c55b4, both splits are the stale seam, no behaviour change"}
@@ -65,18 +65,23 @@
 ## Checks at the final tree
 
 - Owning tests: 12 files (budget, fill ladder, crown, fanout, flow memo, compose settle, settle
-  cost, curated naming, architecture, rederive_docs, land_train_derived_docs, script CLI imports) —
-  final run result recorded in the final row above (fixed land-train dynamic pin; see next).
+  cost, curated naming, architecture, rederive_docs, land_train_derived_docs, script CLI imports)
+  — **93 passed, 1 xfailed in 180.72 s**; the two named tests alone: **2 passed in 0.16 s**.
 - `make check-sizes-changed BASE=0ddc4e9c1`: 152 changed files, **0 over budget**, 2 over ceiling
   named debt (`harness/tests/test_visibility_lake.py`, `scripts/explain_gates.py`).
 - `make verify-static-delta BASE=0ddc4e9c1`: **PASS** (0 introduced ruff/format/pyrefly/sizes).
 - `uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1`: exit 0, 4 seam checks
   (composition, curated, schema).
-- `rederive.py` at the FINAL commit: pins match; census 96, EXPECTED 182, reachable 322.
-- `parameter_proofs.py`: 17/17 proved, 0 red.
-- `tip-audit --require-tip`: receipt is the lander's (recorded in final report).
-- `log-lint`: this log green (no red for pass3).
-- No merge, no push; never ran land-suite / verify-fast / verify-full.
+- `rederive.py` at the FINAL commit: pins match; census 96, EXPECTED 182, reachable 322; 0 of 4
+  walls stale (sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76 — all green at
+  `40c5ff0d9`); report page green.
+- `tip-audit --require-tip`: **69/70**, only red = `suite green at this tree` (the lander's
+  suite receipt, read at b0e73c4a51e7; the lane never runs land-suite / verify-fast / verify-full).
+- `log-lint`: pass3 log **green**; 20 pre-existing tracked reds unchanged.
+- `verify-changed BASE=0ddc4e9c1`: **not re-run** — pass2's run hit the 600 s pytest cap (exit 124
+  at 2154/7311, 0 failing) and the shared KIT_GUARD capacity was held; owning selection + static
+  delta stand in per the brief.
+- No merge, no push.
 
 ## Dead ends and notes for the next lane
 
