@@ -7,7 +7,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T12:02:16-05:00", "stamp": "observed", "why": "lane start; read brief, HEAD.md, review json, lane worklog"}
+{"t": "2026-12-17T12:02:16-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "2026-12-17T12:05:00-05:00", "stamp": "observed", "cmd": "git coworktree add -b lane/floor-land-check-sizes-base-pass2 /tmp/wt-fcsb2 origin/land/final5 && git merge --no-edit 3f7571191", "exit": 0, "why": "stacked merge; 6 conflicts resolved to base for derived/STATE/doc"}
 {"t": "2026-12-17T12:12:00-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_land_check_sizes.py -q", "exit": 1, "why": "red first: 4 failed (sizes_argv missing, land_train argv unpaired, verify_commit proof RED no summary line, sweep 5 offenders)"}
 {"t": "2026-12-17T12:14:00-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_verify_commit.py::test_nothing_changed_against_the_base_is_named_vacuous -q", "exit": 1, "why": "red first: Fake argv lacked --base"}
@@ -110,8 +110,13 @@ test instead of silently reaching HEAD == BASE.
   `verdict.py` 517/518, `static_delta.py` 341/341, `sabotage_catalogue.py` 259/259,
   `test_verify_commit.py` 471/471.
 - Walls: sabotage 47/47 BITE, parameter-proofs 17/17, scenarios 49, parity 76 passed at
-  `84b038679`; census 96 universe / 88 orphans, tip-audit consumers 92|27|5|15|45, sum 306,
+  `84b038679`; census 96 universe / 88 orphans, tip-audit consumers 93|27|5|15|46, sum 307,
   reachable live 306 / manual 8, `PINNED_WRITTEN_50` c3ef569e...
+- Checks: `verify-changed BASE=34d5c55b4` red once (`test_static_delta_base_env` saw the sweep's
+  uncommitted `ast.AST` annotation) then green; `static_delta --base 34d5c55b4` PASS 0 introduced /
+  0 pre-existing; `check_sizes --changed 34d5c55b4 --base 34d5c55b4` 17 files 0 over budget; seam
+  gate 0 touches; `tip-audit --require-tip` 69/70 with the suite receipt red (the lander's) and
+  0 of 4 walls STALE; `log-lint` own log green (36 historical logs red on base).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 

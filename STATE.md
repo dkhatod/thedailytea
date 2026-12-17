@@ -8,25 +8,32 @@ Worklog `evidence/worklogs/lanes/floor-land-check-sizes-base-pass2.md`.
 ## Done
 
 - One owner: `verdict_sources.sizes_argv(base, script=...)` returns
-  `("scripts/check_sizes.py", "--changed", base, "--base", base)` and `SIZES_COMMAND` derives from
-  it. Switched all callers: land_check, land_gate, quick, ops_queue, verdict, verdict_sources,
-  static_delta, sabotage_catalogue, verify_commit, land_train (Makefile's two spellings stay pinned
-  by `test_the_makefile_size_callers_pair_changed_with_the_same_base`).
-- `verify_commit._check_sizes` now measures `--changed <base> --base <base>` and its proof-row
-  label names the pair; `land_train.default_per_branch` uses the pair (and the redundant
-  `default_suite` wrapper was dropped to stay at budget).
-- Red-first tests: `test_land_check_sizes.py` helper/argv/real-HEAD==BASE proof-row/sweep
-  tests; `test_verify_commit.py`'s vacuous test pins the Fake's `check_sizes.py`
-  argv. `executed` moved to `verdict_answer` (pure rule) and re-exported to stay under
-  `verdict_sources.py`'s 537 budget; `sabotage_discovery` Makefile guard regex now requires
-  `--base`.
+  `(script, "--changed", base, "--base", base)` and `SIZES_COMMAND` derives from it. All callers
+  switched: land_check, land_gate, quick, ops_queue, verdict, verdict_sources, static_delta,
+  sabotage_catalogue, verify_commit, land_train (Makefile's two spellings stay pinned by test).
+- `verify_commit._check_sizes` and `land_train.default_per_branch` pass the pair; `executed` moved
+  to `verdict_answer` (re-exported) to keep budgets; `default_suite` wrapper dropped.
+- Red-first tests: `scripts/tests/test_land_check_sizes.py` (helper argv, land_train argv, real
+  HEAD==BASE verify_commit proof row, AST+Makefile caller sweep, synthetic unpaired); the
+  `test_verify_commit.py` vacuous test pins the Fake's `check_sizes.py` argv.
+- Derived at the merged tip: census 96/88, reachable live 306 / manual 8 (land_gate healed), §3/§6
+  and wall matrix re-quoted, report page, `PINNED_WRITTEN_50` c3ef569e..., lowered budgets recorded
+  (land_train 681, verdict 517, verdict_sources 534), four walls signed green, then sabotage and
+  parameter-proofs re-read at `5d5052557` after the worklog moved the census; stamps at
+  `84b038679`/`5d5052557`, all four fresh at the tip.
+
+## Verified
+
+`rederive.py` clean at the tip; `make verify-changed BASE=34d5c55b4` green after the pyrefly
+`ast.expr` fix; `static_delta --base 34d5c55b4` PASS; `check_sizes --changed 34d5c55b4 --base
+34d5c55b4` 0 over; seam gate 0 touches; `tip-audit --require-tip` 69/70 (suite receipt red is the
+lander's, 0 of 4 walls STALE); `log-lint` own log passes (36 historical red on base).
 
 ## Next command
 
-`rederive.py` on the clean tree after this commit; then re-quote pinned docs/test pins, refresh
-only stale walls, `make verify-changed BASE=34d5c55b4`, `check_sizes --changed`, `static_delta`,
-seam gate, `tip-audit --require-tip`, `make log-lint`.
+Lander: run `make land-suite` on the clean tree, commit `evidence/suite_green.json` alone, then
+`make land-check BASE=34d5c55b4 LANE=...`, merge, push.
 
 ## Open question
 
-None. Suite receipt red is the lander's.
+None. `check_sizes.py`'s refusal with no `--base`, no claim and no diff is kept by contract.
