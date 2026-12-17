@@ -16,14 +16,14 @@ import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
 PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cbf2"
-#: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
-#: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
-#: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
-#: test_visibility_report_windows.py and test_verify_changed_selection.py;
-#: selection-cost-pass2 adds pointers.py, reports_sql/selection.py,
-#: report_stability_lake.py, test_visibility_report_selection.py; blind-selection-edges-pass2
-#: adds test_blind_inventory.py; ci-calls-floor-pass2 adds test_ci_names_the_size_gate.py.
-PINNED_WRITTEN_50 = "d4bef777e29d7c7f75907d851afe7a371d418f8809864ca4a3739867ec5b4a25"
+#: this branch adds land_check.py, test_land_check.py; land/final5 adds test_view_claims.py;
+#: test-window-receipts adds reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
+#: test_visibility_report_windows.py, test_verify_changed_selection.py; selection-cost-pass2 adds
+#: pointers.py, reports_sql/selection.py, report_stability_lake.py,
+#: test_visibility_report_selection.py; blind-selection-edges-pass2 adds test_blind_inventory.py;
+#: ci-calls-floor-pass2 adds test_ci_names_the_size_gate.py; curated-prune-templates adds
+#: test_curated_walk_templates.py.
+PINNED_WRITTEN_50 = "4931a9e83809d4341c02a8af31e093afd00ed5aa62ad558b75b26c85d66ad19a"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

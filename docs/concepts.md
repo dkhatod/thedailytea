@@ -252,7 +252,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 211 | 207 |
-| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 202 | 9 |
+| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 203 | 9 |
 | `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 197 | 310 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 193 | 32 |
 | `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 114 | 235 |

@@ -71,7 +71,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (198 ADRs, by number)
+### Everything else (199 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -198,6 +198,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0088** — amendment 36 — the page's words, the publisher's name, the picture's words — amendment 36 — the page's words, the publisher's name, the picture's words *(prose)*
 - **ADR-0088** — amendment 37: a room past the floor owes an account — amendment 37: a room past the floor owes an account
 - **ADR-0088** — amendment 37 — two quotations large, the rest read in the measure — amendment 37 — two quotations large, the rest read in the measure *(prose)*
+- **ADR-0088** — amendment 38: the curated walk does not compose the template family — amendment 38: the curated walk does not compose the template family *(tracked)*
 - **ADR-0088** — the curated engine sets the pages, and the reader draws them — the curated engine sets the pages, and the reader draws them
 - **ADR-0089** — a curated edition stores its page plans in their own table, and the reader draws them — a curated edition stores its page plans in their own table, and the reader draws them
 - **ADR-0089** — amendment 21 — the measured picture palette and the ordered ground — amendment 21 — the measured picture palette and the ordered ground *(prose)*

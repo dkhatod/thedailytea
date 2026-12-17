@@ -1,11 +1,11 @@
 {
-  "digest": "f2ece967e6ba02ee4c33e50d1a3d8b67515bcf32a061af97e31394d20312105c",
-  "sha": "1dfc6e570e02c164daa396c74ceff4800d3b3a42",
+  "digest": "37870bc209200904d75b76fbdd9d13ab79dcbedae098e6ff72bcbbdeba2997e1",
+  "sha": "7013eb25bee3913b3064fc0567ef87fdade300ad",
   "passed": 1867,
   "failed": 0,
   "skipped": 4,
-  "seconds": 363.7,
+  "seconds": 345.5,
   "workers": "auto",
   "junit": ".cache/land_suite_junit.xml",
-  "when": "2026-12-17T04:55:09Z"
+  "when": "2026-12-17T06:49:14Z"
 }
