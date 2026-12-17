@@ -1,6 +1,6 @@
 # STATE — lane grab-completeness-2
 
-**Status: complete on branch `lane/grab-completeness-2` (no merge, no push).**
+**Status: complete on branch `lane/grab-completeness-2` (no merge, no push); tip bbd4f25e1.**
 Base: `origin/land/final5` @ 34d5c55b4 + merge `lane/refresh-decisions-1` @ 0b368a6c6 (merge commit
 894127268). Worktree `/tmp/wt-gc2`. Brief `harness-local/agent-workflow/briefs/grab-completeness-2.md`.
 Skip OptMem. Worklog: `evidence/worklogs/lanes/grab-completeness-2.md`. Study:
@@ -28,9 +28,9 @@ the main checkout's `harness-local`).
 - `static_delta --base 34d5c55b4`: PASS (ruff, format, pyrefly, sizes all 0 introduced).
 - `rederive` clean at 061db8cb0: census 97/89, reachable 306, report updated; walls read (sabotage
   46/47 red read, 1 baseline red, parameter-proofs 17/17, scenarios 49, parity 76) recorded.
-- `tip-audit --require-tip`: only RED is the suite receipt (stale at 99eede796287) — the lander
-  runs `make land-suite`; four walls OK.
-- `seam check` and `log-lint`: run at final commit (see report/worklog).
+- `tip-audit --require-tip`: 69/70 · 1 red · 0/4 walls STALE — only RED is the suite receipt
+  (stale at 99eede796287), the lander runs `make land-suite`; four walls OK.
+- seam gate PASS (3 checks: plugins, schema); `log-lint` clean for `grab-completeness-2.md` (target exit 1 is other lanes' reds).
 - `make verify-changed BASE=34d5c55b4`: NOT run — `make impact-base` names the fallback
   (plugins opened by path → whole-suite `verify-fast`), which a lane must never start.
 
