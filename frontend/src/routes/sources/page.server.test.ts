@@ -30,7 +30,6 @@ describe('scheduled compose status', () => {
 			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
 			if (path === '/v1/profiles/other') return { ok: false, status: 404 };
 			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [{ id: 42 }] } };
-			if (path.endsWith('/layout')) return { ok: false, status: 404 };
 			return { ok: true, data: [] };
 		});
 		const event = { ...makeEvent(new FormData()), params: { slug: 'paper-1' }, url: new URL('http://localhost/sources') };
@@ -147,13 +146,26 @@ describe('the save action', () => {
 	});
 });
 
+describe('the legacy layout model is gone (ADR-0088 am.09)', () => {
+	it('reads no /layout and offers no blockLook action', async () => {
+		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
+			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
+			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
+			return { ok: true, data: [] };
+		});
+		const event = { ...makeEvent(new FormData()), params: { slug: 'paper-1' }, url: new URL('http://localhost/papers/paper-1/sources') };
+		await load(event as unknown as Parameters<typeof load>[0]);
+		expect(fetchMock.mock.calls.map((call) => String(call[1]))).not.toContain('/v1/profiles/paper-1/layout');
+		expect(Object.keys(actions)).not.toContain('blockLook');
+	});
+});
+
 describe('sources belong to a paper (ADR-0140)', () => {
 	beforeEach(() => {
 		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
 			if (path === '/v1/profiles/default' || path === '/v1/profiles/paper-1') return { ok: true, data: { id: 'paper-1' } };
 			if (path === '/v1/profiles/other') return { ok: false, status: 404 };
 			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
-			if (path.endsWith('/layout')) return { ok: false, status: 404 };
 			return { ok: true, data: [] };
 		});
 	});
@@ -176,7 +188,6 @@ it('loads the requested paper rather than the default paper', async () => {
 		if (path === '/v1/profiles/paper-2') return { ok: true, data: { id: 'paper-2', name: 'Second paper' } };
 		if (path === '/v1/profiles/default') return { ok: true, data: { id: 'paper-1' } };
 		if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [] } };
-		if (path.endsWith('/layout')) return { ok: false, status: 404 };
 		return { ok: true, data: [] };
 	});
 	const { load: paperLoad } = await import('../papers/[slug]/sources/+page.server');
