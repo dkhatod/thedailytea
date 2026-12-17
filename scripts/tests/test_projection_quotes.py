@@ -107,34 +107,58 @@ def test_a_moved_census_rewrites_every_family_and_a_second_write_is_identical(
     assert pq.run(root, write=True) == 0
     doc = (root / DOC).read_text(encoding="utf-8")
     view = (root / VIEW).read_text(encoding="utf-8")
-    for needle in (
-        "| `scripts/adoption.py` | 595 |",
-        "380 B default / 19 999 B map / 1 400 B one gate",
-        "catalogue: 49 gates",
-        "**22**",
-        "brief 631\u2013859 B / `--full` 4 703\u20135 068 B",
-        "418 B (measured)",
-        "71 checks",
-        "`--json` 8 601\u20138 711 B",
-        "380 B / 19 999 B",
-        "2 201 B + 2 \u00d7 repo path",
-        "2 239 B at a 19-char path, 2 247 B at 23 chars",
-        "445 B + 1 \u00d7 repo path",
-        "464 B at a 19-char path, 468 B at 23 chars",
-        "86 + 85 + 92 + 45 = 308 file mentions",
-        "| **sum of the 8** | 2043 | 527 | 1094 | 422 |",
-        "1 801 foldable lines",
-        "**1 801**",
-        "(811 of them page formatting",
-        "(755 lines total; 198 render lines",
-        "the **4 different-things' renderers** (224 lines)",
-        "1 801 foldable lines before byte-identity",
-        "sabotage 39",
-        "35 of the 96 universe modules are in a wall input set",
-    ):
+    counts = data["counts"]
+    base = data["byte_baselines"]
+    split = data["line_split"]
+    fold = split["fold"]
+    walls = data["wall_inputs"]
+    cons = data["consumers"]
+    adoption = next(o for o in data["orphans"] if o["module"] == "scripts/adoption.py")
+
+    def space(n: int) -> str:
+        return f"{n:,}".replace(",", " ")
+
+    def rng(pair: dict[str, int]) -> str:
+        return f"{space(pair['min'])}\u2013{space(pair['max'])}"
+
+    totals = [cons[t]["total"] for t in ("explain", "selftest", "tip-audit", "scorecard")]
+    needles = (
+        f"| `scripts/adoption.py` | {adoption['lines']} |",
+        f"{space(base['explain brief'])} B default / {space(base['explain map'])} B map / "
+        f"{space(base['explain one gate'])} B one gate",
+        f"catalogue: {data['explain_catalogue']['gates']} gates",
+        f"brief {rng(base['selftest brief'])} B / `--full` {rng(base['selftest full'])} B",
+        f"{space(base['tip-audit'])} B (measured)",
+        f"{base['tip-audit checks']} checks",
+        f"`--json` {rng(base['scorecard json'])} B",
+        f"{space(base['explain brief'])} B / {space(base['explain map'])} B",
+        f"{space(base['test-taxonomy report']['fixed'])} B + 2 \u00d7 repo path",
+        f"{space(base['test-taxonomy report']['fixed'] + 2 * 19)} B at a 19-char path, "
+        f"{space(base['test-taxonomy report']['fixed'] + 2 * 23)} B at 23 chars",
+        f"{space(base['value-report refusal']['fixed'])} B + 1 \u00d7 repo path",
+        f"{space(base['value-report refusal']['fixed'] + 19)} B at a 19-char path, "
+        f"{space(base['value-report refusal']['fixed'] + 23)} B at 23 chars",
+        f"{' + '.join(str(t) for t in totals)} = {sum(totals)} file mentions",
+        f"| **sum of the 8** | {split['sum']['total']} | {split['sum']['render']} | "
+        f"{split['sum']['logic']} | {split['sum']['overhead']} |",
+        f"{space(fold['total'])} foldable lines before byte-identity",
+        f"**{space(fold['total'])}**",
+        f"({fold['page_formatting_logic']} of them page formatting",
+        f"({fold['one_off_halves']['total']} lines total; "
+        f"{fold['one_off_halves']['render']} render lines",
+        f"the **{fold['different_renderers']['modules']} different-things' renderers** "
+        f"({fold['different_renderers']['render']} lines)",
+        f"sabotage {walls['sabotage']['paths']}",
+        f"({walls['universe_in_any']} of the {counts['universe']} universe modules are in a "
+        "wall input set",
+    )
+    for needle in needles:
         assert needle in doc, f"rewritten doc lost {needle!r}"
-    assert "full_budget_bytes=19999," in view
-    assert "full_budget_bytes=418," in view
+    assert re.search(rf"\*\*{data['flags']['json']}\*\*\s+scripts/harness modules", doc), (
+        "the --json flag count did not move"
+    )
+    assert f"full_budget_bytes={base['explain map']}," in view
+    assert f"full_budget_bytes={base['tip-audit']}," in view
     assert "full_budget_bytes=7051," in view, "a non-census budget must not move"
     assert "full_budget_bytes=504," in view
 
