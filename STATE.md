@@ -8,18 +8,17 @@ base `origin/land/final5` = `90565a148`.
 
 ## Last thing that worked
 
-Red test committed alone: `uv run pytest scripts/tests/test_agent_context_layers.py -q` -> **3 failed**
-(missing index / no CONTEXT.md). This is the red-first proof; the test goes green when the eight
-context files, the index and the template stay honest.
+Eight `CONTEXT.md` files (curated, composition, core, services, repositories, scripts, harness, docs)
+and the index landed; `uv run pytest scripts/tests/test_agent_context_layers.py -q` -> **3 passed**;
+`uv run python scripts/check_doc_citations.py` -> exit 0; `vocab.py` -> 0 reds.
 
 ## Next command
 
-Write the eight `CONTEXT.md` files + `docs/agent-context/README.md`, run the test green, then delete the
-three tombstone docs, run `make verify-changed BASE=90565a148`, `check_sizes --changed`,
-`static_delta --base 90565a148`, seam gate, `rederive.py`, `tip-audit --require-tip`, `make log-lint`.
-Never land-suite/verify-fast/verify-full; no merge/push.
+Delete `docs/composer-design.md`, `docs/layout-and-rendering.md`, `docs/paper-page-design.md` (checked:
+no active `origin/lane/*` branch touches or cites them; only the old 24694bc79 tombstone commit did).
+Then run `make verify-changed BASE=90565a148`, `check_sizes --changed`, `static_delta --base`,
+seam gate, `rederive.py`, `tip-audit --require-tip`, `make log-lint`, worklog + study.
 
 ## Open question
 
-Whether the three "Expired." tombstone docs can be deleted without moving `check_doc_citations` floors
-or census/concept pins — checked below at the final commit (`rederive.py`).
+Whether the delete moves any census/concept pin — re-derived with `rederive.py` at the final commit.
