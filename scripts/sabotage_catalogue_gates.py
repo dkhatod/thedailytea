@@ -638,5 +638,4 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the old sentence: any deletion fell back whatever surviving statements named the "
         "path. A renamed test that still imports the deleted module belongs to the selection.",
     ),
-
 )

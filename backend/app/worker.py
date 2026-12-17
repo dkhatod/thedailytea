@@ -30,6 +30,12 @@ from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.jobs import COMPOSE, INGEST
 from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+from app.services.worker_refresh import (  # noqa: F401 — re-exported for callers and tests
+    _fetch_client,
+    _fetch_one,
+    _refresh,
+    refreshes_before_compose,
+)
 from app.worker_boot import (
     RUN_WORKER_ENV,
     beat_once,
@@ -38,12 +44,6 @@ from app.worker_boot import (
     catalog_plugins,
     register_plugins,
     worker_id,
-)
-from app.services.worker_refresh import (  # noqa: F401 — re-exported for callers and tests
-    _fetch_client,
-    _fetch_one,
-    _refresh,
-    refreshes_before_compose,
 )
 from app.worker_telemetry import JobTelemetry
 
@@ -105,6 +105,7 @@ async def _pool_is_empty(
         {"u": user_id, "p": profile_id},
     )
     return bool(row.scalar_one())
+
 
 async def _queue_ingest(
     session: AsyncSession, *, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID
