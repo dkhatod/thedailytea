@@ -404,7 +404,7 @@ def test_a_moved_remote_stops_without_force(
     rec = Recorder()
     assert _train(root, ["lane/b"], rec, tmp_path, base=old) == 1
     out = capsys.readouterr().out
-    assert "moved" in out.lower()
+    assert f"STOP: the remote origin/{TRUNK} moved: expected the floor {old[:10]}" in out
     assert _remote(root) == moved, "the remote is never force-pushed"
     assert rec.suite_calls == 1, "the suite ran once at the tip before the push was refused"
 
