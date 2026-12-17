@@ -868,7 +868,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 611,
+   "lines": 610,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3048,7 +3048,7 @@
    "renderer": 35,
    "printer": 53
   },
-  "orphan_lines": 39549,
+  "orphan_lines": 39548,
   "views_without_ir": 0
  }
 }
