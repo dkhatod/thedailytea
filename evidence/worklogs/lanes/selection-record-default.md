@@ -91,7 +91,12 @@ A first `make land-suite` after the merge read 6 failed / 1848 passed in 986 s:
    wall inputs (scenarios 127 → 119; `scripts/lanes.py` is parameter-proofs only now) — all
    followed `census.json`.
 4. `test_mem_profile::test_the_real_guard_writes_a_line_this_parser_reads` — 30 s memguard cap
-   hit under 1848 concurrent tests; passes alone (41 s) — load flake, not a defect.
+   hit under 1848 concurrent tests; passes alone (41 s) — load flake, not a defect. Root cause
+   measured: the test's clean env leaves the guard **queuing** for a core (`capacity.py guard`):
+   41 s idle vs 0.9 s with `MEMGUARD_CAPACITY=0`. The test reads the receipt line, not admission,
+   so it now sets `MEMGUARD_CAPACITY=0` (the documented `capacity=off` switch) — the one fix
+   outside this brief's files, made because the flake blocked the suite receipt (hit 2 of 3
+   land-suite runs).
 
 ## Dead ends and their price
 
