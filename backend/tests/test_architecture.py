@@ -46,6 +46,9 @@ REQUIRED_CONTRACTS = {
     "Core does not import features",
     "Repositories are reached through services",
     "The fetch layer does not depend on domain layers",
+    "The curated engine imports no app layer",
+    "The curated editor imports facts and contracts only",
+    "The curated flow pours with the typesetter only",
 }
 
 

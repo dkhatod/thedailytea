@@ -29,6 +29,9 @@ and the table below.
 | Layer | Context file | Governing doc | What it owns |
 |---|---|---|---|
 | `backend/app/curated/` | `backend/app/curated/CONTEXT.md` | `docs/composition-engine-decisions.md`, `docs/art-direction.md`, `docs/adr/0088-the-curated-engine.md` | the editorial engine's stages, style data, one `Refusal` type |
+| `backend/app/curated/contracts/` | `backend/app/curated/contracts/CONTEXT.md` | `docs/composition-engine.md`, `docs/adr/0088-the-curated-engine.md` | the shared shapes every curated stage reads; contract changes amend the ADR |
+| `backend/app/curated/facts/` | `backend/app/curated/facts/CONTEXT.md` | `docs/composition-engine.md`, `docs/adr/0088-the-curated-engine.md` | reading one stored item into the contracts (`backend/app/curated/facts/build.py::build_facts`) |
+| `backend/app/curated/flow/` | `backend/app/curated/flow/CONTEXT.md` | `docs/composition-engine.md`, `docs/adr/0088-the-curated-engine.md` | pouring pages from the editorial plan (`backend/app/curated/flow/book.py::compose`) |
 | `backend/app/composition/` | `backend/app/composition/CONTEXT.md` | `docs/composition.md` (superseded for the page model), `harness/harness.toml` | the legacy composer pipeline still used by legacy editions |
 | `backend/app/core/` | `backend/app/core/CONTEXT.md` | `docs/ARCHITECTURE.md`, `docs/extension-seams.md`, `backend/app/core/models/README.md` | pure helpers, preference rules, the ONNX picture models |
 | `backend/app/services/` | `backend/app/services/CONTEXT.md` | `docs/ARCHITECTURE.md`, `docs/user-flows.md` | orchestration, job stages, the persistence boundary |
