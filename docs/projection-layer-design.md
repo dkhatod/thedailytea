@@ -135,7 +135,7 @@ named patterns.
 | `scripts/test_health.py` | 342 | renderer | test-health, test-taxonomy | collected | taxonomy queue + collected.json -> test health |
 | `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected, taxonomy | taxonomy queue -> the deletion-queue page |
 | `scripts/toolbelt_card.py` | 202 | printer | card, help | card_doc, explain_tables | explain_tables PROVENANCE -> the toolbelt card |
-| `scripts/trial_report.py` | 691 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
+| `scripts/trial_report.py` | 694 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
 | `scripts/view.py` | 406 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
@@ -400,7 +400,7 @@ Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/de
 `scripts/edition_reel/loop.py` → scenarios + parity.
 
 **The trap, corrected against the live tree:** `tip-audit`'s *page definition* that the walls
-watch is its `harness/selftest.toml` row (lines 115, 654; all four walls) and its catalogue rows in
+watch is its `harness/selftest.toml` row (lines 115, 662; all four walls) and its catalogue rows in
 the `explain_*` tables (parity / parameter-proofs / scenarios) — **not** `scripts/tip_audit.py`,
 `tip_inputs.py`, `tip_stamps.py` or `tip_stamps.json`, which are in **none** of the four input
 sets today. `parity` is the wall that watches it because `parity`'s command includes

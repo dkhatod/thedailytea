@@ -1631,7 +1631,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 691,
+   "lines": 694,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -3130,7 +3130,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41654,
+  "orphan_lines": 41657,
   "views_without_ir": 0
  }
 }
