@@ -48,6 +48,8 @@ class MeasureMemo:
         self.renders: dict[tuple[Any, ...], tuple[Any, ...]] = {}
         self.bands: dict[tuple[Any, ...], tuple[Any, ...]] = {}
         self.composed: OrderedDict[str, Any] = OrderedDict()
+        self.slots: dict[tuple[int, str], tuple[object, frozenset[str]]] = {}
+        self.scale_keys: dict[int, tuple[object, str]] = {}
         self._digests: dict[int, tuple[object, str]] = {}
         self._facts_digests: dict[int, tuple[object, str]] = {}
         self._candidate_keys: dict[int, tuple[object, str]] = {}
@@ -238,6 +240,38 @@ BAND_FORM_FIELDS = (
 )
 
 
+def item_key(memo: MeasureMemo | None, item: Any) -> str | None:
+    """The canonical content digest of an `ItemFacts`, or None for no item.
+
+    A caller may build an equal copy of an item (a cut slice does); keying on object identity
+    made every re-render of an unchanged body a miss. The digest is cached on the object.
+    """
+    if item is None:
+        return None
+    if memo is None:
+        return hashlib.sha256(item.model_dump_json().encode()).hexdigest()
+    return memo.digest(item)
+
+
+def scale_key(memo: MeasureMemo, type_scale: Any) -> str:
+    """The canonical content of a `TypeScale`: equal tables share one render cache key.
+
+    A caller may build a fresh `TypeScale()` (or a frame's scaled copy) per call; keying on
+    object identity made every such call a miss even though the table is the same. The
+    default is the hot path and answers without serializing.
+    """
+    if type_scale is None:
+        return "default"
+    if not getattr(type_scale, "roles", None) and type_scale.text == 1.0 and type_scale.display == 1.0:
+        return "default"
+    hit = memo.scale_keys.get(id(type_scale))
+    if hit is not None and hit[0] is type_scale:
+        return hit[1]
+    value = type_scale.model_dump_json()
+    memo.scale_keys[id(type_scale)] = (type_scale, value)
+    return value
+
+
 def band_answer(
     memo: MeasureMemo,
     compute: Any,
@@ -263,7 +297,7 @@ def band_answer(
         tuple(getattr(form, name) for name in BAND_FORM_FIELDS),
         story,
         width,
-        id(type_scale),
+        scale_key(memo, type_scale),
     )
     hit = memo.bands.get(key)
     if (
@@ -271,7 +305,6 @@ def band_answer(
         and hit[0] is style
         and hit[1] is cuts
         and hit[2] is facts
-        and hit[3] is type_scale
         and hit[4] is shape
     ):
         memo.hits["band"] += 1

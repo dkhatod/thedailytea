@@ -86,11 +86,25 @@ def test_the_same_inputs_answer_one_compose_key_and_any_difference_another() -> 
 def test_the_render_cache_keys_on_every_block_context_field() -> None:
     style, _plan, facts, cuts = _edition_and_facts()
     item = next(iter(facts.values()))
-    real = BlockContext(values={"item.title": "A title"}, item=item, type_scale=TypeScale())
+    real = BlockContext(
+        values={"item.brief": "A brief", "item.title": "A title"},
+        item=item,
+        type_scale=TypeScale(),
+    )
     base = _render_key(style, "row-cell-brief", real, 220, cuts, None)
     assert base is not None
+    # A slot the block's own tree never names is not in the render key; the read slot is.
+    unread = _render_key(
+        style,
+        "row-cell-brief",
+        cast(Any, dataclasses.replace)(real, values={"item.brief": "A brief", "item.title": "x"}),
+        220,
+        cuts,
+        None,
+    )
+    assert unread == base
     changes = {
-        "values": {"item.title": "Another"},
+        "values": {"item.brief": "Another", "item.title": "A title"},
         "item": None,
         "rows": ("row",),
         "open": True,
