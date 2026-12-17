@@ -261,16 +261,24 @@ class _Run:
         return subprocess.CompletedProcess(list(argv), 0, stdout="", stderr="")
 
 
-def _selection(**overrides: object) -> Selection:
-    base: dict[str, object] = {
-        "base": "HEAD",
-        "changed": ("scripts/mod.py",),
-        "tests": ("scripts/tests/test_mod.py",),
-        "universe": 2,
-        "importers": 1,
-    }
-    base.update(overrides)
-    return Selection(**base)  # type: ignore[arg-type]
+def _selection(
+    *,
+    changed: tuple[str, ...] = ("scripts/mod.py",),
+    tests: tuple[str, ...] = ("scripts/tests/test_mod.py",),
+    data: tuple[str, ...] = (),
+    fallback: str = "",
+    rule: str = "",
+) -> Selection:
+    return Selection(
+        base="HEAD",
+        changed=changed,
+        tests=tests,
+        universe=2,
+        importers=1,
+        data=data,
+        fallback=fallback,
+        rule=rule,
+    )
 
 
 def _doc_only(_root: Path, _base: str) -> Selection:
