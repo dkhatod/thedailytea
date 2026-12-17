@@ -22,12 +22,22 @@ import-linter contracts in `pyproject.toml`, which own the dependency boundaries
 from __future__ import annotations
 
 import ast
+import tomllib
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CURATED = ROOT / "backend" / "app" / "curated"
 INDEX = ROOT / "docs" / "agent-context" / "README.md"
+PYPROJECT = ROOT / "pyproject.toml"
+
+#: The curated contracts `pyproject.toml` must keep, by name (the editor contract was renamed in
+#: the scaffolding lane: it reads facts and contracts, not the contracts alone).
+REQUIRED_CURATED_CONTRACTS = {
+    "The curated engine imports no app layer",
+    "The curated editor imports facts and contracts only",
+    "The curated flow pours with the typesetter only",
+}
 
 #: The engine stages, in structural order. `dev/` holds measurement fixtures and probes, not a
 #: stage, so it is named here only as an exclusion.
@@ -108,6 +118,13 @@ def _layers_table_rows() -> list[str]:
         token = cells[0].strip("`")
         rows.append(token)
     return rows
+
+
+def test_the_curated_contracts_are_named_in_pyproject() -> None:
+    config = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    names = {row["name"] for row in config["tool"]["importlinter"]["contracts"]}
+    missing = sorted(REQUIRED_CURATED_CONTRACTS - names)
+    assert not missing, f"curated contracts missing from pyproject.toml: {missing}"
 
 
 def test_duplicate_module_stems_are_a_shrink_only_ratchet() -> None:

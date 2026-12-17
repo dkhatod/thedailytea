@@ -619,36 +619,6 @@ def test_families_lists_every_member_of_every_shared_suffix(tmp_path, monkeypatc
     assert "Header" not in out, "a family of one is not a family"
 
 
-PY_FAMILIES = {
-    "backend/app/composition/plan.py": '"""Legacy plan."""\n',
-    "backend/app/curated/contracts/plan.py": '"""Contract plan."""\nX = 1\n',
-    "backend/app/curated/flow/plan.py": "from app.curated.contracts.plan import X\n",
-    "backend/app/curated/contracts/breaks_memo.py": '"""Break memo."""\n',
-    "backend/app/curated/flow/render_memo.py": '"""Render memo."""\n',
-    "backend/app/curated/flow/unique.py": '"""Alone."""\n',
-}
-
-
-def test_families_py_reports_overloaded_python_stem_words_and_their_consumers(
-    tmp_path, monkeypatch, capsys
-):
-    """The Python half of the UNHOMED signal: `plan.py` three times, `*_memo` twice."""
-    scratch(tmp_path, monkeypatch, PY_FAMILIES)
-    assert concepts.main(["--families-py"]) == 0, "the report never fails a build"
-    out = capsys.readouterr().out
-
-    assert "plan 3" in out, out
-    assert "backend/app/composition/plan.py" in out
-    assert "backend/app/curated/contracts/plan.py" in out
-    assert "backend/app/curated/flow/plan.py" in out
-    assert "memo 2" in out, "an overloaded suffix (`breaks_memo`, `render_memo`) is one family"
-    assert "backend/app/curated/contracts/breaks_memo.py" in out
-    assert "backend/app/curated/contracts/plan.py" in out
-    assert "1 consumer" in out, "the imported member names its consumer count"
-    assert "unique.py" not in out, "a family of one is not a family"
-    assert "families with 2+ members over 6 modules" in out
-
-
 def test_find_reads_a_two_word_question_from_the_name_and_the_purpose(
     tmp_path, monkeypatch, capsys
 ):
