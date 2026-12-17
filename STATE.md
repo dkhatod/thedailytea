@@ -45,6 +45,10 @@ red is the lander's), worklog.
 - `docs/projection-layer-design.md` §3 line counts re-derived: escape_rate 148 -> 147,
   land_check 641 -> 611 (`test_projection_census.py` 10 passed).
 - Seam gate `harness.py check --fail-on-seam --base 78da8f061`: no seam touches, exit 0.
+- `make verify-changed BASE=78da8f061` at the green revision: exit 0, 13 of 827 test
+  files selected, 178 passed / 1 skipped / 0 failed, static 9.3 s + tests 310.8 s = 323.2 s.
+- `tip-audit --require-tip` at 4d1941121: 70/71, the 1 red is the suite receipt (lander's;
+  never run `land-suite` in a lane), 0 walls stale.
 
 ## Last thing that worked
 
