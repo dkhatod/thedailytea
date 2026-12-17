@@ -20,7 +20,7 @@
 ## 1. Where I started, and why there
 
 Read `harness-local/agent-workflow/briefs/arm-pre-fixes.md` whole. The repository named in the
-prompt (`/Users/dkat/Documents/cs/tea-pgstack`) is a linked worktree sitting on
+prompt (`~/Documents/cs/tea-pgstack`) is a linked worktree sitting on
 `lane/capacity-acceptance` with 19 dirty paths and without `scripts/trial_report.py` (that file is
 on `origin/land/final5`, not on that branch), so I did not edit or switch it. I branched a fresh
 worktree off `origin/land/final5` — `941748db6`, after seeing it move twice while reading
