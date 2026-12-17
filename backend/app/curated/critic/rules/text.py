@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import re
 
-from app.curated.contracts.common import Reason
-
 from ..geometry import TOLERANCE_PX
-from ..reading import LIST_GROUPS, group_of, words_of
+from ..reading import LIST_GROUPS, words_of
 from .base import Context, RuleRow, _row
+from .cover_lead import leadrepeat as leadrepeat
+from .measure import measure_off as measure_off
 
 #: A heading keeps the lines after it, and the plan draws them within this many pixels
 #: (page kit §7.3: two lines of 24).
@@ -98,32 +98,6 @@ def orphan(ctx: Context) -> list[RuleRow]:
     return rows
 
 
-def leadrepeat(ctx: Context) -> list[RuleRow]:
-    """`check.mjs` `leadrepeat`: the cover prints the lead once, and not in its list (§5).
-
-    A rundown edition has no lead to print (the owner's decision of 16 November): nothing to
-    repeat, so nothing to report.
-    """
-    cover = next((page for page in ctx.plan.pages if page.role == "cover"), None)
-    if cover is None:
-        return [_row("leadrepeat.no_cover")]
-    lead = ctx.editorial.lead
-    if lead is None:
-        return []
-    rows: list[RuleRow] = []
-    marked = any(
-        box.primitive is not None
-        and box.primitive.item_id == lead
-        and group_of(box.primitive) in ("cover", "contents", "")
-        for box in ctx.boxes(cover)
-    )
-    if not marked:
-        rows.append(_row("leadrepeat.not_marked", cover.n, lead=lead))
-    if lead in cover.refs:
-        rows.append(_row("leadrepeat.listed", cover.n, lead=lead))
-    return rows
-
-
 def title(ctx: Context) -> list[RuleRow]:
     """A block's picture may be above or to the right of its title, never left."""
     findings: list[RuleRow] = []
@@ -142,48 +116,3 @@ def title(ctx: Context) -> list[RuleRow]:
                 ):
                     findings.append(_row("title.picture_left", page.n, item_id=picture.item_id))
     return findings
-
-
-def measure_off(ctx: Context) -> list[RuleRow]:
-    """A body column whose measure (characters per line) leaves the style's readable range.
-
-    **Stated, never charged** (the editorial-quality scout's Adopt-now list): this reading
-    is not in `RULES`, so it never enters `badness` and never enters the walk. It reads the
-    lines the composer already broke (`Primitive.lines`) on a story's own body primitive;
-    one finding per page and column width, carrying the widest line's character count, the
-    style's range, and the column's drawn width.
-    """
-    floor = ctx.style.tokens.measure_floor_chars
-    ceil = ctx.style.tokens.measure_ceil_chars
-    rows: list[RuleRow] = []
-    for page in ctx.plan.pages:
-        seen: set[tuple[int, int]] = set()
-        for box in ctx.texts(page):
-            primitive = box.primitive
-            if primitive is None or primitive.role != "body" or primitive.item_id is None:
-                continue
-            if len(primitive.lines) < 2:
-                continue
-            measure = max(len(line.text.strip()) for line in primitive.lines)
-            if floor <= measure <= ceil:
-                continue
-            column = (page.n, primitive.w_px)
-            if column in seen:
-                continue
-            seen.add(column)
-            rows.append(
-                RuleRow(
-                    Reason(
-                        kind="critic",
-                        code="critic.measure_off",
-                        params={
-                            "cpl": measure,
-                            "floor": floor,
-                            "ceil": ceil,
-                            "column_px": primitive.w_px,
-                        },
-                    ),
-                    page.n,
-                )
-            )
-    return rows

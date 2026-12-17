@@ -27,8 +27,8 @@ def test_blind_pairs_are_complete_counterbalanced_and_stable() -> None:
     pairs = pairwise.blind_pairs(items, seed=7)
     assert len(pairs) == 12
     assert len({frozenset((one.left, one.right)) for one in pairs}) == 6
-    assert Counter(one.left for one in pairs) == Counter({item: 3 for item in items})
-    assert Counter(one.right for one in pairs) == Counter({item: 3 for item in items})
+    assert Counter(one.left for one in pairs) == Counter(dict.fromkeys(items, 3))
+    assert Counter(one.right for one in pairs) == Counter(dict.fromkeys(items, 3))
     assert pairwise.blind_pairs(items, seed=7) == pairs
     assert all(one.left != one.right for one in pairs)
     # No page is always shown first.

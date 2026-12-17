@@ -117,7 +117,7 @@ def blind_pairs(items: Sequence[str], *, seed: int = 0) -> list[Pair]:
                 left, right = first, second
             pairs.append(Pair(f"{left}|{right}:a", left, right))
             pairs.append(Pair(f"{left}|{right}:b", right, left))
-    random.Random(seed).shuffle(pairs)
+    random.Random(seed).shuffle(pairs)  # noqa: S311 - a seeded draw, never a secret
     return pairs
 
 
@@ -164,7 +164,7 @@ def _bt_strengths(
 ) -> dict[str, float]:
     """The Bradley-Terry strengths by the MM update, summing to one."""
     count = len(names)
-    strengths = {name: 1.0 / count for name in names}
+    strengths = dict.fromkeys(names, 1.0 / count)
     for _ in range(500):
         updated: dict[str, float] = {}
         for name in names:
@@ -178,7 +178,7 @@ def _bt_strengths(
             updated[name] = wins.get(name, 0.0) / denominator if denominator else strengths[name]
         total = sum(updated.values())
         if total <= 0:
-            return {name: 1.0 / count for name in names}
+            return dict.fromkeys(names, 1.0 / count)
         updated = {name: value / total for name, value in updated.items()}
         change = max(abs(updated[name] - strengths[name]) for name in names)
         strengths = updated
@@ -220,10 +220,9 @@ def bradley_terry(
     point = _bt_from_contests(contests)
     if resamples <= 0:
         return {
-            name: Rating(strength=point[name], low=point[name], high=point[name])
-            for name in names
+            name: Rating(strength=point[name], low=point[name], high=point[name]) for name in names
         }
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 - a seeded bootstrap, never a secret
     draws: dict[str, list[float]] = {name: [] for name in names}
     for _ in range(resamples):
         sample = [contests[rng.randrange(len(contests))] for _ in contests]
@@ -281,11 +280,12 @@ def krippendorff_alpha(rows: Sequence[Sequence[float | None]], *, level: str = "
     width = max((len(row) for row in rows), default=0)
     columns: list[list[float]] = []
     for column in range(width):
-        values = [
-            float(row[column])
-            for row in rows
-            if column < len(row) and row[column] is not None
-        ]
+        values: list[float] = []
+        for row in rows:
+            if column < len(row):
+                value = row[column]
+                if value is not None:
+                    values.append(float(value))
         if len(values) >= 2:
             columns.append(values)
 
@@ -312,14 +312,11 @@ def krippendorff_alpha(rows: Sequence[Sequence[float | None]], *, level: str = "
         marginals[first] += amount
     if total <= 1:
         return 1.0
-    expected = (
-        sum(
-            first_amount * second_amount * difference(first, second)
-            for first, first_amount in marginals.items()
-            for second, second_amount in marginals.items()
-        )
-        / (total * (total - 1))
-    )
+    expected = sum(
+        first_amount * second_amount * difference(first, second)
+        for first, first_amount in marginals.items()
+        for second, second_amount in marginals.items()
+    ) / (total * (total - 1))
     if expected <= 0:
         return 1.0 if observed <= 0 else 0.0
     return 1.0 - observed / expected
@@ -449,10 +446,7 @@ def _load_scores(path: Path) -> dict[str, list[list[float | None]]]:
     for axis, raters in sorted(by_axis.items()):
         names = sorted(raters)
         units = sorted({item for values in raters.values() for item in values})
-        out[axis] = [
-            [raters[rater].get(item) for item in units]
-            for rater in names
-        ]
+        out[axis] = [[raters[rater].get(item) for item in units] for rater in names]
     return out
 
 
@@ -468,9 +462,7 @@ def format_report(
     ratings = bradley_terry(contests, resamples=resamples, seed=seed)
     lines = ["Bradley-Terry (strength 0..1, 95% bootstrap interval)"]
     for item_id, rating in sorted(ratings.items(), key=lambda pair: (-pair[1].strength, pair[0])):
-        lines.append(
-            f"  {item_id:24s} {rating.strength:.3f} [{rating.low:.3f}, {rating.high:.3f}]"
-        )
+        lines.append(f"  {item_id:24s} {rating.strength:.3f} [{rating.low:.3f}, {rating.high:.3f}]")
     correlations = agreement(items, ratings)
     lines.append("RANK AGREEMENT (Spearman vs panel strength; badness lower is better)")
     for key, value in correlations.items():
@@ -500,18 +492,13 @@ def format_report(
     return lines
 
 
-def _shared_choices(
-    contests: Sequence[Contest], first: str, second: str
-) -> list[tuple[str, str]]:
+def _shared_choices(contests: Sequence[Contest], first: str, second: str) -> list[tuple[str, str]]:
     """Two raters' labels for the same unordered pair, as (label_first, label_second)."""
     labels: dict[str, dict[str, str]] = defaultdict(dict)
     for one in contests:
         if one.rater not in (first, second):
             continue
-        if one.tie:
-            label = "tie"
-        else:
-            label = "win:" + one.winner
+        label = "tie" if one.tie else "win:" + one.winner
         key = "|".join(sorted((one.winner, one.loser)))
         labels[key][one.rater] = label
     return [

@@ -1,7 +1,8 @@
 # Lane `critic-axes-1` — state
 
 **Base:** 0ddc4e9c131229085e455814ddfd0f1ec1c9e745 (`origin/land/final5`).
-**Done (tests green):** badness floor guard (style.fit.badness_floor, inert until set; settle_winner; reason `critic.badness_floor`), `critic.measure_off` stated reading + words row, 8-axis 0-5 rubric in `docs/art-direction.md` §13, `critic.axis_score` + `critic.variety_distance` in `Report.stated`, `dev/pairwise.py` + fixture tests.
-**Next command:** run `make verify-changed BASE=0ddc4e9c131229085e455814ddfd0f1ec1c9e745`, sizes, static, seam, rederive at final commit, tip-audit --require-tip, log-lint; write worklog.
-**Open question:** ADR-0196 is on the unlanded `lane/repo-context-layers-pass3` (not on this base); the rubric obeys its rule (pointers, no rot-prone counts).
-**Last thing that worked:** 19 new tests + 50 review/critic + 50 badness/compose_plans/tokens/mapping green; `uv run lint-imports` 13 kept.
+**Done:** the five Adopt-now items from the editorial-quality scout are implemented and green; module splits keep every changed file inside its `size_budgets.json` budget (22 changed files, 0 over budget).
+**Tests:** `test_curated_critic_axes.py` + `test_curated_pairwise.py` (19), plus badness/compose_plans/tokens/mapping/dev_review/critic_text/critic_readings/critic_quotes/critic_fixture (119) green; `verify-static-changed` green; `lint-imports` 13 kept.
+**Next command:** read `/tmp/vc-cqa1.log` for `make verify-changed BASE=0ddc4e9c...` (running detached); then `rederive.py` at the final commit; `make tip-audit ARGS=--require-tip`; `make log-lint`.
+**Open question:** ADR-0196 lives on unlanded `lane/repo-context-layers-pass3`; the rubric in `docs/art-direction.md` §13 follows its rule (pointers, no rot-prone counts).
+**Last thing that worked:** `make verify-static-changed BASE=0ddc4e9c...` green for 22 files.

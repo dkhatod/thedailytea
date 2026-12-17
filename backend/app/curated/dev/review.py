@@ -44,7 +44,7 @@ from app.curated.contracts.editorial import EditorialPlan, Preset
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
-from app.curated.critic import as_dict, build, check, readings as critic_readings, weights_for, with_badness
+from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.dev import bundle_facts, bundle_snapshot
 from app.curated.dev.day_source import (  # noqa: F401 - `measured_state` is the station's own surface
@@ -421,14 +421,7 @@ def _frame_bundle(
         "edition_findings": [
             {"rule": row.rule, **_reason(row.finding)} for row in rows if row.page is None
         ],
-        "report": as_dict(
-            build(
-                judged,
-                rows,
-                style=style,
-                stated=critic_readings.stated(judged, plan, facts.values(), style),
-            )
-        ),
+        "report": as_dict(build(judged, rows, style=style)),
     }
 
 

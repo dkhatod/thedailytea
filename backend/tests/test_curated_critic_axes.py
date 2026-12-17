@@ -16,13 +16,11 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.page_plan import TextLine
-from app.curated.critic import readings, report, variety
-from app.curated.critic import rhythm
-from app.curated.critic.rules import text as text_rules
+from app.curated.critic import readings, report, rhythm
 from app.curated.critic.rules import check as check_rows
+from app.curated.critic.rules import text as text_rules
 from app.curated.flow import compose_settle, search
 from app.curated.flow.choices import Candidate, Composed
-from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import (
     LEFT,
     PLENTY,
@@ -142,11 +140,11 @@ def test_variety_distance_is_zero_against_itself_and_positive_across_editions() 
     """A stated reading, not a failure: the distance is the module's own number."""
     world = world_of(PLENTY)
     other = world_of([page(1, [_body(60)], section="elsewhere"), plenty(2)])
-    same = variety.reason(world.plan, world.plan)
+    same = readings.variety_reason(world.plan, world.plan)
     assert same.code == "critic.variety_distance"
     assert same.kind == "critic"
     assert same.params["distance"] == 0.0
-    apart = variety.reason(world.plan, other.plan)
+    apart = readings.variety_reason(world.plan, other.plan)
     assert float(apart.params["distance"]) > 0.0
 
 
@@ -198,9 +196,7 @@ def test_a_settled_candidate_above_the_floor_is_refused() -> None:
     )
     candidate = world.plan.model_copy(update={"findings": []})
     plan = editorial_of().model_copy(update={"ledger": _ledger()})
-    style = STYLE.model_copy(
-        update={"fit": STYLE.fit.model_copy(update={"badness_floor": 100.0})}
-    )
+    style = STYLE.model_copy(update={"fit": STYLE.fit.model_copy(update={"badness_floor": 100.0})})
     winner = Composed(
         paper=incumbent,
         candidate=Candidate({}, {}, {}, plan),

@@ -19,7 +19,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan, PrimitiveRef
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut, load_cut
+from app.curated.typeset import Cut
 
 from . import cut_trace, page_end
 from .accent import accent_parameters
@@ -31,6 +31,7 @@ from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
+from .cuts import cuts_for
 from .desk_more_count import restated_details
 from .errors import FlowError
 from .findings import layout_findings
@@ -70,11 +71,6 @@ from .settlement import settled_plan
 from .versions import require_current_inputs
 
 
-def cuts_for(style: Style) -> dict[str, Cut]:
-    """Every cut the style draws, loaded from its committed table (§2.6)."""
-    return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
-
-
 def compose(
     *,
     style: Style,
@@ -89,7 +85,6 @@ def compose(
     cut_ends: Mapping[str, int] | None = None,
     strict: bool = True,
     cannot_serve: Collection[str] = (),
-    badness_of: Callable[[PagePlan], float] | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -257,9 +252,8 @@ def compose(
         return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, cut_ends, variants)
-    # The settle guard's measurement: the caller's own critic, or the judge's if it has one.
-    # The flow never imports the critic; a judge without `badness` leaves the guard inert.
-    measure = badness_of if badness_of is not None else getattr(judge, "badness", None)
+    # The settle guard's measurement is the judge's own critic reading, when it has one: the
+    # flow never imports the critic, and a judge without `badness` leaves the guard inert.
     settled = settle_winner(
         plan=plan,
         variants=variants,
@@ -269,7 +263,7 @@ def compose(
         compose=run,
         pinned=pinned,
         cut_ends=cut_ends,
-        badness=measure,
+        badness=getattr(judge, "badness", None),
     )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)

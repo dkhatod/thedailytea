@@ -20,7 +20,9 @@ from app.curated.contracts.style import Style
 
 from . import readings
 from .badness import badness, page_badness, weights_for
-from .rules import RULES, RuleRow, check
+from .report_text import _order
+from .report_text import format_report as format_report
+from .rules import RuleRow, check
 
 
 @dataclass(frozen=True)
@@ -105,7 +107,7 @@ def critique(
 
 def as_dict(report: Report) -> dict[str, Any]:
     """The report as plain data: comparable, storable, and safe to print."""
-    return {
+    stored: dict[str, Any] = {
         "edition_id": report.edition_id,
         "pages": report.pages,
         "badness": round(report.badness, 3),
@@ -113,43 +115,10 @@ def as_dict(report: Report) -> dict[str, Any]:
         "by_rule": dict(sorted(report.by_rule.items())),
         "by_page": {str(page): round(cost, 3) for page, cost in sorted(report.by_page.items())},
         "worst_page": report.worst_page,
-        "stated": [
+    }
+    if report.stated:
+        stored["stated"] = [
             {"kind": one.kind, "code": one.code, "params": dict(one.params)}
             for one in report.stated
-        ],
-    }
-
-
-def format_report(report: Report) -> str:
-    """The report as a few lines a lane can post: the total, then each rule that failed."""
-    lines = [
-        f"{report.edition_id}: {report.total} finding(s) over {report.pages} page(s), "
-        f"badness {report.badness:.1f}"
-    ]
-    for rule in report.rules_failed:
-        pages = sorted({row.page for row in report.findings if row.rule == rule and row.page})
-        where = _pages(pages)
-        lines.append(f"  {rule}: {report.by_rule[rule]}{where}")
-    if report.stated:
-        lines.append("  stated:")
-        counts: dict[str, int] = {}
-        for one in report.stated:
-            counts[one.code] = counts.get(one.code, 0) + 1
-        for code in sorted(counts):
-            lines.append(f"    {code}: {counts[code]}")
-    return "\n".join(lines)
-
-
-def _pages(pages: list[int]) -> str:
-    """Where a rule failed, in words a reader can use: one page, or the ends of a span."""
-    if not pages:
-        return ""
-    if len(pages) == 1:
-        return f" (page {pages[0]})"
-    return f" (pages {pages[0]}..{pages[-1]})"
-
-
-def _order(by_rule: Mapping[str, int]) -> list[str]:
-    """The rules in the order the critic runs them, so two reports list them alike."""
-    known = [rule for rule in RULES if rule in by_rule]
-    return known + [rule for rule in by_rule if rule not in RULES]
+        ]
+    return stored

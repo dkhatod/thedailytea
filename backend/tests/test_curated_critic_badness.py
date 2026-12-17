@@ -173,7 +173,6 @@ def test_the_report_is_plain_data() -> None:
         "by_rule",
         "by_page",
         "worst_page",
-        "stated",
     }
 
 

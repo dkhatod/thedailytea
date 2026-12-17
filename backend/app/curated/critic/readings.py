@@ -64,6 +64,24 @@ def axis_score(axis: str, score: int | float, source: str) -> Reason:
     )
 
 
+def variety_reason(previous: PagePlan, plan: PagePlan) -> Reason:
+    """How far this edition stands from the previous one, as a stated reason.
+
+    The variety module measures; this states it with the parts as a readable list because
+    a reason's params are scalars, never a nested object.
+    """
+    one, two = variety.signature(previous), variety.signature(plan)
+    moved = variety.parts(one, two)
+    return Reason(
+        kind="critic",
+        code="critic.variety_distance",
+        params={
+            "distance": round(variety.distance(one, two), 3),
+            "parts": ",".join(f"{name}={value:.2f}" for name, value in moved.items()),
+        },
+    )
+
+
 def stated(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -80,7 +98,7 @@ def stated(
         for row in text_rules.measure_off(Context.of(plan, editorial, facts_by_id, style))
     ]
     if previous is not None:
-        reasons.append(variety.reason(previous, plan))
+        reasons.append(variety_reason(previous, plan))
     for entry in axis_scores:
         if isinstance(entry, Reason):
             if entry.code != "critic.axis_score":
