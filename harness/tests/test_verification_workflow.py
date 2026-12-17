@@ -388,7 +388,7 @@ def test_backend_runs_fast_fault_drills_before_seam_gate_direct_fail() -> None:
     # captured in $GITHUB_ENV, so the drills need no capture of their
     # own) and before the seam gate, the slow suite and the final gate,
     # so an env-class regression dies before their minutes are spent.
-    fast_at = section.index("- name: verify-fast, Python half")
+    fast_at = section.index("- name: Fast tests (backend/tests")
     drills_at = section.index(f"- name: {DRILLS_STEP}")
     seam_at = section.index("- name: Seam gate")
     slow_at = section.index("- name: Run slow tests")
@@ -753,8 +753,8 @@ def test_nightly_deps_job_asks_both_dependency_questions() -> None:
     assert "NIGHTLY_COVERAGE_RC" not in executable
 
 
-FAST_STEP = "verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)"
-SLOW_STEP = "Run slow tests (fast tests already ran inside verify-fast)"
+FAST_STEP = "Fast tests (backend/tests, harness/tests; observed)"
+SLOW_STEP = "Run slow tests (fast tests already ran above)"
 
 
 def test_gate_names_the_step_that_was_skipped_instead_of_blaming_itself() -> None:
@@ -776,7 +776,7 @@ def test_gate_names_the_step_that_was_skipped_instead_of_blaming_itself() -> Non
     # The skipped case names the step and points at the prior failure.
     assert "skipped" in executable
     assert "a prior step failed" in executable
-    assert "'$FAST_STEP_NAME'" in executable or "verify-fast, Python half" in executable
+    assert "Fast tests (backend/tests, harness/tests; observed)" in executable
     # Strictness kept: a missing rc that is *not* a skip still fails the gate.
     assert "is unset or non-numeric" in executable
     assert 'exit "$gate_rc"' in executable

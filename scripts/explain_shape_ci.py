@@ -1,0 +1,37 @@
+"""The CI-only gate rules: the nightly and merge-candidate steps a `run:` line classifies to.
+
+Split from `scripts/explain_shape_steps.py` on 16 Dec, the way that file was split from
+`explain_shapes.py`: it sat at its recorded 79/79 budget and the landing floor's two rules
+(`make land-check`, `make land-suite`) needed room, so the CI-only gate block moved here rather
+than the budget being raised. `explain_shape_steps.STEP_RULES` splices this tuple in before
+`SETUP_RULES`, so first-match-wins order is unchanged: the specific gate rules still precede the
+generic setup families.
+"""
+
+from __future__ import annotations
+
+from explain_shape_setup import SETUP, StepRule  # pyrefly: ignore[missing-import]
+
+# The CI-only families, in their original order after `make land-suite`/`make land-check`.
+CI_STEP_RULES: tuple[StepRule, ...] = (
+    StepRule(r"\blint-imports\b", "ci-import-linter", "the layering contract, CI-only"),
+    StepRule(r"\bdeptry\b", "ci-deptry", "the dependency-declaration check"),
+    StepRule(r"scripts/known_reds\.py", "ci-scripts-tests", "the frozen-red suite, run from CI"),
+    StepRule(r"\bpip-audit\b", "ci-pip-audit", "the python advisory gate"),
+    StepRule(r"\bschemathesis run\b", "ci-schemathesis", "the contract fuzzer"),
+    StepRule(
+        r"\bschemathesis_app\b",
+        SETUP,
+        "provisions, mints and drops the scratch database and cookie the fuzz step needs",
+    ),
+    StepRule(r"--min-confidence 60", "ci-vulture-triage", "the dead-code ratchet"),
+    StepRule(r"\bzizmor@", "ci-zizmor", "the workflow linter"),
+    StepRule(r"docker compose --profile app up", "ci-docker-boot", "the stack the smoke grades"),
+    StepRule(r"scripts/docker-smoke\.sh", "ci-docker-boot", "the smoke script itself"),
+    StepRule(r"docker compose --profile app logs", SETUP, "failure evidence: ignores its own rc"),
+    StepRule(r"npm run test:e2e", "ci-e2e", "the browser suite"),
+    StepRule(r"npm run check\b", "verify-fast", "svelte-check, verify-fast's frontend half"),
+    StepRule(r"\bnpm audit\b", "ci-audit", "the node advisory gate"),
+    StepRule(r"\bruff check \.", "verify-fast", "CI spells out verify-fast's python half"),
+    StepRule(r"harness\.py check --fail-on-seam", "verify-docs", "verify-docs' first line"),
+)

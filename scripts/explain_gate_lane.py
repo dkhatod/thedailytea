@@ -144,4 +144,120 @@ LANE_GATES: tuple[Gate, ...] = (
             ("2", "NOT MEASURED: no BASE, so there is no change to select"),
         ),
     ),
+    Gate(
+        id="ci-land-check",
+        kind="make",
+        decision="merge on the floor's six stages, or read the one that reds against your base",
+        proves=(
+            "six stages at one base, one line each with its exit code: the owner tests by the "
+            "diff (verify-changed), the parity trio, check_sizes --changed, the static delta, "
+            "the pins re-derived from this tree and tip-audit --require-tip; exit 0 only when "
+            "all six are green"
+        ),
+        cost=(
+            "310 s locally at this lane's final tip (38 test file(s) selected: 275 s of tests; "
+            "static delta 7.0 s, parity trio 9.3 s, tip-audit 5.9 s); verify-changed alone was "
+            "11.9 s on a doc-only diff, and CI adds setup-uv + uv sync (not measured)"
+        ),
+        when=(
+            "in CI on every pull request and push (verify.yml's `Landing floor` step, BASE = "
+            "the PR base sha or the push's `before` sha), and locally before merging with "
+            "BASE=<the sha this lane started from>"
+        ),
+        sha="9b6d5adb5",
+        prevents=(
+            "verify.yml re-spelling its own check list instead of calling the floor: it ran no "
+            "scripts/tests, never ran the floor's stages, and called the whole-tree size gate "
+            "only after three files had drifted over budget on green pull requests"
+        ),
+        causes=(
+            "a missing or non-sha BASE is exit 2 NOT MEASURED, never a green: a brand-new branch "
+            "push has `before` = 0000... and is refused by design",
+            "a dirty tree reds the pins stage: rederive rewrites a stale pin and names the files "
+            "to commit",
+            "a suite red inside tip-audit means the committed receipt is older than this tree: "
+            "run `make land-suite` on a clean tree and commit the receipt",
+            "an unattributable diff falls back to the whole `make verify-fast` in the "
+            "owner-tests stage and says so",
+        ),
+        fix=(
+            "read the one line of the red stage: its own verb prints the refusal - commit the "
+            "re-derivation or the fresh receipt it names, or pass the sha the lane started from"
+        ),
+        reproduce="make land-check BASE=9b6d5adb5",
+        exits=(
+            ("0", "green: all six stages green against the base"),
+            ("1", "red: one or more stages red, each named with its own exit code"),
+            ("2", "NOT MEASURED: no BASE, or a BASE that is not a commit in this repo"),
+        ),
+    ),
+    Gate(
+        id="ci-import-linter",
+        kind="ci",
+        decision="trust the backend layering contract, or read which import broke it",
+        proves=(
+            "`uv run lint-imports` holds the import-linter contracts in pyproject.toml: no "
+            "`backend/app` layering violation, no plugin importing the product, no cycle"
+        ),
+        cost="1.9 s warm on this tree",
+        when=(
+            "in CI on every pull request and push (verify.yml's backend job); locally inside "
+            "`make verify-fast` and on demand"
+        ),
+        sha="9b6d5adb5",
+        prevents=(
+            "a static contract check run by no workflow: verify.yml spelled the command out, the "
+            "floor does not own it, and deleting the spelled-out block without this caller would "
+            "leave `docs/ARCHITECTURE.md`'s 'enforced by import-linter in CI' false"
+        ),
+        causes=(
+            "a new module in `backend/app` importing a layer its contract forbids",
+            "a plugin importing `backend.app` instead of the SDK",
+            "the contract list in `pyproject.toml` changed without the module it names",
+        ),
+        fix=(
+            "read import-linter's line: it names the contract, the module and the forbidden "
+            "import; move the import behind the layer's seam or fix the contract row"
+        ),
+        reproduce="uv run lint-imports",
+        exits=(("0", "every contract held"), ("1", "a contract was broken (named)")),
+    ),
+    Gate(
+        id="ci-land-suite",
+        kind="make",
+        decision="carry a suite receipt that certifies this tree's content, or commit a stale one",
+        proves=(
+            "`scripts/tests` passed on a clean tree at this content and wrote "
+            "`evidence/suite_green.json`: the digest over `git ls-files -s` minus the receipt "
+            "itself, so committing only the receipt leaves the digest unchanged"
+        ),
+        cost=(
+            "559 s locally at the floor's tip (1843 passed, 4 skipped); not a per-PR cost - CI "
+            "runs it on the merge candidate only (the land-suite job, push to `land/**`)"
+        ),
+        when=(
+            "on a clean tree at the commit that must carry a fresh receipt: a lane's last "
+            "commit, and CI's `land-suite` job on a push to `land/**`"
+        ),
+        sha="23033a3bd",
+        prevents=(
+            "a receipt certifying a tree that moved: tip-audit's suite check recomputes the "
+            "digest and names the sha the old receipt was read at"
+        ),
+        causes=(
+            "a dirty tree is refused exit 2 before pytest starts and writes no receipt",
+            "a failing suite writes no receipt at all, so a red never leaves a green behind",
+            "the receipt is a tracked file: commit it alone and the digest does not move",
+        ),
+        fix=(
+            "commit your change first, run `make land-suite` on the clean tree, then commit "
+            "evidence/suite_green.json"
+        ),
+        reproduce="make land-suite",
+        exits=(
+            ("0", "green: the suite passed and the receipt was written"),
+            ("1", "pytest red: no receipt written"),
+            ("2", "NOT MEASURED: the tree is dirty, or pytest wrote no junit report"),
+        ),
+    ),
 )

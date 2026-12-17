@@ -1,30 +1,50 @@
-"""CI must call the size gate, not merely describe it.
+"""CI must call the floor verb, not re-spell its own check list — and the floor owns the size gate.
 
-Three files drifted over budget while every pull request was green: `verify.yml`'s
-"verify-fast, Python half" step spelled out ruff, pyrefly, lint-imports and pytest, and
-`scripts/check_sizes.py` — the only whole-tree size gate — had no caller in any workflow.
-A gate nothing calls is a promise, not a check, which is the same lesson as a docstring
-naming a mechanism nobody ran. So the workflow is parsed here rather than trusted, and the
-command is pinned to the whole-tree form `make check-sizes` runs: `--changed` in CI would be
-a different gate answering about a diff, not about the tree.
+Two drifts this guards, both measured. `verify.yml`'s "verify-fast, Python half" step used to
+spell out ruff, pyrefly, lint-imports and pytest while `scripts/check_sizes.py` — the whole-tree
+size gate — had no caller in any workflow: three files drifted over budget while every pull
+request was green. And the floor (`make land-check`) landed with its own stages (owner tests by
+the diff, parity trio, `check_sizes --changed`, static delta, pins re-derived, `tip-audit`) that no
+workflow ran. So the workflow is parsed here rather than trusted: it must call the floor verb with
+a base computed the way the repo's other steps compute one, it must not spell the static commands
+again (each is a stage of the floor now), and the merge candidate (push to `land/**`) runs the
+floor's full suite.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
-#: `make check-sizes`'s own command, verbatim. A paraphrase here would let the workflow call
-#: something else — or the same script with a flag that weakens it — and still pass.
-GATE_COMMAND = "uv run python scripts/check_sizes.py"
-#: Steps are named for humans and renamed; the id is what the workflow's gate reads.
-FAST_STEP_ID = "backend-fast"
+MAKEFILE = ROOT / "Makefile"
+LAND_CHECK = ROOT / "scripts" / "land_check.py"
+#: The floor verb, exactly as the Makefile defines the target. A paraphrase here would let the
+#: workflow call something else — or the same script with a flag that weakens it — and still pass.
+FLOOR_VERB = "make land-check"
+SUITE_VERB = "make land-suite"
+#: The static list the workflow used to spell. None of these may appear in an executed CI line
+#: again: the scoped linters are `verify_changed`'s static stage, the size gate is the floor's
+#: `sizes` stage (`--changed`), and the wall certificate check is its `tip-audit` stage.
+RESPELLED = (
+    "uv run ruff check",
+    "uv run pyrefly check",
+    "scripts/check_sizes.py",
+    "scripts/tip_audit.py",
+)
+#: The one static check the floor does not own, so its CI caller stays: the floor's stages are
+#: ruff/format/pyrefly (scoped) plus the delta and sizes, not import-linter.
+CI_ONLY_STATIC = "uv run lint-imports"
 
 
-def _executed(step: dict[str, object]) -> list[str]:
+def _workflow() -> dict[str, Any]:
+    return yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
+
+
+def _executed(step: dict[str, Any]) -> list[str]:
     """The step's `run` lines that are commands: a commented-out gate is not a caller."""
     body = step.get("run") or ""
     if not isinstance(body, str):
@@ -36,14 +56,95 @@ def _executed(step: dict[str, object]) -> list[str]:
     ]
 
 
-def test_the_backend_ci_step_runs_the_whole_tree_size_gate() -> None:
-    workflow = yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
-    steps = workflow["jobs"]["backend"]["steps"]
-    measured = [step for step in steps if step.get("id") == FAST_STEP_ID]
-    assert measured, f"no step with id {FAST_STEP_ID!r}: the size gate's caller is unfindable"
-    commands = [command for step in measured for command in _executed(step)]
-    assert GATE_COMMAND in commands, (
-        f"verify.yml's {FAST_STEP_ID} step never runs {GATE_COMMAND!r}, so the whole-tree "
-        f"size gate has no CI caller and a file can drift over budget on a green PR. "
-        f"It runs: {commands}"
+def _steps_running(fragment: str) -> list[tuple[str, dict[str, Any]]]:
+    found: list[tuple[str, dict[str, Any]]] = []
+    for job, spec in (_workflow().get("jobs") or {}).items():
+        for step in spec.get("steps") or []:
+            if any(fragment in line for line in _executed(step)):
+                found.append((job, step))
+    return found
+
+
+def test_a_ci_step_calls_the_floor_verb_with_a_base_computed_like_the_seam_gate() -> None:
+    workflow = _workflow()
+    hits = _steps_running(FLOOR_VERB)
+    assert len(hits) == 1, f"verify.yml calls {FLOOR_VERB!r} on {len(hits)} steps, not one: {hits}"
+    job, step = hits[0]
+    assert job == "backend", f"the floor runs in the backend job (Postgres + migrations), not {job}"
+    lines = [line for line in _executed(step) if FLOOR_VERB in line]
+    assert lines == [f'{FLOOR_VERB} BASE="$COMPARE_BASE"'], (
+        f"the floor step must be the bare verb with the workflow's compare base: {lines}"
     )
+    assert not step.get("continue-on-error"), "a red floor must fail the job"
+    compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
+    assert "github.event.pull_request.base.sha" in compare and "github.event.before" in compare, (
+        "COMPARE_BASE must be the seam gate's expression: the PR base sha for pull requests, "
+        f"the push's `before` sha for pushes — got {compare!r}"
+    )
+    seam = [s for _, s in _steps_running("check --fail-on-seam")]
+    assert seam and "COMPARE_BASE" in str(seam[0].get("env")), (
+        "the seam gate and the floor must read the one COMPARE_BASE expression, not two copies"
+    )
+    backend_checkout = _workflow()["jobs"]["backend"]["steps"][0]
+    assert backend_checkout.get("with", {}).get("fetch-depth") == 0, (
+        "the floor's BASE must exist in the checkout: fetch-depth: 0"
+    )
+
+
+def test_the_workflow_does_not_respell_the_floors_check_list() -> None:
+    lines = [
+        line
+        for job, spec in (_workflow().get("jobs") or {}).items()
+        for step in spec.get("steps") or []
+        for line in _executed(step)
+    ]
+    repeated = [(cmd, line) for line in lines for cmd in RESPELLED if cmd in line]
+    assert not repeated, (
+        "verify.yml spells a static check the floor already owns; the floor verb is the one "
+        f"owner (make land-check): {repeated}"
+    )
+
+
+def test_the_floor_recipe_and_its_sizes_stage_are_where_the_workflow_points() -> None:
+    recipe = MAKEFILE.read_text(encoding="utf-8")
+    assert "uv run python scripts/land_check.py $(CALLER_BASE_ARG)" in recipe, (
+        "the Makefile's land-check target no longer runs scripts/land_check.py"
+    )
+    floor = LAND_CHECK.read_text(encoding="utf-8")
+    assert '"scripts/check_sizes.py", "--changed"' in floor, (
+        "the floor's sizes stage no longer calls check_sizes.py --changed: the size gate would "
+        "have no CI caller again"
+    )
+
+
+def test_the_merge_candidate_runs_the_floor_full_suite_and_uploads_the_receipt() -> None:
+    workflow = _workflow()
+    job = (workflow.get("jobs") or {}).get("land-suite")
+    assert job, "verify.yml has no land-suite job: the floor's full suite runs in no workflow"
+    condition = str(job.get("if") or "")
+    assert "github.event_name == 'push'" in condition and "refs/heads/land/" in condition, (
+        f"the full suite is the merge candidate's job only (push to land/**): {condition!r}"
+    )
+    suite_steps = [step for step in job.get("steps") or [] if SUITE_VERB in _executed(step)]
+    assert len(suite_steps) == 1 and _executed(suite_steps[0]) == [SUITE_VERB], (
+        f"land-suite must be the bare verb `{SUITE_VERB}`: {suite_steps}"
+    )
+    assert not suite_steps[0].get("continue-on-error"), "a red suite must fail the job"
+    assert job["steps"][0].get("with", {}).get("fetch-depth") == 0, (
+        "scripts/tests proves cited shas are commits (`test_explain`): a shallow checkout fails it"
+    )
+    uploads = [
+        step
+        for step in job.get("steps") or []
+        if "evidence/suite_green.json" in str(step.get("with", {}).get("path") or "")
+    ]
+    assert uploads, "the job writes the receipt but uploads nothing: the receipt leaves no trace"
+
+
+def test_import_linter_keeps_a_ci_caller_because_the_floor_does_not_own_it() -> None:
+    hits = _steps_running(CI_ONLY_STATIC)
+    assert len(hits) == 1, f"import-linter runs in {len(hits)} CI steps, not one: {hits}"
+    job, step = hits[0]
+    assert job == "backend", job
+    assert _executed(step) == [CI_ONLY_STATIC], _executed(step)
+    assert not step.get("continue-on-error"), "a broken layering contract must fail the job"

@@ -1,10 +1,16 @@
 # The Daily Tea — CI gates (§13 testing-and-deployment.md).
 #
-# Four jobs:
-#   backend      ruff, pyrefly, import-linter, seam gate, pytest against
-#                Postgres 17 (never SQLite — queue/lock/retention are
-#                Postgres-only). Slow tests run here, against a service
-#                container, and can block a merge.
+# Seven jobs:
+#   backend      the landing floor (`make land-check BASE=<base>`: one verb instead of a
+#                re-spelled check list — owner tests by the diff, parity trio, `check_sizes
+#                --changed`, static delta, pins re-derived, `tip-audit --require-tip`), plus the
+#                CI-only steps the floor does not cover: docs-drift, pip-audit, the fault drills
+#                D1/D2/D4, the seam gate, and the fast and slow pytest suites under the
+#                visibility observer against Postgres 17 (never SQLite — queue/lock/retention
+#                are Postgres-only). Slow tests run here against a service container.
+#   land-suite   the floor's full suite on the merge candidate (push to `land/**` only):
+#                `make land-suite` runs `scripts/tests` on a clean tree and writes the
+#                `evidence/suite_green.json` receipt tip-audit reads.
 #   frontend     svelte-check, then Vitest through `observe run` so the run
 #                lands in the visibility lake (deferred verdict: tests failing
 #                or observation untrustworthy both fail the job).
@@ -12,9 +18,10 @@
 #                fail-fast signal. The rest of the CI-eligible browser suite
 #                runs nightly (nightly.yml); the whole 358 run in
 #                `make verify-full` on the machine making the change.
+#   security     workflow lint (zizmor) and a secret scan of full history.
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
-#   security     workflow lint (zizmor) and a secret scan of full history.
+#   env-matrix   the matte/picture subset under `env -i` (`make test-env-stripped`).
 name: verify
 
 on:
@@ -56,11 +63,17 @@ env:
   # libpq URL for the psql client step: psql does not parse SQLAlchemy-style
   # `+psycopg` driver specs (it silently fell back to the local socket).
   PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+  # The one compare base for the floor and the seam gate: the PR base sha for pull requests,
+  # the push's `before` sha for pushes. One expression, one owner (both steps read this).
+  COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
 
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 40 min, not 20: a diff the import graph cannot attribute makes land-check's owner-tests
+    # fall back to `make verify-fast` (1 364 s measured), which alone exceeds the old 1 200 s
+    # budget once the other five floor stages (~25 s) and the CI-only steps are added.
+    timeout-minutes: 40
     # Scoped to this job only: the visibility PR-comment step updates one
     # marked comment. All other jobs keep the top-level read-only token.
     permissions:
@@ -100,16 +113,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: uv sync --locked
-      # A merge may not carry a wall certificate older than the tree it lands on. `--require-tip`
-      # compares each validation wall's input set (`scripts/tip_stamps.json`) with this tree's and
-      # refuses, naming the wall, the sha its certificate was read at and HEAD, when they differ.
-      # First step after Install because it is the cheapest thing this job can say: 2.2 s warm,
-      # measured over five runs (2.21-2.35 s) against the 44 s `make sabotage` whose *green* it
-      # refuses to let anyone quote second-hand, and a 20 min job budget. It runs no proof, so it
-      # is not a suite substitute and its inputs are the Makefile plus four catalogues; a lane
-      # that moves one of those re-reads that wall and commits the new stamp (a visible diff).
-      - name: Wall certificates are not older than this tree (tip-audit)
-        run: uv run python scripts/tip_audit.py --require-tip
       # Node exists here only for `make docs-drift`, which shells out to
       # `npx -y openapi-typescript@7.13.0`. That version cannot be a
       # devDependency: it peer-requires typescript@^5 and this project is on
@@ -155,24 +158,42 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
         run: uv run python scripts/migrate.py
-      # The Python half of `make verify-fast`, spelled out. `make verify-fast`
-      # also installs the frontend tree and runs svelte-check, which this job has
-      # no Node for and the frontend job already does. One gate, one owner.
-      - name: verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)
+      # The landing floor, in CI: one verb instead of a re-spelled check list. `make land-check`
+      # sequences the verbs the tree already owns -- the owner tests by the diff
+      # (`scripts/verify_changed.py`: the scoped linters and the tests the change reaches), the
+      # parity trio, `check_sizes --changed`, the static delta, the pins re-derived from this
+      # tree and `tip-audit --require-tip` -- printing one line per step and exiting 0 only when
+      # all of them are green. It owns what this job used to spell out (ruff, pyrefly,
+      # lint-imports, check_sizes) and the tip-audit wall-certificate step, so neither is
+      # repeated: one gate, one owner. First, because its cheap stages (tip-audit 2.2 s, pins,
+      # sizes) are the fastest red this job can say.
+      # BASE is COMPARE_BASE (workflow env): the PR base sha for pull requests, the push's
+      # `before` sha for pushes -- the seam gate's own expression. A base not in this checkout
+      # (a brand-new branch push has `before` = 0000...) is refused exit 2 NOT MEASURED, never
+      # guessed. Full history is already fetched above.
+      - name: Landing floor (make land-check BASE=…)
+        run: make land-check BASE="$COMPARE_BASE"
+      # The one static check the floor does not own: its stages cover ruff/format/pyrefly (scoped
+      # in `verify-static-changed`) and the delta of those four plus sizes, not import-linter.
+      # `docs/ARCHITECTURE.md` says the backend layering is enforced by import-linter in CI, and
+      # dropping this step with the re-spelled block would leave it run by no workflow at all.
+      # CI's own caller, not a second copy of a floor stage. 1.9 s warm.
+      - name: Import-linter (backend/app layering; CI-only, not a floor stage)
+        run: uv run lint-imports
+      # The frontend tree, because `verify-changed` falls back to `make verify-fast` when the
+      # import graph cannot attribute a change (a new script, a file nothing imports) and that
+      # gate's frontend stage is `npm run check` in `frontend/`. The npm cache restored above
+      # makes this `npm ci` cheap; without it an unattributable diff would red on a missing
+      # node_modules instead of on its own tests.
+      - name: Install frontend tree (verify-changed's whole-suite fallback)
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      # The fast suite under the visibility observer: CI-only, because the floor runs the tests
+      # the diff owns rather than the whole tree, and this is the run the lake and the PR comment
+      # read. The static checks it used to spell out are the floor's stage above.
+      - name: Fast tests (backend/tests, harness/tests; observed)
         id: backend-fast
         run: |
-          uv run ruff check .
-          # The two excludes are the Makefile's: harness-local/ is gitignored scratch
-          # under a separate interpreter; frontend/scripts/ is hand-run tooling
-          # (font subsetting) that imports deps the project env does not install.
-          # Pyrefly 1.3 ignores project-excludes in pyproject.toml (pyrefly#1389),
-          # so the list must stay identical to verify-fast or CI drifts from it.
-          uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
-          uv run lint-imports
-          # The whole-tree size gate, `make check-sizes`'s own command: this step spelled out
-          # every other fast-static check and did not carry this one, so three files drifted over
-          # budget while every pull request was green. 0.13 s warm on 1 905 files.
-          uv run python scripts/check_sizes.py
           # Observed gate run: the observer preserves a failing child's rc,
           # and returns rc=2 when tests passed but observation is
           # untrustworthy. Capture the rc and defer the verdict to the final
@@ -211,9 +232,9 @@ jobs:
       # work); against a pushed branch it is `--base origin/main`.
       - name: Seam gate (executable check per touched seam, explicit base)
         env:
-          SEAM_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          SEAM_BASE: ${{ env.COMPARE_BASE }}
         run: uv run harness/bin/harness.py check --fail-on-seam --base "$SEAM_BASE"
-      - name: Run slow tests (fast tests already ran inside verify-fast)
+      - name: Run slow tests (fast tests already ran above)
         id: backend-slow
         run: |
           ci_slow_rc=0
@@ -316,10 +337,10 @@ jobs:
               ''|*[!0-9]*)
                 if [ "$var" = "CI_BACKEND_FAST_RC" ]; then
                   outcome="$FAST_STEP_OUTCOME"
-                  step="verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)"
+                  step="Fast tests (backend/tests, harness/tests; observed)"
                 else
                   outcome="$SLOW_STEP_OUTCOME"
-                  step="Run slow tests (fast tests already ran inside verify-fast)"
+                  step="Run slow tests (fast tests already ran above)"
                 fi
                 if [ "$outcome" = "skipped" ]; then
                   echo "::error title=visibility gate did not run::$var is unset because the '$step' step was skipped (a prior step failed and named the failure above); this gate did not fail, that step did."
@@ -557,3 +578,37 @@ jobs:
         run: uv sync --locked
       - name: Env-stripped subset (no inherited environment)
         run: make test-env-stripped
+
+  # The floor's full suite on the merge candidate. `make land-suite` runs `scripts/tests` on a
+  # clean tree and writes `evidence/suite_green.json`; the receipt is the 66th tip-audit check, so
+  # a tree that moves without a fresh receipt reds land-check's tip-audit stage. A PR carries the
+  # receipt its author committed (land-check reads it); this job re-earns it on the merge
+  # candidate and uploads it. `push` to `land/**` only: the owner's split is the floor on PRs and
+  # the full suite on the merge candidate, because the full `scripts/tests` suite (1843 tests at
+  # the floor's tip) is not a per-PR cost. Full history: `test_explain` proves every cited sha is
+  # a commit, which a shallow checkout cannot answer.
+  land-suite:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/land/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # v4 is an annotated tag: pin the commit it points to (see backend job).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Full suite and receipt (make land-suite)
+        run: make land-suite
+      - name: Upload the suite receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: suite-green-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/suite_green.json
+          if-no-files-found: warn
+          retention-days: 14
