@@ -58,6 +58,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
+import tests_reds  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from land_check import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
     SuiteConfigError,
     clamped_workers,
@@ -187,8 +188,10 @@ def deselect_lines(deselects: Iterable[str], why: str) -> list[str]:
     return [f'   deselect {one} — WHY="{why.strip()}"' for one in deselects]
 
 
-def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path) -> int:
-    """Run under the guard, echo the child's own output to stderr, return the guard's env.
+def run_guarded(
+    argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
+) -> tuple[int, list[str]]:
+    """Run under the guard, echo the child's own output to stderr, return its code and its lines.
 
     The child's stdout+stderr go to *our* stderr, not to our stdout: the summary line is the only
     thing on stdout, so `make tests > log` keeps the one line and a redirected run keeps the log.
@@ -210,11 +213,13 @@ def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
         text=True,
         bufsize=1,
     )
+    lines: list[str] = []
     if done.stdout is not None:
         for line in done.stdout:
+            lines.append(line)
             sys.stderr.write(line)
     sys.stderr.flush()
-    return done.wait()
+    return done.wait(), lines
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -229,9 +234,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--args", default=os.environ.get("TDTOBS_TESTS_ARGS", ""))
     args = parser.parse_args(argv)
 
-    files = files_from(args.files)
     entries = [*args.deselect, os.environ.get("TDTOBS_TESTS_DESELECT", "")]
-    deselects = [one for entry in entries for one in entry.split()]
+    files, deselects = files_from(args.files), [w for e in entries for w in e.split()]
     if (why := refusal(files, deselects, args.why)) is not None:
         print(why, file=sys.stderr)
         return 2
@@ -243,24 +247,19 @@ def main(argv: list[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="tdt-tests-") as tmp:
         receipt = Path(tmp) / "guard.receipt"
-        code = run_guarded(
+        code, lines = run_guarded(
             observed(child(files, deselects, args.args, width=width)),
             cap_mb=args.mem,
             timeout=args.timeout,
             receipt=receipt,
         )
-        guard = guard_of(receipt)
-        print(
-            summary_line(
-                counts_of(receipt),
-                seconds=guard.seconds if guard else None,
-                peak_mb=guard.peak_mb if guard else None,
-                code=code,
-            )
-        )
-        for line in deselect_lines(deselects, args.why):
+        guard, counts = guard_of(receipt), counts_of(receipt)
+        took, peak = (guard.seconds, guard.peak_mb) if guard else (None, None)
+        print(summary_line(counts, seconds=took, peak_mb=peak, code=code))
+        reds = tests_reds.red_lines(tests_reds.with_observer_logs("".join(lines)), code)
+        for line in [*reds, *deselect_lines(deselects, args.why)]:
             print(line)
-        if (missed := ignored_deselect_line(deselects, counts_of(receipt))) is not None:
+        if (missed := ignored_deselect_line(deselects, counts)) is not None:
             print(missed)
         print(cap_line(files, args.mem))
         print(fold_receipt())
