@@ -1,7 +1,7 @@
 """Creating and listing papers: POST and GET /v1/profiles, and the default paper.
 
 The service-level cases at the end live here because creating a paper is the act
-they falsify: the composer a new paper starts on, the NUL-byte class Postgres
+they falsify: a paper needs no engine choice, the NUL-byte class Postgres
 refuses to store, and the per-user limit.
 """
 
@@ -42,13 +42,11 @@ async def test_create_paper_route_and_list(
     assert blank.status_code == 422
 
 
-async def test_a_new_paper_defaults_to_the_curated_engine(
+async def test_a_new_paper_needs_no_engine_column(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """Legacy-engine deletion step 1 (ADR-0088 amendment 09): a paper created
-    through the API — the default-paper stand-in and an explicit create —
-    starts on the curated engine, whatever the historical DB server_default
-    still says (step 1b flips the column default and existing rows)."""
+    """ADR-0088 amendment 38: every paper the API creates composes on the one curated
+    engine with no flag (the dropped columns are proven in `test_migration_legacy_engine_drop.py`)."""
     user_id = await reader(client, session)
     default = (await client.get("/v1/profiles/default")).json()
 
@@ -56,11 +54,9 @@ async def test_a_new_paper_defaults_to_the_curated_engine(
     assert created.status_code == 201, created.text
 
     rows = await session.execute(
-        text("SELECT id, composer FROM profiles WHERE user_id = :u"), {"u": user_id}
+        text("SELECT id FROM profiles WHERE user_id = :u"), {"u": user_id}
     )
-    composers = {str(row["id"]): row["composer"] for row in rows.mappings()}
-    assert composers[default["id"]] == "curated"
-    assert composers[created.json()["id"]] == "curated"
+    assert {str(row["id"]) for row in rows.mappings()} == {default["id"], created.json()["id"]}
 
 
 async def test_create_paper_rejects_a_nul_byte_in_the_name(

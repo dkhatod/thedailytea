@@ -1063,7 +1063,7 @@
   "backend/tests/test_paper_sources_api.py": 284,
   "backend/tests/test_paper_status.py": 182,
   "backend/tests/test_paper_status_api_db.py": 275,
-  "backend/tests/test_papers_api.py": 102,
+  "backend/tests/test_papers_api.py": 98,
   "backend/tests/test_paywall.py": 187,
   "backend/tests/test_paywall_ingest.py": 189,
   "backend/tests/test_paywall_pipeline.py": 202,
