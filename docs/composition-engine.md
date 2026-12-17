@@ -162,8 +162,7 @@ carries (for example the poster-cover margin) are still code constants in `edito
   per frame, bound unchanged). Paired before/after: compose p50 5.00 → 4.33 s, composes 30 → 20 and
   ranks 22 → 12 per issue; `edition_items` identical, page plans identical apart from
   `edition_id`-derived leaves, findings equal modulo the `edition_id`-derived candidate `binding`
-  hashes (**ADR-0088 amendment 40**). A trial whose shape
-  differs is still composed and can win.
+  hashes (**ADR-0088 amendment 40**). A trial whose shape differs is still composed and can win.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.
