@@ -87,10 +87,19 @@ first-page slice; 10x work is in `read-path-1` / `page-plan-wire-1`, not here.
 
 ## 9. Checks
 
-- Red-first tests: probe tests (5), eval/browser_journey/bytes tests, check_perf bytes tests (4), hook
-  span test (4) failed before implementation and pass after.
-- `verify-changed BASE=ae7b5ffea`: see final report; sizes/static/seam/rederive/tip-audit/log-lint per
-  final report (this worklog is amended at the final commit).
+- Red-first: probe tests (5), open-edition/browser_journey/bytes eval tests, check_perf bytes tests (4),
+  hook span test (4) failed before implementation and passed after (`43 passed` python, `4 passed` vitest).
+- `make verify-static-changed BASE=ae7b5ffea`: green (19 static tests; 18 changed python files 0 over budget).
+- `make verify-changed BASE=ae7b5ffea` at the final tree: green, 127.7 s (14 python test files + frontend
+  `hooks.server.test.ts`); 115 passed, 1 skipped, 1 observer unknown on the first run (census stale before
+  the re-derive) → green after.
+- `check-sizes`: full 0 over budget, 33 named-debt over ceiling unchanged; `--changed ae7b5ffea`: 18 files,
+  0 over budget. `check-perf`: green — 5 journeys, 1 byte pin, 8 family shares.
+- Seam: `harness.py check --fail-on-seam --base ae7b5ffea` → no seam touches.
+- `rederive` at the final clean commit: all pins green, `walls-refresh 0 of 4` stale; sabotage 51/51,
+  parameter-proofs 17/17, scenarios 49, parity 76 passed. `tip-audit --require-tip`: 73/74 (1 red = the
+  lander's suite receipt at f23be2b0534a). `log-lint`: this worklog clean; 40 pre-existing red logs remain.
+- Not run by rule: `land-suite`, `verify-fast`, `verify-full`, merge, push.
 
 ## 10. Tools I did not use, and why
 
