@@ -852,7 +852,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 583,
+   "lines": 586,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1529,13 +1529,13 @@
    "module": "scripts/tests_cmd.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 8,
+   "prints": 7,
    "targets": [
     "tests"
    ],
    "importers": [],
    "ir": [],
-   "lines": 277,
+   "lines": 276,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -2081,11 +2081,11 @@
    ]
   },
   "tip-audit": {
-   "total": 91,
+   "total": 92,
    "code": 27,
    "docs": 5,
    "tests": 15,
-   "records": 44,
+   "records": 45,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3032,7 +3032,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 40049,
+  "orphan_lines": 40051,
   "views_without_ir": 0
  }
 }
