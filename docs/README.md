@@ -35,11 +35,15 @@ One row per task; follow the second link for the contract or evidence.
 
 ## Read in this order
 
-**Reader intent → governing contract → current consumer**. Source and tests establish today; a design or proposal is a gap, not approval. History: [what a paper can prove](data-model.md#what-a-paper-can-prove), [when a choice changes](product-architecture.md#when-a-choice-changes).
+**Reader intent → governing contract → current consumer**. Tests establish today; a proposal is not approval. History: [what a paper can prove](data-model.md#what-a-paper-can-prove), [when a choice changes](product-architecture.md#when-a-choice-changes).
 
 ## Current direction
 
-[Product direction](product-direction.md) owns the reader experience; [Product architecture](product-architecture.md) owns concepts and scope. Printed editions: [curated design](curated-edition-design.md), [page kit](curated-edition-page-kit.md), [Edition 1](curated-edition-implementation-plan.md) (§0), [amendments 10/12](adr/0088-amendment-12-what-the-paper-printed.md).
+Printed editions: [curated design](curated-edition-design.md), [page kit](curated-edition-page-kit.md), [Edition 1](curated-edition-implementation-plan.md) (§0), [amendments 10/12](adr/0088-amendment-12-what-the-paper-printed.md).
+
+## The drawing vocabulary
+
+[Drawing vocabulary](drawing-vocabulary.md) connects marks to style rows; [mockups](mockups/curated-edition/README.md) guide printed pages, not controls.
 
 ## The engine as built
 
@@ -54,14 +58,14 @@ One row per task; follow the second link for the contract or evidence.
 | Personal material | [Notebook discovery](notebook-source-discovery-design.md), [marks](data-model.md), [Notebook study](reading-notebook-design.md) |
 | Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md) |
 | Composition | [Picture facts](picture-facts.md), [ranker interface](composition.md) (legacy §§4–6), [comparison evidence](baseline-provenance.md) |
-| Prior work | [Home](homepage-design.md), [Paper Settings v5](paper-settings-v5-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md), [historical](decisions-log.md), [earlier](decisions.md) |
+| Prior work | [Home](homepage-design.md), [Settings v5](paper-settings-v5-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md), [historical](decisions-log.md), [earlier](decisions.md) |
 | Issues | [Known issues](KNOWN-ISSUES.md) |
 | Find an existing concept | [Concept index](concepts.md) — `make find TERM=<term>`; [ADR 0190](adr/0190-concepts-have-homes.md) |
 | Trust an empty search result | `make search-selftest`; [harness tooling](harness/HOWTO-tooling.md) |
 
 ## Expired documents
 
-**Expired** and [archived](archive/) material is history; **partly expired** pages name retired sections. Old plans never establish current behavior.
+**Expired** and [archived](archive/) material is history; **partly expired** pages name retired sections. Old plans are not current behavior.
 
 ## Architecture decision records
 
