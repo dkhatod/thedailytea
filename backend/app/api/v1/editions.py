@@ -19,12 +19,13 @@ from time import perf_counter
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_entries import item_entry, preview_entries
+from app.api.v1.edition_plan import router as edition_plan_router
 from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import edition_pages_max
 from app.core.auth import service as auth_service
@@ -46,12 +47,9 @@ from app.schemas.jobs import (
     JobFailureReason,
     JobStatusResponse,
 )
-from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services import curated_preview
 from app.services.compose import ComposeService
 from app.services.composer_record import plan_index_rows
-from app.services.edition_plans import reader_page_plan, reader_plan_wire
-from app.services.reader_plan import etag_for, json_bytes
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
@@ -85,12 +83,11 @@ router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(requir
 # The picture route lives in its own module (ADR-0090) and rides this router, so the
 # application's router list does not grow for one route.
 router.include_router(pictures_router)
+router.include_router(edition_plan_router)
 
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"
 _IMMUTABLE_CACHE = "private, max-age=3600, immutable"
-#: The page plan is frozen with its edition: a year, private, never revalidated by URL change.
-_PLAN_CACHE = "private, max-age=31536000, immutable"
 
 
 class CursorError(AppError):
@@ -114,23 +111,6 @@ class NotFoundError(AppError):
     def __init__(self, resource: str = "resource") -> None:
         super().__init__(f"{resource} not found")
         self.resource = resource
-
-
-def _etag_matches(header: str | None, etag: str) -> bool:
-    """A conditional read matches one of its sent strong ETags (or `*`)."""
-    if not header:
-        return False
-    return any(token.strip() in {"*", etag} for token in header.split(","))
-
-
-def _plan_slice_response(
-    request: Request, body: bytes, etag: str, media_type: str, extra: Mapping[str, str]
-) -> Response:
-    """One plan representation: private immutable cache, strong ETag, 304 on a match."""
-    headers = {"ETag": etag, "Cache-Control": _PLAN_CACHE, **extra}
-    if _etag_matches(request.headers.get("if-none-match"), etag):
-        return Response(status_code=304, headers=headers)
-    return Response(content=body, media_type=media_type, headers=headers)
 
 
 async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResponse:
@@ -459,100 +439,6 @@ async def get_edition(
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
     drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}} if curated else None
     return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
-
-
-@router.get(
-    "/editions/{edition_id}/plan",
-    response_model=ReaderEditionPlanResponse,
-)
-async def get_edition_plan(
-    edition_id: uuid.UUID,
-    request: Request,
-    frame: str = Query(default="a4"),
-    page: int | None = Query(default=None, ge=1),
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> Response:
-    """One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0196).
-
-    The wire is the reader's projection (`app.services.reader_plan`): only the fields
-    `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
-    or fit records — those stay on the stored row for the judge/critic view. `page`
-    answers one page of the plan (`1..page_count`); without it the whole projected plan
-    is answered. The plan row is the artifact, so the read is the scope: another reader's
-    edition has no plan and answers 404, exactly as an unknown frame or page does.
-    Nothing is composed here; the plan was frozen with its edition.
-    """
-    answer = await reader_page_plan(
-        session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
-    )
-    if answer is None:
-        raise NotFoundError("page plan")
-    sliced, _, _ = answer
-    envelope = {
-        "edition_id": str(edition_id),
-        "frame_id": frame,
-        "schema_version": str(sliced.get("schema_version", "")),
-        "page_plan": sliced,
-    }
-    body = json_bytes(envelope)
-    return _plan_slice_response(
-        request, body, etag_for(body), "application/json; charset=utf-8", {}
-    )
-
-
-@router.get(
-    "/editions/{edition_id}/plan/wire",
-    response_class=Response,
-    responses={
-        200: {
-            "description": "The page_plan document as precompressed gzip bytes or canonical JSON.",
-            "content": {
-                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
-            },
-        }
-    },
-)
-async def get_edition_plan_wire(
-    edition_id: uuid.UUID,
-    request: Request,
-    frame: str = Query(default="a4"),
-    page: int | None = Query(default=None, ge=1),
-    encoding: Literal["gzip", "identity"] = Query(default="gzip"),
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> Response:
-    """The reader's wire slice, precompressed at publish (ADR-0196).
-
-    This is the internal hop the SvelteKit plan route reads. The body is the
-    `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-    stored at publish by `edition_writer` (`encoding=gzip`, the default) or the
-    canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-    one-year private immutable cache and a 304 on a matching `If-None-Match`. The
-    `X-Plan-Encoding` header says which representation the octet stream is, so the
-    SvelteKit route can set `Content-Encoding` itself without a node fetch decoding it
-    (Node's fetch strips a gzip body but keeps the header). No compression happens per
-    request.
-    """
-    extra = {"X-Plan-Encoding": encoding}
-    if encoding == "gzip":
-        wire = await reader_plan_wire(
-            session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
-        )
-        if wire is None:
-            raise NotFoundError("page plan")
-        return _plan_slice_response(
-            request, wire.gzip, wire.etag, "application/octet-stream", extra
-        )
-    answer = await reader_page_plan(
-        session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
-    )
-    if answer is None:
-        raise NotFoundError("page plan")
-    _, body, etag = answer
-    return _plan_slice_response(
-        request, body, etag, "application/json; charset=utf-8", extra
-    )
 
 
 @router.get("/editions/{edition_id}/cuts")

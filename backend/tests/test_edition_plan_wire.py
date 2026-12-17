@@ -12,16 +12,19 @@ import gzip
 import hashlib
 import json
 import uuid
+from typing import Any, cast
 
 import httpx
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import reader_plan
 from app.services.edition_plans import page_plan as stored_plan
+from tests.compose_fixtures import seed_profile
 from tests.support import make_user
-from tests.test_edition_plan_api import auth, composed_edition
+from tests.test_edition_plan_api import NOW, auth, composed_edition
 
 pytestmark = pytest.mark.slow
 
@@ -184,13 +187,15 @@ async def test_publish_stores_the_wire_artifacts_and_leaves_edition_items_alone(
     ).all()
     expected = sum(1 + len(plan["pages"]) for _, plan in plans)
     assert len(rows) == expected
-    for frame_id, page_n, packed, etag in rows:
+    for _frame_id, page_n, packed, etag in rows:
         assert packed and gzip.decompress(bytes(packed))
         assert etag == '"' + hashlib.sha256(bytes(packed)).hexdigest() + '"'
         assert page_n == 0 or page_n >= 1
 
     for params in ({"frame": "a4"}, {"frame": "a4", "page": 1}):
-        assert (await client.get(f"/v1/editions/{edition_id}/plan", params=params)).status_code == 200
+        assert (
+            await client.get(f"/v1/editions/{edition_id}/plan", params=params)
+        ).status_code == 200
         assert (
             await client.get(f"/v1/editions/{edition_id}/plan/wire", params=params)
         ).status_code == 200
@@ -212,3 +217,80 @@ async def test_another_readers_wire_slice_is_a_404(
     ):
         response = await client.get(path, params={"frame": "a4", "page": 1})
         assert response.status_code == 404
+
+
+# A stored plan that still carries fields the current contract dropped.
+STORED_PLAN: dict[str, object] = {
+    "schema_version": "10",
+    "edition_id": "stored",
+    "frame_id": "a4",
+    "pages": [
+        {
+            "n": 1,
+            "role": "contents",
+            "continued_on": "P9",
+            "primitives": [
+                {
+                    "type": "text",
+                    "role": "title",
+                    "hard_edge": True,
+                    "x_px": 0,
+                    "y_px": 0,
+                    "w_px": 100,
+                    "h_px": 20,
+                }
+            ],
+        }
+    ],
+}
+
+
+async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A frozen plan still answers 200; the wire drops fields the reader never draws.
+
+    The contract drops a field when nothing draws it any more, and SCHEMA_VERSION stays
+    because a plan stored before that removal "validates and draws exactly as it did"
+    (contracts/page_plan.py). The read must not re-validate the stored row into a 500
+    (measured on the dev paper's edition No. 5: 477 primitives carried the removed
+    hard_edge and 30 pages the removed continued_on). The reader wire projects both away
+    (ADR-0196); the stored row keeps them as the judge/critic view.
+    """
+    user = await make_user(session)
+    profile_id = await seed_profile(session, user_id=user)
+    edition_id = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
+            " status, frozen_layout, frozen_sources, composer_version, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/10', :u)"
+        ),
+        {"e": edition_id, "p": profile_id, "d": NOW.date(), "now": NOW, "u": user},
+    )
+    await EditionPagePlanRepo(session, user_id=user).add(
+        edition_id=edition_id, plans={"a4": STORED_PLAN}
+    )
+    await session.commit()
+    await auth(client, session, user)
+
+    response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["edition_id"] == str(edition_id)
+    assert body["frame_id"] == "a4"
+    assert body["schema_version"] == STORED_PLAN["schema_version"]
+    assert response.headers["ETag"]
+    assert "private" in response.headers["cache-control"]
+    page = body["page_plan"]["pages"][0]
+    assert page["n"] == 1 and page["role"] == "contents"
+    assert "continued_on" not in page, "a field the reader never reads is off the wire"
+    assert "hard_edge" not in page["primitives"][0]
+    stored = await EditionPagePlanRepo(session, user_id=user).read(
+        edition_id=edition_id, frame_id="a4"
+    )
+    assert stored is not None
+    judge = cast("dict[str, Any]", stored)
+    assert judge["pages"][0]["continued_on"] == "P9", "the judge view keeps the stored field"
+    assert judge["pages"][0]["primitives"][0]["hard_edge"] is True

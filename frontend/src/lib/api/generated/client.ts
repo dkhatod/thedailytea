@@ -731,6 +731,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Plan
+         * @description One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0196).
+         *
+         *     The wire is the reader's projection (`app.services.reader_plan`): only the fields
+         *     `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
+         *     or fit records — those stay on the stored row for the judge/critic view. `page`
+         *     answers one page of the plan (`1..page_count`); without it the whole projected plan
+         *     is answered. The plan row is the artifact, so the read is the scope: another reader's
+         *     edition has no plan and answers 404, exactly as an unknown frame or page does.
+         *     Nothing is composed here; the plan was frozen with its edition.
+         */
+        get: operations["get_edition_plan_v1_editions__edition_id__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/editions/{edition_id}/plan/wire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Plan Wire
+         * @description The reader's wire slice, precompressed at publish (ADR-0196).
+         *
+         *     This is the internal hop the SvelteKit plan route reads. The body is the
+         *     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
+         *     stored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)
+         *     or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
+         *     one-year private immutable cache and a 304 on a matching `If-None-Match`.
+         */
+        get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/editions": {
         parameters: {
             query?: never;
@@ -824,64 +878,6 @@ export interface paths {
         };
         /** Get Edition */
         get: operations["get_edition_v1_editions__edition_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/editions/{edition_id}/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Edition Plan
-         * @description One slice of a curated edition's reader page plan (ADR-0089 §6, ADR-0196).
-         *
-         *     The wire is the reader's projection (`app.services.reader_plan`): only the fields
-         *     `frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score
-         *     or fit records — those stay on the stored row for the judge/critic view. `page`
-         *     answers one page of the plan (`1..page_count`); without it the whole projected plan
-         *     is answered. The plan row is the artifact, so the read is the scope: another reader's
-         *     edition has no plan and answers 404, exactly as an unknown frame or page does.
-         *     Nothing is composed here; the plan was frozen with its edition.
-         */
-        get: operations["get_edition_plan_v1_editions__edition_id__plan_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/editions/{edition_id}/plan/wire": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Edition Plan Wire
-         * @description The reader's wire slice, precompressed at publish (ADR-0196).
-         *
-         *     This is the internal hop the SvelteKit plan route reads. The body is the
-         *     `page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes
-         *     stored at publish by `edition_writer` (`encoding=gzip`, the default) or the
-         *     canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
-         *     one-year private immutable cache and a 304 on a matching `If-None-Match`. The
-         *     `X-Plan-Encoding` header says which representation the octet stream is, so the
-         *     SvelteKit route can set `Content-Encoding` itself without a node fetch decoding it
-         *     (Node's fetch strips a gzip body but keeps the header). No compression happens per
-         *     request.
-         */
-        get: operations["get_edition_plan_wire_v1_editions__edition_id__plan_wire_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5586,6 +5582,79 @@ export interface operations {
             };
         };
     };
+    get_edition_plan_v1_editions__edition_id__plan_get: {
+        parameters: {
+            query?: {
+                frame?: string;
+                page?: number | null;
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderEditionPlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_edition_plan_wire_v1_editions__edition_id__plan_wire_get: {
+        parameters: {
+            query?: {
+                frame?: string;
+                page?: number | null;
+                encoding?: "gzip" | "identity";
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page_plan document as precompressed gzip bytes or canonical JSON. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_editions_v1_profiles__profile_id__editions_get: {
         parameters: {
             query?: {
@@ -5777,79 +5846,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditionDetailResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_edition_plan_v1_editions__edition_id__plan_get: {
-        parameters: {
-            query?: {
-                frame?: string;
-                page?: number | null;
-            };
-            header?: never;
-            path: {
-                edition_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReaderEditionPlanResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_edition_plan_wire_v1_editions__edition_id__plan_wire_get: {
-        parameters: {
-            query?: {
-                frame?: string;
-                page?: number | null;
-                encoding?: "gzip" | "identity";
-            };
-            header?: never;
-            path: {
-                edition_id: string;
-            };
-            cookie?: {
-                tdt_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The page_plan document as precompressed gzip bytes or canonical JSON. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
                 };
             };
             /** @description Validation Error */

@@ -55,9 +55,7 @@ def upgrade() -> None:
             name="edition_plan_wire_user_id_fkey",
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint(
-            "edition_id", "frame_id", "page_n", name="edition_plan_wire_pkey"
-        ),
+        sa.PrimaryKeyConstraint("edition_id", "frame_id", "page_n", name="edition_plan_wire_pkey"),
         sa.CheckConstraint("page_n >= 0", name="edition_plan_wire_page_n_check"),
         sa.CheckConstraint("octet_length(gzip) > 0", name="edition_plan_wire_gzip_check"),
         sa.CheckConstraint("etag <> ''", name="edition_plan_wire_etag_check"),

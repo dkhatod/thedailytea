@@ -101,41 +101,6 @@ async def test_the_page_plans_die_with_their_edition(session: AsyncSession) -> N
     assert await repo.read(edition_id=edition_id, frame_id="a4") is None
 
 
-async def test_a_wire_slice_is_stored_once_and_scoped_by_the_reader(
-    session: AsyncSession,
-) -> None:
-    """The precompressed slice rows are write-once, reader-scoped and die with the edition."""
-    owner = await make_user(session)
-    other = await make_user(session)
-    _, edition_id = await edition(session, user_id=owner)
-    repo = EditionPagePlanRepo(session, user_id=owner)
-    artifacts = [
-        {"frame_id": "a4", "page_n": 0, "gzip": b"\x1f\x8bwhole", "etag": '"whole"'},
-        {"frame_id": "a4", "page_n": 1, "gzip": b"\x1f\x8bpage", "etag": '"page"'},
-    ]
-    await repo.add_wire(edition_id=edition_id, artifacts=artifacts)
-    assert await repo.read_wire(edition_id=edition_id, frame_id="a4", page_n=0) == (
-        b"\x1f\x8bwhole",
-        '"whole"',
-    )
-    assert await repo.read_wire(edition_id=edition_id, frame_id="a4", page_n=1) == (
-        b"\x1f\x8bpage",
-        '"page"',
-    )
-    assert await repo.read_wire(edition_id=edition_id, frame_id="a4", page_n=2) is None
-    assert (
-        await EditionPagePlanRepo(session, user_id=other).read_wire(
-            edition_id=edition_id, frame_id="a4", page_n=0
-        )
-        is None
-    )
-    with pytest.raises(IntegrityError):
-        async with session.begin_nested():
-            await repo.add_wire(edition_id=edition_id, artifacts=[artifacts[0]])
-    await session.execute(text("DELETE FROM editions WHERE id = :e"), {"e": edition_id})
-    assert await repo.read_wire(edition_id=edition_id, frame_id="a4", page_n=0) is None
-
-
 async def test_the_history_is_ids_and_days_inside_a_window(session: AsyncSession) -> None:
     """What the paper printed in the window, and what the reader opened, by id only."""
     user = await make_user(session)

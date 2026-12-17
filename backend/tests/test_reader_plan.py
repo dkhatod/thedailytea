@@ -17,6 +17,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 from app.services import reader_plan
 
@@ -106,7 +107,7 @@ def accesses() -> tuple[set[str], set[str], set[str]]:
     return prim, page, plan
 
 
-def load_lead() -> dict[str, object]:
+def load_lead() -> dict[str, Any]:
     return json.loads(LEAD.read_text())
 
 
@@ -126,8 +127,7 @@ def test_the_projection_is_pinned_to_the_page_plan_read_keys() -> None:
 
     assert set(reader_plan.READER_PAGE_FIELDS) <= page_keys
     assert (
-        set(reader_plan.READER_PAGE_FIELDS)
-        | (set(reader_plan.DROPPED_PAGE_FIELDS) & page_keys)
+        set(reader_plan.READER_PAGE_FIELDS) | (set(reader_plan.DROPPED_PAGE_FIELDS) & page_keys)
         == page_keys
     ), "a page field page-plan.ts declares is unclassified by the projection"
     assert set(reader_plan.DROPPED_PAGE_FIELDS) == (DROPPED_TS_PAGE | DROPPED_CONTRACT_PAGE)
@@ -136,7 +136,9 @@ def test_the_projection_is_pinned_to_the_page_plan_read_keys() -> None:
     )
 
     assert set(reader_plan.READER_PRIMITIVE_FIELDS) <= primitive_keys
-    assert set(reader_plan.DROPPED_PRIMITIVE_FIELDS) == (primitive_keys - set(reader_plan.READER_PRIMITIVE_FIELDS)) | {
+    assert set(reader_plan.DROPPED_PRIMITIVE_FIELDS) == (
+        primitive_keys - set(reader_plan.READER_PRIMITIVE_FIELDS)
+    ) | {
         "kind",
         "numbers",
         "picture_rendition",
@@ -202,7 +204,14 @@ def test_the_split_answers_one_page_identically() -> None:
         assert sliced is not None
         assert sliced["pages"] == [page]
         assert sliced["page_count"] == projected["page_count"]
-        for key in ("schema_version", "edition_id", "frame_id", "palette", "print_palette", "native_face"):
+        for key in (
+            "schema_version",
+            "edition_id",
+            "frame_id",
+            "palette",
+            "print_palette",
+            "native_face",
+        ):
             assert sliced.get(key) == projected.get(key)
         assert sliced["reading_order"] == [
             ref for ref in projected.get("reading_order", []) if ref["page_n"] == page["n"]

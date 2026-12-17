@@ -25,8 +25,10 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 #: Top-level fields the reader wire carries (pinned to `PagePlan` in page-plan.ts).
@@ -252,7 +254,8 @@ def wire_artifacts(plan: Mapping[str, Any]) -> dict[int, PlanWire]:
     for page in projected["pages"]:
         page_n = page["n"]
         sliced = slice_plan(projected, page_n)
-        assert sliced is not None
+        if sliced is None:
+            continue
         packed = gzip_bytes(json_bytes(sliced))
         out[page_n] = PlanWire(gzip=packed, etag=etag_for(packed))
     return out
@@ -260,7 +263,7 @@ def wire_artifacts(plan: Mapping[str, Any]) -> dict[int, PlanWire]:
 
 def _write_fixture() -> None:
     """Write the reader fixture the DOM equality test reads (`--write`)."""
-    root = __import__("pathlib").Path(__file__).resolve().parents[3]
+    root = Path(__file__).resolve().parents[3]
     full_path = root / "frontend/src/lib/curated/fixtures/lead.json"
     out_path = root / "frontend/src/lib/curated/fixtures/lead-reader.json"
     stored = json.loads(full_path.read_text())
@@ -275,9 +278,7 @@ def _write_fixture() -> None:
 
 
 if __name__ == "__main__":
-    import sys
-
     if "--write" in sys.argv:
         _write_fixture()
     else:
-        print("usage: reader_plan.py --write   (writes frontend/src/lib/curated/fixtures/lead-reader.json)")
+        sys.stderr.write("usage: reader_plan.py --write   (writes lead-reader.json)\n")

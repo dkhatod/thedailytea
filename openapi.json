@@ -2965,6 +2965,197 @@
         }
       }
     },
+    "/v1/editions/{edition_id}/plan": {
+      "get": {
+        "tags": [
+          "editions",
+          "editions"
+        ],
+        "summary": "Get Edition Plan",
+        "description": "One slice of a curated edition's reader page plan (ADR-0089 \u00a76, ADR-0196).\n\nThe wire is the reader's projection (`app.services.reader_plan`): only the fields\n`frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score\nor fit records \u2014 those stay on the stored row for the judge/critic view. `page`\nanswers one page of the plan (`1..page_count`); without it the whole projected plan\nis answered. The plan row is the artifact, so the read is the scope: another reader's\nedition has no plan and answers 404, exactly as an unknown frame or page does.\nNothing is composed here; the plan was frozen with its edition.",
+        "operationId": "get_edition_plan_v1_editions__edition_id__plan_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "frame",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "a4",
+              "title": "Frame"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderEditionPlanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/editions/{edition_id}/plan/wire": {
+      "get": {
+        "tags": [
+          "editions",
+          "editions"
+        ],
+        "summary": "Get Edition Plan Wire",
+        "description": "The reader's wire slice, precompressed at publish (ADR-0196).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes\nstored at publish by `edition_publish.write_edition` (`encoding=gzip`, the default)\nor the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a\none-year private immutable cache and a 304 on a matching `If-None-Match`.",
+        "operationId": "get_edition_plan_wire_v1_editions__edition_id__plan_wire_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "frame",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "a4",
+              "title": "Frame"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "name": "encoding",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip",
+                "identity"
+              ],
+              "type": "string",
+              "default": "gzip",
+              "title": "Encoding"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page_plan document as precompressed gzip bytes or canonical JSON.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/editions": {
       "post": {
         "tags": [
@@ -3372,195 +3563,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EditionDetailResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/editions/{edition_id}/plan": {
-      "get": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "Get Edition Plan",
-        "description": "One slice of a curated edition's reader page plan (ADR-0089 \u00a76, ADR-0196).\n\nThe wire is the reader's projection (`app.services.reader_plan`): only the fields\n`frontend/src/lib/curated/page-plan.ts` declares, never the ledger, findings, score\nor fit records \u2014 those stay on the stored row for the judge/critic view. `page`\nanswers one page of the plan (`1..page_count`); without it the whole projected plan\nis answered. The plan row is the artifact, so the read is the scope: another reader's\nedition has no plan and answers 404, exactly as an unknown frame or page does.\nNothing is composed here; the plan was frozen with its edition.",
-        "operationId": "get_edition_plan_v1_editions__edition_id__plan_get",
-        "parameters": [
-          {
-            "name": "edition_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Edition Id"
-            }
-          },
-          {
-            "name": "frame",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "a4",
-              "title": "Frame"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Page"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReaderEditionPlanResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/editions/{edition_id}/plan/wire": {
-      "get": {
-        "tags": [
-          "editions"
-        ],
-        "summary": "Get Edition Plan Wire",
-        "description": "The reader's wire slice, precompressed at publish (ADR-0196).\n\nThis is the internal hop the SvelteKit plan route reads. The body is the\n`page_plan` document alone (the browser never sees the API envelope): gzip-9 bytes\nstored at publish by `edition_writer` (`encoding=gzip`, the default) or the\ncanonical JSON bytes (`encoding=identity`), each with its own strong ETag, a\none-year private immutable cache and a 304 on a matching `If-None-Match`. The\n`X-Plan-Encoding` header says which representation the octet stream is, so the\nSvelteKit route can set `Content-Encoding` itself without a node fetch decoding it\n(Node's fetch strips a gzip body but keeps the header). No compression happens per\nrequest.",
-        "operationId": "get_edition_plan_wire_v1_editions__edition_id__plan_wire_get",
-        "parameters": [
-          {
-            "name": "edition_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Edition Id"
-            }
-          },
-          {
-            "name": "frame",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "a4",
-              "title": "Frame"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Page"
-            }
-          },
-          {
-            "name": "encoding",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "gzip",
-                "identity"
-              ],
-              "type": "string",
-              "default": "gzip",
-              "title": "Encoding"
-            }
-          },
-          {
-            "name": "tdt_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Tdt Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The page_plan document as precompressed gzip bytes or canonical JSON.",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
                 }
               }
             }

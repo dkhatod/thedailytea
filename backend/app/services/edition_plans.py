@@ -24,6 +24,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.page_plans import EditionPagePlanRepo
+from app.repositories.plan_wire import EditionPlanWireRepo
 from app.services.reader_plan import (
     PlanWire,
     etag_for,
@@ -93,10 +94,8 @@ async def reader_plan_wire(
     `None` when this reader has no plan or the plan has no such page.
     """
     page_n = 0 if page is None else page
-    repo = EditionPagePlanRepo(session, user_id=user_id)
-    stored_wire = await repo.read_wire(
-        edition_id=edition_id, frame_id=frame_id, page_n=page_n
-    )
+    wire_repo = EditionPlanWireRepo(session, user_id=user_id)
+    stored_wire = await wire_repo.read_wire(edition_id=edition_id, frame_id=frame_id, page_n=page_n)
     if stored_wire is not None:
         packed, etag = stored_wire
         return PlanWire(gzip=packed, etag=etag)
