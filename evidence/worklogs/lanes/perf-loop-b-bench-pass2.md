@@ -1,7 +1,7 @@
 # perf-loop-b-bench-pass2 — work log
 
 **Wall clock:** 2026-12-16T22:38:10-05:00 → 2026-12-16T23:00:00-05:00 (lane-start ran late; see §1)   **Commands:** 30   **Guarded seconds:** unknown
-**Tip at start:** b0ad601a9   **Tip at end:** cb75214c8   **Files touched:** 8
+**Tip at start:** b0ad601a9   **Tip at end:** 4be808750   **Files touched:** 8
 
 ## LOG
 
@@ -83,7 +83,7 @@ Did not pay: grepping for a code reader of `harness/perf/bench.json` — there i
 - **`docs/projection-layer-design.md`**: the doc's quoted numbers moved twice (after the worklog
   commit, the final census reads explain 85 = 41 code / 11 docs / 20 tests / 13 records, tip-audit
   64 = 25 / 3 / 11 / 25, map 18 334→18 341, wall inputs parameter-proofs 69→70 and scenarios
-  128→129; sum line 271→275).
+  128→129; sum line 271→274).
 - **Two stale citations fixed** (`docs/projection-layer-design.md:48`,
   `scripts/rederive.py:91`): both named `evidence/projection/census.py::CLASSES`, which the
   previous lane moved to `evidence/projection/census_classes.py`; `doc-citation-symbol` was
