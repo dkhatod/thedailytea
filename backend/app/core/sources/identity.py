@@ -15,7 +15,7 @@ def config_hash(config: dict[str, Any]) -> str:
     """Stable hash of a source config, for the `(user_id, plugin_id, config_hash)` index.
 
     Canonical JSON (sorted keys, no whitespace), the same shape as
-    `app.composition.versions.content_hash`, so key order never makes two
+    `app.core.ingest_versions.content_hash`, so key order never makes two
     follows of the same feed look different.
 
     **Always call this with `identity_config(config)`, never the whole

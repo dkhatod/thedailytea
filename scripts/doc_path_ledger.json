@@ -5,6 +5,18 @@
       "backend/app/core/sources/extraction.py",
       "backend/tests/test_source_extraction_db.py"
     ],
+    "docs/adr/0037-item-time-axis.md": [
+      "backend/app/rankers/__init__.py"
+    ],
+    "docs/adr/0045-a-contents-block-points-at-later-sections.md": [
+      "backend/app/services/layouts.py"
+    ],
+    "docs/adr/0046-tags-replace-item-kinds.md": [
+      "backend/app/services/layouts.py"
+    ],
+    "docs/adr/0047-a-quiet-section-says-so.md": [
+      "backend/app/services/layouts.py"
+    ],
     "docs/adr/0052-placement-aware-claims.md": [
       "backend/tests/test_dk0164_candidate_service_probe.py",
       "backend/tests/test_dk0164_attempt_service_probe.py",
@@ -14,6 +26,21 @@
       "backend/tests/test_dk0164_band_resume_probe.py",
       "backend/tests/test_dk0164_multi_grid_probe.py",
       "backend/tests/test_dk0164_owned_queue_probe.py"
+    ],
+    "docs/adr/0054-split-the-compose-service.md": [
+      "backend/tests/test_hand_back_limits.py"
+    ],
+    "docs/adr/0056-release-a-duplicate-cut-that-guarded-nothing.md": [
+      "backend/tests/test_duplicate_release.py",
+      "backend/tests/test_hand_back_limits.py"
+    ],
+    "docs/adr/0059-a-blocks-spare-slots-come-from-the-archive.md": [
+      "backend/app/services/archive.py",
+      "backend/tests/test_archive_compose.py",
+      "backend/tests/test_archive_fill.py"
+    ],
+    "docs/adr/0070-a-body-prints-only-when-it-is-whole.md": [
+      "backend/tests/test_edition_preview.py"
     ],
     "docs/adr/0071-a-composition-stance-proposal.md": [
       "backend/app/composition/stance.py",
@@ -34,6 +61,15 @@
     "docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md": [
       "backend/tests/test_composition_dividers.py",
       "backend/tests/test_composition_identity.py"
+    ],
+    "docs/adr/0076-amendment-01-two-facts-and-a-typed-payload.md": [
+      "backend/app/services/layouts.py"
+    ],
+    "docs/adr/0076-block-settings-describe-intent.md": [
+      "backend/tests/test_block_defaults.py"
+    ],
+    "docs/adr/0078-a-look-is-chosen-by-what-the-item-carries.md": [
+      "backend/app/services/layout_resolved.py"
     ],
     "docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md": [
       "backend/app/composition/intent/trailer.py"

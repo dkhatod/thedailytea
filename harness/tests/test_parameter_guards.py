@@ -22,19 +22,12 @@ ALLOWLIST: dict[str, str] = {
     # The tail test fills EDITION_PAGES_MAX-1 pages by design (dynamic vs the constant); converted
     # when the tail-loss wording was pinned.
     "test_layout_pages.py": "dynamic fill relative to the constant (tail test)",
-    # Compares against page_bounds values symbolically (EDITION_PAGES_MAX + 1).
-    "test_layout_service.py": "symbolic comparisons (max+1 / == max)",
     # The subprocess probe that proves the *env parameter* drives the resolver in a fresh
     # interpreter; naming the symbol is the point (in-process it is inert under the conftest strip —
     # drills D3 finding).
     "test_ceiling_env_parameter.py": "fresh-process env-parameter probe; the symbol is the subject",
     # Inequality assertions (<= ceiling) on small fixtures; name listed in doc.
     "test_page_contract.py": "inequality assertions, not sized to the default",
-    # Sketch test pins page_ceiling(2); remaining references are an arbitrary LayoutPlan page_count
-    # value and the overfull-layout helper.
-    "test_edition_preview_modes.py": "arbitrary plan values; ceiling pinned by fixture",
-    # Mentions the ceiling only in prose/docstring (simulated error trigger).
-    "test_hand_back_limits.py": "prose mention; trigger is simulated, not sized",
 }
 
 SYMBOL = re.compile(r"\bEDITION_PAGES_MAX\b")

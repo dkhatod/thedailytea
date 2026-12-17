@@ -30,6 +30,20 @@ schema      = ["backend/app/repositories/", "backend/migrations/"]
 path_roots = ["backend/", "harness/bin/", "harness/", "scripts/", "scripts/probes/", "plugins/", ""]
 scan_roots = ["backend", "harness", "scripts", "plugins"]
 
+# A data file that a test opens by path is a **declared** edge, not an inferred one: the import
+# graph is python-only (`scripts/impact.py::changed` reads `*.py`), so a JSON edit is invisible to
+# it and a branch that re-derived a data file selected nothing for it -- two reviews
+# (`reviews/surface-ratchet.json`, `reviews/p7-night-dispatch.json`) left a red guard outside
+# `verify-changed` that way. One row per data file: `glob` matches the whole repo-relative path
+# (`Path.full_match`, as `selector_closure.LoadSite.glob` does), `tests` are the test files that
+# consume it, and `why` says why the edge is a declaration rather than a guess. `scripts/impact.py`
+# reads these rows as its `data` rung and `scripts/tests/test_impact_base.py` pins this checkout's
+# own row, so a dropped row is a red test and not a quietly empty selection.
+[[visibility.data_edges]]
+glob = "evidence/projection/census.json"
+tests = ["scripts/tests/test_projection_census.py"]
+why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
+
 [seam_warn]
 enabled = true
 warn_paths = [

@@ -13,8 +13,6 @@
  * with its content. Appending a section therefore gives the section that was
  * last a fixed budget.
  */
-import type { components } from '../api/generated/client';
-
 export type Feed = {
 	aliases?: string[];
 	tags?: string[];
@@ -88,7 +86,20 @@ export type Block = {
  * word for an adjustment it made (`role`, `too_narrow`), and `adjusted_from` is the
  * look the reader asked for, set exactly when it moved it. Read, never written.
  */
-export type ResolvedBlock = components['schemas']['ResolvedBlock'];
+export type BlockReason = {
+	kind: 'block' | 'composer' | 'paper';
+	code: string;
+	params: Record<string, unknown>;
+};
+
+export type ResolvedBlock = {
+	look: string | null;
+	width: string | null;
+	height: string | null;
+	decided_by: BlockReason;
+	because: string | null;
+	adjusted_from?: string | null;
+};
 
 /**
  * What a person set on a block, and nothing else (Q70).
@@ -98,7 +109,11 @@ export type ResolvedBlock = components['schemas']['ResolvedBlock'];
  * words. A key the person left alone is `null`, never the value the composer will
  * use. Read, never written.
  */
-export type ChosenBlock = components['schemas']['ChosenBlock'];
+export type ChosenBlock = {
+	look: string | null;
+	width: string | null;
+	height: string | null;
+};
 
 export type Section = {
 	key: string;

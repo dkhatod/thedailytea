@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.composition.facets import DEFAULT_ASPECT
-from app.composition.kinds import KIND_WORDS
 from app.composition.looks import DEFAULT_LOOKS
+from app.core.facets import DEFAULT_ASPECT
+from app.core.item_kinds import KIND_WORDS
 from app.plugins.manifest import load_manifest
 from app.services.sources import kind_tags
 

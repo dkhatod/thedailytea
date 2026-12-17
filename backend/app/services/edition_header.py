@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.core.schedule import parse_timezone
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 
@@ -45,7 +45,7 @@ async def edition_header(
     """The edition's number, date and source snapshot. Reads only.
 
     `refused` is what the pool's paywall gate turned away, per source alias
-    (`app.composition.paywall`): the count is frozen here because the items
+    (`app.core.paywall`): the count is frozen here because the items
     behind it are, by design, not in the edition. A source with no claim at
     all is absent from it, so an ordinary feed's snapshot is unchanged.
     """

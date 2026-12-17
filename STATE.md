@@ -1,32 +1,17 @@
-# STATE — lane land-q59 (landing `lane/land-suite-parallel`)
+# STATE — lane legacy-composer-s3
 
-Landing `lane/land-suite-parallel` @ `718f1c833cbf` onto `origin/land/final5` = `480625e49`.
-Worktree `/tmp/wt-lq59`; branch `lane/land-q59`; worklog `evidence/worklogs/lanes/land-q59.md`.
-
-## Replay (done)
-
-Rebased 9 lane commits onto `480625e49`; 3 wall/receipt-only commits arrived empty and were dropped
-(their readings are re-taken once at this tip). Conflicts resolved:
-`STATE.md` (per-lane, rewritten); `evidence/projection/census.json` (re-derived, universe 95);
-`docs/projection-layer-design.md` §6 (tip-audit consumer row re-derived); `scripts/tip_stamps.json`
-(wall-only commits resolved to base, walls re-read at the tip); `docs/concepts.md` (regenerated:
-1165 shared from 2608).
-
-## Last thing that worked
-
-Owning tests at the rebased tip green except the expected census/doc drift (`tip-audit` consumer
-row) and stale wall certificates (Makefile moved — `make walls-refresh`).
-
-## Last thing that worked
-
-`make walls-refresh` re-read all four walls at `d3cee8c7a` (sabotage 43/43 BITE exit 0,
-parameter-proofs 17/17, scenarios 49 cases, parity 76 passed); owning tests 207 passed / 1 skipped;
-`make land-suite` parallel green (1847/4/0, 413.8 s, workers auto); `make land-check BASE=480625e49`
-6/6 green, tip-audit 66/66. `make log-lint` caught the worklog missing §10 and LOG rows; fixed
-in the worklog, receipt re-taken at that tree.
+**Branch:** `lane/legacy-composer-s3` off `origin/land/final5` (`8abaa7ce6`) with stack merges
+`lane/legacy-composer-s2-backend-pass2` (`0b9c59888`) and `lane/legacy-composer-s2-frontend`
+(`d849dc357`). **Worktree:** `/tmp/wt-s3`. Worklog: `evidence/worklogs/lanes/legacy-composer-s3.md`.
 
 ## Next command
 
-Commit the re-taken receipt alone, re-run `make land-check BASE=480625e49` and
-`make tip-audit ARGS=--require-tip`, merge `--no-ff` into `land/final5`, push, re-verify at the
-merge sha.
+`uv run python scripts/rederive.py`, `make concepts ARGS=--write`, `make report ARGS=--write`,
+`make walls-refresh` at the merge commit; then the S3 deletion work from
+`records/studies/legacy-composer-cutover-2026-12-16.md` §4 S3.
+
+## Last thing that worked
+
+Both S2 stack branches merged `--no-ff`; derived-only conflicts resolved (projection design page
+and its census test take the derived/no-numbers shape plus final5's `head_tree` isolation; census,
+concepts, report, tip_stamps re-derived after the merge commit).

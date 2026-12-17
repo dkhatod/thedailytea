@@ -25,7 +25,6 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from app.composition.facets import Facets
 from app.composition.page_contract import (
     BODY_PX,
     BRIEF_SOURCE_ROWS,
@@ -48,6 +47,7 @@ from app.composition.sheet import PageGeometry
 from app.composition.text_kinds import TEXT_BLOCKS as _TEXT_BLOCKS
 from app.composition.text_kinds import item_blocks, item_text
 from app.composition.typography import TypeSpec, clip_to_lines, lines_of
+from app.core.facets import Facets
 
 # A story sets its body text in columns, not in one wide measure: a newspaper
 # line is short enough for the eye to return. `text_columns` owns the count and

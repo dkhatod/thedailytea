@@ -48,7 +48,12 @@ the output cannot disagree:
 2. ``pytest`` -- the change is loaded rather than imported, and the clause names
    the loading: ``pytest (conftest covers N test file(s) under it)``,
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
-   test directory covers N test file(s) there)``.
+   test directory covers N test file(s) there)``;
+3. ``data`` -- a non-python file that a test opens by path. The import graph is
+   python-only, so the edge is **declared** in ``harness/harness.toml``
+   ``[[visibility.data_edges]]`` (one row per data file: glob, tests, why) and the
+   rung reads ``data (N changed data file(s), M declared test(s))``. Nothing is
+   inferred: an undeclared data file adds no test and the change stays doc-only.
 
 The rungs stack, joined by `` + `` in one verdict line -- ``by pytest (conftest
 covers 4 test file(s) under it) + imports`` is one rule -- and that line carries
@@ -72,6 +77,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -110,8 +116,15 @@ def report(root: Path, rel: str) -> int:
     module = _module_of(rel)
     if not module:
         print("module: none — not a python module, so the import graph cannot")
-        print("        answer fan-in for it (a frontend or data file's consumers")
-        print("        are call sites, not imports)")
+        declared = [edge for edge in data_edges(root) if Path(rel).full_match(edge.glob)]
+        if declared:
+            for edge in declared:
+                print(_list_line("declared data edge", list(edge.tests), f" ({edge.why})"))
+            print("→ opened by path, not imported: the declared test(s) above are what a change")
+            print("  to this file selects (`scripts/impact.py --base <rev>`)")
+        else:
+            print("        answer fan-in for it (a frontend or data file's consumers")
+            print("        are call sites, not imports)")
         return 0
     print(f"module: {module}")
 
@@ -248,6 +261,11 @@ class Selection:
     #: Python files this tree deleted against the base: a removal is part of the change even
     #: though `changed()` cannot see it, so the verdict line names them.
     removed: tuple[str, ...] = ()
+    #: Non-python files this tree changed that a declared data edge names (`_changed_data`).
+    #: Kept apart from `changed` -- which is python by contract -- so the doc-only branch reads
+    #: both: a branch that re-derived a declared data file is a change, not a branch that
+    #: touched nothing.
+    data: tuple[str, ...] = ()
     #: Which runner owns `tests`: `pytest` (`make tests`, the python closure) or `frontend`
     #: (`make tests-fe`, the vitest/playwright selection). One field, so the command the gate
     #: runs and the command `--plan` prints are read from the same value.
@@ -309,6 +327,65 @@ def _deletions(root: Path, base: str) -> list[str]:
     return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
 
 
+@dataclass(frozen=True)
+class DataEdge:
+    """A data file that a test opens by path: **declared**, because no import statement names it.
+
+    `changed()` reads `*.py`, so a JSON edit is invisible to the import graph by construction. A
+    branch that re-derived `evidence/projection/census.json` therefore selected nothing for it,
+    and the guard that reads it stayed outside `verify-changed` (two reviews recorded the red).
+    The row lives in `harness/harness.toml` `[[visibility.data_edges]]` -- data the checkout owns,
+    like `path_roots`, never a constant in a library -- and `scripts/tests/test_impact_base.py`
+    pins this checkout's own row, so deleting one is a red test and not an empty selection.
+    """
+
+    #: Matches the whole repo-relative path (`Path.full_match`, as `LoadSite.glob` does).
+    glob: str
+    #: The test files that consume the data file -- selected when it changes, never inferred.
+    tests: tuple[str, ...]
+    #: Why the edge is declared rather than guessed, in one sentence for the reader.
+    why: str
+
+
+def data_edges(root: Path) -> tuple[DataEdge, ...]:
+    """The checkout's declared data edges, from the `[visibility] data_edges` rows.
+
+    A missing file, table or row answers `()` -- the same posture as `layout_of`, because this
+    module has no opinion about a tree that declares none -- and the checkout's own row is pinned
+    by a test, so an empty answer for *this* repository is loud.
+    """
+    try:
+        table = tomllib.loads((root / "harness" / "harness.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return ()
+    rows = table.get("visibility", {}).get("data_edges", [])
+    edges: list[DataEdge] = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        glob, tests = row.get("glob"), row.get("tests")
+        if not isinstance(glob, str) or not isinstance(tests, list):
+            continue
+        named = tuple(item for item in tests if isinstance(item, str))
+        edges.append(DataEdge(glob=glob, tests=named, why=str(row.get("why", ""))))
+    return tuple(edges)
+
+
+def _changed_data(root: Path, base: str, edges: tuple[DataEdge, ...]) -> tuple[str, ...]:
+    """Changed repo files a declared data edge names, tracked or untracked, sorted.
+
+    The diff is read without a path filter (the declared globs are the filter: a data file may sit
+    anywhere) and matched by `Path.full_match`, the same rule `LoadSite.glob` uses.
+    """
+    if not edges:
+        return ()
+    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base) + _git(
+        root, "ls-files", "--others", "--exclude-standard"
+    )
+    files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
+    return tuple(path for path in files if any(Path(path).full_match(edge.glob) for edge in edges))
+
+
 def _tests_under(tests: list[str], directory: str) -> tuple[str, ...]:
     """Every test file under ``directory``: pytest's own rule for a conftest or a helper there."""
     prefix = "" if directory in ("", ".") else f"{directory}/"
@@ -350,6 +427,18 @@ def select(root: Path, base: str) -> Selection:
     # branch that only deletes arrives here with an empty change set and would otherwise read as
     # "no python changed" -- the one answer a removal makes false.
     removed = _deletions(root, base)
+    edges = data_edges(root)
+    data = _changed_data(root, base, edges)
+    declared = tuple(
+        sorted(
+            {
+                test
+                for edge in edges
+                if any(Path(path).full_match(edge.glob) for path in data)
+                for test in edge.tests
+            }
+        )
+    )
     graph = selector_closure.ModuleGraph(root)
     candidates = [path for path in graph.files() if selector._is_test_file(path)]
     # The importers of a deleted path are the files the removal breaks, and the graph can name
@@ -365,7 +454,7 @@ def select(root: Path, base: str) -> Selection:
     # an importer of a deleted path is the end of that walk -- so a seed that is itself a test is
     # its own selection. That is the deletion that breaks a test module: run that module.
     seeded = {path for path in naming if path in universe}
-    tests = tuple(sorted(reached | seeded | set(runnable)))
+    tests = tuple(sorted(reached | seeded | set(runnable) | set(declared)))
     selection = Selection(
         base=base,
         changed=tuple(touched),
@@ -374,8 +463,9 @@ def select(root: Path, base: str) -> Selection:
         importers=len(closure.by_file),
         cap_hit=tuple(closure.cap_hit),
         removed=tuple(removed),
+        data=data,
     )
-    if not touched and not removed:
+    if not touched and not removed and not data:
         return selection  # nothing to attribute: the static gate is the whole answer
     if not graph.layout.path_roots:
         # A checkout that declares no `[visibility] path_roots` resolves no import name at all, so
@@ -412,6 +502,8 @@ def select(root: Path, base: str) -> Selection:
         clauses.append("imports")
     if runnable:
         clauses.append(f"pytest ({len(runnable)} changed test file(s) run themselves)")
+    if declared:
+        clauses.append(f"data ({len(data)} changed data file(s), {len(declared)} declared test(s))")
     conftest = [path for path in touched if Path(path).name == _CONFTEST]
     if conftest:
         covered = tuple(
@@ -478,13 +570,15 @@ def report_base(root: Path, base: str) -> int:
         print(f"→ cannot attribute this change — {found.fallback}")
         print("  So the selection is not the answer and the floor is the suite: make verify-fast")
         return 0
-    if not found.changed and not found.removed:
+    if not found.changed and not found.removed and not found.data:
         print("changed 0 python file(s): this tree is identical to the base for python, so there")
         print("        is nothing to select and this is not a pass — nothing was measured.")
         return 0
     print(_list_line("changed", list(found.changed)))
     if found.removed:
         print(_list_line("removed", list(found.removed)))
+    if found.data:
+        print(_list_line("data", list(found.data), " (declared edges in harness/harness.toml)"))
     print(
         f"closure: {found.importers} file(s) import the changed set within"
         f" {selector_closure.MAX_TEST_DEPTH} edge(s)"
@@ -514,8 +608,9 @@ def report_base(root: Path, base: str) -> int:
         "\nLimits: the closure is static AST imports, depth-capped at"
         f" {selector_closure.MAX_TEST_DEPTH}, so a test that reaches a changed file through a"
         " fixture or a string-bound module is invisible here and this selection is a floor, never"
-        " a ceiling. A non-python change is in `changed` but adds no import edge: only the files"
-        " that import it are selected."
+        " a ceiling. A non-python change adds no import edge, so only the files that import it"
+        " are selected — unless `harness/harness.toml` declares a data edge for it"
+        " (`[[visibility.data_edges]]`), which selects the tests that open it by path."
     )
     return 0
 

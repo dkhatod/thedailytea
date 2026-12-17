@@ -64,6 +64,7 @@ to weaken the check.
 from __future__ import annotations
 
 import ast
+import json
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
@@ -81,10 +82,9 @@ READER_ROOTS = (
 
 #: The triage of every name the sweep can still see. `module.py:NAME` -> "<verdict> — <who>".
 #: A row's first word is its verdict, so it cannot be written without choosing one.
-REGISTER: dict[str, str] = {
-    # Empty at TASK-DK0365: every row named a name in the intent engine or the stance files,
-    # and all seven of those modules are gone. A row is a claim about a name that exists.
-}
+REGISTER: dict[str, str] = json.loads(
+    (Path(__file__).with_name("dead_names_register.json")).read_text(encoding="utf-8")
+)
 
 #: The three ways a name may be unconsumed on purpose. The first word of a register row.
 VERDICTS = ("public", "waiting", "frozen")

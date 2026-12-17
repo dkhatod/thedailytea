@@ -71,10 +71,6 @@ class EditionItemEntry(BaseModel):
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
-    # A sample the preview's sketch composed, not a stored item: the reader draws
-    # placeholder type in the rows the composer measured (ADR-0047 §4). `body` is
-    # empty for it, because the words were borrowed to measure, not to print.
-    sketch: bool = False
     # Where the composer placed this item (docs/composer-design.md §5.1). Null
     # on editions composed before schema 3, which the reader still flows.
     page: str | None = None
@@ -214,8 +210,7 @@ class EditionPreviewResponse(EditionDetailResponse):
 
     ms: int
     # Which question this preview answered: `today` (window and seen set as
-    # authored), `fullest` (both off, every cap kept, real items only) or
-    # `sketch` (the allowance met with sample type).
+    # authored) or `fullest` (one desk's window and seen set off, every cap kept).
     mode: str = "today"
     fill: list[SectionFill] = Field(default_factory=list)
     # A shape that needs more paper than any paper holds stops at the ceiling
@@ -223,9 +218,9 @@ class EditionPreviewResponse(EditionDetailResponse):
     # how many stories the last page could not take.
     page_ceiling: int
     ceiling_cuts: int = 0
-    # A curated paper's plan, inline, for the frame it counts its pages on (ADR-0089 §6):
-    # the plan *is* the page, so the preview draws it with no edition to ask. `None` for a
-    # legacy preview; the whole set of frames is refused as too big to carry inline.
+    # The curated paper's plan, inline, for the frame it counts its pages on (ADR-0089 §6):
+    # the plan *is* the page, so the preview draws it with no edition to ask. The whole set
+    # of frames is refused as too big to carry inline.
     page_plans: dict[str, object] | None = None
 
 

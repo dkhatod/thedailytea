@@ -325,7 +325,7 @@ The two are different, and the difference is a decision, not drift.
   `provenance`. A plan that does not validate is not stored.
 - **The reader trusts the stored artifact.** `GET /api/editions/{id}/plan?frame=<frame>` serves the
   stored row **as it was written**, with no re-validation
-  (`backend/app/api/v1/editions.py:460-489`). A plan stored before a field was removed still carries
+  (`backend/app/api/v1/editions.py:383-418`). A plan stored before a field was removed still carries
   that field; re-validating it through today's model would turn a readable edition into a 500 (the
   route's comment cites the dev paper's No. 5: a removed `hard_edge` on 477 primitives). The reader
   draws what it knows and ignores the rest.
@@ -384,7 +384,7 @@ reproducible:
 | The two land-gate test names | `grep -n 'parameter\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
-| The plan route serves the row unchanged | `backend/app/api/v1/editions.py:460-489` |
+| The plan route serves the row unchanged | `backend/app/api/v1/editions.py:383-418` |
 | The frame split | `frontend/src/lib/reader/state.svelte.ts:831` |
 
 The engine's known gaps, its deliberate omissions and the red tests on this tip are in

@@ -40,7 +40,7 @@ Principles, in priority order when they conflict:
    run, an edition, or another user.
 6. **Self-hostable, no lock-in.** Plain Postgres, our own auth, no required
    third-party service. Hosted vendors sit behind interfaces.
-7. **Extensible without rewrites.** New source types, rankers and features are
+7. **Extensible without rewrites.** New source types, desks and features are
    additive. See `docs/extension-seams.md`.
 8. **Lean.** Few dependencies. Reserve only what is cheap now and painful to
    retrofit.
@@ -59,11 +59,11 @@ Principles, in priority order when they conflict:
 | **Item / item version** | An item is a stable identity, `(source, external_id)`. Each content change is a new immutable *item version*. |
 | **Pool** | All ingested item versions, printed or not. Not the edition shelf, not composition backfill, and not a soft-deleted source (see the next three rows). Nothing is deleted at compose time. |
 | **Edition shelf** | Past editions of one paper, listed by the reader (the `/archive` page shows the default paper). Not the pool. |
-| **Composition backfill** | A composer fill from older pool items (`services/archive.py`). "Archive" here names no user-facing library. |
+| **Composition backfill** | Retired with the legacy composer (ADR-0088 am.09; S2); `services/archive.py` was deleted. "Archive" here names no user-facing library. |
 | **Archived source** | A soft-deleted source: `sources.archived_at` is set, across all of the owner's papers. Per-paper removal is a different act (data-model §3). |
 | **Kept material** | What a notebook keeps: a highlight pins one exact version; an attached source follows that item's latest version (data-model §9). |
 | **Provenance / reasons** | Structured records `{kind, code, params}` for include or cut. Never prose. |
-| **Ranker** | Orders candidates; must return a reason for each. MVP rankers are rule-based and do no I/O. |
+| **Ranker** | Retired with the legacy composer (ADR-0088 am.09; S2); `app.rankers` was deleted. |
 | **Operator** | Whoever runs the instance. Has filesystem access and installs plugins. Distinct from the in-app **admin** role. |
 | **Worker** | The background process. Runs the scheduler, ingest jobs, and compose jobs. Retention and account deletion are designed, not yet jobs (data-model §8). Has no HTTP surface. The only place plugin code runs. |
 

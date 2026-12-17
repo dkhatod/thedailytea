@@ -34,7 +34,6 @@ from app.api.v1.highlights import router as highlights_router
 from app.api.v1.instance import router as instance_router
 from app.api.v1.item_search import router as item_search_router
 from app.api.v1.item_versions import router as item_versions_router
-from app.api.v1.layouts import router as layouts_router
 from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
@@ -157,7 +156,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reads_router)
     app.include_router(schedules_router)
     app.include_router(paper_desks_router)
-    app.include_router(layouts_router)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):

@@ -18,7 +18,6 @@ from app.composition.arrange import (
     Block,
     Section,
 )
-from app.composition.facets import Facets, frozen_facets
 from app.composition.look_measure import (
     grid_geometry,
 )
@@ -31,6 +30,7 @@ from app.composition.page_contract import (
 )
 from app.composition.sheet import Placement
 from app.composition.walk_state import Walk, budget_of, open_page
+from app.core.facets import Facets, frozen_facets
 
 
 def largest_printable_grid(

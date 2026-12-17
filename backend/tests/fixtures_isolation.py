@@ -70,15 +70,13 @@ def page_ceiling(monkeypatch: pytest.MonkeyPatch):
     Patching the resolver in each consumer namespace (not the env) is
     deliberate: `load_settings()` needs DATABASE_URL/SECRETS_KEY, which
     unit tests legitimately lack. A new consumer of
-    `page_bounds.edition_pages_max` must be added to this list.
+    `core.edition_limits.edition_pages_max` must be added to this list.
     """
-    import app.api.v1.editions as editions_api
     import app.composition.page_check as page_check
     import app.composition.sheet as sheet
-    import app.services.layouts as layouts
 
     def set_ceiling(pages: int) -> None:
-        for module in (sheet, page_check, layouts, editions_api):
+        for module in (sheet, page_check):
             monkeypatch.setattr(module, "edition_pages_max", lambda: pages, raising=False)
 
     return set_ceiling

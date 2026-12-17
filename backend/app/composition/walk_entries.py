@@ -14,7 +14,6 @@ from app.composition.arrange import (
     Block,
     Section,
 )
-from app.composition.facets import Facets, frozen_facets
 from app.composition.look_measure import (
     agenda_day_labels,
     entry_rows,
@@ -22,6 +21,7 @@ from app.composition.look_measure import (
 )
 from app.composition.sheet import Placement
 from app.composition.walk_state import Walk, budget_of, open_page, within
+from app.core.facets import Facets, frozen_facets
 
 
 def place_entries(

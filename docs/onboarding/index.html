@@ -478,7 +478,7 @@ li { margin: 4px 0; }
     Each ingest job runs the source's plugin. The plugin returns valid items or a typed failure —
     nothing else. Items land as stable <code>items</code> rows with append-only <code>item_versions</code>.
     A changed content hash adds a version; a row is never updated.
-    <span class="cite">backend/app/plugins/host.py:54, backend/app/plugins/sdk.py:95, backend/app/composition/versions.py:38</span>
+    <span class="cite">backend/app/plugins/host.py:54, backend/app/plugins/sdk.py:95, backend/app/core/ingest_versions.py:38</span>
     <details><summary>The plugin boundary</summary><div class="body">Plugins import only the SDK. Their only route to the network is <code>ctx.http</code>, the shared fetch layer (SSRF-guarded). A plugin that fails to load is skipped with a reason, never fatal to the worker. <span class="cite">AGENTS.md:52, backend/app/plugins/host.py:1</span></div></details>
   </div>
   <div class="gp-step" data-step="4" id="gp-s4">

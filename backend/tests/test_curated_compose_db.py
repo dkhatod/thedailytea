@@ -285,21 +285,6 @@ async def test_an_oversized_exhibit_leaves_no_partial_edition(
     )
 
 
-async def test_a_legacy_paper_stores_no_page_plan(session: AsyncSession) -> None:
-    """The other engine is untouched by the dispatch: `8`, no plan, no page plan rows."""
-    user = await make_user(session)
-    profile_id = await paper(session, user_id=user, composer="legacy")
-    edition_id = await compose(session, profile_id)
-    [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert edition["composer_version"] == "8"
-    assert edition["composer_plan"] is None
-    assert edition["layout_schema"] == 1
-    stored = await rows(
-        session, "SELECT 1 FROM edition_page_plans WHERE edition_id = :e", e=edition_id
-    )
-    assert stored == []
-
-
 async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
     session: AsyncSession,
 ) -> None:

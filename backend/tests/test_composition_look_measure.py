@@ -12,7 +12,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.composition.facets import Art, Facets
 from app.composition.look_measure import (
     THUMB_ROWS_NARROW,
     THUMB_ROWS_WIDE,
@@ -29,6 +28,7 @@ from app.composition.looks import LOOKS
 from app.composition.page_contract import ROLE_TYPE_PX
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec
+from app.core.facets import Art, Facets
 
 GEOMETRY = PageGeometry()
 SPEC = TypeSpec()

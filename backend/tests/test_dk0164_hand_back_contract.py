@@ -21,9 +21,9 @@ from __future__ import annotations
 import uuid
 
 from app.composition.arrange import Cut, LayoutPlan
-from app.composition.facets import facets_of
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, place
 from app.composition.typography import TypeSpec
+from app.core.facets import facets_of
 
 TALL_TEXT = "harbour " * 250
 

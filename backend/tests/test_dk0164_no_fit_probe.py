@@ -11,10 +11,10 @@ import uuid
 import pytest
 
 from app.composition import look_measure
-from app.composition.facets import Art, Facets, facets_of
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, place
 from app.composition.sheet import Paper
 from app.composition.typography import TypeSpec
+from app.core.facets import Art, Facets, facets_of
 
 
 class FixedPoint(Exception):

@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Profile, Source
 from app.services import curated_compose as compose
 

@@ -68,7 +68,7 @@ def test_the_sweep_reads_the_tree(sweep: Any, report: list[Any]) -> None:
     definition.
     """
     defined = {definition.name for definition in sweep.definitions()}
-    assert len(defined) > 150, f"the sweep read {len(defined)} names: is TREE still the tree?"
+    assert len(defined) > 140, f"the sweep read {len(defined)} names: is TREE still the tree?"
     assert "PageGeometry" not in {definition.name for definition in report}, (
         "`plan.PageGeometry` has dozens of readers; a sweep that calls it dead cannot see uses"
     )

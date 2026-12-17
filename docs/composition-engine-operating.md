@@ -156,7 +156,7 @@ gzipped (`frontend/src/lib/server/editions.ts:164`;
 instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:831`).
 
 The stored plan is served **as written**; the writer's contract gates what is stored, not what the
-reader may read (`backend/app/api/v1/editions.py:460-489`).
+reader may read (`backend/app/api/v1/editions.py:383-418`).
 
 ## Corpus day resolution: the trap
 

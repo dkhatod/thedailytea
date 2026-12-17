@@ -27,7 +27,6 @@ from app.composition.page_bounds import (
     STRIP_ROWS,
     TYPE_LADDER,
     TYPE_SIZES_PER_PAGE_MAX,
-    edition_pages_max,
 )
 from app.composition.page_measure import (
     measure_of,
@@ -35,6 +34,7 @@ from app.composition.page_measure import (
 )
 from app.composition.page_snapshot import PageSnapshot, PlacementRow, Violation
 from app.composition.typography import TypeSpec
+from app.core.edition_limits import edition_pages_max
 
 # --- The check -------------------------------------------------------------
 

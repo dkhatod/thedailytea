@@ -27,3 +27,63 @@ heading = "The verdict file — `harness-local/agent-workflow/evidence/reviews/<
 why = """the `harness-local/agent-workflow` reorg (16 Dec) moved `evidence/reviews/` to
   `reviews/`, so the heading named a directory no clone has. The convention and the section are
   unchanged; only the path in the heading is corrected."""
+
+# --- docs/projection-layer-design.md: the census counts left the doc (16 Dec) ---------------
+# The §3/§6 rows were a second home of `evidence/projection/census.json`'s numbers: a census
+# re-derive left them quoting the old counts and redded `test_projection_census.py` outside
+# `verify-changed` (`reviews/surface-ratchet.json`, `reviews/p7-night-dispatch.json`). The doc now
+# quotes no census number and points at the file, so the five section titles that carried a count
+# lost it. The sections and their criterion are unchanged; only the number in the title died.
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "3. The 87 page-orphans — enumerated, classified, with IR"
+why = "§3's title carried the orphan count from census.json; the enumeration now points at the census, so the title names the section without the number."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "4. The named views they really are (13)"
+why = "§4's title carried the named-view count from census.json (`view_groups.count`); the table is in the file, so the title does not restate it."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "named views (23)"
+why = "§3's class subsection title carried the count of views from census.json; the rows are in census.json `orphans` now, so the subsection is `named views`."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "one-offs (27)"
+why = "§3's class subsection title carried the count of one-offs from census.json; the rows are in census.json `orphans` now, so the subsection is `one-offs`."
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "different things (37)"
+why = "§3's class subsection title carried the count of different modules from census.json; the rows are in census.json `orphans` now, so the subsection is `different things`."
+
+# --- STATE.md: the lane working-state headline ---------------------------------------------
+# `docs/harness/HEAD.md` requires every lane to write `STATE.md` at every commit, so each lane
+# replaces the previous lane's status headline with its own. The file has one H1, the working
+# status, and no section dies with the retitle; the base's heading words are the previous lane's
+# status, not a navigation section. This row records that decision for the lane that rewrote it.
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane/landing-floor (pass 2)"
+why = "STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit; the base heading is the previous lane's status headline, replaced by this lane's status with no section lost."
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane/projection-doc-derived-pass2"
+why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit;
+  the base heading is the previous lane's status headline, replaced by this lane's status with no
+  section lost. Recorded by the legacy-composer-s2-backend pass 2 lane (base 68bfd26f0)."""
+
+# --- docs/concepts.md: a module the S2 cutover deleted --------------------------------------
+# The generated concept ledger lists one section per module that holds shared concepts. The S2
+# backend cutover deletes `backend/app/rankers/`; its section disappears with the module and no
+# replacement module exists.
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/rankers"
+why = "the S2 backend cutover deletes app.rankers (legacy ranker module, no importers after the curated-only cutover); the generated concept ledger drops the section with the module."

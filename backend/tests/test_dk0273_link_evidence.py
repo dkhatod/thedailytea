@@ -25,7 +25,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.versions import content_hash, should_insert_version
+from app.core.ingest_versions import content_hash, should_insert_version
 from app.plugins.feedparse import article_blocks, html_to_blocks, is_ad_marker, parse_feed
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import PluginManifest

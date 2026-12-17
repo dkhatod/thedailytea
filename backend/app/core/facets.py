@@ -28,7 +28,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
-from app.composition.itemtime import event_time_key, parse_event_time
+from app.core.itemtime import event_time_key, parse_event_time
 
 WhenKind = Literal["published", "starts", "airs"]
 
