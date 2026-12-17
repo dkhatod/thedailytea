@@ -47,13 +47,12 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
         return abs(step - 0.5)  # 0.5 fills best
 
     fake = PlainExecutor()
-    serial = search.best_at(
-        None, None, {}, {}, None, steps, object(), compose_at, cost
-    )  # type: ignore[arg-type]
+    serial = search.best_at(None, None, {}, {}, None, steps, object(), compose_at, cost)  # type: ignore[arg-type]
     made.clear()
 
     def batch(style, candidate, facts, cuts, frame, step_list, cost_fn):
         chunks = [list(step_list)]
+
         def measure(chunk):
             out = []
             for step in chunk:
@@ -70,9 +69,7 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
         return charges, chosen[1], chosen[0], chosen[2]
 
     compose_at.batch = batch
-    batched = search.best_at(
-        None, None, {}, {}, None, steps, object(), compose_at, cost
-    )  # type: ignore[arg-type]
+    batched = search.best_at(None, None, {}, {}, None, steps, object(), compose_at, cost)  # type: ignore[arg-type]
     assert serial == batched == (0.5, 0.5)
     assert fake.batches == [1], "one batch carried every step"
     assert sorted(made) == sorted(steps), "every step was composed once"
@@ -145,6 +142,7 @@ def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatc
     serial = run(fanout.SerialExecutor())
     fake_one = run(PlainExecutor(width=1))
     fake_two = run(PlainExecutor(width=2))
+
     def norm(out):
         return (out[0], sorted(out[1]), out[2])
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 import weakref
 
 from app.curated.contracts.facts import ItemFacts
-
 from app.curated.facts.form import judge_form
 
 _COMMERCE: dict[int, tuple[object, bool]] = {}

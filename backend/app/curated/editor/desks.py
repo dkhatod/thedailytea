@@ -61,8 +61,6 @@ def stated_rooms(source_desks: Mapping[str, str | None]) -> dict[str, str]:
     return {desk: "usual" for desk in source_desks.values() if desk}
 
 
-
-
 def _outranks(
     first: tuple[DeskRecord, FormPredicate], second: tuple[DeskRecord, FormPredicate]
 ) -> bool:

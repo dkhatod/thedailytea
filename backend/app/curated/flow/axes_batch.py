@@ -25,9 +25,7 @@ def precompute_ranks(
     width = max(1, int(getattr(executor, "width", 1)))
     if executor is None or width <= 1:
         return precomputed
-    pending = [
-        index for index, (trial, _axis) in enumerate(budgeted) if printable(trial)
-    ]
+    pending = [index for index, (trial, _axis) in enumerate(budgeted) if printable(trial)]
     if len(pending) <= 1:
         return precomputed
     chunks = [pending[i::width] for i in range(min(width, len(pending)))]
@@ -35,9 +33,7 @@ def precompute_ranks(
     def measure(chunk: list[int]) -> list[tuple[int, tuple[float, ...], Any]]:
         return [rank_trial(index) for index in chunk]
 
-    measured = executor.map(
-        [(lambda chunk=chunk: measure(chunk)) for chunk in chunks]
-    )
+    measured = executor.map([(lambda chunk=chunk: measure(chunk)) for chunk in chunks])
     for chunk_out in measured:
         for index, trial_rank, kept in chunk_out:
             precomputed[index] = (trial_rank, kept)

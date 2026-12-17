@@ -161,8 +161,6 @@ def _section_ends(
     return caps, paper
 
 
-
-
 FILL_TRIES = 8
 
 

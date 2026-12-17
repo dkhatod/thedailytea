@@ -98,8 +98,6 @@ def block_words(
     return count_words(text, list(items) if items else None, *extra_texts)
 
 
-
-
 def _minutes(words: int, words_per_minute: int) -> int:
     """Whole minutes to read `words` at a stated speed, rounded up and capped.
 

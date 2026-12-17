@@ -18,10 +18,10 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.style import TypeScale
 from app.curated.flow import memo as memo_mod
 from app.curated.flow.block_layout import render
-from app.curated.flow.render_memo import _render_key
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.choices import Candidate
+from app.curated.flow.render_memo import _render_key
 from app.curated.flow.row import fit_brief
 from app.curated.styles import load_style
 from tests.curated_fixture import load_editions, load_facts
@@ -67,9 +67,14 @@ def test_the_same_inputs_answer_one_compose_key_and_any_difference_another() -> 
         "goodbye": key(goodbye="bye"),
         "candidate": key(candidate=Candidate({"news": "brief_columns"}, {}, {}, plan)),
         "reasons": key(candidate=dataclasses.replace(candidate, reasons=())),
-        "facts": key(facts={**facts, next(iter(facts)): next(iter(facts.values())).model_copy(
-            update={"title": "another title"}
-        )}),
+        "facts": key(
+            facts={
+                **facts,
+                next(iter(facts)): next(iter(facts.values())).model_copy(
+                    update={"title": "another title"}
+                ),
+            }
+        ),
     }
     for name, other in changed.items():
         assert other != base, f"the compose key ignores {name}"

@@ -202,16 +202,13 @@ def compose_key(
         frame_id,
         repr(float(step)),
         "settled" if already_settled else "walked",
-        None
-        if cut_ends is None
-        else tuple(sorted((str(k), int(v)) for k, v in cut_ends.items())),
+        None if cut_ends is None else tuple(sorted((str(k), int(v)) for k, v in cut_ends.items())),
         goodbye,
         *choice,
     ]
     return hashlib.sha256(
         json.dumps(parts, separators=(",", ":"), default=str).encode("utf-8")
     ).hexdigest()
-
 
 
 def scoped[T](fn: Callable[..., T]) -> Callable[..., T]:
@@ -223,6 +220,7 @@ def scoped[T](fn: Callable[..., T]) -> Callable[..., T]:
             return fn(*args, **kwargs)
 
     return wrapper
+
 
 #: Every field of a band form row `choose_band`/`_rendered` reads; a new row is one field here.
 BAND_FORM_FIELDS = (

@@ -97,4 +97,3 @@ def open_desks(
         _OPEN.clear()
     _OPEN[key] = (weakref.ref(style), rooms_key, hidden_key, order_key, out)
     return out
-

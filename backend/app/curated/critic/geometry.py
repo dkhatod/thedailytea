@@ -159,8 +159,6 @@ def furniture_area(frame: Frame) -> Box:
     return Box(frame.margin_left_px, 0, frame.content_px, frame.height_px)
 
 
-
-
 #: The pages that print a running head: a body page and the contents. The cover and the back
 #: cover print none (page kit §7.6), so their own art may use the top of the page.
 HEAD_ROLES = ("body", "contents")

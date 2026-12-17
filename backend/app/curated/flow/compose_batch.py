@@ -36,9 +36,7 @@ def batch_steps(
     """
     first, *rest = step_list
     first_paper = composed_at(style, chosen, facts, cuts, frame, first)
-    charges: dict[float, float] = {
-        first: cost_fn(first_paper, first, style, frame)
-    }
+    charges: dict[float, float] = {first: cost_fn(first_paper, first, style, frame)}
     if rest:
         width = max(1, int(getattr(workers, "width", 1)))
         chunks = [rest[index::width] for index in range(min(width, len(rest)))]
@@ -66,10 +64,7 @@ def batch_steps(
         if charges[step] < charges[winner]:
             winner = step
     paper = (
-        first_paper
-        if winner == first
-        else composed_at(style, chosen, facts, cuts, frame, winner)
+        first_paper if winner == first else composed_at(style, chosen, facts, cuts, frame, winner)
     )
     ordered = [(step, charges[step]) for step in step_list]
     return ordered, paper, winner, charges[winner]
-

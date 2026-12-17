@@ -127,8 +127,6 @@ def judge_form(
     return FormJudgement("article", (), "default")
 
 
-
-
 def _media_form(kind: str | None) -> Literal["video", "audio"] | None:
     """The source's own media kind, before any body is read.
 

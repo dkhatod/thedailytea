@@ -601,8 +601,6 @@ def items_by_id(edition: Edition) -> dict[str, ItemFacts]:
     return {item.item_id: item for item in edition.pool}
 
 
-
-
 def _placements(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> list[Placement]:
     """The printed features back in the selector's shape, for the lead emitter."""
     return [

@@ -63,8 +63,6 @@ class LongRead:
     """
 
 
-
-
 def prints_full(plan: EditorialPlan, item_id: str) -> bool:
     """Whether the desks paper prints this article whole, not as a row (decision 17).
 

@@ -63,9 +63,9 @@ def facts_context_key(
 def facts_key(stored: StoredVersion, *, siblings: tuple[str, ...], context_key: str) -> str:
     """The exact content identity of one `build_facts` call: the version and its context."""
     digest = hashlib.sha256(
-        json.dumps(
-            stored.payload, sort_keys=True, separators=(",", ":"), default=str
-        ).encode("utf-8")
+        json.dumps(stored.payload, sort_keys=True, separators=(",", ":"), default=str).encode(
+            "utf-8"
+        )
     ).hexdigest()
     return json.dumps(
         [

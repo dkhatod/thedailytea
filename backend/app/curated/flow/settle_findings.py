@@ -37,7 +37,6 @@ def with_critique(
     )
 
 
-
 #: The share of a page's working area a body must fill for the page to earn its place.
 #: The art-direction loop's `main_fill` row measures the same number on the printed plan;
 #: a page under it is a printed page the reader paid for and did not get (owner, 30 Nov 2026).
@@ -94,7 +93,6 @@ def _with_read_findings(
     if not stated:
         return paper
     return paper.model_copy(update={"findings": [*paper.findings, *stated]})
-
 
 
 #: How many of the editor's endings one underfilled body may try on each side of the one

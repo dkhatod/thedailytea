@@ -335,4 +335,3 @@ def _comparison(
             **search.diagnostics(before, after),
         },
     )
-
