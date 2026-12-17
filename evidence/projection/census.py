@@ -194,6 +194,10 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/impact.py": ("one-off", "argument (FILE/branch): reverse import closure query"),
     "scripts/judge.py": ("one-off", "argument (PLAN=): the critic's numbers for one stored plan"),
     "scripts/land_check.py": ("different", "gate runner: land-check sequences the existing verbs"),
+    "scripts/land_train.py": (
+        "different",
+        "batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip",
+    ),
     "scripts/land_gate.py": ("one-off", "one static-gate run at a merge sha, recorded to the lake"),
     "scripts/mem_profile.py": ("one-off", "argument query: prices one selection's memory"),
     "scripts/measure.py": ("one-off", "argument (TERM=) over the measure index (INDEX_DOC)"),
