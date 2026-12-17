@@ -86,6 +86,21 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="land-train",
+        does=(
+            "merges k reviewed-clean branches into a fresh `origin/land/final5` in its own "
+            "worktree, refuses the whole train on a missing or blocked verdict, resolves "
+            "derived-only conflicts mechanically and re-derives, stops on any other conflict, "
+            "runs `land-check`'s diff-scoped half per branch and the suite once at the tip, "
+            "commits the receipt alone, then pushes fast-forward"
+        ),
+        because=(
+            "it composes the existing floor verbs (`review_verdict`, `rederive`, `land_check`'s "
+            "suite and floor checks) and its exit names the lane and stage in its own output; "
+            "the receipt it lands is tip-audit's to grade, so it adds no measurement of its own"
+        ),
+    ),
+    NonGate(
         target="measure",
         does="what states a number about a noun, with `file:line` and one runnable command",
         because=(

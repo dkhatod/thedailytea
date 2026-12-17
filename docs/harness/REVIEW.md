@@ -88,7 +88,7 @@ prints the rows ready to append.
 | gate | rule |
 |---|---|
 **before an instrument is `trusted`** | a review row with `verdict != not yet worth reading` and `expires` in the future |
-**before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing |
+**before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing. `make land-train LANES="…"` runs the same check for **every** lane before its first merge: a missing verdict (exit 2) or any `blockers` (exit 1, naming the lane and the count) refuses the whole train; a lane already an ancestor of the floor is skipped and named. Only the train tip carries a green suite receipt — intermediate merges have none (`tip-audit` reads `HEAD` only), the bisect caveat in `HOWTO-tooling.md` |
 **on a review follow-up** | a one-off goes to `FOLLOWUPS.md`; a class also gets a row in `scripts/defect_classes.json` with a real, unskipped guard (`scripts/tests/test_defect_classes.py`) |
 **monthly** | `make reviews --due` lists stale or expiring reviews; expired ones are red |
 **on the reviewer** | a second reviewer may review a review (the “who reviews the reviewer” recursion stops at a named row, an expiry, and a falsifier) |
