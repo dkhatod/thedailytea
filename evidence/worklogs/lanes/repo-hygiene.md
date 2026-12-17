@@ -8,6 +8,7 @@
 {"t": "2026-12-16T20:41:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/worktree_prune.py --apply", "exit": null, "why": "background one-off; 30 min cap killed it after 196 of 208 removals"}
 {"t": "2026-12-16T21:21:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/worktree_prune.py --apply", "exit": 0, "why": "remaining 12 removed; 0 failed; 440 worktrees left"}
 {"t": "2026-12-16T21:27:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "65/66; 0 of 4 walls stale; only suite green stale (land-suite is the lander's receipt)"}
+{"t": "2026-12-16T21:42:00-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_worktree_prune.py scripts/tests/test_script_cli_imports.py scripts/tests/test_explain_targets.py scripts/tests/test_explain_provenance.py scripts/tests/test_view.py scripts/tests/test_projection_census.py scripts/tests/test_static_argv_parity.py -q", "exit": 0, "why": "100 passed, 1 skipped (clean-tree walls test); verify-changed --plan falls back to the whole suite because evidence/projection/census.py has no static importer"}
 ```
 
 **Wall clock:** 20:22 → 21:35 (~73 min)   **Commands:** many (bounded)   **Guarded seconds:** unknown
@@ -100,6 +101,14 @@ looks exactly like litter except its directory mtime (the 2 h guard is the only 
    and the selftest manifest; run `uv run python scripts/rederive.py` at the clean tip.
 
 ## 9. Honest numbers
+
+- `make verify-changed BASE=c7178e1f5` at the final commit refused the selection: `verify-changed --plan`
+  prints "no importer: nothing static reaches evidence/projection/census.py ... the gate runs the whole
+  suite instead: make verify-fast". Per HEAD.md a lane does not start verify-fast; the owning tests ran
+  directly (100 passed, 1 skipped). The earlier run, before `census.py` was touched, selected 16 files
+  (214 passed, 2 failed — both our new census/provenance registrations, then fixed). `evidenced`.
+- `make check-sizes-changed BASE=c7178e1f5`: 10 changed files, 0 over budget, 1 over ceiling at its
+  recorded budget (`evidence/projection/census.py` 781 <= 929 named debt); `static_delta` PASS (0 new). `evidenced`.
 
 - One-off: **647 → 441 worktrees** at the final read (`git worktree list | wc -l`; 208 removed in two
   passes, 0 failed; other lanes created 2 during the run; `lane/*` branches 880 → 681, all local

@@ -9,9 +9,11 @@ provenance row, selftest registration, docs (`HOWTO-change.md`, `MAP.md`, `MANAG
 `docs/projection-layer-design.md`), and ran the one-off pruner: 647 -> 441 worktrees, 208 removed,
 0 failed; walls re-read green; report page re-derived at the final commit.
 
-Next command: `make verify-changed BASE=c7178e1f5`, `make check-sizes-changed BASE=c7178e1f5`,
-`make verify-static-delta BASE=c7178e1f5`, `make tip-audit ARGS=--require-tip` (65/66: suite green
-is the lander's land-suite receipt, 0 of 4 walls stale).
+Final checks: owning tests 100 passed / 1 skipped; `verify-changed --plan` falls back to the whole
+suite because `evidence/projection/census.py` has no static importer (HEAD.md forbids verify-fast in
+a lane, so owning tests ran directly); `check-sizes --changed` 0 over budget / 1 named-debt ceiling;
+`static_delta` PASS; `tip-audit --require-tip` 65/66 (only suite green stale = lander receipt),
+0 of 4 walls stale; `rederive` unchanged at the final commit. No merge, no push.
 
 Open question: none on the code; the one-off's kept 441 are detached 197, unmerged 193, queued 26,
 recent/dirty 20, protected 5. The lander removes its own worktree+branch after merge.
