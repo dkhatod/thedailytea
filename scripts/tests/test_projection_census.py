@@ -95,7 +95,7 @@ def test_the_committed_census_is_what_the_script_prints_now() -> None:
 def test_the_doc_quotes_the_counts_the_census_holds() -> None:
     data = _census()
     counts = data["counts"]
-    assert counts["unclassified"] == 0, "every page-orphan needs a class in census.py::CLASSES"
+    assert counts["unclassified"] == 0, "every page-orphan needs a class in census_classes.py::CLASSES"
     assert counts["views_without_ir"] == 0, "every view must read a named store"
     assert counts["view_share"] == round(counts["views"] / counts["orphans"], 3)
     text = _doc()
