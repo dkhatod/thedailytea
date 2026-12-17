@@ -1133,6 +1133,21 @@
    "why": "cuts three review branches and proves lossless (action)"
   },
   {
+   "module": "scripts/probes/compose_bench.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 21,
+   "targets": [
+    "bench"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 684,
+   "tool": "",
+   "cls": "different",
+   "why": "compose bench: median compose ms over a frozen pool on a throwaway DB"
+  },
+  {
    "module": "scripts/probes/engine_ab.py",
    "found_by": "renderer",
    "functions": [
@@ -1837,11 +1852,13 @@
    "functions": [],
    "prints": 7,
    "targets": [
+    "bench",
     "capacity-report"
    ],
    "importers": [
     "harness/core/capacity_guard.py",
-    "harness/core/capacity_profile.py"
+    "harness/core/capacity_profile.py",
+    "scripts/probes/compose_bench.py"
    ],
    "ir": [
     "receipts"
@@ -1947,11 +1964,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 88,
-   "code": 42,
+   "total": 91,
+   "code": 43,
    "docs": 11,
    "tests": 21,
-   "records": 14,
+   "records": 16,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1971,6 +1988,7 @@
     "scripts/explain_gates.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_shape_ci.py",
@@ -2087,11 +2105,11 @@
    ]
   },
   "tip-audit": {
-   "total": 97,
+   "total": 113,
    "code": 29,
    "docs": 5,
    "tests": 17,
-   "records": 46,
+   "records": 62,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2718,7 +2736,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
+   "paths": 70,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2760,6 +2778,7 @@
     "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/parameter_proofs.toml",
+    "harness/perf/bench.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
@@ -2779,6 +2798,7 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
@@ -2799,7 +2819,7 @@
    ]
   },
   "scenarios": {
-   "paths": 119,
+   "paths": 122,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2856,6 +2876,7 @@
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
+    "harness/bin/tdt_test_visibility/schema_migrate.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
@@ -2868,6 +2889,7 @@
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/harness.toml",
+    "harness/perf/bench.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/",
@@ -2896,6 +2918,7 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
@@ -3018,32 +3041,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19861,
+  "explain map": 19875,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 48,
-  "targets": 112,
+  "targets": 113,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 74,
+  "non_gate": 75,
   "unclassified": 0
  },
  "counts": {
-  "universe": 96,
+  "universe": 97,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 88,
+  "orphans": 89,
   "views": 23,
   "one_off": 27,
-  "different": 38,
+  "different": 39,
   "unclassified": 0,
-  "view_share": 0.261,
+  "view_share": 0.258,
   "found_by": {
    "renderer": 34,
-   "printer": 54
+   "printer": 55
   },
-  "orphan_lines": 40044,
+  "orphan_lines": 40728,
   "views_without_ir": 0
  }
 }
