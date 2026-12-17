@@ -7,7 +7,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-16T22:20:00-05:00", "stamp": "observed", "why": "lane start; worktree /tmp/wt-s3 from origin/land/final5"}
+{"t": "2026-12-16T22:20:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~22:22", "stamp": "derived", "cmd": "git coworktree add -b lane/legacy-composer-s3 /tmp/wt-s3 origin/land/final5", "exit": 0, "why": "brief-specified worktree"}
 {"t": "~22:26", "stamp": "derived", "cmd": "git merge --no-ff lane/legacy-composer-s2-backend-pass2; git merge --no-ff lane/legacy-composer-s2-frontend", "exit": 0, "why": "derived-only conflicts resolved (projection page/tests take the no-numbers shape + final5 head_tree isolation; layout.ts deleted); re-derived at 557b2b1c2"}
 {"t": "~22:35", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_migration_legacy_engine_drop.py backend/tests/test_edition_plan_api.py::test_an_edition_an_older_composer_wrote_is_a_plain_404 -q", "exit": 1, "why": "RED first: 4 failed (no 0043, no CURRENT_VERSION, detail/plan answer 200 for old versions)"}
