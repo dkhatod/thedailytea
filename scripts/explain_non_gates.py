@@ -329,6 +329,19 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="bench",
+        does=(
+            "composes one warm-up plus N issues from the frozen pool on a throwaway DB, writes "
+            "the median compose span, the family rows the tree records and the page-side "
+            "identity as JSON (scripts/probes/compose_bench.py)"
+        ),
+        because=(
+            "an evidence run, not a verdict: the answer is the JSON and the table it prints, and "
+            "exit 2 only says NOT MEASURED (no frozen pool, no snapshot header, n < 5 with "
+            "`--record`); no product path is gated"
+        ),
+    ),
+    NonGate(
         target="reviews",
         does="reads `evidence/reviews.jsonl`; `ARGS=--due` and `--check` judge it",
         because="as `reds` does, it guards a record: 1 is a row it cannot honour (MANAGER.md)",

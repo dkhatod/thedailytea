@@ -1109,6 +1109,21 @@
    "why": "cuts three review branches and proves lossless (action)"
   },
   {
+   "module": "scripts/probes/compose_bench.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 19,
+   "targets": [
+    "bench"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 691,
+   "tool": "",
+   "cls": "different",
+   "why": "compose bench: median compose ms over a frozen pool on a throwaway DB"
+  },
+  {
    "module": "scripts/probes/engine_ab.py",
    "found_by": "renderer",
    "functions": [
@@ -2054,9 +2069,9 @@
    ]
   },
   "tip-audit": {
-   "total": 62,
+   "total": 61,
    "code": 25,
-   "docs": 3,
+   "docs": 2,
    "tests": 11,
    "records": 23,
    "code_files": [
@@ -2977,32 +2992,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18334,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 111,
+  "targets": 112,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 74,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
+  "orphans": 88,
   "views": 23,
   "one_off": 27,
-  "different": 37,
+  "different": 38,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.261,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 54
   },
-  "orphan_lines": 38982,
+  "orphan_lines": 39673,
   "views_without_ir": 0
  }
 }

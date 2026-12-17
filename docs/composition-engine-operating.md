@@ -97,6 +97,55 @@ in: from a linked worktree it resolves the main checkout through `git rev-parse 
 because a worktree's `harness-local/` is a private, gitignored copy where an index nobody opens
 lands. `AB_OUT=<dir>` moves it.
 
+### `compose_bench.py` — the bench (`make bench`)
+
+```bash
+make bench ARGS=--freeze-pool                    # once: copy the 16-source dev paper's pool (read-only)
+make bench                                       # 1 warm-up + 5 issues, median compose span
+make bench ARGS="--record --label baseline"      # also write harness/perf/bench.json
+make bench ARGS="--dry-run"                      # validate the pool, create no database
+```
+
+It times the composer (`work_tick` → `ComposeService.compose`) on a **throwaway** database
+`dailytea_bench_<pid>` (created, migrated by `scripts/migrate.py`, dropped unless `--keep`) seeded
+from the frozen pool `harness-local/performance/bench/pool.sql` (gitignored; `--freeze-pool`
+copies the profile's sources, profile, items and item_versions from the dev DB in a read-only
+transaction, no secrets, no network on the bench run). `profile_item_seen` is cleared and
+`next_compose_at` nulled before every issue; `TDT_PERFORMANCE_DIR` points at `/tmp/bench/perf` so
+bench spans never reach the lake or `compose-stages` (no `bench` label exists: job ids are
+decimal).
+
+**The clock is pinned to the pool, never raw wall time.** `load_pool` ages articles by
+`published_at` and `event` items against the clock, and the composer reads the worker tick's
+`now` (`worker.py:220`) for the edition date, freshness and the close. The pool's `snapshot_at`
+header is the newest `fetched_at` it holds (the day the material was live), and the bench pins
+the tick's `now` to it, so a pool copied from a dev DB that last fetched days ago prints the
+day it was live and two runs on different days print the same paper. (Re-dating timestamps by
+`run_now - snapshot_at` to the wall clock instead was measured flaky: two runs 15 minutes apart
+moved every `page_plan` digest and issue 1's `edition_items` hash, because a shift across a
+local-midnight boundary moves `age_days`.) A pool with no `snapshot_at` header is refused.
+
+**Flake control:** one warm-up plus `--n` measured issues (default 5), **median** compose span,
+never the mean; one bench per run; a **5 % band** (`band()`). `make bench ARGS="--record"` writes
+`harness/perf/bench.json` with `schema: tdt.bench.v1`, `compose_ms` per issue,
+`compose_p50_ms`, the eight `families` rows (a stage the tree does not record — lane A's
+`compose.<family>` spans — is written `measured: false` with the reason, never a zero or a
+guessed share; a measured row is `{measured, n, median_ms, share}`, share as a fraction of the
+compose median), `edition_items` (`sha256` of the printed rows in order, `rows`,
+`per_issue_sha256`), `page_plan` (`normalized_bytes`, `sha256`, `per_issue_sha256` — the plan
+with `edition_id` and edition-derived `cut_id`s replaced by content digests so equality is the
+paper's), `pool_sha`, `pool`, `n`, `warmup`, `commit`, `wall_s`. The committed record is the
+input to C's pin (`scripts/perf_baseline.json` mirrors these keys: `compose_p50_ms`, family
+`share`s, `pool_sha`, `n`); a changed `pool_sha` means **not comparable**, never green. The
+per-run file `harness-local/performance/bench/<label>.json` also carries the per-issue detail.
+
+**Refusals (exit 2, `NOT MEASURED`):** no frozen pool (prints the exact `--freeze-pool`
+command); a pool without `snapshot_at`; `--record` with `n < 5`; and recording a summary
+missing `n` or `pool_sha`. It decides nothing about the tree — the answer is the JSON and the
+table — and it cannot see: family shares until lane A lands `compose.<family>` spans; frontend
+render time; or a difference the page-side hash does not carry (findings and scores are not in
+the `edition_items` hash).
+
 ### Set 11, reconciled
 
 The owner judged set 11, which is `changes.json` **pair index 2** (the index numbers it **3**),

@@ -273,7 +273,10 @@ def test_the_edition_items_hash_is_stable_and_order_sensitive() -> None:
     ]
     assert bench.edition_items_sha256(reordered_keys) == first
     assert bench.edition_items_sha256(list(reversed(rows))) != first
-    assert bench.edition_items_sha256([(1, "v1", "front", {"kind": "lead"}, "b1", "lead", "1", 1, 12)]) != first
+    assert (
+        bench.edition_items_sha256([(1, "v1", "front", {"kind": "lead"}, "b1", "lead", "1", 1, 12)])
+        != first
+    )
 
 
 def test_normalised_page_plan_forgets_the_edition_id_and_cut_ids() -> None:
@@ -312,12 +315,58 @@ def test_normalised_page_plan_forgets_the_edition_id_and_cut_ids() -> None:
     assert bench.page_plan_digest(plan_a)[0] > 0
 
 
+def test_normalised_page_plan_also_forgets_cut_ids_embedded_in_ledger_keys() -> None:
+    """A cut id is not only a value: `item.<id>.cut.<cut_id>.total` is a key, and the ledger
+    prices candidate cuts that were never printed (no body to digest). Both must normalise to
+    the same id across runs, and a priced number that changed must still show."""
+
+    def plan(
+        edition: str, printed_cut: str, candidate_cut: str, minutes: float = 5.0
+    ) -> dict[str, Any]:
+        return {
+            "edition_id": edition,
+            "frame_id": "a4",
+            "printed_bodies": {
+                "item-1": {
+                    "item_id": "item-1",
+                    "item_version_id": "v1",
+                    "frame_id": "a4",
+                    "edition_id": edition,
+                    "cut_id": printed_cut,
+                    "cut": {"kind": "full"},
+                    "total_number": {"key": f"item.item-1.cut.{printed_cut}.total", "value": 7.0},
+                    "printed_number": {
+                        "key": f"item.item-1.cut.{printed_cut}.printed",
+                        "value": 1.75,
+                    },
+                }
+            },
+            "ledger": {
+                "numbers": {
+                    f"item.item-1.cut.{printed_cut}.total": {"value": 7.0},
+                    f"item.item-2.cut.{candidate_cut}.total": {"value": minutes},
+                }
+            },
+            "pages": [{"n": 1, "numbers": [{"key": f"item.item-1.cut.{printed_cut}.printed"}]}],
+        }
+
+    first = plan("ed-one", "a" * 16, "c" * 16)
+    second = plan("ed-two", "b" * 16, "d" * 16)
+    assert bench.normalize_page_plan(first) == bench.normalize_page_plan(second)
+    assert bench.page_plan_digest(first) == bench.page_plan_digest(second)
+    moved = plan("ed-two", "b" * 16, "d" * 16, minutes=6.0)
+    assert bench.normalize_page_plan(moved) != bench.normalize_page_plan(second)
+    both_frames = bench.frames_plan_digest({"a4": first, "phone": second})
+    other_frames = bench.frames_plan_digest({"a4": second, "phone": first})
+    assert both_frames == other_frames
+
+
 # ------------------------------------------------------------------------------- the re-date
 
 
 def test_the_pool_snapshot_line_is_required_and_parsed() -> None:
     snapshot = bench.pool_snapshot_at(POOL_HEADER + "BEGIN;\nCOMMIT;\n")
-    assert snapshot == dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
+    assert snapshot == dt.datetime(2026, 12, 17, tzinfo=dt.UTC)
     with pytest.raises(bench.Refusal):
         bench.pool_snapshot_at("-- tdt-bench-pool v1\nBEGIN;\nCOMMIT;\n")
 
@@ -326,8 +375,8 @@ def test_redate_shifts_every_snapshot_timestamp_by_the_same_delta() -> None:
     """The composer filters on the wall clock (`is_current`) and ages items by `published_at`;
     running a frozen pool tomorrow must print the paper it printed today, so every snapshot
     timestamp moves by `run_now - snapshot_at` and none is left behind."""
-    snapshot = dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
-    run_now = dt.datetime(2026, 12, 20, 12, tzinfo=dt.timezone.utc)
+    snapshot = dt.datetime(2026, 12, 17, tzinfo=dt.UTC)
+    run_now = dt.datetime(2026, 12, 20, 12, tzinfo=dt.UTC)
     delta = bench.redate_delta(snapshot, run_now)
     assert delta == dt.timedelta(days=3, hours=12)
     statements = bench.redate_sql(delta)

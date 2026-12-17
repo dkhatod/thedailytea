@@ -757,3 +757,8 @@ timeout = 20
 invoker = "`make selftest` grades it beside `explain`: the valid probe prints the census brief (a page line carrying numbers) and the invalid one refuses an unknown view by name"
 valid = { args = ["ARGS=census"], expect = "text" }
 invalid = { args = ["ARGS=no-such-view"], expect = "refuses" }
+
+[[registered]]
+entry = "scripts/probes/compose_bench.py"
+why = """`make bench` — the compose bench over a frozen pool on a throwaway DB. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
