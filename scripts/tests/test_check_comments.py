@@ -5,17 +5,22 @@ checkout's 23 000 comments): an unmarked comment reds and names `file:line`; a t
 `noqa` with a code and a `# why: <reason> · <owner>` marker pass; a `#` inside a Python string and
 `//` or `/* */` inside a TS string are not comments; a frontend comment and a svelte `<!-- -->`
 are; a count above the pin reds and a lower count passes; `--write` lowers a row, refuses a raise
-with a named reason, and `--area` touches no other row.
+with a named reason, and `--area` touches no other row. Every refusal exits **2** and the gate's
+red is the only **1**: a refused raise, an unreadable file, an unresolved base, a pin file with an
+unknown row - a caller that saw 1 would read a refusal as a red comment.
 
 The mutations that must keep these honest are run by hand and written in the worklog: dropping
 the marker regex reds `test_why_marker_is_allowed`, dropping the pin comparison reds
 `test_count_above_pin_reds`, an empty pragma allow-list reds `test_python_pragmas_are_allowed`,
-and dropping the JS string skip reds `test_slashes_inside_strings_are_not_comments`.
+dropping the JS string skip reds `test_slashes_inside_strings_are_not_comments`, and no longer
+counting the newlines a string/template/regex skip covers reds
+`test_multiline_template_keeps_js_line_numbers`.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -83,6 +88,8 @@ def test_python_pragmas_are_allowed(tmp_path: Path) -> None:
         "#!/usr/bin/env python3\n"
         "# -*- coding: utf-8 -*-\n"
         "# noqa: E501\n"
+        "# ruff: noqa\n"
+        "# ruff: noqa: E501\n"
         "# type: ignore[attr-defined]\n"
         "# pyrefly: ignore[missing-import]\n"
         "# fmt: off\n"
@@ -93,7 +100,7 @@ def test_python_pragmas_are_allowed(tmp_path: Path) -> None:
     kinds = check_comments.scan_python(
         (root / "backend/app/mod.py").read_text(), "backend/app/mod.py"
     )
-    assert len(kinds) == 7
+    assert len(kinds) == 9
     assert {comment.kind for comment in kinds} == {check_comments.PRAGMA}
 
 
@@ -203,14 +210,18 @@ def test_write_lowers_a_row(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert "backend 5 -> 1" in capsys.readouterr().out
 
 
-def test_write_refuses_a_raise_with_a_named_reason(tmp_path: Path) -> None:
-    """A new unmarked comment is never recorded: `--write` refuses and says why."""
+def test_write_refuses_a_raise_with_a_named_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A new unmarked comment is never recorded: `--write` refuses, exits 2, and says why."""
     root = make_tree(tmp_path, pins={**dict.fromkeys(check_comments.AREAS, 0), "backend": 1})
     write(root, "backend/app/mod.py", "# one\n# two\nx = 1\n")
     with pytest.raises(SystemExit) as refusal:
         check_comments.main(["--write", "--area", "backend"], root=root)
-    assert "refuses a raise" in str(refusal.value)
-    assert "backend 1 -> 2" in str(refusal.value)
+    assert refusal.value.code == 2
+    err = capsys.readouterr().err
+    assert "refuses a raise" in err
+    assert "backend 1 -> 2" in err
     assert pins_of(root)["backend"] == 1
 
 
@@ -274,10 +285,92 @@ def test_json_answers_counts_and_pins(tmp_path: Path, capsys: pytest.CaptureFixt
     assert payload["pins"]["backend"] == 1
 
 
-def test_pins_with_an_unknown_area_are_refused(tmp_path: Path) -> None:
+def test_pins_with_an_unknown_area_are_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A typo in the pin file is a refusal, never a row nobody reads."""
     root = make_tree(tmp_path, pins={"backend": 0, "mobile": 1})
     write(root, "backend/app/mod.py", "x = 1\n")
     with pytest.raises(SystemExit) as refusal:
         check_comments.main([], root=root)
-    assert "no pin row for area(s): mobile" in str(refusal.value)
+    assert refusal.value.code == 2
+    assert "no pin row for area(s): mobile" in capsys.readouterr().err
+
+
+def test_unresolved_base_is_refused_with_exit_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A base git cannot resolve exits 2: the changed form measured nothing, it did not pass."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/mod.py", "x = 1\n")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    with pytest.raises(SystemExit) as refusal:
+        check_comments.main(["--changed", "deadbeef"], root=root)
+    assert refusal.value.code == 2
+    assert "cannot diff against 'deadbeef'" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads anything")
+def test_unreadable_file_is_refused_with_exit_two(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file the gate cannot read exits 2, never a silent zero and never the red 1."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    path = write(root, "backend/app/mod.py", "x = 1\n")
+    path.chmod(0o000)
+    try:
+        with pytest.raises(SystemExit) as refusal:
+            check_comments.main([], root=root)
+        assert refusal.value.code == 2
+        assert "cannot read backend/app/mod.py" in capsys.readouterr().err
+    finally:
+        path.chmod(0o644)
+
+
+def test_multiline_template_keeps_js_line_numbers(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Lines skipped inside a template literal still count: line 5 is line 5 to `--changed`."""
+    base = "const t = `line1\nline2\nline3`;\nexport { t };\n"
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "frontend/src/a.ts", base)
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    write(root, "frontend/src/a.ts", base + "// new prose\n")
+    comments = check_comments.scan_js(base + "// new prose\n", "frontend/src/a.ts")
+    assert [comment.line for comment in comments] == [5]
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 1
+    assert "frontend/src/a.ts:5: unmarked comment added" in capsys.readouterr().out
+
+
+def test_line_leading_regex_is_not_a_block_comment() -> None:
+    """A statement-leading regex is a regex: it must not swallow the next line's comment."""
+    text = "const x = 1\n/foo\\/*bar/.test(s)\n// real comment\n"
+    comments = check_comments.scan_js(text, "frontend/src/a.ts")
+    assert [(comment.line, comment.kind) for comment in comments] == [
+        (3, check_comments.UNMARKED)
+    ]
+
+
+def test_svelte_style_block_is_css_not_js() -> None:
+    """`url(http://x/y.png)` in `<style>` is a URL, never a `//` comment."""
+    text = (
+        "<style>\n.a { background: url(http://x/y.png); }\n</style>\n<p>x</p>\n"
+    )
+    assert check_comments.scan_svelte(text, "frontend/src/a.svelte") == []
+
+
+def test_svelte_style_block_still_counts_css_comments() -> None:
+    """`/* */` in `<style>` is still a comment, a `why` marker and a plain one alike."""
+    text = (
+        "<style>\n/* why: legacy cascade order · ADR-0001 */\n"
+        ".a { color: red; }\n/* plain prose */\n</style>\n"
+    )
+    comments = check_comments.scan_svelte(text, "frontend/src/a.svelte")
+    assert [(comment.line, comment.kind) for comment in comments] == [
+        (2, check_comments.WHY),
+        (4, check_comments.UNMARKED),
+    ]

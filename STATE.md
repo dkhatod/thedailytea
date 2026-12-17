@@ -1,12 +1,12 @@
-# STATE — lane/comment-gate (final)
+# STATE — lane/comment-gate-pass2
 
-**Next command:** the lander runs `make land-suite` at this sha (the only red in `make tip-audit
-ARGS=--require-tip` is the suite receipt, which is the lander's by brief).
+**Next command:** implement the two blocker fixes in `scripts/check_comments.py` (refusals exit
+2; newline counting across skipped strings/templates/regexes) and the three edge fixes (`# ruff:
+noqa` pragma, line-leading regex, `.svelte <style>` as CSS); then `--report` and lower pins.
 
-**Open question:** none in scope. Out of scope and open: the area sweeps (backend 10201 → scripts
-3988 → harness 2389 → evidence 29 → other 471 → frontend 6234, frontend paused by owner).
+**Open question:** none. Base = `lane/comment-gate` @ `124f73cb0` (not in `origin/land/final5`).
 
-**Last thing that worked:** `uv run python scripts/check_comments.py` → `backend 10201/10201 ·
-scripts 3988/3988 · harness 2389/2389 · evidence 29/29 · frontend 6234/6234 · other 471/471`,
-exit 0; `make explain ARGS=check-comments`; `scripts/tests/test_check_comments.py` 19 passed;
-sabotage 48/48 BITE at this tree; `tip-audit --require-tip` 70/71 (1 red: suite receipt).
+**Last thing that worked:** red tests written first — `uv run pytest
+scripts/tests/test_check_comments.py -q` → 8 failed, 17 passed at a pristine
+`scripts/check_comments.py` (refusals exit 1, multi-line template shifts the JS line count,
+`# ruff: noqa` counted, style block JS-scanned, bogus block comment on a line-leading regex).
