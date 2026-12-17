@@ -18,8 +18,8 @@ Branch `lane/perf-loop-b-bench-pass2` off `lane/perf-loop-b-bench` = `b0ad601a9`
   `walls-refresh` at `5e036317f`: sabotage 43/43 BITE green, parameter-proofs 17/17, scenarios
   49, parity 76; `scripts/tip_stamps.json` committed at `80086e89e`.
 
-**Checks at `80086e89e`.** `make verify-changed BASE=b0ad601a9` green (16 files, 220 passed,
-1 skipped, 175.8 s); `check_sizes --changed b0ad601a9` 0 over budget (700/700 and 214/214);
+**Checks at `cb75214c8`.** `make verify-changed BASE=b0ad601a9` green (16 files, 220 passed,
+1 skipped, 126.3 s, receipt-d52b55c993bff6af); `check_sizes --changed b0ad601a9` 0 over budget (700/700 and 214/214);
 `static_delta --base b0ad601a9` PASS; both blocker tests pass; `test_projection_census.py` 10
 passed; `make tip-audit ARGS=--require-tip` 65/66, 0 walls STALE, only the lander's `suite`
 red (`evidence/suite_green.json` at e058b0691206) — never run `land-suite`.

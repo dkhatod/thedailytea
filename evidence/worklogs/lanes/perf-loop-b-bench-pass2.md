@@ -1,7 +1,7 @@
 # perf-loop-b-bench-pass2 — work log
 
-**Wall clock:** 2026-12-16T22:38:10-05:00 → 2026-12-16T22:53:34-05:00 (lane-start ran late; see §1)   **Commands:** 30   **Guarded seconds:** unknown
-**Tip at start:** b0ad601a9   **Tip at end:** 80086e89e   **Files touched:** 8
+**Wall clock:** 2026-12-16T22:38:10-05:00 → 2026-12-16T23:00:00-05:00 (lane-start ran late; see §1)   **Commands:** 30   **Guarded seconds:** unknown
+**Tip at start:** b0ad601a9   **Tip at end:** cb75214c8   **Files touched:** 8
 
 ## LOG
 
@@ -151,10 +151,12 @@ pointers, which were pointing at a symbol that no longer lived there.)
   exit 1 → 0; `test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now`
   exit 1 → 0; `test_projection_census.py` 10 passed; `test_explain_provenance.py` +
   `test_explain_targets.py` + `test_explain.py` 51 passed; `test_view.py` 34 passed, 1 skipped.
-- `verify-changed` final (receipt-cdf14826cb46ec0f): selected 16 test files (test_rederive joins
-  after the `rederive.py` citation fix), **220 passed, 1 skipped, 175.8 s** (static 8.9 s + tests
-  163.4 s). `test_view.py`'s one skip is the clean-tree baseline, asserted separately as 34 passed.
-- `tip-audit --require-tip` final at `80086e89e`: 65/66, 0 of 4 walls STALE, walls green reads at
+- `verify-changed` final at `cb75214c8` (receipt-d52b55c993bff6af): selected 16 test files
+  (test_rederive joins after the `rederive.py` citation fix), **220 passed, 1 skipped, 126.3 s**
+  (static 7.1 s + tests 116.4 s); the prior clean run at `80086e89e` was 175.8 s
+  (receipt-cdf14826cb46ec0f). `test_view.py`'s one skip is the clean-tree baseline, asserted
+  separately as 34 passed.
+- `tip-audit --require-tip` final at `cb75214c8`: 65/66, 0 of 4 walls STALE, walls green reads at
   `5e036317f`; the sole red is `suite` (`evidence/suite_green.json` read at `e058b0691206`) —
   the lander's, never run `land-suite` in a lane.
 - No seconds saved estimate; this lane is a pin fix, not a speed change.
