@@ -1,6 +1,8 @@
 """The lane's own non-gates, spliced: look-ups, the premise check, and one report.
 
-`explain_non_gates.py` owns the declared non-gate table and the rule that draws its line; this is
+The measurement instruments a lane runs beside its editor (`grab-probe`) live here too,
+for the reason this splice exists: the owner table is full. `explain_non_gates.py` owns the
+declared non-gate table and the rule that draws its line; this is
 the fourth splice of a shape that was already here three times (`explain_gate_shape.py` holds the
 `Gate` dataclass, `explain_gate_audit.py` and `explain_gate_lane.py` hold two tables spliced into
 one tuple). It exists for the reason those did: the owner table sat **1 line** under its recorded
@@ -30,6 +32,18 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 #: The lane's own non-gates: the look-up verbs moved here verbatim from the owner table, plus
 #: the premise check and the report over the harness's own test measurements.
 LANE_NON_GATES: tuple[NonGate, ...] = (
+    NonGate(
+        target="grab-probe",
+        does=(
+            "runs one paper's source grab through the worker path with telemetry on and prints "
+            "per source and per stage what the grab cost (HTTP, parse, picture header reads, "
+            "store_batch, DB, wait) with the network floor / local / tail decomposition"
+        ),
+        because=(
+            "a measurement, not a verdict: it needs a seeded scratch DB and the live origins, "
+            "and the answer is the table it prints, never the exit code"
+        ),
+    ),
     NonGate(
         target="concepts",
         does=(
