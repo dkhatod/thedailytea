@@ -39,9 +39,9 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `Database` | `backend/app/db.py::Database` | Holds the engines and session factories for one process. | 35 | 50 |
-| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 34 | 284 |
+| `Settings` | `backend/app/config.py::Settings` | Resolved instance configuration. | 35 | 284 |
 | `create_app` | `backend/app/main.py::create_app` | — | 16 | 94 |
-| `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 11 | 12 |
+| `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 12 | 12 |
 | `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 10 | 288 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 9 | 128 |
 | `_Job` | `backend/app/worker.py::_Job` | — | 6 | 9 |
