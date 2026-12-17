@@ -407,7 +407,7 @@ reproducible:
 | The two land-gate test names | `grep -n 'parameter\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
-| The plan route serves the row unchanged | `backend/app/api/v1/editions.py:460-489` |
+| The reader plan streams the stored gzip bytes | `backend/app/api/v1/edition_plan.py:157-190` |
 | The frame split | `frontend/src/lib/reader/state.svelte.ts:831` |
 
 The engine's known gaps, its deliberate omissions and the red tests on this tip are in
