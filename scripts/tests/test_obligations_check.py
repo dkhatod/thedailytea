@@ -302,7 +302,7 @@ MUTATIONS = (
     (
         "treat missing as pass",
         'return Outcome(obligation, NOT_MEASURED, seconds, f"missing checker: {detail}")',
-        "return Outcome(obligation, PASS, seconds)",
+        "return Outcome(obligation, PASSED, seconds)",
         ("missing command", ["--root", "{root}"], 2, 0),
     ),
     (

@@ -982,6 +982,21 @@
    "why": "one mutation run's detection report"
   },
   {
+   "module": "scripts/obligations_check.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 12,
+   "targets": [
+    "obligations"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 489,
+   "tool": "",
+   "cls": "different",
+   "why": "gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict"
+  },
+  {
    "module": "scripts/ops.py",
    "found_by": "printer",
    "functions": [],
@@ -1922,13 +1937,14 @@
  ],
  "consumers": {
   "explain": {
-   "total": 84,
-   "code": 41,
+   "total": 85,
+   "code": 42,
    "docs": 11,
    "tests": 20,
    "records": 12,
    "code_files": [
     "Makefile",
+    "harness/obligations.toml",
     "harness/report/report.html",
     "harness/selftest.toml",
     "scripts/check_doc_citations.py",
@@ -1994,8 +2010,8 @@
    ]
   },
   "selftest": {
-   "total": 82,
-   "code": 29,
+   "total": 83,
+   "code": 30,
    "docs": 7,
    "tests": 21,
    "records": 25,
@@ -2013,6 +2029,7 @@
     "scripts/explain_gate_selfaudit.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_queue.py",
     "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
@@ -2677,7 +2694,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
+   "paths": 69,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2739,6 +2756,7 @@
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
@@ -2758,7 +2776,7 @@
    ]
   },
   "scenarios": {
-   "paths": 119,
+   "paths": 120,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2856,6 +2874,7 @@
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_lane.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
@@ -2989,20 +3008,20 @@
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
+  "orphans": 88,
   "views": 23,
   "one_off": 27,
-  "different": 37,
+  "different": 38,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.261,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 54
   },
-  "orphan_lines": 39292,
+  "orphan_lines": 39781,
   "views_without_ir": 0
  }
 }
