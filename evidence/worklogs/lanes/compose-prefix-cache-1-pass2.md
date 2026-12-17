@@ -17,7 +17,7 @@
 {"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=0ddc4e9c1", "exit": 0, "why": "109 changed files, 0 over budget, 1 over ceiling (named debt test_visibility_lake.py, not ours)"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=0ddc4e9c1", "exit": 1, "why": "1 introduced format red in test_curated_flow_memo.py -> ruff format -> re-run PASS"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "no seam touches"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 2, "why": "static-changed green; the pytest stage (7311 selected nodes, 2 workers under host load) did not finish in the lane's window — recorded; owning tests + static stand in as the brief allows"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 2, "why": "static-changed green 9.3 s (111 files); 644 selected test files, pytest stage timed out at 600 s (exit 124) at 2154/7311 nodes, 0 failing, peak 3702 MB — recorded; owning tests + static stand in as the brief allows"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (mid-tree)", "exit": 1, "why": "6 red: reachable pin 309 vs 316 (re-derived), suite green stale (lander's), 4 walls stale vs 6c405e8cd (refreshed at the final commit)"}
 ```
 
@@ -62,9 +62,9 @@
   (`harness/tests/test_visibility_lake.py`, not ours).
 - `make verify-static-delta BASE=0ddc4e9c1`: PASS (0 introduced ruff/format/pyrefly/sizes).
 - seam: `harness.py check --fail-on-seam --base 0ddc4e9c1`: no seam touches, exit 0.
-- `make verify-changed BASE=0ddc4e9c1`: static-changed green for 111 files; the pytest stage
-  (7311 selected nodes, 2 workers, 0 failing when the lane window closed) did not complete — recorded;
-  owning tests + static stand in per the brief.
+- `make verify-changed BASE=0ddc4e9c1`: static-changed green 9.3 s for 111 files; 644 selected
+  test files (7311 nodes); the pytest stage timed out at 600 s (exit 124, killed) at 2154/7311 done,
+  0 failing, peak 3702 MB — recorded; owning tests + static stand in per the brief.
 - `rederive.py` at the FINAL commit: pins match; census 97, EXPECTED 178 (the stacked base carries
   `scripts/explain_non_gates_probes.py`), reachable 316, quotes/view/report green; 0 of 4 walls stale.
 - Walls re-read green at the merged tree `1524a2400`: sabotage 47/47 (167 s), parameter-proofs

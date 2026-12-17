@@ -26,9 +26,10 @@ Base `origin/land/final5` @ `0ddc4e9c1` merged onto the trimmed lane; stack base
   and docs updated (`docs/composition-engine-operating.md`, ADR 0088 citations). Worklog:
   `evidence/worklogs/lanes/compose-prefix-cache-1-pass2.md`.
 - Checks: owning tests 85 passed / 1 xfailed; red-first at `92bc9d187` (budget ImportError, LRU
-  test failed, width test absent); sizes 0 over budget (109 changed); static delta PASS; seam
-  clean; verify-changed static-changed green / pytest stage waited in host capacity queue
-  (owning+static stand in per brief); rederive at FINAL commit; tip-audit `--require-tip` only
+  test failed, width test absent); sizes 0 over budget (111 changed); static delta PASS; seam
+  clean; verify-changed static-changed green 9.3 s, its 600 s pytest stage timed out at
+  2154/7311 nodes with 0 failing (exit 124; owning+static stand in per brief); rederive at FINAL
+  commit (0 walls stale); tip-audit `--require-tip` only
   lander's suite receipt red; log-lint green.
 
 ## Next command
