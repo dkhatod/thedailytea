@@ -252,7 +252,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
 | `ItemFacts` | `backend/app/curated/contracts/facts.py::ItemFacts` | One item version, as facts: the top-level model. | 211 | 207 |
-| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 203 | 9 |
+| `load_style` | `backend/app/curated/styles/__init__.py::load_style` | The named style, merged from its fragments and validated against the contract. | 202 | 9 |
 | `Style` | `backend/app/curated/contracts/style.py::Style` | The top-level model of the style contract. | 197 | 310 |
 | `Reason` | `backend/app/curated/contracts/common.py::Reason` | Why an item is in the edition: `{kind, code, params}`, never prose. | 193 | 32 |
 | `EditorialPlan` | `backend/app/curated/contracts/editorial.py::EditorialPlan` | The top-level model of the editorial plan contract. | 114 | 235 |
@@ -798,7 +798,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `label` | `backend/app/curated/flow/printed_body.py::label` | The style's label, with figures formatted from this frame's keyed values. | 2 | 7 |
 | `largest_hole` | `backend/app/curated/critic/geometry.py::largest_hole` | The largest empty rectangle inside `content`, above `floor`. | 2 | 40 |
 | `largest_remainder` | `backend/app/curated/contracts/minutes.py::largest_remainder` | Whole shares whose sum is exactly `total`, with ties broken by key. | 2 | 10 |
-| `law_share` | `backend/app/curated/flow/page_air.py::law_share` | The share of a sheet that may stand empty: the style's own row, and no second copy. | 2 | 13 |
+| `law_share` | `backend/app/curated/flow/page_air.py::law_share` | The share of a sheet that may stand empty: the style's own row, and no second copy. | 2 | 10 |
 | `leaf` | `backend/app/curated/flow/blocks.py::leaf` | One part that draws something, measured at `w_px`; its place is set by `_place`. | 2 | 39 |
 | `lede` | `backend/app/curated/flow/desk_words.py::lede` | — | 2 | 5 |
 | `ledger_with` | `backend/app/curated/flow/more_entries.py::ledger_with` | A new ledger with the numbers a late page prints, never a replacement of one. | 2 | 12 |
