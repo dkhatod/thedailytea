@@ -177,7 +177,7 @@ named patterns.
 | Module | Lines | Found by | Targets | IR read | Why |
 |---|---:|---|---|---|---|
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is the verdict |
-| `scripts/check_comments.py` | 587 | printer | check-comments,verify-static,verify-static-changed | — | gate: unmarked comments over the area pin; exit is the verdict |
+| `scripts/check_comments.py` | 581 | printer | check-comments,verify-static,verify-static-changed | — | gate: unmarked comments over the area pin; exit is the verdict |
 | `scripts/check_dead_names.py` | 528 | printer | dead-names | — | gate: triage table over an AST scan, exit 1 is verdict |
 | `scripts/check_doc_citations.py` | 412 | printer | verify-docs | explain_tables | gate: citations name code that is still there; exit is the verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |

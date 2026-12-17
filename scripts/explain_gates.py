@@ -309,42 +309,6 @@ GATES: tuple[Gate, ...] = (
         reproduce="make check-sizes-changed BASE=origin/main",
     ),
     Gate(
-        id="check-comments",
-        kind="make",
-        decision=(
-            "delete the prose comment, mark the constraint `# why: <reason> · <owner or ADR>`, "
-            "or lower the area's pin after a sweep"
-        ),
-        proves=(
-            "every area's unmarked prose comment count is at or below its committed pin, and no "
-            "line this change added carries an unmarked comment"
-        ),
-        cost="about 2 s whole-tree (tokenize + a JS/svelte scanner), 0.4 s on a lane's diff",
-        when=(
-            "inside `make verify-static` (whole tree, counts against the pins) and "
-            "`make verify-static-changed` (added lines only, `--changed BASE`)"
-        ),
-        sha="7de0817c8",
-        prevents=(
-            "a prose comment costs a read every time and a red every time it is restated: in one "
-            "day two commits were spent rewrapping and trimming comments in cover.py and "
-            "check_sizes.py, while 23 326 unmarked comments in the tree were counted by nothing"
-        ),
-        causes=(
-            "a constraint comment without the marker: the body must read "
-            "`why: <reason> · <owner>`, the middle dot is U+00B7",
-            "a new comment in a changed file: name the constraint, or delete it",
-            "`--write` refuses a raise by design: a pin may only fall after a sweep",
-            "`--area <name>` restricts report, write and the gate to one row of "
-            "`scripts/comment_pins.json`",
-        ),
-        fix=(
-            "delete the comment; if it encodes a constraint we cannot change, write "
-            "`# why: <reason> · <owner or ADR>` and prove it; never raise a pin"
-        ),
-        reproduce="make check-comments ARGS=--report",
-    ),
-    Gate(
         id="warm-compose",
         kind="prep",
         decision="no call of its own: it fills the cache the corpus gates are timed against",

@@ -330,7 +330,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 587,
+   "lines": 581,
    "tool": "",
    "cls": "different",
    "why": "gate: unmarked comments over the area pin; exit is the verdict"
@@ -3019,7 +3019,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39879,
+  "orphan_lines": 39873,
   "views_without_ir": 0
  }
 }
