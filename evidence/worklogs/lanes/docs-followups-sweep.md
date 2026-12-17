@@ -14,10 +14,15 @@
 {"t": "~23:09", "stamp": "derived", "cmd": "make verify-changed BASE=c0ca5ef29", "exit": 0, "why": "doc sweeps green; 0 python changed, 7.2 s"}
 {"t": "~23:10", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base c0ca5ef29", "exit": 0, "why": "PASS, nothing introduced"}
 {"t": "~23:10", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base c0ca5ef29", "exit": 0, "why": "no seam touches detected"}
+{"t": "~23:20", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census moved: explain consumer 83->85, tip-audit consumer 68->69 (this lane's edits name the tools); sabotage wall re-read at 029e14222 (47/47 BITE, 124.3 s)"}
+{"t": "~23:24", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 1, "why": "red: §6 of docs/projection-layer-design.md quotes the consumer counts (83/68) the census now holds as 85/69"}
+{"t": "~23:27", "stamp": "derived", "cmd": "git commit (b735a558b) + uv run python scripts/rederive.py", "exit": 0, "why": "§6 rows 83->85, 68->69, sum 277->280; every pin matches this tree at the final commit"}
+{"t": "~23:28", "stamp": "derived", "cmd": "make verify-changed BASE=c0ca5ef29", "exit": 0, "why": "green: static 13.0 s + tests 123.6 s, 2 declared tests (test_projection_census, test_view), run 20261217T042202-d1676f65e7"}
+{"t": "~23:28", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70, 0 of 4 walls STALE; the 1 red is the stale suite receipt (lander's, per brief)"}
 ```
 
 **Wall clock:** 22:41 (worktree reflog 22:41:23) → 23:15 (~34 min)   **Commands:** 20+   **Guarded seconds:** unknown (no guarded run in this lane)
-**Tip at start:** c0ca5ef29   **Tip at end:** c0ca5ef29 (+ this lane's commit)   **Files touched:** 6
+**Tip at start:** c0ca5ef29   **Tip at end:** b735a558b (final)   **Files touched:** 11 (4 docs + STATE + worklog + census.json + tip_stamps.json + projection §6 + commits)
 
 ## 1. Where I started, and why there
 
@@ -104,6 +109,13 @@ Did not pay (with the price):
   swapping 19 → 4: the review's "the seam check passes" was itself stale, and a sentence that says
   "the seam check passes" while the first `verify-docs` step fails would send the next lane hunting
   the wrong red.
+- **Re-derive at the final commit, twice.** `scripts/rederive.py` at `029e14222` moved
+  `evidence/projection/census.json` (explain consumer 83 → 85: docs 11 → 12, records 12 → 13;
+  tip-audit 68 → 69: records 29 → 30) because the edited pages and this work log name the two
+  tools, and re-read the sabotage wall (`47/47 BITE`, 124.3 s, inputs hash moved). That census
+  move red-ed `test_projection_census.py::test_the_doc_quotes_the_consumer_counts_the_census_holds`:
+  §6 of `docs/projection-layer-design.md` quotes the five consumer counts and the sum, so the
+  same commit pair carries 85 + 82 + 69 + 44 = 280. Confirmed unchanged at `b735a558b`.
 - **ADR-0034: a blockquote under the header table, not an edit to Decision item 5.** ADRs here
   annotate in place (`docs/adr/0074` lines 3-9, `0003:77`); the annotation points at
   `docs/testing-and-deployment.md` §1 and says explicitly it does not rewrite the 23 Nov record.
