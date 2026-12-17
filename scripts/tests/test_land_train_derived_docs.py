@@ -154,11 +154,19 @@ def _review(tree: Path, lane: str, sha: str) -> None:
 
 
 def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_checks(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Two lanes conflict on all four generated paths; real rederive rewrites them; checks green."""
+    # A machine-wide `rerere.enabled = true` locks `MERGE_RR.lock` across linked worktrees here.
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "rerere.enabled")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
     suffix = uuid.uuid4().hex[:8]
-    lane_a, lane_b = f"lane/ltdd-a-{suffix}", f"lane/ltdd-b-{suffix}"
+    lane_a, lane_b, lane_c = (
+        f"lane/ltdd-a-{suffix}",
+        f"lane/ltdd-b-{suffix}",
+        f"lane/ltdd-c-{suffix}",
+    )
     tree = tmp_path / f"ltdd-{suffix}"
     origin = tmp_path / f"ltdd-origin-{suffix}.git"
     train: Path | None = None
@@ -213,8 +221,11 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
                 ),
             },
         )
+        facts = (tree / "scripts/facts.py").read_text(encoding="utf-8")
+        sha_c = _branch(tree, floor, lane_c, {"scripts/facts.py": facts + "\n"})
         _review(tree, lane_a, sha_a)
         _review(tree, lane_b, sha_b)
+        _review(tree, lane_c, sha_c)
         rec = lt.Recorder()
         cmds = land_train.Commands(
             rederive=land_train.default_rederive,
@@ -226,16 +237,18 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         )
         code = land_train.run(
             tree,
-            [lane_a, lane_b],
+            [lane_a, lane_b, lane_c],
             base=floor,
             remote=str(origin),
             commands=cmds,
             worktree_parent=tmp_path,
         )
-        assert code == 0, f"train stopped; rederive calls {rec.rederive_calls}"
+        out = capsys.readouterr().out
+        assert code == 0, f"train stopped: {out[-600:]}"
         train = rec.tree
         assert train is not None
-        assert rec.rederive_calls >= 2
+        assert "resolving mechanically" in out
+        assert "STOP" not in out
         final_doc = (train / doc).read_text(encoding="utf-8")
         assert "| `scripts/config_explain.py` | 217 |" in final_doc, (
             "re-quoted from the moved census"
@@ -255,7 +268,7 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
             ran = proc.run(argv, cwd=train, timeout=300)
             assert ran.code == 0, f"{' '.join(argv[1:])}: {ran.stdout[-tail:]}{ran.stderr[-tail:]}"
     finally:
-        for name in (lane_a, lane_b):
+        for name in (lane_a, lane_b, lane_c):
             proc.run(("git", "branch", "-D", name), cwd=REPO)
         for path in (train, tree):
             if path is not None:
