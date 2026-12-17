@@ -37,8 +37,7 @@ def _lake_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("VISIBILITY_HOME", str(home / "runs"))
     from tdt_test_visibility import lake
 
-    conn = lake.connect()
-    conn.close()
+    lake.connect().close()
     return home / "visibility.duckdb"
 
 
