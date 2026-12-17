@@ -21,9 +21,9 @@ PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cb
 #: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
 #: test_visibility_report_windows.py and test_verify_changed_selection.py;
 #: selection-cost-pass2 adds pointers.py, reports_sql/selection.py,
-#: report_stability_lake.py and test_visibility_report_selection.py; blind-selection-edges-pass2
-#: adds scripts/tests/test_blind_inventory.py.
-PINNED_WRITTEN_50 = "b113256a29bcfa5a2c44982f35767ecc1e1ea572bb4b38a0605e0febf0e9d430"
+#: report_stability_lake.py, test_visibility_report_selection.py; blind-selection-edges-pass2
+#: adds test_blind_inventory.py; ci-calls-floor-pass2 adds test_ci_names_the_size_gate.py.
+PINNED_WRITTEN_50 = "d4bef777e29d7c7f75907d851afe7a371d418f8809864ca4a3739867ec5b4a25"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
