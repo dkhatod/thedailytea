@@ -92,6 +92,14 @@ is out of this brief's scope (the probe's measurement algorithm) and is recorded
 ## LOG
 
 ```jsonl
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at the final tree: census 96, EXPECTED 171, reachable 309, report green, 0 of 4 walls to re-read"}
+{"t": null, "stamp": "none", "cmd": "make parameter-proofs", "exit": 1, "why": "merge-only red: check-sizes instrument red first - explain_provenance.py 700 lines, budget 699 (A recorded 699 for a file A never touched)"}
+{"t": null, "stamp": "none", "cmd": "wc -l scripts/explain_provenance.py", "exit": 0, "why": "700 -> 699 by merging the two docstring paragraphs that both say explain_targets re-exports the table"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 24ddfbb1d", "exit": 1, "why": "4 introduced: S105/S608 + pyrefly bad-argument-type on the f-string USER_SELECT, unused noqa in the test"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 24ddfbb1d", "exit": 0, "why": "PASS: USER_SELECT is a Final literal, USER_COLUMNS derived from it, S105 reason, noqa removed"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 24ddfbb1d", "exit": 0, "why": "87 changed files, 0 over budget, 2 over ceiling (named debt from A)"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 24ddfbb1d", "exit": 0, "why": "no seam touches detected"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "65/66, 0 of 4 walls STALE, sole red the lander suite receipt (never run land-suite in a lane)"}
 {"t": "2026-12-17T00:25:41-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor lane/perf-loop-b-bench-pass3 origin/land/final5", "exit": 1, "why": "base not in final5; the brief's base stands"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/perf-loop-b-bench-followups /tmp/wt-plbf lane/perf-loop-b-bench-pass3", "exit": 0, "why": "worktree"}
@@ -230,3 +238,49 @@ pin reads both. One key, one unit (`share_pct`), one rounding (1 decimal) owned 
   at load1 19.2/17.2/15.6 on 18 cores (measured in the same minutes as the runs).
 - `evidenced`: `edition_items` per-issue digests equal in both runs (5/5); `page_plan` per-issue
   digests differed in 2/5 at equal byte length — open, reported, not diagnosed here.
+
+## 13 · Merge-only reds, fixed forward (and one gap for the owner)
+
+The merge of `lane/perf-loop-a-stages-pass2` produced two reds neither branch had alone:
+
+1. **`scripts/explain_provenance.py` 700 lines against a recorded budget of 699**
+   (`make parameter-proofs` red on `check-sizes`: "the size gate is already red before the
+   parameter"). At `24ddfbb1d` the file was already 700 lines with **no** budget recorded (so the
+   ceiling 700 applied and it was legal — the bench lane's `Provenance("bench", …)` row is the
+   700th line); lane A's whole-tree `--write` had recorded 699 for a file **A never touched**
+   (its 111 rows, 699 lines). `check_sizes --write` refuses a raise and there is no
+   `scripts/size_budget_reasons.json` on this tree (the lane C brief names one), so the only
+   door was 699 lines: the module docstring's two paragraphs both said "explain_targets
+   re-exports the table", so they became one paragraph — **no fact removed, no ceiling or budget
+   moved**. `check_sizes` whole tree: 0 over budget, 32 over ceiling (named debt, unchanged).
+   **Gap for the owner:** two lanes, each legal on its own branch, merge into an illegal table
+   budget and the only legal fix is shaving a line from someone else's docstring. A raise door
+   (`--write` with a reason/owner/expiry row) is what C's brief already assumes exists.
+2. **Four static findings introduced** (`static_delta --base 24ddfbb1d` FAIL): `S105` on the
+   placeholder digest (`"!"`), `S608` and a pyrefly `bad-argument-type` on the f-string-built
+   `USER_SELECT` (psycopg's typed `execute` needs a `LiteralString`), and an unused `noqa` in
+   the test. Fixed: `USER_SELECT: Final = "select id, timezone, role, onboarded_at from users …"`
+   is a literal again and `USER_COLUMNS` is **derived from it** (one owner: the statement), the
+   placeholder carries `# noqa: S105 - not a credential`, the unused `noqa` is gone.
+   `static_delta --base 24ddfbb1d`: **PASS**, 0 introduced.
+
+## 14 · Checks at the final tree
+
+- Owning tests: `uv run pytest scripts/tests/test_compose_bench.py -q` → **22 passed**;
+  `test_explain_provenance.py` + `test_compose_bench.py` + `test_check_doc_citations.py` → 47
+  passed; 7 mutations each red (`/tmp/mutate_plbf.sh`).
+- `make verify-changed BASE=24ddfbb1d` → see the LOG row (the diff includes the merged A branch,
+  so its tests run too).
+- `uv run python scripts/check_sizes.py --changed 24ddfbb1d` → 87 changed files, **0 over
+  budget**, 2 over ceiling (named debt: the two visibility test files, both from A's branch).
+- `uv run python scripts/static_delta.py --base 24ddfbb1d` → **PASS**, 0 introduced.
+- `uv run harness/bin/harness.py check --fail-on-seam --base 24ddfbb1d` → **exit 0**, "no seam
+  touches detected" (2 gated notes: curated engine contracts, doc change).
+- `uv run python scripts/rederive.py` at the final commit → census 96, EXPECTED 171, reachable
+  live 309, report green, 0 of 4 walls to re-read.
+- `make tip-audit ARGS=--require-tip` → **65/66**, 0 of 4 walls STALE, sole red the lander's
+  `suite` receipt (`evidence/suite_green.json` read at 197a98ec507a) — never run `land-suite` in
+  a lane. Walls green read at 355c495ff: sabotage 43/43 BITE, parameter-proofs 17/17, scenarios
+  49 cases, parity 76 passed.
+- `make log-lint` → this log is NOT in the red set (29 tracked logs are red from other lanes,
+  unchanged by this lane).
