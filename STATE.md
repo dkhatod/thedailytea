@@ -13,9 +13,10 @@ land-suite/verify-fast/verify-full never run.
 ## Decisions
 - **Blocker closed:** pass-1's worklog line 144 names `test_explain_targets.py`, which the explain
   consumer grep matches; after merging final5 and committing this pass's worklog, `census.py` is
-  re-derived at the final commit (explain records 15, total 90; selftest 88; tip-audit 100;
-  scorecard 45; sum 323) and `docs/projection-layer-design.md` §6 / `scripts/view.py` re-quoted by
-  `rederive.py`. `test_projection_census.py` is green at the final commit.
+  re-derived at the final commit (explain 92 = 43 code + 12 docs + 21 tests + 16 records;
+  selftest 88; tip-audit 101; scorecard 45; sum 326), and `docs/projection-layer-design.md` §6 /
+  `scripts/view.py` re-quoted by `rederive.py`. `test_projection_census.py` is green at the final
+  commit.
 - **Concurrency adoption stands:** `HOST_CONCURRENCY = 16`, `SHORTS_CONCURRENCY = 16`; app-path p50
   3 570 → 2 161 ms, per-video `is_short` map identical 15/15 (`yt_app_probe.json`).
 - **Followups taken:** `test_fetch_budget.py` now asserts `HOST_BURST == 8` and
