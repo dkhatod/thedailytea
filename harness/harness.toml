@@ -218,6 +218,14 @@ tests = [
 why = "the test runs it as a subprocess (`--help`, `--check`); no import statement names it"
 
 [[visibility.data_edges]]
+glob = "scripts/view.py"
+tests = [
+  "scripts/tests/test_projection_quotes.py",
+  "scripts/tests/test_land_train_derived_docs.py",
+]
+why = "both read view.py's source text with a regex (full_budget_bytes=), not import it: the census budget quote moved and the import closure never saw them"
+
+[[visibility.data_edges]]
 glob = "harness/bin/harness.py"
 tests = [
   "harness/tests/test_friction.py",
