@@ -1922,9 +1922,9 @@
  ],
  "consumers": {
   "explain": {
-   "total": 84,
+   "total": 86,
    "code": 41,
-   "docs": 11,
+   "docs": 13,
    "tests": 20,
    "records": 12,
    "code_files": [
@@ -1994,9 +1994,9 @@
    ]
   },
   "selftest": {
-   "total": 82,
+   "total": 84,
    "code": 29,
-   "docs": 7,
+   "docs": 9,
    "tests": 21,
    "records": 25,
    "code_files": [
@@ -2055,11 +2055,11 @@
    ]
   },
   "tip-audit": {
-   "total": 77,
+   "total": 78,
    "code": 26,
    "docs": 4,
    "tests": 12,
-   "records": 35,
+   "records": 36,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
