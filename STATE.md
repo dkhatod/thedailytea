@@ -1,31 +1,50 @@
-# STATE — lane repo-context-layers-pass3 (on top of pass2 @ 299dce48c)
+# STATE — lane agent-docs-1 (additive context/docs instruments) — DONE, land-ready
 
-Base = `origin/land/final5` @ `9b69d8f89`; merged pass2 at `f70fa0ff2`; worktree `/tmp/wt-rcl3`;
-branch `lane/repo-context-layers-pass3`; worklog
-`evidence/worklogs/lanes/repo-context-layers-pass3.md`; review spec
-`harness-local/agent-workflow/reviews/repo-context-layers-pass2.json` (4 blockers, 7 followups).
+Base = `origin/land/final5` @ `34d5c55b4557df52eb4b817b006cf636f2eb0067`; worktree `/tmp/wt-ad1`;
+branch `lane/agent-docs-1`; worklog `evidence/worklogs/lanes/agent-docs-1.md`. No merge, no push.
 
-## Done
+## What shipped (all additive; no Makefile/docs-hot/AGENTS edits)
 
-- `docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md` (accepted), indexed
-  by `scripts/adr_index.py --write` (233 ADRs), one paragraph in `docs/decisions.md`.
-- Eight `CONTEXT.md` + index conform: core blocker 1/2/3, repositories blocker 4, harness governs
-  claim, composition/services paraphrase pointers, stamps at `9b69d8f89`, hard-coded counts dropped.
-- Gate: `ROOT_OWNED` iterates `[*_context_files(), INDEX]` (mutation M5 red); `_path_tokens` docstring
-  documents the classes it skips and a test pins them.
-- Derived: census re-derived (explain 87, selftest 87, tip-audit 81, scorecard 44), projection §6
-  re-quoted `87+87+81+44 = 299`, sabotage wall re-read 47/47 BITE at `73d68c48d`.
-- Checks green: agent-context + projection-census tests (15 passed), verify-changed (49 passed, 1
-  skipped), check_sizes --changed, verify-static-delta PASS, seam gate 3 checks, doc gates.
+- `scripts/check_read_cut.py` + `scripts/tests/test_check_read_cut.py` +
+  `evidence/read-cut-baseline.json` (101 pinned offenders of 114 pages over 8 KB in scope 345).
+- `scripts/context_map.py` + `scripts/tests/test_context_map.py` + `evidence/context-map.json`
+  (505 docs, 386 internal links, 362 orphans, 166 of 232 ADR records orphaned, 0 ADR index links).
+- `scripts/docs_dupes.py` + `scripts/tests/test_docs_dupes.py` +
+  `evidence/docs-dupes-baseline.json` (8 rules, 79 restatements in 152 docs, avg 9.9; shingles
+  2.2 %).
+- `scripts/context_budget.py` + `scripts/tests/test_context_budget.py` +
+  `evidence/context-budget.json` (always-read 21,320 B = 2.6× 8,192; T1/T2/T3 minimal 72,151 /
+  52,355 / 54,785 B; scoreboard incl. 14 verified / 491 unverified and the two named gates 0 / 0;
+  `--check` is red by design with 7 budget violations on this tree — not wired to a gate yet).
+- 64 owning tests, red-first (`3131d07a5` red → `e06d4837e` green); 12/12 hand mutations bitten.
+- `docs/projection-layer-design.md` §6 re-quoted only where the census moved: 25 `--json` flags
+  (was 21) and consumer totals 86 + 85 + 91 + 45 = 307; `context_map.index` drops edge `why`
+  prose; census/EXPECTED(177)/reachable(309) re-derived; sabotage wall re-read green (47/47 BITE);
+  tip_stamps committed at `25727a20d`.
 
-## Next command
+## Verified at the final tree
 
-- Hand the branch to the lander; no merge, no push.
-- `make tip-audit ARGS=--require-tip` at `5bd382e98`: 69/70, 0 of 4 walls STALE, the one red is the
-  lander's suite receipt.
-- Final `rederive.py` after the worklog/STATE edit: clean no-op.
+- `make verify-changed BASE=34d5c55b4…`: green, 7 selected test files, 111 passed, 1 skipped.
+- `check_sizes --changed`: 9 files, 0 over budget / 0 over ceiling; `static_delta --base`: 0
+  introduced / 0 pre-existing; seam check: no seam touches; `rederive.py`: every pin matches (0
+  walls stale).
+- Script checks: `check_read_cut --check`, `docs_dupes --check`, `context_map --check`,
+  `context_budget --check-evidence` all exit 0; `context_budget --check` exits 1 (7 expected
+  budget violations). `harness_docs.py` and `concepts.py --check` exit 0.
+- `tip-audit --require-tip`: 69/70, sole red is the suite receipt (lander's; this lane never runs
+  land-suite). `make log-lint`: this worklog passes; the tree's 36 pre-existing red tracked logs
+  are other lanes' (the gate is red at base).
 
-## Open questions
+## Handoff (hot files not touched)
 
-- The lander's suite receipt is stale by design for a lane; tip-audit's exact count is recorded in
-  the worklog §9/§6.
+1. Wire later, one commit: `make where PATH=…` → `scripts/context_map.py PATH`, and add
+   `context_budget --check` / `docs_dupes --check` / `check_read_cut --check` to `verify-docs` or
+   `verify-static` once the owner accepts the budget violations as debt (7) and the ratchet
+   baselines as the floor; add explain rows/selftest registration with the Makefile targets.
+   `blind_inventory` needs nothing: the tests import the scripts statically.
+2. After-queue `agent-docs-2`: trim `AGENTS.md` to <=4 KB and `docs/README.md` to <=6 KB; add the
+   two missing task rows (change a composition stage; add a review gate); shave the 101 read-cut
+   offenders in baseline order (biggest: `docs/concepts.md` 180,195 B, `docs/curated-edition-design.md`
+   103,435 B, `docs/composition-engine-gaps.md` 87,478 B, `docs/testing-visibility.md` 87,258 B);
+   start cutting the 362 orphan docs / ADR index links; the ~3 KB of pocket lint in `STATE.md`
+   (this page) is rewritten by each lane and is not corridor law.
