@@ -475,7 +475,7 @@
    "functions": [
     "render"
    ],
-   "prints": 15,
+   "prints": 12,
    "targets": [
     "concepts",
     "find",
@@ -483,12 +483,13 @@
    ],
    "importers": [
     "scripts/claim_kit.py",
+    "scripts/concept_families.py",
     "scripts/upkeep.py"
    ],
    "ir": [
     "concepts"
    ],
-   "lines": 698,
+   "lines": 688,
    "tool": "",
    "cls": "view",
    "why": "docs/concepts.md ledger -> one row per concept"
@@ -1945,11 +1946,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 85,
+   "total": 89,
    "code": 41,
-   "docs": 11,
+   "docs": 14,
    "tests": 20,
-   "records": 13,
+   "records": 14,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2017,9 +2018,9 @@
    ]
   },
   "selftest": {
-   "total": 85,
+   "total": 87,
    "code": 30,
-   "docs": 7,
+   "docs": 9,
    "tests": 23,
    "records": 25,
    "code_files": [
@@ -2081,11 +2082,11 @@
    ]
   },
   "tip-audit": {
-   "total": 91,
+   "total": 94,
    "code": 27,
    "docs": 5,
    "tests": 15,
-   "records": 44,
+   "records": 47,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3032,7 +3033,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 40049,
+  "orphan_lines": 40039,
   "views_without_ir": 0
  }
 }
