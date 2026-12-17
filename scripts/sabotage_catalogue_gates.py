@@ -528,4 +528,15 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the pin is a ceiling a new blind path may not raise on its own; the mutant bumps "
         "the count without the owner-visible decision.",
     ),
+    Entry(
+        name="comments-changed-unmarked",
+        guard="Makefile::verify-static-changed::scripts/check_comments.py --changed",
+        target=SPAWN_PIN_TARGET,
+        find=ANCHOR,
+        replace=f"{ANCHOR}\n\n# sabotage prose comment",
+        gate="uv run python scripts/check_comments.py --changed HEAD",
+        expect="unmarked comment added",
+        note="the whole-tree pin has room for one more comment until a sweep lowers it; the "
+        "changed form is the half that names the line a lane added, and it must red on that line.",
+    ),
 )

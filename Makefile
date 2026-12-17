@@ -78,6 +78,16 @@ setup-browsers:
 check-sizes:
 	uv run python scripts/check_sizes.py
 
+# An unmarked prose comment is dead weight unless it is a tool pragma or proves a constraint we
+# cannot change: `# why: <reason> · <owner or ADR>` (frontend `// why: ...`). One pin row per area
+# in `scripts/comment_pins.json` (backend/scripts/harness/evidence/frontend/other) that may only
+# fall; `--write` refuses a raise, and the changed form reds the line a lane added. The pragma
+# allow-list and the marker regex are in `scripts/check_comments.py`'s docstring. ARGS=--report
+# prints the counts and the ten worst files; ARGS='--write --area backend' records a sweep's
+# lower row.
+check-comments:
+	uv run python scripts/check_comments.py $(ARGS)
+
 # A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
 # files this change grew (its verdict), then the branch's counts as debt that never enters the exit
 # code. "Yours" is `--base` if you pass one, else the sha your claim recorded. Pass BASE=origin/main
@@ -249,6 +259,7 @@ ifeq ($(strip $(FILES)),)
 # this makes the version visible in the one place a reader of a red gate actually looks.
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
+	uv run python scripts/check_comments.py
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	@$(CARD_CHECK)
@@ -313,6 +324,7 @@ verify-static-changed:
 		$(CARD_CHECK); \
 		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
+		uv run python scripts/check_comments.py --changed "$$base" || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
@@ -322,6 +334,7 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
+	uv run python scripts/check_comments.py --changed "$$base" && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 

@@ -78,13 +78,16 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
 PINS = ROOT / "scripts" / "comment_pins.json"
 
 #: The units a sweep changes, and the row order in `comment_pins.json`.
@@ -186,7 +189,13 @@ def scan_python(text: str, rel: str) -> list[Comment]:
     for token in tokens:
         if token.type == tokenize.COMMENT:
             found.append(
-                Comment(rel, area_of(rel), token.start[0], token.string, classify(token.string, PY_PRAGMAS))
+                Comment(
+                    rel,
+                    area_of(rel),
+                    token.start[0],
+                    token.string,
+                    classify(token.string, PY_PRAGMAS),
+                )
             )
     return found
 
@@ -264,7 +273,11 @@ def _regex_context(text: str, index: int) -> bool:
     if text[probe] == "\n":
         return True
     word = re.search(r"([A-Za-z_$][\w$]*)$", text[max(0, probe - 9) : probe + 1])
-    return bool(word and word.group(1) in {"return", "typeof", "case", "in", "of", "do", "else", "yield", "await"})
+    return bool(
+        word
+        and word.group(1)
+        in {"return", "typeof", "case", "in", "of", "do", "else", "yield", "await"}
+    )
 
 
 def scan_js(text: str, rel: str) -> list[Comment]:
@@ -370,7 +383,7 @@ def scan_files(root: Path, paths: list[Path]) -> list[Comment]:
 
 def counts_of(comments: list[Comment]) -> dict[str, int]:
     """The pin row per area: unmarked comments only, every area present."""
-    counts = {area: 0 for area in AREAS}
+    counts = dict.fromkeys(AREAS, 0)
     for comment in comments:
         if comment.unmarked:
             counts[comment.area] += 1
@@ -381,13 +394,15 @@ def load_pins(path: Path | None = None) -> dict[str, int]:
     """The committed ratchet; an absent file is all zeros, so a first `--write` creates it."""
     target = path if path is not None else PINS
     if not target.is_file():
-        return {area: 0 for area in AREAS}
+        return dict.fromkeys(AREAS, 0)
     data = json.loads(target.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise SystemExit(f"comments: {target.name} is not an object of area -> count")
     unknown = sorted(set(data) - set(AREAS))
     if unknown:
-        raise SystemExit(f"comments: {target.name} has no pin row for area(s): {', '.join(unknown)}")
+        raise SystemExit(
+            f"comments: {target.name} has no pin row for area(s): {', '.join(unknown)}"
+        )
     return {area: int(data.get(area, 0)) for area in AREAS}
 
 
@@ -411,7 +426,9 @@ def summary_line(counts: dict[str, int], pins: dict[str, int]) -> str:
     return f"comments: unmarked/pin per area: {rows}"
 
 
-def write_pins(new: dict[str, int], pins: dict[str, int], path: Path | None, area: str | None) -> str:
+def write_pins(
+    new: dict[str, int], pins: dict[str, int], path: Path | None, area: str | None
+) -> str:
     """Record the rows `--write` was scoped to: lower only, never raise, never invent an area."""
     target = path if path is not None else PINS
     chosen = [area] if area is not None else list(AREAS)
@@ -435,12 +452,11 @@ def write_pins(new: dict[str, int], pins: dict[str, int], path: Path | None, are
 
 def added_lines(root: Path, base: str) -> dict[str, set[int]]:
     """Line numbers this change added per path, untracked files included whole."""
-    diff = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "-C", str(root), "diff", "--unified=0", "--no-color", "--no-renames", base),
-        capture_output=True,
-        text=True,
+    diff = proc.run(
+        ["git", "-C", str(root), "diff", "--unified=0", "--no-color", "--no-renames", base],
+        cwd=root,
     )
-    if diff.returncode != 0:
+    if diff.code != 0:
         raise SystemExit(
             f"comments: cannot diff against {base!r}: {diff.stderr.strip() or 'git refused'}"
         )
@@ -455,12 +471,10 @@ def added_lines(root: Path, base: str) -> dict[str, set[int]]:
                 start = int(match.group(1))
                 span = int(match.group(2) or 1)
                 added.setdefault(current, set()).update(range(start, start + span))
-    untracked = subprocess.run(  # noqa: S603 - fixed git argv, no shell
-        ("git", "-C", str(root), "ls-files", "--others", "--exclude-standard"),
-        capture_output=True,
-        text=True,
+    untracked = proc.run(
+        ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"], cwd=root
     )
-    if untracked.returncode != 0:
+    if untracked.code != 0:
         raise SystemExit(f"comments: cannot list untracked files: {untracked.stderr.strip()}")
     for rel in untracked.stdout.splitlines():
         if rel.endswith(PY_SUFFIXES + JS_SUFFIXES):
@@ -472,7 +486,9 @@ def added_lines(root: Path, base: str) -> dict[str, set[int]]:
     return added
 
 
-def report_lines(counts: dict[str, int], pins: dict[str, int], comments: list[Comment]) -> list[str]:
+def report_lines(
+    counts: dict[str, int], pins: dict[str, int], comments: list[Comment]
+) -> list[str]:
     """The human `--report`: the counts row, then the ten files carrying the most unmarked prose."""
     per_file: dict[str, int] = {}
     for comment in comments:
@@ -489,7 +505,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--report", action="store_true", help="per area and the ten worst files")
     parser.add_argument("--json", action="store_true", help="the same as JSON on stdout")
     parser.add_argument("--write", action="store_true", help="lower the pin; a raise is refused")
-    parser.add_argument("--area", choices=AREAS, help="restrict report, write or the gate to one area")
+    parser.add_argument(
+        "--area", choices=AREAS, help="restrict report, write or the gate to one area"
+    )
     parser.add_argument(
         "--changed",
         nargs="?",
@@ -520,7 +538,14 @@ def main(argv: list[str], root: Path | None = None) -> int:
             if comment.unmarked and comment.line in added.get(comment.rel, set())
         ]
         if args.json:
-            print(json.dumps({"changed": args.changed, "unmarked": [comment.__dict__ for comment in comments]}))
+            print(
+                json.dumps(
+                    {
+                        "changed": args.changed,
+                        "unmarked": [comment.__dict__ for comment in comments],
+                    }
+                )
+            )
             return 1 if comments else 0
         for comment in comments:
             print(

@@ -757,3 +757,11 @@ timeout = 20
 invoker = "`make selftest` grades it beside `explain`: the valid probe prints the census brief (a page line carrying numbers) and the invalid one refuses an unknown view by name"
 valid = { args = ["ARGS=census"], expect = "text" }
 invalid = { args = ["ARGS=no-such-view"], expect = "refuses" }
+
+[[excluded]]
+glob = "scripts/check_comments*.py"
+why = """the comment gate (`check_comments`): its valid input is the tree and its refusal is an
+unmarked comment above the area's pin, which `make check-comments` and `make verify-static` assert.
+Its refusal proofs are `scripts/tests/test_check_comments.py` on a scratch tree, where a pin and a
+comment are one line each; a selftest row would need that same fixture tree and would re-count
+the whole checkout it exists to stay clear of."""
