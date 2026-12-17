@@ -1642,7 +1642,7 @@
   "scripts/tests/test_tests_cmd.py": 305,
   "scripts/tests/test_tests_cmd_parallel.py": 131,
   "scripts/tests/test_tip_inputs.py": 218,
-  "scripts/tests/test_tool_inventory.py": 171,
+  "scripts/tests/test_tool_inventory.py": 170,
   "scripts/tests/test_tree_source.py": 125,
   "scripts/tests/test_verdict.py": 674,
   "scripts/tests/test_verdict_sources.py": 616,
