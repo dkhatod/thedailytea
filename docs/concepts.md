@@ -7,8 +7,8 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1171 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1497 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+- **1173 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1495 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
   until a second consumer appears; `make find TERM=<term>` searches all 2668 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
@@ -1065,6 +1065,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `kind_tags` | `backend/app/services/sources.py::kind_tags` | The item kinds a plugin emits, as tags a section can route by. | 3 | 14 |
 | `owed_addresses` | `backend/app/services/picture_owed_walk.py::owed_addresses` | Every address this payload owes a measurement for, in payload order, once each. | 3 | 27 |
 | `picture_urls` | `backend/app/services/cutouts.py::picture_urls` | Every original picture address the stored payloads state, by explicit path. | 3 | 23 |
+| `probe_scorecard` | `backend/app/services/completeness.py::probe_scorecard` | Fill each probe source row's completeness fields and score the paper. | 3 | 34 |
 | `squeeze` | `backend/app/services/text.py::squeeze` | One line of text, with every run of whitespace collapsed to one space. | 3 | 5 |
 | `utcnow` | `backend/app/services/clock.py::utcnow` | — | 3 | 2 |
 | `with_resolved` | `backend/app/services/layout_resolved.py::with_resolved` | `layout` with each block's two answers beside it, ready for a settings read. | 3 | 19 |
@@ -1101,6 +1102,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `plan_tag_changes` | `backend/app/services/source_tags.py::plan_tag_changes` | Plan the tag edit for every source, in alias order. | 2 | 41 |
 | `plugin_timeout_s` | `backend/app/services/plugins.py::plugin_timeout_s` | The plugin's own fetch budget from its manifest, or None when unknown. | 2 | 14 |
 | `preview_recipe` | `backend/app/services/recipe_preview.py::preview_recipe` | Fetch a recipe once and return its first items, or raise PreviewError. | 2 | 19 |
+| `probe_debt` | `backend/app/services/completeness.py::probe_debt` | The pool-held debt and history a probe needs: last success, item moments, pending/owed. | 2 | 36 |
 | `probe_page` | `backend/app/services/recipe_desk.py::probe_page` | Answer a recipe against the page the reader already has open. | 2 | 60 |
 | `reap_stale_running` | `backend/app/services/jobs.py::reap_stale_running` | Re-queue (or kill) jobs whose worker died. | 2 | 24 |
 | `resolved_for` | `backend/app/services/layout_resolved.py::resolved_for` | What one block prints at, or the rule that leaves it to the day's items. | 2 | 70 |
