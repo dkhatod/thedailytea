@@ -305,10 +305,14 @@ def test_verify_static_changed_runs_the_citation_sweep_in_both_its_arms() -> Non
     text = MAKEFILE.read_text(encoding="utf-8")
     scoped = [line for line in text.splitlines() if line.startswith("SCOPED_STATIC = ")]
     assert len(scoped) == 1, scoped
-    assert scoped[0].count(CITATION_GATE) == 1, scoped[0]
+    assert scoped[0].count(CITATION_GATE) == 1, (
+        f"the lane gate does not run the doc-citation sweep: {scoped[0]}"
+    )
     recipe = text.split("\nverify-static-changed:\n", 1)[1].split("\n\n", 1)[0]
     assert "$(call SCOPED_STATIC,$$files)" in recipe, recipe
-    assert recipe.count(CITATION_GATE) == 1, recipe
+    assert recipe.count(CITATION_GATE) == 1, (
+        f"the 0-python arm does not run the doc-citation sweep: {recipe}"
+    )
 
 
 def _load_citation_sweep():

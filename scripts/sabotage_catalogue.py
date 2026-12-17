@@ -141,14 +141,14 @@ ENTRIES: tuple[Entry, ...] = (
     # --- the doc-citation sweep (scripts/check_doc_citations.py) --------------
     Entry(
         name="doc-citation-symbol",
-        guard="Makefile::SCOPED_STATIC::uv run python scripts/check_doc_citations.py",
+        guard="scripts/check_doc_citations.py",
         target="docs/README.md",
         find=FORGET,
         replace=FORGET.replace("::forget`", "::gone`"),
         gate="uv run python scripts/check_doc_citations.py",
         expect="no such symbol",
         note="the paragraph that teaches the rule cites code; rot the symbol and the "
-        "sweep must say so - the guard is the lane's own line, which carries the sweep now.",
+        "sweep must say so.",
     ),
     # --- verify-static-changed's five checks (the Makefile owns the list) ---------
     Entry(

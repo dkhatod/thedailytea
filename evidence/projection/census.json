@@ -326,7 +326,8 @@
    "functions": [],
    "prints": 4,
    "targets": [
-    "verify-docs"
+    "verify-docs",
+    "verify-static-changed"
    ],
    "importers": [
     "harness/scenarios/observe.py"
@@ -3004,7 +3005,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19777,
+  "explain map": 19822,
   "explain one gate": 1337
  },
  "explain_catalogue": {
