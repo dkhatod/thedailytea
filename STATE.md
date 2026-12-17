@@ -1,20 +1,25 @@
 # Lane land-train — state
 
-Building `scripts/land_train.py` + `make land-train LANES="lane/a lane/b"` on top of
-`origin/land/final5` = `c7178e1f5`. Worktree `/tmp/wt-landtrain`; branch `lane/land-train`;
-worklog `evidence/worklogs/lanes/land-train.md`.
+`scripts/land_train.py` + `make land-train LANES="lane/a lane/b"` on `origin/land/final5` =
+`c7178e1f5` (my base). Worktree `/tmp/wt-landtrain`; branch `lane/land-train`; worklog
+`evidence/worklogs/lanes/land-train.md`. No merge, no push.
 
-Design (frozen):
-- planner/resolver pure; runner thin: `Commands(suite, rederive, per_branch, floor_check, tip_audit, own_tests)`
-  injected callables, defaults call `land_check.run_suite`, `scripts/rederive.py`,
-  `verify_changed.py --base F` + `check_sizes.py --changed F`, `land_check.run_checks`,
-  `tip_audit.py --require-tip`, `pytest scripts/tests/test_land_train.py`.
-- `land_check.suite_argv` does NOT exist at this base (unlanded `lane/land-suite-parallel`); the train
-  calls `land_check.run_suite` so it never re-owns the pytest argv and inherits the parallel argv
-  when that lands.
-- intermediate merge commits carry no green receipt (tip-audit reads HEAD only) → per-branch proof
-  is the diff-scoped half (owner tests + sizes); full floor + suite at the train tip.
-- derived set: census.json, test_script_cli_imports.py, reachable_pins.json, report.{md,html},
-  tip_stamps.json (all rederive outputs) + evidence/suite_green.json (rewritten by the tip suite).
+What is built: the train plans first (every lane's `review_verdict.check`, branch ref, skip if
+already an ancestor, `merge-tree` predicted conflicts), refuses the whole train on a missing
+verdict (exit 2) or `blockers` (exit 1, lane + count), merges `--no-ff` in order, resolves
+derived-only conflicts (`DERIVED` = rederive outputs + receipt) and `STATE.md` (`TRAIN_OWNED`)
+mechanically then re-derives, stops naming the lane + files on any other conflict at the last good
+merge, runs `verify_changed` + `check_sizes --changed` per branch, then at the tip `rederive` ->
+`land_check.run_suite` once -> receipt alone -> floor check -> tip-audit -> remote-at-floor guard
+-> fast-forward push -> ls-remote == pushed sha -> tip-audit + owning tests again. 18 tests in
+`scripts/tests/test_land_train.py` with injected command seams and a temp git repo + bare origin.
 
-Next: write `scripts/land_train.py` + red-first `scripts/tests/test_land_train.py`.
+Findings to report: `land_check.suite_argv` is not on this base (unlanded lane/land-suite-parallel)
+so the train calls `land_check.run_suite`; `STATE.md` conflicts on 22/25 queued lanes (train-owned
+now); `docs/projection-layer-design.md` 15/25 and `test_check_sizes_write_tree.py` 5/25 still stop
+the train (pass-2 work); `docs/concepts.md` is a generated pin missing from `rederive.py`.
+`evidence/projection/census.py`'s `CLASSES` moved to `census_classes.py` (929/929 budget, split
+per its recorded debt reason).
+
+Next: final commit -> `uv run python scripts/rederive.py` (walls-refresh ~190 s) -> commit pins ->
+`make land-suite` -> commit receipt alone -> `make tip-audit ARGS=--require-tip` -> report.
