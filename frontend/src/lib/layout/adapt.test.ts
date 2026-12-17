@@ -62,7 +62,8 @@ describe('toEdition', () => {
 		expect(edition.number).toBe(7);
 		expect(edition.status).toBe('ready');
 		expect(edition.localDate).toBe('2026-10-13');
-		expect(edition.paperName).toBe('The Daily Tea');
+		// The product default (backend app.core.papers.DEFAULT_PAPER_NAME), not the toolbar wordmark.
+		expect(edition.paperName).toBe('My paper');
 		expect(edition.layout.sections.map((s) => s.key)).toEqual(['lead', 'side']);
 		expect(edition.items).toHaveLength(2);
 	});
