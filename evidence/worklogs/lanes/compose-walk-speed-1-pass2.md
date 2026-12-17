@@ -107,6 +107,11 @@ committed as a wip merge and re-derived later.
 - Trimming `arrange.py`: initial `check_sizes --changed` red at 344/335; extracting
   `serial_steps` plus merging duplicate rationale comments brought it to 334/335 without raising
   the budget or compressing logic.
+- The merged census (lane worklog + `scripts/probes/compose_bench.py` new orphan) drifted §6 of
+  `docs/projection-layer-design.md` (universe 95→96, orphans 87→88, different 37→38, explain
+  consumers 84→87, tip-audit records 41→55, wall inputs parameter-proofs 68→70 / scenarios
+  119→122, explain `--map` 19 849→19 863 B, capacity.py targets gain `bench`). Re-quoted the page
+  and added the `compose_bench.py` row; `test_projection_census.py` 10 passed; concepts re-written.
 
 ## 5. What I could not find
 
@@ -127,6 +132,8 @@ committed as a wip merge and re-derived later.
   killed at 4000 MB cap).
 - Full named-suite batch (walk/editorial/settle/memo/fanout/config/telemetry/cap): 145 s,
   including one 4.5 s fail rerun and one slow DB test skip/28 pass batch (16 s).
+- `rederive.py` wall re-reads after the census moved: sabotage 116.7 s + 134.3 s, parameter-proofs
+  45.6 s, scenarios 5.4 s; the rest of rederive is < 3 s each run.
 
 ## 7. What I would delete, and what I would keep
 
