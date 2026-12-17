@@ -18,7 +18,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from harness.core import proc  # pyrefly: ignore[missing-import]  # after the sys.path insert
-from scripts import impact
+from scripts import impact, verify_changed
 
 MAKEFILE = "selftest:\n\t@echo ok\n"
 MODULE = "VALUE = 1\n"
@@ -228,3 +228,128 @@ def test_the_documented_depth_is_the_boundary_and_one_edge_past_it_is_cap_hit(
     found_past = impact.select(_chain(past, edges=depth + 1), "HEAD")
     assert found_past.tests == (), found_past.tests
     assert found_past.cap_hit, "one edge past the cap must be reported, not silently dropped"
+
+
+def test_a_deletion_whose_importer_dropped_the_import_selects_the_surviving_test(
+    tmp_path: Path,
+) -> None:
+    """The base tree still knows who named the deleted module, even after the cleanup edit.
+
+    `test_toolbelt_card.py` deleted beside `toolbelt_card.py` and the other tests edited to drop
+    the import left no statement naming it at HEAD, so the deletion rung fell back to the whole
+    suite. The surviving test named the module at `base`; that is the file the removal broke.
+    """
+    root = _committed(tmp_path)
+    (root / "scripts" / "mod.py").unlink()
+    _write(root, "scripts/tests/test_mod.py", "def test_value():\n    assert True\n")
+    found = impact.select(root, "HEAD")
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.rule.startswith("deletion (1 base-tree importer(s) named it)"), found.rule
+
+
+def test_a_deleted_module_nobody_named_at_base_still_falls_back(tmp_path: Path) -> None:
+    """No head namer and no base namer: the old honest deletion sentence stays."""
+    root = _committed(tmp_path, **{"scripts/unused.py": "VALUE = 1\n"})
+    (root / "scripts" / "unused.py").unlink()
+    found = impact.select(root, "HEAD")
+    assert found.fallback.startswith("deletion:"), found.fallback
+    assert "scripts/unused.py" in found.fallback
+    assert found.tests == (), found.tests
+
+
+def test_a_deleted_module_whose_only_importer_was_deleted_with_it_falls_back(
+    tmp_path: Path,
+) -> None:
+    """A deleted test cannot be selected; with no survivor the fallback is the answer."""
+    root = _committed(tmp_path)
+    (root / "scripts" / "mod.py").unlink()
+    (root / "scripts" / "tests" / "test_mod.py").unlink()
+    found = impact.select(root, "HEAD")
+    assert found.fallback.startswith("deletion:"), found.fallback
+    assert "scripts/mod.py" in found.fallback
+    assert found.tests == (), found.tests
+
+
+def test_a_deletion_does_not_widen_to_an_unrelated_surviving_test(tmp_path: Path) -> None:
+    """The base-tree namers are the files that named the removed path, never the whole suite."""
+    root = _committed(
+        tmp_path,
+        **{"scripts/tests/test_other.py": "def test_other() -> None:\n    assert True\n"},
+    )
+    (root / "scripts" / "mod.py").unlink()
+    _write(root, "scripts/tests/test_mod.py", "def test_value():\n    assert True\n")
+    found = impact.select(root, "HEAD")
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+
+
+def test_a_deleted_declared_data_file_still_selects_its_declared_test(tmp_path: Path) -> None:
+    """The `--diff-filter=ACMRD` data-edge deletion path (`blind-selection-edges-pass2`) holds."""
+    edge = (
+        '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+        '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.json"\n'
+        'tests = ["scripts/tests/test_mod.py"]\n'
+        'why = "opened by path in the test; nothing imports it"\n'
+    )
+    root = _committed(
+        tmp_path,
+        **{
+            "harness/harness.toml": edge,
+            "evidence/projection/census.json": '{"counts": {}}\n',
+        },
+    )
+    (root / "evidence" / "projection" / "census.json").unlink()
+    found = impact.select(root, "HEAD")
+    assert found.data == ("evidence/projection/census.json",), found.data
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.fallback == "", found.fallback
+    assert found.rule.startswith("declared"), found.rule
+
+
+def test_a_deletion_reaches_the_tests_through_a_surviving_helper(tmp_path: Path) -> None:
+    """A surviving non-test importer that dropped the import still seeds the closure."""
+    root = _committed(
+        tmp_path,
+        **{
+            "scripts/helper.py": "from scripts.mod import VALUE\n\nDOUBLED = VALUE * 2\n",
+            "scripts/tests/test_helper.py": (
+                "from scripts.helper import DOUBLED\n\n\ndef test_doubled() -> None:\n"
+                "    assert DOUBLED == 2\n"
+            ),
+        },
+    )
+    (root / "scripts" / "mod.py").unlink()
+    (root / "scripts" / "tests" / "test_mod.py").unlink()
+    _write(root, "scripts/helper.py", "VALUE = 1\n\nDOUBLED = VALUE * 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_helper.py",), found.tests
+    assert found.rule.startswith("deletion (1 base-tree importer(s) named it)"), found.rule
+
+
+def test_a_renamed_test_file_is_unknowable_and_falls_back(tmp_path: Path) -> None:
+    """A rename is not inferred: the base path is gone at HEAD, so no survivor is named."""
+    root = _committed(tmp_path)
+    _git(root, "rm", "-q", "scripts/mod.py")
+    _git(root, "mv", "scripts/tests/test_mod.py", "scripts/tests/test_renamed.py")
+    _write(root, "scripts/tests/test_renamed.py", "def test_value():\n    assert True\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "delete mod and drop the import in the renamed test")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    found = impact.select(root, base)
+    assert found.fallback.startswith("deletion:"), found.fallback
+    assert "scripts/mod.py" in found.fallback
+    assert verify_changed.route(found) == verify_changed.WHOLE_SUITE
+
+
+def test_a_renamed_test_that_still_names_the_deleted_path_is_selected(tmp_path: Path) -> None:
+    """The other half of the rename rule: the statement is still in the tree, so it is answered."""
+    root = _committed(tmp_path)
+    _git(root, "rm", "-q", "scripts/mod.py")
+    _git(root, "mv", "scripts/tests/test_mod.py", "scripts/tests/test_renamed.py")
+    _git(root, "commit", "-qm", "delete mod and rename its test")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    found = impact.select(root, base)
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_renamed.py",), found.tests
