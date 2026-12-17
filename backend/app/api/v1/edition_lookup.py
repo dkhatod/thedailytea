@@ -9,6 +9,7 @@ to the caller (another reader's paper is 404, never 403).
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
@@ -39,16 +40,16 @@ class NotFoundError(AppError):
         super().__init__("edition not found")
 
 
-def _summary(row: dict[str, object]) -> EditionSummary:
+def _summary(row: dict[str, Any]) -> EditionSummary:
     return EditionSummary(
         id=str(row["id"]),
-        number=int(row["number"]),  # type: ignore[arg-type]
-        composed_at=row["composed_at"],  # type: ignore[arg-type]
+        number=int(row["number"]),
+        composed_at=row["composed_at"],
         status=str(row["status"]),
-        item_count=int(row["item_count"]),  # type: ignore[arg-type]
-        cut_window_count=int(row["cut_window_count"]),  # type: ignore[arg-type]
-        cut_seen_count=int(row["cut_seen_count"]),  # type: ignore[arg-type]
-        cut_count=int(row["cut_count"]),  # type: ignore[arg-type]
+        item_count=int(row["item_count"]),
+        cut_window_count=int(row["cut_window_count"]),
+        cut_seen_count=int(row["cut_seen_count"]),
+        cut_count=int(row["cut_count"]),
     )
 
 
