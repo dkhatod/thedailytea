@@ -65,6 +65,12 @@ def _parser() -> argparse.ArgumentParser:
         default=eval_sources.DEFAULT_PERF_DIR,
         help="telemetry dir whose spans give grab / warm-build (default harness-local/performance)",
     )
+    parser.add_argument(
+        "--journey-json",
+        type=Path,
+        default=eval_sources.PROBE_SAMPLES,
+        help="browser probe samples for browser_journey rows (default the shared records dir)",
+    )
     parser.add_argument("--label", default=None, help="bench run label (default eval / eval-fast)")
     parser.add_argument("--n", type=int, default=None, help="measured issues (default 5; --fast 1)")
     return parser
@@ -114,16 +120,30 @@ def _temp_pin(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         for row in scored
         if row["kind"] == "journey" and row["pin"] and row["measured"]
     }
+    bytes_pins = {
+        row["pin"]: row.get(f"p50_{row.get('unit', 'ms')}")
+        for row in scored
+        if row["kind"] == "journey" and row["pin"] and row.get("unit", "ms") == "bytes"
+    }
     shares = {
         row["pin"]: row.get("share_pct")
         for row in scored
         if row["kind"] == "family" and row["pin"] and row["measured"]
     }
-    return {"journeys": journeys, "family_share_pct": shares}
+    return {"journeys": journeys, "bytes": bytes_pins, "family_share_pct": shares}
 
 
 def _ms(value: float | None) -> str:
     return "—" if value is None else f"{value:,.0f}"
+
+
+def _unit_stat(row: Mapping[str, Any], name: str) -> str:
+    unit = str(row.get("unit", "ms"))
+    value = row.get(f"{name}_{unit}")
+    if value is None:
+        return "—"
+    suffix = "ms" if unit == "ms" else ("B" if unit == "bytes" else unit)
+    return f"{float(value):,.0f} {suffix}"
 
 
 def _ratio(value: float | None) -> str:
@@ -137,16 +157,24 @@ def _print_scorecard(doc: Mapping[str, Any]) -> None:
         f" · workers {doc.get('workers')} · n={doc.get('n')} · label {bench.get('label')}"
     )
     header = (
-        f"{'row':<24}{'kind':<9}{'n':>3}  {'p50 ms':>9}  {'p95 ms':>9}  {'share %':>7}"
-        f"  {'baseline':>9}  {'xbase':>6}  {'x10x':>6}  status"
+        f"{'row':<24}{'kind':<9}{'n':>3}  {'p50 ms/B':>10}  {'p95 ms/B':>10}  {'share %':>7}"
+        f"  {'baseline':>10}  {'target':>10}  {'xbase':>6}  {'x10x':>6}  status"
     )
     print(header)
     print("-" * len(header))
     for row in doc.get("rows", []):
         share = "—" if row.get("share_pct") is None else f"{row['share_pct']:.1f}"
+        unit = str(row.get("unit", "ms"))
+        target = row.get("target")
+        suffix = "ms" if unit == "ms" else ("B" if unit == "bytes" else unit)
+        target_text = "—" if target is None else f"{float(target):,.0f} {suffix}"
+        baseline_key = f"baseline_{unit}"
+        baseline = row.get(baseline_key)
+        baseline_text = "—" if baseline is None else f"{float(baseline):,.0f} {suffix}"
         print(
-            f"{row['label']:<24}{row['kind']:<9}{row['n']:>3}  {_ms(row['p50_ms']):>9}"
-            f"  {_ms(row['p95_ms']):>9}  {share:>7}  {_ms(row['baseline_ms']):>9}"
+            f"{row['label']:<24}{row['kind']:<9}{row['n']:>3}  {_unit_stat(row, 'p50'):>10}"
+            f"  {_unit_stat(row, 'p95'):>10}  {share:>7}  {baseline_text:>10}"
+            f"  {target_text:>10}"
             f"  {_ratio(row['x_baseline']):>6}  {_ratio(row['x_10x']):>6}  {row['status']}"
         )
     for row in doc.get("rows", []):
@@ -186,13 +214,18 @@ def _ladder_bar(baseline: float, current: float | None, width: int = 36) -> list
 def _print_ladder(doc: Mapping[str, Any]) -> None:
     print("\n10x ladder (baseline → 2x → 5x → 10x; the tick is this reading):")
     for row in doc.get("rows", []):
-        if row["kind"] != "journey" or not row.get("baseline_ms"):
+        unit = str(row.get("unit", "ms"))
+        base = row.get(f"baseline_{unit}")
+        if row["kind"] != "journey" or not base:
             continue
-        base = float(row["baseline_ms"])
-        current = row["p50_ms"]
+        base = float(base)
+        current = row.get(f"p50_{unit}")
+        suffix = "ms" if unit == "ms" else ("B" if unit == "bytes" else unit)
+        target = row.get("target")
+        target_line = f" · target ≤ {float(target):,.0f} {suffix}" if target is not None else ""
         print(
-            f"  {row['label']:<12} baseline {base:,.0f} ms → 2x {base / 2:,.0f}"
-            f" → 5x {base / 5:,.0f} → 10x {base / 10:,.0f} ms"
+            f"  {row['label']:<12} baseline {base:,.0f} {suffix} → 2x {base / 2:,.0f}"
+            f" → 5x {base / 5:,.0f} → 10x {base / 10:,.0f} {suffix}{target_line}"
         )
         for line in _ladder_bar(base, current):
             print(f"  {'':<12} {line}")
@@ -209,7 +242,10 @@ def run(args: argparse.Namespace, argv: Sequence[str]) -> int:
     bench, bench_path = _load_bench(args)
     registry = eval_sources.load_registry()
     spans = eval_sources.Spans(
-        eval_sources.read_spans(args.perf_dir), eval_sources.read_product_spans(args.perf_dir)
+        eval_sources.read_spans(args.perf_dir),
+        eval_sources.read_product_spans(args.perf_dir),
+        journeys=eval_sources.read_browser_journeys(args.journey_json),
+        web=eval_sources.read_web_spans(args.perf_dir),
     )
     measured = eval_sources.measure(registry["row"], bench, spans)
     pin = eval_sources.load_json(eval_sources.PIN_JSON)

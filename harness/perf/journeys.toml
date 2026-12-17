@@ -13,7 +13,13 @@
 #               span_source         one per-source stage span (stage = source/fetch/store)
 #               source_rows         expands into one row per source_id in the source spans
 #               product_span        one product_spans route (method + route suffix)
+#               browser_journey     one browser probe sample metric (metric; mode cold|warm)
+#               web_span            one SvelteKit route-template span (route)
 #   stage     the span stage name for span_stage / span_source / bench_family, else ""
+#   metric    browser_journey sample field to read (ms, bytes or count), else ""
+#   mode      browser_journey sample kind (cold|warm), else ""
+#   unit      ms (default) or bytes; a bytes row pins under the baseline bytes map
+#   target    the read-path target for this row in its unit, optional
 #   pin       the pin key this row is gated by: a journeys key or a compose.<family> key, or ""
 #   why       printed beside NOT MEASURED when the tree cannot measure this row
 #
@@ -66,12 +72,99 @@ id = "open_edition"
 label = "open-edition"
 kind = "journey"
 parent = ""
+source = "browser_journey"
+metric = "first_sheet_ms"
+mode = "warm"
+stage = ""
+pin = "open_edition_p50_ms"
+target = 1000
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.plan_bytes"
+label = "open-edition plan bytes"
+kind = "journey"
+parent = ""
+source = "browser_journey"
+metric = "plan_gzip_bytes"
+mode = "warm"
+stage = ""
+pin = "open_edition_plan_gzip_bytes"
+unit = "bytes"
+target = 45000
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.ttfb"
+label = "open-edition · ttfb"
+kind = "stage"
+parent = "open_edition"
+source = "browser_journey"
+metric = "ttfb_ms"
+mode = "warm"
+stage = ""
+pin = ""
+target = 200
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.lcp"
+label = "open-edition · lcp"
+kind = "stage"
+parent = "open_edition"
+source = "browser_journey"
+metric = "lcp_ms"
+mode = "warm"
+stage = ""
+pin = ""
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.plan"
+label = "open-edition · plan"
+kind = "stage"
+parent = "open_edition"
+source = "browser_journey"
+metric = "plan_ms"
+mode = "warm"
+stage = ""
+pin = ""
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.detail"
+label = "open-edition · detail"
+kind = "stage"
+parent = "open_edition"
 source = "product_span"
 stage = ""
 method = "GET"
-route = "/editions/{edition_id}/cuts"
-pin = "open_edition_p50_ms"
-why = "no GET /editions/{edition_id}/cuts product span in the telemetry dir; the browser→SvelteKit wall is not recorded"
+route = "/v1/editions/{edition_id}"
+pin = ""
+why = "no GET /v1/editions/{edition_id} product span in the telemetry dir"
+
+[[row]]
+id = "open_edition.plan_api"
+label = "open-edition · plan api"
+kind = "stage"
+parent = "open_edition"
+source = "product_span"
+stage = ""
+method = "GET"
+route = "/v1/editions/{edition_id}/plan"
+pin = ""
+why = "no GET /v1/editions/{edition_id}/plan product span in the telemetry dir"
+
+[[row]]
+id = "open_edition.web"
+label = "open-edition · web"
+kind = "stage"
+parent = "open_edition"
+source = "web_span"
+stage = ""
+route = "/papers/[slug]/editions/[number]"
+pin = ""
+why = "no SvelteKit web span for /papers/[slug]/editions/[number] in the telemetry dir"
 
 [[row]]
 id = "compose.facts"

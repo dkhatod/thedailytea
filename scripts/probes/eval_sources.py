@@ -29,6 +29,16 @@ BENCH_RECORD = ROOT / "harness" / "perf" / "bench.json"
 EVAL_JSON = ROOT / "harness" / "perf" / "eval.json"
 PIN_JSON = ROOT / "scripts" / "perf_baseline.json"
 DEFAULT_PERF_DIR = ROOT / "harness-local" / "performance"
+PROBE_SAMPLES = (
+    ROOT
+    / "harness-local"
+    / "agent-workflow"
+    / "records"
+    / "studies"
+    / "data"
+    / "open-edition-eval-1"
+    / "samples.json"
+)
 
 SOURCE_STAGES = ("source", "fetch", "store")
 
@@ -91,17 +101,25 @@ def _outliers(values: Sequence[float]) -> list[float]:
     return [round(v, 1) for v in xs if v < low or v > high]
 
 
-def _sample_facts(values: Sequence[float]) -> dict[str, Any]:
+def row_unit(row: Mapping[str, Any]) -> str:
+    """The row's statistic unit: explicit, or bytes for a metric named *_bytes, else ms."""
+    explicit = row.get("unit")
+    if explicit:
+        return str(explicit)
+    return "bytes" if str(row.get("metric", "")).endswith("_bytes") else "ms"
+
+
+def _sample_facts(values: Sequence[float], unit: str = "ms") -> dict[str, Any]:
     xs = [float(v) for v in values]
     mid = _median(xs)
     p95 = quantile(xs, 0.95)
     return {
         "n": len(xs),
-        "p50_ms": round(mid, 1) if mid is not None else None,
-        "p95_ms": round(p95, 1) if p95 is not None else None,
-        "median_ci95_ms": _median_ci95(xs),
-        "outliers_ms": _outliers(xs),
-        "samples_ms": [round(v, 1) for v in xs],
+        f"p50_{unit}": round(mid, 1) if mid is not None else None,
+        f"p95_{unit}": round(p95, 1) if p95 is not None else None,
+        f"median_ci95_{unit}": _median_ci95(xs),
+        f"outliers_{unit}": _outliers(xs),
+        f"samples_{unit}": [round(v, 1) for v in xs],
     }
 
 
@@ -176,6 +194,42 @@ def read_product_spans(perf_dir: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def read_browser_journeys(path: Path) -> list[dict[str, Any]]:
+    """The probe JSON's raw samples; a missing or malformed probe file is empty."""
+    doc = load_json(path)
+    if not isinstance(doc, Mapping) or not isinstance(doc.get("samples"), list):
+        return []
+    return [dict(sample) for sample in doc["samples"] if isinstance(sample, Mapping)]
+
+
+def read_web_spans(perf_dir: Path) -> list[dict[str, Any]]:
+    """Every SvelteKit web span line under perf_dir; a missing dir is empty."""
+    directory = Path(perf_dir)
+    if not directory.is_dir():
+        return []
+    rows: list[dict[str, Any]] = []
+    for path in sorted(directory.glob("web_spans*.jsonl")):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            try:
+                raw = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(raw, Mapping):
+                continue
+            rows.append(
+                {
+                    "route": str(raw.get("route", "")),
+                    "duration_ms": float(raw.get("duration_ms") or 0.0),
+                    "outcome": str(raw.get("outcome", "")),
+                }
+            )
+    return rows
+
+
 def _ok(span: Mapping[str, Any]) -> bool:
     return span["outcome"] in ("ok", "")
 
@@ -183,9 +237,17 @@ def _ok(span: Mapping[str, Any]) -> bool:
 class Spans:
     """The derived view over one telemetry dir: journey walls, stage medians, per-source rows."""
 
-    def __init__(self, spans: Sequence[Mapping[str, Any]], product: Sequence[Mapping[str, Any]]):
+    def __init__(
+        self,
+        spans: Sequence[Mapping[str, Any]],
+        product: Sequence[Mapping[str, Any]],
+        journeys: Sequence[Mapping[str, Any]] = (),
+        web: Sequence[Mapping[str, Any]] = (),
+    ):
         self.spans = list(spans)
         self.product = list(product)
+        self.journeys = list(journeys)
+        self.web = list(web)
         # A worker segment is one lake; two scratch DBs can both hold job_id 1, so a job key
         # carries its segment when the spans came from disk (synthetic fixtures carry none).
         by_job: dict[tuple[str, str], dict[str, list[Mapping[str, Any]]]] = {}
@@ -263,6 +325,25 @@ class Spans:
             and 200 <= row["status"] < 300
         ]
 
+    def browser_journey_values(self, metric: str, mode: str = "") -> list[float]:
+        values: list[float] = []
+        for sample in self.journeys:
+            if mode and str(sample.get("kind", "")) != mode:
+                continue
+            if sample.get("status") not in (None, 200):
+                continue
+            raw = sample.get(metric)
+            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                values.append(float(raw))
+        return values
+
+    def web_route_values(self, route: str) -> list[float]:
+        return [
+            row["duration_ms"]
+            for row in self.web
+            if row["route"] == route and row["outcome"] in ("ok", "")
+        ]
+
 
 def _measured_issues(bench: Mapping[str, Any]) -> list[Any]:
     """Drop the warm-up issues (hyperfine's rule): the bench's `issues` carries warm-up first."""
@@ -295,7 +376,8 @@ def measure(
         why: str = "",
         extra: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        measured = facts.get("p50_ms") is not None
+        unit = row_unit(row)
+        measured = facts.get(f"p50_{unit}") is not None
         record: dict[str, Any] = {
             "id": row["id"],
             "label": row["label"],
@@ -303,12 +385,15 @@ def measure(
             "parent": row.get("parent", ""),
             "pin": row.get("pin", ""),
             "stage": row.get("stage", ""),
+            "unit": unit,
+            "metric": row.get("metric", ""),
+            "target": row.get("target"),
             "n": int(facts.get("n") or 0),
-            "p50_ms": facts.get("p50_ms"),
-            "p95_ms": facts.get("p95_ms"),
-            "median_ci95_ms": facts.get("median_ci95_ms"),
-            "outliers_ms": list(facts.get("outliers_ms") or []),
-            "samples_ms": list(facts.get("samples_ms") or []),
+            f"p50_{unit}": facts.get(f"p50_{unit}"),
+            f"p95_{unit}": facts.get(f"p95_{unit}"),
+            f"median_ci95_{unit}": facts.get(f"median_ci95_{unit}"),
+            f"outliers_{unit}": list(facts.get(f"outliers_{unit}") or []),
+            f"samples_{unit}": list(facts.get(f"samples_{unit}") or []),
             "measured": measured,
             "why": "" if measured else (why or row.get("why", "no measurement")),
         }
@@ -349,6 +434,14 @@ def measure(
             add(row, facts=_sample_facts(spans.stage_values(stage)))
         elif source == "span_source":
             add(row, facts=_sample_facts(spans.source_stage_values(stage)))
+        elif source == "browser_journey":
+            values = spans.browser_journey_values(
+                str(row.get("metric", "")), str(row.get("mode", ""))
+            )
+            add(row, facts=_sample_facts(values, row_unit(row)))
+        elif source == "web_span":
+            values = spans.web_route_values(str(row.get("route", "")))
+            add(row, facts=_sample_facts(values))
         elif source == "product_span":
             values = spans.product_route_values(row.get("method", "GET"), row.get("route", ""))
             add(row, facts=_sample_facts(values))
@@ -384,37 +477,41 @@ def share_and_status(
     """Fill share %, baseline ms, x baseline, x 10x and status on every row."""
     by_id = {row["id"]: row for row in measured}
     journeys = (pin or {}).get("journeys") or {}
+    byte_pins = (pin or {}).get("bytes") or {}
     shares = (pin or {}).get("family_share_pct") or {}
     compose_base = journeys.get("compose_p50_ms")
     out: list[dict[str, Any]] = []
     for row in measured:
         row = dict(row)
-        p50 = row["p50_ms"]
+        unit = str(row.get("unit", "ms"))
+        p50 = row.get(f"p50_{unit}")
         parent = by_id.get(row["parent"]) if row["parent"] else None
+        parent_unit = str(parent.get("unit", "ms")) if parent is not None else ""
         if parent is None:
             share = 100.0 if p50 is not None else None
-        elif p50 is not None and parent["p50_ms"]:
-            share = round(100.0 * p50 / parent["p50_ms"], 1)
+        elif p50 is not None and parent_unit == unit and parent.get(f"p50_{unit}"):
+            share = round(100.0 * p50 / parent[f"p50_{unit}"], 1)
         else:
             share = None
         row["share_pct"] = share
         baseline: float | None = None
         pin_key = row["pin"]
         if pin_key and row["kind"] == "journey":
-            value = journeys.get(pin_key)
+            source_pins = byte_pins if unit == "bytes" else journeys
+            value = source_pins.get(pin_key)
             baseline = float(value) if isinstance(value, (int, float)) else None
         elif pin_key and row["kind"] == "family":
             base_share = shares.get(pin_key)
             if isinstance(base_share, (int, float)) and isinstance(compose_base, (int, float)):
                 baseline = round(float(base_share) * float(compose_base) / 100.0, 1)
-        row["baseline_ms"] = baseline
+        row[f"baseline_{unit}"] = baseline
         if p50 is not None and baseline:
             row["x_baseline"] = round(p50 / baseline, 2)
             row["x_10x"] = round(p50 / (baseline / 10.0), 2)
         else:
             row["x_baseline"] = None
             row["x_10x"] = None
-        ci = row.get("median_ci95_ms")
+        ci = row.get(f"median_ci95_{unit}")
         if p50 is None:
             status = "NOT MEASURED"
         elif baseline is None:
@@ -479,7 +576,14 @@ def snapshot(
     basis = str(bases.get(profile, ""))
     scored = share_and_status(rows, pin, tolerance)
     journeys = {
-        row["pin"]: row["p50_ms"] for row in scored if row["kind"] == "journey" and row["pin"]
+        row["pin"]: row.get(f"p50_{row.get('unit', 'ms')}")
+        for row in scored
+        if row["kind"] == "journey" and row["pin"] and row.get("unit", "ms") == "ms"
+    }
+    byte_pins = {
+        row["pin"]: row.get(f"p50_{row.get('unit', 'ms')}")
+        for row in scored
+        if row["kind"] == "journey" and row["pin"] and row.get("unit", "ms") == "bytes"
     }
     family_share = {
         row["pin"]: row.get("share_pct")
@@ -509,6 +613,7 @@ def snapshot(
         "tools": tools,
         "machine": machine,
         "journeys": journeys,
+        "bytes": byte_pins,
         "family_share_pct": family_share,
         "families": families,
         "rows": scored,
@@ -540,6 +645,7 @@ def baseline_pin(snapshot_doc: Mapping[str, Any]) -> dict[str, Any]:
         "tools": dict(snapshot_doc.get("tools") or {}),
         "machine": dict(snapshot_doc.get("machine") or {}),
         "journeys": dict(snapshot_doc.get("journeys") or {}),
+        "bytes": dict(snapshot_doc.get("bytes") or {}),
         "family_share_pct": dict(snapshot_doc.get("family_share_pct") or {}),
     }
 

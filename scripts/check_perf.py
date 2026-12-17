@@ -65,6 +65,7 @@ def _known_metrics(pin: dict[str, Any] | None, measured: dict[str, Any] | None) 
         if not doc:
             continue
         keys |= set(doc.get("journeys") or {})
+        keys |= set(doc.get("bytes") or {})
         keys |= set(doc.get("family_share_pct") or {})
     return keys
 
@@ -136,6 +137,16 @@ def _measured_problems(measured: dict[str, Any], pin: dict[str, Any]) -> list[st
                 journeys.get(key), (int, float)
             ):
                 problems.append(f"journey {key} is NOT MEASURED in this snapshot")
+        bytes_pins = pin.get("bytes") or {}
+        snapshot_bytes = measured.get("bytes")
+        if bytes_pins and not isinstance(snapshot_bytes, dict):
+            problems.append("snapshot has no bytes section for the pinned byte rows")
+        elif isinstance(snapshot_bytes, dict):
+            for key, pin_value in sorted(bytes_pins.items()):
+                if isinstance(pin_value, (int, float)) and not isinstance(
+                    snapshot_bytes.get(key), (int, float)
+                ):
+                    problems.append(f"bytes {key} is NOT MEASURED in this snapshot")
     return problems
 
 
@@ -145,10 +156,12 @@ def _pin_problems(pin: dict[str, Any]) -> list[str]:
         return problems
     if not isinstance(pin.get("tolerance"), (int, float)) or float(pin["tolerance"]) <= 1.0:
         problems.append("pin tolerance must be a number above 1.0")
-    if not isinstance(pin.get("journeys"), dict) or not isinstance(
-        pin.get("family_share_pct"), dict
+    if (
+        not isinstance(pin.get("journeys"), dict)
+        or not isinstance(pin.get("bytes", {}), dict)
+        or not isinstance(pin.get("family_share_pct"), dict)
     ):
-        problems.append("pin journeys/family_share_pct are not objects")
+        problems.append("pin journeys/bytes/family_share_pct are not objects")
     return problems
 
 
@@ -178,6 +191,19 @@ def _compare(measured: dict[str, Any], pin: dict[str, Any]) -> list[str]:
             reds.append(
                 f"{key}: {float(current):.0f} ms > pin {float(pinned):.0f} ms"
                 f" x tolerance {tolerance:.2f} = {limit:.0f} ms"
+            )
+    pin_bytes = pin.get("bytes") or {}
+    cur_bytes = measured.get("bytes") or {}
+    for key in sorted(pin_bytes):
+        pinned = pin_bytes[key]
+        current = cur_bytes.get(key)
+        if not isinstance(pinned, (int, float)) or not isinstance(current, (int, float)):
+            continue
+        limit = float(pinned) * tolerance
+        if float(current) > limit + 1e-9:
+            reds.append(
+                f"{key}: {float(current):,.0f} B > pin {float(pinned):,.0f} B"
+                f" x tolerance {tolerance:.2f} = {limit:,.0f} B"
             )
     return reds
 
@@ -246,7 +272,8 @@ def check(
             print(f"perf: RED — {line}")
         return 1
     print(
-        f"perf: green — {len(pin.get('journeys') or {})} journey(s) and"
+        f"perf: green — {len(pin.get('journeys') or {})} journey(s),"
+        f" {len(pin.get('bytes') or {})} byte pin(s) and"
         f" {len(pin.get('family_share_pct') or {})} family share(s) within pin"
         f" (pool {str(pin['pool_sha'])[:12]}, profile {pin['profile']}, n={measured['n']})"
     )
@@ -278,6 +305,7 @@ def _write_pin(
         "tools": dict(measured.get("tools") or (pin or {}).get("tools") or {}),
         "machine": dict(measured.get("machine") or (pin or {}).get("machine") or {}),
         "journeys": dict(measured.get("journeys") or {}),
+        "bytes": dict(measured.get("bytes") or {}),
         "family_share_pct": dict(measured.get("family_share_pct") or {}),
     }
     if pin is None:
@@ -298,7 +326,7 @@ def _write_pin(
         changed.append(
             f"pool_sha {str(pin.get('pool_sha'))[:12]} -> {str(measured.get('pool_sha'))[:12]}"
         )
-        pin = {**pin, "journeys": {}, "family_share_pct": {}}
+        pin = {**pin, "journeys": {}, "bytes": {}, "family_share_pct": {}}
     new_journeys: dict[str, Any] = dict(pin.get("journeys") or {})
     for key, value in (measured.get("journeys") or {}).items():
         if value is None:
@@ -314,6 +342,23 @@ def _write_pin(
         elif old != value:
             changed.append(f"{key}: {old} -> {value}")
         new_journeys[key] = value
+    new_bytes: dict[str, Any] = dict(pin.get("bytes") or {})
+    for key, value in (measured.get("bytes") or {}).items():
+        if value is None:
+            continue
+        old = new_bytes.get(key)
+        if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:
+            if key not in raises:
+                refused.append(
+                    f"bytes {key}: pin {old} -> measured {value} (raise has no reason row)"
+                )
+            else:
+                changed.append(
+                    f"bytes {key}: {old} -> {value} (raised, reason: {raises[key]['reason'][:60]})"
+                )
+        elif old != value:
+            changed.append(f"bytes {key}: {old} -> {value}")
+        new_bytes[key] = value
     new_shares: dict[str, Any] = dict(pin.get("family_share_pct") or {})
     for key, value in (measured.get("family_share_pct") or {}).items():
         if value is None:
@@ -340,6 +385,7 @@ def _write_pin(
         )
         return 1
     doc["journeys"] = new_journeys
+    doc["bytes"] = new_bytes
     doc["family_share_pct"] = new_shares
     pin_file.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if changed:
