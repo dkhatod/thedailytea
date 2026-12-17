@@ -182,9 +182,7 @@ def test_output_over_the_cap_is_truncated_with_a_marker_and_the_cap_holds() -> N
     encoded = text.encode("utf-8")
     assert text.endswith("\n… truncated\n"), "an over-cap record must end in the truncation marker"
     assert len(encoded) <= 2048, "the human output stays within the 2 KB cap"
-    assert len(encoded) >= 2020, (
-        "the cap is the 2 KB contract, not a smaller accidental slice"
-    )
+    assert len(encoded) >= 2020, "the cap is the 2 KB contract, not a smaller accidental slice"
     assert context_map_default_cap() == 2048
 
 

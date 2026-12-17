@@ -360,41 +360,24 @@ def test_the_ledger_holds_only_shared_concepts_grouped_by_area_and_ordered_by_us
 ):
     scratch(tmp_path, monkeypatch, LEDGER)
     data = json.loads(concepts.render_data(concepts.index()))
-
     names = [row["name"] for row in data["concepts"]]
-    areas = [row["area"] for row in data["concepts"]]
-    assert "Card" in names and "Style" in names and "Pill" in names
+    assert {"Card", "Style", "Pill"} <= set(names), "shared concepts are rows"
     assert "Widget" not in names, "one consumer stays inline; the ledger does not promote it"
-    assert areas == sorted(areas, key=lambda area: {"backend/core": 0, "frontend/ui": 1}[area]), (
-        "areas are alphabetical"
-    )
+    areas = [row["area"] for row in data["concepts"]]
+    assert areas == sorted(areas), "areas are alphabetical"
     backend = [row["name"] for row in data["concepts"] if row["area"] == "backend/core"]
     assert backend.index("Style") < backend.index("Card"), "most-used first inside an area"
     assert data["counts"] == {"shared": 3, "inline": 3, "total": 6}
 
 
-def test_the_markdown_index_stays_small_and_names_how_to_regenerate_it(tmp_path, monkeypatch):
-    scratch(tmp_path, monkeypatch, LEDGER)
-    doc = concepts.render_index(concepts.index())
-
-    assert len(doc.encode("utf-8")) <= 2048, "docs/concepts.md is a <= 2 KB index, not the ledger"
-    assert "make concepts" in doc
-    assert "ARGS=--write" in doc, f"the index advertises a form that only checks: {doc!r}"
-    assert "scripts/concepts.json" in doc, "the index must point at the ledger data file"
-    assert "barrel" in doc, "the index says what the ledger cannot see"
-
-
 def test_the_committed_ledger_is_not_stale():
-    """On this checkout the committed data file is what the tree renders. Regenerate: make concepts."""
-    assert concepts.CONCEPTS_JSON.is_file(), (
-        "scripts/concepts.json does not exist: run `make concepts`"
-    )
-    assert concepts.CONCEPTS_MD.is_file(), "docs/concepts.md does not exist: run `make concepts`"
+    assert concepts.CONCEPTS_JSON.is_file(), "scripts/concepts.json missing: run `make concepts`"
+    assert concepts.CONCEPTS_MD.is_file(), "docs/concepts.md missing: run `make concepts`"
     data = json.loads(concepts.CONCEPTS_JSON.read_text(encoding="utf-8"))
-    assert any(row["name"] == "ItemFacts" for row in data["concepts"]), (
-        "a ledger without the tree's most-used class is not a ledger"
-    )
-    assert len(concepts.CONCEPTS_MD.read_bytes()) <= 2048, "the markdown page is a short index"
+    assert any(row["name"] == "ItemFacts" for row in data["concepts"]), "most-used class absent"
+    doc = concepts.CONCEPTS_MD.read_text(encoding="utf-8")
+    assert len(doc.encode("utf-8")) <= 2048, "docs/concepts.md is a <= 2 KB index, not the ledger"
+    assert "scripts/concepts.json" in doc and "ARGS=--write" in doc and "barrel" in doc
     assert concepts.main(["--check"]) == 0
 
 
