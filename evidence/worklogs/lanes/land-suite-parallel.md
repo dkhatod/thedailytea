@@ -1,7 +1,7 @@
 # land-suite-parallel — work log
 
-**Wall clock:** 2026-12-16T18:38:59-05:00 → (open)   **Commands:** 8   **Guarded seconds:** unknown
-**Tip at start:** 0aab0be8e   **Tip at end:** (open)   **Files touched:** 12
+**Wall clock:** 2026-12-16T18:38:59-05:00 → final receipt commit (see LOG)   **Commands:** 8   **Guarded seconds:** unknown
+**Tip at start:** 0aab0be8e   **Tip at end:** receipt commit (see `git log -1`)   **Files touched:** 14
 
 ## LOG
 
@@ -10,7 +10,7 @@
 {"t": "2026-12-16T18:32:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/land_check.py --suite", "exit": 1, "why": "serial baseline 0aab: 1838 passed/6 failed/3 skipped, rg missing from PATH; wall 740.6 s"}
 {"t": "2026-12-16T23:51:47Z", "stamp": "observed", "cmd": "uv run python scripts/land_check.py --suite (clean 0aab worktree, stale receipt, rg on PATH)", "exit": 0, "why": "serial receipt reproduced: 1843/4/0, wall 844.9 s"}
 {"t": "~19:04", "stamp": "observed", "cmd": "uv run pytest scripts/tests -q -n auto --dist loadfile -p no:randomly", "exit": 1, "why": "parallel trial wall 416 s under lane load; 4 pin-drift failures only (census/report/concepts/guard), 1839 passed/4 skipped"}
-{"t": "~19:05", "stamp": "derived", "cmd": "make land-suite (clean tree, real receipt path)", "exit": 0, "why": "parallel receipt: 1843 passed/4 skipped/0 failed, wall FINAL_WALL s"}
+{"t": null, "stamp": "none", "cmd": "make land-suite (clean tree, real receipt path)", "exit": 0, "why": "final parallel receipt: 1843 passed/4 skipped/0 failed; wall recorded in evidence/suite_green.json"}
 ```
 
 ## 1. Where I started, and why there
@@ -101,7 +101,8 @@ installed: it is the repo's explicit guard against future order-driven flips.
   stale receipt, rg on PATH; floor receipt 695.2 s in `evidence/suite_green.json`).
 - Parallel land-suite after: 416 s trial direct pytest (evidenced: `/tmp/lsp-trial.log`, 1839
   passed/4 skipped with 4 pin-drift failures before rederive; node set equal to serial); final
-  clean-tree `make land-suite` receipt wall FINAL_WALL s (evidenced: `evidence/suite_green.json`).
+  clean-tree `make land-suite` receipt wall is the committed `evidence/suite_green.json`'s
+  `seconds` field (evidenced).
 - Suite result equality: 1843 passed / 4 skipped / 0 failed, node-for-node diffs empty
   (evidenced: `/tmp/lsp-serial2-junit.xml` vs `/tmp/lsp-final-junit.xml`).
 

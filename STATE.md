@@ -12,9 +12,11 @@ receipt carries `workers`. Shared-repo writers in `scripts/tests` run in a throw
 `head_checkout()` worktrees), so parallel workers never see each other's temp edits. Pins
 re-derived on the dirty tree; docs updated (HOWTO-tooling, Makefile, projection-layer-design).
 
-Next command: commit this tree, run clean `rederive.py` (report/stamps), commit any pin movement,
-then `make land-suite` with `PATH="/Users/dkat/.pi/agent/bin:$PATH"` on the clean tree; commit the
-receipt; re-run `rederive.py`, `check_sizes --changed`, `static_delta --base 0aab0be8e`,
-`verify-changed`, `make tip-audit ARGS=--require-tip` (expect 66/66).
+Pins: census, projection doc, concepts ledger and all four wall stamps refreshed on clean commits;
+`rederive.py` is idempotent at `8df2a7a80`.
 
-Open question: whether the wall stamps need one refresh (Makefile moved for the parity wall).
+Next command: `make land-suite` with `PATH="/Users/dkat/.pi/agent/bin:$PATH"` on the clean tree,
+commit the receipt, then `make tip-audit ARGS=--require-tip` (expect 66/66), `check_sizes
+--changed 0aab0be8e`, `static_delta --base 0aab0be8e`.
+
+Open question: none; final receipt wall is the committed `evidence/suite_green.json` `seconds`.
