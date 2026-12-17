@@ -15,7 +15,19 @@
 **Measured:** paired p50 5.00 -> 4.33 s (-0.67 s, -13.5 %); composes 30 -> 20/iss; `edition_items`
 identical 5/5 (51 rows), 27 derived diffs/edition, 0 other, findings equal modulo binding;
 candidate_budget identical, tried 6 names/frame. Baseline axes 0/50 wins, 46/50 incumbent paper.
-**Checks so far:** check_sizes --changed green (arrange 336/338); static_delta PASS; new+reuse+templates
-6 passed. Neighbour selection running background.
+**Checks at the tip (cfb3a133b + worklog commit):**
+- `check_sizes.py --changed b2e14d5ce`: 6 changed files, 0 over budget/ceiling (arrange.py 336/338, new
+  `paper_shape.py` 61 lines).
+- `static_delta.py --base b2e14d5ce`: PASS (ruff/format/pyrefly/sizes 0 introduced).
+- `test_curated_walk_axis_repro.py` (3) + `test_curated_walk_reuse.py` (2) + `test_curated_walk_templates.py`
+  (1): 6 passed in 0.36 s. Owning neighbours (11 files): 95 passed, 8 skipped, 1 xfailed in 284.94 s.
+- `harness.py check --fail-on-seam --base b2e14d5ce`: exit 0 (no seam touches detected).
+- `rederive.py`: census 95 / EXPECTED 169 / reachable unchanged; scenarios wall re-read green (49 cases,
+  4.8 s) at bf1886219; `scripts/tip_stamps.json` committed at cfb3a133b.
+- `make tip-audit ARGS=--require-tip`: 65/66 pass, 1 red = lander's suite receipt
+  (`evidence/suite_green.json` read at e058b0691); 0 of 4 walls stale.
+- Doc scripts: `check_doc_citations`, `adr_index --check` (234 ADRs), `harness_docs`, `vocab` green.
+- `make verdict BASE=b2e14d5ce`: exit 2 UNKNOWN (tree had uncommitted edits; unlanded sha has no lake runs).
+- `make verify-changed BASE=b2e14d5ce`: see worklog log block (static + tests stage; flow import closure).
 **Next command:** finish neighbours result, commit final, run `rederive` on clean tree, `tip-audit
 --require-tip`, seam check; no merge/push.

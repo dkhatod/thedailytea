@@ -27,7 +27,7 @@ tie-arrangement prunes):
   print different papers and lose.
 - **The cause is structural, not a one-day fluke.** The cover axis offers
   `covers_for(...)[:1]`, and the composer resolves an absent cover (`None`) to that same first
-  admissible choice (`book._cover_claim`, `furniture/cover.py::cover_page`); the score axis
+  admissible choice (`book._cover_claim`, `backend/app/curated/flow/furniture/cover.py::cover_page`); the score axis
   changes the arrangement map (reaches `Built.arrangements`, no reader since amendment 39) and
   `treatments["score"]`, which no flow module reads (`book._compose_at` reads only `recipe` and
   `immersive_plate`).

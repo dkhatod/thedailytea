@@ -1,6 +1,6 @@
 # curated-prune-axes-trials — work log
 
-**Wall clock:** 2026-12-17T00:57:00-05:00 → 2026-12-17T01:35:00-05:00   **Commands:** 26   **Guarded seconds:** ~120 s probes
+**Wall clock:** 2026-12-17T00:57:00-05:00 → 2026-12-17T01:33:00-05:00   **Commands:** 27   **Guarded seconds:** ~120 s probes
 **Tip at start:** `lane/curated-prune-levers-2` @ `b2e14d5ce` (worktree `/tmp/wt-cpa`, branch `lane/curated-prune-axes-trials`)
 **Tip at end:** see `git log -1`   **Files touched:** 5 product/test files + 4 docs + new `flow/paper_shape.py`
 (`flow/arrange.py`, `flow/arrangement_offer.py`, new `flow/paper_shape.py`,
@@ -11,22 +11,31 @@
 ## LOG
 
 ```jsonl
-{"t": "~00:57", "stamp": "derived", "cmd": "git coworktree add -b lane/curated-prune-axes-trials /tmp/wt-cpa lane/curated-prune-levers-2", "exit": 0, "why": "worktree (fetch origin lane ref failed: not a remote branch)", "anchor": "first commit 01:10:54"}
-{"t": "01:10", "stamp": "observed", "cmd": "git commit wip(lane): curated-prune-axes-trials state", "exit": 0, "why": "commit inside 10 min rule"}
-{"t": "~01:11", "stamp": "derived", "cmd": "createdb -O dailytea dailytea_cpa_1217; DATABASE_DIRECT_URL=... /tmp/wt-cpl2/.venv/bin/python scripts/migrate.py", "exit": 0, "why": "scratch DB migrated to 000000000042", "anchor": "issue 0 at 01:15"}
-{"t": "01:13", "stamp": "derived", "cmd": "SOURCE_DB_URL=dev dailytea /tmp/cpa/seed.py (16 sources, profile 269b2808)", "exit": 0, "why": "seed scratch DB read-only from dev", "anchor": "issue 0 at 01:15"}
-{"t": "01:15", "stamp": "observed", "cmd": "PRUNE_PID=269b2808 PRUNE_OUT=/tmp/cpa /tmp/cpa/probe_axes.py 0..5 (each perl alarm 150)", "exit": 0, "why": "re-measure levers-2 tree warm issues 1..5: p50 4.84 s; axes 0/50, 46/50 incumbent paper"}
-{"t": "01:18", "stamp": "derived", "cmd": "createdb -T dailytea_cpa_1217 dailytea_cpa_before; createdb -T ... _after; probe 11..15 on _before", "exit": 0, "why": "paired baseline p50 5.00 s, 30 composes, 22 ranks/iss", "anchor": "before probe end ~01:19"}
-{"t": "01:19", "stamp": "observed", "cmd": "PYTHONPATH=/tmp/wt-cpa/backend pytest test_curated_walk_axis_repro.py -q", "exit": 1, "why": "red-first: 8 composes vs expected 5 (note: without PYTHONPATH the venv editable install runs wt-cpl2 code)"}
-{"t": "01:21", "stamp": "observed", "cmd": "git commit wip(lane): decline axis trials that print the incumbent paper (paper_shape) + red-first walk tests", "exit": 0, "why": "commit code at 4b7620208"}
-{"t": "01:22", "stamp": "observed", "cmd": "PRUNE_OUT=/tmp/cpa/after probe_axes.py 11..15 on dailytea_cpa_after", "exit": 0, "why": "paired after p50 4.33 s, 20 composes, 12 ranks/iss, 0 axis ranks"}
-{"t": "01:24", "stamp": "observed", "cmd": "DB_A=..._before DB_B=..._after compare.py (study data/after/compare.py)", "exit": 0, "why": "page identity: items identical 5/5 (51 rows), 27 derived diffs/edition, 0 other, findings equal except binding"}
-{"t": "01:23", "stamp": "observed", "cmd": "pytest backend/tests/test_curated_j5_judge.py test_curated_score_flatplan.py test_curated_scale.py test_curated_compose_settle.py test_curated_settle_cost.py test_curated_suite_arrangement.py test_curated_compose_plans.py test_curated_book.py test_curated_compose_db.py test_curated_cache_isolation.py test_curated_compose_page.py -q", "exit": 0, "why": "owning neighbours (background)"}
-{"t": "01:26", "stamp": "observed", "cmd": "scripts/check_sizes.py --changed b2e14d5ce", "exit": 0, "why": "sizes: 6 changed files, 0 over; arrange.py 336/338"}
-{"t": "01:26", "stamp": "observed", "cmd": "uv run --offline python scripts/static_delta.py --base b2e14d5ce", "exit": 1, "why": "first red: ruff/format introduced in arrange.py + test; fixed with ruff --fix/format"},
-{"t": "01:27", "stamp": "observed", "cmd": "uv run --offline python scripts/static_delta.py --base b2e14d5ce", "exit": 0, "why": "static delta PASS (ruff/format/pyrefly/sizes 0 introduced)"}
-{"t": "01:27", "stamp": "observed", "cmd": "grep -rln PRUNE_OUT /tmp/wt-cpl2 /tmp/wt-cpa /tmp/cpl2 /tmp/wt-btm", "exit": 124, "why": "dead end: recursive grep across /tmp venvs hit 600 s tool timeout (~10 min burned)"}
-{"t": "01:28", "stamp": "observed", "cmd": "scripts/adr_index.py --write", "exit": 0, "why": "recorded 234 ADRs incl amendment 40 in docs/adr/README.md"}
+{"t": "~00:57", "stamp": "derived", "cmd": "git coworktree add -b lane/curated-prune-axes-trials /tmp/wt-cpa lane/curated-prune-levers-2 (git fetch origin lane/... failed: not a remote ref)", "exit": 0, "why": "worktree created", "anchor": "first commit 01:10:54"}
+{"t": "01:10:54", "stamp": "observed", "cmd": "git commit wip(lane): curated-prune-axes-trials state", "exit": 0, "why": "commit inside ten minutes (e09c6d6fa)", "anchor": "commit time"}
+{"t": "~01:11", "stamp": "derived", "cmd": "createdb -O dailytea dailytea_cpa_1217; DATABASE_DIRECT_URL=... scripts/migrate.py; SOURCE_DB_URL=dev /tmp/cpa/seed.py", "exit": 0, "why": "scratch DB migrated 000000000042, seeded 16 sources profile 269b2808", "anchor": "issue_0 mtime 01:11:55"}
+{"t": "01:11:55", "stamp": "observed", "cmd": "PRUNE_PID=269b2808 PRUNE_OUT=/tmp/cpa probe_axes.py 0 (perl alarm 150)", "exit": 0, "why": "cold pool-filling issue: 184 pool items, 69 edition items, 24.8 s compose", "anchor": "issue_0.json mtime"}
+{"t": "01:12:37", "stamp": "observed", "cmd": "PRUNE_OUT=/tmp/cpa probe_axes.py 1..5 (each perl alarm 150)", "exit": 0, "why": "re-measure levers-2 tree warm issues: p50 4.84 s; axes 0/50, 46/50 incumbent paper", "anchor": "issue_5.json mtime"}
+{"t": "~01:17", "stamp": "derived", "cmd": "createdb -T dailytea_cpa_1217 dailytea_cpa_before; createdb -T ... dailytea_cpa_after; probe 11..15 on _before", "exit": 0, "why": "paired baseline p50 5.00 s, 30 composes, 22 ranks/iss", "anchor": "before issue_15 mtime 01:18:13"}
+{"t": "~01:20", "stamp": "derived", "cmd": "PYTHONPATH=/tmp/wt-cpa/backend pytest backend/tests/test_curated_walk_axis_repro.py -q", "exit": 1, "why": "red-first: 8 composes vs expected 5; the shared .venv editable install pointed at /tmp/wt-cpl2 without PYTHONPATH", "anchor": "before commit 01:21:55"}
+{"t": "01:21:55", "stamp": "observed", "cmd": "git commit wip(lane): decline axis trials that print the incumbent paper (paper_shape) + red-first walk tests", "exit": 0, "why": "code commit 4b7620208", "anchor": "commit time"}
+{"t": "01:22:21", "stamp": "observed", "cmd": "PRUNE_OUT=/tmp/cpa/after probe_axes.py 11..15 on dailytea_cpa_after", "exit": 0, "why": "paired after p50 4.33 s, 20 composes, 12 ranks/iss, 0 axis ranks", "anchor": "after issue_15 mtime"}
+{"t": "~01:23", "stamp": "derived", "cmd": "DB_A=..._before DB_B=..._after compare.py (study data/after/compare.py)", "exit": 0, "why": "page identity: items identical 5/5 (51 rows), 27 derived diffs/edition, 0 other, findings equal except binding", "anchor": "axes_trials.json mtime 01:23:53"}
+{"t": "01:23:53", "stamp": "observed", "cmd": "make_data.py -> records/studies/.../axes_trials.{json,md}", "exit": 0, "why": "data written (JSON mtime)", "anchor": "axes_trials.json mtime"}
+{"t": "~01:24", "stamp": "derived", "cmd": "scripts/check_sizes.py --changed b2e14d5ce", "exit": 0, "why": "sizes: 6 changed files, 0 over; arrange.py 336/338", "anchor": "static_delta first red run after 01:24"}
+{"t": "~01:25", "stamp": "derived", "cmd": "uv run --offline python scripts/static_delta.py --base b2e14d5ce", "exit": 1, "why": "first red: ruff/format introduced in arrange.py + test; fixed with ruff --fix/format", "anchor": "first parallel-work tree check"}
+{"t": "~01:25", "stamp": "derived", "cmd": "PYTHONPATH=/tmp/wt-cpa/backend pytest <11 owning neighbour files> -q (bg job j1-rnmd2d73e)", "exit": 0, "why": "started in background; 95 passed, 8 skipped, 1 xfailed in 284.94 s when it ended", "anchor": "bg job 284.94 s duration"}
+{"t": "~01:26", "stamp": "observed", "cmd": "uv run --offline python scripts/static_delta.py --base b2e14d5ce", "exit": 0, "why": "static delta PASS (ruff/format/pyrefly/sizes 0 introduced)", "anchor": "clock read 01:26:34"}
+{"t": "~01:26", "stamp": "derived", "cmd": "grep -rln PRUNE_OUT /tmp/wt-cpl2 /tmp/wt-cpa /tmp/cpl2 /tmp/wt-btm", "exit": 124, "why": "dead end: recursive grep across /tmp venvs hit the 600 s tool timeout (~10 min burned)", "anchor": "tool timeout"}
+{"t": "~01:27", "stamp": "derived", "cmd": "uv run --offline python scripts/adr_index.py --write; scripts/check_doc_citations.py; adr_index.py --check; harness_docs.py; vocab.py", "exit": 1, "why": "234 ADRs recorded; citations red on ambiguous furniture/cover.py pointer in amendment 40; others green", "anchor": "before commit bf1886219 01:28:02"}
+{"t": "~01:28", "stamp": "derived", "cmd": "harness.py check --fail-on-seam --base b2e14d5ce", "exit": 0, "why": "gated triggers named (ADR-0088 contracts, doc change); no seam touches detected", "anchor": "before commit bf1886219 01:28:02"}
+{"t": "01:28:02", "stamp": "observed", "cmd": "git commit docs(lane): amendment 40, decisions/engine numbers, worklog and state", "exit": 0, "why": "docs commit bf1886219", "anchor": "commit time"}
+{"t": "~01:28", "stamp": "derived", "cmd": "uv run --offline python scripts/rederive.py", "exit": 0, "why": "census 95/EXPECTED 169/reachable unchanged; scenarios wall re-read green 49 cases 4.8 s at bf1886219", "anchor": "rd commit 01:28:26"}
+{"t": "01:28:26", "stamp": "observed", "cmd": "git commit docs(lane): rederive at final tree", "exit": 0, "why": "scripts/tip_stamps.json committed (cfb3a133b)", "anchor": "commit time"}
+{"t": "~01:29", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "65/66 pass, 1 red = lander's suite receipt (evidence/suite_green.json read at e058b0691); 0 of 4 walls stale", "anchor": "after cfb3a133b 01:28:26"}
+{"t": "~01:29", "stamp": "derived", "cmd": "scripts/check_doc_citations.py (after full path in amendment 40)", "exit": 0, "why": "every pointer names code that is there", "anchor": "before clock read 01:30:51"}
+{"t": "~01:30", "stamp": "derived", "cmd": "make verdict BASE=b2e14d5ce", "exit": 2, "why": "UNKNOWN: working tree differed from HEAD (uncommitted doc/worklog edits) and no lake runs at this unlanded sha", "anchor": "clock read 01:30:51"}
+{"t": "~01:30", "stamp": "derived", "cmd": "dropdb dailytea_cpa_1217 / _before / _after", "exit": 0, "why": "scratch DBs dropped per method", "anchor": "clock read 01:30:51"}
 ```
 
 ## 1. Where I started, and why there
