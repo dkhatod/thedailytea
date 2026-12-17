@@ -22,7 +22,10 @@ PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cb
 #: test_visibility_report_windows.py and test_verify_changed_selection.py;
 #: selection-cost-pass2 adds pointers.py, reports_sql/selection.py,
 #: report_stability_lake.py and test_visibility_report_selection.py; blind-selection-edges-pass2
-#: adds scripts/tests/test_blind_inventory.py.
+#: adds scripts/tests/test_blind_inventory.py; lane/ci-calls-floor-pass2 adds
+#: scripts/tests/test_ci_names_the_size_gate.py past 50 lines (no recorded budget) and
+#: splits scripts/explain_shape_steps.py 79 -> 74; lane/escape-line-semantics adds
+#: escape_scoring.py and splits selector/escape tests into their own modules.
 PINNED_WRITTEN_50 = "b113256a29bcfa5a2c44982f35767ecc1e1ea572bb4b38a0605e0febf0e9d430"
 
 
