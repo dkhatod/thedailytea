@@ -18,7 +18,7 @@ test.beforeEach(async ({ context }) => {
 test('renders the newest edition from the API', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
 	const edition = await visibleEdition(page);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Daily Tea');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('My paper');
 	await expect(
 		page.getByRole('heading', { level: 3, name: 'Second edition lead story' })
 	).toBeVisible();

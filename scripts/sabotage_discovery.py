@@ -266,8 +266,9 @@ def coverage_parameter_proofs(root: Path) -> int:
 UNPROVED_IN_FILE: dict[str, int] = {
     "harness/tests/test_selftest.py": 43,
     "harness/tests/test_visibility_secrecy.py": 30,
-    "harness/tests/test_visibility_selector.py": 19,
+    "harness/tests/test_visibility_selector.py": 17,
     "scripts/tests/test_verify_changed.py": 8,
     "scripts/tests/test_impact_base.py": 6,
     "harness/tests/test_primitive_duplication.py": 5,
+    "scripts/tests/test_blind_inventory.py": 10,
 }

@@ -64,7 +64,7 @@ INSTRUMENT_GATES: tuple[Gate, ...] = (
             "parity tests, and after any lane touches `sabotage*`, `parameter_proofs*`, "
             "`harness/scenarios/` or `harness/selftest.toml`"
         ),
-        sha="4db013a4",
+        sha="4424658bb",
         prevents=(
             "a certificate that is true only at the sha it was minted at: on 15 Dec the "
             "walls read 20/26 and 10 proved at the tip while each was green at its own "

@@ -61,17 +61,14 @@ BACK_ROLE = "back-cover"
 STATED_ROLES = frozenset({"colophon"})
 
 
-def law_share(style: Style | None = None) -> float:
+def law_share(style: Style) -> float:
     """The share of a sheet that may stand empty: the style's own row, and no second copy.
 
     The air test names this function rather than a literal, so the number the check reds on is
-    the number the style states — a style that moves the row moves the check with it. No style
-    given reads the stock one, the same style a fixture plan was built on.
+    the number the style states — a style that moves the row moves the check with it. The
+    caller loads the style: flow reads it as a validated contract, never through the loader
+    (`curated.flow` may import `contracts` and `typeset`, ADR-0088 §8).
     """
-    if style is None:
-        from app.curated.styles import load_style
-
-        style = load_style()
     stated = style.labels.get(SLACK_LABEL)
     return FALLBACK_AIR_SHARE if stated is None else float(stated)
 

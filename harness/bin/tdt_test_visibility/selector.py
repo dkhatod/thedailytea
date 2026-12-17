@@ -42,15 +42,21 @@ from pathlib import Path
 from typing import Any
 
 from .coverage_collect import expand_lines
+from .escape_scoring import compute_escapes as compute_escapes  # re-exported public name
 from .run_completion import latest_complete_coverage_run
 from .selector_closure import MAX_TEST_DEPTH, ModuleGraph
+from .selector_common import (
+    _FAIL_OUTCOMES,
+    _PASS_OUTCOMES,
+    _as_naive,
+    _rows,
+    is_flaky,
+)
 from .selector_diff import changed as diff_changed
 from .selector_imports import _import_candidates, _module_of
 
 COVERAGE_MAX_AGE = timedelta(days=7)
 MAX_FRACTION = 0.6
-_FAIL_OUTCOMES = ("failed", "fail", "error")
-_PASS_OUTCOMES = ("passed", "pass")
 
 
 @dataclass
@@ -132,24 +138,6 @@ def _test_file_desk(file: str) -> str:
     return tokens[0] if tokens else ""
 
 
-def is_flaky(hist: dict[str, Any]) -> bool:
-    """Spike definition: failures and passes under more than one signature."""
-    return bool(
-        hist.get("fails", 0) > 0
-        and hist.get("passes", 0) > 0
-        and len(hist.get("signatures") or ()) > 1
-    )
-
-
-def _rows(conn: Any, sql: str, params: Any = ()) -> list[tuple[Any, ...]]:
-    """Fail-soft query: a lake predating a table reads as empty, not a crash."""
-    try:
-        cur = conn.execute(sql, list(params)) if params else conn.execute(sql)
-        return [tuple(row) for row in cur.fetchall()]
-    except Exception:
-        return []
-
-
 def _discover_test_nodeids(root: Path, rel_file: str) -> list[str]:
     """AST-discover test nodeids in a changed python test file (no pytest run)."""
     if not rel_file.endswith(".py"):
@@ -218,15 +206,6 @@ def _core_nodeids(root: Path, universe_by_file: dict[str, list[str]]) -> dict[st
                         for nid in discovered:
                             core[nid] = reason
     return core
-
-
-def _as_naive(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=None)
-    if isinstance(value, str) and value:
-        with suppress(ValueError):
-            return datetime.fromisoformat(value.replace("Z", "")).replace(tzinfo=None)
-    return None
 
 
 def select_tests(
@@ -489,93 +468,3 @@ def record_selection(conn: Any, selection: Selection, pr: str | int) -> str:
         ],
     )
     return run_id
-
-
-def compute_escapes(conn: Any, selection_run_id: str, *, persist: bool = True) -> dict[str, Any]:
-    """Score later-run failures against a recorded selection (spike metric).
-
-    Later = runs started after the selection was recorded. A failure pair
-    (nodeid, signature) escapes unless its nodeid was selected, the nodeid
-    is flaky on prior history, or the signature was seen before the
-    selection. ``rate`` is escaped pairs over all not-selected failure
-    pairs. ``persist`` writes the score back onto the selection row; the
-    selection command scores read-only by default because that is how it
-    opens the lake.
-    """
-    rows = _rows(
-        conn,
-        "SELECT pr, selected_nodeids, created_at FROM selection_runs"
-        " WHERE run_id = ? ORDER BY created_at DESC",
-        [selection_run_id],
-    )
-    if not rows:
-        raise ValueError(f"unknown selection run: {selection_run_id}")
-    pr, selected_raw, created_raw = rows[0]
-    selected = {str(n) for n in (selected_raw or [])}
-    created = _as_naive(created_raw)
-
-    prior: dict[str, dict[str, Any]] = {}
-    if created is not None:
-        for nodeid, outcome, signature in _rows(
-            conn,
-            "SELECT t.nodeid, lower(coalesce(t.outcome, '')), t.signature"
-            " FROM test_results t JOIN runs r ON r.run_id = t.run_id"
-            " WHERE r.started_at <= ?",
-            [created],
-        ):
-            hist = prior.setdefault(str(nodeid), {"fails": 0, "passes": 0, "signatures": set()})
-            if outcome in _FAIL_OUTCOMES:
-                hist["fails"] += 1
-                if signature:
-                    hist["signatures"].add(str(signature))
-            elif outcome in _PASS_OUTCOMES:
-                hist["passes"] += 1
-
-    later_sql = (
-        "SELECT t.nodeid, t.signature FROM test_results t"
-        " JOIN runs r ON r.run_id = t.run_id"
-        " WHERE lower(coalesce(t.outcome, '')) IN ('failed', 'fail', 'error')"
-    )
-    pairs: set[tuple[str, str]] = set()
-    params: list[Any] = []
-    if created is not None:
-        later_sql += " AND r.started_at > ?"
-        params.append(created)
-    for nodeid, signature in _rows(conn, later_sql, params):
-        pairs.add((str(nodeid), str(signature or "")))
-
-    escaped_pairs: set[tuple[str, str]] = set()
-    excused = 0
-    in_selected = 0
-    not_selected = 0
-    for nodeid, signature in pairs:
-        if nodeid in selected:
-            in_selected += 1
-            continue
-        not_selected += 1
-        hist = prior.get(nodeid, {})
-        if is_flaky(hist) or (signature and signature in hist.get("signatures", set())):
-            excused += 1
-        else:
-            escaped_pairs.add((nodeid, signature))
-    escaped_nodeids = sorted({n for n, _s in escaped_pairs})
-    escaped_signatures = sorted({s for _n, s in escaped_pairs if s})
-    result: dict[str, Any] = {
-        "run_id": selection_run_id,
-        "pr": str(pr),
-        "escaped": len(escaped_pairs),
-        "excused": excused,
-        "failures": not_selected,
-        "failures_total": len(pairs),
-        "failures_in_selected": in_selected,
-        "rate": (len(escaped_pairs) / not_selected) if not_selected else 0.0,
-        "escaped_nodeids": escaped_nodeids,
-        "escaped_signatures": escaped_signatures,
-    }
-    if persist:
-        conn.execute(
-            "UPDATE selection_runs SET escaped_nodeids = ?, escaped_signatures = ?"
-            " WHERE run_id = ? AND pr = ?",
-            [escaped_nodeids, escaped_signatures, selection_run_id, str(pr)],
-        )
-    return result

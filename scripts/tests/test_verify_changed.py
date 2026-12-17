@@ -30,6 +30,12 @@ sys.path.insert(0, str(SCRIPTS))
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 
+@pytest.fixture(autouse=True)
+def _temp_visibility_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recording is telemetry into the lake: never let a unit test write the shared lake."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+
+
 def _selection(**overrides: object) -> Selection:
     base: dict[str, object] = {
         "base": "origin/main",

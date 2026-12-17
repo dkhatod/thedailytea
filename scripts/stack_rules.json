@@ -148,7 +148,6 @@
     ["scripts/export_tokens.py", "art"],
     ["scripts/fetch_*", "art"],
     ["scripts/fit_*", "art"],
-    ["scripts/gen_font_metrics.py", "art"],
     ["scripts/gen_page_roles.py", "art"],
     ["scripts/instance_curated_fonts.py", "art"],
     ["scripts/judge.py", "art"],

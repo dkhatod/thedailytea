@@ -6,7 +6,6 @@ script	scripts/check_doc_citations.py	repo	entry: product instrument/gate; agent
 script	scripts/check_doc_freshness.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/check_doc_headings.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/check_examples.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/check_page_contract.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/check_sizes.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/check_sizes_delta.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/claim_kit.py	harness	entry: lane/tracked-instrument, reader is a lane
@@ -66,7 +65,6 @@ script	scripts/fetch_models.py	repo	entry: product instrument/gate; agentless re
 script	scripts/flake_hunt.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/flake_report.py	harness	entry: lane/tracked-instrument, reader is a lane
 script	scripts/found_nothing.py	repo	entry: product instrument/gate; agentless reader
-script	scripts/gen_font_metrics.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/gen_page_roles.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/gen_schema_doc.py	repo	entry: product instrument/gate; agentless reader
 script	scripts/harness_docs.py	harness	entry: lane/tracked-instrument, reader is a lane
@@ -192,7 +190,6 @@ target	make setup-check	repo	recipe runs a product gate, test or dev command
 target	make dev-api	repo	recipe runs a product gate, test or dev command
 target	make dev-web	repo	recipe runs a product gate, test or dev command
 target	make dev-worker	repo	recipe runs a product gate, test or dev command
-target	make faces	repo	recipe runs a product gate, test or dev command
 target	make faces-check	repo	recipe runs a product gate, test or dev command
 target	make setup-browsers	repo	recipe runs a product gate, test or dev command
 target	make check-sizes	repo	recipe runs a product gate, test or dev command
@@ -209,8 +206,6 @@ target	make judge	repo	recipe runs a product gate, test or dev command
 target	make cover	repo	recipe runs a product gate, test or dev command
 target	make page-end	repo	recipe runs a product gate, test or dev command
 target	make reel	harness	recipe drives a lane ritual or tracks agent motion
-target	make reel-warm	harness	recipe drives a lane ritual or tracks agent motion
-target	make reel-serve	harness	recipe drives a lane ritual or tracks agent motion
 target	make reel-tests	harness	recipe drives a lane ritual or tracks agent motion
 target	make verify-tally	repo	recipe runs a product gate, test or dev command
 target	make verify-full	repo	recipe runs a product gate, test or dev command

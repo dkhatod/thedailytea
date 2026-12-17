@@ -43,6 +43,8 @@ confirmed or superseded. Do not record conversations, assignments or progress.
 
 **Accepted — PostgreSQL redesign (landed in slices).** [ADR-0187](adr/0187-a-private-garden-with-reusable-public-work.md) and [ADR-0188](adr/0188-preserve-evidence-at-the-decision-boundary.md) are accepted as governing direction. Landed and proved through their consumers: per-paper membership with shared-health preservation (ADR-0150), version revisions with locked store + stale-attempt fence, follow episodes, publication request identity with single-INSERT editions, stage-1 qualification evidence with as-of reads, paper-scoped curated history, frozen-id Atlas identity with honest clipping attribution and explicit gaps, the reads clearing-generation fence, verified highlight capture with origin snapshots, exact kept-source versions, reader-scoped job dedupe, and version-gated picture facts. Still **proposed, not built**: coverage revisions/evaluated windows with plugin-attested completeness, qualification decisions for pool items neither printed nor cut, version-body custody splits and any retention pruner, library boards/creator discoveries, projections with watermarks, and any cross-account reuse (ADR-0187's gate stands).
 
+**Accepted — fetch budgets defer and never drop, and a manual press prints the pool as it stands (17 December 2026).** [ADR-0091 amendment 03](adr/0091-amendment-03-a-fetch-layer-host-budget-defers-and-remembers.md) moves per-host politeness into the shared fetch layer: a token bucket and concurrency cap per host, `Retry-After`/`Cache-Control: max-age` as a deferral window, and a deferred request answered `429` (`X-Tea-Host-Budget: deferred`) — a return flag, never an exception, and never a drop. Story fetches run concurrently; a story not fetched now is queued in `ctx.state["pending"]` with a next check bounded by the feed's own retention window, the run deadline is a deferral (`source_state.next_fetch_at`, 300 s), and `make grab-probe` plus the edition's `frozen_sources` state offered/stored/pending/owed per source. [ADR-0009 amendment 01](adr/0009-amendment-01-a-press-composes-the-pool-as-it-stands.md) makes a manual press compose the pool as it stands and queue a background `ingest` job, refreshing before composing only when the pool is empty or the job is a first edition (an empty edition still never prints). No new dependency: validators via `ctx.state` and the hand-rolled budget stay (the scout's library gates were not met).
+
 **Accepted — evidence before effort in the test harness.** The suite answers questions before it runs: every observed run lands in a DuckDB lake, twenty reports and five agent routes read it, and `/docs/testing-visibility.md` is the task-first entry. Four rules follow and bind new work: (1) **attribution is a primitive, not a habit** — any gate must answer "is this failure mine?" in one command (`make verify-static-delta BASE=…` diffs failure signatures against a base ref and fails only on introduced failures; `verify-static-changed` scopes every static check to the branch's own files including untracked and renamed); (2) **shadow before gate** — a new gate ships measuring, never enforcing, until it has recorded enough forward data to state its own false-alarm rate (the affected-test selector and the error budgets are both in that state today; nothing is skipped because of them); (3) **gates cannot be faked into silence** — windows count only complete runs, failure rate divides by decided results, scrubbing happens at capture *and* ingest, and artifact uploads carry no raw failure text; (4) **debt is named, never hidden** — `check_sizes` separates "over the recorded budget" (the ratchet) from "over the hard ceiling", and the known-red baseline is written down rather than absorbed. Evidence: six agent lanes independently lost 15–40 minutes each to unattributable reds before (1) landed; a truncated run manufactured a false drift BREACH before (3).
 
 **Provisional — one engine, and coverage is deleted with it.** New papers compose on the curated engine (`ProfileRepository.create` inserts `composer='curated'`; migration 0042 flips the default and existing rows, and its downgrade restores the default only — the data flip is lossy and documented). Legacy coverage is disposable: the legacy compose suite went 35 → 9 cases with every deletion classified as legacy-only or duplicate-with-covering-test, rather than pinning an engine being deleted. What would change this: a product need for the legacy renderer beyond the preview surface (step 6 of ADR-0088 amendment 09), at which point the engine stays and its coverage is rebuilt from the curated contract, not resurrected.
@@ -147,11 +149,12 @@ second day or profile re-opens the family behind a measured gate.
 **Provisional — the walk reuses the crown's composed step and declines tie arrangements (16 December
 2026).** Re-measured on the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s):
 `search.crowns` recomposed the winning candidate's whole scale walk (20/20 exact `(frame, candidate,
-step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/12 warm candidates, 10/10
-rank ties with `default`, 25/25 identical papers - `Built.arrangements` has no reader). `crowns` now
-reads `composed.scale_step`; `search.candidates` walks the default map only and
-`search.arrangement_offers` keeps the declared options, whose composes still count in the allowance
-denominator, so `layout.candidate_budget` keeps its bound and the trials stay at 10/issue. Paired
+step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/10 warm candidates, 0/12
+with the cold issue 0, 10/10 rank ties with `default`, 50/50 identical papers - `Built.arrangements`
+has no reader). `crowns` now reads `composed.scale_step`; `search.candidates` walks the default map
+only and `arrangement_offer.arrangement_offers` keeps the declared options, whose composes still
+count in the allowance denominator, so `layout.candidate_budget` keeps its bound and the trials stay
+at 10/issue. Paired
 before/after (same DB state, back-to-back): compose **p50 12.61 → 10.49 s** (−2.12 s, −16.8 %),
 composes 72 → 57/issue, `edition_items` identical, pages identical apart from `edition_id`-derived
 hashes, the only non-derived diff is `layout.arrangement.chosen`'s `params.tried` (one declined name)
@@ -232,6 +235,13 @@ first finds the land merge whose parents include the lane tip (P2, or P1 when pa
 and only when none does, the newest merge whose subject names the lane at a word boundary; it takes
 `merge-base(tip, the other parent)`. If land's history has merges but none is this lane's the test
 reds; only a history with no merge commits at all (squashed) falls back to an ancestor of `HEAD`.
+
+**Accepted — a context file states only what a gate pins or points at the owner (17 December 2026).**
+[ADR-0196](adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md): a `CONTEXT.md`
+names the contract, constant, table or test that owns a boundary, tunable, hash or test claim, and
+never restates it. Two blind reviews found prose the tree contradicted; the mechanical gate pins
+paths, headings, targets and `ROOT_OWNED` phrases over every `CONTEXT.md` and the index, and the
+rule covers what the gate cannot read.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

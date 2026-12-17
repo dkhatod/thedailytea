@@ -1,6 +1,8 @@
 """The lane's own non-gates, spliced: look-ups, the premise check, and one report.
 
-`explain_non_gates.py` owns the declared non-gate table and the rule that draws its line; this is
+The measurement instruments a lane runs beside its editor (`grab-probe`) live here too,
+for the reason this splice exists: the owner table is full. `explain_non_gates.py` owns the
+declared non-gate table and the rule that draws its line; this is
 the fourth splice of a shape that was already here three times (`explain_gate_shape.py` holds the
 `Gate` dataclass, `explain_gate_audit.py` and `explain_gate_lane.py` hold two tables spliced into
 one tuple). It exists for the reason those did: the owner table sat **1 line** under its recorded
@@ -30,6 +32,18 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 #: The lane's own non-gates: the look-up verbs moved here verbatim from the owner table, plus
 #: the premise check and the report over the harness's own test measurements.
 LANE_NON_GATES: tuple[NonGate, ...] = (
+    NonGate(
+        target="grab-probe",
+        does=(
+            "runs one paper's source grab through the worker path with telemetry on and prints "
+            "per source and per stage what the grab cost (HTTP, parse, picture header reads, "
+            "store_batch, DB, wait) with the network floor / local / tail decomposition"
+        ),
+        because=(
+            "a measurement, not a verdict: it needs a seeded scratch DB and the live origins, "
+            "and the answer is the table it prints, never the exit code"
+        ),
+    ),
     NonGate(
         target="concepts",
         does=(
@@ -70,7 +84,9 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
         because=(
             "an alias of the existing verbs whose answer is their own exit codes printed one line "
-            "per step; it adds no measurement of its own and its receipt check lives in tip-audit"
+            "per step; it adds no measurement of its own and its receipt check lives in "
+            "tip-audit. CI invokes it (verify.yml's `Landing floor` step): the floor is one verb "
+            "there, not a gate of its own"
         ),
     ),
     NonGate(
@@ -82,7 +98,23 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "its exit code is pytest's own and the answer is the receipt it writes, which "
             "tip-audit's suite check grades; a dirty tree is refused (exit 2) and a failing "
-            "suite writes no receipt, so it is not a fourth verify-* gate"
+            "suite writes no receipt, so it is not a fourth verify-* gate. CI invokes it on the "
+            "merge candidate (verify.yml's land-suite job, push to `land/**`)"
+        ),
+    ),
+    NonGate(
+        target="land-train",
+        does=(
+            "merges k reviewed-clean branches into a fresh `origin/land/final5` in its own "
+            "worktree, refuses the whole train on a missing or blocked verdict, resolves "
+            "derived-only conflicts mechanically and re-derives, stops on any other conflict, "
+            "runs `land-check`'s diff-scoped half per branch and the suite once at the tip, "
+            "commits the receipt alone, then pushes fast-forward"
+        ),
+        because=(
+            "it composes the existing floor verbs (`review_verdict`, `rederive`, `land_check`'s "
+            "suite and floor checks) and its exit names the lane and stage in its own output; "
+            "the receipt it lands is tip-audit's to grade, so it adds no measurement of its own"
         ),
     ),
     NonGate(

@@ -76,26 +76,26 @@ def _table(text: str, header: str) -> list[list[str]]:
     return [_cells(line) for line in got.group(1).strip().splitlines()]
 
 
-def test_the_committed_census_is_what_the_script_prints_now() -> None:
+def test_the_committed_census_is_what_the_script_prints_now(tmp_path: Path) -> None:
     sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from git_fixtures import head_tree  # pyrefly: ignore[missing-import]
     from harness.core import proc  # pyrefly: ignore[missing-import]
 
-    before = CENSUS.read_bytes()
-    try:
-        ran = proc.run([sys.executable, "evidence/projection/census.py"], cwd=ROOT, timeout=300)
+    with head_tree(tmp_path) as tree:
+        ran = proc.run([sys.executable, "evidence/projection/census.py"], cwd=tree, timeout=300)
         assert ran.code == 0, ran.stderr
-        assert CENSUS.read_bytes() == before, (
+        out = tree / "evidence" / "projection" / "census.json"
+        assert out.read_bytes() == CENSUS.read_bytes(), (
             "evidence/projection/census.json is stale — run "
             "`uv run python evidence/projection/census.py` and update the doc's numbers"
         )
-    finally:
-        CENSUS.write_bytes(before)
 
 
 def test_the_doc_quotes_the_counts_the_census_holds() -> None:
     data = _census()
     counts = data["counts"]
-    assert counts["unclassified"] == 0, "every page-orphan needs a class in census.py::CLASSES"
+    assert counts["unclassified"] == 0, "a page-orphan needs a class: census_classes.py::CLASSES"
     assert counts["views_without_ir"] == 0, "every view must read a named store"
     assert counts["view_share"] == round(counts["views"] / counts["orphans"], 3)
     text = _doc()
@@ -680,9 +680,9 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     lane = "lane/projection-design"
     branch = lane if _git("branch", "--list", lane) else "HEAD"
     tip = _git("rev-parse", "--verify", f"{branch}^{{commit}}")
-    base = _git("merge-base", branch, "land/final5")
+    base = _git("merge-base", branch, "origin/land/final5")  # CI has no local land branch
     if base == tip or branch == "HEAD":  # landed, or no lane branch: read the merge off land
-        merges = _git("log", "--merges", "--format=%P\t%s", "land/final5").splitlines()
+        merges = _git("log", "--merges", "--format=%P\t%s", "origin/land/final5").splitlines()
         named = rf"(?<![A-Za-z0-9_-]){re.escape(lane)}(?![A-Za-z0-9_-])"
         # exact parent first (tip is P2, or P1 swapped), then the lane named at a word edge
         p = next((q for q in map(str.split, reversed(merges)) if tip in q[:2]), None)

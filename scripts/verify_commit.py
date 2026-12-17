@@ -18,11 +18,11 @@ from five finish messages. Each said "passed"; none said whether *the commit* wa
 
 **In a detached tree at the sha** (`git coworktree add --detach`, then `uv sync`): the shared
 checkout's numbers include every other lane's uncommitted work, so `check_sizes` and
-`static_delta` there measure a tree nobody committed. The wrapper rather than a plain
-`git worktree add` because the corpus travels with it — without `harness-local/corpus` the
-corpus-gated tests print `SKIPPED`, and **a skip reads as green** (the false-green class
-`scripts/defect_replay.py` paid for). Measured: 2.3 s to make, 1.1 s to sync, on APFS-shared
-blocks; the header prints both seconds so the cost is budgeted, not hidden.
+`static_delta` there measure a tree nobody committed. `worktree_provision` opens it: the wrapper
+when installed, else plain `git worktree add` plus a copy of `.worktreeinclude`'s entries, so
+`harness-local/corpus` travels and corpus-gated tests run rather than `SKIPPED` (a skip reads as
+green - the false-green class `scripts/defect_replay.py` paid for). Measured: 2.3 s to make, 1.1 s
+to sync, on APFS-shared blocks; the header prints both seconds so the cost is budgeted, not hidden.
 
 **The selection is derived, never listed**: `verify_tally` owns the join from a changed module to
 the test files that reach it, and this table asks it (`select`). A hand-written selection is the
@@ -57,6 +57,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import verify_tally  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+import worktree_provision  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 from verify_stages import stage_env  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -70,8 +71,7 @@ USAGE = 3
 TOOL_FAILURE = 2
 #: Seconds one proof may run. A row that never finished is red, and the table still prints.
 TIMEOUT_S = 600.0
-#: Making a tree and syncing it are not proofs; they get their own, larger budgets.
-TREE_TIMEOUT_S = 300.0
+#: Syncing the tree is not a proof; it gets its own, larger budget (making it is the helper's).
 SYNC_TIMEOUT_S = 600.0
 
 #: How each tool spells "here is the failure". A red quotes this line verbatim, so the pattern is
@@ -414,14 +414,13 @@ def prepare_tree(
 
     `git coworktree add` (the house wrapper, APFS block sharing) rather than `git worktree add`:
     its `.worktreeinclude` carries `.env` and `harness-local/corpus`, and a tree without the
-    corpus turns corpus-gated tests into `SKIPPED` — which the table would read as green.
+    corpus turns corpus-gated tests into `SKIPPED` — plain `git worktree` is the fallback where
+    the wrapper is absent (a runner's git), and its SKIPPED rows name what the include cost.
     """
     holder = Path(tempfile.mkdtemp(prefix=f"verify-commit-{sha[:8]}-"))
     path = holder / "tree"
     started = time.monotonic()
-    ran = run(
-        ["git", "coworktree", "add", "--detach", str(path), sha], cwd=root, timeout=TREE_TIMEOUT_S
-    )
+    ran = worktree_provision.add_tree(path, sha, root=root, run=run)
     if ran.code:
         said = ran.output.strip().splitlines()
         raise ToolFailure(

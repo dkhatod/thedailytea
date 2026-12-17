@@ -223,7 +223,7 @@ def test_a_step_that_dies_before_printing_is_broken(tmp_path: Path, body: str, e
         )
     (tmp_path / "Makefile").write_text(f"selftest:\n{recipe}\n")
 
-    ran = ops.run(["make", "selftest"], cwd=tmp_path, timeout=60)
+    ran = ops.run(["make", "--no-print-directory", "selftest"], cwd=tmp_path, timeout=60)
 
     assert ran.out.strip() == "", f"the crash printed a page after all: {ran.out!r}"
     assert ran.code == 2, "make's own 2 for any failed recipe -- the code that carries nothing"

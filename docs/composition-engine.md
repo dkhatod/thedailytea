@@ -142,8 +142,8 @@ carries (for example the poster-cover margin) are still code constants in `edito
   the winning candidate's scale again through `best_at` (4/5 issues, 20/20 exact `(frame, candidate,
   step)` duplicates, 439 ms/issue) and now reads `composed.scale_step` (`flow/book.py:567`);
   `search.candidates` composes each printed desk's first `score.desk_options` name only, because
-  `Built.arrangements` has no reader - `news:brief_columns` won 0/12 warm candidates, tied `default`'s
-  rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
+  `Built.arrangements` has no reader - `news:brief_columns` won 0/10 warm candidates (0/12 with
+  the cold issue 0), tied `default`'s rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
   template family) and the crown's reused step still count in the candidate-budget denominator, so
   `layout.candidate_budget` keeps its bound and the trials stay at 10/issue (**ADR-0088 amendment
   39**). Paired before/after: compose p50 12.61 → 10.49 s, composes 72 → 57 per issue,
@@ -355,6 +355,11 @@ The two are different, and the difference is a decision, not drift.
   answers 404, exactly as an unknown frame does (`services/edition_plans.py:17`).
 - **The browser never calls FastAPI.** The SvelteKit route reads the internal API as the signed-in
   reader and returns the plan gzipped (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`).
+  The composed frame is immutable, so the route names a weak ETag (`W/"…"`) over its plan
+  JSON — one tag for the gzip and identity codings, since a strong validator must name the exact
+  bytes sent (RFC 9110 §8.8.3.3) — answers a matching `If-None-Match` (tag, list or `*`) with a
+  bodiless 304, and caches `private, max-age=31536000, immutable`; the internal API does the same
+  weak conditional read and gzips the JSON on that hop (read-path-1).
 
 ## The style as data
 

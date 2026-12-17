@@ -14,6 +14,16 @@ from __future__ import annotations
 
 from sabotage import Entry  # pyrefly: ignore[missing-import]
 
+#: The guard files whose *every* test must have a mutation here. A new `def test_` in one of
+#: these arrives as `UNCOVERED` on the next run. Lives beside the 16 Dec blind-inventory rows
+#: because the catalogue file is at its size budget and the discovery list and its rows are one
+#: subject; `scripts/sabotage_catalogue.py` re-exports it for the engine.
+GUARD_GLOBS = (
+    "backend/tests/test_architecture*.py",
+    "harness/tests/test_parameter_guards.py",
+    "scripts/tests/test_blind_inventory.py",
+)
+
 #: The one anchor the lint/size rows in `sabotage_catalogue.py` use too: the import that follows
 #: every module docstring in this tree. Spelled here rather than imported, so neither module has
 #: to be half-loaded for the other to import (the catalogue imports these rows at its bottom).
@@ -202,7 +212,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     Entry(
         name="card-currency",
         guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_provenance.py",
+        target="scripts/explain_provenance_rows.py",
         find='call="FILE=scripts/explain_targets.py",',
         replace='call="FILE=scripts/impact.py",',
         gate="make card ARGS=--check",
@@ -311,11 +321,11 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         find="    code, tests_seconds = _run(\n"
         "        [_tests_target(found), found.files_arg()],\n"
         "        run,\n"
-        '        env={"MEMGUARD_ROW_COPY": str(row_copy)},\n    )',
+        "        env=_child_env(run_file),\n    )",
         replace="    code, tests_seconds = _run(  # sabotaged: the run is handed another argv\n"
         '        [_tests_target(found), found.files_arg().replace(" ", ",")],\n'
         "        run,\n"
-        '        env={"MEMGUARD_ROW_COPY": str(row_copy)},\n    )',
+        "        env=_child_env(run_file),\n    )",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_the_plan_names_exactly_the_files_the_run_ran -q",
         expect="tests FILES=scripts/tests/test_impact.py,harness/tests/test_scenarios.py",
@@ -457,5 +467,173 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         expect="1 == 0",
         note="`--plan` prints the frontend selection beside the python one: a plan that omits "
         "the frontend files the gate will run is a plan that disagrees with the run.",
+    ),
+    # --- blind inventory (scripts/tests/test_blind_inventory.py, 16 Dec) ------------------
+    Entry(
+        name="blind-inventory-unpinned-file",
+        guard="scripts/tests/test_blind_inventory.py"
+        "::test_no_new_blind_python_file_arrives_unpinned",
+        target="evidence/projection/zz_probe.py",
+        create="VALUE = 1\n",
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_no_new_blind_python_file_arrives_unpinned -q",
+        expect="is blind",
+        note="a new blind file is the gap this inventory exists to refuse; the mutation writes "
+        "the file on the real tree for the length of the gate.",
+    ),
+    Entry(
+        name="blind-inventory-deleted-data-file",
+        guard="scripts/tests/test_blind_inventory.py"
+        "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it",
+        target=IMPACT,
+        find='"--diff-filter=ACMRD", base) + _git(',
+        replace='"--diff-filter=ACMR", base) + _git(',
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it -q",
+        expect="evidence/projection/census.json",
+        note="a deleted declared data file must select the tests that open it; dropping D from "
+        "the data-edge diff made the deletion invisible and the gate read DOC_ONLY.",
+    ),
+    Entry(
+        name="blind-inventory-malformed-edge-row",
+        guard="scripts/tests/test_blind_inventory.py"
+        "::test_the_checkout_declares_valid_edges_and_the_census_writer_edge",
+        target="harness/harness.toml",
+        find=(
+            'glob = "evidence/projection/census.json"\n'
+            "tests = [\n"
+            '  "scripts/tests/test_projection_census.py",\n'
+            '  "scripts/tests/test_view.py",\n'
+            "]\n"
+        ),
+        replace=(
+            'glob = "evidence/projection/census.json"\n'
+            'tests = "scripts/tests/test_projection_census.py"\n'
+        ),
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_the_checkout_declares_valid_edges_and_the_census_writer_edge -q",
+        expect="list of tests",
+        note="a malformed row vanished from data_edges silently; the validator beside it names "
+        "the shape defect so declared_edge_problems cannot pass over it.",
+    ),
+    Entry(
+        name="blind-inventory-pin-ratchet",
+        guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
+        target="scripts/blind_pins.json",
+        find='"pinned": 16,',
+        replace='"pinned": 17,',
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_the_pinned_inventory_may_only_shrink -q",
+        expect="reviewed ceiling",
+        note="the pin is a ceiling a new blind path may not raise on its own; the mutant bumps "
+        "the count without the owner-visible decision.",
+    ),
+    # --- 17 Dec: the deletion rung's base-tree namers (lane impact-deletion-selects) ------------
+    #
+    # `scripts/tests/test_impact_base.py` grew eight guards for the base-tree namers a deletion
+    # now seeds from; the wall's rule is that a lane adding a guard writes its mutation in the
+    # same lane, so each row below is the subject of one of those guards.
+    Entry(
+        name="impact-deletion-base-namer-ignored",
+        guard=f"{IMPACT_TESTS}::test_a_deletion_whose_importer_dropped_the_import_selects_the_surviving_test",
+        target=IMPACT,
+        find="    if removed and not naming and not base_naming:",
+        replace="    if removed and not naming:  # sabotaged: base-tree namers ignored",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_deletion_whose_importer_dropped_the_import_selects_the_surviving_test -q",
+        expect="is gone and no import statement names it",
+        note="a deletion whose importer dropped the import still has a surviving base-tree namer; "
+        "fall back when only the head tree's statements are read and the whole suite runs again.",
+    ),
+    Entry(
+        name="impact-deletion-unattributable-falls-through",
+        guard=f"{IMPACT_TESTS}::test_a_deleted_module_nobody_named_at_base_still_falls_back",
+        target=IMPACT,
+        find="    if removed and not naming and not base_naming:",
+        replace="    if removed and not naming and not base_naming and False:"
+        "  # sabotaged: no fallback",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_deleted_module_nobody_named_at_base_still_falls_back -q",
+        expect='found.fallback.startswith("deletion:")',
+        note="a module nobody named at base or head is unattributable: suppress the fallback and "
+        "an empty selection reads as a pass instead of the whole suite.",
+    ),
+    Entry(
+        name="impact-deletion-deleted-test-counts",
+        guard=f"{IMPACT_TESTS}::test_a_deleted_module_whose_only_importer_was_deleted_with_it_falls_back",
+        target="scripts/impact_deletion.py",
+        find="        candidates = sorted((set(touched) | set(head_naming)) & files)",
+        replace="        candidates = sorted(set(touched) | set(head_naming) | set(removed))",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_deleted_module_whose_only_importer_was_deleted_with_it_falls_back -q",
+        expect='found.fallback.startswith("deletion:")',
+        note="a test deleted in the same commit cannot be selected; drop the surviving-files "
+        "filter and its ghost is counted as a namer, suppressing the fallback.",
+    ),
+    Entry(
+        name="impact-deletion-seeds-every-test",
+        guard=f"{IMPACT_TESTS}::test_a_deletion_does_not_widen_to_an_unrelated_surviving_test",
+        target=IMPACT,
+        find="    seeded = {path for path in (*naming, *base_naming) if path in universe}",
+        replace="    seeded = set(universe)  # sabotaged: every test seeded",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_deletion_does_not_widen_to_an_unrelated_surviving_test -q",
+        expect="scripts/tests/test_other.py",
+        note="the base-tree namers are the files that named the removed path, never the suite: "
+        "seed every candidate and an unrelated surviving test is selected.",
+    ),
+    Entry(
+        name="impact-deletion-declared-data-deleted-ignored",
+        guard=f"{IMPACT_TESTS}::test_a_deleted_declared_data_file_still_selects_its_declared_test",
+        target=IMPACT,
+        find='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", base) + _git(',
+        replace='    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base)'
+        " + _git(",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_deleted_declared_data_file_still_selects_its_declared_test -q",
+        expect="evidence/projection/census.json",
+        note="the data-edge deletion path (`--diff-filter=ACMRD`): drop the D and a deleted "
+        "declared data file is invisible to the declared rung.",
+    ),
+    Entry(
+        name="impact-deletion-helper-namer-dropped",
+        guard=f"{IMPACT_TESTS}::test_a_deletion_reaches_the_tests_through_a_surviving_helper",
+        target=IMPACT,
+        find="    base_naming = impact_deletion.base_importers("
+        "root, base, removed, graph, naming, touched)",
+        replace="    base_naming = tuple("
+        "p for p in impact_deletion.base_importers(root, base, removed, graph, naming, touched)"
+        " if selector._is_test_file(p))  # sabotaged: only test namers count",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_deletion_reaches_the_tests_through_a_surviving_helper -q",
+        expect="is gone and no import statement names it",
+        note="a surviving non-test helper that dropped the import still named the removed module "
+        "at base, and the closure through it reaches every test; keep only test namers and it "
+        "falls back.",
+    ),
+    Entry(
+        name="impact-deletion-touched-answers-for-rename",
+        guard=f"{IMPACT_TESTS}::test_a_renamed_test_file_is_unknowable_and_falls_back",
+        target=IMPACT,
+        find="    if removed and not naming and not base_naming:",
+        replace="    if removed and not naming and not base_naming and not touched:"
+        "  # sabotaged: a touched path answers",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_renamed_test_file_is_unknowable_and_falls_back -q",
+        expect='found.fallback.startswith("deletion:")',
+        note="a rename is not inferred: the base path is gone at HEAD, so a touched test renamed "
+        "in the same commit is not a namer and must stay on the fallback.",
+    ),
+    Entry(
+        name="impact-deletion-any-removal-falls-back",
+        guard=f"{IMPACT_TESTS}::test_a_renamed_test_that_still_names_the_deleted_path_is_selected",
+        target=IMPACT,
+        find="    if removed and not naming and not base_naming:",
+        replace="    if removed:  # sabotaged: old behaviour, every removal falls back",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_renamed_test_that_still_names_the_deleted_path_is_selected -q",
+        expect="is gone and no import statement names it",
+        note="the old sentence: any deletion fell back whatever surviving statements named the "
+        "path. A renamed test that still imports the deleted module belongs to the selection.",
     ),
 )

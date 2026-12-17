@@ -139,6 +139,90 @@ def layout_of(root: str | Path) -> Layout:
     return Layout(path_roots=roots("path_roots"), scan_roots=roots("scan_roots"))
 
 
+@dataclass(frozen=True)
+class DataEdge:
+    """A file a test opens or launches by path: declared in `[[visibility.data_edges]]`.
+
+    `selector_closure` answers static AST imports only, so a data file a test opens by path
+    (a projection's `census.json`, say) or a python writer it launches (`census.py`) has no
+    import edge and the impact graph cannot attribute a change to it. The row is **declared**
+    in `harness/harness.toml`, the checkout's data like `path_roots`, never inferred: `glob`
+    matches the whole repo-relative path (`Path.full_match`, as `LoadSite.glob` does), `tests`
+    are the test files that consume the file, and `why` says why the edge is a declaration.
+    """
+
+    glob: str
+    tests: tuple[str, ...]
+    why: str
+
+
+def data_edges(root: str | Path) -> tuple[DataEdge, ...]:
+    """The checkout's `[visibility] data_edges` rows, or `()` when it declares none.
+
+    The same posture as :func:`layout_of`: a missing file, table or malformed row answers empty,
+    because this library has no opinion about a tree it was not told about. A malformed or stale
+    row in *this* repository is loud in the blind-inventory pinning test, which pins it.
+    """
+    try:
+        import tomllib
+
+        raw = (Path(root) / "harness/harness.toml").read_bytes()
+        table = tomllib.loads(raw.decode("utf-8"))
+    except Exception:
+        return ()
+    rows = table.get("visibility", {}).get("data_edges", [])
+    edges: list[DataEdge] = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        glob, tests = row.get("glob"), row.get("tests")
+        if not isinstance(glob, str) or not isinstance(tests, list):
+            continue
+        named = tuple(item for item in tests if isinstance(item, str))
+        edges.append(DataEdge(glob=glob, tests=named, why=str(row.get("why", ""))))
+    return tuple(edges)
+
+
+def data_edge_problems(root: str | Path) -> list[str]:
+    """Malformed `[[visibility.data_edges]]` rows, one line each -- shape only.
+
+    :func:`data_edges` skips a row it cannot read so the graph never raises on a partial tree; a
+    row with `tests = "x.py"` (a string, not a list) therefore selected nothing and said nothing.
+    This is the validator beside it: the same read, so :func:`impact.declared_edge_problems` can
+    report the shape defect instead of the row vanishing.
+    """
+    try:
+        import tomllib
+
+        raw = (Path(root) / "harness/harness.toml").read_bytes()
+        rows = tomllib.loads(raw.decode("utf-8")).get("visibility", {}).get("data_edges", [])
+    except Exception:
+        return []
+    if not isinstance(rows, list):
+        return ["visibility.data_edges is not a list of rows"]
+    problems: list[str] = []
+    for index, row in enumerate(rows, 1):
+        label = f"data edge row {index}"
+        if not isinstance(row, dict):
+            problems.append(f"{label} is not a table")
+            continue
+        if not isinstance(row.get("glob"), str):
+            problems.append(f"{label} has no string glob")
+        tests = row.get("tests")
+        if not isinstance(tests, list):
+            problems.append(f"{label} has no list of tests")
+        elif any(not isinstance(item, str) for item in tests):
+            problems.append(f"{label} names a test that is not a string")
+        if not isinstance(row.get("why"), str):
+            problems.append(f"{label} has no string why")
+    return problems
+
+
+def is_declared(rel_file: str, edges: tuple[DataEdge, ...]) -> bool:
+    """A path is placed by declaration only when its row names at least one test."""
+    return any(edge.tests and edge.glob and Path(rel_file).full_match(edge.glob) for edge in edges)
+
+
 class LoadSite(NamedTuple):
     """A consumer that is not an import: files that some code opens by path.
 
@@ -258,8 +342,17 @@ def imports_split(root: Path, rel_file: str) -> tuple[set[str], set[str]]:
     but it is not a runtime consumer, and the two are printed differently.
     """
     try:
-        tree = ast.parse((root / rel_file).read_text(encoding="utf-8", errors="ignore"))
-    except (OSError, SyntaxError, ValueError):
+        text = (root / rel_file).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return set(), set()
+    return imports_from_text(text, rel_file)
+
+
+def imports_from_text(text: str, rel_file: str) -> tuple[set[str], set[str]]:
+    """`imports_split` over text read elsewhere (the base tree, via `git cat-file`)."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
         return set(), set()
     module = _module_of(rel_file)
     package = module if rel_file.endswith("__init__.py") else module.rpartition(".")[0]

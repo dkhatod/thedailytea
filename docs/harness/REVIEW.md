@@ -83,12 +83,30 @@ The lander runs `uv run python scripts/review_verdict.py --check <verdict.json>`
 landing (exit 1 names the refusal, exit 2 `NOT MEASURED` means the file is absent). `--followups <verdict.json>`
 prints the rows ready to append.
 
+**The floor refuses a code lane without it**: `make land-check BASE=<sha> LANE=<lane>` (also
+`ARGS='--lane <lane>'`, or `scripts/land_check.py --base <sha> --lane <lane>`) answers first with
+a `review` check (the six stages do not run when it refuses) and asks
+`git diff --name-only <base>..HEAD`: a diff that touches code — a file with a code suffix
+(`.py .ts .svelte .sh .sql .css .html …`, the list is `CODE_SUFFIXES` in `scripts/land_check.py`),
+a workflow YAML under `.github/workflows/` (a change there moves the gate itself; `is_code`'s
+`CODE_PATTERNS`) or named `Makefile`/`Dockerfile` — needs
+`harness-local/agent-workflow/reviews/<lane>.json` (the lane's branch without `lane/`) to pass
+`review_verdict.check`: exit 2 NOT MEASURED when the file is absent, exit 1 with the validator's
+named refusal (BLOCKED, NOT LANDABLE, …), exit 0 on a landable verdict. A docs/config/evidence-only
+diff owes no verdict and passes without asking; `pyproject.toml`, `harness/harness.toml` and
+`openapi.json` stay config. Without `--lane` the floor is unchanged (six stages), and **CI never
+passes it**: the verdict file is untracked under `harness-local/` and absent from a fresh checkout,
+so the rule is a lander-side gate, not a workflow check. What it cannot see: whether the verdict
+was earned, or that `sha` names the reviewed tip — that is `scripts/reviews.py`'s ledger question;
+and it reads `git diff <base>..HEAD` only, so uncommitted or untracked code in the working tree
+does not trigger it (the pins stage refuses a dirty tree, but it runs after the review check).
+
 ## Where it plugs into the flow
 
 | gate | rule |
 |---|---|
 **before an instrument is `trusted`** | a review row with `verdict != not yet worth reading` and `expires` in the future |
-**before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing |
+**before a land** | required: `scripts/review_verdict.py --check <verdict.json>` exits 0 (landable verdict, `blockers: []`, and a recorded gap when the verdict is `trustworthy with the stated gap`); exit ≠ 0 refuses the landing. `make land-train LANES="…"` runs the same check for **every** lane before its first merge: a missing verdict (exit 2) or any `blockers` (exit 1, naming the lane and the count) refuses the whole train; a lane already an ancestor of the floor is skipped and named. Only the train tip carries a green suite receipt — intermediate merges have none (`tip-audit` reads `HEAD` only), the bisect caveat in `HOWTO-tooling.md` |
 **on a review follow-up** | a one-off goes to `FOLLOWUPS.md`; a class also gets a row in `scripts/defect_classes.json` with a real, unskipped guard (`scripts/tests/test_defect_classes.py`) |
 **monthly** | `make reviews --due` lists stale or expiring reviews; expired ones are red |
 **on the reviewer** | a second reviewer may review a review (the “who reviews the reviewer” recursion stops at a named row, an expiry, and a falsifier) |

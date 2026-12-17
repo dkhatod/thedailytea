@@ -40,7 +40,6 @@ async def list_notes(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NoteList:
-    request.state.audit_user = str(user.id)
     rows = await note_service.list_notes(session, user_id=user.id)
     return NoteList(items=[NoteOut.from_row(row) for row in rows])
 
@@ -52,7 +51,6 @@ async def create_note(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NoteOut:
-    request.state.audit_user = str(user.id)
     row = await note_service.create_note(
         session,
         user_id=user.id,
@@ -71,7 +69,6 @@ async def get_note(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NoteOut:
-    request.state.audit_user = str(user.id)
     row = await note_service.get_note(session, user_id=user.id, note_id=note_id)
     return NoteOut.from_row(row)
 
@@ -84,7 +81,6 @@ async def edit_note(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NoteOut:
-    request.state.audit_user = str(user.id)
     row = await note_service.edit_note(
         session,
         user_id=user.id,
@@ -104,7 +100,6 @@ async def delete_note(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.delete_note(session, user_id=user.id, note_id=note_id)
     await session.commit()
 
@@ -116,7 +111,6 @@ async def kept_material(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> KeptOut:
-    request.state.audit_user = str(user.id)
     kept = await note_service.kept_material(session, user_id=user.id, note_id=note_id)
     return KeptOut(
         marks=[KeptMarkOut.from_row(row) for row in kept.marks],
@@ -134,7 +128,6 @@ async def keep_mark(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.keep_mark(
         session, user_id=user.id, note_id=note_id, highlight_id=highlight_id
     )
@@ -150,7 +143,6 @@ async def unkeep_mark(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.unkeep_mark(
         session, user_id=user.id, note_id=note_id, highlight_id=highlight_id
     )
@@ -166,7 +158,6 @@ async def keep_source(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.keep_source(session, user_id=user.id, note_id=note_id, item_id=item_id)
     await session.commit()
     response.headers["Location"] = f"/v1/notes/{note_id}/kept"
@@ -180,7 +171,6 @@ async def unkeep_source(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.unkeep_source(session, user_id=user.id, note_id=note_id, item_id=item_id)
     await session.commit()
 
@@ -194,7 +184,6 @@ async def set_aside(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.set_aside(
         session, user_id=user.id, note_id=note_id, highlight_id=highlight_id
     )
@@ -210,7 +199,6 @@ async def clear_aside(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await note_service.clear_aside(
         session, user_id=user.id, note_id=note_id, highlight_id=highlight_id
     )

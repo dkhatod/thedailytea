@@ -32,9 +32,11 @@ from app.curated.flow.page_air import (
     STATED_ROLES,
     deepest_ink,
     judged,
-    law_share,
     sheet_air_share,
     unstated_air,
+)
+from app.curated.flow.page_air import (
+    law_share as _law_share,
 )
 from app.curated.styles import load_style
 
@@ -73,3 +75,8 @@ def frame_of(plan: dict[str, Any], style: Style | None = None) -> Frame:
 def height_of(plan: dict[str, Any], style: Style | None = None) -> int:
     """The page height this plan was composed on: its frame's, with no fallback."""
     return frame_of(plan, style).height_px
+
+
+def law_share(style: Style | None = None) -> float:
+    """The law's share: the caller's style, or the stock one where a fixture arm names none."""
+    return _law_share(load_style() if style is None else style)

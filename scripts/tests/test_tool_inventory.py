@@ -40,8 +40,6 @@ import shutil
 import sys
 from pathlib import Path
 
-from harness.core import proc  # pyrefly: ignore[missing-import]
-
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
@@ -50,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 import toolbelt_card  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from test_toolbelt_card import _resolves  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = REPO / "Makefile"
@@ -148,7 +147,7 @@ def test_first_minute() -> None:
     make = shutil.which("make")
     assert make, "make is not on PATH: the door cannot be opened, which is the finding"
     done = proc.run(
-        [make, "help"], cwd=REPO, timeout=120
+        [make, "--no-print-directory", "help"], cwd=REPO, timeout=120
     )  # a fixed argv, never a caller's: the door is ours
     assert done.code == 0, (
         f"`make help` exits {done.code}, so the first minute is a refusal:\n"

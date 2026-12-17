@@ -236,14 +236,31 @@ def _fake_pytest(code: int, junit: bool = True):
     return fake
 
 
-def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(tmp_path: Path) -> None:
+def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     root = _repo(tmp_path)
-    assert land_check.run_suite(root=root, run=_fake_pytest(0), python="py") == 0
+    seen: list[tuple[str, ...]] = []
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] != "git":
+            seen.append(argv)
+        return _fake_pytest(0)(argv, cwd=cwd, timeout=timeout)
+
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    assert land_check.run_suite(root=root, run=fake, python="py") == 0
+    argv = seen[-1]
+    assert argv[:3] == ("py", "-m", "pytest")
+    assert argv[argv.index("-n") + 1] == "auto"
+    assert argv[argv.index("--dist") + 1] == "loadfile"
+    assert argv[argv.index("-p") + 1] == "no:randomly"
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 1)
     assert receipt["digest"] == land_check.tree_digest(root)
     assert receipt["sha"] == land_check.head_sha(root)
     assert receipt["junit"] == land_check.JUNIT
+    assert receipt["workers"] == "auto"
     assert set(receipt) == {
         "digest",
         "sha",
@@ -251,13 +268,94 @@ def test_suite_mode_writes_a_green_receipt_and_a_red_suite_writes_none(tmp_path:
         "failed",
         "skipped",
         "seconds",
+        "workers",
         "junit",
         "when",
     }
 
+    capped = _repo(tmp_path / "cap")
+    monkeypatch.setenv(land_check.WORKERS_ENV, "3")
+    assert land_check.run_suite(root=capped, run=fake, python="py") == 0
+    assert seen[-1][seen[-1].index("-n") + 1] == "3"
+    assert json.loads((capped / land_check.RECEIPT).read_text())["workers"] == "3"
+
+    refused = _repo(tmp_path / "refused")
+    monkeypatch.setenv(land_check.WORKERS_ENV, "two")
+    calls = len(seen)
+    assert land_check.run_suite(root=refused, run=fake, python="py") == 2
+    assert len(seen) == calls, "a bad worker knob must refuse before pytest starts"
+    assert not (refused / land_check.RECEIPT).exists()
+
     red_root = _repo(tmp_path / "red")
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
     assert land_check.run_suite(root=red_root, run=_fake_pytest(1, junit=False), python="py") == 1
     assert not (red_root / land_check.RECEIPT).exists(), "a failing suite must write no receipt"
+
+
+def test_a_red_step_prints_the_failing_nodeids_the_one_line_summary_hid(
+    tmp_path: Path,
+) -> None:
+    """CI showed `exit 1` and one line; pytest's `FAILED ...` summary was captured and lost."""
+
+    def red(argv, *, cwd=None, timeout=None):
+        return Ran(
+            1,
+            "F\n\nFAILED scripts/tests/test_view.py::test_x - AssertionError: 412 == 413\n"
+            "FAILED scripts/tests/test_view.py::test_y - boom\n1 failed, 2 passed in 1.0s\n",
+            "",
+            tuple(str(a) for a in argv),
+        )
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 1
+    assert "red: scripts/tests/test_view.py::test_x" in detail, detail
+    assert "red: scripts/tests/test_view.py::test_y" in detail, detail
+
+    def green(argv, *, cwd=None, timeout=None):
+        return Ran(0, "ok\n", "", tuple(str(a) for a in argv))
+
+    _, green_detail = land_check._step("owner-tests", ("py", "x"), tmp_path, green)
+    assert "red:" not in green_detail, green_detail
+
+
+def test_a_red_suite_prints_its_failing_nodeids_from_the_output_or_the_junit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The land-suite red named no test: a failed run must show which ones in the CI log."""
+    root = _repo(tmp_path / "out")
+
+    def red_out(argv, *, cwd=None, timeout=None):
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        return Ran(
+            1,
+            "FAILED scripts/tests/test_view.py::test_x - 412 == 413\n1 failed in 1.0s\n",
+            "",
+            tuple(str(a) for a in argv),
+        )
+
+    assert land_check.run_suite(root=root, run=red_out, python="py") == 1
+    said = capsys.readouterr().out
+    assert "red: scripts/tests/test_view.py::test_x" in said, said
+
+    junit_root = _repo(tmp_path / "junit")
+
+    def red_junit(argv, *, cwd=None, timeout=None):
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        target = junit_root / land_check.JUNIT
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            '<testsuites><testsuite tests="1" failures="1">'
+            '<testcase classname="scripts.tests.test_escapes" name="test_y" time="0.1">'
+            '<failure message="boom">trace</failure></testcase></testsuite></testsuites>\n',
+            encoding="utf-8",
+        )
+        return Ran(1, "1 failed\n", "", tuple(str(a) for a in argv))
+
+    assert land_check.run_suite(root=junit_root, run=red_junit, python="py") == 1
+    said = capsys.readouterr().out
+    assert "red: scripts.tests.test_escapes::test_y" in said, said
 
 
 def test_missing_or_non_sha_base_is_exit_2_not_measured(capsys: pytest.CaptureFixture[str]) -> None:
@@ -290,3 +388,185 @@ def test_pins_refuses_a_dirty_tree_and_reds_naming_a_rewritten_stale_pin(tmp_pat
     code, why = land_check.pins(root, run=fake)
     assert code == 1, why
     assert "scripts/reachable_pins.json" in why and "commit the re-derivation" in why
+
+
+def _verdict(root: Path, stem: str, **changes: object) -> Path:
+    """A verdict file under the reviews dir the floor reads: base shape plus overrides."""
+    path = root / land_check.REVIEWS / f"{stem}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data: dict[str, object] = {
+        "lane": f"lane/{stem}",
+        "sha": "abc123456",
+        "verdict": "trustworthy",
+        "blockers": [],
+        "followups": [],
+        "could_not_check": [],
+    }
+    data.update(changes)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_review_gate_owes_no_verdict_for_a_docs_only_diff(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    base = land_check.head_sha(root)
+    (root / "README.md").write_text("docs\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "docs only")
+    assert land_check.review_gate(base, "lane/x", root) == (
+        0,
+        "no code path in the diff — no verdict owed",
+    )
+
+
+def test_review_gate_refuses_a_code_diff_until_a_landable_verdict_exists(tmp_path: Path) -> None:
+    """Absent is 2 NOT MEASURED, a blocker or a non-landable verdict is 1, a landable one is 0."""
+    root = _repo(tmp_path)
+    base = land_check.head_sha(root)
+    (root / "a.py").write_text("VALUE = 2\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "code")
+    code, why = land_check.review_gate(base, "lane/example", root)
+    assert code == 2 and "NOT MEASURED" in why and "example.json" in why, why
+
+    blocker = {"claim": "a claim", "command": "pytest -q", "exit": 1}
+    _verdict(
+        root,
+        "example",
+        verdict="trustworthy with the stated gap",
+        blockers=[blocker],
+        could_not_check=["the gap"],
+    )
+    code, why = land_check.review_gate(base, "lane/example", root)
+    assert code == 1 and "BLOCKED" in why, why
+
+    _verdict(root, "example", verdict="not yet worth reading")
+    code, why = land_check.review_gate(base, "lane/example", root)
+    assert code == 1 and "NOT LANDABLE" in why, why
+
+    _verdict(root, "example")
+    code, why = land_check.review_gate(base, "example", root)
+    assert code == 0 and why.startswith("OK: lane/example"), why
+
+
+def test_review_gate_refuses_a_lane_name_that_escapes_the_reviews_dir(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    base = land_check.head_sha(root)
+    code, why = land_check.review_gate(base, "../outside", root)
+    assert code == 2 and "not a lane name" in why, why
+
+
+def test_a_workflow_change_is_code_and_owes_a_verdict(tmp_path: Path) -> None:
+    """A workflow YAML is the gate, not a config file: changing it alters what CI checks, so it
+    owes the same review verdict as a script. Contract files stay config."""
+    assert land_check.is_code(".github/workflows/verify.yml")
+    assert land_check.is_code(".github/workflows/nightly.yaml")
+    for config in ("pyproject.toml", "harness/harness.toml", "openapi.json", "README.md"):
+        assert not land_check.is_code(config), config
+    root = _repo(tmp_path)
+    base = land_check.head_sha(root)
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "verify.yml").write_text("name: v\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "the gate moved")
+    code, why = land_check.review_gate(base, "lane/workflow", root)
+    assert code == 2 and "NOT MEASURED" in why and "workflow.json" in why, why
+
+
+def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path)
+    sha = land_check.head_sha(root)
+    calls: list[str] = []
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            if argv[1:4] == ("rev-parse", "--verify", "--quiet"):
+                return Ran(0, sha + "\n", "", argv)
+            if argv[1:3] == ("status", "--porcelain"):
+                return Ran(0, "", "", argv)
+            if argv[1:3] == ("diff", "--name-only"):
+                return Ran(0, "", "", argv)
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        return Ran(0, "ok\n", "", argv)
+
+    def fake_review(*_args, **_kwargs) -> tuple[int, str]:
+        calls.append("review")
+        return 0, "OK: lane/x @ abc123456: trustworthy"
+
+    monkeypatch.setattr(land_check, "review_gate", fake_review)
+    assert land_check.run_checks(sha, root=root, run=fake, lane="lane/x") == 0
+    assert calls == ["review"]
+    out = capsys.readouterr().out
+    assert "land-check: review" in out, out
+    assert f"green — 6 of 6 step(s) green against {sha}" in out, out
+
+    # A refused verdict answers before the six stages, so a blocked lane pays one git call.
+    calls.clear()
+    monkeypatch.setattr(land_check, "review_gate", lambda *a, **k: (1, "example.json: BLOCKED"))
+    assert land_check.run_checks(sha, root=root, run=fake, lane="lane/x") == 1
+    out = capsys.readouterr().out
+    assert "review refused" in out and "did not run" in out, out
+    assert calls == []
+
+
+# --- one owner for the worker flags and the profile clamp -----------------------------------------
+#
+# The selected path (`tests_cmd.child`) and the full suite (`suite_argv`) both run pytest in
+# parallel through these two functions: `worker_flags` is the one spelling of `-n <width> --dist
+# loadfile -p no:randomly`, and `clamped_workers` resolves the width against the capacity profile
+# (`2` laptop-shared, `4` laptop-solo, the knob as asked on `ci`, which names no width).
+
+
+def test_worker_flags_is_the_one_spelling_of_the_parallel_flags() -> None:
+    assert land_check.worker_flags("2") == ("-n", "2", "--dist", "loadfile", "-p", "no:randomly")
+
+
+def test_the_clamp_picks_two_four_or_none_from_the_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    assert land_check.clamped_workers() == "2"
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
+    assert land_check.clamped_workers() == "4"
+    # `ci` names no width: the knob stays as asked, so xdist's own one-per-core stands.
+    monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    assert land_check.clamped_workers() == "auto"
+
+
+def test_the_worker_knob_is_honoured_and_clamped_by_the_rung(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(land_check.WORKERS_ENV, "3")
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    assert land_check.clamped_workers() == "2", "an explicit 3 on a 2-worker rung is clamped"
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
+    assert land_check.clamped_workers() == "3"
+    monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    assert land_check.clamped_workers() == "3"
+    monkeypatch.setenv(land_check.WORKERS_ENV, "two")
+    with pytest.raises(land_check.SuiteConfigError, match=land_check.WORKERS_ENV):
+        land_check.clamped_workers()
+
+
+def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
+    tmp_path: Path,
+) -> None:
+    """`_summary` picked `selected 20 of 827` and then `cap 4000 MB guessed … 21 of 21`."""
+    output = (
+        "verify-changed: selected 20 of 827 test file(s); 807 not selected, none of them reached\n"
+        "tests: 245 passed, 2 failed, 0 error, 0 deselected, 1 skipped · 76 s · peak 700 MB"
+        " · exit 1\n"
+        "   FAILED scripts.tests.test_x::test_y — assert False\n"
+        "   cap 4000 MB guessed: no recorded peak for 21 of 21 file(s); make cost CMD=… prices it\n"
+        "   lake: 1 receipt(s) folded in\n"
+    )
+
+    def red(argv, *, cwd=None, timeout=None):
+        return Ran(1, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
+    assert ran.code == 1
+    assert detail.startswith("tests: 245 passed, 2 failed"), detail
+    assert "red: scripts.tests.test_x::test_y" in detail, detail

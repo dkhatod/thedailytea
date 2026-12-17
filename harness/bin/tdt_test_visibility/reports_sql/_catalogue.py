@@ -53,4 +53,6 @@ EMPTY_NOTES: dict[str, str] = {
     "runs — 0 rows is nothing measured, not a zero time to cause.",
     "suite-wall": "No test-bearing run carries both started_at and finished_at yet — nothing "
     "measured, not a fast suite.",
+    "selection-cost": "No verify-changed selection recorded yet — a row whose run is a receipt "
+    "or a sel-… id is shown as not measured, never a zero cost.",
 }

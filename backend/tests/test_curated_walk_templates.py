@@ -1,8 +1,8 @@
 """The curated walk spends no template candidate, and pruning the family keeps its budget.
 
-Study curated-prune-2026-12-16: 80 template candidates per issue over five warm issues, 0 wins,
-every compose printing the incumbent arrangement paper byte-for-byte, 22.9 s/issue (48.2 % of
-compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). ADR-0088 amendment 38.
+Study curated-prune-2026-12-16: 16 template candidates / 80 composes per issue over five warm
+issues, 0 wins, every compose printing the incumbent arrangement paper byte-for-byte, 22.9 s/issue
+(48.2 % of compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). ADR-0088 amendment 38.
 """
 
 from __future__ import annotations

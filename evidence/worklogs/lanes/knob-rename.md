@@ -69,3 +69,24 @@ ingest writes `parameters`, `parameter-flips` renders, merge maps `knobs` into `
 passed; ruff check 0, format 0, pyrefly 0; `check_sizes --changed land/final5` 0 over budget;
 `report.py --check` 0; `tip-audit --require-tip` 60/60 at a clean tree.
 
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T11:30:21-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git grep -l -i knob", "exit": 0, "why": "recon: 208 tracked files carry the token"}
+```

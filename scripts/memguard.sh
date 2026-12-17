@@ -7,9 +7,6 @@
 #                                 the child's stdout: the child's log then explains its own death).
 #        MEMGUARD_QUIET=1          keep the receipt off stderr (it is still written to the file).
 #        MEMGUARD_RECEIPTS=<path>  where the one-line JSON run record goes (default below).
-#        MEMGUARD_ROW_COPY=<path>  also write this run's exact JSON row to <path> (overwrite), a
-#                                 private copy for a caller that must correlate the row with the
-#                                 command it wrapped; the receipts.jsonl append is unchanged.
 #        MEMGUARD_KIT=<target>    the kit verb this run is (`make quick` -> `quick`), recorded as the
 #                                 row's `kit`; null when nothing names one. The Makefile sets it as
 #                                 `MEMGUARD_KIT=$@` (KIT_GUARD), so the row names the target make ran.
@@ -250,10 +247,6 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
     "$CAP_STATE" "$CAP_WAIT" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
     "$CAP_NPROC" "$CAP_NICE")
   printf '%s\n' "$ROW" >> "$RECEIPTS" 2>/dev/null || :
-  if [ -n "${MEMGUARD_ROW_COPY:-}" ]; then
-    mkdir -p "$(dirname "$MEMGUARD_ROW_COPY")" 2>/dev/null || :
-    printf '%s\n' "$ROW" > "$MEMGUARD_ROW_COPY" 2>/dev/null || :
-  fi
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
 # The helper is the branch's own module (`$CPY`, chosen above with the lake's resolver) and this
@@ -278,7 +271,9 @@ fd_size() { # bytes written so far to fd 8 (a copy of stdout); empty when not me
   # fd 8, not fd 1: this runs inside `$(...)`, where fd 1 is the substitution's pipe and every
   # measurement would describe the pipe instead of the caller's redirect.
   [ -f /dev/fd/8 ] || return 0
-  stat -f%z /dev/fd/8 2>/dev/null || stat -c%s /dev/fd/8 2>/dev/null
+  # BSD first (`-f%z`); the GNU fallback needs `-L`, because Linux's /dev/fd/8 is a symlink and
+  # GNU stat does not follow one without it (`-c%s` would count the link's own target path).
+  stat -f%z /dev/fd/8 2>/dev/null || stat -Lc%s /dev/fd/8 2>/dev/null
 }
 exec 8>&1   # the copy the measurement reads; closed again for the child on both launch paths
 OUT_BYTES_0=$(fd_size)

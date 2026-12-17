@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -374,8 +376,46 @@ def test_make_verdict_passes_a_base_only_when_the_caller_named_one() -> None:
     assert '--lane "cover"' in make_dry(root, "verdict", "LANE=cover")
 
 
+def test_make_verdict_ignores_make_exported_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GNU Make 3.81 exports a command-line variable into the recipe environment as well as
+    MAKEFLAGS: `make land-check BASE=<sha> ARGS='--lane <lane>'` put ARGS into every child, so a
+    nested `make -n verdict` expanded it as if the caller had typed it. The helper scrubs both
+    channels, so this test is red when this file runs under `make` (CI's bare pytest has no ARGS)
+    and green here."""
+    root = SCRIPTS.parent
+    monkeypatch.setenv("ARGS", "--lane ci-calls-floor")
+    monkeypatch.setenv("LANE", "ci-calls-floor")
+    monkeypatch.setenv("BASE", "9b6d5adb5")
+    monkeypatch.setenv(
+        "MAKEFLAGS", "ARGS=--lane\\ ci-calls-floor BASE=9b6d5adb5 LANE=ci-calls-floor"
+    )
+    bare = make_dry(root, "verdict")
+    assert "--base" not in bare, f"an exported BASE must not become a verdict base: {bare}"
+    assert "--lane" not in bare, f"an exported ARGS/LANE must not become a verdict lane: {bare}"
+
+
+def _make_exported(flags: str) -> set[str]:
+    """The variable names a parent make put on its command line, which it exports to children.
+    GNU Make 3.81 spells them in MAKEFLAGS as `NAME=value` tokens with escaped spaces
+    (`ARGS=--lane\\ cover`), so one pass reads every override, not only the ones this test knows.
+    """
+    return {
+        token.partition("=")[0]
+        for token in re.findall(r"(?:[^\s\\]|\\.)+", flags)
+        if "=" in token and not token.startswith("-")
+    }
+
+
 def make_dry(root: Path, *args: str) -> str:
-    done = proc_run(("make", "-n", *args), cwd=root)  # fixed argv, no shell; make is on PATH
+    """`make -n` in a clean environment: a parent make exports its command-line overrides both
+    through MAKEFLAGS and into the recipe environment (`make land-check BASE=<sha>` and
+    `make verify-changed BASE=<sha>` do; BASE/ARGS/LANE are this Makefile's caller knobs and can
+    also arrive as plain env vars), so a bare `make -n verdict` inside one would read them as if
+    the caller had typed them. Cleared, what runs is the bare call this test names."""
+    exported = {"MAKEFLAGS", "MFLAGS", "BASE", "ARGS", "LANE"}
+    exported |= _make_exported(os.environ.get("MAKEFLAGS", ""))
+    env = {key: value for key, value in os.environ.items() if key not in exported}
+    done = proc_run(("make", "-n", *args), cwd=root, env=env)  # fixed argv, no shell
     assert done.code == 0, done.output
     return done.stdout
 

@@ -9,7 +9,13 @@ A zero is a question, never a verdict: retire a target only on B or D with three
 **The question.** Not *"do we have too many tools"* (capability is cheap) but **"does a lane have to know the inventory to
 get an answer?"** If yes, every tool we add taxes every lane, and the separation we built to reduce risk becomes the load.
 
-## The measured load, tonight
+## The measured load — a snapshot (14 December 2026, base `1084f1eaa`)
+
+**A snapshot, not a current count.** Every number below is the `harness-audit` lane's census at its base
+`1084f1eaa` (14 Dec, `evidence/worklogs/lanes/harness-audit.md`); this page is not re-derived. Run
+`make explain ARGS=--map` for today's inventory: that command prints the gate table, and its
+`# NN gates catalogued; …` census line read **111 make targets · 35 with an entry · 3 alias · 73
+declared non-gate · 0 unclassified** at `c0ca5ef29`.
 
 | surface | size | evidence |
 |---|---|---|
@@ -21,14 +27,14 @@ documents a lane might read | 55 root + 50 briefs + 12 recon + 231 ADRs | `CONTE
 duplicated measurements found by lanes | **6 pairs** | tonight's reports (air ×2, foot slack ×2, `gitutil`/`tree_source`, claims/receipts, title/lines, `designed_air`/`slack.over_limit`) |
 false brief premises | **12** across 4 lanes | ci 2 · suite 3 · scorecard 5 · lane-identity 2 |
 
-**Reading:** capability is not the problem — **39 of 59 targets never ran**, and nine refusal words for what is really three
+**Reading:** capability is not the problem — **39 of the snapshot's 59 targets never ran**, and nine refusal words for what is really three
 states. The bloat is in the *interface*, and it is the kind that costs a lane a wrong first move rather than a wrong answer.
 
 ## 1. One belt: four verbs, and everything else is internal
 
 **`tdt` does not exist yet — so no doc may cite it** (measured 2026-12-15: `command -v tdt` prints nothing, there is no
 `[project.scripts]` entry, and no Makefile target of that name). Everything below this line in section 1 is a design, not a
-shelf. What a lane holds today is `make card` — 11 question → command rows generated into `HEAD.md` — and `make explain`
+shelf. What a lane holds today is `make card` — 12 question → command rows generated into `HEAD.md` — and `make explain`
 for the long form; `git grep -n 'tdt ask'` finds this page and nothing runnable.
 
 ```

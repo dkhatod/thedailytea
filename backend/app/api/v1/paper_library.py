@@ -173,7 +173,6 @@ async def get_paper_memory(
     session: AsyncSession = Depends(get_session),
 ) -> MemoryOut:
     """This paper's recent editions and this reader's opens, never another paper's."""
-    request.state.audit_user = str(user.id)
     report = await memory(session, user_id=user.id, profile_id=profile_id)
     return MemoryOut(placed=report.placed, opened=report.opened, editions=report.editions)
 
@@ -186,6 +185,5 @@ async def forget_paper_what_i_opened(
     session: AsyncSession = Depends(get_session),
 ) -> None:
     """Forget this reader's opens in this paper; printed editions are untouched."""
-    request.state.audit_user = str(user.id)
     await forget(session, user_id=user.id, profile_id=profile_id)
     await session.commit()

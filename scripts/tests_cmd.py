@@ -24,11 +24,19 @@ Five things were wrong with it, and each one has a home here:
 
 What a receipt is NOT: proof of *what* passed. It carries peak, seconds, command, exit and sha,
 and **no per-test rows**, so `verdict` reads it as evidence that something ran, never as
-executed-owner-test evidence.
+executed-owner-test evidence. The `verify-changed` gate sets `TDTOBS_TESTS_OBSERVE=<stage>`:
+the guarded pytest then runs through `observe run <stage>`, landing a test-bearing run with
+`test_results` beside the receipt so its `selection_runs` row can join one; a bare `make tests`
+stays receipt-only.
 
 Time is the guard's clock: `scripts/memguard.sh` measures the seconds and the peak, samples RSS
 every 0.5 s (so a very short run reports a peak of 0 MB) and its clock is whole seconds, which is
 why the summary line prints `41 s` and not `41.2 s` -- one clock for the number the lake stores.
+
+**The selected run is parallel at the profile clamp.** More than one selected file runs pytest
+through xdist with the shared `land_check.worker_flags` (`-n 2` on `laptop-shared`, `-n 4` on
+`laptop-solo`, `-n auto` on `ci`); one file stays serial. A 28-file selection that took 249.5 s
+serially is the reason: the selection path was the last serial suite in the tree.
 
 Usage:
     make tests FILES="a.py b.py" [WHY="…"] [TIMEOUT=600] [MEM=4000] [DESELECT="<nodeid>"]
@@ -39,8 +47,6 @@ Exit: the child's own, as above; 2 for a usage error (no FILES, or a deselect wi
 from __future__ import annotations
 
 import argparse
-import contextlib
-import json
 import os
 import subprocess
 import sys
@@ -52,8 +58,18 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
-import cost  # noqa: E402  # pyrefly: ignore[missing-import] - scripts/ is not on pyrefly's path
-import mem_profile  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import tests_reds  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from land_check import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+    SuiteConfigError,
+    clamped_workers,
+    worker_flags,
+)
+from tests_cap import cap_line  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from tests_record import (  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+    counts_of,
+    fold_receipt,
+    guard_of,
+)
 
 GUARD = REPO / "scripts" / "memguard.sh"
 RUNNER = ("uv", "run", "python", "scripts/pytest_counts.py")
@@ -62,6 +78,21 @@ USAGE = (
 )
 #: The one flag whose absence of a reason this tool refuses. Named in the refusal itself.
 UNEXPLAINED = "--deselect"
+
+#: Parallel starts at two selected files: one file is one process already and must not pay xdist's
+#: worker spawn, and xdist's startup is measured against a two-file selection in the proof.
+PARALLEL_FROM = 2
+
+#: When `verify-changed` sets `TDTOBS_TESTS_OBSERVE=<stage>`, the guarded pytest runs through
+#: `observe run <stage>` so the run carries per-test rows; a bare `make tests` stays receipt-only.
+OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
+OBSERVE = ("uv", "run", "python", "harness/bin/observe", "run")
+
+
+def observed(argv: Sequence[str]) -> list[str]:
+    """Wrap the pytest child in `observe run <stage>` when the gate asks for a test-bearing run."""
+    stage = os.environ.get(OBSERVE_ENV, "").strip()
+    return [*OBSERVE, stage, "--", *argv] if stage else list(argv)
 
 
 def files_from(words: str) -> list[str]:
@@ -87,13 +118,22 @@ def refusal(files: Sequence[str], deselects: Sequence[str], why: str) -> str | N
     return None
 
 
-def child(files: Sequence[str], deselects: Sequence[str], args: str = "") -> list[str]:
-    """The canonical command: pytest's counts runner, the selection, then one flag per deselect.
+def child(
+    files: Sequence[str], deselects: Sequence[str], args: str = "", *, width: str | None = None
+) -> list[str]:
+    """The canonical command: counts runner, the selection, `-q`, the worker flags, the deselects.
 
     `-q` is the lane's own habit (it keeps one line per failure instead of a header block), and
     nothing here changes what pytest decides -- `scripts/pytest_counts.py` only records it.
+
+    A selection of two or more files runs in parallel at the profile clamp with the shared
+    `land_check.worker_flags` (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci` --
+    `width` defaults to `land_check.clamped_workers()`); a single file stays serial because xdist
+    would only add worker startup to a run that is one process anyway.
     """
     argv = [*RUNNER, *files, "-q"]
+    if len(files) >= PARALLEL_FROM:
+        argv += list(worker_flags(clamped_workers() if width is None else width))
     for one in deselects:
         argv += [UNEXPLAINED, one]
     return [*argv, *args.split()]
@@ -148,36 +188,13 @@ def deselect_lines(deselects: Iterable[str], why: str) -> list[str]:
     return [f'   deselect {one} — WHY="{why.strip()}"' for one in deselects]
 
 
-def cap_line(files: Sequence[str], cap_mb: int, memory: Path | None = None) -> str:
-    """Price the cap from the memory lake, or say it was guessed -- never silently either.
-
-    `scripts/cost.py` owns what a file costs (`memory_history` is its reader), so this asks it
-    rather than keeping a second table. A file with no recorded peak makes the whole cap a guess:
-    the sum of the files that *were* measured is then a floor, not a price.
-    """
-    history = cost.memory_history(memory or cost.MEMORY)
-    peaks = {name: history[name].peak_mb for name in files if name in history}
-    unknown = [name for name in files if name not in history]
-    if unknown:
-        return (
-            f"   cap {cap_mb} MB guessed: no recorded peak for {len(unknown)} of {len(files)}"
-            f" file(s); make cost CMD='pytest {' '.join(files)}' ARGS='--cap {cap_mb}' prices it"
-        )
-    heaviest = max(peaks.values()) if peaks else 0
-    where = f"heaviest recorded {heaviest} MB"
-    if heaviest > cap_mb:
-        return (
-            f"   cap {cap_mb} MB would kill this run: {where}"
-            " (raise MEM only once `make cost` says why)"
-        )
-    return f"   cap {cap_mb} MB holds this selection: {where}"
-
-
-def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path) -> int:
-    """Run under the guard, echo the child's own output to stderr, return the guard's env.
+def run_guarded(
+    argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
+) -> tuple[int, str]:
+    """Run under the guard, echo the child's output to stderr, return its code and bounded tail.
 
     The child's stdout+stderr go to *our* stderr, not to our stdout: the summary line is the only
-    thing on stdout, so `make tests > log` keeps the one line and a redirected run keeps the log.
+    thing on stdout; the log is echoed in full, but only the last `tests_reds.TAIL_BYTES` are held.
     """
     env = {
         **os.environ,
@@ -196,51 +213,13 @@ def run_guarded(argv: Sequence[str], *, cap_mb: int, timeout: int, receipt: Path
         text=True,
         bufsize=1,
     )
+    held = ""
     if done.stdout is not None:
         for line in done.stdout:
             sys.stderr.write(line)
+            held = (held + line)[-tests_reds.TAIL_BYTES :]
     sys.stderr.flush()
-    return done.wait()
-
-
-def counts_of(receipt: Path) -> dict[str, int] | None:
-    """The runner's counts, or ``None`` when it wrote none (killed, crashed, usage error)."""
-    path = receipt.with_suffix(".counts.json")
-    if not path.is_file():
-        return None
-    with contextlib.suppress(ValueError, OSError):
-        got = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(got, dict):
-            return {str(key): int(value) for key, value in got.items() if isinstance(value, int)}
-    return None
-
-
-def guard_of(receipt: Path) -> mem_profile.Receipt | None:
-    """The guard's own verdict line: peak, seconds and the exit it saw. `None` = not measured."""
-    if not receipt.is_file():
-        return None
-    with contextlib.suppress(ValueError):
-        return mem_profile.parse_receipt(receipt.read_text(errors="replace"))
-    return None
-
-
-def fold_receipt() -> str:
-    """Fold every unread receipt into the lake; a failure is a warning, never the run's exit.
-
-    The lake is the merge question's input, so a receipt that never lands is a run `make verdict`
-    calls UNKNOWN -- but the run itself already happened, and its exit code is the runner's.
-    """
-    try:
-        sys.path.append(str(REPO / "harness" / "bin"))
-        from tdt_test_visibility import lake, lake_receipts
-
-        conn = lake.connect()
-        try:
-            return f"   lake: {lake_receipts.ingest_receipts(conn)} receipt(s) folded in"
-        finally:
-            conn.close()
-    except Exception as exc:  # the lake is a record, not the measurement
-        return f"   lake: not folded ({type(exc).__name__}: {exc})"
+    return done.wait(), held
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -255,36 +234,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--args", default=os.environ.get("TDTOBS_TESTS_ARGS", ""))
     args = parser.parse_args(argv)
 
-    files = files_from(args.files)
     entries = [*args.deselect, os.environ.get("TDTOBS_TESTS_DESELECT", "")]
-    deselects = [one for entry in entries for one in entry.split()]
+    files, deselects = files_from(args.files), [w for e in entries for w in e.split()]
     if (why := refusal(files, deselects, args.why)) is not None:
         print(why, file=sys.stderr)
+        return 2
+    try:
+        width = clamped_workers()  # the profile clamp; a malformed knob refuses before pytest
+    except SuiteConfigError as exc:
+        print(f"tests: exit 2 — NOT MEASURED: {exc}", file=sys.stderr)
         return 2
 
     with tempfile.TemporaryDirectory(prefix="tdt-tests-") as tmp:
         receipt = Path(tmp) / "guard.receipt"
-        code = run_guarded(
-            child(files, deselects, args.args),
+        code, output = run_guarded(
+            observed(child(files, deselects, args.args, width=width)),
             cap_mb=args.mem,
             timeout=args.timeout,
             receipt=receipt,
         )
-        guard = guard_of(receipt)
-        print(
-            summary_line(
-                counts_of(receipt),
-                seconds=guard.seconds if guard else None,
-                peak_mb=guard.peak_mb if guard else None,
-                code=code,
-            )
-        )
-        for line in deselect_lines(deselects, args.why):
+        guard, counts = guard_of(receipt), counts_of(receipt)
+        took, peak = (guard.seconds, guard.peak_mb) if guard else (None, None)
+        print(summary_line(counts, seconds=took, peak_mb=peak, code=code))
+        text = tests_reds.with_observer_logs(output)
+        reds = tests_reds.red_lines(text, tests_reds.RED_SHOWN)
+        for line in [*reds, *deselect_lines(deselects, args.why)]:
             print(line)
-        if (missed := ignored_deselect_line(deselects, counts_of(receipt))) is not None:
+        if (missed := ignored_deselect_line(deselects, counts)) is not None:
             print(missed)
-        print(cap_line(files, args.mem))
-        print(fold_receipt())
+        print(cap_line(files, args.mem), fold_receipt(), sep="\n")
     # `make` returns 2 for ANY failed recipe, so the target's status cannot say 1 from 2: the
     # child's own code is the last line this prints, to stderr, the rule `make verdict` follows.
     print(
