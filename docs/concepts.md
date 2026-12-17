@@ -44,10 +44,11 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `load_settings` | `backend/app/config.py::load_settings` | Build settings from the environment. | 10 | 12 |
 | `PerformanceRecorder` | `backend/app/telemetry.py::PerformanceRecorder` | A best-effort recorder; errors and overload never escape to the caller. | 9 | 288 |
 | `work_tick` | `backend/app/worker.py::work_tick` | One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one. | 8 | 128 |
-| `_Job` | `backend/app/worker.py::_Job` | — | 6 | 9 |
+| `_Job` | `backend/app/worker.py::_Job` | — | 7 | 9 |
 | `_run_compose` | `backend/app/worker.py::_run_compose` | — | 5 | 134 |
 | `create_sync_engine_from_settings` | `backend/app/db.py::create_sync_engine_from_settings` | Build a sync engine for migrations and scripts. | 5 | 24 |
 | `to_sync_url` | `backend/app/db.py::to_sync_url` | Return `url` with the sync psycopg driver explicit. | 5 | 6 |
+| `_run_ingest` | `backend/app/worker.py::_run_ingest` | — | 3 | 69 |
 | `alembic_config` | `backend/app/migrations.py::alembic_config` | Build the Alembic config. | 3 | 12 |
 | `parse_kinds` | `backend/app/telemetry_kinds.py::parse_kinds` | The kinds a comma-separated setting names; empty means every known kind. | 3 | 18 |
 | `query_report` | `backend/app/telemetry_cli.py::query_report` | Return the fixed report for a job over the owner's local socket. | 3 | 21 |
@@ -56,7 +57,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `SignupMode` | `backend/app/config.py::SignupMode` | §10 signup modes, the first-start default for `instance_settings`. | 2 | 6 |
 | `_JsonFormatter` | `backend/app/main.py::_JsonFormatter` | — | 2 | 15 |
 | `_job` | `backend/app/worker.py::_job` | A claimed job's kind and payload: the paper, the trigger, the slot. | 2 | 25 |
-| `_run_ingest` | `backend/app/worker.py::_run_ingest` | — | 2 | 69 |
 | `acquire_lease` | `backend/app/telemetry_retention.py::acquire_lease` | Acquire a worker's lease while the caller holds the maintenance lock. | 2 | 11 |
 | `assert_direct_connection` | `backend/app/migrations.py::assert_direct_connection` | Warn when the direct URL looks like a transaction pooler (§13). | 2 | 15 |
 | `create_async_engine_from_settings` | `backend/app/db.py::create_async_engine_from_settings` | Build the API/worker engine. | 2 | 22 |
