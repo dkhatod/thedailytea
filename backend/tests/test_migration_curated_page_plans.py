@@ -25,7 +25,6 @@ __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtu
 pytestmark = pytest.mark.slow
 
 BEFORE = "000000000025"  # composer-engine revision, down_revision of 0026
-AFTER = "000000000026"  # this migration's own revision; 0043 later drops the column
 
 
 def composer_check(engine: object) -> str:
@@ -59,7 +58,7 @@ def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     assert "curated" not in composer_check(engine)
     assert page_plan_columns(engine) == []
 
-    assert migrate(url, "upgrade", AFTER).returncode == 0
+    assert migrate(url, "upgrade", "000000000026").returncode == 0
     check = composer_check(engine)
     assert "'curated'" in check, "a paper must be able to select the curated engine"
     assert page_plan_columns(engine) == [
@@ -91,25 +90,3 @@ def insert_profile(connection: object, user_id: uuid.UUID, composer: str) -> Non
         INSERT_PROFILE,
         {"u": user_id, "schedule": SCHEDULE, "layout": LAYOUT, "composer": composer},
     )
-
-
-@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
-def test_at_head_the_engine_column_and_its_check_are_gone(migration_database: URL) -> None:
-    """0043 (ADR-0088 am.38) drops the flag this CHECK guarded."""
-    engine = create_engine(migration_database)
-    with engine.connect() as connection:
-        columns = connection.execute(
-            text(
-                "SELECT count(*) FROM information_schema.columns"
-                " WHERE table_schema = 'public' AND table_name = 'profiles'"
-                " AND column_name = 'composer'"
-            )
-        ).scalar_one()
-        checks = connection.execute(
-            text(
-                "SELECT count(*) FROM pg_constraint"
-                " WHERE conname = 'profiles_composer_known'"
-            )
-        ).scalar_one()
-    assert columns == 0 and checks == 0
-    engine.dispose()

@@ -221,7 +221,7 @@ code.
 - **Do not import services into a plugin.** The plugin SDK and `ctx.http`
   only. See `docs/plugins.md`.
 - **Do not return prose reasons.** Reasons are `{kind, code, params}`.
-  See `docs/composition.md`.
+  See `docs/composition-engine.md`.
 - **Do not bypass the fetch layer.** No `httpx`, `requests`, or `urllib` in
   a plugin.
 - **Do not add a new layout `style` value.** The enum is closed

@@ -20,6 +20,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
+from tests.schema_seed import insert_profile
 from tests.db_server import migrate, migration_database, migration_schema_templates
 
 __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
@@ -55,22 +56,7 @@ def seed_printed_item(connection: object) -> tuple[uuid.UUID, uuid.UUID, uuid.UU
     ).scalar_one()
     # The seed runs at 0029 (layout/composer still exist) and at head (0043 dropped them):
     # reader-depth facts do not depend on either column.
-    legacy_columns = connection.execute(  # type: ignore[attr-defined]
-        text(
-            "SELECT 1 FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = 'profiles'"
-            " AND column_name = 'composer'"
-        )
-    ).scalar_one_or_none()
-    profile_sql = (
-        "INSERT INTO profiles (user_id, name, schedule, layout, composer)"
-        " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb, '{\"schema\": 1}'::jsonb, 'curated')"
-        " RETURNING id"
-        if legacy_columns
-        else "INSERT INTO profiles (user_id, name, schedule)"
-        " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb) RETURNING id"
-    )
-    profile_id = connection.execute(text(profile_sql), {"u": user_id}).scalar_one()
+    profile_id = insert_profile(connection, user_id=user_id, name="paper")
     edition_id = connection.execute(  # type: ignore[attr-defined]
         text(
             "INSERT INTO editions (profile_id, number, local_date, composed_at, trigger, status,"

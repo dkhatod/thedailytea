@@ -8,17 +8,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.core.errors import AppError
 from app.logging_utils import safe_exception
 from app.main import _JsonFormatter
 from app.worker import _Job, _run_compose, work_tick
-
-
-class _PageLimitError(AppError):
-    """A structured compose failure the worker must record by its code only."""
-
-    code = "edition_page_limit"
-    http_status = 422
+from tests.compose_failures import PageLimitFailure
 
 
 def test_database_error_exposes_only_safe_sqlstate() -> None:
@@ -119,7 +112,7 @@ async def test_page_limit_failure_rolls_back_and_records_its_code(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def fail(*args: object, **kwargs: object) -> None:
-        raise _PageLimitError("This paper exceeds the page limit.")
+        raise PageLimitFailure("This paper exceeds the page limit.")
 
     finish = AsyncMock()
     monkeypatch.setattr("app.services.compose.ComposeService.compose", fail)

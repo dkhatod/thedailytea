@@ -125,7 +125,8 @@ The S2 backend lane removed the active legacy consumers and rehomed the seven sh
 helpers to `app/core/`. Each cutover-evidence item it advances names its proof:
 
 - **Curated is the only composer; no silent fallback.** A profile deliberately stored
-  with `composer = 'legacy'` serves the curated plan: `test_edition_plan_api.py::test_a_legacy_flagged_paper_serves_the_curated_plan`.
+  with `composer = 'legacy'` serves the curated plan (that flag and its test were deleted by
+amendment 38).
   A service-level draft layout, sketch or desk-less `fullest` raises a
   `{kind, code, params}` reason: `test_curated_only_cutover.py::test_plan_refuses_a_draft_layout_with_a_reason`.
 - **Removed consumers have no callers.** The layout editor routes answer 404

@@ -303,30 +303,6 @@ async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None
     assert response.status_code == 401
 
 
-@pytest.mark.parametrize("version", ["4", "curated/1"])
-async def test_an_edition_an_older_composer_wrote_is_a_plain_404(
-    client: httpx.AsyncClient, session: AsyncSession, version: str
-) -> None:
-    """Owner decision 4 (ADR-0088 amendment 38): no unsupported_edition contract.
-
-    A stored edition the current reader cannot render answers the same plain 404 as
-    an unknown id — detail, plan and cuts alike — so there is no probe and no second
-    error shape to keep.
-    """
-    user = await make_user(session)
-    edition_id, _ = await composed_edition(session, user_id=user)
-    await session.execute(
-        text("UPDATE editions SET composer_version = :v WHERE id = :e"),
-        {"v": version, "e": edition_id},
-    )
-    await session.commit()
-    await auth(client, session, user)
-    for suffix in ("", "/plan", "/cuts"):
-        response = await client.get(f"/v1/editions/{edition_id}{suffix}")
-        assert response.status_code == 404, (suffix, response.text)
-        assert response.json()["code"] == "not_found", response.text
-
-
 async def test_a_failed_job_reports_its_structured_reason(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

@@ -133,7 +133,7 @@ shows the retry action; it does not strand the user.
 The worker polls `profiles.next_compose_at`. When a paper is due, the worker
 enqueues one ingest job for the paper a lead time before compose, then runs
 the compose job at the slot. A slot missed while the worker was down gives one
-`catchup` edition, run now, and no backfill (docs/composition.md §7).
+`catchup` edition, run now, and no backfill (`docs/composition-engine.md`).
 
 ``` mermaid
 sequenceDiagram
@@ -176,7 +176,7 @@ the "fail small" principle, made concrete.
 stopped, the paper cannot be printed (with a reference), this edition failed
 (with the next slot and a link to generate now), or the paper is running late.
 A catch-up edition carries a "Late edition" note. Codes and precedence:
-docs/composition.md §5; decision: ADR-0044.
+`docs/composition-engine.md`; decision: ADR-0044.
 
 ---
 

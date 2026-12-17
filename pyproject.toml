@@ -386,7 +386,6 @@ forbidden_modules = [
   "app.repositories",
   "app.models",
   "app.api",
-  "app.composition",
   "app.core",
   "app.features",
   "app.db",
@@ -428,8 +427,8 @@ source_modules = ["app.fetch"]
 forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api", "app.features"]
 
 # --- The curated engine (ADR-0088) -------------------------------------------
-# `app.curated` is a new engine built beside the two legacy composers so that no
-# legacy module shapes it (docs/curated-edition-implementation-plan.md §2.8).
+# `app.curated` is the one composition engine (ADR-0088 amendments 09 and 38);
+# the legacy composers it was built beside are deleted.
 # The four contracts are the only shapes the other modules share.
 #
 # Planned modules, named in ADR-0088 and forbidden below *as they appear*:
@@ -441,13 +440,6 @@ name = "The curated contracts stand alone"
 type = "forbidden"
 source_modules = ["app.curated.contracts"]
 forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typeset", "app.curated.flow", "app.curated.critic"]
-
-# The new engine never leans on the direction the owner expired (design §13).
-[[tool.importlinter.contracts]]
-name = "The curated engine does not import the legacy composers"
-type = "forbidden"
-source_modules = ["app.curated"]
-forbidden_modules = ["app.composition"]
 
 # The editor reads facts and states the editorial plan, nothing else: it knows no
 # pixels and no style, so the composer and the reader stay the only consumers of

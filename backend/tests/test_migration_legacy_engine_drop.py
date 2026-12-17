@@ -252,6 +252,14 @@ def test_0043_deletes_old_editions_and_columns_and_keeps_the_current_payload(
 
     profile_columns = _columns(engine, "profiles")
     assert not {"composer", "layout", "layout_schema"} & profile_columns
+    with engine.connect() as connection:
+        checks = connection.execute(
+            text(
+                "SELECT count(*) FROM pg_constraint"
+                " WHERE conname = 'profiles_composer_known'"
+            )
+        ).scalar_one()
+    assert checks == 0, "the composer CHECK goes with its column"
     edition_columns = _columns(engine, "editions")
     assert not {"composer_reasons", "layout_schema"} & edition_columns
     assert {"frozen_layout", "composer_plan", "composer_version"} <= edition_columns, (

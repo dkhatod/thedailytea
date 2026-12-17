@@ -117,8 +117,6 @@ async def make_printed_edition(
     session: AsyncSession, user_id: uuid.UUID, version_id: uuid.UUID, *, printed: bool
 ) -> uuid.UUID:
     """An edition row; with printed=True it actually includes the version."""
-    from app.curated.contracts.common import SCHEMA_VERSION
-
     profile_id = await seed_profile(session, user_id=user_id)
     edition_id = uuid.uuid4()
     now = datetime.now(UTC)
@@ -127,16 +125,9 @@ async def make_printed_edition(
             "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
             " status, frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " :v, :u)"
+            " 'curated/13', :u)"
         ),
-        {
-            "e": edition_id,
-            "p": profile_id,
-            "d": now.date(),
-            "now": now,
-            "u": user_id,
-            "v": f"curated/{SCHEMA_VERSION}",
-        },
+        {"e": edition_id, "p": profile_id, "d": now.date(), "now": now, "u": user_id},
     )
     if printed:
         await session.execute(

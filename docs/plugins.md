@@ -170,7 +170,7 @@ a drifted payload never breaks the pool.
 populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
-`docs/composition.md` §2 step 8).
+`docs/composition-engine.md`).
 
 **`payload.open_at`** may be `"source"` when the source URL is where the full story is read, even if the payload has a summary. The reader opens a valid HTTP(S) item URL in a new tab. A missing or unrecognised value uses the in-paper reader; video and audio retain their platform behavior. This is an item fact, not a plugin-ID or URL-host rule (ADR-0144).
 
@@ -284,7 +284,7 @@ version.
   today the RSS plugin does not set them; the page falls back to the `WxH` in
   the source URL, and prints a picture by its size class (a divider as a line, a
   small picture at its own size, a photograph across the story's measure) —
-  `docs/page-contract.md` §6, ADR-0021. The six block kinds are unchanged.
+  ADR-0021. The six block kinds are unchanged.
 - Extraction is best-effort and never loses text. It is skipped for short bodies
   (under 200 visible characters), which are article fragments with nothing to
   strip. It is also rejected when the trim keeps less than 60% of the text the
