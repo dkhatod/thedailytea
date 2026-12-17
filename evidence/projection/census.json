@@ -888,7 +888,7 @@
     "concepts",
     "tip_stamps"
    ],
-   "lines": 685,
+   "lines": 681,
    "tool": "",
    "cls": "different",
    "why": "batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip"
@@ -1702,7 +1702,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 565,
+   "lines": 564,
    "tool": "",
    "cls": "one-off",
    "why": "argument (commit): one line per proof for one commit"
@@ -3043,7 +3043,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 40049,
+  "orphan_lines": 40044,
   "views_without_ir": 0
  }
 }
