@@ -22,7 +22,7 @@
 {"t": "01:22:21", "stamp": "observed", "cmd": "PRUNE_OUT=/tmp/cpa/after probe_axes.py 11..15 on dailytea_cpa_after", "exit": 0, "why": "paired after p50 4.33 s, 20 composes, 12 ranks/iss, 0 axis ranks", "anchor": "after issue_15 mtime"}
 {"t": "~01:23", "stamp": "derived", "cmd": "DB_A=..._before DB_B=..._after compare.py (study data/after/compare.py)", "exit": 0, "why": "page identity: items identical 5/5 (51 rows), 27 derived diffs/edition, 0 other, findings equal except binding", "anchor": "axes_trials.json mtime 01:23:53"}
 {"t": "01:23:53", "stamp": "observed", "cmd": "make_data.py -> records/studies/.../axes_trials.{json,md}", "exit": 0, "why": "data written (JSON mtime)", "anchor": "axes_trials.json mtime"}
-{"t": "~01:24", "stamp": "derived", "cmd": "scripts/check_sizes.py --changed b2e14d5ce", "exit": 0, "why": "sizes: 6 changed files, 0 over; arrange.py 336/338", "anchor": "static_delta first red run after 01:24"}
+{"t": "~01:24", "stamp": "derived", "cmd": "scripts/check_sizes.py --changed b2e14d5ce", "exit": 0, "why": "sizes: 6 changed files, 0 over; arrange.py 335/338", "anchor": "static_delta first red run after 01:24"}
 {"t": "~01:25", "stamp": "derived", "cmd": "uv run --offline python scripts/static_delta.py --base b2e14d5ce", "exit": 1, "why": "first red: ruff/format introduced in arrange.py + test; fixed with ruff --fix/format", "anchor": "first parallel-work tree check"}
 {"t": "~01:25", "stamp": "derived", "cmd": "PYTHONPATH=/tmp/wt-cpa/backend pytest <11 owning neighbour files> -q (bg job j1-rnmd2d73e)", "exit": 0, "why": "started in background; 95 passed, 8 skipped, 1 xfailed in 284.94 s when it ended", "anchor": "bg job 284.94 s duration"}
 {"t": "~01:26", "stamp": "observed", "cmd": "uv run --offline python scripts/static_delta.py --base b2e14d5ce", "exit": 0, "why": "static delta PASS (ruff/format/pyrefly/sizes 0 introduced)", "anchor": "clock read 01:26:34"}
@@ -37,7 +37,7 @@
 {"t": "~01:30", "stamp": "derived", "cmd": "make verdict BASE=b2e14d5ce", "exit": 2, "why": "UNKNOWN: working tree differed from HEAD (uncommitted doc/worklog edits) and no lake runs at this unlanded sha", "anchor": "clock read 01:30:51"}
 {"t": "~01:30", "stamp": "derived", "cmd": "dropdb dailytea_cpa_1217 / _before / _after", "exit": 0, "why": "scratch DBs dropped per method", "anchor": "clock read 01:30:51"}
 {"t": "~01:31", "stamp": "derived", "cmd": "PYTHONPATH=/tmp/wt-cpa/backend uv run --offline pytest test_curated_emitters.py test_curated_lead_not_repeated.py test_curated_walk_axis_repro.py -q", "exit": 0, "why": "15 passed in 3.70 s (axis emitters neighbours + our 3 tests)", "anchor": "before commit 4f436e98a"}
-{"t": "~01:29", "stamp": "derived", "cmd": "UV_OFFLINE=1 make verify-changed BASE=b2e14d5ce (bg j2-rnmd2d73e)", "exit": 137, "why": "stopped at ~5 min in the tests stage: plan selects 255 test files (flow import closure; levers-2 measured 254 files killed at the 600 s timebox, then at 4000 MB). Wide gate for the owner; owning/neighbour tests run directly", "anchor": "bg started ~01:29, stopped ~01:34"}
+{"t": "~01:29", "stamp": "derived", "cmd": "UV_OFFLINE=1 make verify-changed BASE=b2e14d5ce (bg j2-rnmd2d73e)", "exit": 143, "why": "static stage green (verify-static-changed green for 6 files, 19 passed 6.01 s, ruff/format/pyrefly/sizes ok); tests stage selected 255 files and was stopped (SIGTERM 143) at 348 s, 2 % in: flow import closure wide gate for the owner; owning/neighbour tests run directly", "anchor": "bg started ~01:29, stopped at 348 s"}
 {"t": "~01:34", "stamp": "derived", "cmd": "scripts/verify_changed.py --plan --base b2e14d5ce", "exit": 0, "why": "plan: 255 test file(s) against b2e14d5ce", "anchor": "after stop"}
 ```
 
@@ -112,12 +112,13 @@ code edit, so the paired run has the same seeded state on both sides (the study'
 - Owning-neighbour pytest selection (11 files including `test_curated_book.py`,
   `test_curated_compose_plans.py`, `test_curated_j5_judge.py`) ran in the background ~4-6 min,
   overlapping the docs edit; peak wall not instrumented.
-- `make verify-changed BASE=b2e14d5ce` was started; its plan selects **255** test files against
-  `b2e14d5ce` (the flow import closure plus our new test file), the same wide gate the levers-2
-  worklog records hitting the 600 s timebox and then the 4000 MB cap. It was stopped at ~5 min in
-  the tests stage rather than re-run as a wide gate; owning and neighbour tests were run directly
-  (6 passed; 15 passed; 95 passed, 8 skipped, 1 xfailed in 284.94 s; see log). Static delta PASS
-  separately at the same base.
+- `make verify-changed BASE=b2e14d5ce`: **static stage green** (`verify-static-changed: green for 6
+  file(s)`, 19 passed in 6.01 s, ruff/format/pyrefly/sizes ok); its tests stage plan selects **255**
+  test files against `b2e14d5ce` (the flow import closure plus our new test file), the same wide gate
+  the levers-2 worklog records hitting the 600 s timebox and then the 4000 MB cap. I stopped it at
+  **348 s (SIGTERM exit 143)** 2 % into the tests stage rather than re-run a wide gate; owning and
+  neighbour tests were run directly (6 passed; 15 passed; 95 passed, 8 skipped, 1 xfailed in
+  284.94 s; see log). Static delta PASS separately at the same base.
 
 ## 7. What I would delete, and what I would keep
 

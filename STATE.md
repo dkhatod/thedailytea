@@ -16,7 +16,7 @@
 identical 5/5 (51 rows), 27 derived diffs/edition, 0 other, findings equal modulo binding;
 candidate_budget identical, tried 6 names/frame. Baseline axes 0/50 wins, 46/50 incumbent paper.
 **Checks at the tip (cfb3a133b + worklog commit):**
-- `check_sizes.py --changed b2e14d5ce`: 6 changed files, 0 over budget/ceiling (arrange.py 336/338, new
+- `check_sizes.py --changed b2e14d5ce`: 6 changed files, 0 over budget/ceiling (arrange.py 335/338, new
   `paper_shape.py` 61 lines).
 - `static_delta.py --base b2e14d5ce`: PASS (ruff/format/pyrefly/sizes 0 introduced).
 - `test_curated_walk_axis_repro.py` (3) + `test_curated_walk_reuse.py` (2) + `test_curated_walk_templates.py`
@@ -28,9 +28,10 @@ candidate_budget identical, tried 6 names/frame. Baseline axes 0/50 wins, 46/50 
   (`evidence/suite_green.json` read at e058b0691); 0 of 4 walls stale.
 - Doc scripts: `check_doc_citations`, `adr_index --check` (234 ADRs), `harness_docs`, `vocab` green.
 - `make verdict BASE=b2e14d5ce`: exit 2 UNKNOWN (tree had uncommitted edits; unlanded sha has no lake runs).
-- `make verify-changed BASE=b2e14d5ce`: started; `--plan` names 255 test files against the base (flow
-  import closure + new test); stopped at ~5 min in the tests stage (levers-2 measured the same closure
-  killed at the 600 s timebox, then 4000 MB cap) — owning neighbours ran directly (6 passed; 15 passed;
-  95 passed, 8 skipped, 1 xfailed in 284.94 s); static_delta PASS separately.
+- `make verify-changed BASE=b2e14d5ce`: static stage green (6 files, 19 passed 6.01 s, ruff/format/
+  pyrefly/sizes ok); tests stage plan 255 files, stopped (SIGTERM 143) at 348 s, 2 % in — wide flow
+  closure for the owner (levers-2 measured 254 files at the 600 s timebox / 4000 MB cap); owning
+  neighbours ran directly (6 passed; 15 passed; 95 passed, 8 skipped, 1 xfailed in 284.94 s);
+  static_delta PASS separately.
 **Next command:** finish neighbours result, commit final, run `rederive` on clean tree, `tip-audit
 --require-tip`, seam check; no merge/push.
