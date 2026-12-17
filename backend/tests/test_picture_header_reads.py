@@ -9,7 +9,8 @@ source's run) and the arrival order decided which pictures crossed the 64-read c
 
 from __future__ import annotations
 
-from typing import cast
+from collections.abc import Mapping
+from typing import Any, cast
 
 import pytest
 
@@ -98,7 +99,7 @@ async def test_a_runs_allowance_goes_to_the_addresses_a_sequential_pass_would_re
     control = Counting()
     control_budget = HeaderBudget(control, max_reads=12)
     for row in rows():
-        await control_budget.fill(row["payload"])  # type: ignore[arg-type]
+        await control_budget.fill(cast(Mapping[str, Any], row["payload"]))
     assert together == sorted(control.asked), "the ceiling landed on other pictures"
     assert stats["reads"] == control_budget.stats()["reads"] == 12
     assert stats["skipped"] == control_budget.stats()["skipped"] == 4
@@ -130,5 +131,6 @@ async def test_a_runs_rows_spend_the_budgets_concurrency_together() -> None:
     assert fetch.peak == MAX_CONCURRENT, "the run never spent the budget's concurrency"
     assert elapsed < 8 * 0.03 / 2, f"eight 30 ms reads took {elapsed:.2f} s: they ran in sequence"
     # The values are the sequential pass's values: the same size on every row, same order of URLs.
-    assert [r["payload"]["image"]["width"] for r in rows] == [10] * 8  # type: ignore[index]
+    images = [cast(dict[str, Any], cast(dict[str, Any], r["payload"])["image"]) for r in rows]
+    assert [image["width"] for image in images] == [10] * 8
     assert sorted(fetch.asked) == sorted(f"https://example.test/{i}.png" for i in range(8))

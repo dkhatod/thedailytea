@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from asyncio import to_thread
 from collections.abc import Sequence
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -54,11 +55,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.plugins.blocks import block_word_texts
-from app.plugins.offload import (  # noqa: F401 - `article_blocks` is re-exported for its test
-    article_blocks,
-    article_blocks_async,
-    with_body_html_async,
-)
+from app.plugins.feedparse import article_blocks, with_body_html
 from app.plugins.sdk import Item
 from app.plugins.story_text import _clean_block, _tidy, _with
 
@@ -238,7 +235,8 @@ async def _one_story(
 
     html = response.text
     try:
-        blocks = await article_blocks_async(html, url=url, page=True)
+        # The page's extraction is CPU: a worker thread keeps the run's sources moving.
+        blocks = await to_thread(article_blocks, html, url=url, page=True)
     except Exception:  # an unreadable page is a proof lost, not a crash
         ctx.log("warning", "story extraction failed")
         return {"state": "failed"}, _with_state(item, "failed", url, None)
@@ -250,7 +248,7 @@ async def _one_story(
     if _walled(blocks, words, html, feed_words):
         return {"state": "paywall", "words": words}, _with_state(item, "paywall", url, words)
 
-    rebuilt = await with_body_html_async(item, html, include_images=include_images, page=True)
+    rebuilt = await to_thread(with_body_html, item, html, include_images=include_images, page=True)
     if rebuilt is item:  # the extractor found nothing to print: keep the feed's body
         return {"state": "failed"}, _with_state(item, "failed", url, None)
     rebuilt = _tidy(rebuilt, url)

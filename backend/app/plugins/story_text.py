@@ -1,9 +1,9 @@
 """A fetched story's words made storable: its addresses absolute, its text free of controls.
 
-Split out of `fullstory.py` when the story fetcher's parse moved off the event loop: what a page
-carries that a database refuses (a relative picture address, a NUL or a control byte, a
+Split out of `fullstory.py` when the story fetcher's extraction moved off the event loop: what a
+page carries that a database refuses (a relative picture address, a NUL or a control byte, a
 zero-width mark the paper's type has no glyph for) is a rule about the payload, not about the
-fetch. The fetcher and its tests import these names from `fullstory`, which re-exports them.
+fetch. The fetcher imports these names from here.
 """
 
 from __future__ import annotations

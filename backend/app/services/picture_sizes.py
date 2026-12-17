@@ -52,6 +52,7 @@ from app.services.picture_headers import (  # noqa: F401 - the header tools are 
     MAX_READS_PER_RUN,
     HeaderBudget,
     HeaderFetch,
+    _headers_from,
     _sized,
     _stated,
     budget_for,
