@@ -845,6 +845,21 @@ land-check:
 land-suite:
 	uv run python scripts/land_check.py --suite
 
+# --- The land train: k reviewed-clean branches, ONE `land-suite` at the train tip ----------
+# `make land-train LANES="lane/a lane/b"` (or `BRANCHES=`) merges the ordered list into a
+# fresh `origin/land/final5` (fetched first) in its own worktree, refuses the whole train on any
+# lane's missing or blocked review verdict, resolves derived-only conflicts mechanically and
+# re-derives, stops on any other conflict naming the lane and files, then runs the suite once
+# at the tip, commits the receipt alone, runs `land-check` + `tip-audit --require-tip` and
+# pushes fast-forward into `land/final5`. `ARGS=--dry-run` prints the plan and changes nothing.
+# Intermediate merge commits carry no green receipt (the suite runs once at the tip; tip-audit
+# reads HEAD only). `BASE=<sha>` is the floor; without it the recipe hands no base and the
+# script resolves `origin/land/final5` after fetching it — the same `$(origin BASE)` guard
+# `verify-changed` and `land-check` use.
+.PHONY: land-train
+land-train:
+	uv run python scripts/land_train.py $(LANES) $(BRANCHES) $(CALLER_BASE_ARG) $(ARGS)
+
 # --- Mutation score: would the tests notice if this code broke? ---
 # Measures detection, not execution: one break at a time, run only the test files the lake recorded
 # for that line, restore the exact bytes. MODULE is the file to probe; ARGS passes --max/--timeout.
