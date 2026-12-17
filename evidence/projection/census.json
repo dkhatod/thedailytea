@@ -332,7 +332,7 @@
    "ir": [
     "explain_tables"
    ],
-   "lines": 428,
+   "lines": 412,
    "tool": "",
    "cls": "different",
    "why": "gate: citations name code that is still there; exit is the verdict"
@@ -2737,7 +2737,7 @@
    ]
   },
   "scenarios": {
-   "paths": 121,
+   "paths": 119,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2758,8 +2758,6 @@
     "claims.jsonl",
     "conftest.py",
     "docs/README.md",
-    "docs/adr/0053-invariant-space-for-a-contents-block.md",
-    "docs/adr/0088-amendment-09-curated-only-cutover.md",
     "docs/adr/0088-amendment-12-what-the-paper-printed.md",
     "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
     "docs/adr/0100-sections-are-records.md",
@@ -2983,7 +2981,7 @@
    "renderer": 34,
    "printer": 52
   },
-  "orphan_lines": 38632,
+  "orphan_lines": 38616,
   "views_without_ir": 0
  }
 }
