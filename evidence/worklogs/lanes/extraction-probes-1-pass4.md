@@ -35,5 +35,25 @@
 - `make verdict` — not_used: base is `origin/land/final5`, not a merge gate.
 - `make lanes` — not_used: the lane worked in its own worktree.
 
-## Proof at the final commit
-See the final section updated after rederive and the owning tests.
+## Proof at the final commit (tree clean)
+- **Citations:** `scripts/check_doc_citations.py` exit 0 ("every pointer names code that is
+  there"); `scripts/tests/test_check_doc_citations.py` **14 passed**;
+  `scripts/sabotage.py --only doc-citation-symbol` **1/1 BITE**.
+- **Census/sizes:** `scripts/tests/test_projection_census.py` **10 passed**;
+  `scripts/tests/test_check_sizes_write_tree.py` **1 passed**; `scripts/size_pins.py --check`
+  green; `rederive.py` exit 0, every pin matches (census universe 96, EXPECTED 184, reachable
+  321 live/9 manual/1 one-shot/0 orphan), 0 of 4 walls to re-read.
+- **Wall:** `rederive.py` read the moved walls at `f31be9432`: sabotage **55/55 BITE** (55
+  guards, tree unchanged 0 -> 0 paths, 146.0 s) and scenarios **49** green; stamp committed.
+- **Owning tests:** `backend/tests/test_youtube_channel_cache.py` (3) +
+  `backend/tests/test_fetch_budget.py` (5) **8 passed**; parity trio
+  (`test_static_argv_parity`, `harness/tests/test_selftest.py`,
+  `harness/tests/test_primitive_duplication.py`) **76 passed**.
+- **Sizes/static/seam:** `check_sizes.py --changed 682f0295c` exit 0 (4 changed files, 0 over
+  budget, 0 over ceiling); `make verify-static-changed BASE=682f0295c` green for 4 files;
+  `make verify-static-delta BASE=682f0295c` PASS (0 introduced, 0 pre-existing);
+  `harness.py check --fail-on-seam --base 682f0295c` exit 0 (no seam touches detected).
+- **tip-audit --require-tip:** **77/78 pass, 0 of 4 walls STALE**, tree clean; the one red is the
+  lander's suite receipt (`evidence/suite_green.json` read at `219ba1e75`, never run in a lane).
+- **log-lint own:** isolated on this log in a single-log repo: **1 tracked log, 0 red, exit 0**;
+  repo-wide pre-existing reds (21 LOG reds) do not include this log.
