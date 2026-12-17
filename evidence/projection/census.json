@@ -2054,9 +2054,9 @@
    ]
   },
   "tip-audit": {
-   "total": 61,
+   "total": 60,
    "code": 25,
-   "docs": 3,
+   "docs": 2,
    "tests": 11,
    "records": 22,
    "code_files": [
@@ -2750,7 +2750,7 @@
    ]
   },
   "scenarios": {
-   "paths": 125,
+   "paths": 127,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2798,6 +2798,7 @@
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
     "harness/bin/tdt_test_visibility/env_names.py",
+    "harness/bin/tdt_test_visibility/escape_scoring.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
@@ -2815,6 +2816,7 @@
     "harness/bin/tdt_test_visibility/schema.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
+    "harness/bin/tdt_test_visibility/selector_common.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
