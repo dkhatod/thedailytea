@@ -16,5 +16,5 @@ BASE=90565a148 LANE=curated-prune-templates`, `make tip-audit ARGS=--require-tip
 into `origin/land/final5`, push, re-run tip-audit + owning tests at the pushed sha.
 
 **Last thing that worked:** `scripts/rederive.py` refreshed the stale walls at `49a7aaec3`; the one
-baseline red was `doc-citation-symbol` on the lane's `STATE.md` (an ambiguous `census.py:387`
-citation), fixed by rewriting this file to name full paths.
+baseline red was `doc-citation-symbol` on the lane's earlier `STATE.md` (a basename-only code
+citation with a line number), fixed by rewriting this file to name full paths or symbols.
