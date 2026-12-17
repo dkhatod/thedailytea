@@ -1,0 +1,60 @@
+{
+  "pinned": 18,
+  "note": "One row per python file no selector rung reaches: no static importer, not a conftest, not a test helper in a test directory, not a declared load site, not matched by a [[visibility.data_edges]] row. scripts/tests/test_blind_inventory.py walks the selector's own graph and fails on a new blind file (declare its real consumer in harness/harness.toml [[visibility.data_edges]], or pin it here with a reason) and on a stale row (delete it and lower `pinned`). The list may only shrink: a row is a named gap, never a place to park a new module.",
+  "reasons": {
+    ".agents/skills/blank-page/scripts/find_refs.py": {
+      "why": "a skill's helper script; no repo recipe, workflow or test names or runs it"
+    },
+    "backend/_beat_demo.py": {
+      "why": "a one-off demo, exempted by name in scripts/check_sizes.py EXEMPT; no test or recipe runs it"
+    },
+    "backend/app/curated/dev/rhythm.py": {
+      "why": "a dev measure CLI (`uv run python -m app.curated.dev.rhythm`) that scripts/measure.py names as a reporter; no pytest runs it"
+    },
+    "backend/app/curated/flow/composition_text.py": {
+      "why": "no importer in code or tests (backend/vulture_baseline.txt records its unused parts); dead code belongs to a deletion lane"
+    },
+    "backend/app/curated/flow/furniture/cover_inside.py": {
+      "why": "no importer in code or tests (backend/vulture_baseline.txt records its unused parts); dead code belongs to a deletion lane"
+    },
+    "backend/app/features/__init__.py": {
+      "why": "the reserved empty package; backend/tests/test_architecture.py asserts the layer exists and holds nothing else (a directory glob, not an import)"
+    },
+    "backend/app/ops.py": {
+      "why": "the operator CLI `python -m app.ops spotify-app set|show|clear` (ADR 0128); no test invokes it"
+    },
+    "backend/tests/fixtures/all_events/recapture.py": {
+      "why": "a one-shot fixture recapture script named in backend/tests/fixtures/all_events/README.md and PROVENANCE.json; no test runs it"
+    },
+    "backend/vulture_whitelist.py": {
+      "why": "the vulture whitelist passed on the argv of `make vulture` and .github/workflows/nightly.yml; no pytest reaches it"
+    },
+    "evidence/tier/counts.py": {
+      "why": "`make tier-census` runs it and harness/selftest.toml registers it as the tier-census instrument; no pytest imports or launches it"
+    },
+    "frontend/scripts/subset-fonts.py": {
+      "why": "a hand-run font subsetting build tool (check_sizes.py exempts frontend/scripts/); no recipe, workflow or test names it"
+    },
+    "harness/scorecard/__main__.py": {
+      "why": "`python -m harness.scorecard` is `make scorecard`'s entry point; no pytest launches it (test_scorecard imports the package's main())"
+    },
+    "scripts/adr_index.py": {
+      "why": "`make verify-docs` runs `scripts/adr_index.py --check`; no pytest imports or launches it"
+    },
+    "scripts/check_page_contract.py": {
+      "why": "named only in evidence/reds.jsonl, evidence/tier/table.tsv and a comment in frontend/src/lib/server/fixtures.ts; no recipe, registry row, import, command line or test runs it (reachable_pins orphan)"
+    },
+    "scripts/fetch_models.py": {
+      "why": "a one-shot fetch documented at backend/app/core/models/README.md:55; the 1.4 GB model files are not in git and no gate can own the download (reachable_pins one-shot)"
+    },
+    "scripts/gen_font_metrics.py": {
+      "why": "named only in comments, one error message in backend/app/composition/typography.py and design prose; the metric table it emitted is committed data (reachable_pins orphan)"
+    },
+    "scripts/gen_schema_doc.py": {
+      "why": "`make schema-doc` regenerates docs/schema.md from a live database; no pytest reaches it (reachable_pins manual)"
+    },
+    "scripts/land_gate.py": {
+      "why": "`make land-gate` re-runs the static gate at a merge sha and records the lake row; no pytest reaches it (reachable_pins manual)"
+    }
+  }
+}

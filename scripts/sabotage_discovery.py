@@ -270,4 +270,5 @@ UNPROVED_IN_FILE: dict[str, int] = {
     "scripts/tests/test_verify_changed.py": 8,
     "scripts/tests/test_impact_base.py": 6,
     "harness/tests/test_primitive_duplication.py": 5,
+    "scripts/tests/test_blind_inventory.py": 10,
 }

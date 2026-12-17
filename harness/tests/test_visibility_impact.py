@@ -575,6 +575,8 @@ def test_this_checkout_declares_where_its_python_lives() -> None:
         "harness/",
         "scripts/",
         "scripts/probes/",
+        "harness/devx/",
+        "scripts/edition_reel/",
         "plugins/",
         "",
     ), layout
