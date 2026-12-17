@@ -153,3 +153,14 @@ def test_the_other_size_gate_callers_pair_changed_with_the_same_base(
     assert status == ops_queue.ops.OK
     sizes = [argv for argv in seen if "scripts/check_sizes.py" in argv][-1]
     assert sizes[-5:] == ("--changed", "abc1234", "--base", "abc1234", "--quiet")
+
+
+def test_the_makefile_size_callers_pair_changed_with_the_same_base() -> None:
+    """The same q67 refusal hit `make check-sizes-changed` and `verify-static-changed`."""
+    recipe = (SCRIPTS.parent / "Makefile").read_text(encoding="utf-8")
+    assert "check_sizes.py --changed $(BASE) $(if $(BASE),--base $(BASE))" in recipe, (
+        "check-sizes-changed must pass BASE as both floor and change set"
+    )
+    assert 'check_sizes.py --changed "$$base" --base "$$base"' in recipe, (
+        "verify-static-changed must pass its resolved base as both floor and change set"
+    )
