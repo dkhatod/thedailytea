@@ -1,21 +1,15 @@
-# Lane `land-train-derive-docs` — state
+# Lane `page-plan-wire-1` — state
 
-**Done on this branch.** The three doc writers are mechanical and in `rederive` + `land_train.DERIVED`:
-- `docs/adr/README.md` — `scripts/adr_index.py --write` via `scripts/rederive_docs.py`
-- `docs/concepts.md` — `scripts/concepts.py --write` via `scripts/rederive_docs.py`
-- `docs/projection-layer-design.md` + `scripts/view.py` census `full_budget_bytes` — `scripts/projection_quotes.py --write`
-  (with `scripts/projection_doc.py`)
-`rederive.py` order: adr index + concepts (census counts those docs as consumers) → census → EXPECTED →
-reachable → projection quotes → report → stamps. `land_train.DERIVED` includes `rederive.DOC_PINS`.
-`rederive.py` 214/214 and `land_train.py` 685/685 (no ceiling raised).
+**Where.** Base `0ddc4e9c1` (`origin/land/final5`), worktree `/tmp/wt-ppw1`, branch `lane/page-plan-wire-1`.
 
-**Tests:** `scripts/tests/test_projection_quotes.py` (7), `scripts/tests/test_land_train_derived_docs.py`
-(9 synthetic + 1 real-train integration), `scripts/tests/test_rederive_docs.py` (8); `verify-changed` green
-102 passed / 1 skipped / 98 s.
+**Brief + study read.** Projection of the reader wire (drop ledger/findings/critic/judge fields, keep judge view server-side),
+per-page split (first sheet ≤ ~5 KB gzip), precompressed bytes + ETag at publish (no per-request gzip-9/brotli-11), identity proof.
 
-**Checks run:** rederive clean; check_sizes 0 over; static_delta PASS; seam gate 0 seams; verify-changed green;
-tip-audit 69/70 (1 red = lander's suite receipt); log-lint this lane green (36 pre-existing reds); verify-docs
-blocked only by pre-existing scrub findings (same 6 at base). No merge, no push.
+**Premise corrections found in recon (to document in the report):**
+- `page.refs` IS read by the reader: `frontend/src/lib/reader/memory.ts:62-78` `seenItemIds` (via `state.svelte.ts:740`, page passes). Keeping it.
+- `page.blocks` IS read by `frontend/src/lib/reader/frameContinuity.ts:4-8` (`mapFramePage`, called from `state.svelte.ts:884`). Keeping it.
+- `continued_from`/`continued_on` are only read by the review inspector; kept conservatively (in `page-plan.ts` `Page`, tiny).
 
-**Next:** land `lane/land-train-derive-docs`; QUEUE-PLAN.md (shared) updated: 14 of 45 trainable (was 4),
-31 keep a source conflict (live queue 18 of 50).
+**Next command.** Red tests first: backend `tests/test_reader_page_plan.py` (projection + split + precompress + 304), frontend plan route server test, identity render test.
+
+**Last thing that worked.** `git coworktree add` worktree created; recon files read.
