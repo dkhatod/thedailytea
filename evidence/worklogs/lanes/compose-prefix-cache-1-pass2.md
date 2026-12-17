@@ -6,7 +6,8 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T15:50:00-05:00", "stamp": "observed", "why": "lane start (git fetch; git coworktree add -b lane/compose-prefix-cache-1-pass2 /tmp/wt-cpc1p2 lane/compose-prefix-cache-1)"}
+{"t": "2026-12-17T15:50:00-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-17T15:51:00-05:00", "stamp": "observed", "cmd": "git fetch; git coworktree add -b lane/compose-prefix-cache-1-pass2 /tmp/wt-cpc1p2 lane/compose-prefix-cache-1", "exit": 0}
 {"t": "2026-12-17T15:53:00-05:00", "stamp": "observed", "cmd": "git merge origin/land/final5 (0ddc4e9c1)", "exit": 0, "why": "9 conflicts exactly as the review named (STATE.md, docs/concepts.md, docs/projection-layer-design.md, evidence/projection/census.json, harness/report/report.{md,html}, scripts/reachable_pins.json, scripts/tests/test_script_cli_imports.py EXPECTED 174 vs 177, scripts/tip_stamps.json); resolved derived/docs/state to final5, committed 2e126b600, re-derived next"}
 {"t": "2026-12-17T15:56:00-05:00", "stamp": "observed", "cmd": "trim: dropped A1 (render content keys, pour_cached.py, part_ops.py, number_stamp.py, inline word count; test_curated_flow_prefix.py)", "exit": 0, "why": "gate failed: median paired per-issue delta +270.5 ms, 3/5 issues regress, median p50 7439 -> 8899 ms (review)"}
 {"t": "2026-12-17T16:02:00-05:00", "stamp": "observed", "cmd": "uv run pytest -q backend/tests/test_curated_budget.py backend/tests/test_curated_flow_fanout.py backend/tests/test_curated_flow_memo.py", "exit": 0, "why": "24 passed at the trimmed tree"}
