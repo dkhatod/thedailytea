@@ -22,6 +22,11 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/EXPECTED/reachable/report unchanged; 1 of 4 walls STALE (sabotage, census moved) re-read 47/47 BITE 134.1 s at c7a8b0e96"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 at c7a8b0e96: the one red is the lander's suite receipt (evidence/suite_green.json stale)"}
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "70 tracked logs, 31 red on the LOG rule and 38 on the §10 rule at this base; repo-context-layers-pass2.md is in neither list (0 matches after its §10 gained one row per kit verb)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at 07e7748e4 the census moved again (the work log names tip-audit: 78->79, records 36->37), projection §6 re-quoted 86+84+79+44=293; then sabotage re-read at 0de9b2722 (47/47 BITE, 117.3 s); at e81f2a611 rederive is a clean no-op"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 at e81f2a611, tree clean, 0 of 4 walls STALE; the one red is the lander's suite receipt (suite_green.json read at 7013eb25b)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=772f1ea12 (final)", "exit": 0, "why": "48 passed, 1 skipped, 95.2 s, peak 765 MB, run 20261217T093802-4436c9d58e"}
+{"t": null, "stamp": "none", "cmd": "make verify-docs BASE=772f1ea12", "exit": 2, "why": "the scrub step reds on 6 pre-existing home paths in 5 other lanes' work logs + scripts/tests/test_arm_trace.py:75, none in a file this lane touched; citations/headings/vocab/freshness/adr_index/harness_docs all exit 0 run individually"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest harness/tests -q", "exit": 1, "why": "5 failed, 1087 passed, 1 skipped in 197 s; all 5 reproduced at 772f1ea12 in a detached worktree (test_observer, test_product_facts, test_visibility_skip_reason, 2 x test_visibility_vitest_e2e)"}
 ```
 
 ## 1. Where I started, and why there
@@ -125,6 +130,10 @@ gitignored `harness-local/agent-workflow/reviews/`, not `reviews/`.
 - `check_doc_freshness`: 488 unverified, 14 verified, 2 "look here" — **evidenced** (exit 0).
 - "The prose no longer restates the root rules" — **evidenced** only for the five phrases in
   `ROOT_OWNED`; a paraphrase is **unevidenced** and no gate can see it.
+- `tip-audit --require-tip` at `e81f2a611`, clean tree: 69/70, 0 of 4 walls STALE, the one red the
+  lander's suite receipt — **evidenced** (command output).
+- `harness/tests`: 5 pre-existing reds (reproduced at `772f1ea12` in a detached worktree) —
+  **evidenced**; not this lane's.
 
 ## 10. Tools I did not use, and why
 
