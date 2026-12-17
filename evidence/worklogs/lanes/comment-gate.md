@@ -2,8 +2,8 @@
 
 **Wall clock:** 2026-12-17T01:02:53-05:00 → 2026-12-17T02:05:00-05:00 (~62 min, start stamped late)
 **Commands:** 68 recorded here; the receipts in the lake carry the rest   **Guarded seconds:** unknown
-**Tip at start:** 8ed86c438 (origin/land/final5)   **Tip at end:** 7c807bb30
-**Files touched:** 21 (17 runnable/doc, 4 pin/receipt tables)
+**Tip at start:** 8ed86c438 (origin/land/final5)   **Tip at end:** 124f73cb0
+**Files touched:** 30 (the diff 8ed86c438..124f73cb0: 22 code, doc or state, 8 pin/receipt/generated tables)
 
 ## LOG
 
@@ -57,7 +57,7 @@ section); `grep`ing the Makefile for a target name instead of `make explain`.
 - **`harness.core.proc.run` instead of `subprocess`** in both the script and its test: the brief
   said "stdlib only", the house rule (`test_primitive_duplication.py`) forbids a raw runner under
   `scripts/`. `proc` is in-repo, not a dependency; the brief's premise lost to the gate.
-- **`CLASSES` split out of `census.py`** (`evidence/projection/census_classes.py`, 165 lines) when
+- **`CLASSES` split out of `census.py`** (`evidence/projection/census_classes.py`, 163 lines) when
   the new row pushed it from 929/929 to 933: a real split, not a compressed row; `census.py` fell
   to 780 and its budget went down to 780.
 - **The gate's own eight comments deleted** — the changed form reddened on `check_comments.py`
