@@ -1684,7 +1684,7 @@
   "scripts/tip_audit.py": 613,
   "scripts/tip_inputs.py": 295,
   "scripts/tree_source.py": 164,
-  "scripts/trial_report.py": 695,
+  "scripts/trial_report.py": 691,
   "scripts/value_signals.py": 371,
   "scripts/verdict.py": 518,
   "scripts/verdict_base.py": 149,
