@@ -90,12 +90,10 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PINS = ROOT / "scripts" / "comment_pins.json"
 
-#: The units a sweep changes, and the row order in `comment_pins.json`.
 AREAS = ("backend", "scripts", "harness", "evidence", "frontend", "other")
 PY_SUFFIXES = (".py",)
 JS_SUFFIXES = (".ts", ".js", ".mjs", ".svelte")
 
-#: Skipped by the walk: VCS, dependencies, environments, bytecode, and the gitignored scratch.
 SKIP_DIRS = frozenset(
     {".git", "node_modules", ".venv", "__pycache__", "harness-local", ".svelte-kit", "dist"}
 )
@@ -177,8 +175,6 @@ def scan_python(text: str, rel: str) -> list[Comment]:
     try:
         tokens = list(tokenize.tokenize(iter(lines).__next__))
     except (tokenize.TokenError, IndentationError, SyntaxError):
-        # A file the tokenizer rejects still has comments; fall back to a line scan so a
-        # syntax error in someone else's file cannot hide this file's count.
         for number, line in enumerate(text.splitlines(), start=1):
             stripped = line.lstrip()
             if stripped.startswith("#"):
@@ -215,7 +211,7 @@ def _skip_string(text: str, index: int, quote: str) -> int:
         if char == quote:
             return index + 1
         if char == "\n" and quote != "`":
-            return index + 1  # an unterminated quote ends at the line, never eats the file
+            return index + 1
         index += 1
     return length
 
@@ -248,7 +244,7 @@ def _skip_regex(text: str, index: int) -> int:
             index += 2
             continue
         if char == "\n":
-            return index + 1  # not a regex after all; stop at the line
+            return index + 1
         if char == "[":
             in_class = True
         elif char == "]":
@@ -259,7 +255,6 @@ def _skip_regex(text: str, index: int) -> int:
     return length
 
 
-#: The last non-space character before a `/` that makes it a regex rather than a division.
 REGEX_LEADERS = "(,=:[!&|?{};+-*%<>~^"
 
 
@@ -332,7 +327,6 @@ def scan_svelte(text: str, rel: str) -> list[Comment]:
             if char != "\n":
                 masked[match.start() + offset] = " "
     markup = "".join(masked)
-    # Both comment shapes in the markup, in source order, by one scan.
     for match in re.finditer(r"<!--.*?-->|\{/\*.*?\*/\}", markup, re.DOTALL):
         raw = match.group(0)
         line = markup.count("\n", 0, match.start()) + 1
