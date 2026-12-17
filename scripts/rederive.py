@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     # The commit-pinned steps ask whether the tree is clean now, after the worktree-derived pins:
     # a pin this run just wrote makes the tree dirty, and a page or a stamp that names a commit
     # cannot be measured there. Skipping with that reason is the honest exit, not a refusal.
-    pins = max([_docs(root, _say, _census), _script_count(root), _reachable(root)])
+    pins = max([_docs(root, _say, lambda: _census(root)), _script_count(root), _reachable(root)])
     worst = max([pins, _report(root, _clean(root)), _stamps(root, _clean(root))])
     if worst == 0:
         _say("done", "every pin matches this tree")
