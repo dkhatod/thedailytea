@@ -41,6 +41,20 @@ a judgement and the report states how many flips move the bar.
   verdict; only failures/rows of a run), a mutation or asset build (writes branches, fonts, toml),
   a doc generator, a driver/mechanism whose page lives in another module, or a CLI echo (a path).
 
+**Page byte baselines.** `census.py` does not re-run these, recorded from clean worktrees at the
+doc's header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B, 71
+checks) is exact where the tree is clean; **four** entries below are **observed ranges across
+clean worktrees** and **two** are **path-printing** (store a constant plus a path factor).
+`scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes a coworktree clean worktree
+that carries `harness-local/`; a bare `git worktree add` gives 7 904 B, below the floor), `quick`
+~15 s and `selftest` (~60 s) move with red rows and timings (quick 35 935/36 336 B, selftest brief
+636/743-858 B, `--full` 4 842-5 067 B). `test-taxonomy --report` and `test_value --report`'s
+refusal print the repo path and nothing else that moves: store `fixed` = bytes minus the printed
+path and `path_factor` = how many times the path is printed, so expected bytes in any clean
+worktree are `fixed + path_factor * len(str(ROOT))` (recorded observations: 2 197 + 2 * 19 = 2 235
+B and 2 197 + 2 * 23 = 2 243 B; 442 + 1 * 19 = 461 B and 442 + 1 * 23 = 465 B). Caveat: worklogs,
+host timings and red rows move the ranged entries between clean worktrees of the same sha.
+
 Run: `uv run python evidence/projection/census.py` (writes evidence/projection/census.json).
 """
 
@@ -217,20 +231,6 @@ PAGE_HALVES: tuple[str, ...] = (
 #: The gate `explain` measures for the one-gate page, named so the doc can quote it.
 EXPLAIN_GATE = "sabotage"
 
-#: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B,
-#: 71 checks) is exact where the tree is clean; **four** entries below are **observed ranges
-#: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
-#: factor). `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes a coworktree
-#: clean worktree that carries `harness-local/`; a bare `git worktree add` gives 7 904 B, below
-#: the floor), `quick` ~15 s and `selftest` (~60 s) move with red rows and timings (quick
-#: 35 935/36 336 B, selftest brief 636/743-858 B, `--full` 4 842-5 067 B). `test-taxonomy
-#: --report` and `test_value --report`'s refusal print the repo path and nothing else that moves:
-#: store `fixed` = bytes minus the printed path and `path_factor` = how many times the path is
-#: printed, so expected bytes in any clean worktree are `fixed + path_factor * len(str(ROOT))`
-#: (recorded observations: 2 197 + 2 * 19 = 2 235 B and 2 197 + 2 * 23 = 2 243 B; 442 + 1 * 19 = 461
-#: B and 442 + 1 * 23 = 465 B). Caveat: worklogs, host timings and red rows move the ranged entries
-#: between clean worktrees of the same sha.
 RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
