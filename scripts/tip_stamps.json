@@ -8,20 +8,20 @@
     },
     "parity": {
       "inputs": "cedc697210b1dac5",
-      "seconds": 8.5,
-      "sha": "3fc4b8f7d",
+      "seconds": 7.7,
+      "sha": "8da3b1ab3",
       "state": "red"
     },
     "sabotage": {
       "inputs": "5779d8c29948176d",
-      "seconds": 116.5,
-      "sha": "3fc4b8f7d",
+      "seconds": 115.1,
+      "sha": "8da3b1ab3",
       "state": "red"
     },
     "scenarios": {
-      "inputs": "386ae09d50ae274e",
-      "seconds": 4.8,
-      "sha": "3fc4b8f7d",
+      "inputs": "b4b73c8ca2172b33",
+      "seconds": 4.1,
+      "sha": "8da3b1ab3",
       "state": "green"
     }
   }
