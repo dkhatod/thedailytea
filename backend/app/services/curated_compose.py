@@ -658,7 +658,7 @@ class CuratedComposeService:
         cut_rule: CutRule,
         style: Style | None = None,
         fullest_desk: str | None = None,
-        executor: object | None = None,
+        executor: fanout_mod.Executor | None = None,
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from app.compose_families import OnStage
 from app.curated.contracts.common import Reason
@@ -169,7 +169,7 @@ def walked(
             bucket[one] = value
         return charges, paper, step, charged
 
-    counted_compose.batch = counted_batch
+    cast(Any, counted_compose).batch = counted_batch
 
     reused_steps: list[int] = []
 

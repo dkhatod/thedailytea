@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
+from typing import Any, cast
 
 from app.compose_families import OnStage
 from app.curated.contracts.absence import withdraw
@@ -130,6 +131,8 @@ def compose(
     )
 
     memo = memo_mod.active()
+    if memo is None:  # pragma: no cover - @scoped always sets one
+        raise FlowError("compose ran outside its request memo")
     workers = executor if executor is not None else fanout.SerialExecutor()
 
     def critique(paper: PagePlan) -> PagePlan:
@@ -211,7 +214,7 @@ def compose(
                 composed_at, workers, style, chosen, facts, cuts, frame, step_list, cost_fn
             )
 
-        composed_at.batch = batch
+        cast(Any, composed_at).batch = batch
         return composed_at
 
     def run(

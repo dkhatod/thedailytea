@@ -13,6 +13,7 @@ promises the composer rests on:
 from __future__ import annotations
 
 import dataclasses
+from typing import Any, cast
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import TypeScale
@@ -111,11 +112,16 @@ def test_the_render_cache_keys_on_every_block_context_field() -> None:
     assert set(changes) == {f.name for f in dataclasses.fields(BlockContext)}
     for name, value in changes.items():
         other = _render_key(
-            style, "row-cell-brief", dataclasses.replace(real, **{name: value}), 220, cuts, None
+            style,
+            "row-cell-brief",
+            cast(Any, dataclasses.replace)(real, **{name: value}),
+            220,
+            cuts,
+            None,
         )
         assert other != base, f"the render key ignores BlockContext.{name}"
     # A blocked context (one carrying an unpinnable object) is never cached.
-    blocked = dataclasses.replace(real, picture=object())
+    blocked = cast(Any, dataclasses.replace)(real, picture=object())
     assert _render_key(style, "row-cell-brief", blocked, 220, cuts, None) is None
 
 

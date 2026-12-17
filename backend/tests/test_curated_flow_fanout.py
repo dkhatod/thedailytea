@@ -9,7 +9,8 @@ as the serial executor.
 from __future__ import annotations
 
 import dataclasses
-from typing import Any
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, cast
 
 from app.curated import fanout
 from app.curated.flow import fill_ladder, search
@@ -26,12 +27,12 @@ class PlainExecutor:
         self.width = width
         self.batches: list[int] = []
 
-    def map(self, tasks):
-        tasks = list(tasks)
-        self.batches.append(len(tasks))
-        values = [None] * len(tasks)
-        for index in reversed(range(len(tasks))):
-            values[index] = tasks[index]()
+    def map(self, tasks: Sequence[Callable[[], Any]]) -> list[Any]:
+        items = list(tasks)
+        self.batches.append(len(items))
+        values: list[Any] = [None] * len(items)
+        for index in reversed(range(len(items))):
+            values[index] = items[index]()
         return values
 
 
@@ -49,8 +50,9 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
     fake = PlainExecutor()
     style_any: Any = None
     frame_any: Any = None
+    cand_any: Any = object()
     serial = search.best_at(
-        style_any, style_any, {}, {}, frame_any, steps, object(), compose_at, cost
+        style_any, style_any, {}, {}, frame_any, steps, cand_any, compose_at, cost
     )
     made.clear()
 
@@ -72,9 +74,9 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
                 chosen = row
         return charges, chosen[1], chosen[0], chosen[2]
 
-    compose_at.batch = batch
+    cast(Any, compose_at).batch = batch
     batched = search.best_at(
-        style_any, style_any, {}, {}, frame_any, steps, object(), compose_at, cost
+        style_any, style_any, {}, {}, frame_any, steps, cand_any, compose_at, cost
     )
     assert serial == batched == (0.5, 0.5)
     assert fake.batches == [1], "one batch carried every step"
@@ -131,8 +133,8 @@ def test_the_fill_ladder_keeps_the_serial_early_cut_and_the_same_caps(monkeypatc
         caps_out.clear()
         called: list[int] = []
 
-        def again(caps: dict[str, int]) -> Any:
-            end = int(caps["body"])
+        def again(caps: Mapping[str, int] | None) -> Any:
+            end = int((caps or {"body": 0})["body"])
             called.append(end)
             return PagePlanStub(end)
 

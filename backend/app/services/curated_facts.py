@@ -11,6 +11,7 @@ import hashlib
 import json
 from collections import OrderedDict
 from collections.abc import Mapping
+from typing import cast
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
@@ -105,7 +106,7 @@ def facts_with_memo(
     if hit is not None:
         ok, value = hit
         if ok:
-            return value
+            return cast(ItemFacts, value)
         raise FactsError(str(value))
     try:
         built = build_facts(

@@ -35,23 +35,23 @@ def fit_brief(
     the same cell the same question across every candidate of one walk.
     """
     memo = memo_mod.active()
-    if memo is not None:
-        key = (id(style), id(cuts), id(item), width, id(type_scale), lines)
-        hit = memo.briefs.get(key)
-        if (
-            hit is not None
-            and hit[0] is style
-            and hit[1] is cuts
-            and hit[2] is item
-            and hit[3] is type_scale
-        ):
-            memo.hits["brief"] += 1
-            return hit[4]
+    if memo is None:
+        return _fit_brief(style, cuts, item, width, type_scale, lines)
+    key = (id(style), id(cuts), id(item), width, id(type_scale), lines)
+    hit = memo.briefs.get(key)
+    if (
+        hit is not None
+        and hit[0] is style
+        and hit[1] is cuts
+        and hit[2] is item
+        and hit[3] is type_scale
+    ):
+        memo.hits["brief"] += 1
+        return hit[4]
     value = _fit_brief(style, cuts, item, width, type_scale, lines)
-    if memo is not None:
-        memo.misses["brief"] += 1
-        memo.briefs[key] = (style, cuts, item, type_scale, value)
-        memo._bounded(memo.briefs)
+    memo.misses["brief"] += 1
+    memo.briefs[key] = (style, cuts, item, type_scale, value)
+    memo._bounded(memo.briefs)
     return value
 
 
