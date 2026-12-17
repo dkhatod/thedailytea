@@ -22,6 +22,8 @@
 {"t": "2026-12-16T21:07:00-05:00", "stamp": "observed", "cmd": "compare.py DB_A=_c_before DB_B=_c_after; findings_diff.py", "exit": 0, "why": "page identity: items identical 5/5, 29 derived leaves/edition, only tried differs (2 findings/edition); candidate_budget identical"}
 {"t": "2026-12-16T21:12:00-05:00", "stamp": "derived", "cmd": ".venv/bin/python scripts/check_sizes.py --changed 3b2992c3e", "exit": 0, "why": "first red: arrange.py 348/338, search.py 392/369 -> split the offer to flow/arrangement_offer.py; now 337/338, 359/369, new file 38"}
 {"t": "2026-12-16T21:16:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=3b2992c3e", "exit": 2, "why": "static green (19 passed, ruff, format, pyrefly, card, sizes); its make tests stage selected 254 of 823 files for the flow import closure and was killed at the 600 s timebox (exit 124); rerun with TIMEOUT=2300 in the background"}
+{"t": "2026-12-16T21:22:00-05:00", "stamp": "observed", "cmd": "make verify-static-changed BASE=3b2992c3e; scripts/static_delta.py --base 3b2992c3e", "exit": 0, "why": "static green at the tip (5 files; ruff/format/pyrefly 0 introduced, 0 pre-existing; sizes 0 over); static_delta PASS"}
+{"t": "2026-12-16T21:25:00-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "65/66 pass, 0 of 4 walls stale; the 1 red is the lander's suite receipt (evidence/suite_green.json read at e058b0691 = origin/land/final5's tree) — reproduced at base 3b2992c3e in a detached worktree: 65/67, 2 red (the same suite receipt + the scenarios wall this lane re-read)"}
 ```
 
 ## 1. Where I started, and why there
@@ -89,7 +91,14 @@ asks for: the study's lever ranking is pre-templates.
 ## 6. Where I waited
 
 - `make verify-changed BASE=3b2992c3e` tests stage: 602.9 s then killed (exit 124, 600 s timebox);
-  the memguard row copy was killed at the same moment. Re-run with `TIMEOUT=2300` in the background.
+  the memguard row copy was killed at the same moment. Re-run with `TIMEOUT=2300` in the background
+  (`make tests FILES="<254 files>"`, the file list from `verify_changed.py --plan`).
+- `make tip-audit ARGS=--require-tip` at the lane tip: 65/66, the one red is `suite green at this
+  tree` — the receipt's digest is over the whole tracked tree and was read at `e058b0691`
+  (`origin/land/final5`); every lane tip diverges from it until the lander runs `make land-suite`.
+  Reproduced at base `3b2992c3e` (detached worktree): 65/67, the same red plus the `scenarios`
+  wall this lane then re-read. Not this lane's to run: `make land-suite` is the full suite and
+  `docs/harness/HEAD.md` forbids a wide gate in a lane.
 - The heavy `test_curated_crown.py` took 125.75 s (the 60 s stack dump printed during it).
 
 ## 7. What I would delete, and what I would keep
