@@ -1,6 +1,6 @@
 # repo-context-layers-pass3 — work log
 
-**Wall clock:** 2026-12-17T05:20:26-05:00 → (open)   **Commands:** 26   **Guarded seconds:** 103.1 s
+**Wall clock:** 2026-12-17T05:20:26-05:00 → 2026-12-17T05:27:00-05:00 (7 min after lane-start; work began ~05:05)   **Commands:** 15 (LOG rows)   **Guarded seconds:** 103.1 s (verify-changed) + 136.1 s + 133.4 s (sabotage wall, re-read twice as the census moved) + seam gate (3 checks)
 (verify-changed) + 136.1 s sabotage wall (re-read by rederive) + seam gate
 **Tip at start:** `9b69d8f89` (lane started ~05:00; `make lane-start` ran at 05:20 after recon and
 the first two commits — the opening row's clock is the reading, the work before it is in §1)
@@ -117,8 +117,8 @@ log. Started the lane with a merge of `lane/repo-context-layers-pass2` @ `299dce
 ## 6. Where I waited
 
 - `make verify-changed BASE=9b69d8f89`: 103.1 s (static 7.8 s + tests 93.7 s; 49 passed, 1 skipped).
-- `rederive.py` sabotage wall re-read because the merged census moved: 136.1 s, 47/47 BITE at
-  `73d68c48d`.
+- `rederive.py` sabotage wall re-read because the census moved: twice — 136.1 s, 47/47 BITE at
+  `73d68c48d`; 133.4 s, 47/47 BITE at `69fd97ebc`.
 - `make lane-start`: 10 s waiting for a capacity holder (`parameter-proofs` + `observe run`).
 - No other wait ≥ 30 s.
 
@@ -147,7 +147,8 @@ log. Started the lane with a merge of `lane/repo-context-layers-pass2` @ `299dce
   before the test change) — **evidenced**.
 - `verify-changed BASE=9b69d8f89`: 49 passed, 1 skipped, 0 failed, 103.1 s, peak 1143 MB, 3 selected
   test files at `f45111a0f` — **evidenced** (run `20261217T101742-78b30b39e8`).
-- Sabotage wall re-read: 47/47 BITE, 136.1 s at `73d68c48d` — **evidenced** (`scripts/tip_stamps.json`).
+- Sabotage wall re-read: 47/47 BITE, 136.1 s at `73d68c48d` and 133.4 s at `69fd97ebc` — **evidenced**
+  (`scripts/tip_stamps.json`).
 - Census consumers at the final tree: explain 88, selftest 87, tip-audit 83, scorecard 44
   (`88+87+83+44 = 302`) — **evidenced** (`evidence/projection/census.json`, re-derived at the final
   commit).
