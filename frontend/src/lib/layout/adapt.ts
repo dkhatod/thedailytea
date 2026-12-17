@@ -35,7 +35,7 @@ import type {
   TypeSpec,
 } from "./types";
 
-export const DEFAULT_PAPER_NAME = "The Daily Tea";
+export const DEFAULT_PAPER_NAME = "My paper";
 export const DEFAULT_TIMEZONE = "UTC";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
