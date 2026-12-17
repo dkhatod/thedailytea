@@ -303,3 +303,119 @@ def test_a_deselect_that_matched_nothing_says_so_on_the_summary(
     assert code == 0, lines
     assert " 2 passed," in lines[0] and " 0 deselected," in lines[0], lines
     assert any("matched nothing" in line and "--deselect" in line for line in lines), lines
+
+
+# --- the selected path is parallel at the profile clamp -------------------------------------------
+#
+# `make tests FILES=…` (the selected path of `make verify-changed`) ran pytest serially while
+# `make land-suite` was already parallel: a 28-file selection cost 249.5 s and a 254-file selection
+# hit the guard's 600 s timebox. More than one selected file now carries the shared worker flags
+# (`land_check.worker_flags` at `land_check.clamped_workers()`): 2 workers on `laptop-shared`, 4 on
+# `laptop-solo`, `-n auto` on `ci`. One file is one process already and pays no xdist startup.
+
+
+def _three_probe_files(tmp_path: Path) -> list[Path]:
+    files = []
+    for name in ("a", "b", "c"):
+        path = tmp_path / f"test_{name}.py"
+        path.write_text(
+            f"def test_{name}_1():\n    assert True\n\ndef test_{name}_2():\n    assert True\n"
+        )
+        files.append(path)
+    return files
+
+
+def test_a_multi_file_selection_carries_the_shared_worker_flags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    argv = tests_cmd.child(["a.py", "b.py"], [])
+    assert argv[argv.index("-n") + 1] == "2"
+    assert argv[argv.index("--dist") + 1] == "loadfile"
+    assert argv[argv.index("-p") + 1] == "no:randomly"
+
+
+def test_a_single_file_selection_stays_serial(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A one-file run is one process; xdist's worker spawn would only add startup."""
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    argv = tests_cmd.child(["a.py"], [])
+    assert "-n" not in argv and "--dist" not in argv and "no:randomly" not in argv
+
+
+def test_the_parallel_width_follows_the_profile_rung(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
+    argv = tests_cmd.child(["a.py", "b.py"], [])
+    assert argv[argv.index("-n") + 1] == "4"
+    monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    argv = tests_cmd.child(["a.py", "b.py"], [])
+    assert argv[argv.index("-n") + 1] == "auto", "ci names no width: no clamp"
+
+
+def test_a_malformed_worker_knob_refuses_before_anything_runs(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LAND_SUITE_WORKERS", "two")
+    code = tests_cmd.main(["--files", "a.py b.py"])
+    assert code == 2
+    assert "LAND_SUITE_WORKERS" in capsys.readouterr().err
+
+
+def _counts_for(files: list[Path], tmp_path: Path, flags: list[str], name: str) -> dict[str, int]:
+    written = tmp_path / f"{name}.json"
+    done = proc_run(
+        [sys.executable, "scripts/pytest_counts.py", *[str(one) for one in files], "-q", *flags],
+        cwd=REPO,
+        env={**os.environ, "TDTOBS_PYTEST_COUNTS": str(written)},
+        timeout=120,
+    )
+    assert done.code == 0, done.output
+    return json.loads(written.read_text(encoding="utf-8"))
+
+
+def test_xdist_counts_match_serial_counts_on_a_three_file_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The counts runner reads pytest's own buckets; xdist must not change any of them."""
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    files = _three_probe_files(tmp_path)
+    serial = _counts_for(files, tmp_path, [], "counts-serial")
+    argv = tests_cmd.child([str(one) for one in files], [])
+    flags = argv[argv.index("-n") :]
+    assert flags == ["-n", "2", "--dist", "loadfile", "-p", "no:randomly"], argv
+    parallel = _counts_for(files, tmp_path, flags, "counts-parallel")
+
+    assert parallel == serial
+    assert (parallel["collected"], parallel["passed"], parallel["failed"]) == (6, 6, 0)
+
+
+def test_an_observed_parallel_selection_still_records_one_test_bearing_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`observe run` wraps the whole xdist child: one run, six per-test rows."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    monkeypatch.setenv("TDTOBS_TESTS_OBSERVE", "verify-changed")
+    files = _three_probe_files(tmp_path)
+
+    code = tests_cmd.main(
+        ["--files", " ".join(str(one) for one in files), "--mem", "1500", "--timeout", "180"]
+    )
+
+    lines = capsys.readouterr().out.splitlines()
+    assert code == 0, lines
+    assert lines[0].startswith("tests: 6 passed, 0 failed"), lines
+
+    sys.path.insert(0, str(REPO / "harness" / "bin"))
+    from tdt_test_visibility import lake  # noqa: PLC0415  # pyrefly: ignore[missing-import]
+
+    conn = lake.connect(read_only=True)
+    try:
+        rows = conn.execute(
+            "SELECT r.run_id,"
+            " (SELECT count(*) FROM test_results tr WHERE tr.run_id = r.run_id)"
+            " FROM runs r WHERE r.stage = 'verify-changed'"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert len(rows) == 1, rows
+    assert rows[0][1] == 6, rows

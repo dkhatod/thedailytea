@@ -322,3 +322,41 @@ def test_pins_refuses_a_dirty_tree_and_reds_naming_a_rewritten_stale_pin(tmp_pat
     code, why = land_check.pins(root, run=fake)
     assert code == 1, why
     assert "scripts/reachable_pins.json" in why and "commit the re-derivation" in why
+
+
+# --- one owner for the worker flags and the profile clamp -----------------------------------------
+#
+# The selected path (`tests_cmd.child`) and the full suite (`suite_argv`) both run pytest in
+# parallel through these two functions: `worker_flags` is the one spelling of `-n <width> --dist
+# loadfile -p no:randomly`, and `clamped_workers` resolves the width against the capacity profile
+# (`2` laptop-shared, `4` laptop-solo, the knob as asked on `ci`, which names no width).
+
+
+def test_worker_flags_is_the_one_spelling_of_the_parallel_flags() -> None:
+    assert land_check.worker_flags("2") == ("-n", "2", "--dist", "loadfile", "-p", "no:randomly")
+
+
+def test_the_clamp_picks_two_four_or_none_from_the_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    assert land_check.clamped_workers() == "2"
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
+    assert land_check.clamped_workers() == "4"
+    # `ci` names no width: the knob stays as asked, so xdist's own one-per-core stands.
+    monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    assert land_check.clamped_workers() == "auto"
+
+
+def test_the_worker_knob_is_honoured_and_clamped_by_the_rung(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(land_check.WORKERS_ENV, "3")
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    assert land_check.clamped_workers() == "2", "an explicit 3 on a 2-worker rung is clamped"
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
+    assert land_check.clamped_workers() == "3"
+    monkeypatch.setenv("TDTOBS_PROFILE", "ci")
+    assert land_check.clamped_workers() == "3"
+    monkeypatch.setenv(land_check.WORKERS_ENV, "two")
+    with pytest.raises(land_check.SuiteConfigError, match=land_check.WORKERS_ENV):
+        land_check.clamped_workers()
