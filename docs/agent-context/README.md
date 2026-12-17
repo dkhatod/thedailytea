@@ -6,13 +6,17 @@ it plays there (an engine stage, a gate, a probe, a registry row). A directory t
 `CONTEXT.md` beside it states what that path means in the sections of
 `docs/agent-context/TEMPLATE.md`.
 
-A `CONTEXT.md` **points at** the doc whose frontmatter carries `governs:` and `verified:` and at the
-enforceable config — `pyproject.toml` import-linter contracts, `harness/harness.toml` seams and doc
-triggers, `scripts/check_sizes.py` scopes — and never restates a rule those files own. One owner per
-fact: the config is the rule, the doc is the contract, `CONTEXT.md` is the route between a path and
-them. Name paths repo-relative in backticks (a file like `backend/app/curated/contracts/common.py::Reason`
-or a target like `Makefile::verify-docs`); `scripts/tests/test_agent_context_layers.py` holds the
-headings, the paths and the table below.
+A `CONTEXT.md` **points at** the doc that governs its directory — where that doc's frontmatter carries
+`governs:` and `verified:` the pointer relies on it, and where it does not, `scripts/check_doc_freshness.py`
+reports the doc unverified (several rows below name a governing doc with no such frontmatter
+today) — and at the enforceable config — `pyproject.toml` import-linter contracts, `harness/harness.toml`
+seams and doc triggers, `scripts/check_sizes.py` scopes — and never restates a rule those files own. One
+owner per fact: the config is the rule, the doc is the contract, `CONTEXT.md` is the route between a path
+and them. Name paths repo-relative in backticks (a file like `backend/app/curated/contracts/common.py::Reason`
+or a target like `Makefile::verify-docs`); a bare filename is read as a sibling of the context file (or at
+the repository root when it is there), and a token containing a slash is always a repository path from
+the root, so a shorthanded directory fails until it is spelled out. `scripts/tests/test_agent_context_layers.py`
+holds the headings, the paths, the deny list of root-owned rules and the table below.
 
 ## Layers
 
@@ -22,7 +26,7 @@ headings, the paths and the table below.
 | `backend/app/composition/` | `backend/app/composition/CONTEXT.md` | `docs/composition.md` (superseded for the page model), `harness/harness.toml` | the legacy composer pipeline still used by legacy editions |
 | `backend/app/core/` | `backend/app/core/CONTEXT.md` | `docs/ARCHITECTURE.md`, `docs/extension-seams.md`, `backend/app/core/models/README.md` | pure helpers, preference rules, the ONNX picture models |
 | `backend/app/services/` | `backend/app/services/CONTEXT.md` | `docs/ARCHITECTURE.md`, `docs/user-flows.md` | orchestration, job stages, the persistence boundary |
-| `backend/app/repositories/` | `backend/app/repositories/CONTEXT.md` | `docs/data-model.md`, `docs/schema.md` | the only SQL, scoped per `user_id`; append-only tables |
+| `backend/app/repositories/` | `backend/app/repositories/CONTEXT.md` | `docs/data-model.md`, `docs/schema.md` | the only SQL in the app; the scoping and immutability rules are `AGENTS.md`'s |
 | `scripts/` | `scripts/CONTEXT.md` | `docs/harness/MAP.md`, `docs/harness/README.md` | gates, views and probes; the three-state exit |
 | `harness/` | `harness/CONTEXT.md` | `harness/README.md`, `docs/harness/MAP.md` | imported primitives and the fact registries |
 | `docs/` | `docs/CONTEXT.md` | `docs/README.md`, `docs/decision-guide.md` | intent, contracts, ADRs, the harness standard |
@@ -33,9 +37,11 @@ headings, the paths and the table below.
    headings and the two lines under the title.
 2. Fill each section with durable facts verified against today's code: the path's layer and role,
    the one contract, the flow in about five lines, the command that proves it, the risk to recheck.
-3. Point at the governing doc (with `governs:`/`verified:`) and at the enforceable config; do not
-   copy a rule from `backend/AGENTS.md`, `pyproject.toml` or `harness/harness.toml`.
-4. Write every repository path you name repo-relative in backticks.
+3. Point at the governing doc — and, when its frontmatter has no `governs:`/`verified:`, say the page
+   is unverified — and at the enforceable config; do not copy a rule from `AGENTS.md`,
+   `backend/AGENTS.md`, `pyproject.toml` or `harness/harness.toml`.
+4. Write every repository path you name repo-relative in backticks, or as a bare filename that is a
+   sibling of the context file.
 5. Add a row to `## Layers` above, then run `uv run pytest scripts/tests/test_agent_context_layers.py -q`
    and `make verify-docs BASE=<integration-ref>`.
 
@@ -45,8 +51,9 @@ The context files are additive; renames and moves would collide with the unlande
 these wait for the queue to drain:
 
 - split `backend/app/services/` and `backend/app/curated/` by domain;
-- rename the `backend/app/composition/` files whose names lie about their role (`walk.py`,
-  `layout.py`, `plan.py`);
+- rename the `backend/app/composition/` files whose names lie about their role
+  (`backend/app/composition/walk.py`, `backend/app/composition/layout.py`,
+  `backend/app/composition/plan.py`);
 - build `make where PATH=…` as a reader of facts owned elsewhere (`governs:`, `harness/harness.toml`
   seams, `scripts/explain_targets.py`, `scripts/check_sizes.py` scope, the next doc) — after the
   context files exist, not before;

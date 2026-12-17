@@ -3,14 +3,20 @@
 `docs/agent-context/README.md` owns the convention (`path = <layer>/<role>`, a `CONTEXT.md`
 beside the directory in the `docs/agent-context/TEMPLATE.md` shape). A context file that loses a
 section, names a path that moved, or sits beside a directory the index forgot is a reader sent to
-a dead end, so this gate listens to the three facts a doc cannot assert for itself:
+a dead end, so this gate listens to the facts a doc cannot assert for itself:
 
 - a context file keeps every heading and metadata line the template carries, in the template order;
-- every repository path it names (and the index names) exists, and a `::symbol` is defined there;
-- the directories the index lists are exactly the directories that carry a `CONTEXT.md`.
+- every path it names (and the index names) exists, and a `::symbol` is defined there. A token with
+  a `/` is a repository path from the root; a bare filename (`walk.py`) is one too when the root
+  has it (`pyproject.toml`) or beside the context file (`backend/app/composition/walk.py`); a
+  shorthanded directory (`flow/`) is read from the root and so fails until it is spelled out;
+- the directories the index lists are exactly the directories that carry a `CONTEXT.md`;
+- no context file copies a rule the repository root already owns sentence-for-sentence
+  (`AGENTS.md` "Non-negotiable contracts"); it points at the owner.
 
-What it cannot see: whether the prose is still the right summary of the code. It proves the pointer
-resolves, never that the contract in the section still describes today's behaviour.
+What it cannot see: whether the prose is still the right summary of the code, or whether a
+paraphrase of a root rule is still a copy. It proves the pointer resolves, never that the contract
+in the section still describes today's behaviour.
 """
 
 from __future__ import annotations
@@ -32,6 +38,19 @@ BACKTICK = re.compile(r"`([^`\n]+)`")
 HEADING = re.compile(r"^## (.+?)\s*$", re.M)
 LINE_NUMBER = re.compile(r":\d+(?:-\d+)?$")
 TOP_LEVEL = {"Makefile", "AGENTS.md", "pyproject.toml"}
+#: A dotted token is a filename only when its suffix is one of these; a bare dotted word
+#: (`app.features`, `self.user_id`) is prose about a module attribute, not a path.
+FILE_SUFFIXES = {".py", ".md", ".json", ".toml", ".ts", ".svelte", ".yml", ".yaml", ".sql", ".tsv"}
+#: The family name the convention itself defines, so it names a kind of file, not one of them.
+FAMILY = {"CONTEXT.md"}
+#: Sentences `AGENTS.md` owns; found verbatim in a `CONTEXT.md` they are a second home for a rule.
+ROOT_OWNED = (
+    "append-only",
+    "Never log secrets",
+    "404, not 403",
+    "{kind, code, params}",
+    "Plugins import only the SDK",
+)
 
 
 def _context_files() -> list[Path]:
@@ -78,17 +97,23 @@ def _path_tokens(text: str) -> list[str]:
         token = raw.strip()
         if not token or any(ch in token for ch in " <>*?=$|\"'(),…"):
             continue
-        base = LINE_NUMBER.sub("", token.split("::", 1)[0]).rstrip("/")
-        if base in TOP_LEVEL or "/" in base:
+        base = LINE_NUMBER.sub("", token.split("::", 1)[0])
+        if not base or base in FAMILY:
+            continue
+        if base in TOP_LEVEL or "/" in base or Path(base).suffix in FILE_SUFFIXES:
             found.append(token)
     return found
 
 
-def _check_token(token: str, where: str) -> None:
+def _check_token(token: str, where: str, here: Path) -> None:
     path_part, _, symbol = token.partition("::")
-    path_part = LINE_NUMBER.sub("", path_part).rstrip("/")
-    path = ROOT / path_part
+    path_part = LINE_NUMBER.sub("", path_part)
+    bare = "/" not in path_part
+    path = ROOT / path_part.rstrip("/")
+    if not path.exists() and bare:
+        path = here / path_part
     assert path.exists(), f"{where}: names `{token}` but {path_part} does not exist"
+    path_part = path.relative_to(ROOT).as_posix()
     if path_part == "Makefile" and symbol:
         targets = citations._targets(ROOT) or set()
         assert symbol in targets, (
@@ -146,4 +171,14 @@ def test_every_path_named_by_a_context_file_or_the_index_exists() -> None:
     for path in [*_context_files(), INDEX]:
         where = path.relative_to(ROOT).as_posix()
         for token in _path_tokens(path.read_text(encoding="utf-8")):
-            _check_token(token, where)
+            _check_token(token, where, path.parent)
+
+
+def test_no_context_file_copies_a_rule_the_repository_root_owns() -> None:
+    for path in _context_files():
+        where = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8")
+        for phrase in ROOT_OWNED:
+            assert phrase not in text, (
+                f"{where}: copies AGENTS.md's `{phrase}`; point at AGENTS.md instead"
+            )
