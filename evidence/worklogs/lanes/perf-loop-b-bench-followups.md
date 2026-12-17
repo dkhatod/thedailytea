@@ -212,7 +212,20 @@ Two bench runs of ~5 min each (`--record --label baseline`, `--label repeat-2`),
 code commits so the tree was clean and nothing else of mine was running (a lonely bench is the
 point: both p50s are the tolerance basis).
 
-## 10 · The one deletion I believe in
+## 10. Tools I did not use, and why
+
+- `make find` — `not_used`: the brief named the files and the symbols; `git grep` was enough.
+- `make explain` — `not_used`: the gates involved (`check-sizes`, `parameter-proofs`) printed their
+  own refusal text, which named the file and the number.
+- `make cost` — `not_used`: the bench is the only long command (~5 min a run, measured twice) and it
+  is a probe, not a suite; the rest is seconds.
+- `make verdict` — `not_used`: no merge; `make reds` is the whole-tree question and the only
+  whole-tree reds here are the merge-only ones fixed in §13.
+- `make lanes` — `not_used`: one worktree; the merge of A's branch is the only overlap and it was
+  reviewed conflict-by-conflict.
+- `make lane-start` — `run`: it repaired this hand-written log (see the LOG's opening row).
+
+## 10b · The one deletion I believe in
 
 The `share` fraction key: the record had a 0-1 `share` while the report printed `share_pct`, and the
 pin reads both. One key, one unit (`share_pct`), one rounding (1 decimal) owned by
