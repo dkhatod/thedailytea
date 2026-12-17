@@ -19,8 +19,10 @@ PINNED_ROWS_50 = "f5a7ab004a943f4439842093d4fe2ffda0ca10797bfaedbeaa63ba33fc65cb
 #: this branch adds scripts/land_check.py and scripts/tests/test_land_check.py to that set;
 #: land/final5 adds scripts/tests/test_view_claims.py; test-window-receipts adds
 #: reports_sql/_catalogue.py, reports_sql/windows.py, verify_selection.py,
-#: test_visibility_report_windows.py and test_verify_changed_selection.py.
-PINNED_WRITTEN_50 = "db871e1268c471c962bc9603960ad610edd9a9b1483742ea915bd980e3f71e5c"
+#: test_visibility_report_windows.py and test_verify_changed_selection.py; the
+#: selection-record-default merge of lane/selection-cost-pass2 onto final5 re-pinned the
+#: union (final5's files + the stack's).
+PINNED_WRITTEN_50 = "db6b192e97e1b170d5f5745dd97f20d97d69ee784d66f3ba6b704548d75d8d61"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
