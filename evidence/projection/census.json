@@ -2033,8 +2033,8 @@
    ]
   },
   "selftest": {
-   "total": 86,
-   "code": 31,
+   "total": 87,
+   "code": 32,
    "docs": 7,
    "tests": 23,
    "records": 25,
@@ -2065,6 +2065,7 @@
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
+    "scripts/size_budgets.json",
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
@@ -2151,8 +2152,8 @@
    ]
   },
   "scorecard": {
-   "total": 44,
-   "code": 19,
+   "total": 45,
+   "code": 20,
    "docs": 11,
    "tests": 2,
    "records": 12,
@@ -2175,6 +2176,7 @@
     "scripts/ops.py",
     "scripts/reachable_pins.json",
     "scripts/report.py",
+    "scripts/size_budgets.json",
     "scripts/trial_report.py"
    ],
    "test_files": [
