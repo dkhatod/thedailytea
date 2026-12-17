@@ -18,16 +18,19 @@ Worktree: `/tmp/wt-pla3`.
 - Budgets/pins: `test_worker_ingest_telemetry.py` 73 (new), reap test 53 (was 57); `size_budgets.json` written;
   both 50-line pins recomputed to `74104087d455e13d2163768c3494675f8878e264671592c1eb03c8c15acee6fc`.
 - `docs/testing-visibility.md` §3b names the per-family dedupe; `docs/concepts.md` re-derived (`_run_ingest` 2 -> 3).
+- Derived at the final tree: census 95 (`tip-audit` 71 / records 32), report page --check green, tip_stamps re-read
+  parameter-proofs (17/17, 318.5 s), scenarios (49, 6.1 s), parity (76, 10.0 s) at `bc86bd330`.
 
-## Checks so far (at 2ef06c77e)
-- owning 45-test set green (2.94 s); mutations A-D red; `make verify-changed BASE=0b72cfedc` green (59 files,
-  672 passed, 0 failed, 90 skipped, 103.8 s); `check_sizes --changed 0b72cfedc` 0 over budget/ceiling;
-  `make verify-static-delta BASE=0b72cfedc` PASS; seam gate exit 0 no seam touches.
+## Final checks (at ec02cc405 before worklog LOG rows)
+- owning 45-test set green (3.39 s); `make verify-changed BASE=0b72cfedc` green (59 files, 672 passed, 0 failed,
+  90 skipped, 222.4 s incl. ~140 s capacity wait); `check_sizes --changed 0b72cfedc` 10 files 0 over budget/ceiling;
+  `make verify-static-delta BASE=0b72cfedc` PASS 0 introduced; seam gate exit 0 no seam touches;
+  `make tip-audit ARGS=--require-tip` 65/66 exit 2 — the 1 red is the lander's stale `suite_green.json`
+  (`make land-suite` NOT run), 0 of 4 walls STALE.
 
 ## Next command
-Commit worklog + STATE + concepts; run `uv run python scripts/rederive.py` on the clean tree; commit derived;
-`make tip-audit ARGS=--require-tip` (expect the 1 lander land-suite receipt red); append final LOG rows; final
-`make verify-changed BASE=0b72cfedc` / checks at the final tip.
+Push/handoff to the lander: no merge, no push by this lane. The lander owns `make land-suite` receipt and the
+stacked-lane merge of telemetry-chain-pass2 + this lane.
 
 ## Open question
 `make verdict` not run (brief did not list it; pass2 recorded stacked-lane UNKNOWN escalations on worker.py

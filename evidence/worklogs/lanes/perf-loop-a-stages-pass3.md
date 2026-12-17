@@ -1,7 +1,7 @@
 # perf-loop-a-stages-pass3 — work log
 
-**Wall clock:** 2026-12-17T00:58-05:00 (worktree created) → 2026-12-17T01:15-05:00 (~17 min, worklog first pass)
-**Commands:** ~45   **Guarded seconds:** verify-changed 103.8 s (static 8.3 + tests 91.2), owning set 2.94 s, static delta ~? s, mutations ~1.5 s total
+**Wall clock:** 2026-12-17T00:58-05:00 (worktree created) → 2026-12-17T01:27-05:00 (~28 min)
+**Commands:** ~65   **Guarded seconds:** verify-changed 103.8 s + 222.4 s (static 8.3 + 7.7, tests 91.2 + 210.7 incl. capacity waits), walls re-read 334.6 s (parameter-proofs 318.5 + scenarios 6.1 + parity 10.0), owning sets 2.94 s + 3.39 s, mutations ~1.5 s total
 **Tip at start:** `0b72cfedc` (`lane/perf-loop-a-stages-pass2`)   **Tip at end:** see `git log -1`   **Files touched:** 12 code/doc + concepts + worklog/STATE + derived
 
 ## LOG
@@ -24,6 +24,14 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=0b72cfedc", "exit": 0, "why": "PASS: ruff/format/pyrefly/sizes 0 introduced, 0 pre-existing"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0b72cfedc", "exit": 0, "why": "no seam touches; doc change advisory only"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/concepts.py --write", "exit": 0, "why": "1177 shared from 2636; _run_ingest consumer row 2 -> 3"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (run 1, clean tree)", "exit": 0, "why": "census 95 updated; EXPECTED 170/reachable 305 unchanged; report+stamps skipped (census write dirtied the tree)"}
+{"t": null, "stamp": "none", "cmd": "git commit chore(derive): census after lane worklog (bc86bd330)", "exit": 0, "why": "census tip-audit total 70 -> 71, records 31 -> 32"}
+{"t": "~2026-12-17T01:21-05:00", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (run 2, clean tree at bc86bd330)", "exit": 0, "why": "census/EXPECTED/reachable unchanged; report --check green; walls re-read: parameter-proofs green 318.5 s (17/17), scenarios 6.1 s (49 cases), parity 10.0 s (76 passed); tip_stamps recorded"}
+{"t": "2026-12-17T01:22-05:00", "stamp": "observed", "cmd": "git commit chore(walls): ... (bc86bd330 -> ec02cc405)", "exit": 0, "why": "tip_stamps.json committed"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "65/66 pass, 1 red = suite_green.json stale (lander's; land-suite NOT run), 0 of 4 walls STALE at ec02cc405"}
+{"t": "2026-12-17T01:22:56-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=0b72cfedc (final code+derived tip)", "exit": 0, "why": "green: 59 files, 672 passed, 0 failed, 90 skipped, static 7.7 s + tests 210.7 s = 222.4 s (capacity wait ~140 s)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest <owning 45-test set> -q (final tip)", "exit": 0, "why": "45 passed in 3.39 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 0b72cfedc / seam check / make verify-static-delta BASE=0b72cfedc (final tip)", "exit": 0, "why": "10 changed files 0 over budget/ceiling; no seam touches; static_delta PASS 0 introduced"}
 ```
 
 ## 1. Where I started, and why there
@@ -102,7 +110,11 @@ is pass2 @ `0b72cfedc` and no merge was needed. Two premises needed correcting a
 
 - `make verify-changed BASE=0b72cfedc` **103.8 s** (static 8.3 s + 59 test files / 672 passed / 90 skipped 91.2 s),
   including **~16 s capacity wait** while two other lanes held cpu 4/4 (`parameter_proofs`, `observe run verify-changed`).
-- Owning 45-test set: 2.94 s. Static delta / seam gate / check_sizes: each a few seconds. Mutations: ~1.5 s total.
+- `make verify-changed BASE=0b72cfedc` (final tip) **222.4 s** (static 7.7 s + tests 210.7 s): the child tests took 72 s
+  and the gate waited ~140 s on the shared cpu pool (`capacity: waiting ... / 900 s` lines).
+- `rederive.py` run 2 walls re-read **334.6 s**: parameter-proofs green **318.5 s** (was measured 95.1 s at an older
+  tree), scenarios **6.1 s** (49 cases), parity **10.0 s** (76 passed); then `tip-audit` 65/66 exit 2.
+- Owning 45-test set: 2.94 s then 3.39 s. Static delta / seam gate / check_sizes: each a few seconds. Mutations: ~1.5 s total.
 - No DB, compose, or lock waits.
 
 ## 7. What I would delete, and what I would keep
