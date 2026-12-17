@@ -16,3 +16,8 @@ report. No merge, no push.
 Last thing that worked: mutation proofs red (guard removed -> 2 failed, 21 passed; `--force` added
 -> test_the_push_argv_is_a_plain_fast_forward_push failed), `make verify-changed BASE=4084304d0`
 green (23 passed, static 7.7 s + tests 14.8 s).
+
+Worklog: `evidence/worklogs/lanes/land-train-pass2.md` (lint-clean for this lane; repo `make
+log-lint` stays red on 25 pre-existing tracked logs). Checks at 281694196: verify-changed green
+(23 passed, 26.2 s), check_sizes 0 over, static_delta PASS, tip-audit 65/66 (suite receipt stale,
+the lander's).
