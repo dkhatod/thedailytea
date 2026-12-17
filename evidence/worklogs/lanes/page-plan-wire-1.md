@@ -30,6 +30,17 @@
 {"t": "~16:28", "stamp": "observed", "cmd": "uv run python scripts/rederive.py (attempt 4, after committing 3 stamps)", "exit": 0, "why": "every pin matches this tree; parameter-proofs green 17/17 at ff25f916c"}
 {"t": "~16:30", "stamp": "observed", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "69/70 pass; 0/4 walls stale; the one red is the lander's suite receipt stale (receipt = lander's)"}
 {"t": "~16:35", "stamp": "observed", "cmd": "make verify-changed BASE=0ddc4e9c1 (final run at ea98c347e)", "exit": 1, "why": "tests: 1279 passed / 2 failed / 1 skipped / 1 teardown error · 254 s peak 1265 MB; static stage green 16 files; 2 failed = source-plugin pre-existing at base; error = migration DROP DATABASE WITH FORCE privilege under concurrent lane load, passed standalone in 2.40 s"}
+{"t": "2026-12-17T17:00:00-05:00", "stamp": "derived", "cmd": "git merge origin/land/final5 (ab6df69e9) in lane/page-plan-wire-1-pass2", "exit": 0, "why": "6 derived conflicts: blind_pins 15 derived by impact.blind_files (land deleted check_page_contract/gen_font_metrics; lane gave gen_schema_doc a consumer), sabotage find 15->16, BLIND_PINNED 15, adr index/concepts/census/quote rederived; ADR-0196 collision -> page plan renumbered ADR-0197 (25 files)"}
+{"t": "~17:05", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_edition_plan_wire.py::test_an_older_editions_on_demand_wire_is_scoped_to_its_reader -q (pre-fix)", "exit": 1, "why": "red-first: owner warmed _WIRE_CACHE on an edition with no wire rows; stranger got 200 with 1294 gzip bytes instead of 404"}
+{"t": "~17:07", "stamp": "derived", "cmd": "same test after key = (user_id, edition_id, frame_id, page_n)", "exit": 0, "why": "green; mutation removing user_id reds with 1293 B"}
+{"t": "~17:09", "stamp": "derived", "cmd": "npx vitest run src/lib/curated/wire-identity.render.test.ts src/lib/reader/state.test.ts", "exit": 0, "why": "green: lead.json page 4 non-empty refs + unique story d-reading-r2 asserts non-null mapFramePage and seenItemIds; reading_order reorder fixture; mutations red (drop blocks/refs 1 failed; revert merge 1 failed)"}
+{"t": "~17:11", "stamp": "derived", "cmd": "uv run python backend/app/export_openapi.py; npx openapi-typescript@7.13.0 ../openapi.json -o src/lib/api/generated/client.ts", "exit": 0, "why": "ReaderPage optional-absent fields nullable, reading_order nullable, tags ['editions'] single; mutation restoring defaults reds test_reader_plan"}
+{"t": "~17:13", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_gen_schema_doc.py -q", "exit": 0, "why": "3 passed incl golden render(); mutation _fmt_type -> WRONG_OUTPUT reds"}
+{"t": "~17:16", "stamp": "observed", "cmd": "dev DB read-only measurement via reader_plan.wire_artifacts() (script in worktree, deleted)", "exit": 0, "why": "canonical sorted-key gzip stored 84,628/746,562/66,959; projection 31,724/122,251/36,191; page1 1,184/2,251/1,863; median page 2,452/3,074/2,550; publish 20.5 ms median of 7 runs"}
+{"t": "~17:19", "stamp": "derived", "cmd": "uv run pytest backend/tests/test_reader_plan.py test_edition_plan_wire.py test_edition_plan_api.py test_plan_wire_repo.py test_curated_page_plans_repo.py test_edition_preview_curated.py test_openapi_artefact_is_fresh.py test_openapi_edition_fields.py test_migration_graph.py -q (TEST_DATABASE_URL private dailytea_ppw1p2_test)", "exit": 0, "why": "54 passed in 17.64 s"}
+{"t": "~17:20", "stamp": "derived", "cmd": "cd frontend && npx vitest run && npm run check", "exit": 0, "why": "173 files / 1,721 tests passed; svelte-check 0 errors / 3 pre-existing warnings"}
+{"t": "~17:24", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed ab6df69e9; static_delta --base 1084f1eaa; harness check --fail-on-seam --base ab6df69e9", "exit": 0, "why": "18 changed files 0 over budget; static_delta PASS; seam gate 4 checks passed"}
+{"t": "~17:29", "stamp": "observed", "cmd": "make verify-changed BASE=ab6df69e9 (at f3aa2ffb4, TEST_DATABASE_URL private db)", "exit": 1, "why": "1328 passed / 2 skipped / 5 failed in 282 s: 2 test_tip_audit walls stale pre-refresh, 1 census stale pre-rederive, 2 source-plugin failures (reproduced at base ab6df69e9 in a clean worktree)"}
 ```
 
 ## 1. Where I started, and why there
@@ -168,3 +179,68 @@ Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-pa
 - `make verdict` — not_run (no merge question; lane has no claim file)
 - `make reds` — not_run (no unexplained red; focused tests + static_delta answered)
 - `make lanes` — not_used (lane owns its own worktree)
+
+## 11. Pass 2 — closing the review blockers and followups
+
+**Merge (`origin/land/final5`, ab6df69e9).** Six derived conflicts resolved by derivation, not hand-pick:
+`scripts/blind_pins.json` 16 → **15** (land deleted `scripts/check_page_contract.py` and `scripts/gen_font_metrics.py`
+so their rows go; `scripts/gen_schema_doc.py` already has a consumer on this lane — the test `scripts/tests/test_gen_schema_doc.py`
+plus its `harness/harness.toml` data edge), verified by `impact.blind_files(Path('.'))` printing the same 15 paths;
+sabotage anchor `find '"pinned": 15,' → replace '"pinned": 16,'`; `scripts/tests/test_blind_inventory.py`
+`BLIND_PINNED = 15`; `docs/adr/README.md` and `docs/concepts.md` regenerated by `rederive.py`;
+`scripts/tip_stamps.json` kept the lane's newer wall reads until the final refresh. **ADR-0196 collision:** land's
+`CONTEXT.md` ADR stays 0196; the page-plan ADR renamed `0196-the-reader-gets…` → `0197-the-reader-gets…` and its
+`ADR-0196` references updated in 25 lane files (generated `openapi.json` / `client.ts` regenerated, not sed'd).
+
+**Blocker 1 — cross-reader leak on the on-demand wire cache.** `backend/app/services/edition_plans.py`:
+`_WIRE_CACHE` key was `(edition_id, frame_id, page_n)` and read before the ownership check; now
+`(user_id, edition_id, frame_id, page_n)`. Test
+`backend/tests/test_edition_plan_wire.py::test_an_older_editions_on_demand_wire_is_scoped_to_its_reader`: compose as
+owner, `DELETE FROM edition_plan_wire`, owner `GET /plan/wire?frame=a4&page=1` → 200 gzip, then stranger → 404.
+Red-first: stranger got 200 with 1,294 gzip bytes; mutation removing `user_id` from the key → 1,293 B (red).
+
+**Blocker 2 — census at the final commit.** Pass 2 writes and commits worklog + STATE **first**, then runs
+`rederive.py` at the final commit; its `evidence/projection/census.json` + `docs/projection-layer-design.md` changes
+are committed, and `scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now`
+is green at the final commit (result in the lane report).
+
+**Followup 1 — identity test vacuous for refs/blocks.** `frontend/src/lib/curated/fixtures/lead.json` gained page 4
+(a copy of page 3 with story `d-reading-r2` so `mapFramePage` can match it, blocks with that story, and
+`refs: {"d-reading-r2": 4, "d-reading-r1": 9}`); `lead-reader.json` regenerated. `wire-identity.render.test.ts`
+builds a one-page-per-group `ReaderGeom` and asserts `seenItemIds` equal for stored, projected and slice, and
+`mapFramePage` non-null on the ref page (both stored and projected return that page's index, and the slice matches).
+Mutation: drop `blocks`/`refs` from `READER_PAGE_FIELDS` and regenerate the fixture → 1 failed (2 passed).
+
+**Followup 2 — reader state dropped the slices' `reading_order`.** `frontend/src/lib/reader/state.svelte.ts` merges
+each slice's `reading_order` into `loaded` in the per-page loop. `state.test.ts` adds a reordering fixture (page 2
+primitives `x=1, x=2`, `reading_order [1, 0]`, slices carry only their page's refs) and asserts page 2's ordered
+primitives are `[2, 1]` and the assembled `reading_order` equals the full plan's. Mutation: revert the merge → 1 failed.
+
+**Followup 3 — gen_schema_doc pinned GROUPS, not rendered output.** `scripts/tests/test_gen_schema_doc.py` adds
+`test_the_rendered_output_of_a_table_is_the_committed_golden`: a captured `TableMeta` fixture (uuid, varchar(40),
+int, double, ARRAY, jsonb, timestamptz, date, bytea, identity bigint, boolean; defaults; PK/UNIQUE/CHECK/FK; index)
+through `render()` must equal the golden DDL block. Mutation: `_fmt_type` returns `WRONG_OUTPUT` → 1 failed (2 passed).
+
+**Followup 4 — gzip numbers.** Re-measured with `reader_plan.wire_artifacts()` and `json_bytes` (canonical sorted
+keys) on the same dev rows: ADR-0197, §9 above, and a dated note in the scout study §4.5 now state stored canonical
+gzip 84,628 / 746,562 / 66,959 B; projection 31,724 / 122,251 / 36,191 B (2.7× / 6.1× / 1.9×); page 1 1,184 / 2,251 /
+1,863 B; publish 20.5 ms median of 7 runs (20.2–22.2 ms). The earlier insertion-order figures (92,251 / 913,313 /
+67,578, 31,622 / 121,959 / 36,430, 18.5 ms) are marked superseded.
+
+**Followup 5 — schema/doc mismatch + duplicated tags.** `backend/app/schemas/page_plans.py`: `ReaderPage`
+`section/stock/palette/blocks/refs` and `ReaderPagePlan.reading_order` are nullable `= None` (the projection omits
+absent keys); `backend/app/api/v1/edition_plan.py` drops its own `tags=["editions"]` (the editions router owns the
+tag); `openapi.json` and `frontend/src/lib/api/generated/client.ts` regenerated (tags `["editions"]`, nullable
+anyOf fields). Guarded by `test_reader_plan.py::test_the_reader_schema_marks_absent_projection_fields_optional`
+(mutation: restoring the non-null defaults → red) and `::test_the_plan_router_declares_no_duplicate_tag`.
+
+**Followup 6 — merge-day ledgers.** Covered under Merge: blind pins, sabotage anchor and `BLIND_PINNED` derived from
+`impact.blind_files`; `scripts/tests/test_blind_inventory.py` 14 passed, `scripts/tests/test_gen_schema_doc.py` 3 passed.
+
+**Checks run in pass 2.** Owning backend tests 54 passed; frontend 173 files / 1,721 tests passed; `npm run check`
+0 errors / 3 pre-existing warnings; check_sizes `--changed ab6df69e9` 18 changed files, 0 over budget; static_delta
+`--base 1084f1eaa` PASS; seam gate 4 checks passed; `verify-changed BASE=ab6df69e9` at f3aa2ffb4 = 1,328 passed /
+2 skipped / 5 failed (2 tip_audit walls stale before the final refresh, 1 census stale before the final rederive,
+2 source-plugin failures reproduced at base ab6df69e9: 2 failed in 4.11 s). The final commit's rederive, wall refresh,
+tip-audit and log-lint results are cited in the lane report.
+
