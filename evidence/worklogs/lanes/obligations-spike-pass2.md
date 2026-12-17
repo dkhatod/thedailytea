@@ -2,8 +2,8 @@
 
 **Base:** `lane/obligations-spike` @ `0c5dacf0d` (not in `origin/land/final5`; fetched first).
 **Branch:** `lane/obligations-spike-pass2`, worktree `/tmp/wt-obl2`; proof worktree `/tmp/wt-obl2-proof`
-(detached at `52db17eb8`). **Reckoning:** ~45 min; code commit `52db17eb8` + worklog/STATE commit;
-no merge, no push.
+(detached at `52db17eb8`). **Reckoning:** ~55 min; fix `52db17eb8`, census `a8e03bf75` + stamps
+`390efcbad`, doc-census `3382883ce`, worklog/STATE; no merge, no push.
 
 ## LOG
 
@@ -18,6 +18,9 @@ no merge, no push.
 {"t": null, "stamp": "none", "cmd": "make obligations ARGS=\"--base HEAD\" (2-line backend/tests/test_zz_scope_probe.py planted)", "exit": 2, "why": "5 measured, 4 pass, 1 VIOLATED: parameter-guards-hold (exit 1); runner exit 1, make exit 2, 24.30 s"}
 {"t": null, "stamp": "none", "cmd": "make obligations (probe removed)", "exit": 0, "why": "accept 8/8 again, 42.92 s (loaded machine)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_obligations_check.py -q -k mutation", "exit": 0, "why": "3 passed, 28 deselected, 0.28 s"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=0c5dacf0d (final 3382883ce)", "exit": 0, "why": "static 7.9 s + tests 80.3 s; 75 passed, 1 skipped; 31 tests in obligations file"}
+{"t": null, "stamp": "none", "cmd": "static_delta --base 0c5dacf0d + seam check + rederive (final)", "exit": 0, "why": "0 introduced/pre-existing; 0 seam; every pin matches; walls 0 of 4 stale"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70, 1 red = suite receipt stale (lander's land-suite); walls green"}
 ```
 
 ## 1. Where I started, and why there
@@ -81,8 +84,7 @@ probe was accepted by `--base HEAD` in the review's command.
 ## 7. What I would delete, and what I would keep
 
 - **Delete:** nothing beyond the already-removed `text.find("[frozen]")`; no committed file removed.
-- **Keep:** `--verify-witnesses` on every run — this pass proved a real witness set still resolves
-  after the freeze rewrite (`8/8 ok`, 0.62 s), and the real-file freeze test that caught blocker 1.
+- **Keep:** `--verify-witnesses` on every run (8/8 ok, 0.62 s) and the real-file freeze test.
 
 ## 8. Three lines for the next lane
 
@@ -96,15 +98,15 @@ probe was accepted by `--base HEAD` in the review's command.
 ## 9. Estimates
 
 - Evidenced: 9 red tests → 31 green in 1.01 s; shipped freeze v1→v2 in 0.3 s; `--verify-witnesses`
-  8/8 in 0.62 s wall; clean accept 30.41 s; scoped reject 24.30 s (runner exit 1, make exit 2);
-  restore accept 42.92 s; mutants 3 passed 0.28 s; study 8.4 KB.
+  8/8 in 0.62 s; clean accept 30.41 s; scoped reject 24.30 s (runner exit 1, make exit 2);
+  restore accept 42.92 s; mutants 0.28 s; final verify-changed 89.9 s; study 8.4 KB.
 - Unevidenced: whether `lane/harness-router-no-card` lands before this lane (two rules become
   witness-less; drop/rebind + refreeze); cost of wiring obligations into verify-static.
 
 ## 10. Tools I did not use
 
-- `make find` / `make explain` — `not_used`: the brief and review named the files; read them directly.
-- `make cost` — `not_used`: checkers were timed once on the clean accept run.
-- `make lanes` — `not_used`: single-lane worktree, no shared file claims.
+- `make find` / `make explain` — `not_used`: names came from the brief and review.
+- `make cost` — `not_used`: timed once on the clean accept run.
+- `make lanes` — `not_used`: single-lane worktree.
 - `make verify-fast` / `verify-full` / `land-suite` — `not_used`: a lane runs `verify-changed`; the
-  suite receipt red belongs to the lander.
+  suite receipt red is the lander's.

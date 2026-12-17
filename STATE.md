@@ -5,7 +5,7 @@ Brief: `harness-local/agent-workflow/briefs/obligations-spike-pass2.md`; review 
 Worklog: `evidence/worklogs/lanes/obligations-spike-pass2.md`. Study (untracked, shared):
 `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/records/studies/obligations-spike-2026-12-17.md`.
 
-## What exists
+## What exists (done)
 
 - `scripts/obligations_check.py`: line-anchored `[frozen]` table header in `_rewrite_version`;
   `SHA_LINE`/`VERSION_LINE` preserve trailing `[ \t]*` in canonical text and rewrites; 31 tests
@@ -23,14 +23,20 @@ Worklog: `evidence/worklogs/lanes/obligations-spike-pass2.md`. Study (untracked,
 - Proof on `/tmp/wt-obl2-proof` @ `52db17eb8`: accept 8/8 30.41 s; planted 2-line
   `backend/tests/test_zz_scope_probe.py` → `--base HEAD` reject naming `parameter-guards-hold`
   (runner exit 1, make exit 2, 24.30 s); restore accept 42.92 s; `--verify-witnesses` 8/8.
+- Re-derived: census 96 (obligations_check 496; explain consumers 86 total / 13 records), EXPECTED 173,
+  reachable 305; projection doc numbers updated (obligations_check 496; explain 86/13; sum 289);
+  wall stamps re-read at `a8e03bf75` (sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76).
+- Final checks at `3382883ce` (this STATE commit follows): `verify-changed BASE=0c5dacf0d` green
+  (static 7.9 s + tests 80.3 s, 75 passed/1 skipped), `check_sizes --changed` 0 over, `static_delta`
+  PASS 0 introduced, seam 0, rederive every pin matches (0 of 4 walls stale), `tip-audit
+  --require-tip` 69/70 with the 1 lander suite-receipt red.
 
 ## Next command
 
-Commit worklog/STATE, then re-derive at the final commit (`uv run python scripts/rederive.py`), run
-`make verify-changed BASE=0c5dacf0d`, `check_sizes --changed`, `static_delta --base 0c5dacf0d`, seam
-check, `make tip-audit ARGS=--require-tip` (expect the 1 lander suite-receipt red). No merge/push.
+None: lane is committed, unmerged, unpushed. Lander: when `lane/harness-router-no-card` lands, drop
+or rebind `card-current` + `blind-inventory-pinned`, bump version, re-freeze; re-check witnesses.
 
 ## Last thing that worked
 
-`uv run pytest scripts/tests/test_obligations_check.py -q` → 31 passed in 1.01 s.
-Proof at `52db17eb8`: scoped planted probe → reject naming `parameter-guards-hold`; clean accept 8/8.
+`uv run pytest scripts/tests/test_obligations_check.py -q` → 31 passed in 0.93 s.
+`make verify-changed BASE=0c5dacf0d` → green; `make obligations ARGS=--verify-witnesses` → 8/8 ok.
