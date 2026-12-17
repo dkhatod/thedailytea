@@ -5,7 +5,7 @@
 ```jsonl
 {"t": "~22:41", "stamp": "derived", "why": "lane start"}
 {"t": "~22:45", "stamp": "derived", "cmd": "uv run python -m harness.scenarios.run", "exit": 0, "why": "verify the 47-vs-49 scenarios count before editing HOWTO-tooling"}
-{"t": "~22:47", "stamp": "derived", "cmd": "uv run harness/bin/harness.py scrub", "exit": 0, "why": "verify the 19-vs-4 scrub count before editing composition-engine-operating"}
+{"t": "~22:47", "stamp": "derived", "cmd": "uv run harness/bin/harness.py scrub", "exit": 1, "why": "verify the 19-vs-4 scrub count before editing composition-engine-operating (6 findings; scrub exits 1 on findings)"}
 {"t": "~22:50", "stamp": "derived", "cmd": "uv run python scripts/explain.py --map", "exit": 0, "why": "verify the 59-vs-N target counts before editing TOOLBELT"}
 {"t": "~22:53", "stamp": "derived", "cmd": "make help", "exit": 0, "why": "check whether the four-verb static door (item 2) exists on the floor"}
 {"t": "~22:57", "stamp": "derived", "cmd": "git branch -a --contains 1c25f8de9", "exit": 0, "why": "find whether the card deletion is landed or branch-local"}
@@ -22,7 +22,7 @@
 ```
 
 **Wall clock:** 22:41 (worktree reflog 22:41:23) → 23:15 (~34 min)   **Commands:** 20+   **Guarded seconds:** unknown (no guarded run in this lane)
-**Tip at start:** c0ca5ef29   **Tip at end:** b735a558b (final)   **Files touched:** 11 (4 docs + STATE + worklog + census.json + tip_stamps.json + projection §6 + commits)
+**Tip at start:** c0ca5ef29   **Tip at end:** e540e3c27 (final)   **Files touched:** 9 (5 docs + STATE.md + worklog + census.json + tip_stamps.json)
 
 ## 1. Where I started, and why there
 
@@ -75,9 +75,10 @@ Paid (each changed an edit or prevented one):
 - `wc -l scripts/explain_gates.py` = 935 and `scripts/size_budgets.json:1573` = 935 → the "948-line
   budget" quoted on the same HOWTO-tooling line is stale too.
 - `git diff --name-only origin/land/final5...<branch> -- <my files>` over every
-  `curated-prune-*`/`telemetry-*`/`legacy-composer-s2*` branch: only
-  `legacy-composer-s2-backend-pass2` touches `docs/composition-engine-operating.md`, at line 156
-  (my edit is at 220-222) — no conflict. `verify-full-nightly*` changes the paragraph *above* my
+  `curated-prune-*`/`telemetry-*`/`legacy-composer-s2*` branch: two touch
+  `docs/composition-engine-operating.md` — `legacy-composer-s2-backend` at line 159 and
+  `legacy-composer-s2-backend-pass2` at line 156 (the same editorial hunk), both disjoint from my
+  edit at 220-222 — no conflict. `verify-full-nightly*` changes the paragraph *above* my
   hunk in the same file and HOWTO-tooling lines 99/128 (my edits at 104-107) — disjoint lines.
   `docs-truth-pass3` (in the land queue) edits **exactly** MAP.md 6-10 → left MAP.md alone.
 
@@ -174,7 +175,7 @@ the fix is the label's word "Today", not the numbers, and it is already being re
 ## 8. What I would tell the next lane, in three lines
 
 1. Run every check in the worktree, never the shared checkout: the first `docs/harness/HEAD.md` I
-   read was `/Users/dkat/Documents/cs/tea-pgstack`'s (branch `lane/capacity-acceptance`, card block
+   read was the home directory's source checkout (branch `lane/capacity-acceptance`, card block
    absent) and it inverted item 3's premise.
 2. Items 2 and 3 of this brief belong to `lane/harness-router-no-card` (unlanded at `c0ca5ef29`).
    When it lands, add: `test_first_minute` asserts the four MAP.md verb commands by name

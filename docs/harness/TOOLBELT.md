@@ -9,12 +9,13 @@ A zero is a question, never a verdict: retire a target only on B or D with three
 **The question.** Not *"do we have too many tools"* (capability is cheap) but **"does a lane have to know the inventory to
 get an answer?"** If yes, every tool we add taxes every lane, and the separation we built to reduce risk becomes the load.
 
-## The measured load — a snapshot (15 December 2026, base `1084f1eaa`)
+## The measured load — a snapshot (14 December 2026, base `1084f1eaa`)
 
 **A snapshot, not a current count.** Every number below is the `harness-audit` lane's census at its base
-`1084f1eaa` (15 Dec, `evidence/worklogs/lanes/harness-audit.md`); this page is not re-derived. Run
-`make explain ARGS=--map` for today's inventory: its last line printed **111 make targets · 35 with an
-entry · 3 alias · 73 declared non-gate · 0 unclassified** at `c0ca5ef29`.
+`1084f1eaa` (14 Dec, `evidence/worklogs/lanes/harness-audit.md`); this page is not re-derived. Run
+`make explain ARGS=--map` for today's inventory: that command prints the gate table, and its
+`# NN gates catalogued; …` census line read **111 make targets · 35 with an entry · 3 alias · 73
+declared non-gate · 0 unclassified** at `c0ca5ef29`.
 
 | surface | size | evidence |
 |---|---|---|
