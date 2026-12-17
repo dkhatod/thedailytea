@@ -86,7 +86,7 @@ that did pay, restricted after the `PageFiller` lesson.
 - seam: `harness.py check --fail-on-seam --base 34d5c55b4` → no seam touches, exit 0.
 - `rederive.py` on the clean FINAL tree: census 97, EXPECTED 174, reachable 312, report
   unchanged/check green, 0 of 4 walls stale; sabotage 47/47 green (115.7 s), scenarios 49 green
-  (4.9 s) re-read at 97e0a01f9; parameter-proofs/parity kept green at own shas.
+  (4.9 s) re-read at a5d75a2a1; parameter-proofs/parity kept green at own shas.
 - `tip-audit --require-tip`: 69/70, only red = `suite green at this tree` stale (suite receipt is
   the lander's; lane never runs land-suite/verify-fast/verify-full).
 - `log-lint`: our log not among the 41 pre-existing tracked reds (same 41 at base); new log adds
