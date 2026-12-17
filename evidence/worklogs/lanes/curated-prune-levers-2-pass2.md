@@ -19,7 +19,7 @@
 {"t": "~18:27", "stamp": "derived", "cmd": "createdb -T dailytea_cpl2_1216 dailytea_cpl2p2_after; probe_prune.py 11..15 on final code", "exit": 0, "why": "fresh final-commit paired-after run: 57 composes/issue, 56 edition_items, p50 ~12.7 s; compared to _c_before editions 12..16"}
 {"t": "~18:33", "stamp": "derived", "cmd": "tip_stamps.py --refresh (sabotage 211.7 s, parameter-proofs 473.3 s, scenarios 7.8 s, parity 11.8 s)", "exit": 0, "why": "all 4 walls green; sabotage refreshed again after census moved"}
 {"t": "~18:38", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree (0 of 4 walls stale)"}
-{"t": "~18:40", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "78/79; the one red is the lander's land-suite receipt, 0/4 walls stale"}
+{"t": "~18:40", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "77/78; the one red is the lander's land-suite receipt, 0/4 walls stale"}
 {"t": "~18:41", "stamp": "derived", "cmd": "make log-lint", "exit": 2, "why": "own lane green; pre-existing reds are other lanes' tracked logs"}
 ```
 
@@ -82,7 +82,7 @@ editions 12..16; 57 composes/issue, 56 items) vs `_c_before` and `_c_after`:
   lint-imports + book/compose_plans tests).
 - `rederive.py` clean tree: **every pin matches this tree**, 0 of 4 walls stale (walls green at
   69501c320: sabotage 55/55, parameter-proofs, scenarios 49, parity 76).
-- `tip-audit --require-tip`: **78/79**, 0/4 walls stale; one red is the lander's `suite green at
+- `tip-audit --require-tip`: **77/78**, 0/4 walls stale; one red is the lander's `suite green at
   this tree` receipt (read at `682f0295c`; the lander runs `make land-suite`).
 - `make log-lint`: own lane green; exit 2 from pre-existing reds in other lanes' tracked logs.
 
