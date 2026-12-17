@@ -2,20 +2,20 @@
   "wall": {
     "parameter-proofs": {
       "inputs": "1eb155dd23868bfd",
-      "seconds": 49.4,
-      "sha": "0a5235c2a",
+      "seconds": 60.0,
+      "sha": "3873bf444",
       "state": "red"
     },
     "parity": {
       "inputs": "064a0fcc5f933892",
-      "seconds": 8.6,
-      "sha": "0a5235c2a",
+      "seconds": 9.7,
+      "sha": "3873bf444",
       "state": "red"
     },
     "sabotage": {
-      "inputs": "bd7bc302a59d3f27",
-      "seconds": 137.2,
-      "sha": "0a5235c2a",
+      "inputs": "2ab2d50495fc12aa",
+      "seconds": 145.6,
+      "sha": "3873bf444",
       "state": "red"
     },
     "scenarios": {
