@@ -1,7 +1,7 @@
 # page-plan-wire-1 — work log
 
-**Wall clock:** 2026-12-17T15:33:00-05:00 (lane-start written at the end; recon began ~14:35) → (open)   **Commands:** ~90   **Guarded seconds:** ~900
-**Tip at start:** 0ddc4e9c1 (`origin/land/final5`)   **Tip at end:** (see STATE)   **Files touched:** 20
+**Wall clock:** 2026-12-17T15:33:00-05:00 (lane-start written at the end; recon began ~14:35) → 2026-12-17T16:35:00-05:00 (~120 min)   **Commands:** ~100   **Guarded seconds:** ~1400
+**Tip at start:** 0ddc4e9c1 (`origin/land/final5`)   **Tip at end:** 40d5e3934 + this log/STATE commit   **Files touched:** 32
 
 ## LOG
 
@@ -23,6 +23,12 @@
 {"t": "~15:44", "stamp": "derived", "cmd": "uv run pytest tests/test_source_plugin_add_db.py::test_an_anilist_user_is_added_and_prints_in_the_paper tests/test_source_plugin_add_media_db.py::test_a_google_news_search_is_added_and_its_headlines_print -q (base 0ddc4e9c1 worktree)", "exit": 1, "why": "same 2 failures at base: pre-existing, not this lane"}
 {"t": "~15:45", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "updated census/concepts/projection quotes; report + stamps skipped on the dirty tree it had just made"}
 {"t": "~15:56", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now -q", "exit": 0, "why": "green after rederive (census fixed)"}
+{"t": "~15:58", "stamp": "derived", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 1, "why": "lane log green after LOG rows; 36 pre-existing reds elsewhere (was 37)"}
+{"t": "~16:11", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "seam gate passed again after the sabotage anchor edit (4 checks)"}
+{"t": "~16:17", "stamp": "observed", "cmd": "uv run python scripts/rederive.py (attempt 3)", "exit": 1, "why": "sabotage green 47/47 (221.8 s), scenarios green, parity green 76 passed; parameter-proofs timed out in 900 s waiting for 4/4 capacity held by other lanes"}
+{"t": "~16:19", "stamp": "observed", "cmd": "make verify-changed BASE=0ddc4e9c1 (run 3)", "exit": 1, "why": "tests: 1277 passed / 4 failed / 1 skipped · 254 s; failures: 2 tip_audit (parameter-proofs stamp pending → fixed next) + 2 source-plugin pre-existing at base"}
+{"t": "~16:28", "stamp": "observed", "cmd": "uv run python scripts/rederive.py (attempt 4, after committing 3 stamps)", "exit": 0, "why": "every pin matches this tree; parameter-proofs green 17/17 at ff25f916c"}
+{"t": "~16:30", "stamp": "observed", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "69/70 pass; 0/4 walls stale; the one red is the lander's suite receipt stale (receipt = lander's)"}
 ```
 
 ## 1. Where I started, and why there
@@ -146,7 +152,9 @@ Read the brief, `docs/harness/HEAD.md`, the scout study `records/studies/read-pa
   `test_openapi_*` all green (42 passed before the split; re-run after: see report); frontend `npx vitest run` **173
   files / 1,720 tests**; `npm run check` 0 errors / 3 pre-existing warnings; `scripts/tests/test_gen_schema_doc.py`
   2 tests.
-- **verify-changed:** see report line (119 test files / 1,224 tests; static stage green for 16 files).
+- **verify-changed:** run 1 selected 119 test files / 1,224 tests (1215 passed, 2 skipped, 7 failed — 3 ours since fixed, 2 duckdb lock contention, 2 source-plugin pre-existing). Run 3 selected 122 test files / 1,282 tests (1277 passed, 1 skipped, 4 failed — 2 tip_audit waiting on the parameter-proofs stamp, 2 source-plugin pre-existing at base); 254 s, peak 1267 MB. Static stage green for 16 files. Final run: see report.
+- **rederive at final commit:** census/concepts/projection quotes/EXPECTED/reachable/report all green; walls refreshed green: sabotage 47/47 (221.8 s), scenarios green, parity 76 passed (11.4 s), parameter-proofs 17/17 (58.9 s measured, 605 s wall while queued behind 4/4 capacity held by other lanes). The refusal in attempt 3 was capacity starvation, not a red reading.
+- **tip-audit --require-tip:** 69/70 checks pass, 0 of 4 walls stale, all 4 wall stamps ok; the one red is `evidence/suite_green.json` stale at f23be2b0534a — the lander's receipt (brief: never run land-suite in a lane).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find` — not_used (the brief named the files; read them directly)
