@@ -12,6 +12,7 @@
 {"t": "~22:01", "stamp": "derived", "cmd": "uv run pytest scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now -q", "exit": 1, "why": "reproduce the blocker at the base tip: 1 failed in 2.55 s, census.json stale at byte 37524 (4 != 3)"}
 {"t": "~22:03", "stamp": "derived", "cmd": "uv run python evidence/projection/census.py", "exit": 0, "why": "explain total=84 code=40 docs=11 tests=20 records=13; the census.json diff is 2 lines (total 83->84, records 12->13)"}
 {"t": "2026-12-16T22:06:00-05:00", "stamp": "observed", "cmd": "git commit -m 'wip(lane): state and lane start for repo-hygiene-pass2'", "exit": 0, "why": "first commit inside 10 minutes: STATE.md + the lane-start worklog"}
+{"t": "2026-12-16T22:10:51-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "65/66 pass, 1 red · 0 of 4 walls STALE — the red is the suite receipt (evidence/suite_green.json stale at e058b0691206), the lander's, per the brief; never run land-suite"}
 ```
 
 ## 1. Where I started, and why there
