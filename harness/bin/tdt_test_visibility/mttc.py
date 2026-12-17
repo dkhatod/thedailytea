@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from . import lake, reports
-from .reports_sql._shared import EMPTY_NOTES
+from .reports_sql._catalogue import EMPTY_NOTES
 from .reports_sql.attribution import (
     ATTRIBUTIONS_LIVE,
     ATTRIBUTIONS_NONE,

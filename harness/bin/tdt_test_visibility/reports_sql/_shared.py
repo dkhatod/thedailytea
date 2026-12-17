@@ -1,4 +1,4 @@
-"""What the report specs share: SQL doctrine, and the renderer's per-report data.
+"""What the report specs share: the SQL doctrine every spec interpolates.
 
 The package grew the doctrine before it grew a place to keep it. "A run counts
 as a window member only when it really decided most of what it ran" existed as
@@ -8,68 +8,32 @@ Copies drift: the next edit to the floor lands in three specs and the fourth
 silently answers a different question, and nothing fails. These are the single
 definitions.
 
-Both fragments are SQL *text*, not queries, written for a spec's 8-space
+Every fragment is SQL *text*, not a query, written for a spec's 8-space
 indent: ``COMPLETE_RUNS`` starts right after ``WITH `` and ``pairs_sql`` /
 ``PAIR_LINES`` are interpolated at the same indent by an f-string, so the
 rendered SQL still reads like the hand-written CTE list it replaces.
 
-``EMPTY_NOTES`` and ``DEFAULT_LIMITS`` are the same idea for the two facts a
-report owns but its SQL cannot say. A private dict in ``reports.py`` meant a
-report's author could not state either, so the first five new reports buried
-their absence state in a 1,400-character description and ``desk-debt``'s page
-depth lived in a table next to the renderer. Both are keyed by report name and
-read by ``reports.py``; ``reports_sql/__init__.py`` re-exports them so the
-registry is the one import surface. An empty note is one line, because it
-renders under "0 rows matched" and a reader stops reading there.
+The renderer's per-report data (``DEFAULT_LIMITS`` and ``EMPTY_NOTES``) is the
+other half of the catalogue and lives beside this in ``_catalogue.py``.
 """
 
 from __future__ import annotations
 
 __all__ = [
     "COMPLETE_RUNS",
-    "DEFAULT_LIMITS",
-    "EMPTY_NOTES",
     "PAIR_LINES",
+    "TEST_RUNS",
     "pairs_sql",
 ]
 
-#: Rows a report shows when the caller names no limit (``reports.DEFAULT_LIMIT``
-#: for the rest): a prune queue and a slow-test list want different depths.
-DEFAULT_LIMITS: dict[str, int] = {
-    "slow": 50,
-    "file-budget": 20,
-    "hermeticity": 50,
-    "desk-debt": 200,
-}
-
-#: What 0 matching rows mean, in the report's own words. Rendered only then, so
-#: "nothing was measured" can never be mistaken for a clean result.
-EMPTY_NOTES: dict[str, str] = {
-    "cache-hit": "No cache-stage spans yet: telemetry absent, not a zero hit rate.",
-    "order-dependent": "No candidates: the lake holds no alone/single-stage run to compare.",
-    "error-budget": "No complete run in the lake yet, so there is no window to budget — not a "
-    "clean suite.",
-    "desk-debt": "No complete run in the lake yet, so no desk has debt to show — not a clean "
-    "suite.",
-    "release-ledger": "No run carries a git snapshot, so nothing is attributable to a commit: "
-    "blank is not measured, never a healthy suite.",
-    "defect-density": "No failure in the window: empty means nothing was measured as failing, "
-    "not a healthy product.",
-    "risk-heatmap": "No churn or coverage rows yet: run observe ingest after a pytest coverage "
-    "run — nothing measured, not zero risk.",
-    "route-risk": "No product spans in the lake: the API never ran with TDT_PERFORMANCE_DIR set "
-    "— nothing measured, not a safe product.",
-    "blind-spots": "Every route-owning module has a covering test — or no coverage was "
-    "collected, which is 'not collected', not 'untested'.",
-    "product-latency": "No product spans in the lake: the API never ran with "
-    "TDT_PERFORMANCE_DIR set — not measured, not fast.",
-    "n-plus-one": "No product spans in the lake: the API never ran with TDT_PERFORMANCE_DIR "
-    "set — not measured, not fast.",
-    "surface-usage": "No surface to rank: the registry is empty and nothing has been recorded "
-    "yet, so this says nothing about what is used.",
-    "mttc": "No red episode yet: nothing in the lake has failed, or no file was executed in two "
-    "runs — 0 rows is nothing measured, not a zero time to cause.",
-}
+#: Which ``runs`` rows are *test* runs. A receipt row (``lake_receipts.STAGE =
+#: 'receipt'``) is one guarded command and carries no ``test_results``; a window
+#: that lets one in picks a receipt as its newest run and starves every report
+#: that joins ``test_results`` (16 Dec: 1 393 receipts against 28 real runs, five
+#: run-window reports answered 0 rows). Every CTE that picks runs for test
+#: results applies this predicate — one rule, one owner; ``lake.prune_lake``
+#: applies the same exclusion for retention.
+TEST_RUNS = "stage IS DISTINCT FROM 'receipt'"
 
 #: The completeness floor, as the three CTEs that implement it: ``run_sizes``
 #: (results and decided results per run), ``lake_max`` (the largest run) and
@@ -79,7 +43,7 @@ EMPTY_NOTES: dict[str, str] = {
 #: run cannot manufacture or mask a rate. The size floor is relative, not
 #: absolute, so a uniformly small lake still qualifies. Insert as
 #: ``WITH {COMPLETE_RUNS}, <the report's own CTEs>``.
-COMPLETE_RUNS = """run_sizes AS (
+COMPLETE_RUNS = f"""run_sizes AS (
             SELECT run_id, count(*) AS n,
                    count(*) FILTER (
                        WHERE lower(coalesce(outcome, '')) IN
@@ -97,7 +61,7 @@ COMPLETE_RUNS = """run_sizes AS (
             -- drift. Relative, not absolute, so uniformly small seeded
             -- lakes still qualify.
             WHERE c.decided >= 1 AND c.decided >= 0.8 * c.n
-              AND c.n >= 0.25 * m.max_n)"""
+              AND c.n >= 0.25 * m.max_n AND {TEST_RUNS})"""  # noqa: S608 - in-package SQL fragment
 
 #: One row per covered line of a ``pairs`` row. The two callers count and
 #: filter differently, but the expansion from a ``(start, end)`` pair to its
