@@ -22,8 +22,10 @@
 {"t": "~15:26", "stamp": "observed", "cmd": "npm run build (base 34d5c55b4 in /tmp/wt-rp1-base and this worktree); RUNS=5 node <shared probe.mjs>", "exit": 0, "why": "portable probe (cwd playwright, default output beside script) re-saved probe.json"}
 {"t": "~15:30", "stamp": "derived", "cmd": "make check-sizes-changed BASE=0ddc4e9c1; make verify-static-delta BASE=0ddc4e9c1; harness.py check --fail-on-seam --base 0ddc4e9c1", "exit": 0, "why": "15 changed files 0 over; static_delta PASS after ruff format; seam gate 3 checks passed"}
 {"t": "~15:32", "stamp": "derived", "cmd": "npx playwright test tests/read-path.e2e.ts", "exit": 0, "why": "3 passed"}
-{"t": "~15:35", "stamp": "derived", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 0, "why": "pytest 40 backend read-path/plan/api + vitest and playwright attributable tests green"}
-{"t": "~15:38", "stamp": "derived", "cmd": "make log-lint", "exit": 2, "why": "this lane's log clean; the same pre-existing reds as read-path-1 (other lanes' logs)"}
+{"t": "~15:45", "stamp": "derived", "cmd": "make verify-changed BASE=0ddc4e9c1", "exit": 2, "why": "pytest 792 passed / 0 failed / 362 skipped (exit 0); vitest 22 files 224 tests passed; Playwright 54 passed / 3 failed settings.v5 (same 3 reproduced on base /tmp/wt-rp1-base)"}
+{"t": "~15:50", "stamp": "derived", "cmd": "uv run python scripts/rederive.py; uv run python scripts/tip_stamps.py --refresh", "exit": 0, "why": "concepts/census/projection quotes rederived; stale walls re-read (sabotage 47/47 BITE 224.3 s, parameter-proofs 17/17 317.7 s, scenarios 49 6.7 s); rederive at final commit: 0 of 4 walls stale"}
+{"t": "~15:58", "stamp": "derived", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "69/70 checks pass, 0 of 4 walls STALE; the 1 red is the lander's suite receipt (stale at f23be2b0534a)"}
+{"t": "~16:00", "stamp": "derived", "cmd": "make log-lint", "exit": 2, "why": "this lane's log clean; 41 pre-existing reds are other lanes' tracked logs"}
 ```
 
 ## What changed, per review followup
@@ -64,6 +66,18 @@
 
 Live checks on the built after server: plan route `ETag: W/"fD6jkYpTh_orQgERZFinxXxEX8LiCUExEHgYQLV0mpE"`;
 HTML with `If-None-Match: "other", <etag>` answers 304 / 0 B.
+
+## Checks at the final commit
+
+- `make check-sizes-changed BASE=0ddc4e9c1`: 15 changed files, 0 over budget, 0 over ceiling.
+- `make verify-static-delta BASE=0ddc4e9c1`: PASS (0 introduced, 0 pre-existing).
+- `uv run harness/bin/harness.py check --fail-on-seam --base 0ddc4e9c1`: 3 seam checks passed (api, schema).
+- `make verify-changed BASE=0ddc4e9c1`: pytest 792 passed / 0 failed / 362 skipped (exit 0); vitest
+  22 files / 224 tests passed; Playwright 54 passed / 3 failed — the 3 are `settings.v5.e2e.ts`,
+  reproduced identically on base `/tmp/wt-rp1-base` (34d5c55b4): 3 failed / 3 passed.
+- `uv run python scripts/rederive.py` at the final commit: every pin green, 0 of 4 walls stale.
+- `make tip-audit ARGS=--require-tip`: 69/70, 0 of 4 walls STALE; the red is the lander's suite receipt.
+- `make log-lint`: this lane's log green; 41 pre-existing reds in other lanes' logs.
 
 ## Where I could not be sure
 
