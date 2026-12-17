@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
+from app.compose_families import OnStage
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
@@ -23,61 +24,50 @@ from app.curated.typeset import Cut
 
 from . import arrangement_offer, axes, search
 from . import score as score_flow
+from .arrange_compat import (
+    ComposeAt,
+    Judge,
+    OldComposeAt,
+    Rank,
+    Score,
+    SequenceReason,
+    _candidate_compose,
+    _crown_pins,
+    _name,
+    _rank,
+    _search_crowned,
+    _stated_a_crown,
+    candidates,
+    templates_for,
+)
 from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .paper_shape import prints_alike
+from .stage_timer import timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
-Score = search.Score
-Rank = search.Rank
-Judge = search.Judge
-ComposeAt = search.ComposeAt
-CHOSEN = "arrangement.chosen"
-
-#: The old callback shape, kept for tests and callers that pass arrangements explicitly.
-OldComposeAt = Callable[
-    [
-        Style,
-        EditorialPlan,
-        Mapping[str, ItemFacts],
-        Mapping[str, Cut],
-        Frame,
-        float,
-        Mapping[str, str],
-        Mapping[str, str],
-        Mapping[int, str] | None,
-    ],
-    PagePlan,
+__all__ = [
+    "CHOSEN",
+    "ComposeAt",
+    "Judge",
+    "OldComposeAt",
+    "Rank",
+    "Score",
+    "SequenceReason",
+    "_candidate_compose",
+    "_crown_pins",
+    "_name",
+    "_rank",
+    "_search_crowned",
+    "_stated_a_crown",
+    "candidates",
+    "scored",
+    "templates_for",
+    "walked",
 ]
-SequenceReason = Callable[[PagePlan], Reason]
 
-
-def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    return search.candidates(plan, style)
-
-
-def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
-    return search.templates_for(plan)
-
-
-def _candidate_compose(compose_at: OldComposeAt) -> ComposeAt:
-    """Adapt the old explicit-axis callback to the candidate callback the walk uses."""
-
-    def composed(style: Style, candidate: Candidate, facts, cuts, frame, step) -> PagePlan:
-        return compose_at(
-            style,
-            candidate.plan,
-            facts,
-            cuts,
-            frame,
-            step,
-            candidate.arrangements,
-            candidate.templates,
-            candidate.crowns,
-        )
-
-    return composed
+CHOSEN = "arrangement.chosen"
 
 
 def scored(
@@ -108,6 +98,7 @@ def walked(
     judge: Judge | None = None,
     variants: tuple[Variant, ...] = (),
     sequence_reason: SequenceReason | None = None,
+    on_stage: OnStage | None = None,
 ) -> Composed:
     """Compose, keeping the choice it made and the reasons it printed.
 
@@ -140,56 +131,8 @@ def walked(
 
     reused_steps: list[int] = []
 
-    best, tried = search.arrangements(
-        style,
-        seed,
-        facts,
-        cuts,
-        frame,
-        steps,
-        counted_compose,
-        counted_cost,
-        judge,
-        reasons=reasons,
-    )
-    candidate, composed, rank = best
-    # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
-    # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
-    # arrangement options beside each desk's default (amendment 39) and the template family (38).
-    declined = len(arrangement_offers(seed, style)) - len(arrangement_offer.candidates(seed, style))
-    composed_calls += declined * len(steps)
-    composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
-    candidate, composed, rank = search.crowns(
-        style,
-        seed,
-        facts,
-        cuts,
-        frame,
-        steps,
-        counted_compose,
-        counted_cost,
-        judge,
-        incumbent=(candidate, composed, rank),
-        template_desks=tuple(templates_for(seed)),
-        reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
-    )
-
-    costs = step_costs.get(candidate.identity(), {})
-    if style.score is not None and candidate.score is None:
-        candidate = scored(style, candidate, seed, facts)
-    pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
-    budget = int((composed_calls + sum(reused_steps)) * 0.10)
-    budgeted, notes = axes.trials(
-        variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
-    )
-
-    winner = 0 if base is not None else -1
-    comparisons: list[Reason] = []
-    for trial, axis in budgeted:
-        tried.append(trial.name())
-        if prints_alike(candidate, trial, style, facts):
-            continue
-        paper, trial_rank = search.rank(
+    with timed(on_stage, "compose.arrangements"):
+        best, tried = search.arrangements(
             style,
             seed,
             facts,
@@ -199,17 +142,67 @@ def walked(
             counted_compose,
             counted_cost,
             judge,
-            trial,
-            pinned_step=pinned,
+            reasons=reasons,
         )
-        if not search.accepts(rank, trial_rank, slot=axis.slot):
-            continue
-        comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
-        candidate, composed, rank = trial, paper, trial_rank
-        if axis.source == "plan_variant":
-            winner = next(
-                (index for index, one in enumerate(variants) if one.plan == trial.plan), winner
+    candidate, composed, rank = best
+    # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
+    # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
+    # arrangement options beside each desk's default (amendment 39) and the template family (38).
+    declined = len(arrangement_offers(seed, style)) - len(arrangement_offer.candidates(seed, style))
+    composed_calls += declined * len(steps)
+    composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
+    with timed(on_stage, "compose.crowns"):
+        candidate, composed, rank = search.crowns(
+            style,
+            seed,
+            facts,
+            cuts,
+            frame,
+            steps,
+            counted_compose,
+            counted_cost,
+            judge,
+            incumbent=(candidate, composed, rank),
+            template_desks=tuple(templates_for(seed)),
+            reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
+        )
+
+    costs = step_costs.get(candidate.identity(), {})
+    if style.score is not None and candidate.score is None:
+        candidate = scored(style, candidate, seed, facts)
+    pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
+    budget = int((composed_calls + sum(reused_steps)) * 0.10)
+    winner = 0 if base is not None else -1
+    comparisons: list[Reason] = []
+    with timed(on_stage, "compose.axes_trials"):
+        budgeted, notes = axes.trials(
+            variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
+        )
+        for trial, axis in budgeted:
+            tried.append(trial.name())
+            if prints_alike(candidate, trial, style, facts):
+                continue
+            paper, trial_rank = search.rank(
+                style,
+                seed,
+                facts,
+                cuts,
+                frame,
+                steps,
+                counted_compose,
+                counted_cost,
+                judge,
+                trial,
+                pinned_step=pinned,
             )
+            if not search.accepts(rank, trial_rank, slot=axis.slot):
+                continue
+            comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
+            candidate, composed, rank = trial, paper, trial_rank
+            if axis.source == "plan_variant":
+                winner = next(
+                    (index for index, one in enumerate(variants) if one.plan == trial.plan), winner
+                )
 
     findings = [*composed.findings, *comparisons, *notes]
     if sequence_reason is not None:
@@ -255,81 +248,3 @@ def _comparison(
         },
     )
 
-
-def _search_crowned(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    steps: Sequence[float],
-    compose_at: OldComposeAt,
-    cost: Callable[[PagePlan, float, Style, Frame], float],
-    judge: Judge | None,
-    *,
-    arrangements: Mapping[str, str],
-    incumbent: (
-        tuple[Candidate | Mapping[str, str], PagePlan, Rank]
-        | tuple[Mapping[str, str], PagePlan, Rank]
-    ),
-) -> tuple[dict[str, str], PagePlan, Rank]:
-    """Compatibility wrapper: crowns keep the old incumbent shape for old callers."""
-    first, paper, rank = incumbent
-    candidate = (
-        first if isinstance(first, Candidate) else Candidate(dict(arrangements), {}, {}, plan)
-    )
-    chosen, paper, rank = search.crowns(
-        style,
-        plan,
-        facts,
-        cuts,
-        frame,
-        steps,
-        _candidate_compose(compose_at),
-        cost,
-        judge,
-        incumbent=(candidate, paper, rank),
-        template_desks=tuple(templates_for(plan)),
-    )
-    return dict(chosen.templates), paper, rank
-
-
-def _stated_a_crown(paper: PagePlan, page: int) -> bool:
-    return search.stated_a_crown(paper, page)
-
-
-def _crown_pins(paper: PagePlan, pages: Sequence[int]) -> dict[int, str]:
-    return search.crown_pins(paper, pages)
-
-
-def _rank(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    steps: Sequence[float],
-    compose_at: OldComposeAt,
-    cost: Callable[[PagePlan, float, Style, Frame], float],
-    judge: Judge | None,
-    arrangements: Mapping[str, str],
-    templates: Mapping[str, str],
-    crowns: Mapping[int, str] | None = None,
-    *,
-    pinned_step: float | None = None,
-) -> tuple[PagePlan, Rank]:
-    """Compatibility wrapper: one candidate, old explicit-axis signature."""
-    candidate = Candidate(dict(arrangements), dict(templates), dict(crowns or {}), plan)
-    return search.rank(
-        style,
-        plan,
-        facts,
-        cuts,
-        frame,
-        steps,
-        _candidate_compose(compose_at),
-        cost,
-        judge,
-        candidate,
-        pinned_step=pinned_step,
-    )

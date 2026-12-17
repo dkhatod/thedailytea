@@ -4,10 +4,9 @@
 non-gate - and this module owns the **rows** that answer what each one records, who reads it, and
 what runs it. The split is the 700-line ceiling, and it is the honest shape: the census is code
 (one function per rule) and this is data (one row per target), and a reader looking for "who reads
-`make card`" should not have to scroll past a census.
-
-Nothing here decides anything. `scripts/explain_targets.py` re-exports both names, so a caller that
-imported `explain_targets.Provenance` or `.PROVENANCE` before this file existed is unchanged.
+`make card`" should not have to scroll past a census. Nothing here decides anything:
+`scripts/explain_targets.py` re-exports both names, so a caller that imported
+`explain_targets.Provenance` or `.PROVENANCE` before this file existed is unchanged.
 """
 
 from __future__ import annotations
@@ -209,6 +208,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("bench", "harness/perf/bench.json", 0, "manual"),  # [[registered]], no code reader
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
     Provenance(
         "evidence",

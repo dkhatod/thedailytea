@@ -571,3 +571,35 @@ forbidden_modules = [
   "app.curated.critic",
   "app.curated.styles",
 ]
+# The compose job's recorders are bound at the entry points (`worker.py`, `main.py`,
+# `worker_cli.py`): the product code the composer runs never imports telemetry, directly or
+# through a chain, so no engine call can start a recorder or write a span. The composer
+# hands timings out through `on_stage(name, ms)` from `app.compose_families`, which is not
+# telemetry. `app.telemetry_kinds` is the one exception: `app.config` parses the kinds
+# setting through `app.config_telemetry`, so every module behind `app.config` reaches it
+# indirectly; it holds the kind names and no recorder.
+[[tool.importlinter.contracts]]
+name = "Product code never imports telemetry"
+type = "forbidden"
+allow_indirect_imports = false
+source_modules = [
+  "app.api",
+  "app.composition",
+  "app.core",
+  "app.curated",
+  "app.features",
+  "app.rankers",
+  "app.repositories",
+  "app.services",
+]
+forbidden_modules = [
+  "app.http_telemetry",
+  "app.telemetry",
+  "app.telemetry_boot",
+  "app.telemetry_cli",
+  "app.telemetry_report",
+  "app.telemetry_retention",
+  "app.telemetry_stages",
+  "app.worker_source_telemetry",
+  "app.worker_telemetry",
+]

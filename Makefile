@@ -35,17 +35,16 @@ setup-check:
 # Ports come from .env (API_PORT, WEB_PORT); defaults 8000/5173.
 API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
 WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
-TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
-	TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
+	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
 
 dev-web:
 	cd frontend && npm run dev
 
 dev-worker:
-	RUN_WORKER=1 TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run python -m app.worker
+	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
 # A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
@@ -380,6 +379,22 @@ AB_OUT ?=
 .PHONY: engine-ab
 engine-ab:
 	uv run python scripts/probes/engine_ab.py --day $(AB_DAY) $(if $(AB_OUT),--out $(AB_OUT),) $(ARGS)
+
+# The compose bench (docs/composition-engine-operating.md; perf-loop design §1b). One warm-up
+# plus N issues on a throwaway DB seeded from the frozen pool, median compose span, family rows
+# the tree records, page-side identity. The pool is gitignored scratch:
+#
+#   make bench ARGS=--freeze-pool                    # once: copy the 16-source dev paper's pool
+#   make bench                                       # 1 warm-up + 5 issues, JSON to
+#                                                    # harness-local/performance/bench/run.json
+#   make bench ARGS="--record --label baseline"      # also write harness/perf/bench.json
+#   make bench ARGS="--dry-run"                      # validate the pool, create no database
+#
+# Not a gate: the answer is the JSON and the table, and exit 2 says NOT MEASURED (no pool, no
+# snapshot, n < 5 with --record). `make explain ARGS=bench` says so.
+.PHONY: bench
+bench:
+	uv run python scripts/probes/compose_bench.py $(ARGS)
 
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already
