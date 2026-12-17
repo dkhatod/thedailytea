@@ -36,8 +36,8 @@ names embedded in the modified files against the SIL OFL before publication.
 
 ## Screenshots and illustrative images
 
-The repository includes rendered screenshots in `docs/mockups/`
-and `docs/images/`. Some render real anime artwork,
+The repository includes rendered screenshots in `docs/mockups/`.
+Some render real anime artwork,
 publisher content and video thumbnails. Ownership of a layout does not grant
 redistribution rights for its source material. Review each screenshot and its
 contents; replace or remove material without an appropriate permission or other
