@@ -1,4 +1,4 @@
-"""Falsifiers for `make eval` (`scripts/probes/eval.py`): the registry, the readers, the scorecard, JSON.
+"""Falsifiers for `make eval` (`scripts/probes/eval.py`): registry, readers, scorecard, JSON.
 
 Fixtures live in temp dirs: a synthetic bench JSON and, where a real query is needed, one real
 DuckDB telemetry segment. The tests prove the table is derived from raw samples, that warm-build
