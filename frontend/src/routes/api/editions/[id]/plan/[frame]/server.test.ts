@@ -32,11 +32,13 @@ function event(options: {
 }
 
 /** The API's wire answer: strong per-encoding ETags and a bodiless 304 on a list or `*`. */
-function answerWire(
-	url: string,
+async function answerWire(
+	input: string | Request | URL,
 	init?: RequestInit
-): Response {
-	const parsed = new URL(url);
+): Promise<Response> {
+	const parsed = new URL(
+		input instanceof Request ? input.url : input instanceof URL ? input.href : input
+	);
 	const gzip = parsed.searchParams.get('encoding') === 'gzip';
 	const etag = gzip ? '"gzip-strong"' : '"identity-strong"';
 	const incoming = new Headers(init?.headers).get('if-none-match');

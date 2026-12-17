@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import { ReaderState } from './state.svelte';
+import { editionHeadHints } from './readPathHints';
 import { orderedPrimitives, type PagePlan, type Palette } from '../curated/page-plan';
 import type { EditionPageData } from '../layout/types';
 
@@ -118,8 +119,10 @@ describe('the reader model', () => {
 		// model exists, so the derived pages must see it. They did not, twice, and the paper
 		// drew its reading-order fallback forever.
 		const asked: string[] = [];
-		vi.stubGlobal('fetch', async (url: string) => {
+		const inits: RequestInit[] = [];
+		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 			asked.push(url);
+			inits.push(init ?? {});
 			return new Response(JSON.stringify(PLAN), { status: 200 });
 		});
 		const r = curated();
@@ -127,6 +130,13 @@ describe('the reader model', () => {
 		expect(r.pages.map((page) => page.key)).toEqual(['A1', 'A2', 'B1', 'C1', 'D1']);
 		await r.planRead;
 		expect(asked).toEqual([`${PLAN_URL}?page=1`]);
+		// The request is the one the edition head preloaded: same URL, same credentials mode.
+		const preload = editionHeadHints({ slug: 'placed', planUrl: PLAN_URL, previous: null }).preloads.find(
+			(hint) => hint.as === 'fetch'
+		);
+		expect(asked[0]).toBe(preload?.href);
+		expect(preload?.crossorigin).toBe('use-credentials');
+		expect(inits[0]).toMatchObject({ credentials: 'include' });
 		expect(r.pages.map((page) => page.key)).toEqual(['P1', 'P2']);
 		expect(r.pageSize).toEqual({ w: 794, h: 1123 });
 		vi.unstubAllGlobals();
