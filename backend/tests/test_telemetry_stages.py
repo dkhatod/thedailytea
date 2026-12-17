@@ -204,9 +204,8 @@ async def test_run_compose_without_telemetry_never_reads_the_stage_clock(monkeyp
 
     async def compose(self, profile_id, *, now, trigger, request_key=None):
         handed.append(self._on_stage)
-        with StageTotals(self._on_stage) as totals:
-            with timed(totals.sink, FAMILIES[0]):
-                pass
+        with StageTotals(self._on_stage) as totals, timed(totals.sink, FAMILIES[0]):
+            pass
         return uuid.uuid4()
 
     monkeypatch.setattr("app.services.compose.ComposeService.compose", compose)
@@ -242,9 +241,8 @@ async def test_run_compose_with_telemetry_reads_the_stage_clock(monkeypatch) -> 
     recorder = MagicMock()
 
     async def compose(self, profile_id, *, now, trigger, request_key=None):
-        with StageTotals(self._on_stage) as totals:
-            with timed(totals.sink, FAMILIES[0]):
-                pass
+        with StageTotals(self._on_stage) as totals, timed(totals.sink, FAMILIES[0]):
+            pass
         return uuid.uuid4()
 
     monkeypatch.setattr("app.services.compose.ComposeService.compose", compose)

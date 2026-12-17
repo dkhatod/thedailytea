@@ -587,7 +587,9 @@ $OBS sql "SELECT route, count(*) AS n, quantile_cont(duration_ms, 0.95) AS p95 F
   recorder refuses anything else) joined to that job's `compose` span over the newest N
   compose jobs. Families are nested phases, not a partition — the critic runs inside the walk
   phases — so shares can add past 100 %; share is of the window's compose median and a family
-  with no row is absent, never a measured zero. `compose-stages` stays the all-spans table.
+  with no row is absent, never a measured zero. One compose job is one `job_id`: a reaped job
+  keeps its id and can run again, so one job can hold two `compose` spans and the window keeps
+  the latest, counting that job once. `compose-stages` stays the all-spans table.
 - A window is *requests per route* (`--runs-window`, default 20) — the product
   has no test runs. Widen it (`--runs-window 500`) before trusting p99, and keep
   in mind that each window is each route against itself, so a rare slow route

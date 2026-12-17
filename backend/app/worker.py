@@ -360,10 +360,6 @@ async def _run_compose(
     stage = "refresh" if refreshing else "compose"
     stage_started = started
     rec = JobTelemetry(telemetry, job.id)
-    families: dict[str, int] = {}
-
-    def on_stage(name: str, ms: int) -> None:
-        families[name] = families.get(name, 0) + ms
 
     logger.info(
         "compose job started",
@@ -402,11 +398,11 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
-        edition_id = await ComposeService(session, on_stage=on_stage).compose(
+        edition_id = await ComposeService(session, on_stage=rec.sink).compose(
             job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
         )
         rec.stage("compose", stage_started, "ok")
-        rec.stages(families, "ok")
+        rec.totals("ok")
         stage = "persist"
         stage_started = time.monotonic()
         await session.commit()
@@ -439,7 +435,7 @@ async def _run_compose(
         )
     except Exception as exc:
         if stage == "compose":
-            rec.stages(families, "failed")
+            rec.totals("failed")
         rec.stage(stage, stage_started, "failed")
         rec.stage("job", started, "failed")
         # Do not attach exc_info: other handlers may print raw exception text.

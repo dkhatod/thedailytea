@@ -6,6 +6,11 @@ joins the family rows to that job's `compose` span over the newest N compose job
 compose job is a `spans` row with stage `compose`) and states n, median ms, p95 ms and
 each family's share of the window's compose median, worst first.
 
+One compose job is one `job_id`: a reaped job keeps its id and can run again, so a crashed
+worker that already flushed spans leaves two `compose` rows for it. The window keeps the
+latest such row per `job_id`, so its family rows join once and the median counts the job
+once.
+
 Families are nested phases of one compose, not a partition: the critic runs inside the
 walk phases, so shares can add past 100 %. A family with no row in the window (an older
 job, or a paper with no desks) is absent, never a measured zero.
@@ -23,10 +28,16 @@ REPORTS_FAMILIES: dict[str, ReportSpec] = {
         "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of "
         "the window's compose median, worst first; nested phases, not a partition.",
         """
-        WITH compose_jobs AS (
-            SELECT job_id, duration_ms AS compose_ms,
-                   row_number() OVER (ORDER BY ended_unix_ms DESC, job_id DESC) AS seq
+        WITH compose_spans AS (
+            SELECT job_id, duration_ms AS compose_ms, ended_unix_ms,
+                   row_number() OVER (
+                       PARTITION BY job_id ORDER BY ended_unix_ms DESC, duration_ms DESC
+                   ) AS attempt
             FROM spans WHERE stage = 'compose'),
+        compose_jobs AS (
+            SELECT job_id, compose_ms,
+                   row_number() OVER (ORDER BY ended_unix_ms DESC, job_id DESC) AS seq
+            FROM compose_spans WHERE attempt = 1),
         window_jobs AS (
             SELECT job_id, compose_ms FROM compose_jobs WHERE seq <= $runs_window),
         window_median AS (
