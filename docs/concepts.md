@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1168 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1471 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2639 either way.
+- **1169 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1472 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2641 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1021,6 +1021,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `LayoutOut` | `backend/app/schemas/layouts.py::LayoutOut` | A layout read: the stored paper, the presets, and each block's answers. | 2 | 13 |
 | `NoteCreate` | `backend/app/schemas/notes.py::NoteCreate` | — | 2 | 9 |
 | `NotePatch` | `backend/app/schemas/notes.py::NotePatch` | — | 2 | 9 |
+| `ReaderEditionPlanResponse` | `backend/app/schemas/page_plans.py::ReaderEditionPlanResponse` | One frame's reader plan, in the envelope that names what it is. | 2 | 7 |
 | `SectionFill` | `backend/app/schemas/editions.py::SectionFill` | What one section may spend, spent, and had to choose from. | 2 | 28 |
 | `WeatherPrefsPayload` | `backend/app/schemas/weather_prefs.py::WeatherPrefsPayload` | — | 2 | 23 |
 
