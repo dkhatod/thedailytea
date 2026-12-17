@@ -4,8 +4,8 @@ The floor's constraint is the serial lander: each landing today is rebase + re-d
 walls-refresh + `land-suite` (the full `scripts/tests` run) + `land-check` + push, and the suite
 runs once per landing because the receipt digest covers the whole tree. A queue of 24 reviewed
 branches is ~3x the lander's capacity. A train merges k branches into one tree built on a fresh
-`land/final5`, runs the suite **once at the tip**, commits the receipt alone, and pushes the k
-merge commits in one fast-forward push.
+`land/final5` through `worktree_provision`, runs the suite **once at the tip**, commits the
+receipt alone, and pushes the k merge commits in one fast-forward push.
 
     uv run python scripts/land_train.py lane/a lane/b            # land the ordered list
     uv run python scripts/land_train.py lane/a --dry-run         # the plan, change nothing
@@ -69,7 +69,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -84,6 +83,7 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import report  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+import worktree_provision  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -457,14 +457,10 @@ def run(
         )
         return NOT_MEASURED
     cmds = commands or default_commands()
-    parent = Path(
-        tempfile.mkdtemp(
-            prefix="land-train-", dir=str(worktree_parent) if worktree_parent else None
-        )
+    tree, added = worktree_provision.open_tree(
+        base_sha, root=root, parent=worktree_parent, run=run_proc
     )
-    tree = parent / "tree"
-    added = _git(root, "worktree", "add", "--detach", str(tree), base_sha, run=run_proc)
-    if added.code != 0:
+    if tree is None:
         print(
             f"land-train: exit 2 — NOT MEASURED: could not open the train worktree: "
             f"{_last_line(added)}",
