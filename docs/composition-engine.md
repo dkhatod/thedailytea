@@ -137,6 +137,20 @@ carries (for example the poster-cover margin) are still code constants in `edito
   counts in the candidate-budget denominator so `layout.candidate_budget` keeps its bound and the
   editorial axis trials stay at 10/issue (**ADR-0088 amendment 38**). A department still prints the
   first-fit template its material opens on (`flow/deskflow.py::_composer`) and states `page.template`.
+- **Crowns reuse the composed incumbent step, and the tie arrangements are declined.** Re-measured on
+  the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s): `search.crowns` walked
+  the winning candidate's scale again through `best_at` (4/5 issues, 20/20 exact `(frame, candidate,
+  step)` duplicates, 439 ms/issue) and now reads `composed.scale_step` (`flow/book.py:567`);
+  `search.candidates` composes each printed desk's first `score.desk_options` name only, because
+  `Built.arrangements` has no reader - `news:brief_columns` won 0/12 warm candidates, tied `default`'s
+  rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
+  template family) and the crown's reused step still count in the candidate-budget denominator, so
+  `layout.candidate_budget` keeps its bound and the trials stay at 10/issue (**ADR-0088 amendment
+  39**). Paired before/after: compose p50 12.61 → 10.49 s, composes 72 → 57 per issue,
+  `edition_items` identical, the only non-derived finding diff is `arrangement.chosen`'s `tried`.
+  The `+0.5`/`+1.0` scale steps were never chosen (0/30 unpinned `best_at`, 1 010 ms/issue) but
+  pruning them drops the ladder 5 → 3 and the allowance denominator with it (bound 5 → 3, trials
+  10 → 6/issue), so the prune waits on the budget-as-input design.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.

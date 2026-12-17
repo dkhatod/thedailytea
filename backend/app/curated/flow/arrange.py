@@ -23,6 +23,7 @@ from app.curated.typeset import Cut
 
 from . import axes, search
 from . import score as score_flow
+from .arrangement_offer import arrangement_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
@@ -136,6 +137,8 @@ def walked(
         step_costs.setdefault(last_identity[0], {})[step] = charged
         return charged
 
+    reused_steps: list[int] = []
+
     best, tried = search.arrangements(
         style,
         seed,
@@ -149,12 +152,10 @@ def walked(
         reasons=reasons,
     )
     candidate, composed, rank = best
-    # The template family is not composed: the study curated-prune-2026-12-16 measured 0 wins
-    # in 80 candidates per issue over five warm issues (400 composes), every template compose
-    # printing the incumbent arrangement paper byte-for-byte, at 45-48 % of compose time
-    # (ADR-0088 amendment 38). Its offer still counts in the allowance's denominator so the
-    # editorial axes' budget keeps its bound (`layout.candidate_budget`): pruning a family must
-    # not silently shrink an unrelated search (docs/decisions.md, 14 December 2026).
+    # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
+    # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
+    # arrangement options beside each desk's default (amendment 39) and the template family (38).
+    composed_calls += (len(arrangement_offers(seed, style)) - 1) * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     candidate, composed, rank = search.crowns(
         style,
@@ -168,13 +169,14 @@ def walked(
         judge,
         incumbent=(candidate, composed, rank),
         template_desks=tuple(templates_for(seed)),
+        reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
     )
 
     costs = step_costs.get(candidate.identity(), {})
     if style.score is not None and candidate.score is None:
         candidate = scored(style, candidate, seed, facts)
     pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
-    budget = int(composed_calls * 0.10)
+    budget = int((composed_calls + sum(reused_steps)) * 0.10)
     budgeted, notes = axes.trials(
         variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
     )
