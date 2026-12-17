@@ -851,7 +851,9 @@
     "scripts/tests_cmd.py",
     "scripts/tip_audit.py"
    ],
-   "ir": [],
+   "ir": [
+    "escalation"
+   ],
    "lines": 583,
    "tool": "",
    "cls": "different",
@@ -867,9 +869,10 @@
    ],
    "importers": [],
    "ir": [
+    "escalation",
     "events"
    ],
-   "lines": 191,
+   "lines": 192,
    "tool": "",
    "cls": "one-off",
    "why": "one static-gate run at a merge sha, recorded to the lake"
@@ -884,9 +887,10 @@
    ],
    "importers": [],
    "ir": [
+    "escalation",
     "tip_stamps"
    ],
-   "lines": 685,
+   "lines": 681,
    "tool": "",
    "cls": "different",
    "why": "batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip"
@@ -1184,7 +1188,7 @@
     "escalation",
     "explain_tables"
    ],
-   "lines": 691,
+   "lines": 689,
    "tool": "",
    "cls": "different",
    "why": "driver of the quick page; the page is quick_page.py"
@@ -1410,7 +1414,9 @@
    "importers": [
     "scripts/explain.py"
    ],
-   "ir": [],
+   "ir": [
+    "escalation"
+   ],
    "lines": 341,
    "tool": "",
    "cls": "different",
@@ -1642,7 +1648,7 @@
     "escalation",
     "explain_tables"
    ],
-   "lines": 518,
+   "lines": 517,
    "tool": "",
    "cls": "different",
    "why": "driver of the verdict page; page is verdict_answer.py"
@@ -1666,7 +1672,7 @@
     "escalation",
     "explain_tables"
    ],
-   "lines": 490,
+   "lines": 502,
    "tool": "",
    "cls": "view",
    "why": "verdict rows -> the verdict page (split page module)"
@@ -1699,7 +1705,9 @@
     "verify-commit"
    ],
    "importers": [],
-   "ir": [],
+   "ir": [
+    "escalation"
+   ],
    "lines": 565,
    "tool": "",
    "cls": "one-off",
@@ -2081,11 +2089,11 @@
    ]
   },
   "tip-audit": {
-   "total": 91,
+   "total": 92,
    "code": 27,
    "docs": 5,
    "tests": 15,
-   "records": 44,
+   "records": 45,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2253,14 +2261,15 @@
    },
    {
     "module": "scripts/verdict_answer.py",
-    "total": 490,
+    "total": 502,
     "render": 111,
-    "logic": 283,
-    "overhead": 96,
+    "logic": 292,
+    "overhead": 99,
     "render_functions": [
      "render"
     ],
     "logic_functions": [
+     "executed",
      "Ran",
      "Missing",
      "Red",
@@ -2285,6 +2294,7 @@
      "render": 111
     },
     "logic_spans": {
+     "executed": 9,
      "Ran": 16,
      "Missing": 6,
      "Red": 8,
@@ -2424,10 +2434,10 @@
    }
   ],
   "sum": {
-   "total": 2042,
+   "total": 2054,
    "render": 527,
-   "logic": 1093,
-   "overhead": 422
+   "logic": 1102,
+   "overhead": 425
   },
   "fold": {
    "views": {
@@ -2655,8 +2665,8 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 37,
-   "universe": 5,
+   "paths": 46,
+   "universe": 7,
    "command": "make sabotage",
    "declared": [
     "harness/selftest.toml",
@@ -2691,6 +2701,13 @@
     "scripts/__init__.py",
     "scripts/blind_pins.json",
     "scripts/check_doc_citations.py",
+    "scripts/check_sizes.py",
+    "scripts/explain_gate_audit.py",
+    "scripts/explain_gate_instruments.py",
+    "scripts/explain_gate_lane.py",
+    "scripts/explain_gate_selfaudit.py",
+    "scripts/explain_gate_shape.py",
+    "scripts/explain_gates.py",
     "scripts/explain_provenance.py",
     "scripts/impact.py",
     "scripts/reader_floor.py",
@@ -2702,6 +2719,8 @@
     "scripts/tests/test_blind_inventory.py",
     "scripts/tests/test_impact_base.py",
     "scripts/tests/test_verify_changed.py",
+    "scripts/verdict_answer.py",
+    "scripts/verdict_sources.py",
     "scripts/verify_changed.py",
     "scripts/verify_tally.py"
    ]
@@ -2973,7 +2992,7 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 34
+  "universe_in_any": 35
  },
  "flags": {
   "json": 21,
@@ -3032,7 +3051,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 40049,
+  "orphan_lines": 40055,
   "views_without_ir": 0
  }
 }

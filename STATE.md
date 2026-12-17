@@ -15,8 +15,8 @@ Worklog `evidence/worklogs/lanes/floor-land-check-sizes-base-pass2.md`.
 - `verify_commit._check_sizes` now measures `--changed <base> --base <base>` and its proof-row
   label names the pair; `land_train.default_per_branch` uses the pair (and the redundant
   `default_suite` wrapper was dropped to stay at budget).
-- Red-first tests: `test_land_check_sizes.py` helper/argv/real-HEAD==BASE proof-row/sw
-  induction/sweep tests; `test_verify_commit.py`'s vacuous test pins the Fake's `check_sizes.py`
+- Red-first tests: `test_land_check_sizes.py` helper/argv/real-HEAD==BASE proof-row/sweep
+  tests; `test_verify_commit.py`'s vacuous test pins the Fake's `check_sizes.py`
   argv. `executed` moved to `verdict_answer` (pure rule) and re-exported to stay under
   `verdict_sources.py`'s 537 budget; `sabotage_discovery` Makefile guard regex now requires
   `--base`.

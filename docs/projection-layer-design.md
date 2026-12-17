@@ -137,7 +137,7 @@ named patterns.
 | `scripts/toolbelt_card.py` | 202 | printer | card, help | card_doc, explain_tables | explain_tables PROVENANCE -> the toolbelt card |
 | `scripts/trial_report.py` | 694 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
-| `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
+| `scripts/verdict_answer.py` | 502 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
 | `scripts/view.py` | 406 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
 
 ### one-offs (27)
@@ -155,7 +155,7 @@ named patterns.
 | `scripts/flake_hunt.py` | 592 | printer | flake-test | — | one repeat-run measurement of a test-file selection |
 | `scripts/impact.py` | 689 | printer | impact, impact-base, verify-changed | — | argument (FILE/branch): reverse import closure query |
 | `scripts/judge.py` | 145 | printer | judge | — | argument (PLAN=): the critic's numbers for one stored plan |
-| `scripts/land_gate.py` | 191 | printer | land-gate | events | one static-gate run at a merge sha, recorded to the lake |
+| `scripts/land_gate.py` | 192 | printer | land-gate | escalation, events | one static-gate run at a merge sha, recorded to the lake |
 | `scripts/measure.py` | 653 | renderer | measure, owns | index_doc | argument (TERM=) over the measure index (INDEX_DOC) |
 | `scripts/mem_profile.py` | 455 | renderer | cost | — | argument query: prices one selection's memory |
 | `scripts/mutation_probe.py` | 548 | printer | mutation-score | — | one mutation run's detection report |
@@ -169,7 +169,7 @@ named patterns.
 | `scripts/static_changed.py` | 130 | printer | verify-static-changed | — | argument (base) -> the changed-file query |
 | `scripts/static_delta_page.py` | 75 | renderer | verify-static-delta | — | one static-delta run's per-check rows (page half) |
 | `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |
-| `scripts/verify_commit.py` | 565 | renderer | verify-commit | — | argument (commit): one line per proof for one commit |
+| `scripts/verify_commit.py` | 565 | renderer | verify-commit | escalation | argument (commit): one line per proof for one commit |
 | `scripts/verify_tally.py` | 572 | printer | verdict, verify-commit, verify-tally | — | one fast-suite run: one line per test file |
 
 ### different things (38)
@@ -195,22 +195,22 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces, faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 583 | printer | land-check, land-suite, land-train, tests, tip-audit | — | gate runner: land-check sequences the existing verbs |
-| `scripts/land_train.py` | 685 | printer | land-train | tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
+| `scripts/land_check.py` | 583 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation | gate runner: land-check sequences the existing verbs |
+| `scripts/land_train.py` | 681 | printer | land-train | escalation, tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
 | `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
 | `scripts/quarantine.py` | 316 | renderer | flake-quarantine, verdict | collected | writes a flaky test into quarantine.toml |
-| `scripts/quick.py` | 691 | printer | quick | escalation, explain_tables | driver of the quick page; the page is quick_page.py |
+| `scripts/quick.py` | 689 | printer | quick | escalation, explain_tables | driver of the quick page; the page is quick_page.py |
 | `scripts/repo_search.py` | 299 | printer | search | — | wraps an external search binary; not a store projection |
 | `scripts/run_drills.py` | 876 | printer | drills | — | fault-injection drill runner (test rig) |
 | `scripts/showcase_png.py` | 376 | printer | showcase-png | — | composes and shoots one showcase page (render rig) |
-| `scripts/static_delta.py` | 341 | printer | explain, verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
+| `scripts/static_delta.py` | 341 | printer | explain, verify-static-delta | escalation | runs the four checks; the page is static_delta_page.py |
 | `scripts/test_taxonomy.py` | 637 | printer | test-taxonomy | collected, taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
 | `scripts/test_value.py` | 692 | printer | test-health, test-taxonomy, test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 277 | printer | tests | — | runs one pytest selection under memguard; summary echo |
-| `scripts/verdict.py` | 518 | printer | verdict | escalation, explain_tables | driver of the verdict page; page is verdict_answer.py |
+| `scripts/verdict.py` | 517 | printer | verdict | escalation, explain_tables | driver of the verdict page; page is verdict_answer.py |
 | `scripts/verify_changed.py` | 404 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 147 | printer | verify-commit, verify-fast | — | gate runner: runs a gate's stages |
 | `scripts/vocab.py` | 524 | printer | verify-docs, verify-static, vocabulary | — | gate: make targets named by pages exist |
@@ -289,7 +289,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 85 | 41 | 11 | 20 | 13 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 85 | 30 | 7 | 23 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 91 | 27 | 5 | 15 | 44 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 15 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
+| tip-audit | 92 | 27 | 5 | 15 | 45 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 15 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
 | scorecard | 44 | 19 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -297,7 +297,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-85 + 85 + 91 + 44 = 305 file mentions.
+85 + 85 + 92 + 44 = 306 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -320,12 +320,12 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 | `scripts/explain_brief.py` | 62 | 19 | 15 (`print_default`) | 28 | tool (census) | **whole file** (render + dispatch): the view verb owns the dispatch |
 | `harness/core/selftest_page.py` | 168 | 110 | 29 (`Report`) | 29 | tool (census) | **render 110**; `Report` (state + exit code) stays |
 | `scripts/test_taxonomy_report.py` | 568 | 89 | 387 (page formatting: `document`, `headline`, `signal_states`, …) | 92 | **view** (taxonomy) | **whole file** — all page-building, no imported logic |
-| `scripts/verdict_answer.py` | 490 | 111 | 283 (`decide` 75 + dataclasses/rules) | 96 | **view** (verdict) | **render 111**; `decide` + rules stay (imported by 4 modules + 4 tests) |
+| `scripts/verdict_answer.py` | 502 | 111 | 292 (`decide` 75 + dataclasses/rules + `executed` 9) | 99 | **view** (verdict) | **render 111**; `decide` + rules stay (imported by 4 modules + 4 tests) |
 | `scripts/ops_page.py` | 274 | 70 | 161 (`selftest_facts` 21, `reds_facts` 4, `claims_facts` 9, `three_numbers` 31, `escalations` 80, `what_ran` 16) | 43 | **one-off** | **not deleted** (§5): render 70 only if the one-off calls the shared renderer. **34 of the 161 logic lines** (`selftest_facts`, `reds_facts`, `claims_facts`) are what `scripts/ops.py:84` imports and stay; the other **127** (`three_numbers`, `escalations`, `what_ran`) are called only inside `render` here and once from `harness/tests/test_ops.py:382` — they stay because the page needs them, not because a driver imports them |
 | `scripts/quick_page.py` | 85 | 38 | 9 (`crash_line`) | 38 | **one-off** | **not deleted**: render 38 only if adopted; `crash_line` stays |
 | `scripts/static_delta_page.py` | 75 | 15 | 27 (`exit_note`, `note_for`, `summary`) | 33 | **one-off** | **not deleted**: render 15 only if adopted; helpers stay |
 | `scripts/value_report.py` | 320 | 75 (`render` 21 + `render_candidates` 20 + `render_deletion_queue` 34) | 182 (`header`, `finding`, `as_json`, `_flake_summary`, `_replacement_line` + map-reach helpers) | 63 | **one-off** | **not deleted**: render 75 (+ `as_json` 27 if `--json` replaces it) only if adopted |
-| **sum of the 8** | 2042 | 527 | 1093 | 422 | — | **only 527 render lines fold cleanly; 1 093 are logic** |
+| **sum of the 8** | 2054 | 527 | 1102 | 425 | — | **only 527 render lines fold cleanly; 1 102 are logic** |
 
 **What the layer actually buys, counted by class (consistent with §5):**
 
@@ -339,7 +339,7 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 | **total foldable if every `--full` is byte-identical first** | **22 distinct** | **1 800** |
 
 Not bought: the **4 one-off page halves** (754 lines total; 198 render lines — they stay with their
-one-offs), the **4 different-things' renderers** (223 lines), and the **1093 logic lines** inside the
+one-offs), the **4 different-things' renderers** (223 lines), and the **1102 logic lines** inside the
 8 page-half modules (810 of them page formatting, not separately counted as fold; `ops_page`
 161 — of which only 34 are imported by `scripts/ops.py:84`, the other 127 called only by `render`
 and one test — and `verdict_answer` 283 are measured logic that stays).
@@ -368,7 +368,7 @@ floor):
 
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
-The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 37,
+The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 46,
 parameter-proofs 68, scenarios 119, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
@@ -378,7 +378,7 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `Makefile` (the new `view` target) | ● | ● | ● | ● |
 | `scripts/explain_provenance.py` | ● | ● | ● | ● |
 | `scripts/explain_non_gates.py` | | ● | ● | ● |
-| `scripts/explain_gates.py` | | | | ● |
+| `scripts/explain_gates.py` | ● | | | ● |
 | `scripts/explain_targets.py`, `explain_queue.py` | | ● | ● | |
 | `harness/core/selftest.py`, `selftest_page.py` | | ● | | ● |
 | `scripts/parameter_proofs.py` | | ● | | |
@@ -419,8 +419,8 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 - **Proved here:** population 96 = 8 tool modules + 88 orphans (34 renderer + 54 printer);
   classes 23 view / 27 one-off / 38 different, `unclassified: 0`, `views_without_ir: 0`;
   the 13-view grouping; four tools' shapes and measured page bytes; 21 `--json` flags, no
-  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 800 foldable lines before byte-identity; live wall-input
-  membership (34 of the 96 universe modules are in a wall input set; `Makefile` and
+  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1102 logic / 425 overhead); 1 800 foldable lines before byte-identity; live wall-input
+  membership (35 of the 96 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
   the old 36 cross 50 %, and on 88 each flip is 1.1 points; no view's `--brief` was written or
