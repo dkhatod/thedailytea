@@ -59,6 +59,16 @@ block and `scripts/explain_targets.py` / `explain_non_gates_lane.py` / `explain_
 - `parameter-proofs` red at `n_provenance.py: 707 lines, budget 700` — that was the proof's own
   temp probe naming `scripts/explain_provenance.py` at 707 lines (the 8-line `Provenance` row);
   the one-line row took it back to 700/700 and the proof went 17/17.
+- First `make land-suite` at the tip: red on 3 of 1 868 in `scripts/tests` (752.9 s, 1 861 passed,
+  4 skipped) — all three were my change: `test_check_sizes_write_tree` (new >=50 file
+  `census_classes.py` unrecorded -> `check_sizes.py --write evidence/projection/census_classes.py`
+  and `PINNED_WRITTEN_50` re-pinned), `test_trial_report` (new `land-train` target missing from
+  `trial_report.NOT_A_TOOL`), `test_view` (`view.py`'s census `full_budget_bytes` 18 327 -> 18 339).
+- `scripts/rederive.py` is at 214/214 lines: adding two docstring lines made `check_sizes --write`
+  refuse a raise; the table row went back to two lines naming `census_classes.py`.
+- First sabotage read after the census split: 42/43, the one BASELINE RED was
+  `doc-citation-symbol` on `census.py::CLASSES` in `docs/projection-layer-design.md:48` and
+  `scripts/rederive.py:91`; both citations now name `census_classes.py::CLASSES` -> 43/43 BITE.
 
 ## What I could not find, and where I waited
 
