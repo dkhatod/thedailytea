@@ -42,4 +42,191 @@ frozen before this change is **not** comparable (different `users` row, differen
 
 ## 3 · Two post-fix repeat runs (the tolerance basis for C's pin)
 
-PENDING — filled by the bench runs.
+Both at the **same clean commit** `c0add774f`, `n = 5` measured + 1 warm-up, same re-frozen pool
+(`pool_sha 3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221`, 16 sources / 726
+items / 883 versions), profile `laptop-shared`, resolved `workers 2` (auto of 18 cores), machine
+load1 **19.2 / 17.2 / 15.6** at 18 cores on a shared laptop (that is the load the spread carries).
+
+| run | label | wall | `compose_ms` per issue | `compose_p50_ms` |
+|---|---|---|---|---|
+| 1 | `baseline` (also `--record`) | 358.6 s | 69 723 · 92 632 · 55 227 · 21 906 · 14 368 | **55 227 ms** |
+| 2 | `repeat-2` | 289.4 s | 48 157 · 75 924 · 50 763 · 23 263 · 13 655 | **48 157 ms** |
+
+**Observed spread: run 1 is +14.7 % above run 2** (`55227 / 48157 − 1 = +0.1468`; run 2 is
+−12.8 % against run 1). Per-issue, the spread is much wider than the median's — issue 2 alone ran
+92 632 ms in run 1 against 75 924 ms (+22 %), issue 1 69 723 against 48 157 (+45 %). **A bare
+×1.05 absolute band would have redded both ways on this machine**; C's tolerance must be
+calibrated per profile (`laptop-shared` here) and ≥ ~1.15× on this evidence, or replaced by the
+load-robust share. Artifacts: `harness-local/performance/bench/{baseline,repeat-2}.json` (gitignored).
+
+The family shares of the two runs (they are the *measured* rows — A's stages merged; `n = 5`
+in every row; `share_pct = 100 × family median / compose median`, one decimal, the
+`compose-families` report's arithmetic):
+
+| family | run 1 median ms | run 1 `share_pct` | run 2 median ms | run 2 `share_pct` | Δ share (pts) |
+|---|---|---|---|---|---|
+| `compose.facts` | 2 717 | 4.9 | 2 459 | 5.1 | +0.2 |
+| `compose.editorial` | 1 306 | 2.4 | 1 045 | 2.2 | −0.2 |
+| `compose.templates` | 28 699 | 52.0 | 26 108 | 54.2 | +2.2 |
+| `compose.arrangements` | 7 189 | 13.0 | 6 190 | 12.9 | −0.1 |
+| `compose.crowns` | 3 170 | 5.7 | 3 020 | 6.3 | +0.6 |
+| `compose.axes_trials` | 3 904 | 7.1 | 3 473 | 7.2 | +0.1 |
+| `compose.settle_pinned` | 6 497 | 11.8 | 4 753 | 9.9 | −1.9 |
+| `compose.critic` | 8 425 | 15.3 | 7 453 | 15.5 | +0.2 |
+| **sum of shares** | | **102.2** | | **103.3** | families are nested, not a partition — over 100 % is expected |
+
+**The spread the pin can lean on:** shares move ≤ **2.2 points** between two runs whose absolute
+p50 moved **14.7 %** — the whole argument for gating on the share first. `compose.templates` is
+half the compose on its own (52–54 %) and is the family a lever should be tried on first.
+
+**What was reproducible and what was not (a gap for C, named so it is not assumed):**
+`edition_items.per_issue_sha256` is **identical in both runs, all 5 issues** (and issue 5 is the
+old record's `b04f7af9…` — the same printed paper as the 46 258 ms baseline), but
+`page_plan.per_issue_sha256` **differed in 2 of 5 issues** (issues `bench-2` and `bench-5`:
+`918389871ea8…` vs `69896401aedf…`, `82712dd7e6c4…` vs `a94b0e7582bf…`) **with the same
+`normalized_bytes` in both** (2 825 031 B and 1 954 568 B). So the page-side plan digest is not
+yet proven run-stable even though the printed rows are: C's pin must gate on `compose_p50_ms` and
+`share_pct` (what the design asks) and **not** on the plan digest. Diagnosing the plan difference
+is out of this brief's scope (the probe's measurement algorithm) and is recorded here, not fixed.
+
+## LOG
+
+```jsonl
+{"t": "2026-12-17T00:25:41-05:00", "stamp": "observed", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor lane/perf-loop-b-bench-pass3 origin/land/final5", "exit": 1, "why": "base not in final5; the brief's base stands"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/perf-loop-b-bench-followups /tmp/wt-plbf lane/perf-loop-b-bench-pass3", "exit": 0, "why": "worktree"}
+{"t": null, "stamp": "none", "cmd": "git merge --no-commit lane/perf-loop-a-stages-pass2", "exit": 0, "why": "7 conflicts, all derived (STATE, census, projection doc, report page, reachable pins, tip stamps)"}
+{"t": null, "stamp": "none", "cmd": "git commit -m 'merge(lane): bring lane/perf-loop-a-stages-pass2 ... onto the bench lane'", "exit": 0, "why": "8599b992f"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_compose_bench.py -q", "exit": 1, "why": "red first: 8 failed, 13 passed (share_pct, resolve_workers, profile/workers, pool credential, dry-run machine line)"}
+{"t": null, "stamp": "none", "cmd": "git commit -m 'feat(bench): record the machine and family share_pct, drop wall_s, and freeze a placeholder user'", "exit": 0, "why": "0c5546c05"}
+{"t": null, "stamp": "none", "cmd": "make bench ARGS=--freeze-pool", "exit": 0, "why": "16 sources, 726 items, 883 versions, 7653856 B pool.sql"}
+{"t": null, "stamp": "none", "cmd": "make bench ARGS='--record --label baseline'", "exit": 2, "why": "NOT MEASURED: migrations failed - unknown environment variable TDT_PERFORMANCE_DIR (A's strict TDT_ guard)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_compose_bench.py -q", "exit": 0, "why": "22 passed after TELEMETRY_DIR_ENV = TDT_TELEMETRY_DIR + a scan against Settings.tdt_env_names()"}
+{"t": null, "stamp": "none", "cmd": "git commit -m 'fix(bench): hand the recorder directory under the one name Settings declares'", "exit": 0, "why": "c0add774f"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 24ddfbb1d", "exit": 0, "why": "no seam touches detected (2 gated notes: curated engine contracts, doc change)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_doc_citations.py", "exit": 0, "why": "every pointer names code that is there"}
+{"t": null, "stamp": "none", "cmd": "make bench ARGS='--record --label baseline'", "exit": 0, "why": "p50 55227 ms, 358.6 s wall, 5/5 families measured, record written (tdt.bench.v2)"}
+{"t": null, "stamp": "none", "cmd": "make bench ARGS='--label repeat-2'", "exit": 0, "why": "p50 48157 ms, 289.4 s wall; +14.7 % spread vs run 1"}
+{"t": null, "stamp": "none", "cmd": "bash /tmp/mutate_plbf.sh", "exit": 0, "why": "7 mutations, each red over test_compose_bench.py; backups in /tmp, not git checkout"}
+```
+
+## 4 · Where I started, and why there
+
+Read `docs/harness/HEAD.md`, the brief, `reviews/perf-loop-b-bench.json` (9 followups),
+`-pass2`/`-pass3`, the design record's **"Owner-reviewed changes (17 Dec)"** and the lane C brief
+(the pin that reads this record). Then the owning code: `scripts/probes/compose_bench_summary.py`
+(the pure summariser), `compose_bench.py` (CLI), `compose_bench_pool.py` (freeze),
+`scripts/tests/test_compose_bench.py` and `reports_sql/families.py` (the share arithmetic).
+
+**The brief's premises, checked against the tree:**
+- *"once A's 8 stages exist ... merge `lane/perf-loop-a-stages-pass2` (or `lane/perf-loop-a-stages`)"*
+  — not in the floor: `git merge-base --is-ancestor lane/perf-loop-a-stages-pass2 24ddfbb1d` exit 1,
+  and `backend/app/compose_families.py` absent on the bench branch. Merged (`8599b992f`); the only
+  conflicts were derived files (7), resolved by taking the bench side.
+- *"re-freeze the gitignored `pool.sql` (delete the old one; it is not tracked)"* — there was **no**
+  pool on this machine: `harness-local/performance/bench/` was absent in the worktree and in the
+  main checkout. Nothing to delete; the pool was frozen fresh.
+- *"`--freeze-pool` must not copy the `users` row ... narrow the SELECT and say 'no secrets'"* —
+  true, and the table's own constraints matter: `username` (`^[a-z0-9_]{3,24}$`, `<> 'admin'`)
+  and `password_hash` are **NOT NULL**, so narrowing alone breaks the seed. The pool writes a
+  placeholder name (`tdt_bench_pool`) and digest (`!`) instead of the dev user's.
+- *"`share_pct` (100 × family median / compose median — same math as the report)"* — the report
+  rounds to **1 decimal** (`round(100.0 * st.median_ms / nullif(m.median_ms, 0), 1)` in
+  `reports_sql/families.py`); the bench now does the same and the old `share` fraction key is gone.
+- *"two post-fix repeat runs at the same clean commit"* — done; see §3.
+- **A premise the brief did not have, found by running the bench:** the merge of lane A makes
+  `Settings` refuse any `TDT_` name it does not declare (`backend/app/config_env.py`), and the
+  bench still set the legacy `TDT_PERFORMANCE_DIR`. `scripts/migrate.py` died on the scratch DB
+  and **every** bench run exited 2 `NOT MEASURED` before an issue. Fixed in `c0add774f`:
+  `TELEMETRY_DIR_ENV = "TDT_TELEMETRY_DIR"` is the one owner, and a test scans the probe's source
+  for `TDT_` literals against `Settings.tdt_env_names()` so the next rename cannot rot here.
+
+## 5 · The recon that paid, and the recon that did not
+
+Paid:
+- `grep -n "worker_telemetry\|on_stage\|FAMILIES" backend/app` — showed A's spans reach the recorder
+  as `compose.<family>` rows with `job_id` set, so `_read_stage_ms` needed no change: the bench
+  already reads the run's own throwaway `TDT_TELEMETRY_DIR` store (never the lake).
+- `cat backend/app/config_env.py` — the strict-namespace guard; explained the `NOT MEASURED` in one read.
+- `grep -n "password_hash" backend/migrations/versions/20261012_1200_0001_initial_schema.py` —
+  NOT NULL + format check on `users`, which decided placeholder values over a narrower INSERT.
+- `grep -n "share_pct" harness/bin/tdt_test_visibility/reports_sql/families.py` — the rounding the
+  brief said to match ("same math as the report").
+- `harness/core/capacity_profile.py` (`width`, `load_profile`, `clamp_workers`) — `profile` and
+  the resolved `workers` already have one owner; the bench calls it rather than re-deriving.
+
+Did not pay (untimed, one or two commands each): `grep -n "capacity" scripts/ backend/ harness/`
+(noise; the real module is `harness/core/capacity.py` + `capacity_profile.py`);
+reading `docs/harness/HEAD.md` twice (it is 11 KB, past the read cut, so it came back cut and had to
+be re-read with `ctx_execute`).
+
+## 6 · Decisions, and what decided them
+
+- **`workers` is the resolved width, `cores` beside it** — the knob is `auto` (every core) and the
+  capacity profile caps it; `ci` names no width, so `workers == cores` there and `cores` is what
+  makes that readable. Reversal: one key.
+- **No `--workers` flag on the bench** — the bench composes one issue in one process; a knob that
+  changes nothing perceptible would be a setting that lies.
+- **`wall_s` dropped from the record, kept in the run JSON** — the record's docstring claimed "no
+  clock-derived field" while carrying `wall_s`; the run JSON is the log. Reversal: one key.
+- **`validate_record` refuses a record without `profile`/`workers`** — the pin compares a band per
+  profile; a hole there is a comparison across machines. This is the "drop profile → red" mutation.
+- **Placeholder `users` row instead of dropping the table** — `profiles.user_id` and `sources.user_id`
+  are FKs into `users`, so the row must exist; the placeholder satisfies the table's checks
+  (`tdt_bench_pool`, `!`) and can authenticate nothing.
+- **`schema` bumped to `tdt.bench.v2`** — the record lost a key and changed a family row's shape
+  (`share` → `share_pct`); the pin (C) reads this record fresh, so the version says which shape it is.
+
+## 7 · Dead ends, with their price
+
+- **First bench run: exit 2 `NOT MEASURED: migrations failed ... unknown environment variable(s):
+  TDT_PERFORMANCE_DIR`** (5 s). Believed the merged A branch was fine with the bench; the strict
+  `TDT_` guard said otherwise. Signal: the error named the variable and listed the known names.
+  Cost: one run, one grep, one constant.
+- **A mutation script that restored with `git checkout --`** reverted the two uncommitted probe
+  modules it was mutating (my edits were not committed yet). Cost: re-applying six edits to
+  `compose_bench_summary.py` and four to `compose_bench_pool.py` (~4 min). Fix: commit first, then
+  mutate against `cp` backups in `/tmp`. Lesson for the next lane: `git checkout --` is not a
+  mutation-restore tool for uncommitted work.
+- **M1 "dropped `profile`" appeared green**: the python replace hit `_pool_meta`'s `"profile":
+  profile,` line (an 8-space-indented key earlier in the file), not the record's. Anchoring on the
+  two-line block (`profile` + `workers`) made it bite (3 failed).
+
+## 8 · What I could not find
+
+- No `pool.sql` anywhere (see §4) — so "re-freeze" was "freeze".
+- No committed baseline of a *post-fix* repeat existed (the review said so); the two runs in §3 are
+  the first.
+
+## 9 · Where I waited
+
+Two bench runs of ~5 min each (`--record --label baseline`, `--label repeat-2`), started after the
+code commits so the tree was clean and nothing else of mine was running (a lonely bench is the
+point: both p50s are the tolerance basis).
+
+## 10 · The one deletion I believe in
+
+The `share` fraction key: the record had a 0-1 `share` while the report printed `share_pct`, and the
+pin reads both. One key, one unit (`share_pct`), one rounding (1 decimal) owned by
+`reports_sql/families.py`.
+
+## 11 · Three lines for the next lane (C, the pin)
+
+1. `harness/perf/bench.json` is `tdt.bench.v2`: read `profile`, `workers`, `cores`,
+   `compose_p50_ms`, `families.<stage>.{measured, median_ms, share_pct}`, `pool_sha`.
+2. `families.<stage>.measured: false` means no stage span in **any** issue — never a 0 share; the
+   share check must say NOT MEASURED for that family rather than green.
+3. The pool's `pool_sha` changed with this lane (new `users` row) — a bench record from the old
+   pool is **not comparable**; re-freeze is `make bench ARGS=--freeze-pool`.
+
+## 12 · Estimates (tagged)
+
+- `evidenced`: 7 mutations bit (`/tmp/mutate_plbf.sh`, each a red run over
+  `scripts/tests/test_compose_bench.py`); 22 passed at `c0add774f`.
+- `evidenced`: the pool freeze — 16 sources, 726 items, 883 versions, 7 653 856 B `pool.sql`.
+- `unevidenced`: that the two repeats' spread generalises to another machine — one profile, one
+  pool, one day; the tolerance C pins should say so.
+- `evidenced`: the two runs' spread — p50 55 227 vs 48 157 ms (+14.7 %), shares ≤ 2.2 points apart,
+  at load1 19.2/17.2/15.6 on 18 cores (measured in the same minutes as the runs).
+- `evidenced`: `edition_items` per-issue digests equal in both runs (5/5); `page_plan` per-issue
+  digests differed in 2/5 at equal byte length — open, reported, not diagnosed here.

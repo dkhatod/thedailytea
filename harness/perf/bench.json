@@ -1,13 +1,14 @@
 {
-  "commit": "39073f986e8321758ae771a3f9c7c49e63182d19",
+  "commit": "c0add774fd95c19b4e25467492cdff845b9f8d3a",
   "compose_ms": [
-    47810.0,
-    69487.0,
-    46258.0,
-    20018.0,
-    12266.0
+    69723.0,
+    92632.0,
+    55227.0,
+    21906.0,
+    14368.0
   ],
-  "compose_p50_ms": 46258.0,
+  "compose_p50_ms": 55227.0,
+  "cores": 18,
   "edition_items": {
     "per_issue_sha256": [
       "9e27593d6f83be3da5ef2bcae87c09a358a52cef9941cff071b752eb10a045f5",
@@ -21,36 +22,52 @@
   },
   "families": {
     "compose.arrangements": {
-      "measured": false,
-      "why": "no `compose.arrangements` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 7189.0,
+      "n": 5,
+      "share_pct": 13.0
     },
     "compose.axes_trials": {
-      "measured": false,
-      "why": "no `compose.axes_trials` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 3904.0,
+      "n": 5,
+      "share_pct": 7.1
     },
     "compose.critic": {
-      "measured": false,
-      "why": "no `compose.critic` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 8425.0,
+      "n": 5,
+      "share_pct": 15.3
     },
     "compose.crowns": {
-      "measured": false,
-      "why": "no `compose.crowns` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 3170.0,
+      "n": 5,
+      "share_pct": 5.7
     },
     "compose.editorial": {
-      "measured": false,
-      "why": "no `compose.editorial` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 1306.0,
+      "n": 5,
+      "share_pct": 2.4
     },
     "compose.facts": {
-      "measured": false,
-      "why": "no `compose.facts` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 2717.0,
+      "n": 5,
+      "share_pct": 4.9
     },
     "compose.settle_pinned": {
-      "measured": false,
-      "why": "no `compose.settle_pinned` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 6497.0,
+      "n": 5,
+      "share_pct": 11.8
     },
     "compose.templates": {
-      "measured": false,
-      "why": "no `compose.templates` span in any of 5 issues — this tree records no family stage"
+      "measured": true,
+      "median_ms": 28699.0,
+      "n": 5,
+      "share_pct": 52.0
     }
   },
   "label": "baseline",
@@ -59,12 +76,12 @@
     "normalized_bytes": 1954568,
     "per_issue_sha256": [
       "990d6c4ba5898556a75016c5eb5185ba148f3dc1a4d4ecd3e240ed2f31717d29",
-      "46c6401561e5bccf578191de5c8f593aa856ec9caf5d57e441d2cc162627d17b",
+      "918389871ea89d1472b91eba2614a1d90de13b6bde4d14cc590d352ed424f99d",
       "e252750db02aef5164f90907e49591fcae93c26fc79fcce083b8d2db09980ebe",
       "6e22d48d7514e410d365549927afbde20130ea4289768cb4fccdbd54ec664767",
-      "d629313ce99a58c90334bae3543b994d240adaa6bd32ef501c10cf31b53bad34"
+      "82712dd7e6c44d9777e880f2d5a1e007cf335dca236b19184bda781ae89fc903"
     ],
-    "sha256": "d629313ce99a58c90334bae3543b994d240adaa6bd32ef501c10cf31b53bad34"
+    "sha256": "82712dd7e6c44d9777e880f2d5a1e007cf335dca236b19184bda781ae89fc903"
   },
   "pool": {
     "items": 726,
@@ -72,8 +89,9 @@
     "snapshot_at": "2026-12-11T01:45:45.955230-05:00",
     "sources": 16
   },
-  "pool_sha": "66afbcea53bc5e3b5b0cbcf3a9a6aeb843e1b7421c14a6f574779b79bc1b9d0d",
-  "schema": "tdt.bench.v1",
-  "wall_s": 277.293,
-  "warmup": 1
+  "pool_sha": "3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221",
+  "profile": "laptop-shared",
+  "schema": "tdt.bench.v2",
+  "warmup": 1,
+  "workers": 2
 }
