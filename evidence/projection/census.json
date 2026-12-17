@@ -884,9 +884,11 @@
    ],
    "importers": [],
    "ir": [
+    "budgets",
+    "concepts",
     "tip_stamps"
    ],
-   "lines": 685,
+   "lines": 681,
    "tool": "",
    "cls": "different",
    "why": "batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip"
@@ -906,7 +908,7 @@
    "lines": 140,
    "tool": "",
    "cls": "view",
-   "why": "the shared lane ledger (tea-lanes) -> lanes page (0 calls)"
+   "why": "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)"
   },
   {
    "module": "scripts/law_check.py",
@@ -1146,21 +1148,6 @@
    "tool": "",
    "cls": "different",
    "why": "composition A/B rig: shoots both editions"
-  },
-  {
-   "module": "scripts/probes/grab_probe.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 3,
-   "targets": [
-    "grab-probe"
-   ],
-   "importers": [],
-   "ir": [],
-   "lines": 687,
-   "tool": "",
-   "cls": "different",
-   "why": "source-grab probe: per-source/stage timing"
   },
   {
    "module": "scripts/quarantine.py",
@@ -1595,7 +1582,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 695,
+   "lines": 694,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -1715,7 +1702,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 565,
+   "lines": 564,
    "tool": "",
    "cls": "one-off",
    "why": "argument (commit): one line per proof for one commit"
@@ -1960,11 +1947,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 86,
+   "total": 88,
    "code": 42,
    "docs": 11,
-   "tests": 20,
-   "records": 13,
+   "tests": 21,
+   "records": 14,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1985,7 +1972,6 @@
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
-    "scripts/explain_provenance_rows.json",
     "scripts/explain_queue.py",
     "scripts/explain_shape_ci.py",
     "scripts/explain_shape_steps.py",
@@ -1996,6 +1982,7 @@
     "scripts/land_gate.py",
     "scripts/makefile_census.py",
     "scripts/parameter_inputs.py",
+    "scripts/projection_quotes.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/report_facts.py",
@@ -2020,6 +2007,7 @@
     "scripts/tests/test_explain_targets.py",
     "scripts/tests/test_facts.py",
     "scripts/tests/test_piped.py",
+    "scripts/tests/test_projection_quotes.py",
     "scripts/tests/test_reader_floor.py",
     "scripts/tests/test_scripts_package.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2052,7 +2040,6 @@
     "scripts/explain_gate_selfaudit.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
-    "scripts/explain_provenance_rows.json",
     "scripts/explain_queue.py",
     "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
@@ -2062,10 +2049,11 @@
     "scripts/ops_types.py",
     "scripts/parameter_inputs.py",
     "scripts/parameter_proofs.py",
+    "scripts/projection_doc.py",
+    "scripts/projection_quotes.py",
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
-    "scripts/size_budgets.json",
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
@@ -2099,11 +2087,11 @@
    ]
   },
   "tip-audit": {
-   "total": 94,
-   "code": 27,
+   "total": 97,
+   "code": 29,
    "docs": 5,
-   "tests": 15,
-   "records": 47,
+   "tests": 17,
+   "records": 46,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2115,13 +2103,15 @@
     "scripts/explain_gate_instruments.py",
     "scripts/explain_gate_lane.py",
     "scripts/explain_non_gates_lane.py",
-    "scripts/explain_provenance_rows.json",
+    "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
     "scripts/land_train.py",
     "scripts/measure.py",
     "scripts/parameter_proofs.py",
+    "scripts/projection_doc.py",
+    "scripts/projection_quotes.py",
     "scripts/reader_floor.py",
     "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
@@ -2140,8 +2130,10 @@
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
     "scripts/tests/test_land_train.py",
+    "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_parameter_proofs.py",
+    "scripts/tests/test_projection_quotes.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_audit.py",
@@ -2171,12 +2163,12 @@
     "harness/session/utilization.py",
     "scripts/blind_pins.json",
     "scripts/explain_non_gates.py",
-    "scripts/explain_provenance_rows.json",
+    "scripts/explain_provenance.py",
     "scripts/fact_seeds.py",
     "scripts/ops.py",
+    "scripts/projection_quotes.py",
     "scripts/reachable_pins.json",
     "scripts/report.py",
-    "scripts/size_budgets.json",
     "scripts/trial_report.py"
    ],
    "test_files": [
@@ -2710,7 +2702,7 @@
     "scripts/__init__.py",
     "scripts/blind_pins.json",
     "scripts/check_doc_citations.py",
-    "scripts/explain_provenance_rows.json",
+    "scripts/explain_provenance.py",
     "scripts/impact.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
@@ -2726,7 +2718,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 62,
+   "paths": 68,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2739,8 +2731,12 @@
     "Makefile",
     "backend/app/core/upscale.py",
     "claims.jsonl",
+    "docs/concepts.md",
     "docs/harness/HEAD.md",
+    "evidence/facts.jsonl",
     "evidence/reds.jsonl",
+    "evidence/reviews.jsonl",
+    "evidence/session/aggregate.json",
     "evidence/tier/counts.py",
     "evidence/tier/table.tsv",
     "harness/__init__.py",
@@ -2764,6 +2760,8 @@
     "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/parameter_proofs.toml",
+    "harness/quarantine.toml",
+    "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
     "harness/selftest.toml",
     "harness/session/__init__.py",
@@ -2801,7 +2799,7 @@
    ]
   },
   "scenarios": {
-   "paths": 111,
+   "paths": 119,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2819,14 +2817,20 @@
     "backend/app/main.py",
     "backend/app/plugins/host.py",
     "backend/tests/",
+    "claims.jsonl",
     "conftest.py",
     "docs/README.md",
     "docs/adr/0088-amendment-12-what-the-paper-printed.md",
     "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
     "docs/adr/0100-sections-are-records.md",
     "docs/composition-engine-gaps.md",
+    "docs/concepts.md",
     "docs/harness/HEAD.md",
     "docs/harness/STANDARD-CHANGELOG.md",
+    "evidence/facts.jsonl",
+    "evidence/reds.jsonl",
+    "evidence/reviews.jsonl",
+    "evidence/session/aggregate.json",
     "frontend/AGENTS.md",
     "harness/README.md",
     "harness/__init__.py",
@@ -2864,6 +2868,8 @@
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/harness.toml",
+    "harness/quarantine.toml",
+    "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/",
     "harness/scenarios/__init__.py",
     "harness/scenarios/cases.py",
@@ -3012,32 +3018,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19885,
+  "explain map": 19861,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 48,
-  "targets": 113,
+  "targets": 112,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 75,
+  "non_gate": 74,
   "unclassified": 0
  },
  "counts": {
-  "universe": 97,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 89,
+  "orphans": 88,
   "views": 23,
   "one_off": 27,
-  "different": 39,
+  "different": 38,
   "unclassified": 0,
-  "view_share": 0.258,
+  "view_share": 0.261,
   "found_by": {
    "renderer": 34,
-   "printer": 55
+   "printer": 54
   },
-  "orphan_lines": 40737,
+  "orphan_lines": 40044,
   "views_without_ir": 0
  }
 }

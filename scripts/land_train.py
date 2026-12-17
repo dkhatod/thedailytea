@@ -4,8 +4,8 @@ The floor's constraint is the serial lander: each landing today is rebase + re-d
 walls-refresh + `land-suite` (the full `scripts/tests` run) + `land-check` + push, and the suite
 runs once per landing because the receipt digest covers the whole tree. A queue of 24 reviewed
 branches is ~3x the lander's capacity. A train merges k branches into one tree built on a fresh
-`land/final5`, runs the suite **once at the tip**, commits the receipt alone, and pushes the k
-merge commits in one fast-forward push.
+`land/final5` through `worktree_provision`, runs the suite **once at the tip**, commits the
+receipt alone, and pushes the k merge commits in one fast-forward push.
 
     uv run python scripts/land_train.py lane/a lane/b            # land the ordered list
     uv run python scripts/land_train.py lane/a --dry-run         # the plan, change nothing
@@ -20,20 +20,19 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 - a clean merge runs the diff-scoped half of the floor at the train tree -- `verify_changed.py
   --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
-- a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs plus the
-  suite receipt) or the lander's own state page (`TRAIN_OWNED`: `STATE.md`) resolves mechanically
-  (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and the train
-  commits them; the train writes its own `STATE.md` at the tip;
+- a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs, the
+  `rederive.DOC_PINS` generated docs, and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
+  mechanically (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and
+  the train commits them; the train writes its own `STATE.md` at the tip;
 - a conflict with **any** other path **stops**, names the lane and the files, and leaves the
   train at the last good merge. A train never hand-resolves a code conflict -- that is a pass-2
   lane's job.
 
-**Measured on the 25 reviewed-clean lanes queued at `c7178e1f5`** (`--dry-run`): 22 conflict on
-`STATE.md` (every lane writes one at its tip), 22 on the census/stamps, 15 on the hand-maintained
-`docs/projection-layer-design.md` and 5 on `scripts/tests/test_check_sizes_write_tree.py` (recorded
-budgets) -- so a strict "rederive set only" train would stop at merge 1 on the current queue. The
-train keeps the lander's `STATE.md` and writes its own; the other hand-maintained docs/tests stay
-pass-2 lane work and stop the train by name.
+**Measured on the 45 reviewed-clean lanes unlanded at `34d5c55b4`** (`--dry-run` conflict sim):
+36 conflict on `docs/projection-layer-design.md`, 17 on `scripts/view.py`'s census baselines, 17 on
+`docs/concepts.md`, 4 on `docs/adr/README.md`, 16 on `scripts/tests/test_check_sizes_write_tree.py`
+(recorded budgets) and 15 on `scripts/size_budgets.json` -- the docs are `rederive.DOC_PINS` now;
+sizes, `harness.toml` and code stay pass-2 lane work and stop the train by name.
 
 **At the tip.** `scripts/rederive.py` on the clean tree (commit what it rewrote, derived only) ->
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the
@@ -69,7 +68,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -84,6 +82,7 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import report  # noqa: E402  # pyrefly: ignore[missing-import]
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
+import worktree_provision  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -93,10 +92,11 @@ REFUSED, NOT_MEASURED = 1, 2
 Runner = Callable[..., Ran]
 
 #: Every path a mechanical conflict resolution may take, each owned by its writer: the re-derive
-#: outputs (`rederive.py`'s constants, `report`'s page, `tip_stamps`'s file) and the suite receipt
-#: (rewritten by the tip suite). Anything else is a code conflict and stops the train.
+#: outputs (`rederive.py`'s constants and `DOC_PINS`, `report`'s page, `tip_stamps`'s file) and the
+#: suite receipt (rewritten by the tip suite). Anything else is a code conflict and stops the train.
 DERIVED = frozenset(
     {
+        *rederive.DOC_PINS,
         rederive.CENSUS_JSON,
         rederive.CLI_IMPORTS,
         rederive.PINS,
@@ -457,14 +457,10 @@ def run(
         )
         return NOT_MEASURED
     cmds = commands or default_commands()
-    parent = Path(
-        tempfile.mkdtemp(
-            prefix="land-train-", dir=str(worktree_parent) if worktree_parent else None
-        )
+    tree, added = worktree_provision.open_tree(
+        base_sha, root=root, parent=worktree_parent, run=run_proc
     )
-    tree = parent / "tree"
-    added = _git(root, "worktree", "add", "--detach", str(tree), base_sha, run=run_proc)
-    if added.code != 0:
+    if tree is None:
         print(
             f"land-train: exit 2 — NOT MEASURED: could not open the train worktree: "
             f"{_last_line(added)}",
