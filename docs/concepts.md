@@ -7,9 +7,9 @@ What this tree already has, grouped by the area that owns it and ordered by how 
 uses it. This is the answer to a lane's first question — *does a thing for this already exist?* —
 when a filename search would take half a minute and return three plausible files.
 
-- **1166 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1451 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2617 either way.
+- **1165 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
+- **1454 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2619 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -947,26 +947,25 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 
 | concept | where | purpose | consumers | lines |
 |---|---|---|---|---|
-| `TypedFailure` | `backend/app/plugins/sdk.py::TypedFailure` | A typed error a fetch returns when it cannot produce items. | 30 | 13 |
+| `TypedFailure` | `backend/app/plugins/sdk.py::TypedFailure` | A typed error a fetch returns when it cannot produce items. | 31 | 13 |
 | `PluginHost` | `backend/app/plugins/host.py::PluginHost` | Discovers and loads plugins from a built-in dir and, optionally, PLUGINS_DIR. | 23 | 74 |
 | `LoadedPlugin` | `backend/app/plugins/host.py::LoadedPlugin` | A plugin that validated and imported cleanly. | 22 | 7 |
-| `Item` | `backend/app/plugins/sdk.py::Item` | The open item envelope (§3). | 13 | 15 |
+| `Item` | `backend/app/plugins/sdk.py::Item` | The open item envelope (§3). | 14 | 15 |
 | `RenderedPage` | `backend/app/plugins/sdk.py::RenderedPage` | The result of a stealth render (ADR-0036). | 12 | 10 |
 | `PluginManifest` | `backend/app/plugins/sdk.py::PluginManifest` | A parsed `plugin.toml` (§1). | 9 | 15 |
 | `html_to_blocks` | `backend/app/plugins/blocks.py::html_to_blocks` | Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty. | 9 | 9 |
+| `http_failure` | `backend/app/plugins/feedparse.py::http_failure` | The typed failure for a feed response status; `None` when it is a success. | 9 | 22 |
 | `ScrapeRecipe` | `backend/app/plugins/sdk.py::ScrapeRecipe` | A URL plus the selectors that turn its listing into fields (ADR-0069). | 7 | 12 |
-| `http_failure` | `backend/app/plugins/feedparse.py::http_failure` | The typed failure for a feed response status; `None` when it is a success. | 7 | 22 |
+| `parse_feed` | `backend/app/plugins/feedparse.py::parse_feed` | Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`. | 7 | 51 |
 | `ScrapedPage` | `backend/app/plugins/sdk.py::ScrapedPage` | A resolved recipe, before the plugin turns it into item envelopes. | 6 | 6 |
 | `article_blocks` | `backend/app/plugins/feedparse.py::article_blocks` | The article, not the page around it: ads, nav and subscribe appeals go. | 6 | 84 |
-| `parse_feed` | `backend/app/plugins/feedparse.py::parse_feed` | Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`. | 6 | 51 |
 | `recipe_from_config` | `backend/app/plugins/recipe.py::recipe_from_config` | The typed recipe in `config`, or the typed reason it is not usable. | 5 | 45 |
 | `load_manifest` | `backend/app/plugins/manifest.py::load_manifest` | Parse and validate `plugin.toml`. | 4 | 55 |
 | `ScrapeField` | `backend/app/plugins/sdk.py::ScrapeField` | One field in a declarative scrape recipe. | 3 | 21 |
 | `ScrapedItem` | `backend/app/plugins/sdk.py::ScrapedItem` | The fields one item selector matched. | 3 | 4 |
 | `ManifestError` | `backend/app/plugins/errors.py::ManifestError` | Why a manifest failed validation. | 2 | 14 |
 | `SkippedPlugin` | `backend/app/plugins/host.py::SkippedPlugin` | A plugin directory that failed to load, with the reason to display. | 2 | 10 |
-| `parse_feed_async` | `backend/app/plugins/offload.py::parse_feed_async` | `parse_feed` in a worker thread, so the loop keeps serving the run's other sources. | 2 | 7 |
-| `with_body_html_async` | `backend/app/plugins/offload.py::with_body_html_async` | `with_body_html` in a worker thread. | 2 | 3 |
+| `with_body_html` | `backend/app/plugins/feedparse.py::with_body_html` | The same item with its body rebuilt from a fuller copy of the post. | 2 | 30 |
 
 ## backend/rankers
 
