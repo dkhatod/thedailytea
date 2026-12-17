@@ -582,9 +582,8 @@ CREATE INDEX recipes_user_id_created_idx ON recipes USING btree (user_id, create
 
 ### 3.4 Editions
 
-An edition preserves the published result. Curated pages live in
-`edition_page_plans`; `edition_items` records membership. Legacy editions
-store placement on the membership rows. Cuts are subject to retention.
+An edition preserves the result: `edition_page_plans` curated pages, `edition_plan_wire`
+the reader's slices, `edition_items` membership and legacy placement; cuts retained.
 
 ``` sql
 CREATE TABLE editions (
@@ -722,6 +721,27 @@ ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_fkey
 ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
+```
+
+``` sql
+CREATE TABLE edition_plan_wire (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    frame_id TEXT NOT NULL,
+    page_n SMALLINT NOT NULL,
+    gzip BYTEA NOT NULL,
+    etag TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, frame_id, page_n),
+    CHECK ((etag <> ''::text)),
+    CHECK ((octet_length(gzip) > 0)),
+    CHECK ((page_n >= 0))
+);
+ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_edition_id_fkey
+  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
+ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX idx_edition_plan_wire_user ON edition_plan_wire USING btree (user_id, edition_id);
 ```
 
 ``` sql

@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/
-verified: 2026-12-16
+verified: 2026-12-17
 ---
 
 # Data model
@@ -228,6 +228,13 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   16 to 139 kB measured on the seven mockup editions, and a second frame is then a row,
   not a migration. The row dies with its edition and every read is scoped by `user_id`
   (ADR-0089 §3).
+- `edition_plan_wire`: the reader's precompressed page-plan slices, **one row per frame
+  (`page_n = 0`) and per page (`n`)**. `gzip` is the canonical projected page plan as
+  gzip-9 bytes, `etag` its strong ETag, and `(edition_id, frame_id, page_n)` the primary
+  key — written once in the edition's transaction and never updated (ADR-0196). The
+  projection and the bytes are built by `app.services.reader_plan`; the stored
+  `edition_page_plans` row remains the judge/critic view. Editions composed before this
+  table get their slices on demand, cached in-process; no backfill writes old rows.
 - **Publication is a single INSERT.** Counters and layout geometry ride
   the edition insert itself; nothing UPDATEs an `editions` row after
   inserting it (§8's append-only rule holds literally, trigger-none
@@ -407,6 +414,7 @@ so a future ranker needs no schema change.
     | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
     | `item_reads` | keep while its edition exists; no prune. One row per piece of one edition the reader touched (open, depth, pass, dismiss): a dozen interactions a day is ~4k rows a year, and depth adds 2 bytes to each. It pins `item_versions` nowhere, so the registry does not carry it, and account deletion removes it with the edition (ADR-0096 §1, amendment 1 §3.4) |
     | `edition_page_plans` | keep while its edition exists; no prune. It is the edition's own drawing, and its `refs` is the memory's page index (ADR-0096 §1) |
+    | `edition_plan_wire` | keep while its edition exists; no prune. The reader's gzip slices and ETags; they die with the edition (ADR-0196) |
     | `sessions` | delete expired or revoked rows |
     | `connection_states` | delete used or expired rows; a user's own are also swept when they start another sign-in |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
