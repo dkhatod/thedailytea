@@ -231,7 +231,9 @@ async def test_gzip_and_identity_share_one_weak_etag(
     await auth(client, session, user)
     url = f"/v1/editions/{edition_id}/plan"
 
-    identity = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": "identity"})
+    identity = await client.get(
+        url, params={"frame": "a4"}, headers={"accept-encoding": "identity"}
+    )
     gzip = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": "gzip"})
     assert identity.status_code == 200 and gzip.status_code == 200
     assert identity.headers.get("content-encoding") is None
