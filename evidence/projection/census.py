@@ -237,6 +237,10 @@ CLASSES: dict[str, tuple[str, str]] = {
         "different",
         "gate: three halves of a repo-wide-search check; exit is the verdict",
     ),
+    "scripts/check_comments.py": (
+        "different",
+        "gate: unmarked comments over the area pin; exit is the verdict",
+    ),
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
