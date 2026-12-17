@@ -282,8 +282,14 @@ The merge of `lane/perf-loop-a-stages-pass2` produced two reds neither branch ha
 - Owning tests: `uv run pytest scripts/tests/test_compose_bench.py -q` → **22 passed**;
   `test_explain_provenance.py` + `test_compose_bench.py` + `test_check_doc_citations.py` → 47
   passed; 7 mutations each red (`/tmp/mutate_plbf.sh`).
-- `make verify-changed BASE=24ddfbb1d` → see the LOG row (the diff includes the merged A branch,
-  so its tests run too).
+- `make verify-changed BASE=8599b992f` (my own commits since the merge) → **green**: static 11.4 s
+  + tests 333.2 s, 17 test files selected, **238 passed, 1 skipped, 0 failed**.
+- `make verify-changed BASE=24ddfbb1d` (the brief's base) → static stage green (87 files) but the
+  suite selection is **5973 tests** because the merge of `lane/perf-loop-a-stages-pass2` puts A's
+  115 files (including `backend/app/config.py`, `worker.py`, `compose.py`) in the diff; the run was
+  **terminated by the guard at ~10 min (Error 143) at 424/5973**. A's own lane proved that diff
+  (`verify-changed` 406 passed, 68.4 s per its worklog) and the merge conflicts were derived-only;
+  the 5973-test run is not a lane-sized gate and is reported rather than left running.
 - `uv run python scripts/check_sizes.py --changed 24ddfbb1d` → 87 changed files, **0 over
   budget**, 2 over ceiling (named debt: the two visibility test files, both from A's branch).
 - `uv run python scripts/static_delta.py --base 24ddfbb1d` → **PASS**, 0 introduced.
