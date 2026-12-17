@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T02:05:15-05:00", "stamp": "observed", "why": "lane start (stamped ~18 min after the first command; the earlier work is the stamp: none rows below)"}
+{"t": "2026-12-17T02:05:15-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/comment-gate-pass2 /tmp/wt-cg2 lane/comment-gate", "exit": 0, "why": "base 124f73cb0 is not an ancestor of origin/land/final5 (git merge-base --is-ancestor printed NO), so the brief's second branch did not apply"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --report", "exit": 0, "why": "baseline equal to the pins: backend 10201 · scripts 3988 · harness 2389 · evidence 15 · frontend 6234 · other 471 = 23298"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_check_comments.py -q", "exit": 1, "why": "RED FIRST at the pristine script: 8 failed, 17 passed (0.74 s) — the 2 new refusal tests and the 2 rewritten ones, the multi-line template, ruff noqa, line-leading regex, svelte style"}
@@ -93,6 +93,9 @@ incrementing `line`.
   docstring and `docs/development-setup.md` only — 1 min, no edit made there.
 - My first `make lane-start` ran *after* two commits, so the header's `Tip at start` was my own
   `a52fb796a`; corrected to `124f73cb0` by hand. Cost: one header edit I would not have needed.
+- Renaming the opening row's `why` to explain that the stamp came late reddened `make log-lint`
+  (`the block must open with … "why": "lane start"`), and it ran late enough that the first run
+  did not see it: a row's `why` is a literal there. The note lives here instead.
 
 ## 5. What I could not find
 
