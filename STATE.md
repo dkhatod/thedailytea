@@ -1,15 +1,7 @@
-# Lane land-q56 — state
+# STATE — lane/escape-line-semantics
 
-Landed `lane/nightly-coverage-red` @ `4822fa348` (19 nightly backend reds fixed, 5 files) rebased
-onto `origin/land/final5` = `9b6d5adb5` (floor tip). Rebase → merge `--no-ff`, push
-`HEAD:refs/heads/land/final5`. Worktree `/tmp/wt-lq56b`; branch `land-q56b-work`; report
-`evidence/worklogs/lanes/land-q56.md`.
+**Next command:** `uv run pytest harness/tests/test_visibility_impact.py harness/tests/test_visibility_selector.py -q` (owning tests; baseline green 41 passed at 0aab0be8e).
 
-Every conflict was a derived file re-derived at the rebased tip: `STATE.md` (this landing's state
-replaces the lane's), `scripts/tip_stamps.json` (scenarios re-read green at the rebased tip; the
-other three walls' inputs did not move), `evidence/projection/census.json` + `docs/projection-layer-design.md`
-(census re-derived: `check_dead_names.py` 528 L, `tip-audit` consumers 60·25·3·11·21, sum 268,
-`orphan_lines` 38935).
+**Open question:** none blocking — fixing `escape_report`/`escape_line` three states + sha-joined truth runs in `compute_escapes`.
 
-Next command: `make tip-audit ARGS=--require-tip` (expect green with the suite receipt at this
-tree), or `make land-check BASE=9b6d5adb5`.
+**Last thing that worked:** worktree at `origin/land/final5` = `0aab0be8e`; owning tests 41 passed.
