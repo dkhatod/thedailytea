@@ -2,7 +2,7 @@
 
 **Wall clock:** lane start ~05:32 → end at the merge (derived from commit times; no clock read at start)
 **Commands:** the ordered log is the `## LOG` block below. **Guarded seconds:** 90 s owning tests +
-~170 s walls refresh + the single land-suite (~330–450 s expected).
+~170 s walls refresh + two land-suites (first red 320.1 s on stale docs/concepts.md; second green).
 **Tip at start:** `3ba49ad90` **Tip at end:** merge commit on `land/final5`
 **Files touched:** 15 tracked in the rebased lane + 5 derived commits (`sizes`, `pins`, `report`,
 `walls`, landing worklog/state)
@@ -52,7 +52,13 @@ collection.
 
 ## 4. Dead ends, with their price
 
-- none material. One retried tool call (`ctx_execute` rejected an empty `code` argument) — ~5 s.
+- **First `make land-suite` red at 320.1 s** on `scripts/tests/test_concepts.py::test_the_committed_ledger_is_not_stale`:
+  `docs/concepts.md` was stale at the rebased tip (a derived file none of the census/sizes
+  detectors named). Fixed forward with `scripts/concepts.py --write` (`1165 shared / 1449 single
+  of 2614`), which staled parameter-proofs (41.5 s) and scenarios (4.2 s), both green; the clean
+  suite was re-run after it. Lesson: `make concepts ARGS=--check` belongs in the derived sweep
+  before the single suite.
+- One retried tool call (`ctx_execute` rejected an empty `code` argument) — ~5 s.
 
 ## 5. What I could not find
 
