@@ -1,13 +1,15 @@
 # STATE — lane/ci-owner-tests-red
 
-**Next command:** the Linux container re-run at the final commit (red before / green after), then
-`make tip-audit ARGS=--require-tip` and `make log-lint`; hand the branch to the lander.
+**Next command:** hand this branch to the lander — every check below ran green at `5431f9bc3`
+(see `evidence/worklogs/lanes/ci-owner-tests-red.md`); the lander's `make land-suite` writes the
+suite receipt, which is the only red left in `make tip-audit ARGS=--require-tip`.
 
 **Open question:** the observed path's nodeids (`verify-changed` → `observe run`) are unit-tested
 against the observer's log layout but only CI can confirm them end to end.
 
-**Last thing that worked:** `make tests FILES="<19 owning files>"` on the committed tree — no failures
-from this lane; `make verify-changed BASE=4be8047f5` is the wide proof (may hit the 4000 MB cap).
+**Last thing that worked:** `make verify-changed BASE=4be8047f5` at `30e625062` — green, 15 of 828
+selected, static 8.4 s + tests 118.2 s; the 4000 MB cap was not hit. The Linux container at the same
+code: 251 passed, 0 failed (the 20 CI-selected files + `test_tests_reds.py`).
 
 ## What this lane changed
 - `scripts/tests/test_projection_census.py`: the header-sha test read the local branch `land/final5`;
