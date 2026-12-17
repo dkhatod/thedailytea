@@ -328,7 +328,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 528,
+   "lines": 529,
    "tool": "",
    "cls": "different",
    "why": "gate: triage table over an AST scan, exit 1 is verdict"
@@ -519,11 +519,10 @@
    ],
    "prints": 7,
    "targets": [
-    "cost",
-    "tests"
+    "cost"
    ],
    "importers": [
-    "scripts/tests_cmd.py"
+    "scripts/tests_cap.py"
    ],
    "ir": [
     "explain_tables"
@@ -662,6 +661,7 @@
     "scripts/life_sources.py"
    ],
    "ir": [
+    "lanes_ledger",
     "receipts"
    ],
    "lines": 298,
@@ -831,25 +831,6 @@
    "tool": "",
    "cls": "one-off",
    "why": "argument (PLAN=): the critic's numbers for one stored plan"
-  },
-  {
-   "module": "scripts/land_check.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 9,
-   "targets": [
-    "land-check",
-    "land-suite",
-    "tip-audit"
-   ],
-   "importers": [
-    "scripts/tip_audit.py"
-   ],
-   "ir": [],
-   "lines": 348,
-   "tool": "",
-   "cls": "different",
-   "why": "gate runner: land-check sequences the existing verbs"
   },
   {
    "module": "scripts/land_gate.py",
@@ -1515,7 +1496,7 @@
    "ir": [
     "receipts"
    ],
-   "lines": 298,
+   "lines": 287,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1663,7 +1644,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 382,
+   "lines": 402,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -1739,7 +1720,6 @@
    ],
    "importers": [],
    "ir": [
-    "claims",
     "explain_tables",
     "parameter_proofs",
     "reds",
@@ -1747,10 +1727,10 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 406,
+   "lines": 316,
    "tool": "",
    "cls": "view",
-   "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
+   "why": "the one read verb: named views as data (explain tables + Makefile -> census, tip_stamps/parameter_proofs/selftest -> walls)"
   },
   {
    "module": "scripts/vocab.py",
@@ -1778,12 +1758,10 @@
    "prints": 31,
    "targets": [
     "claims",
-    "denominator",
-    "view"
+    "denominator"
    ],
    "importers": [
-    "scripts/denominator.py",
-    "scripts/view.py"
+    "scripts/denominator.py"
    ],
    "ir": [
     "claims"
@@ -2054,11 +2032,11 @@
    ]
   },
   "tip-audit": {
-   "total": 62,
-   "code": 25,
+   "total": 55,
+   "code": 24,
    "docs": 3,
-   "tests": 11,
-   "records": 23,
+   "tests": 10,
+   "records": 18,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2072,7 +2050,6 @@
     "scripts/explain_provenance.py",
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
-    "scripts/land_check.py",
     "scripts/measure.py",
     "scripts/parameter_proofs.py",
     "scripts/reader_floor.py",
@@ -2089,7 +2066,6 @@
    "test_files": [
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
-    "scripts/tests/test_land_check.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
@@ -2750,8 +2726,8 @@
    ]
   },
   "scenarios": {
-   "paths": 127,
-   "universe": 21,
+   "paths": 119,
+   "universe": 16,
    "command": "make scenarios",
    "declared": [
     "harness/bin/tdt_test_visibility/",
@@ -2788,12 +2764,10 @@
     "harness/bin/emails.py",
     "harness/bin/env.py",
     "harness/bin/gitutil.py",
-    "harness/bin/observe",
     "harness/bin/scrub.py",
     "harness/bin/scrub_floor.py",
     "harness/bin/tdt_test_visibility/",
     "harness/bin/tdt_test_visibility/__init__.py",
-    "harness/bin/tdt_test_visibility/commands.py",
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
@@ -2803,7 +2777,6 @@
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
-    "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
@@ -2821,7 +2794,6 @@
     "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
-    "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
@@ -2848,7 +2820,6 @@
     "scripts/edition_reel/reel.py",
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
-    "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
@@ -2858,13 +2829,10 @@
     "scripts/harness_docs.py",
     "scripts/impact.py",
     "scripts/impact_frontend.py",
-    "scripts/lanes.py",
     "scripts/lanes_ledger.py",
-    "scripts/law_check.py",
     "scripts/makefile_census.py",
     "scripts/ops.py",
     "scripts/page_png.py",
-    "scripts/quick.py",
     "scripts/reader_floor.py",
     "scripts/run_drills.py",
     "scripts/sabotage.py",
@@ -2959,7 +2927,7 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 66,
+  "tip-audit checks": 65,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -2977,32 +2945,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 18327,
+  "explain map": 18291,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 45,
-  "targets": 111,
+  "targets": 109,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 71,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 94,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
+  "orphans": 86,
   "views": 23,
   "one_off": 27,
-  "different": 37,
+  "different": 36,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.267,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 52
   },
-  "orphan_lines": 38982,
+  "orphan_lines": 38554,
   "views_without_ir": 0
  }
 }

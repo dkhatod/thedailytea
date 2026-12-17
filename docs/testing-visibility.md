@@ -69,6 +69,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
+| What did my selection cost? | `$OBS report selection-cost` — per `verify-changed` `selection_runs` row joined to its observed test-bearing run's results: selected files/tests, selected ms vs the run's test ms, share, worst 3 files, pr; a row with no test-bearing run is shown *not measured* |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
 | One pytest selection: one line, its exit, a lake row | `make tests FILES="a.py b.py" [WHY="…"] [MEM=4000]` — refuses an unexplained `--deselect`, prices the cap, folds a `receipt` row (§2c) |
 | Backfill / merge a lake | `$OBS ingest` / `$OBS ingest --from <path>` |
@@ -399,6 +400,13 @@ command, exit and sha. It has **no per-test rows**, so `make verdict` names it i
 cannot read it as an executed owner test: an absence of evidence stays UNKNOWN, and a receipt
 never pretends to fill it.
 
+**When `verify-changed` runs the selection, the pytest child is also observed.** The gate sets
+`TDTOBS_TESTS_OBSERVE=verify-changed` for its guarded `make tests`, so the child becomes `observe
+run verify-changed -- uv run python scripts/pytest_counts.py …` and the lake gets a
+**test-bearing** run (`test_results` included) beside the receipt. A bare `make tests` keeps the
+receipt-only contract; only the gate asks for the observed run, because its `selection_runs` row
+must join one.
+
 **The receipt can be priced in CPU (capacity lane).** `seconds` alone conflates a run asleep on IO
 with one that took four cores for the same wall time, and that conflation is how a profiler would
 recommend the wrong rung. `scripts/memguard.sh` now writes, beside `peak_mb` and `seconds`:
@@ -613,13 +621,15 @@ Fan-in (files importing it), fan-out (files it imports) and the tests that reach
 
 **The branch answer is a ladder, and it names its rung.** `make impact-base BASE=<ref>` prints the same selection `make verify-changed` runs, and each rung is named on the verdict line: **`imports`** — the reverse closure, depth-capped at 4; **`pytest`** — a `conftest.py` covers every test under it, a changed test file runs itself (pytest loads that very file, and nothing has to import a leaf), and a helper no test names covers the tests in its directory; **`deletion`** — a removed file has no edge left to follow, so the import statements that named it are read from the tree and the tests that reach its importers are selected. The same verdict line carries the cap's cost (`depth ≤ 4 dropped N file(s)`) and the dropped files are listed, because a bound printed beside a selection is a measurement and a bound hidden behind one is a proof nobody made. The cap is measured, not guessed: a forward walk from all 753 test files on 15 Dec 2026 found 3 of 1 752 files reachable *only* through more than 4 edges (`backend/app/core/highlight_capture.py`, `backend/app/models/item_versions.py`, `backend/app/repositories/highlight_marks.py`), so a cap of 5 would buy those three and nothing else measured. What the ladder cannot place still hands the whole suite back and names the file; one of those causes is about the tree rather than the change — a checkout whose `harness/harness.toml` declares no `[visibility] path_roots` resolves no import name at all, and prints `no layout: …` instead of `nothing imports this` (20 of the 30 commits measured on 15 Dec 2026 sit in such trees). A helper in a test directory that no test names is the other side of the same coin: the single-file answer prints `no import statement names this, and it sits in a test directory …` and the branch answer selects that directory's tests.
 
-Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection; and **`make verify-changed` logs its file-level selection itself** — `selection_runs.run_id` is the run row the gate's child wrote (`runs.run_id`, read from the guard's private row copy), `selected_nodeids` carries the selected test *files* with their rule, and `mode` is `verify-changed:selected` or `verify-changed:fallback` (the escape score reads only the shadow selector's `coverage`/`fallback`/`all` rows). `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
+Consumers today: verify.yml records per-PR (`--record --pr <n>`, continue-on-error, after ingest); nightly scores the latest recorded selection; and **`make verify-changed` logs its file-level selection itself** — `selection_runs.run_id` is the **observed test-bearing run** the gate performed (`observe run verify-changed` via `TDTOBS_TESTS_OBSERVE`; the fallback joins the inner `observe run verify-fast`, whose run id `TDTOBS_RUN_ID_OUT` publishes to the gate's private file), `selected_nodeids` carries the selected test *files* with their rule, and `mode` is `verify-changed:selected` or `verify-changed:fallback` (the escape score reads only the shadow selector's `coverage`/`fallback`/`all` rows). A stage whose observed run never started (the frontend floor has no observer) records a `sel-…` selection id instead: no `runs` row carries it, so the report shows it as *not measured*. `observe affected` prints the escape line on every run (read-only scoring by default, written back only under `--record`):
 
 ```sh
 $OBS sql "SELECT run_id, pr, mode, len(selected_nodeids) AS selected, len(escaped_nodeids) AS escaped FROM selection_runs ORDER BY created_at DESC LIMIT 5"
 ```
 
 Thresholds reported, not gated (values in the `nightly.yml` comment); gating after enough evaluated windows, separate change.
+
+**What a selection cost:** `$OBS report selection-cost` joins each verify-changed `selection_runs` row to its **test-bearing** run (`_shared.TEST_RUNS`) and its `test_results` on `run_id` and the selected file (nodeid-shaped and `./`-prefixed entries normalised to a bare path), emitting `run_id`, `pr`, `mode`, selected files, timed tests, results, selected ms against the run's summed test ms, share, worst 3 files — plus `status` `measured` / `not measured`. **What it cannot see:** a row whose run is a receipt (`make tests` lands a receipt with no per-test rows by contract), a `sel-…` selection id (the frontend floor has no observer, so its row is recorded unmeasured), or a run with no `test_results` is shown **not measured** with NULL metrics, never dropped and never zero; shadow-selector rows (`mode` `coverage`/`fallback`/`all`) store nodeids and are not part of this report.
 
 ## 4b. Is this red mine?
 
@@ -870,7 +880,7 @@ table — it sits beside the lake and the lake never ingests it.
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |
 | `git_snapshots` | the sha/branch/dirty flag a run ran at | `verify-static-delta`, provenance |
 | `run_blobs` | one path a run's worktree had edited: the blob id it actually measured (`NULL` = deleted), at most `MAX_WORKTREE_BLOBS` = 5 000 pairs per run | `make verdict`'s content join (ADR-0192); `verified.jsonl`'s closure (`INCREMENTAL.md`); the flake detector's "same inputs" key (`FLAKES.md`) |
-| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its run (`mode` = `verify-changed:*`) | `reach`, selector backtests, `make verify-changed` |
+| `selection_runs` | one selection decision: shadow selector nodeids + reasons + escapes, or a `verify-changed` file-level selection joined to its observed test-bearing run (or a `sel-…` id when none started; `mode` = `verify-changed:*`) | `reach`, selector backtests, `make verify-changed`, `report selection-cost` |
 | `file_churn` | commits per path in the window | "hot" is a number: `test_value` picks modules to mutate from it |
 | `signatures` | one normalized failure text and how often it was seen | triage dedupe (§1) |
 | `spans` / `product_spans` | one job stage / one HTTP request with duration | §3, §3b |
