@@ -96,7 +96,7 @@ async def test_a_cut_source_rolls_back_its_uncommitted_rows_and_keeps_its_deferr
         )
         await asyncio.sleep(10)
 
-    monkeypatch.setattr("app.services.refresh.run_ingest", store_then_hang)
+    monkeypatch.setattr("app.services.refresh_batch.run_ingest", store_then_hang)
     async with web.client() as http:
         await refresh_profile_sources(
             database.session_factory,
