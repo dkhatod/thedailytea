@@ -22,13 +22,6 @@ from __future__ import annotations
 
 from sabotage import Entry  # pyrefly: ignore[missing-import]
 
-#: The guard files whose *every* test must have a mutation below. A new
-#: `def test_` in one of these arrives as `UNCOVERED` on the next run.
-GUARD_GLOBS = (
-    "backend/tests/test_architecture*.py",
-    "harness/tests/test_parameter_guards.py",
-)
-
 PYPROJECT = "pyproject.toml"
 ARCH = "uv run pytest backend/tests/test_architecture.py"
 PARAMETERS = "uv run pytest harness/tests/test_parameter_guards.py"
@@ -253,8 +246,12 @@ ENTRIES: tuple[Entry, ...] = (
     ),
 )
 
-from sabotage_catalogue_gates import GATE_ENTRIES  # noqa: E402  # pyrefly: ignore[missing-import]
+from sabotage_catalogue_gates import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    GATE_ENTRIES,
+    GUARD_GLOBS,
+)
 
+__all__ = ["ENTRIES", "GUARD_GLOBS", "UNPROVABLE"]
 ENTRIES: tuple[Entry, ...] = (*ENTRIES, *GATE_ENTRIES)
 
 #: Guards this catalogue does not mutate, with the reason. Each prints on every run, and

@@ -14,6 +14,16 @@ from __future__ import annotations
 
 from sabotage import Entry  # pyrefly: ignore[missing-import]
 
+#: The guard files whose *every* test must have a mutation here. A new `def test_` in one of
+#: these arrives as `UNCOVERED` on the next run. Lives beside the 16 Dec blind-inventory rows
+#: because the catalogue file is at its size budget and the discovery list and its rows are one
+#: subject; `scripts/sabotage_catalogue.py` re-exports it for the engine.
+GUARD_GLOBS = (
+    "backend/tests/test_architecture*.py",
+    "harness/tests/test_parameter_guards.py",
+    "scripts/tests/test_blind_inventory.py",
+)
+
 #: The one anchor the lint/size rows in `sabotage_catalogue.py` use too: the import that follows
 #: every module docstring in this tree. Spelled here rather than imported, so neither module has
 #: to be half-loaded for the other to import (the catalogue imports these rows at its bottom).
@@ -452,5 +462,65 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         expect="1 == 0",
         note="`--plan` prints the frontend selection beside the python one: a plan that omits "
         "the frontend files the gate will run is a plan that disagrees with the run.",
+    ),
+    # --- blind inventory (scripts/tests/test_blind_inventory.py, 16 Dec) ------------------
+    Entry(
+        name="blind-inventory-unpinned-file",
+        guard="scripts/tests/test_blind_inventory.py"
+        "::test_no_new_blind_python_file_arrives_unpinned",
+        target="evidence/projection/zz_probe.py",
+        create="VALUE = 1\n",
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_no_new_blind_python_file_arrives_unpinned -q",
+        expect="is blind",
+        note="a new blind file is the gap this inventory exists to refuse; the mutation writes "
+        "the file on the real tree for the length of the gate.",
+    ),
+    Entry(
+        name="blind-inventory-deleted-data-file",
+        guard="scripts/tests/test_blind_inventory.py"
+        "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it",
+        target=IMPACT,
+        find='"--diff-filter=ACMRD", base) + _git(',
+        replace='"--diff-filter=ACMR", base) + _git(',
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_a_deleted_declared_data_file_selects_the_test_that_opens_it -q",
+        expect="evidence/projection/census.json",
+        note="a deleted declared data file must select the tests that open it; dropping D from "
+        "the data-edge diff made the deletion invisible and the gate read DOC_ONLY.",
+    ),
+    Entry(
+        name="blind-inventory-malformed-edge-row",
+        guard="scripts/tests/test_blind_inventory.py"
+        "::test_the_checkout_declares_valid_edges_and_the_census_writer_edge",
+        target="harness/harness.toml",
+        find=(
+            'glob = "evidence/projection/census.json"\n'
+            "tests = [\n"
+            '  "scripts/tests/test_projection_census.py",\n'
+            '  "scripts/tests/test_view.py",\n'
+            "]\n"
+        ),
+        replace=(
+            'glob = "evidence/projection/census.json"\n'
+            'tests = "scripts/tests/test_projection_census.py"\n'
+        ),
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_the_checkout_declares_valid_edges_and_the_census_writer_edge -q",
+        expect="list of tests",
+        note="a malformed row vanished from data_edges silently; the validator beside it names "
+        "the shape defect so declared_edge_problems cannot pass over it.",
+    ),
+    Entry(
+        name="blind-inventory-pin-ratchet",
+        guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
+        target="scripts/blind_pins.json",
+        find='"pinned": 18,',
+        replace='"pinned": 19,',
+        gate="uv run pytest scripts/tests/test_blind_inventory.py"
+        "::test_the_pinned_inventory_may_only_shrink -q",
+        expect="reviewed ceiling",
+        note="the pin is a ceiling a new blind path may not raise on its own; the mutant bumps "
+        "the count without the owner-visible decision.",
     ),
 )

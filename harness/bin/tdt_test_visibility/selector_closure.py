@@ -183,6 +183,41 @@ def data_edges(root: str | Path) -> tuple[DataEdge, ...]:
     return tuple(edges)
 
 
+def data_edge_problems(root: str | Path) -> list[str]:
+    """Malformed `[[visibility.data_edges]]` rows, one line each -- shape only.
+
+    :func:`data_edges` skips a row it cannot read so the graph never raises on a partial tree; a
+    row with `tests = "x.py"` (a string, not a list) therefore selected nothing and said nothing.
+    This is the validator beside it: the same read, so :func:`impact.declared_edge_problems` can
+    report the shape defect instead of the row vanishing.
+    """
+    try:
+        import tomllib
+
+        raw = (Path(root) / "harness/harness.toml").read_bytes()
+        rows = tomllib.loads(raw.decode("utf-8")).get("visibility", {}).get("data_edges", [])
+    except Exception:
+        return []
+    if not isinstance(rows, list):
+        return ["visibility.data_edges is not a list of rows"]
+    problems: list[str] = []
+    for index, row in enumerate(rows, 1):
+        label = f"data edge row {index}"
+        if not isinstance(row, dict):
+            problems.append(f"{label} is not a table")
+            continue
+        if not isinstance(row.get("glob"), str):
+            problems.append(f"{label} has no string glob")
+        tests = row.get("tests")
+        if not isinstance(tests, list):
+            problems.append(f"{label} has no list of tests")
+        elif any(not isinstance(item, str) for item in tests):
+            problems.append(f"{label} names a test that is not a string")
+        if not isinstance(row.get("why"), str):
+            problems.append(f"{label} has no string why")
+    return problems
+
+
 def is_declared(rel_file: str, edges: tuple[DataEdge, ...]) -> bool:
     """A path is placed by declaration only when its row names at least one test."""
     return any(edge.tests and edge.glob and Path(rel_file).full_match(edge.glob) for edge in edges)
