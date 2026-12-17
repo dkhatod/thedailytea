@@ -37,7 +37,6 @@ from app.worker_boot import (
     catalog_blocking,
     catalog_plugins,
     register_plugins,
-    run_once,
     worker_id,
 )
 from app.services.worker_refresh import (  # noqa: F401 — re-exported for callers and tests
