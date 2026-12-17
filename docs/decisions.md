@@ -280,6 +280,14 @@ never restates it. Two blind reviews found prose the tree contradicted; the mech
 paths, headings, targets and `ROOT_OWNED` phrases over every `CONTEXT.md` and the index, and the
 rule covers what the gate cannot read.
 
+**Provisional — the curated fan-out reads `Settings.compose_workers` through one named `app.config`
+edge (17 December 2026).** The `TDT_COMPOSE_WORKERS` width setting is declared in `app.config` and
+read lazily by `app.curated.fanout` (`resolve_width`), so the merged curated contracts name
+`app.curated.fanout -> app.config` as their one `app.config` ignore; every other curated module
+still reaches no app layer. The telemetry contract stays alongside them. *Provisional:* moving the
+width read into `app/services/curated_compose.py` re-opens the exception; change it there and drop
+the ignore.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
