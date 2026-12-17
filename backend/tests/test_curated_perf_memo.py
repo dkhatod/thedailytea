@@ -9,7 +9,7 @@ from __future__ import annotations
 import inspect
 from typing import Any
 
-from app.curated.contracts import form as form_contract
+from app.curated.contracts import form_memo as form_contract
 from app.curated.contracts.facts import ItemFacts, Length
 from app.curated.contracts.form import form_of, judge_form
 from tests.curated_fixture import load_facts

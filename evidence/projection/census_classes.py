@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-"""The census's hand adjudication table: every page-orphan's class and the reason it got it.
-
-Split out of `evidence/projection/census.py` (at its 929-line recorded budget, whose debt reason
-says "split it if it grows") when `make land-train` added a row: data, not an algorithm, and the
-census docstring already treats the table as the auditable half. Imported by `census.py`; the
-criterion the classes refer to (view / one-off / different) is `census.CRITERION`.
+"""The census's hand adjudication table: each page-orphan's class and its reason.
+Split from `census.py` (land-train and compose_bench rows); criterion: `census.CRITERION`.
 """
 
 from __future__ import annotations
@@ -113,6 +109,10 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
+    "scripts/probes/compose_bench.py": (
+        "different",
+        "compose bench: median compose ms over a frozen pool on a throwaway DB",
+    ),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (

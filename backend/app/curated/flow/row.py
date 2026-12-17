@@ -307,59 +307,6 @@ def _echoes(left: str, right: str) -> bool:
     return SequenceMatcher(None, left, right).ratio() >= TITLE_ECHO
 
 
-def fit_brief(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    item: ItemFacts,
-    width: int,
-    type_scale: TypeScale | None,
-    lines: int,
-) -> str:
-    """The brief, cut at a sentence and never in the middle of one (§15 rule 10).
-
-    The brief takes as many of the item's own sentences as fit the box, in order, and stops on
-    a full stop; a text with no sentence mark that fits prints no brief at all, and the cell
-    keeps its title and its foot. A brief never ends in an ellipsis.
-    """
-    text = str(item_words(style, item)["item.brief"])
-    if echoes_title(text, item.title):
-        return ""
-    if _lines(style, cuts, text, item, width, type_scale) <= lines:
-        return text
-    kept = ""
-    for sentence in _sentences(text):
-        candidate = f"{kept}{sentence}".strip()
-        if _lines(style, cuts, candidate, item, width, type_scale) > lines:
-            break
-        kept = candidate
-    return kept
-
-
-def _sentences(text: str) -> list[str]:
-    """The text's sentences, each with its own mark and its trailing space."""
-    out: list[str] = []
-    start = 0
-    for index, char in enumerate(text):
-        if char in ".!?" and (index + 1 == len(text) or text[index + 1] == " "):
-            out.append(text[start : index + 1] + (" " if index + 1 < len(text) else ""))
-            start = index + 1
-    if start < len(text):
-        out.append(text[start:])
-    return out
-
-
-def _lines(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    text: str,
-    item: ItemFacts,
-    width: int,
-    type_scale: TypeScale | None,
-) -> int:
-    parts = _render(style, cuts, "row-cell-brief", {"item.brief": text}, item, width, type_scale)
-    return max((len(part.lines) for part in parts), default=0)
-
-
 def _up_to(text: str, ends: Sequence[str]) -> str:
     """The text up to its last sentence or clause end, keeping the mark's own punctuation."""
     best = -1
@@ -401,3 +348,8 @@ def _moved(parts: Sequence[Part], x: int, y: int, item_id: str, group_id: str) -
         replace(part, x_px=part.x_px + x, y_px=part.y_px + y, item_id=item_id, group_id=group_id)
         for part in parts
     ]
+
+
+from .brief import _lines as _lines  # noqa: E402 - re-export
+from .brief import _sentences as _sentences  # noqa: E402 - re-export
+from .brief import fit_brief as fit_brief  # noqa: E402 - re-export

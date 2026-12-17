@@ -1,12 +1,9 @@
 """A settings object round-trips its own dump.
 
 `validation_alias` replaces the field name as an accepted input key unless the model says
-otherwise, and `extra="forbid"` turns the rejected name into an error. So without
-`validate_by_name` on `Settings`, every dump→validate path dies on the four alias-bearing
-fields (the corpus locations and the telemetry directory): a queue payload, a
-`model_copy(update=...)`, and the connection rule that re-validates an app's settings —
-which is how `test_connections_rules.py` found it. The promise is the round trip, not the
-one caller, so each aliased field is proved separately and then all at once.
+otherwise, and `extra="forbid"` rejects the name. Without `validate_by_name` on `Settings`,
+every dump→validate path dies on the alias-bearing fields (corpus, telemetry, workers): a
+queue payload, `model_copy(update=...)` and re-validation (`test_connections_rules.py`).
 """
 
 from __future__ import annotations
@@ -21,8 +18,8 @@ from app.config import MIN_SECRETS_KEY_BYTES, Settings
 VALID_KEY = "k" * MIN_SECRETS_KEY_BYTES
 VALID_URL = "postgresql://user:pw@localhost:5432/dailytea"
 
-#: Every field `app/config.py` gives a `validation_alias` instead of its own name.
-ALIASED_FIELDS = ("corpus_dir", "refetched_corpus", "measured_corpus", "performance_dir")
+#: Every `validation_alias` field on `Settings`, derived so a new alias cannot be forgotten.
+ALIASED_FIELDS = tuple(k for k, f in Settings.model_fields.items() if f.validation_alias)
 
 
 def make_settings(**overrides: Any) -> Settings:
@@ -37,7 +34,10 @@ def aliased_values(root: Path) -> dict[str, Any]:
         "corpus_dir": root / "corpus",
         "refetched_corpus": root / "refetched",
         "measured_corpus": root / "measured",
-        "performance_dir": str(root / "performance"),
+        "telemetry": False,
+        "telemetry_dir": str(root / "performance"),
+        "telemetry_kinds": "jobs,http",
+        "compose_workers": 2,
     }
 
 
