@@ -835,18 +835,20 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 13,
+   "prints": 14,
    "targets": [
     "land-check",
     "land-suite",
+    "tests",
     "tip-audit"
    ],
    "importers": [
     "scripts/known_reds.py",
+    "scripts/tests_cmd.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 507,
+   "lines": 583,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -950,13 +952,12 @@
    ],
    "prints": 15,
    "targets": [
-    "cost",
-    "tests"
+    "cost"
    ],
    "importers": [
     "scripts/cost.py",
     "scripts/peak.py",
-    "scripts/tests_cmd.py"
+    "scripts/tests_record.py"
    ],
    "ir": [],
    "lines": 455,
@@ -1522,15 +1523,13 @@
    "module": "scripts/tests_cmd.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 7,
+   "prints": 8,
    "targets": [
     "tests"
    ],
    "importers": [],
-   "ir": [
-    "receipts"
-   ],
-   "lines": 287,
+   "ir": [],
+   "lines": 277,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1713,7 +1712,7 @@
     "scripts/verify_commit.py"
    ],
    "ir": [],
-   "lines": 142,
+   "lines": 147,
    "tool": "",
    "cls": "different",
    "why": "gate runner: runs a gate's stages"
@@ -2012,10 +2011,10 @@
    ]
   },
   "selftest": {
-   "total": 82,
-   "code": 29,
+   "total": 85,
+   "code": 30,
    "docs": 7,
-   "tests": 21,
+   "tests": 23,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -2046,6 +2045,7 @@
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
+    "scripts/verify_stages.py",
     "scripts/vocab.py"
    ],
    "test_files": [
@@ -2062,6 +2062,7 @@
     "harness/tests/test_selftest.py",
     "harness/tests/test_selftest_brief.py",
     "harness/tests/test_session_report.py",
+    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_adoption.py",
     "scripts/tests/test_denominator_registry.py",
     "scripts/tests/test_explain_provenance.py",
@@ -2069,15 +2070,16 @@
     "scripts/tests/test_piped.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_trial_report.py",
+    "scripts/tests/test_verify_stages.py",
     "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 89,
+   "total": 97,
    "code": 26,
    "docs": 4,
-   "tests": 12,
-   "records": 47,
+   "tests": 13,
+   "records": 54,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2108,6 +2110,7 @@
    ],
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
+    "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
@@ -3025,7 +3028,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39976,
+  "orphan_lines": 40047,
   "views_without_ir": 0
  }
 }
