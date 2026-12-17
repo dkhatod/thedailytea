@@ -1,32 +1,35 @@
-# STATE — lane land-q59 (landing `lane/land-suite-parallel`)
+# STATE — lane verify-changed-parallel
 
-Landing `lane/land-suite-parallel` @ `718f1c833cbf` onto `origin/land/final5` = `480625e49`.
-Worktree `/tmp/wt-lq59`; branch `lane/land-q59`; worklog `evidence/worklogs/lanes/land-q59.md`.
+Branch `lane/verify-changed-parallel` (worktree `/tmp/wt-vcp`, base `8abaa7ce6` = `origin/land/final5`).
+Worklog: `evidence/worklogs/lanes/verify-changed-parallel.md`; report in the lane's final message.
 
-## Replay (done)
+## What is done
 
-Rebased 9 lane commits onto `480625e49`; 3 wall/receipt-only commits arrived empty and were dropped
-(their readings are re-taken once at this tip). Conflicts resolved:
-`STATE.md` (per-lane, rewritten); `evidence/projection/census.json` (re-derived, universe 95);
-`docs/projection-layer-design.md` §6 (tip-audit consumer row re-derived); `scripts/tip_stamps.json`
-(wall-only commits resolved to base, walls re-read at the tip); `docs/concepts.md` (regenerated:
-1165 shared from 2608).
+- `scripts/land_check.py`: `worker_flags(width)` owns `-n <width> --dist loadfile -p no:randomly`;
+  `clamped_workers()` owns the `LAND_SUITE_WORKERS` knob at the profile clamp (2 laptop-shared,
+  4 laptop-solo, knob as asked on `ci`). `suite_argv` passes the knob text (argv unchanged);
+  `tests_cmd.child` adds the clamped flags from `PARALLEL_FROM = 2` selected files.
+- `scripts/tests_cmd.py` 277 lines (budget 277); receipt/lake half moved to `scripts/tests_record.py`.
+- `conftest.py`: `ROOT` on `sys.path` at import — xdist workers skip `_clamp_xdist`, so top-level
+  `from harness...` test modules failed worker collection (measured: `test_known_reds.py`).
+- Parallel tests: `scripts/tests/test_tests_cmd_parallel.py` (6 tests); clamp tests in
+  `scripts/tests/test_land_check.py`; check_sizes pins updated (`test_check_sizes_write_tree.py`).
+- Walls refreshed at `dc34bb3e9`: scenarios 49 cases green, parity 76 passed green.
+- Proof (11 test files, 175 tests, laptop-shared): serial 198 s / peak 202 MB vs parallel 115 s /
+  peak 198 MB, same 174 passed / 1 skipped / 0 failed. Base @8abaa7ce6 serial: 166 passed, 198 s,
+  peak 211 MB (the 9 extra are the new owning tests).
 
 ## Last thing that worked
 
-Owning tests at the rebased tip green except the expected census/doc drift (`tip-audit` consumer
-row) and stale wall certificates (Makefile moved — `make walls-refresh`).
+`make verify-changed BASE=8abaa7ce6` green (after the split), `make verify-static-changed
+BASE=8abaa7ce6` green (6 files, 0 over budget), owning tests 83 passed in 23 s under `-n 2`.
 
-## Last thing that worked
+## Next command at the final commit
 
-`make walls-refresh` re-read all four walls at `d3cee8c7a` (sabotage 43/43 BITE exit 0,
-parameter-proofs 17/17, scenarios 49 cases, parity 76 passed); owning tests 207 passed / 1 skipped;
-`make land-suite` parallel green (1847/4/0, 413.8 s, workers auto); `make land-check BASE=480625e49`
-6/6 green, tip-audit 66/66. `make log-lint` caught the worklog missing §10 and LOG rows; fixed
-in the worklog, receipt re-taken at that tree.
+`make verify-changed BASE=8abaa7ce6`, `make check-sizes-changed BASE=8abaa7ce6`,
+`make verify-static-delta BASE=8abaa7ce6`, `make tip-audit ARGS=--require-tip` (expect 65/66 with the
+1 `suite green at this tree` red, which is the lander's — never run `make land-suite`).
 
-## Next command
+## Open question
 
-Commit the re-taken receipt alone, re-run `make land-check BASE=480625e49` and
-`make tip-audit ARGS=--require-tip`, merge `--no-ff` into `land/final5`, push, re-verify at the
-merge sha.
+None blocking. Left for the lander: the `evidence/suite_green.json` receipt and the merge/push.
