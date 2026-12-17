@@ -65,8 +65,10 @@ def print_leaderboard(doc: Mapping[str, Any]) -> None:
     measured.sort(key=lambda row: (_p50(row) is None, -(_p50(row) or 0.0)))
     print("\nbottleneck leaderboard (worst measured rows first):")
     for rank, row in enumerate(measured[:12], start=1):
-        share = "" if row.get("share_pct") is None else f" · {row['share_pct']:.1f} % of parent"
-        print(f"  {rank:>2}. {row['label']:<24} {_unit_stat(row, 'p50'):>10}{share}")
+        print(
+            f"  {rank:>2}. {row['label']:<24} {_unit_stat(row, 'p50'):>10}"
+            + ("" if row.get("share_pct") is None else f" · {row['share_pct']:.1f} % of parent")
+        )
 
 
 def _ladder_bar(
