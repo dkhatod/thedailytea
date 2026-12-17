@@ -1,22 +1,12 @@
 """Every `make` target is classified once: a gate, an alias, or a decided non-gate.
 
-The question an outsider asks about this repository is not "which gates exist" but "what is
-`make lanes`, and does it judge anything?". `make explain` held 27 gates and 16 of the Makefile's
-targets, so 28 of the 46 targets a stranger can type were invisible: not explained, not declared
-*not* a gate, and nothing said which was which. A target that is not there is a gate nobody can
-look up; a target declared non-gate is a decision somebody made in one line.
-
-This file guards two things and nothing else:
-
-1. **every target has exactly one classification**, so the drift can shrink but forgetting cannot
-   grow: a new target with no entry here is red, and a classification for a target somebody
-   deleted is red too (a stale row is the same defect looking backwards);
-2. **the census is data**: the drift count is printed by `make explain`, the parser that counts it
-   agrees with this file's own parser, and a scratch target makes the count read 1 rather than 0.
-
-The parser lives in `scripts/explain_targets.py` and this file keeps its own, because a guard that
-reuses the code it guards cannot see that code break (the same reason test_explain.py re-derives
-the gate set with its own regexes).
+This file guards three things: **every target has exactly one classification** (a new target with
+no entry is red, and a row for a deleted target is red too); **the census is data** (the parser
+agrees with this file's own parser, and a scratch target makes the count read 1 rather than 0);
+and **the surface may only shrink** (targets, the deletion queue and unaudited rows are pinned,
+each read through its owner in `scripts/explain_targets.py`). The parser lives in
+`scripts/explain_targets.py` and this file keeps its own, because a guard that reuses the code it
+guards cannot see that code break (test_explain.py re-derives the gate set the same way).
 """
 
 from __future__ import annotations
@@ -63,11 +53,7 @@ def _real_targets() -> set[str]:
 
 
 def test_every_makefile_target_has_exactly_one_classification() -> None:
-    """The whole point: 46 targets, and no target left in the gap between gates and recipes.
-
-    A new target that nobody classified is the failure this test exists for. It is red on the
-    name, and the message says the three kinds, because the fix is a decision, not a suppression.
-    """
+    """A new target nobody classified is red; the message names the three kinds, and why."""
     targets = explain_targets.makefile_targets(MAKEFILE.read_text())
     census = explain_targets.census(targets, GATE_IDS)
     assert not census.unclassified, (
@@ -83,11 +69,7 @@ def test_every_makefile_target_has_exactly_one_classification() -> None:
 
 
 def test_a_classification_for_a_target_nobody_has_is_red() -> None:
-    """The other half of not rotting: a row for a deleted target is a dead answer.
-
-    Both directions are the same defect - a catalogue that disagrees with the Makefile - and the
-    cheap direction to forget is this one, because deleting the target feels like finishing.
-    """
+    """The other half of not rotting: a row for a deleted target is a dead answer (same defect)."""
     census = explain_targets.tree_census(GATE_IDS)
     declared = {row.target for row in explain_targets.NON_GATES}
     declared |= {row.target for row in explain_targets.ALIASES}
@@ -96,11 +78,7 @@ def test_a_classification_for_a_target_nobody_has_is_red() -> None:
 
 
 def test_a_scratch_target_with_no_classification_is_counted_not_hidden() -> None:
-    """The falsifier for the test above: the guard must be able to lose.
-
-    A census that cannot count a target it does not know is the same silence the 28 uncatalogued
-    targets were in, with a test in front of it.
-    """
+    """The falsifier: a census that cannot count a target it does not know is the old silence."""
     scratch = MAKEFILE.read_text() + "\nscratch-target:\n\t@echo nothing is decided here\n"
     census = explain_targets.census(explain_targets.makefile_targets(scratch), GATE_IDS)
     assert census.unclassified == ("scratch-target",), census.unclassified
@@ -227,3 +205,25 @@ def test_the_map_names_every_declared_non_gate_so_the_census_is_visible() -> Non
     missing = [row.target for row in explain_targets.NON_GATES if row.target not in mapped]
     assert not missing, f"declared non-gates the map never mentions: {missing}"
     assert "docs\t" in mapped, "the alias row is missing from the map"
+
+
+# --- the surface ratchet: the three counts may only shrink --------------------------------------
+#: One owner; each count is read through its owner in `explain_targets`, never re-derived here.
+SURFACE_PINS: dict[str, int] = {"targets": 109, "deletion_queue": 31, "unaudited": 1}
+
+
+def test_the_surface_may_only_shrink() -> None:
+    """Growth reds and names the way out; the pins are data, the counts come from their owners."""
+    census = explain_targets.tree_census(GATE_IDS)
+    rows = explain_targets.PROVENANCE
+    counts = {
+        "targets": len(census.targets),
+        "deletion_queue": len(explain_targets.deletion_queue(rows)),
+        "unaudited": sum(1 for row in rows if row.unaudited),
+    }
+    over = {name: (counts[name], pin) for name, pin in SURFACE_PINS.items() if counts[name] > pin}
+    assert not over, (
+        "the surface may only shrink: pair the add with a queued deletion (a manual, readers-0 "
+        "row on the DELETION QUEUE printed by `make explain ARGS=--map`) and bump the pin in "
+        f"SURFACE_PINS in the same commit - (measured, pin): {over}"
+    )
