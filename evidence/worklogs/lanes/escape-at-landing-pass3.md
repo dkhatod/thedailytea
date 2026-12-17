@@ -1,7 +1,7 @@
 # escape-at-landing-pass3 — work log
 
-**Wall clock:** 2026-12-17T01:54-05:00 (worktree cut) → 2026-12-17T02:1x-05:00 (~25 min)
-**Tip at start:** d2f149c95 (`lane/escape-at-landing-pass2`)   **Tip at end:** (see below)
+**Wall clock:** 2026-12-17T01:54-05:00 (worktree cut) → 2026-12-17T02:24-05:00 (~30 min)
+**Tip at start:** d2f149c95 (`lane/escape-at-landing-pass2`)   **Tip at end:** 50d2c2b7b (this worklog commit; the commit before it is the checked tip)
 
 ## LOG
 
@@ -18,7 +18,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base d2f149c95", "exit": 0, "why": "no seam touches"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/pytest scripts/tests/test_projection_census.py -q", "exit": 1, "why": "projection doc 3 pins land_check 611; 610 after the tests-sum simplification"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census 96 (land_check 611->610, orphan_lines 39549->39548), EXPECTED 176, reachable {live 310, manual 9, one-shot 1, orphan 2}; walls sabotage 47/47 BITE + parameter-proofs 18/18 re-read at 4c96aa60b"}
-{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "70/71 at 6335f4522: the 1 red is the suite receipt (the lander's; never land-suite in a lane), 0 of 4 walls stale"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=d2f149c95 (first run)", "exit": 2, "why": "1 failed (test_view_failures.py:58, observer_error=observation_unverified) because I committed the worklog/census/stamps while it ran; that test passes 7/7 alone"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "70/71 at 945799376: the 1 red is the suite receipt (the lander's; never land-suite in a lane), 0 of 4 walls stale"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=d2f149c95 (clean tree at 945799376)", "exit": 0, "why": "green: 11 of 827 test files (incl. test_check_sizes_write_tree.py), 167 passed / 1 skipped / 0 failed, static 9.7 s + tests 186.2 s = 198.7 s"}
 ```
 
 ## 1. Where I started, and why there
@@ -74,8 +76,14 @@ an ancestor of `origin/land/final5` (`git merge-base --is-ancestor` → no), so 
   have reddened `check_sizes --changed` at 611/611; cost ~5 minutes of counting before switching
   to the `land_rows._count` shape the brief's parenthetical also names. No code was compressed to
   fit: the guard message stays as it was.
-- `uv run python scripts/rederive.py` ran twice on a dirty tree before the census commit was in
-  ("report/stamps skipped on a dirty tree"): 2 × ~10 s, no damage.
+- `uv run python scripts/rederive.py` ran on a dirty tree twice before the census commit was in
+  ("report/stamps skipped on a dirty tree"): 2 × ~10 s, no damage. A later clean-tree rederive
+  re-read the sabotage wall a second time (153.8 s) because the worklog moved the census record
+  count — a worklog edit is not free here: commit the text first, then re-derive.
+- First `make verify-changed BASE=d2f149c95`: red (`test_view_failures.py:58`,
+  `observer_error=observation_unverified`) because I committed the worklog, census and stamps
+  while it ran; the test is 7/7 alone and the re-run on the clean tree is green. Cost 216.7 s +
+  198.7 s.
 
 ## 5. What I could not find
 
@@ -87,9 +95,11 @@ an ancestor of `origin/land/final5` (`git merge-base --is-ancestor` → no), so 
 
 ## 6. Where I waited
 
-- `make verify-changed BASE=d2f149c95` (10 of 827 test files selected, including
-  `scripts/tests/test_check_sizes_write_tree.py` — the guard the pass-2 diff's plan omitted).
-- `rederive.py` walls: sabotage 137.9 s (47/47 BITE) + parameter-proofs 58.9 s (18/18).
+- `make verify-changed BASE=d2f149c95`: 11 of 827 test files selected (including
+  `scripts/tests/test_check_sizes_write_tree.py`, the guard the pass-2 diff's plan omitted) —
+  216.7 s red on a tree I moved underneath it, 198.7 s green on the clean tree.
+- `rederive.py` walls: parameter-proofs 58.9 s (18/18) + sabotage 137.9 s, then sabotage 153.8 s
+  again after the worklog moved the census record.
 - Everything else < 15 s.
 
 ## 7. What I would delete, and what I would keep
