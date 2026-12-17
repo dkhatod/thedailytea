@@ -101,12 +101,12 @@ the green slot: only a `count` row shows the command prints what the premise cla
 ## `make scenarios` - is the instrument right, not only able to refuse
 
 `make instruments` proves an instrument can refuse a malformed input; it says nothing about whether
-the answer is right. `make scenarios` judges a **labelled, adversarial corpus** (47 cases, 2.1 s warm)
-and prints `instrument · cases · recall · precision · fallback-correct`, exiting 1 below a floor
-declared with its reason in `harness/scenarios/run.py`. It is fast enough (47 cases, 2.4 s) to be
-a PR gate, and it is not one yet: the reversal is a Gate entry in `scripts/explain_gates.py` (at its
-948-line budget) plus one line in `verify-static`. Today `make selftest` runs it in the nightly
-guards job; the number is printed, not pretended.
+the answer is right. `make scenarios` judges a **labelled, adversarial corpus** (49 cases, 6.4 s warm
+at `c0ca5ef29`) and prints `instrument · cases · recall · precision · fallback-correct`, exiting 1
+below a floor declared with its reason in `harness/scenarios/run.py`. It is fast enough (6 s warm)
+to be a PR gate, and it is not one yet: the reversal is a Gate entry in `scripts/explain_gates.py`
+(at its 935-line budget) plus one line in `verify-static`. Today `make selftest` runs it in the
+nightly guards job; the number is printed, not pretended.
 The owner of the detail is `harness/scenarios/README.md`; the three numbers it exists for are from
 15 December: `impact` attributed 0 of 15 real commits, a spawn counter counted
 `subprocess.CompletedProcess` as a spawn, and a doc sweep never opened the repository root's pages.

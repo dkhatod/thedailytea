@@ -220,6 +220,13 @@ and only when none does, the newest merge whose subject names the lane at a word
 `merge-base(tip, the other parent)`. If land's history has merges but none is this lane's the test
 reds; only a history with no merge commits at all (squashed) falls back to an ancestor of `HEAD`.
 
+**Accepted — a context file states only what a gate pins or points at the owner (17 December 2026).**
+[ADR-0196](adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md): a `CONTEXT.md`
+names the contract, constant, table or test that owns a boundary, tunable, hash or test claim, and
+never restates it. Two blind reviews found prose the tree contradicted; the mechanical gate pins
+paths, headings, targets and `ROOT_OWNED` phrases over every `CONTEXT.md` and the index, and the
+rule covers what the gate cannot read.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

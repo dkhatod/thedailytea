@@ -160,16 +160,6 @@
   "call": ""
  },
  {
-  "target": "dead-names",
-  "record": "the triage table on stdout (exit 1 on a dead name)",
-  "readers": 0,
-  "invoker": "manual",
-  "declared": "ADR-0077 names this sweep *the gate* and nothing invoked it until the target landed (2026-12-15). readers stays 0 because the same sweep already gates inside `verify-fast` as backend/tests/test_composition_dead_names.py, and a target's own test is not a reader: this target is the table a lane reads when that test is red in someone else's file",
-  "unaudited": "",
-  "question": "",
-  "call": ""
- },
- {
   "target": "defect-replay",
   "record": "none",
   "readers": 0,
@@ -318,16 +308,6 @@
   "unaudited": "",
   "question": "what does this red gate prove, and how do I fix it?",
   "call": "ARGS=verify-fast"
- },
- {
-  "target": "faces",
-  "record": "frontend assets",
-  "readers": 0,
-  "invoker": "manual",
-  "declared": "",
-  "unaudited": "",
-  "question": "",
-  "call": ""
  },
  {
   "target": "faces-check",
@@ -690,30 +670,10 @@
   "call": ""
  },
  {
-  "target": "reel-serve",
-  "record": "none",
-  "readers": 0,
-  "invoker": "manual",
-  "declared": "",
-  "unaudited": "",
-  "question": "",
-  "call": ""
- },
- {
   "target": "reel-tests",
   "record": "none",
   "readers": 0,
   "invoker": "gate:verify-fast",
-  "declared": "",
-  "unaudited": "",
-  "question": "",
-  "call": ""
- },
- {
-  "target": "reel-warm",
-  "record": "none",
-  "readers": 0,
-  "invoker": "manual",
   "declared": "",
   "unaudited": "",
   "question": "",
@@ -903,8 +863,8 @@
   "target": "tip-audit",
   "record": "none",
   "readers": 1,
-  "invoker": "gate:selftest",
-  "declared": "its `[[instrument]]` row in harness/selftest.toml is the invoker, the same `gate:selftest` shape as `tier-census`: no workflow runs it yet, and the receipt it folds is the catalogue's, not its own. `make sabotage` and `make parameter-proofs` are the walls it watches; it reads their registries and runs none of their proofs",
+  "invoker": "ci:verify.yml",
+  "declared": "`harness/selftest.toml` registers it under `[[registered]]` (named, not run), and `.github/workflows/verify.yml:111-112` runs `uv run python scripts/tip_audit.py --require-tip`, so the workflow is the invoker; the receipt it folds is the catalogue's, not its own. `make sabotage` and `make parameter-proofs` are the walls it watches; it reads their registries and runs none of their proofs",
   "unaudited": "",
   "question": "are the four walls still describing this tree?",
   "call": ""

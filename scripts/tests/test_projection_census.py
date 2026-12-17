@@ -680,9 +680,9 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     lane = "lane/projection-design"
     branch = lane if _git("branch", "--list", lane) else "HEAD"
     tip = _git("rev-parse", "--verify", f"{branch}^{{commit}}")
-    base = _git("merge-base", branch, "land/final5")
+    base = _git("merge-base", branch, "origin/land/final5")  # CI has no local land branch
     if base == tip or branch == "HEAD":  # landed, or no lane branch: read the merge off land
-        merges = _git("log", "--merges", "--format=%P\t%s", "land/final5").splitlines()
+        merges = _git("log", "--merges", "--format=%P\t%s", "origin/land/final5").splitlines()
         named = rf"(?<![A-Za-z0-9_-]){re.escape(lane)}(?![A-Za-z0-9_-])"
         # exact parent first (tip is P2, or P1 swapped), then the lane named at a word edge
         p = next((q for q in map(str.split, reversed(merges)) if tip in q[:2]), None)
