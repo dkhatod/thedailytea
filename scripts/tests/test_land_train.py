@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -239,7 +238,10 @@ def test_a_blocked_verdict_refuses_the_whole_train_naming_the_lane_and_count(
     _verdict(
         root,
         "lane/b",
-        blockers=[{"claim": "one", "command": "x", "exit": 1}, {"claim": "two", "command": "y", "exit": 1}],
+        blockers=[
+            {"claim": "one", "command": "x", "exit": 1},
+            {"claim": "two", "command": "y", "exit": 1},
+        ],
     )
     rec = Recorder()
     assert _train(root, ["lane/a", "lane/b"], rec, tmp_path) == 1
@@ -249,7 +251,9 @@ def test_a_blocked_verdict_refuses_the_whole_train_naming_the_lane_and_count(
     assert _remote(root) == floor and _git(root, "rev-parse", TRUNK).strip() == floor
 
 
-def test_a_missing_verdict_refuses_not_measured(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_missing_verdict_refuses_not_measured(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     root = _repo(tmp_path)
     _lane(root, "lane/a", {"a.py": "VALUE = 2\n"})
     rec = Recorder()
@@ -433,9 +437,52 @@ def test_a_stray_file_beside_the_receipt_refuses_the_receipt_commit(
     assert _remote(root) == floor
 
 
-def test_a_train_of_one_behaves_like_the_single_lander(
-    tmp_path: pytest.CaptureFixture[str],
+def test_state_md_is_the_trainers_own_page_and_resolves(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    root = _repo(tmp_path)
+    (root / "STATE.md").write_text("# Lane x — state\n\nfloor\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "floor state")
+    _git(root, "push", "-q", "origin", f"{TRUNK}:refs/heads/{TRUNK}")
+    _lane(root, "lane/a", {"STATE.md": "# Lane a — state\n", "a.py": "VALUE = 2\n"})
+    _lane(root, "lane/b", {"STATE.md": "# Lane b — state\n", "b.py": "VALUE = 3\n"})
+    _verdict(root, "lane/a")
+    _verdict(root, "lane/b")
+    rec = Recorder()
+    assert _train(root, ["lane/a", "lane/b"], rec, tmp_path) == 0, capsys.readouterr().out
+    tree = rec.tree
+    assert tree is not None
+    page = (tree / "STATE.md").read_text()
+    assert page.startswith("# Land train — state")
+    assert "lane/a" in page and "lane/b" in page
+    assert "Lane b — state" not in page, "the train keeps its own state page, not a lane's"
+    assert (tree / "a.py").read_text() == "VALUE = 2\n"
+
+
+def test_a_mixed_conflict_still_stops_naming_the_non_derived_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    (root / "STATE.md").write_text("# state\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "floor state")
+    _git(root, "push", "-q", "origin", f"{TRUNK}:refs/heads/{TRUNK}")
+    _lane(root, "lane/a", {"STATE.md": "# a\n", "a.py": "VALUE = 2\n"})
+    _lane(root, "lane/b", {"STATE.md": "# b\n", "a.py": "VALUE = 3\n"})
+    _verdict(root, "lane/a")
+    _verdict(root, "lane/b")
+    rec = Recorder()
+    assert _train(root, ["lane/a", "lane/b"], rec, tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "lane/b" in out and "a.py" in out
+    assert "STATE.md" not in out.split("STOP", 1)[-1].split("\n")[0], (
+        "the stop names only the non-derived file"
+    )
+    assert rec.suite_calls == 0
+
+
+def test_a_train_of_one_behaves_like_the_single_lander(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     floor = _floor(root)
     _lane(root, "lane/a", {"a.py": "VALUE = 2\n"})
@@ -457,7 +504,7 @@ def test_the_cli_suite_cmd_seam_runs_once_and_lands_the_receipt_alone(
     _verdict(root, "lane/a")
     marker = tmp_path / "suite-calls.txt"
     receipt_script = (
-        "python3 -c \""
+        'python3 -c "'
         f"from pathlib import Path; import json, sys; sys.path.insert(0, {str(SCRIPTS)!r}); "
         "import land_check; tree = Path.cwd(); "
         f"Path({str(marker)!r}).open('a').write('x'); "
