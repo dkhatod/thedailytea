@@ -72,6 +72,13 @@ tests = [
 why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
 
 [[visibility.data_edges]]
+glob = "evidence/projection/census_classes.py"
+tests = [
+  "scripts/tests/test_census_classes.py",
+]
+why = "imported by evidence/projection/census.py after a sys.path insert (evidence/projection is no package); test_census_classes.py reads the map directly"
+
+[[visibility.data_edges]]
 glob = "scripts/brief_check.py"
 tests = [
   "scripts/tests/test_brief_check.py",
