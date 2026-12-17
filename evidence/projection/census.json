@@ -442,6 +442,7 @@
     "scripts/check_sizes_guard.py",
     "scripts/check_sizes_paths.py",
     "scripts/check_sizes_write.py",
+    "scripts/size_pins.py",
     "scripts/upkeep.py",
     "scripts/verdict.py"
    ],
