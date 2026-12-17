@@ -113,7 +113,6 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("adoption", ("make adoption",)),
     ("reviews", ("make reviews",)),
     ("life", ("make life",)),
-    ("card", ("make card",)),
     ("scorecard", ("make scorecard",)),
     ("report", ("make report",)),
     ("test-value", ("make test-value",)),
