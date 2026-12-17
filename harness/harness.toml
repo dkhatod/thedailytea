@@ -55,6 +55,14 @@ tests = [
 why = "the test launches evidence/projection/census.py by argv; no import statement names it"
 
 [[visibility.data_edges]]
+glob = "evidence/projection/census_classes.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "scripts/tests/test_view.py",
+]
+why = "imported only by evidence/projection/census.py, which the tests launch by argv; no static import edge reaches the hand CLASSES table"
+
+[[visibility.data_edges]]
 glob = "evidence/projection/census.json"
 tests = [
   "scripts/tests/test_projection_census.py",
