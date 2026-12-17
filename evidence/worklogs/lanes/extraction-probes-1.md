@@ -28,6 +28,14 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_youtube_channel_cache.py backend/tests/test_fetch_budget.py -q", "exit": 0, "why": "GREEN at 16 (6 passed)"}
 {"t": "2026-12-17T13:05:59-05:00", "stamp": "observed", "cmd": "git commit -q -m 'perf(youtube): 15 Shorts HEADs in one wave …'", "exit": 0, "why": "commit adoption"}
 {"t": null, "stamp": "none", "cmd": "uv run python .../extraction-probes-1/yt_app_probe.py", "exit": 0, "why": "app-path p50 3 570 → 2 161 ms at 16, is_short identical"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=34d5c55b4", "exit": 2, "why": "refused to scope: merged plugin load sites opened by path -> whole-suite fallback, skipped per the standard (never verify-fast in a lane)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base dd7302382 --plan", "exit": 0, "why": "107 test files attributable to the merge-commit diff (run below)"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=34d5c55b4", "exit": 0, "why": "green 46 files; check_sizes 0 over budget"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=34d5c55b4", "exit": 0, "why": "static_delta PASS 0 introduced"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 34d5c55b4", "exit": 0, "why": "seam gate passed (plugins, schema checks executed)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches the final tree; walls re-read (sabotage 46/47 1 baseline red, parameter-proofs 17/17 green, scenarios 49, parity 76)"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "69/70 pass, 0 of 4 walls STALE; only red is the suite receipt (evidence/suite_green.json at 99eede796287) — land-suite is the lander's, never run in a lane"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "extraction-probes-1.md green after the §10 block (36 other pre-existing logs red)"}
 ```
 
 ## 1. Where I started, and why there
@@ -106,3 +114,25 @@ URL needs the channel id, and `?handle=`/`?user=` answer 400/404; the real merge
    probe; use them before installing anything (readability/newspaper/selectolax all failed their gates).
 3. `HOST_CONCURRENCY` is now 16 (burst 8, 32 req/s) — anything relying on the old 8 cap in docs/tests
    was updated here; the ADR row change is gated and needs the manager's review.
+
+## 9. What I changed in the stack merge (not a probe)
+- Resolved the derived-file conflicts (`census*`, `view.py`, `rederive.py`, `tip_stamps.json`,
+  projection doc, `STATE.md`) to `origin/land/final5` and re-derived at the final commit.
+- `scripts/explain_provenance.py` hit its 700-line budget as a merge sum (base `land-train` row +
+  stack `grab-probe` row = 701): the table (data, per the module's own docstring) moved to
+  `scripts/explain_provenance_rows.json`; `PROVENANCE` loads it with the same dataclass;
+  `sabotage_catalogue_gates.py`'s `card-currency` guard follows the rows to the JSON.
+- Payed down the stack's 5 `# type: ignore` (budget 385 → 380 == frozen 380) and dropped the stale
+  `census.py` `missing-import` suppression row; projection doc §1/§2/§3/§6 re-quoted at the merged
+  census (97 universe / 89 orphans, 23/27/39, 34+55; explain map 19 885 B; consumers
+  86+87+94+45=312; wall inputs 37/62/111/40); `size_budgets.json` re-recorded with `--write`
+  (14 lowered, 366 new ≥50 rows from the stack) and the `>=50` pins moved; `scripts/view.py`'s
+  map baseline 19 861 → 19 885 B.
+
+## 10. Tools I did not use, and why
+
+- `make find` — `not_needed`: the brief named the files and plugins; I read them directly.
+- `make explain` — `not_used`: no gate red needed a reading; `HOWTO-tooling` covered the commands.
+- `make cost` — `not_used`: no suite or heavy compose ran; only scoped tests and live probes.
+- `make verdict` — `not_used`: base is `origin/land/final5`, not a merge gate; `make reds` was not run.
+- `make lanes` — `not_used`: the lane worked in its own worktree on files the brief assigned.
