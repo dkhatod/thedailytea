@@ -26,10 +26,10 @@ Worklog: `evidence/worklogs/lanes/obligations-spike-pass2.md`. Study (untracked,
 - Re-derived: census 96 (obligations_check 496; explain consumers 86 total / 13 records), EXPECTED 173,
   reachable 305; projection doc numbers updated (obligations_check 496; explain 86/13; sum 289);
   wall stamps re-read at `a8e03bf75` (sabotage 47/47, parameter-proofs 17/17, scenarios 49, parity 76).
-- Final checks at `3382883ce` (this STATE commit follows): `verify-changed BASE=0c5dacf0d` green
-  (static 7.9 s + tests 80.3 s, 75 passed/1 skipped), `check_sizes --changed` 0 over, `static_delta`
-  PASS 0 introduced, seam 0, rederive every pin matches (0 of 4 walls stale), `tip-audit
-  --require-tip` 69/70 with the 1 lander suite-receipt red.
+- Final tip `62c076c91` (this STATE commit follows): `verify-changed BASE=0c5dacf0d` green
+  (static 7.0 s + tests 76.8 s, 75 passed/1 skipped), `check_sizes --changed` 0 over, `static_delta`
+  PASS 0 introduced (0c5dacf0d), seam 0, rederive every pin matches (0 of 4 walls stale at
+  `62c076c91`), `tip-audit --require-tip` 69/70 with the 1 lander suite-receipt red.
 
 ## Next command
 
