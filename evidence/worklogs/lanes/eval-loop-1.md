@@ -130,8 +130,24 @@ no push). Read the standard (`HEAD.md`), the studies (`tenx-programme`, `perf-lo
   `test_tool_inventory.py`, `harness/tests/test_selftest.py` — 132 passed.
 - `check_sizes --changed BASE=54b552d836e40ff8ee6b8fb8e7beb4fd85071d94` — 9 changed files, 0 over
   budget, 0 over ceiling (one pre-existing named debt `scripts/explain_gates.py` at 935/935).
-- Full checks (verify-changed, static_delta, seam gate, rederive, tip-audit, log-lint) are recorded
-  in §14 / the report after the final commit.
+- `make verify-changed BASE=54b552d836e40ff8ee6b8fb8e7beb4fd85071d94`: **green**, 37 of 833 test
+  files selected, 603 passed / 0 failed / 1 skipped in 206 s (static 8.2 s), run
+  `20261217T095829-fd3e7ea868`.
+- `scripts/static_delta.py --base 54b552d836e40ff8ee6b8fb8e7beb4fd85071d94`: PASS, 0 new,
+  0 pre-existing (format/pyrefly/sizes).
+- `scripts/check_sizes.py --changed --base 54b552d83`: 14 changed files of ours, 0 over budget,
+  0 over ceiling (named debt only `scripts/explain_gates.py` at 935/935 at base).
+- Seam gate `harness/bin/harness.py check --fail-on-seam --base 54b552d83`: exit 0, no seam touches.
+- `scripts/rederive.py` at the final clean tip: every pin matches (census 98, EXPECTED 173,
+  reachable live 313 / manual 9 / one-shot 1 / orphan 2, report page green, 0 of 4 walls stale;
+  sabotage 51/51 bit, parameter-proofs 17/17, scenarios 49, parity 76).
+- `make tip-audit ARGS=--require-tip`: 73/74 pass, 1 red — the suite receipt (`evidence/suite_green.json`
+  read at 1dfc6e570e02), the lander's; 0 of 4 walls stale, tree clean.
+- `make log-lint`: our log is green (not in the red list); 34 of 78 tracked logs are red at base
+  too (34 of 77 at 54b552d83) — pre-existing.
+- `make verify-docs BASE=54b552d83`: seam, doc citations, ADR index, harness-docs and vocabulary
+  green; `harness.py scrub` red on 6 pre-existing home-path mentions in other lanes' logs and
+  `scripts/tests/test_arm_trace.py` (none in this lane's files).
 
 ## 10. Tools I did not use, and why
 
