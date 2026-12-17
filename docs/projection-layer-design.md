@@ -148,7 +148,7 @@ named patterns.
 | `scripts/brief_check.py` | 390 | printer | brief-check | facts | argument (BRIEF=): one brief's premise rows |
 | `scripts/check_examples.py` | 679 | renderer | — | explain_tables,receipts | gate: every documented command runs once; row list |
 | `scripts/check_sizes_delta.py` | 186 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
-| `scripts/cost.py` | 659 | renderer | cost,tests | explain_tables | argument query: prices one pytest command from the lake |
+| `scripts/cost.py` | 659 | renderer | cost | explain_tables | argument query: prices one pytest command from the lake |
 | `scripts/cover.py` | 205 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
 | `scripts/defect_replay.py` | 690 | printer | defect-replay | — | one replay run over git history's fix: commits |
 | `scripts/flake_hunt.py` | 592 | printer | flake-test | — | one repeat-run measurement of a test-file selection |
@@ -204,9 +204,9 @@ named patterns.
 | `scripts/static_delta.py` | 341 | printer | explain,verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
 | `scripts/test_taxonomy.py` | 637 | printer | test-taxonomy | collected,taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
 | `scripts/test_value.py` | 692 | printer | test-health,test-taxonomy,test-value | collected | measures test worth; the page is value_report.py |
-| `scripts/tests_cmd.py` | 298 | printer | tests | receipts | runs one pytest selection under memguard; summary echo |
+| `scripts/tests_cmd.py` | 287 | printer | tests | receipts | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 518 | printer | verdict | escalation,explain_tables | driver of the verdict page; page is verdict_answer.py |
-| `scripts/verify_changed.py` | 382 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
+| `scripts/verify_changed.py` | 402 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 142 | printer | verify-commit,verify-fast | — | gate runner: runs a gate's stages |
 | `scripts/vocab.py` | 524 | printer | verify-docs,verify-static,vocabulary | — | gate: make targets named by pages exist |
 | `harness/bin/harness.py` | 51 | printer | friction,verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
@@ -288,7 +288,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 83 | 40 | 11 | 20 | 12 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 82 | 29 | 7 | 21 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 62 | 25 | 3 | 11 | 23 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 11 test files (220 matching lines: `test_tip_audit.py` 91, `test_tip_stamps.py` 50, `test_tip_inputs.py` 27, `test_view.py` 21, `test_land_check.py` 19, six smaller files 12) |
+| tip-audit | 63 | 25 | 3 | 11 | 24 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 11 test files (220 matching lines: `test_tip_audit.py` 91, `test_tip_stamps.py` 50, `test_tip_inputs.py` 27, `test_view.py` 21, `test_land_check.py` 19, six smaller files 12) |
 | scorecard | 43 | 18 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -296,7 +296,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-83 + 82 + 62 + 43 = 270 file mentions.
+83 + 82 + 63 + 43 = 271 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -368,7 +368,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 33,
-parameter-proofs 68, scenarios 127, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 68, scenarios 119, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
@@ -387,7 +387,7 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `harness/scorecard/*`, `scripts/report_facts.py`, `scripts/report.py` | | | | |
 | `scripts/reds.py`, `reviews.py`, `reachable.py`, `harness/session/report.py` | | | | |
 | `harness/bin/claims.py`, `scripts/toolbelt_card.py` | | ● | | |
-| `scripts/lanes.py` | | ● | ● | |
+| `scripts/lanes.py` | | ● | | |
 
 Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/denominator.py`,
 `scripts/owns.py`, `scripts/trial_report.py`, `harness/core/capacity_report.py` → parameter-proofs;
