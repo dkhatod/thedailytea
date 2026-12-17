@@ -325,6 +325,10 @@ With no claim and no `--base` there is no change set to split, so the tool print
 `static_delta`'s sizes row asks the same question (`check_sizes --changed BASE --base BASE`), so a
 neighbour's standing debt can no longer arrive there as *introduced*, and
 `scripts/check_sizes_delta.py` is that answer as a table (`make check-sizes-delta BASE=<ref>`).
+The landing floor's sizes stage (`check_sizes --changed <base> --base <base>`), `land_gate`,
+`quick`, `ops_queue` and `make check-sizes-changed BASE=<ref>` all pass the same pair, so
+`make land-check BASE=<tip>` at an empty diff (`HEAD == BASE`) reads the vacuous green instead
+of the tool's "name a base" refusal (exit 2).
 
 The first line is one of four, and the fourth exists so the other three cannot lie:
 

@@ -427,7 +427,7 @@ def stage_sizes(*, base: str) -> Stage:
     started = time.perf_counter()
     budget = STAGE_BUDGET["sizes"] * 3
     code, out = sh(
-        ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base],
+        ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base, "--base", base],
         timeout=budget,
     )
     stage.seconds = time.perf_counter() - started

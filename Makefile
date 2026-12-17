@@ -85,7 +85,7 @@ check-sizes:
 # see the whole tree. With no BASE and nothing uncommitted the tool refuses and exits 2 rather
 # than print a green it did not earn: it measured nothing, so a lane has no verdict to read.
 check-sizes-changed:
-	uv run python scripts/check_sizes.py --changed $(BASE)
+	uv run python scripts/check_sizes.py --changed $(BASE) $(if $(BASE),--base $(BASE))
 
 # A lane's number as a table, without the gate: for the changed files only, `now N  budget B
 # ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second
@@ -322,7 +322,7 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
-	uv run python scripts/check_sizes.py --changed "$$base" && \
+	uv run python scripts/check_sizes.py --changed "$$base" --base "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
