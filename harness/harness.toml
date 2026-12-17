@@ -47,77 +47,149 @@ scan_roots = ["backend", "harness", "scripts", "plugins"]
 # no tracked file (or if a new blind python file is neither declared nor pinned).
 [[visibility.data_edges]]
 glob = "evidence/projection/census.py"
-tests = ["scripts/tests/test_projection_census.py"]
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
 why = "the test launches evidence/projection/census.py by argv; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "evidence/projection/census.json"
-tests = ["scripts/tests/test_projection_census.py"]
+tests = [
+  "scripts/tests/test_projection_census.py",
+  "scripts/tests/test_view.py",
+]
 why = "written by evidence/projection/census.py and opened by path in the test; nothing imports it"
 
 [[visibility.data_edges]]
 glob = "scripts/brief_check.py"
-tests = ["scripts/tests/test_brief_check.py"]
+tests = [
+  "scripts/tests/test_brief_check.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/check_doc_freshness.py"
-tests = ["scripts/tests/test_check_doc_freshness.py"]
+tests = [
+  "scripts/tests/test_check_doc_freshness.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/check_doc_headings.py"
-tests = ["scripts/tests/test_check_doc_headings.py"]
+tests = [
+  "scripts/tests/test_check_doc_headings.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/repo_search.py"
-tests = ["scripts/tests/test_repo_search.py"]
+tests = [
+  "scripts/tests/test_repo_search.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/review_verdict.py"
-tests = ["scripts/tests/test_review_verdict.py"]
+tests = [
+  "scripts/tests/test_review_verdict.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "the test drives its CLI through subprocess argv; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/seam_impact.py"
-tests = ["harness/tests/test_seam_impact.py"]
+tests = [
+  "harness/tests/test_seam_impact.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "the test drives its CLI through subprocess argv; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/setup.py"
-tests = ["backend/tests/test_setup.py"]
+tests = [
+  "backend/tests/test_setup.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by path and driven as a subprocess in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/gen_page_roles.py"
-tests = ["backend/tests/test_page_role_contract.py"]
+tests = [
+  "backend/tests/test_page_role_contract.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "the test runs `scripts/gen_page_roles.py --check` as a subprocess"
 
 [[visibility.data_edges]]
 glob = "scripts/pytest_counts.py"
-tests = ["scripts/tests/test_tests_cmd.py"]
+tests = [
+  "scripts/tests/test_tests_cmd.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "the test runs it through proc_run argv; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/export_faces.py"
-tests = ["backend/tests/test_curated_faces.py"]
+tests = [
+  "backend/tests/test_curated_faces.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/export_tokens.py"
-tests = ["backend/tests/test_curated_tokens.py"]
+tests = [
+  "backend/tests/test_curated_tokens.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/instance_curated_fonts.py"
-tests = ["backend/tests/test_curated_native_face.py"]
+tests = [
+  "backend/tests/test_curated_native_face.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "loaded by spec_from_file_location in the test; no import statement names it"
 
 [[visibility.data_edges]]
 glob = "scripts/migrate.py"
-tests = ["backend/tests/test_migrate.py"]
+tests = [
+  "backend/tests/test_migrate.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
 why = "the test runs it as a subprocess (`--help`, `--check`); no import statement names it"
 
 [[visibility.data_edges]]
@@ -131,17 +203,26 @@ tests = [
   "harness/tests/test_seams_receipt.py",
   "harness/tests/test_scrub.py",
   "harness/tests/test_scrub_reserved.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
 ]
 why = "the CLI entry point tests spawn as a child (two through scrub_support.run); no import names it"
 
 [[visibility.data_edges]]
 glob = "harness/tests/fixtures/p8-toy/*.py"
-tests = ["harness/tests/test_p8_toy.py"]
+tests = [
+  "harness/tests/test_p8_toy.py",
+  "harness/tests/test_primitive_duplication.py",
+]
 why = "the test copies the toy fixture and runs app.py and check.py as children"
 
 [[visibility.data_edges]]
 glob = "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py"
-tests = ["backend/tests/test_migration_substack.py"]
+tests = [
+  "backend/tests/test_migration_substack.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+]
 why = "loaded by spec_from_file_location; deferred so alembic never walks it"
 
 [[visibility.data_edges]]
@@ -153,6 +234,10 @@ tests = [
   "backend/tests/test_migration_edition_status.py",
   "backend/tests/test_migration_reader_depth.py",
   "backend/tests/test_migration_source_names.py",
+  "backend/tests/test_retention.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
 ]
 why = "alembic loads a version file by filename, not by import; the graph test walks every revision and the migration DB tests apply head"
 
@@ -164,6 +249,10 @@ tests = [
   "backend/tests/test_migration_edition_status.py",
   "backend/tests/test_migration_reader_depth.py",
   "backend/tests/test_migration_source_names.py",
+  "backend/tests/test_migrate.py",
+  "backend/tests/test_test_database_head_guard.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
 ]
 why = "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
 

@@ -26,6 +26,11 @@ from scripts.impact import Selection
 ROOT = Path(__file__).resolve().parents[2]
 PINS = ROOT / "scripts" / "blind_pins.json"
 
+#: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
+#: pin that recomputes itself pins nothing. The count may only fall; a new blind file needs a reason
+#: *and* this owner-visible bump argued in review.
+BLIND_PINNED = 18
+
 
 def _pins() -> dict[str, object]:
     return json.loads(PINS.read_text(encoding="utf-8"))
@@ -75,6 +80,11 @@ def test_the_pinned_inventory_may_only_shrink() -> None:
     reasons = pins["reasons"]
     assert isinstance(reasons, dict)
     assert isinstance(pins["pinned"], int)
+    assert pins["pinned"] == BLIND_PINNED, (
+        f"the blind inventory pins {pins['pinned']} file(s) against the reviewed ceiling "
+        f"{BLIND_PINNED}: a new blind path needs the owner-visible bump (declare its consumer or "
+        "delete it), and a removed row lowers this number in the same commit"
+    )
     assert len(reasons) == pins["pinned"], (
         f"the blind inventory holds {len(reasons)} rows and pins {pins['pinned']}; "
         "keep the two equal and lower both when a row goes"
@@ -123,6 +133,25 @@ def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:
     assert any("scripts/tests/test_missing.py" in line for line in problems), problems
 
 
+def test_malformed_declared_edge_rows_are_reported_not_skipped(tmp_path: Path) -> None:
+    """Shape, not just semantics: `tests` as a string and a row with no glob are problems too."""
+    root = _tree(
+        tmp_path,
+        **{
+            "harness__harness.toml": (
+                '[visibility]\npath_roots = ["scripts/", ""]\nscan_roots = ["scripts"]\n'
+                '\n[[visibility.data_edges]]\nglob = "evidence/projection/census.py"\n'
+                'tests = "scripts/tests/test_mod.py"\nwhy = "tests is a string, not a list"\n'
+                '\n[[visibility.data_edges]]\ntests = ["scripts/tests/test_mod.py"]\n'
+                'why = "a row with no glob at all"\n'
+            )
+        },
+    )
+    problems = impact.declared_edge_problems(root)
+    assert any("list of tests" in line for line in problems), problems
+    assert any("glob" in line for line in problems), problems
+
+
 def test_blind_files_names_the_unreached_and_skips_declared_imported_and_tests(
     tmp_path: Path,
 ) -> None:
@@ -167,6 +196,24 @@ def test_a_declared_data_file_change_selects_the_test_that_opens_it(tmp_path: Pa
     assert found.tests == ("scripts/tests/test_mod.py",), found.tests
     assert found.fallback == "", found.fallback
     assert found.rule.startswith("declared"), found.rule
+
+
+def test_a_deleted_declared_data_file_selects_the_test_that_opens_it(tmp_path: Path) -> None:
+    """A deletion is a change: `--diff-filter=ACMR` hid it and the gate read DOC_ONLY."""
+    root = _tree(
+        tmp_path,
+        **{
+            "harness__harness.toml": EDGE,
+            "evidence__projection__census.json": '{"counts": {}}\n',
+        },
+    )
+    (root / "evidence/projection/census.json").unlink()
+    found = impact.select(root, "HEAD")
+    assert found.data == ("evidence/projection/census.json",), found.data
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.fallback == "", found.fallback
+    assert found.rule.startswith("declared"), found.rule
+    assert verify_changed.route(found) == verify_changed.SELECTED
 
 
 def test_a_declared_python_writer_selects_its_test_instead_of_falling_back(tmp_path: Path) -> None:

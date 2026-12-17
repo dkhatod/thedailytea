@@ -256,10 +256,14 @@ def _matches(path: str, edge: DataEdge) -> bool:
 
 
 def changed_data(root: Path, base: str, edges: tuple[DataEdge, ...]) -> tuple[str, ...]:
-    """Changed files (python or not) a declared data edge names, tracked or untracked, sorted."""
+    """Changed files (python or not) a declared data edge names, tracked or untracked, sorted.
+
+    `D` is in the filter: a deleted declared data file is a change too, and `ACMR` alone made it
+    invisible so the gate read DOC_ONLY while the tests that open the file went red.
+    """
     if not edges:
         return ()
-    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMR", base) + _git(
+    listed = _git(root, "diff", "--name-only", "--diff-filter=ACMRD", base) + _git(
         root, "ls-files", "--others", "--exclude-standard"
     )
     files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
@@ -342,7 +346,7 @@ def declared_edge_problems(root: Path) -> list[str]:
     A row is a declaration, so it must say why, name at least one test that exists as a file, and
     match at least one tracked file: the ways a declaration can silently select nothing.
     """
-    problems: list[str] = []
+    problems: list[str] = list(selector_closure.data_edge_problems(root))
     listed = _git(root, "ls-files", "--cached", "--others", "--exclude-standard")
     files = sorted({line.strip() for line in listed.splitlines() if line.strip()})
     for edge in data_edges(root):
