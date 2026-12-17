@@ -9,7 +9,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T09:05:00-05:00", "stamp": "observed", "why": "lane start; read brief, docs/harness/HEAD.md and the scout study"}
+{"t": "2026-12-17T09:05:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/repo-scaffolding-1 /tmp/wt-rs1 origin/land/final5", "exit": 0, "why": "worktree at 34d5c55b4"}
 {"t": null, "stamp": "none", "cmd": "git merge --no-ff lane/repo-context-layers-pass3 (ad1f2b9bd)", "exit": 0, "why": "4 derived conflicts (STATE.md, docs/projection-layer-design.md, evidence/projection/census.json, scripts/tip_stamps.json); three resolved --ours for the final re-derive, STATE rewritten"}
 {"t": null, "stamp": "none", "cmd": "uv run lint-imports (base)", "exit": 0, "why": "13 kept, 0 broken at the merged tree"}
@@ -34,7 +34,10 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 0, "why": "10 passed after the §3/§6 re-quote"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=34d5c55b4 (final content tree)", "exit": 0, "why": "178 passed, 1 skipped, 0 failed; 86.6 s (static 6.8 + tests 77.9); 12 selected test files; run 20261217T164227-3fe74540e4"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (pre-worklog)", "exit": 2, "why": "69/74 at 7fd4e78b4, tree clean: the lander's suite receipt + 4 walls STALE from the changed inputs (sabotage, parameter-proofs, scenarios, parity)"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (final, after worklog+STATE)", "exit": 0, "why": "census/§6 re-derived at the worklog commit; wall stamps refreshed where inputs moved"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (final, after worklog+STATE)", "exit": 0, "why": "census/§6 re-derived at the worklog commit (tip-audit 95/48, §6 315); wall stamps refreshed at 4659754cf"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree, final)", "exit": 0, "why": "clean no-op at 6a5d6f260: census unchanged, report --check green, 0 of 4 walls to re-read"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (final at 6a5d6f260)", "exit": 2, "why": "69/70, 0 of 4 wall(s) STALE, tree clean; the one red is the lander's suite receipt (evidence/suite_green.json read at 99eede796287)"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "first run named repo-scaffolding-1.md (no `lane start` row); fixed the opening row, re-run confirms the remaining reds are pre-existing at base"}
 ```
 
 ## 1. Where I started, and why there
@@ -128,12 +131,18 @@ Delete (after the land queue): the 27 duplicate-stem entries themselves — the 
 - `check_sizes --changed 34d5c55b4`: **0 over budget, 0 over ceiling**; `scripts/concepts.py` 688/698.
 - `static_delta --base 34d5c55b4`: **PASS**, 0 introduced, 0 pre-existing.
 - `verify-changed BASE=34d5c55b4`: **green**, 178 passed, 1 skipped, 0 failed, 86.6 s, 12 selected test files, run `20261217T164227-3fe74540e4`.
-- Census at the content tip: universe 96; consumers explain 89 / selftest 87 / tip-audit 94 / scorecard 44; §6 sum **314** (was 305), §3 `scripts/concepts.py` 688 (was 698); EXPECTED 174, reachable 306.
-- `tip-audit --require-tip` at the pre-worklog tip (`7fd4e78b4`): 69/74, 5 red (lander's suite receipt + 4 walls stale from the changed inputs); the walls are re-read by `rederive.py` at the final commit (see final row).
-- `make log-lint`: run after the worklog was written (recorded in the report; pre-existing reds are listed by the command, not hidden).
+- Census at the content tip: universe 96; wall refresh at 4659754cf re-read sabotage 47/47 BITE (115.9 s), parameter-proofs 17/17 (47.3 s), scenarios 49 (5.4 s), parity 76 passed (9.8 s). Consumers explain 89 / selftest 87 / tip-audit 95 / scorecard 44; §6 sum **315** (was 305), §3 `scripts/concepts.py` 688 (was 698); EXPECTED 174, reachable 306.
+- `tip-audit --require-tip` at the final commit (`6a5d6f260`): **69/70**, 1 red — the lander's suite receipt (`evidence/suite_green.json` read at 99eede796287); 0 of 4 walls STALE, tree clean. At the pre-worklog tip (`7fd4e78b4`) it was 69/74 with 4 stale walls, now re-read.
+- `make log-lint`: 37 red of 81 tracked logs before the fix, **36** after (all pre-existing at base; ours cleared).
 
 ## 10. Tools I did not use, and why
 
-Did not run `make land-suite`, `make verify-fast` or `make verify-full` (the brief forbids them in a
-lane; the lander's suite receipt is the only red tip-audit keeps). Did not run `make walls-refresh` by
-hand: `rederive.py` runs it last on a clean tree and it skips the walls whose inputs did not move.
+- `make find` — not_used: the brief and the scout study already named the files; `git grep` was narrower for the contract and seam rows.
+- `make explain` — not_used: `docs/harness/HEAD.md` and the failure messages named every gate and its fix.
+- `make cost` — not_used: `verify-changed` and `rederive` printed their own timings and peaks under the cap.
+- `make verdict` — not_used: no suite receipt asked for adjudication in a lane; the lander runs it.
+- `make lanes` — not_used: no claim was needed for this new worktree branch; the lane owns its files.
+- `make land-suite`, `make verify-fast`, `make verify-full` — not_run: the brief forbids them in a lane;
+  the lander's suite receipt is the one tip-audit red that stays.
+- `make walls-refresh` — not_used by hand: `rederive.py` ran its last step on the clean tree and re-read
+  the four stale walls itself.
