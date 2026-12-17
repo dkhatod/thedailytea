@@ -12,12 +12,12 @@ the same lines.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan
 
 from .deskflow import Built, _character, make_section
-from .part_ops import with_part as replace
 
 
 def feature_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> str:

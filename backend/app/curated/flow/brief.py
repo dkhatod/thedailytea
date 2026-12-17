@@ -37,16 +37,15 @@ def fit_brief(
     memo = memo_mod.active()
     if memo is None:
         return _fit_brief(style, cuts, item, width, type_scale, lines)
-    key = (
-        id(style),
-        id(cuts),
-        memo_mod.item_key(memo, item),
-        width,
-        memo_mod.scale_key(memo, type_scale),
-        lines,
-    )
+    key = (id(style), id(cuts), id(item), width, id(type_scale), lines)
     hit = memo.briefs.get(key)
-    if hit is not None and hit[0] is style and hit[1] is cuts:
+    if (
+        hit is not None
+        and hit[0] is style
+        and hit[1] is cuts
+        and hit[2] is item
+        and hit[3] is type_scale
+    ):
         memo.briefs.move_to_end(key)
         memo.hits["brief"] += 1
         return hit[4]

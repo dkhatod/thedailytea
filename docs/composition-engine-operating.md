@@ -178,16 +178,14 @@ does not carry (findings and scores are not in the `edition_items` hash).
 ### The walk's speed levers (compose-walk-speed-1, 17 Dec 2026)
 
 A compose request keeps one `MeasureMemo` (`backend/app/curated/flow/memo.py`) for its frames:
-content-keyed composes, exact content-keyed block/brief/band measures, a content-keyed pour
-prefix cache for unchanged sections (`flow/pour_cached.py`), one `Candidate.identity()` per
-distinct printed shape, a bounded per-process facts memo, and a bounded identity memo on
-`state_breaks`. The block render key names every slot the block's own tree reads (not every
-unused slot the caller passed), the `TypeScale` content and the `ItemFacts` content — an equal
-copy of an item or a fresh default `TypeScale()` hits; a changed read, a changed cut table or
-a changed page offset misses. The measured stores are true LRUs (oldest entry dropped at
-`MAX_MEASURED`, never a whole-store clear); the pour cache only keys sections it can pin
-(every item, part, head, label and flag) and shares immutable pages, returning fresh lists.
-The critic's `axis_findings` runs once per frame on the paper that prints (inside
+content-keyed composes, exact identity-keyed block/brief/band measures, one
+`Candidate.identity()` per distinct printed shape, a bounded per-process facts memo, and a
+bounded identity memo on `state_breaks`. The measured stores are true LRUs (oldest entry
+dropped at `MAX_MEASURED`, never a whole-store clear). The content-keyed block render memo
+and the pour prefix cache trialled in `compose-prefix-cache-1` were **dropped**: the paired
+bench failed the decision rule (median paired per-issue delta +270.5 ms, 3 of 5 issues
+regressing), so the tree keeps only the proven non-performance parts below. The critic's
+`axis_findings` runs once per frame on the paper that prints (inside
 `settle_winner`, before the walk's trace) and a hand-drawn frame's colophon is appended once, on
 the settled paper. Independent trials (scale steps, fill rungs, axis trials, editor alternates)
 fan out through `backend/app/curated/fanout.py` over forked copies of the warm worker process,

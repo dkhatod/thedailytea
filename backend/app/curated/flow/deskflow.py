@@ -15,6 +15,7 @@ uses on the legacy path; importing them keeps one implementation of a feature's 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import partial
 
 from app.curated.contracts.common import Reason
@@ -40,7 +41,6 @@ from .desks import opener as desk_opener
 from .desks import rows as desk_rows
 from .errors import FlowError
 from .feature_sections import _article, _lead, _ordered
-from .part_ops import with_part as replace
 from .pieces import block_item, gap, item_words
 from .reading_front import reading_front
 from .row import meta_words

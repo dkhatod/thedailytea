@@ -8,6 +8,7 @@ tone, the cut and the group the plan names them by (interface item 5).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from app.curated.contracts.common import Box
 from app.curated.contracts.page_plan import Primitive
@@ -16,7 +17,6 @@ from app.curated.contracts.style import Frame
 from .blocks import Part
 from .columns import Item
 from .errors import FlowError
-from .part_ops import with_part as replace
 from .pick_and_crop import shot_fit
 
 

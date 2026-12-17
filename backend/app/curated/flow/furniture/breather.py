@@ -13,6 +13,7 @@ credit and quote. Nothing here writes a sentence.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from app.curated.contracts.editorial import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS, EditorialPlan, TextRun
 from app.curated.contracts.facts import BodyBlock, ItemFacts, can_dominate
@@ -23,7 +24,6 @@ from app.curated.typeset import Cut
 from ..blocks import BleedEdge, Slots
 from ..columns import Item
 from ..exhibit import src_key
-from ..part_ops import with_part as replace
 from ..pieces import block_item, item_words, picture_aspect
 from ..section_types import Built, Section
 

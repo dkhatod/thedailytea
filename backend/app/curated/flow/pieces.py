@@ -20,6 +20,7 @@ __all__ = [
 
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.editorial import (
@@ -43,7 +44,6 @@ from .item_lengths import length_label as length_label
 from .item_lengths import printed_length as printed_length
 from .item_lengths import printed_length_of_cut as printed_length_of_cut
 from .item_lengths import reader_view_words as reader_view_words
-from .part_ops import with_part as replace
 
 # Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
 # from here, and two in-flight lane patches touch those modules this week (r11 merge).

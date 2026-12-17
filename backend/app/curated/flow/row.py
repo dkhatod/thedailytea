@@ -14,6 +14,7 @@ one item and a row prints several.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from functools import lru_cache
 
 from app.curated.contracts.body_cut import PreviewGrid
@@ -25,7 +26,6 @@ from app.curated.typeset import Cut
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
-from .part_ops import with_part as replace
 from .pieces import box_of, item_words
 
 #: The least lines a brief takes: a one-line brief is a label, not a brief (owner, 16 Nov).

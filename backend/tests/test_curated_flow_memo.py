@@ -86,25 +86,11 @@ def test_the_same_inputs_answer_one_compose_key_and_any_difference_another() -> 
 def test_the_render_cache_keys_on_every_block_context_field() -> None:
     style, _plan, facts, cuts = _edition_and_facts()
     item = next(iter(facts.values()))
-    real = BlockContext(
-        values={"item.brief": "A brief", "item.title": "A title"},
-        item=item,
-        type_scale=TypeScale(),
-    )
+    real = BlockContext(values={"item.title": "A title"}, item=item, type_scale=TypeScale())
     base = _render_key(style, "row-cell-brief", real, 220, cuts, None)
     assert base is not None
-    # A slot the block's own tree never names is not in the render key; the read slot is.
-    unread = _render_key(
-        style,
-        "row-cell-brief",
-        cast(Any, dataclasses.replace)(real, values={"item.brief": "A brief", "item.title": "x"}),
-        220,
-        cuts,
-        None,
-    )
-    assert unread == base
     changes = {
-        "values": {"item.brief": "Another", "item.title": "A title"},
+        "values": {"item.title": "Another"},
         "item": None,
         "rows": ("row",),
         "open": True,
@@ -306,3 +292,17 @@ def test_the_compose_key_witness_matrix_names_every_field_the_compose_reads() ->
     )
     changed_style = style.model_copy(update={"pages": other_pages})
     assert key(style=changed_style) != base, "the blurb threshold is read through the style"
+
+
+def test_the_measured_stores_evict_the_oldest_entry_not_the_whole_store(monkeypatch) -> None:
+    monkeypatch.setattr(memo_mod, "MAX_MEASURED", 2)
+    store = memo_mod.OrderedDict([("a", 1), ("b", 2), ("c", 3)])
+    memo_mod.MeasureMemo._bounded(store)
+    assert list(store) == ["b", "c"], "LRU drops the oldest entry, never clears the store"
+    memo = memo_mod.MeasureMemo()
+    memo.renders[("k1",)] = (None, None, None, None, ())
+    memo.renders[("k2",)] = (None, None, None, None, ())
+    memo.renders.move_to_end(("k1",))
+    memo.renders[("k3",)] = (None, None, None, None, ())
+    memo_mod.MeasureMemo._bounded(memo.renders)
+    assert list(memo.renders) == [("k1",), ("k3",)], "a hit refreshes a key's place in the LRU"
