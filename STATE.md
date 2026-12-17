@@ -46,5 +46,6 @@ Closed the reviewer's 2 blockers + 2 cheap followups (see
 
 ## Next command (lander)
 
-Re-derive at the final commit of this branch (done below), run the land suite on the merged
-tree, and land. The stale `evidence/suite_green.json` receipt is the lander's.
+Re-derived at the final commit (rederive green, report/stamps committed, walls-refresh 0 of 4).
+Run the land suite on the merged tree and land; the stale `evidence/suite_green.json` receipt is the
+lander's. Commits: 2d6f324bb (fixes), 065b45ce9 (report), febfd1a16 (scenarios wall), + this log/state.
