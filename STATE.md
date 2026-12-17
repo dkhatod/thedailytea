@@ -1,13 +1,21 @@
 # Lane `land-train-derive-docs` — state
 
-The three doc writers exist and `rederive.py` runs them: ADR index + concepts ledger before the
-census (their bytes are consumer counts), `projection_quotes.py` after it (reads `census.json`).
-`docs/adr/README.md`, `docs/concepts.md`, `docs/projection-layer-design.md` and `scripts/view.py`
-are in `land_train.DERIVED` via `rederive.DOC_PINS`.
+**Done on this branch.** The three doc writers are mechanical and in `rederive` + `land_train.DERIVED`:
+- `docs/adr/README.md` — `scripts/adr_index.py --write` via `scripts/rederive_docs.py`
+- `docs/concepts.md` — `scripts/concepts.py --write` via `scripts/rederive_docs.py`
+- `docs/projection-layer-design.md` + `scripts/view.py` census `full_budget_bytes` — `scripts/projection_quotes.py --write`
+  (with `scripts/projection_doc.py`)
+`rederive.py` order: adr index + concepts (census counts those docs as consumers) → census → EXPECTED →
+reachable → projection quotes → report → stamps. `land_train.DERIVED` includes `rederive.DOC_PINS`.
+`rederive.py` 214/214 and `land_train.py` 685/685 (no ceiling raised).
 
-Next commands: `uv run python scripts/rederive.py`; `make tip-audit ARGS=--require-tip`;
-`uv run python scripts/projection_quotes.py --check`; then `make verify-changed BASE=34d5c55b4`.
-Open question: none blocking; classification measured 14 of 45 trainable (+docs), 31 keep a source
-conflict (6 lanes only `size_budgets.json` / `test_check_sizes_write_tree.py`).
-Last thing that worked: real train integration in `test_land_train_derived_docs.py` (4 derived
-conflicts resolved, `test_projection_census` green, `concepts.py --check`, `adr_index.py --check`).
+**Tests:** `scripts/tests/test_projection_quotes.py` (7), `scripts/tests/test_land_train_derived_docs.py`
+(9 synthetic + 1 real-train integration), `scripts/tests/test_rederive_docs.py` (8); `verify-changed` green
+102 passed / 1 skipped / 98 s.
+
+**Checks run:** rederive clean; check_sizes 0 over; static_delta PASS; seam gate 0 seams; verify-changed green;
+tip-audit 69/70 (1 red = lander's suite receipt); log-lint this lane green (36 pre-existing reds); verify-docs
+blocked only by pre-existing scrub findings (same 6 at base). No merge, no push.
+
+**Next:** land `lane/land-train-derive-docs`; QUEUE-PLAN.md (shared) updated: 14 of 45 trainable (was 4),
+31 keep a source conflict (live queue 18 of 50).
