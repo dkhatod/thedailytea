@@ -19,8 +19,9 @@
 #
 # Two Python lanes joined it (2026-12-13): `coverage` collects per-test
 # line coverage into the visibility lake for smart test selection, and
-# `drills` runs the fault-injection drills D1-D4. Both run in parallel
-# with e2e below; neither duplicates a lane this workflow already ran
+# `drills` runs the fault-injection drills D1-D4. A third, `slow-tests`,
+# runs the slow half of `make verify-full` (see the job). All three run in
+# parallel with e2e below; none duplicates a lane this workflow already ran
 # (it ran no backend tests and no drills before). The `coverage` job also
 # runs the frontend Vitest suite once, observed, so its file-level
 # coverage lands in the same lake (PR runs collect nothing).
