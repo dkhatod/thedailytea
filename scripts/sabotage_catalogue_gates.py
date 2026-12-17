@@ -531,7 +531,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     # --- perf-loop C: the gate's own four clauses, mutated so a dropped clause is a red test ---
     Entry(
         name="check-perf-drop-share-check",
-        guard="scripts/tests/test_check_perf.py::test_family_share_above_pin_reds_naming_the_family",
+        guard="Makefile::verify-static::scripts/check_perf.py::test_family_share_above_pin_reds_naming_the_family",
         target="scripts/check_perf.py",
         find=(
             "        if float(current) > float(pinned) + 1e-9:\n"
@@ -548,7 +548,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     ),
     Entry(
         name="check-perf-drop-pool-refusal",
-        guard="scripts/tests/test_check_perf.py::test_pool_sha_mismatch_not_comparable_exit_2",
+        guard="Makefile::verify-static::scripts/check_perf.py::test_pool_sha_mismatch_not_comparable_exit_2",
         target="scripts/check_perf.py",
         find='    if measured["pool_sha"] != pin["pool_sha"]:',
         replace="    if False:  # sabotaged: drop the pool refusal",
@@ -559,7 +559,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     ),
     Entry(
         name="check-perf-allow-raise-without-row",
-        guard="scripts/tests/test_check_perf.py::test_write_raise_refused_without_a_reason_row",
+        guard="Makefile::verify-static::scripts/check_perf.py::test_write_raise_refused_without_a_reason_row",
         target="scripts/check_perf.py",
         find=(
             "        if isinstance(old, (int, float)) and float(value) > float(old) + 1e-9:\n"
@@ -580,7 +580,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     ),
     Entry(
         name="check-perf-treat-missing-as-zero",
-        guard="scripts/tests/test_check_perf.py::test_partial_bench_not_measured_exit_2",
+        guard="Makefile::verify-static::scripts/check_perf.py::test_partial_bench_not_measured_exit_2",
         target="scripts/check_perf.py",
         find=(
             "    missing = [key for key in REQUIRED_MEASURED if key not in measured]\n"
