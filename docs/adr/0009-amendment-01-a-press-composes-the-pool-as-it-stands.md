@@ -45,6 +45,15 @@ that had arrived since the last fetch on a non-empty one, and never stated a fai
 5. **The scheduler path is unchanged**: `schedule_due` still enqueues `ingest` at slot − lead and
    `compose` at the slot; `scheduler.py` is not edited.
 
+
+## Measured at this amendment's tip (17 December 2026, commit `760cc52d4`)
+
+On the 16-source dev pool, warm, 5 issues (`make grab-probe`): the press's own compose job
+(`reader_wait_ms`) took **11.6 ms p50** (8.9–28.1) against the base 12 339 ms refresh-inside-compose;
+the drained background `ingest` job made the full grab wall p50 **3 661 ms** (2 456–4 127). Both
+trees composed the same edition (66 identical `edition_items`, normalized `page_plan` equal). The
+probe drains the queued job in the same issue and records reader wait separately.
+
 ## Consequences
 
 ### Positive

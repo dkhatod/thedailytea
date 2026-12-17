@@ -95,6 +95,22 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
    bucket already runs the same fan-out with identical stored bytes; trafilatura is already the
    extractor in `article_blocks`.
 
+
+## Measured at this amendment's tip (17 December 2026, commit `760cc52d4`)
+
+16-source dev pool, warm, 5 issues, `make grab-probe` (data in
+`records/studies/data/source-grab-decisions-2026-12-17/`):
+
+- grab wall p50 **3 661 ms** (2 456–4 127), base stack tip `f777722fd` p50 **12 339 ms** — **3.37×**;
+  reader wait (compose job) p50 **11.6 ms**.
+- **Honest floor p50 3 350 ms (2 348–4 028)**: YouTube 2 350–4 029 ms (1.5 MB page + 15 Shorts HEADs
+  at 8), Substack parse in worker threads 2 083–3 259 ms, guardian 43–52 header reads 1 188–2 827 ms.
+  Target ≤ 1 590 ms is **not met**; the pacing sleep is gone (guardian `fetch.plugin` 9 286 → 1 519 ms).
+- Stored items identical base vs tip on the fixed-input stub: 14 rows, sha256 `a32ffd6d…`; same
+  edition on cloned pools: `edition_items` identical (66), `page_plan` identical after masking
+  per-run cut hashes. Cold issue 0: offered 154, stored 154, pending 63, header reads skipped 58
+  (owed); pending drains 63 → 43 → 23 → 5 → 0 over five warm issues; `sources_deferred` 0.
+
 ## Consequences
 
 ### Positive

@@ -6,6 +6,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T10:20:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~10:25", "stamp": "derived", "cmd": "git coworktree add -b lane/refresh-decisions-1 /tmp/wt-rfd1 origin/land/final5 && git merge --no-ff f777722fd", "exit": 0, "why": "worktree + stack merge; 7 derived conflicts resolved to base then re-derived"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (merged tree)", "exit": 0, "why": "census 96, reachable 305"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_fetch_budget.py (new)", "exit": 2, "why": "red: ModuleNotFoundError app.fetch.budget"}
@@ -122,8 +123,10 @@ grab-completeness-scout study settled the lossless shapes I adopted.
 
 - Stored items identical base vs tip on the stub differential: 14 rows, sha256 `a32ffd6d…`
   both (evidenced: `records/studies/data/source-grab-decisions-2026-12-17/stub_*`).
-- Tip warm reader wait ~11–15 ms (evidenced: `tip/results.jsonl` `reader_wait_ms`), full grab
-  wall in `records/studies/source-grab-decisions-2026-12-17.md`.
+- Tip warm reader wait p50 11.6 ms (8.9–28.1); full grab wall p50 3 661.1 ms vs base 12 338.8 ms
+  (3.37×), honest floor p50 3 350.4 ms (2 348–4 028) — evidenced: `tip/results.jsonl` and
+  `base/results.jsonl`; study `source-grab-decisions-2026-12-17.md`.
+- Stub differential wall 2 166.7 → 271.6 ms with byte-identical rows (8× on the stub; no pacing sleep).
 - Fixing the `build_client` binding saved a failed stub run (~3 min, evidenced by re-run).
 - Not measured: background ingest tick latency on a busy worker (unevidenced).
 
