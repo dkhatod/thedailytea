@@ -1,7 +1,7 @@
 # comment-gate-pass2 — work log
 
-**Wall clock:** 2026-12-17T02:05:15-05:00 → (open)   **Commands:** 22   **Guarded seconds:** unknown
-**Tip at start:** 124f73cb0   **Tip at end:** (open)   **Files touched:** 10
+**Wall clock:** 2026-12-17T02:05:15-05:00 → 2026-12-17T02:17:00-05:00 (~12 min after the stamp; ~30 min with the unstamped recon)   **Commands:** 22   **Guarded seconds:** unknown
+**Tip at start:** 124f73cb0   **Tip at end:** 489f83458 (the last code commit; the docs-only worklog and STATE commit sits on top)   **Files touched:** 11
 
 ## LOG
 
@@ -102,6 +102,13 @@ sentence drifted twice (17 064 -> 16 640 -> 23 294) and a reviewer found it, not
 that printed the docstring's quoted counts beside `--report`'s would turn that drift into a red;
 nothing does. Same for the worklog header's file count and tip sha: `make log-lint` checks the
 `## LOG` block, not the header's numbers.
+
+One structural finding the re-derive exposed: `evidence/projection/census.py`'s `consumers()`
+buckets any `*.md` outside `evidence/` as a **doc**, so the previous lane's `STATE.md` (which named
+tip-audit) counted as one of tip-audit's 4 docs; replacing it with mine (which does not) moved the
+census row to `75 | 26 | 3 | 12 | 34` and reddened `test_the_doc_quotes_the_consumer_counts_the_census_holds`
+until §6 of `docs/projection-layer-design.md` was re-quoted. A lane's own state file should not be
+a consumer of a gate.
 
 ## 6. Where I waited
 
