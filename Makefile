@@ -1025,6 +1025,18 @@ explain:
 view:
 	uv run python scripts/view.py $(ARGS)
 
+# --- Worktree hygiene: one table and a safe pruner (scripts/worktree_prune.py) ---
+# `make worktrees` prints every worktree (branch, HEAD, merged into origin/land/final5, ahead/behind,
+# last commit, dirty) and its prune decision: `ARGS=--dry-run` prints the plan, `ARGS=--apply`
+# removes only merged, clean, unprotected worktrees and deletes their branches, `ARGS=--json`
+# prints the rows as JSONL. It refuses and names a dirty tree, unmerged branch, locked tree,
+# recent worktree (touched in 2 h) and a reviewed-clean-but-unlanded lane ("queued"); it never
+# touches the main/current worktree, /tmp/pi-bg, /tmp/wt-lf, main or land/final5. Declared
+# non-gate in scripts/explain_non_gates_lane.py: the answer is the plan it prints.
+.PHONY: worktrees
+worktrees:
+	uv run python scripts/worktree_prune.py $(ARGS)
+
 # --- Settings explain: every Settings key from the model, without starting the app ---
 # The repo rule: a setting changes a perceptible outcome, has a good default and takes one
 # sentence to explain. The table is read from backend/app/config.py's pydantic model, so a field

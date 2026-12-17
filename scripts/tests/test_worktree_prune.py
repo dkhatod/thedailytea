@@ -1,0 +1,245 @@
+"""The worktree view and pruner: merged+clean+unprotected is removed, everything else is named.
+
+The fixture is a real `git init` repository with real worktrees, because the question is what git
+says about ancestry, cleanliness and locks, not what a mock would say.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+REPO_ROOT = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(REPO_ROOT))
+
+import worktree_prune as wp  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+
+BASE = "origin/land/final5"
+
+
+def git(cwd: Path, *args: str) -> str:
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", *args),
+        cwd=cwd,
+        timeout=30.0,
+    )
+    assert done.code == 0, f"git {args} failed: {done.stderr}"
+    return done.stdout
+
+
+def backdate(path: Path, hours: float = 5.0) -> None:
+    old = time.time() - hours * 3600.0
+    os.utime(path, (old, old))
+
+
+def add_worktree(repo: Path, tmp: Path, name: str, branch: str, *, merged: bool = True) -> Path:
+    path = tmp / name
+    git(repo, "worktree", "add", "-q", "-b", branch, str(path), BASE)
+    if not merged:
+        (path / f"{name}.txt").write_text("x\n", encoding="utf-8")
+        git(path, "add", "-A")
+        git(path, "commit", "-qm", f"{name} commit")
+    return path
+
+
+def make_fixture(tmp_path: Path) -> tuple[Path, Path, dict[str, Path]]:
+    """A repository with one worktree of every class the pruner must decide."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "a.txt").write_text("a\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "one")
+    git(repo, "update-ref", f"refs/remotes/{BASE}", "HEAD")
+
+    paths: dict[str, Path] = {}
+    paths["merged"] = add_worktree(repo, tmp_path, "wt-merged", "lane/merged")
+    paths["dirty"] = add_worktree(repo, tmp_path, "wt-dirty", "lane/dirty")
+    (paths["dirty"] / "dirty.txt").write_text("uncommitted\n", encoding="utf-8")
+    paths["unmerged"] = add_worktree(repo, tmp_path, "wt-unmerged", "lane/unmerged", merged=False)
+    paths["queued"] = add_worktree(repo, tmp_path, "wt-queued", "lane/queued", merged=False)
+    paths["blocked"] = add_worktree(repo, tmp_path, "wt-blocked", "lane/blocked", merged=False)
+    paths["landed"] = add_worktree(repo, tmp_path, "wt-land", "land/final5")
+    paths["locked"] = add_worktree(repo, tmp_path, "wt-locked", "lane/locked")
+    git(repo, "worktree", "lock", str(paths["locked"]))
+    paths["recent"] = add_worktree(repo, tmp_path, "wt-recent", "lane/recent")
+
+    reviews = tmp_path / "reviews"
+    reviews.mkdir()
+    (reviews / "queued.json").write_text(
+        json.dumps(
+            {
+                "lane": "lane/queued",
+                "sha": "abc",
+                "verdict": "trustworthy",
+                "blockers": [],
+                "followups": [],
+                "could_not_check": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (reviews / "blocked.json").write_text(
+        json.dumps(
+            {
+                "lane": "lane/blocked",
+                "sha": "abc",
+                "verdict": "trustworthy",
+                "blockers": [{"claim": "red", "command": "x", "exit": 1}],
+                "followups": [],
+                "could_not_check": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    for key, path in paths.items():
+        if key != "recent":
+            backdate(path)
+    return repo, reviews, paths
+
+
+def snapshot(repo: Path, paths: dict[str, Path]) -> tuple[str, str, dict[str, bool]]:
+    listing = git(repo, "worktree", "list", "--porcelain")
+    branches = git(repo, "branch", "--format=%(refname:short)")
+    present = {key: path.is_dir() for key, path in paths.items()}
+    return listing, branches, present
+
+
+def test_the_planner_is_pure_and_protects_paths_and_current_worktree() -> None:
+    old = time.time() - 10 * 3600.0
+    worktrees = (
+        wp.Worktree("/tmp/wt-ok", "abc", "lane/ok", mtime=old),
+        wp.Worktree("/tmp/pi-bg/job", "abc", "lane/bg", mtime=old),
+        wp.Worktree("/tmp/wt-lf", "abc", "lane/lf", mtime=old),
+        wp.Worktree("/tmp/wt-current", "abc", "lane/cur", mtime=old),
+        wp.Worktree("/tmp/wt-main", "abc", "lane/main", mtime=old),
+        wp.Worktree("/tmp/wt-back", "abc", "main", mtime=old),
+    )
+    branches = {
+        name: wp.BranchState(name=name, tip="abc", ahead=0, behind=0, last_commit="2026-12-16")
+        for name in ("lane/ok", "lane/bg", "lane/lf", "lane/cur", "lane/main", "main")
+    }
+    dirty = {wt.path: () for wt in worktrees}
+    kwargs = {
+        "main_path": "/tmp/wt-main",
+        "current_path": "/tmp/wt-current",
+        "now": time.time(),
+    }
+    first = wp.plan(worktrees, branches, dirty, **kwargs)
+    second = wp.plan(worktrees, branches, dirty, **kwargs)
+    assert first == second, "the planner must be deterministic and pure"
+    by_path = {row.path: row for row in first}
+    assert by_path["/tmp/wt-ok"].action == "prune"
+    for path, word in (
+        ("/tmp/pi-bg/job", "protected: path"),
+        ("/tmp/wt-lf", "protected: path"),
+        ("/tmp/wt-current", "protected: current worktree"),
+        ("/tmp/wt-main", "protected: main worktree"),
+        ("/tmp/wt-back", "protected: branch main"),
+    ):
+        assert by_path[path].action == "keep", path
+        assert by_path[path].reason.startswith(word), (path, by_path[path].reason)
+
+
+def test_view_and_dry_run_change_nothing_and_name_every_refusal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    before = snapshot(repo, paths)
+
+    assert wp.main(["--view"], root=repo) == 0
+    out = capsys.readouterr().out
+    assert "worktrees:" in out.splitlines()[0]
+    assert "lane/merged" in out and "lane/queued" in out
+    assert "dirty" in out and "clean" in out
+
+    code = wp.main(["--dry-run", "--reviews", str(reviews), "--min-age-minutes", "60"], root=repo)
+    assert code == 0
+    plan_out = capsys.readouterr().out
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in plan_out
+    assert f"KEEP {paths['dirty']} [lane/dirty] dirty: 1 uncommitted" in plan_out
+    assert f"KEEP {paths['unmerged']} [lane/unmerged] unmerged: 1 ahead" in plan_out
+    assert f"KEEP {paths['queued']} [lane/queued] queued:" in plan_out
+    assert f"KEEP {paths['blocked']} [lane/blocked] unmerged:" in plan_out
+    assert f"KEEP {paths['landed']} [land/final5] protected: branch land/final5" in plan_out
+    assert f"KEEP {paths['locked']} [lane/locked] locked" in plan_out
+    assert f"KEEP {paths['recent']} [lane/recent] protected: recent" in plan_out
+    assert "dirty.txt" in plan_out  # the refusal names the uncommitted path too
+    assert snapshot(repo, paths) == before, "--dry-run must not change worktrees or branches"
+
+
+def test_dirty_merged_worktree_is_refused_and_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    code = wp.main(["--apply", "--reviews", str(reviews)], root=repo)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert f"KEEP {paths['dirty']} [lane/dirty] dirty:" in out
+    assert paths["dirty"].is_dir(), "a dirty worktree must survive"
+    assert "lane/dirty" in git(repo, "branch", "--format=%(refname:short)")
+    assert (paths["dirty"] / "dirty.txt").read_text(encoding="utf-8") == "uncommitted\n"
+
+
+def test_apply_removes_only_merged_clean_unprotected_and_keeps_the_rest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    code = wp.main(["--apply", "--reviews", str(reviews)], root=repo)
+    out = capsys.readouterr().out
+    assert code == 0, out
+
+    assert not paths["merged"].exists(), "merged clean unprotected worktree should be removed"
+    branches = git(repo, "branch", "--format=%(refname:short)")
+    assert "lane/merged" not in branches, "its branch should be deleted"
+    assert f"REMOVED {paths['merged']} [lane/merged]" in out
+    assert "applied: 1 removed · 0 failed" in out
+
+    for key, branch in (
+        ("dirty", "lane/dirty"),
+        ("unmerged", "lane/unmerged"),
+        ("queued", "lane/queued"),
+        ("blocked", "lane/blocked"),
+        ("landed", "land/final5"),
+        ("locked", "lane/locked"),
+        ("recent", "lane/recent"),
+    ):
+        assert paths[key].is_dir(), f"{key} worktree must stay"
+        assert branch in branches, f"{key} branch must stay"
+    assert repo.is_dir() and "main" in branches
+    assert f"KEEP {paths['queued']} [lane/queued] queued: reviewed-clean, unlanded" in out
+    assert f"KEEP {paths['locked']} [lane/locked] locked" in out
+
+
+def test_recent_clean_worktree_is_kept_unless_the_age_guard_is_disabled(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    kept = capsys.readouterr().out
+    assert f"KEEP {paths['recent']} [lane/recent] protected: recent" in kept
+    assert wp.main(["--dry-run", "--reviews", str(reviews), "--min-age-minutes", "0"], root=repo) == 0
+    relaxed = capsys.readouterr().out
+    assert f"REMOVE {paths['recent']} [lane/recent] merged, clean" in relaxed
+
+
+def test_a_missing_base_ref_is_not_measured(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "plain"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "a.txt").write_text("a\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "one")
+    assert wp.main(["--view"], root=repo) == 2
+    assert "NOT MEASURED" in capsys.readouterr().err
+    assert wp.main(["--dry-run"], root=tmp_path / "not-a-repo") == 2

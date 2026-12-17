@@ -757,3 +757,10 @@ timeout = 20
 invoker = "`make selftest` grades it beside `explain`: the valid probe prints the census brief (a page line carrying numbers) and the invalid one refuses an unknown view by name"
 valid = { args = ["ARGS=census"], expect = "text" }
 invalid = { args = ["ARGS=no-such-view"], expect = "refuses" }
+
+[[registered]]
+entry = "scripts/worktree_prune.py"
+why = """`make worktrees` - the worktree table and the merged-clean pruner. Registered rather than
+judged: its input is this clone's real worktree set (ambient, machine-specific) and its `--apply`
+arm removes directories and branches, nothing a 90 s gate may do; its fixture tests are
+`scripts/tests/test_worktree_prune.py`."""

@@ -69,3 +69,8 @@ target; `make view ARGS=<name>` is the one read verb.
 a declared non-gate verb (its row in `scripts/explain_non_gates.py`, census entry checked by
 `make explain ARGS=--map`); if it has a `harness/selftest.toml` row it is `[[registered]]` like
 `engine_ab.py`'s, never `[[instrument]]` — it never refuses.
+
+**"I want to see or prune stale worktrees."** `make worktrees` (`scripts/worktree_prune.py`, a
+declared non-gate): the table by default, `ARGS=--dry-run` the plan, `ARGS=--apply` removes only
+merged, clean, unprotected worktrees and their branches. The lander removes its own worktree and
+branch after merging (`HOWTO-change.md`).

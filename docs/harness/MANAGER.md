@@ -256,7 +256,7 @@ finding: *a rule written only here dies with this checkout.*
 must stop there. The check is one command, and the class is what decides, not the age:
 
 ```
-python3 evidence/lean/sweep_worktrees.py          # dry-run: prints every worktree, its class and its verdict
+make worktrees ARGS=--dry-run                     # prints every worktree and its prune verdict
 ```
 
 It exits without removing anything unless given `--execute`, and even then it removes only **EMPTY** and
@@ -265,9 +265,10 @@ an ancestor of the shared tip. Measured 14 Dec: **144 worktrees → 121**, 23 re
 0 failed; the 3 DIRTY-STALE printed and kept; the 9 AHEAD-IDLE (600–823 commits, product studies) and 11 OTHER-REPO-STUDY
 left to the owner.
 
-**`make worktrees` does not exist yet** — so no doc may cite it. Until it does, the scorecard's *unlanded patches* row
-plus the dry-run above are the trend line, and the target to build is one script that prints every worktree **idle > 7
-days with its class**, so the heap cannot grow silently again.
+**`make worktrees` now exists** (`scripts/worktree_prune.py`, 16 Dec): the table, `ARGS=--dry-run` the plan and
+`ARGS=--apply` the pruner (merged, clean, unprotected, not touched in 2 h; reviewed-clean-unlanded kept as `queued`);
+the lander removes its own worktree and branch after the merge (`HOWTO-change.md`). The old
+`evidence/lean/sweep_worktrees.py` is not on this tree.
 
 ## "Empty" needs three witnesses (14 Dec, after a sweep nearly deleted a live lane)
 

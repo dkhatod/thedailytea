@@ -172,4 +172,19 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "- the queue would not be the rule - and it never reads the committed file"
         ),
     ),
+    NonGate(
+        target="worktrees",
+        does=(
+            "prints the worktree table (branch, HEAD, merged into origin/land/final5, "
+            "ahead/behind, last commit, dirty) and its prune decision; `ARGS=--dry-run` prints "
+            "the plan, `ARGS=--apply` removes merged, clean, unprotected worktrees and their "
+            "branches, `ARGS=--json` is the rows as JSONL"
+        ),
+        because=(
+            "the answer is the plan it prints and the worktrees are this machine's ambient state, "
+            "not a product invariant; its `--apply` arm removes directories and branches, which "
+            "no gate may do, and its refusals are the named KEEP lines. The tests are "
+            "`scripts/tests/test_worktree_prune.py`"
+        ),
+    ),
 )
