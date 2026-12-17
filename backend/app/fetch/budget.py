@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import math
 import time
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -109,7 +109,7 @@ class HostBudget:
         concurrency: int = HOST_CONCURRENCY,
         rate: float = HOST_RATE_PER_S,
         burst: int = HOST_BURST,
-        sleep: Callable[[float], object] = asyncio.sleep,
+        sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
     ) -> None:
         self._now = now
         self._concurrency = max(1, concurrency)
@@ -161,7 +161,7 @@ class HostBudget:
                     return
                 self._tokens[host] = tokens
                 wait = (1.0 - tokens) / self._rate if self._rate > 0 else 0.05
-            await self._sleep(max(wait, 0.005))  # type: ignore[arg-type]
+            await self._sleep(max(wait, 0.005))
 
     def note_response(self, url: str, status: int, headers: Mapping[str, str]) -> datetime | None:
         """Record the next check a response states; returns it when it states one."""

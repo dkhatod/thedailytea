@@ -45,8 +45,8 @@ class Origin(httpx.AsyncBaseTransport):
         return None
 
 
-def client(origin: Origin, clock: Clock, **kwargs: object) -> httpx.AsyncClient:
-    budget = HostBudget(now=clock, **kwargs)  # type: ignore[arg-type]
+def client(origin: Origin, clock: Clock) -> httpx.AsyncClient:
+    budget = HostBudget(now=clock)
     return httpx.AsyncClient(transport=BudgetTransport(origin, budget=budget))
 
 
