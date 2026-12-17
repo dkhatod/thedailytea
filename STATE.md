@@ -14,8 +14,8 @@ land-suite/verify-fast/verify-full never run.
 ## Decisions
 - **Blocker closed:** pass-1's worklog line 144 names a test the explain consumer grep matches;
   after merging final5 and committing this pass's worklog, the census is re-derived at the final
-  commit (universe 96; explain 102 = 43 code + 15 docs + 21 tests + 23 records; selftest 90;
-  tip-audit 114; the fourth tool 46; sum 352), and `docs/projection-layer-design.md` §6 /
+  commit (universe 96; explain 101 = 43 code + 14 docs + 21 tests + 23 records; selftest 90;
+  tip-audit 114; the fourth tool 46; sum 351), and `docs/projection-layer-design.md` §6 /
   `scripts/view.py` re-quoted by `rederive.py`. `test_projection_census.py` is green at the final
   commit.
 - **Concurrency adoption stands:** `HOST_CONCURRENCY = 16`, `SHORTS_CONCURRENCY = 16`; app-path p50
@@ -36,8 +36,10 @@ land-suite/verify-fast/verify-full never run.
   exits 0, sabotage 47/47 BITE green (was 46/47, 1 BASELINE RED).
 - **Pass3 merge onto final5:** 4 dropped targets removed from the provenance rows JSON
   (`dead-names`, `faces`, `reel-serve`, `reel-warm`) and the tip-audit row takes final5's
-  `ci:verify.yml` invoker; `trial_report.py` keeps `grab-probe` and drops `faces`; re-derived at the
-  final commit.
+  `ci:verify.yml` invoker; `trial_report.py` keeps `grab-probe` and drops `faces` (budget 695 -> 691,
+  both >=50 pins moved); census-budget fixtures in the projection-quote and land-train tests move
+  19777 -> 19801; this STATE names none of the consumer-grep words the land-train page omits,
+  so the page swap keeps the census counts stable; re-derived at the final commit.
 
 ## Next command
 Nothing pending: lane at its final commit; re-review and landing are the manager's (`make land-suite`
