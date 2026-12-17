@@ -75,14 +75,14 @@ not views at all, the layer is wrong": over the exhaustive population **most are
 23 of 89 = 25.8 %; and among the 50 that are reader reports at all, views are 23/50 = 46.0 %
 (still not a majority). **The layer as "collapse the page-orphans into named views" is therefore
 wrong.** What survives is narrower and measured: **the 23 views (13 named views over the stores)
-are worth one read verb; the 65 other orphans are not views and must not be forced into it.** Of
-the 65: 38 are not reader reports at all (gate diagnostics whose exit code is the verdict, drivers
+are worth one read verb; the 66 other orphans are not views and must not be forced into it.** Of
+the 66: 39 are not reader reports at all (gate diagnostics whose exit code is the verdict, drivers
 whose page is another module, actions that write, doc/asset generators), and 27 are argument
 queries or one run's report.
 
 **Label sensitivity, stated plainly.** On the earlier 36-module set the view share was
 22/36 = 61.1 %; **4 label flips of 36 move it to 18/36 = 50.0 %** — the falsifier fails on the
-narrow set too. On the 88-orphan population each flip is 1.1 points and **0 flips** are needed to
+narrow set too. On the 89-orphan population each flip is 1.1 points and **0 flips** are needed to
 be below half. The labels are judgements, not measurements; the criterion is the defence, and the
 IR column now shows what each view reads (one pattern per store in `evidence/projection/census.py::IR`;
 `views_without_ir: 0`). Two specific corrections from applying the criterion to the old 22:
@@ -290,7 +290,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 89 | 43 | 11 | 21 | 14 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 87 | 32 | 7 | 23 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 100 | 29 | 5 | 17 | 49 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `explain_provenance.py:569`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 17 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
+| tip-audit | 100 | 29 | 5 | 17 | 49 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:606`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 17 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
 | scorecard | 45 | 20 | 11 | 2 | 12 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -378,6 +378,7 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `harness/selftest.toml` (rows for every tool) | ● | ● | ● | ● |
 | `Makefile` (the new `view` target) | ● | ● | ● | ● |
 | `scripts/explain_provenance.py` | | ● | ● | ● |
+| `scripts/explain_provenance_rows.py` | ● | ● | ● | |
 | `scripts/explain_non_gates.py` | | ● | ● | ● |
 | `scripts/explain_gates.py` | | | | ● |
 | `scripts/explain_targets.py`, `explain_queue.py` | | ● | ● | |
@@ -414,9 +415,6 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   count/targets, and the four consumer splits; it also re-measures `explain` and records the AST
   line split, each wall's input-set size, the flag count and the remaining page baselines. It is
   deterministic and its `unclassified` count moves when a module is added.
-  `uv run python scripts/projection_quotes.py --write` (also called by `scripts/rederive.py` after
-  the census) re-quotes this document's census rows/sums and `scripts/view.py`'s census baselines,
-  or refuses naming a row it cannot parse.
 - **Counts without a count:** the buckets above are printed by that one command; the consumer
   splits come from `git grep -l -E <pattern>` (patterns in `evidence/projection/census.py::tool_caps`);
   wall inputs from `tip_inputs.wall_inputs` at `cc73f6f5d`.
@@ -427,7 +425,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   membership (34 of the 97 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
-  the old 36 cross 50 %, and on 88 each flip is 1.1 points; no view's `--brief` was written or
+  the old 36 cross 50 %, and on 89 each flip is 1.1 points; no view's `--brief` was written or
   measured against 512 B (selftest's current brief is 630–858 B, already over); `--full` baselines for
   `ops_page` and `static_delta_page` are not recorded; that any deletion keeps `--full`
   byte-identical (no implementation yet); that the 13 views cover every row a consumer reads.
@@ -471,5 +469,5 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
    `scripts/ops.py:227` / `367`) to `--full`/`--json` and prove them red before / green after on the same input.
 4. Add views one store at a time (`failures`, `reviews`, `claims`, `adoption`, `taxonomy`, …);
    delete a page-half module only when its view's `--full` diffs byte-identical against the
-   recorded baseline above. Leave the 27 one-offs and 38 different things alone.
+   recorded baseline above. Leave the 27 one-offs and 39 different things alone.
 5. Re-read the walls the change staled (`make tip-audit`, then `walls-refresh`) in the same lane.

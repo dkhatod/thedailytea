@@ -24,8 +24,8 @@ async def test_a_source_cut_at_the_deadline_is_reported_deferred_and_deferred_30
         def __init__(self, session, *, user_id: uuid.UUID) -> None:
             self.user_id = user_id
 
-        async def next_fetch_at_map(self) -> dict[uuid.UUID, dt.datetime]:
-            return {}
+        next_fetch_at_map = AsyncMock(return_value={})
+        recent_published = AsyncMock(return_value={})
 
         async def set_next_fetch_at(self, one: uuid.UUID, when: dt.datetime | None) -> None:
             written.append((one, when))
@@ -51,7 +51,7 @@ async def test_a_source_cut_at_the_deadline_is_reported_deferred_and_deferred_30
     async def slow(*args, **kwargs):
         await asyncio.sleep(10)
 
-    monkeypatch.setattr("app.services.refresh.run_ingest", slow)
+    monkeypatch.setattr("app.services.refresh_batch.run_ingest", slow)
     callback = MagicMock()
     await refresh_profile_sources(
         MagicMock(return_value=FakeSession()),

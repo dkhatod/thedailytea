@@ -35,6 +35,13 @@ def parse_when(stamp: object) -> dt.datetime | None:
     return when if when.tzinfo is not None else when.replace(tzinfo=dt.UTC)
 
 
+def as_when(value: object) -> dt.datetime | None:
+    """A stored datetime (aware UTC), or an ISO instant parsed, or `None`."""
+    if isinstance(value, dt.datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=dt.UTC)
+    return parse_when(value)
+
+
 def seconds_until(stamp: object, now: dt.datetime) -> int:
     """Seconds from `now` until an ISO instant, or 0 when absent or already past."""
     when = parse_when(stamp)
@@ -131,13 +138,20 @@ def source_completeness(
     moments: Sequence[dt.datetime],
     last_ok: dt.datetime | None,
     now: dt.datetime,
+    next_fetch_at: object = None,
 ) -> dict[str, Any]:
-    """The completeness fields one probe source row gains (state, reason, cadence, owed)."""
-    next_check = result.get("next_check_at")
+    """The completeness fields one probe source row gains (state, reason, cadence, owed).
+
+    `next_fetch_at` is the persisted `source_state.next_fetch_at`: a source cut at the deadline
+    has no `IngestResult`, so only that row names its deferral. Without one the plugin's own
+    `next_check_at` still reads as before.
+    """
+    stored = as_when(next_fetch_at)
+    next_check = stored.isoformat() if stored is not None else result.get("next_check_at")
     state_word, reason = source_state.persisted_state(
         last_status=row.get("status"),
         last_error=row.get("error_code"),
-        next_fetch_at=parse_when(next_check),
+        next_fetch_at=stored if stored is not None else parse_when(next_check),
         pending=waiting,
         owed_pictures=owed_pictures,
         now=now,
@@ -174,6 +188,7 @@ def probe_scorecard(
 ) -> dict[str, Any]:
     """Fill each probe source row's completeness fields and score the paper."""
     moments = debt["moments"]
+    next_fetch_of = debt.get("next_fetch_of") or {}
     for sid, row in per_source.items():
         result = row.get("ingest_result") or {}
         source = source_uuid(sid)
@@ -186,6 +201,7 @@ def probe_scorecard(
                 moments=moments.get(source, ()) if source is not None else (),
                 last_ok=debt["last_ok_of"].get(sid),
                 now=now,
+                next_fetch_at=next_fetch_of.get(sid),
             )
         )
     scorecard = completeness_scorecard(
@@ -238,9 +254,9 @@ async def probe_debt(
         {"u": user_id},
     )
     last_ok_of = {str(row[0]): row[1] for row in rows.all()}
-    moments = await SourceDeferRepository(session, user_id=user_id).recent_published(
-        list(source_ids), limit=50
-    )
+    repo = SourceDeferRepository(session, user_id=user_id)
+    moments = await repo.recent_published(list(source_ids), limit=50)
+    next_fetch = await repo.next_fetch_at_map()
     reads = EditionReadRepo(session)
     paper_sources = await reads.load_sources(profile_id=profile_id, user_id=user_id)
     pool_read = await reads.load_pool(
@@ -253,6 +269,7 @@ async def probe_debt(
     return {
         "last_ok_of": last_ok_of,
         "moments": moments,
+        "next_fetch_of": {str(key): when for key, when in next_fetch.items()},
         "pending_of": {str(s.source_id): pending.get(s.alias, 0) for s in paper_sources},
         "owed_pics_of": {str(s.source_id): owed.get(s.alias, 0) for s in paper_sources},
     }

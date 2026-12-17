@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -127,3 +128,58 @@ def test_the_completeness_scorecard_states_each_source_and_the_paper() -> None:
         "cancelled_sources": 1,
         "sources_failed_past_2x_cadence": ["b"],
     }
+
+
+def test_probe_scorecard_reads_the_persisted_deferral_from_source_state() -> None:
+    """A source cut at the deadline has no IngestResult: source_state.next_fetch_at names it."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.services.completeness import probe_scorecard
+
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    when = now + timedelta(seconds=300)
+    per_source: dict[str, dict[str, Any]] = {
+        "sid": {"label": "feed:x", "status": "ok", "error_code": None, "ingest_result": {}}
+    }
+    debt = {
+        "last_ok_of": {"sid": now - timedelta(minutes=5)},
+        "moments": {},
+        "pending_of": {},
+        "owed_pics_of": {},
+        "next_fetch_of": {"sid": when},
+    }
+    probe_scorecard(per_source, debt=debt, cancelled_sources=0, now=now)
+    row = per_source["sid"]
+    assert row["state"] == "deferred", row
+    assert row["completeness"]["deferred_s"] == 300
+    assert row["completeness"]["next_check_at"] == when.isoformat()
+
+
+def test_probe_scorecard_prefers_the_persisted_deferral_and_falls_back_to_the_result() -> None:
+    """A past persisted time is ok; without one the plugin's pending next_check_at still reads."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.services.completeness import probe_scorecard
+
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+    per_source: dict[str, dict[str, Any]] = {
+        "past": {"label": "feed:past", "status": "ok", "error_code": None, "ingest_result": {}},
+        "pending": {
+            "label": "feed:pending",
+            "status": "ok",
+            "error_code": None,
+            "ingest_result": {"next_check_at": (now + timedelta(seconds=45)).isoformat()},
+        },
+    }
+    debt = {
+        "last_ok_of": {},
+        "moments": {},
+        "pending_of": {},
+        "owed_pics_of": {},
+        "next_fetch_of": {"past": now - timedelta(seconds=10)},
+    }
+    probe_scorecard(per_source, debt=debt, cancelled_sources=0, now=now)
+    assert per_source["past"]["state"] == "ok"
+    assert per_source["past"]["completeness"]["deferred_s"] == 0
+    assert per_source["pending"]["state"] == "deferred"
+    assert per_source["pending"]["completeness"]["deferred_s"] == 45

@@ -56,9 +56,9 @@ review of `1f7634f41`, and the assertion that closes each:
    is a visible edit a reviewer reads, and removing the finding means deleting the row.
    `# type: ignore[...]` is honoured by pyrefly too, so it is classified by the same rules, scoped
    to `scripts/`, `harness/` and `evidence/` (`suppression_ratchet._TYPE_IGNORE_DIRS`): the walk
-   also reads 63 of them across 30 files there, and the 385 legacy backend ones are frozen by
+   also reads 63 of them across 30 files there, and the 380 legacy backend ones are frozen by
    count (`FROZEN_OUT_OF_SCOPE_TYPE_IGNORES`, measured over the complement of `_TYPE_IGNORE_DIRS`:
-   `backend/` 385, `frontend/` 0, `plugins/` 0, loose root files `.` 0 today; gitignored
+   `backend/` 380, `frontend/` 0, `plugins/` 0, loose root files `.` 0 today; gitignored
    top-level scratch trees are out of scope by git's own list) rather than demanded as rows — a
    new ignore in an existing tree reds the count, a new top-level tree is a new key and reds too,
    and a removed one lowers the constant in the same commit. The walker lives in

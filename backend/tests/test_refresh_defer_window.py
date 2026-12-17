@@ -72,6 +72,32 @@ def test_a_second_backfill_is_bounded_inside_the_window() -> None:
     assert plan.reason == "deferred_bounded"
 
 
+def test_a_recut_backfill_waits_half_the_window() -> None:
+    """The re-cut delay is min(300, window/2): a 120 s window waits 60 s, not 300 s."""
+    plan = refresh_defer.deferral_plan(
+        now=NOW,
+        delay_s=refresh_defer.DEFER_AFTER_S,
+        window_s=120.0,
+        allow_backfill=False,
+    )
+    assert plan.next_check_at == NOW + dt.timedelta(seconds=60)
+    assert plan.delay_s == 60.0
+    assert plan.reason == "deferred_bounded"
+    assert plan.backfill is False
+
+
+def test_a_recut_backfill_keeps_the_five_second_floor() -> None:
+    """Half of a tiny window would be a busy loop: the floor is MIN_BOUNDED_DELAY_S."""
+    plan = refresh_defer.deferral_plan(
+        now=NOW,
+        delay_s=refresh_defer.DEFER_AFTER_S,
+        window_s=4.0,
+        allow_backfill=False,
+    )
+    assert plan.next_check_at == NOW + dt.timedelta(seconds=refresh_defer.MIN_BOUNDED_DELAY_S)
+    assert plan.delay_s == refresh_defer.MIN_BOUNDED_DELAY_S
+
+
 @dataclass
 class _Source:
     id: uuid.UUID

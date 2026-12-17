@@ -50,6 +50,12 @@ def claim(item) -> dict[str, object]:
     return item["payload"]["paywall"]
 
 
+def unverified(ctx: HostContext) -> object:
+    accounting = ctx.state.get("accounting")
+    assert isinstance(accounting, dict), accounting
+    return accounting["unverified"]
+
+
 class _PagedArchive(_Base):
     """Serves archive pages keyed by query string, recording every URL."""
 
@@ -96,3 +102,51 @@ async def test_unverified_archive_rows_are_stated_owed(substack) -> None:
     assert isinstance(accounting, dict)
     assert accounting["unverified"] == 2
     assert accounting["skipped_by_budget"] == 2
+
+
+async def test_a_no_cursor_archive_makes_exactly_one_archive_request(substack) -> None:
+    """No envelope cursor: do not guess `&offset=25`; one request, the rest unverified."""
+    web = _PagedArchive(
+        feed(*POSTS, generator="Substack"),
+        {"sort=new&limit=25": httpx.Response(200, json={"posts": ARCHIVE[:1]})},
+    )
+    ctx = web.ctx()
+    result = await substack.fetch(ctx, {"url": FEED_URL, "include_paid": True})
+    archive_urls = [url for url in web.urls if "/api/v1/archive" in url]
+    assert archive_urls == ["https://demo.substack.com/api/v1/archive?sort=new&limit=25"]
+    assert unverified(ctx) == 2
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+
+
+async def test_a_next_offset_envelope_follows_the_offset_page(substack) -> None:
+    """An envelope-stated integer `next_offset` is the next page's query."""
+    pages = {
+        "sort=new&limit=25": httpx.Response(200, json={"posts": ARCHIVE[:1], "next_offset": 25}),
+        "sort=new&limit=25&offset=25": httpx.Response(
+            200, json={"posts": ARCHIVE[1:], "next_offset": None}
+        ),
+    }
+    web = _PagedArchive(feed(*POSTS, generator="Substack"), pages)
+    ctx = web.ctx()
+    result = await substack.fetch(ctx, {"url": FEED_URL, "include_paid": True})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    assert any(url.endswith("limit=25&offset=25") for url in web.urls), web.urls
+    assert unverified(ctx) == 0
+
+
+async def test_a_string_next_envelope_follows_the_cursor(substack) -> None:
+    """An envelope-stated string `next` cursor is followed as `&cursor=`."""
+    pages = {
+        "sort=new&limit=25": httpx.Response(
+            200, json={"posts": ARCHIVE[:1], "next": "page-2-token"}
+        ),
+        "sort=new&limit=25&cursor=page-2-token": httpx.Response(
+            200, json={"posts": ARCHIVE[1:], "next": None}
+        ),
+    }
+    web = _PagedArchive(feed(*POSTS, generator="Substack"), pages)
+    ctx = web.ctx()
+    result = await substack.fetch(ctx, {"url": FEED_URL, "include_paid": True})
+    assert titles(result) == ["Founders", "Free post", "Paid post"]
+    assert any(url.endswith("limit=25&cursor=page-2-token") for url in web.urls), web.urls
+    assert unverified(ctx) == 0

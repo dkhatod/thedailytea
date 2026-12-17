@@ -9,8 +9,10 @@ content hashes, same edition items.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -21,6 +23,7 @@ from app.db import Database
 from app.fetch import build_client
 from app.plugins import fullstory
 from app.plugins.host import LoadedPlugin
+from app.services.completeness import probe_debt, probe_scorecard
 from app.services.refresh import refresh_profile_sources
 from app.worker import work_tick
 from tests.feeds import PUBLIC, sign_up
@@ -55,11 +58,14 @@ def story_page() -> bytes:
 
 
 class StubWeb:
-    def __init__(self) -> None:
+    def __init__(self, *, delay_s: float = 0.0) -> None:
         self.requests: list[str] = []
+        self.delay_s = delay_s
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(str(request.url))
+        if self.delay_s:
+            await asyncio.sleep(self.delay_s)
         path = request.url.path
         if path == "/feed":
             return httpx.Response(200, content=stub_feed())
@@ -193,3 +199,72 @@ async def test_budgeted_drain_arrives_byte_identical_to_the_unbudgeted_run(
     control_titles = await _compose(api, database, stub, control_paper, plugins)
     assert sorted(budgeted_titles) == sorted(control_titles)
     assert sorted(budgeted_titles) == [f"Story {n}" for n in range(STORIES)]
+
+
+async def test_probe_names_a_cut_source_deferred_from_source_state(
+    api: httpx.AsyncClient,
+    database: Database,
+    session: AsyncSession,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """A source cut at the deadline has no IngestResult: probe_debt reads source_state."""
+    user_id, paper = await _paper(api, users)
+    stub = StubWeb()
+    async with stub.client() as http:
+        (first,) = await refresh_profile_sources(
+            database.session_factory,
+            user_id=user_id,
+            profile_id=uuid.UUID(paper),
+            plugins=plugins,
+            http=http,
+            now=lambda: AT,
+        )
+    assert first.status == "ok"
+
+    cut_at = AT + dt.timedelta(minutes=1)
+    slow = StubWeb(delay_s=0.5)
+    async with slow.client() as http:
+        results = await refresh_profile_sources(
+            database.session_factory,
+            user_id=user_id,
+            profile_id=uuid.UUID(paper),
+            plugins=plugins,
+            http=http,
+            deadline_s=0.05,
+            now=lambda: cut_at,
+        )
+    assert results == [], results
+    source_id = (
+        await session.execute(text("SELECT id FROM sources WHERE user_id = :u"), {"u": user_id})
+    ).scalar_one()
+    when = (
+        await session.execute(
+            text("SELECT next_fetch_at FROM source_state WHERE source_id = :s"),
+            {"s": source_id},
+        )
+    ).scalar_one()
+    assert when is not None and when > cut_at, when
+
+    now = cut_at + dt.timedelta(seconds=1)
+    debt = await probe_debt(
+        session,
+        user_id=user_id,
+        profile_id=uuid.UUID(paper),
+        source_ids=[source_id],
+        now=now,
+    )
+    assert debt["next_fetch_of"] == {str(source_id): when}
+    per_source: dict[str, dict[str, Any]] = {
+        str(source_id): {
+            "label": "rss:Stub",
+            "status": "ok",
+            "error_code": None,
+            "ingest_result": {},
+        }
+    }
+    probe_scorecard(per_source, debt=debt, cancelled_sources=1, now=now)
+    row = per_source[str(source_id)]
+    assert row["state"] == "deferred", row
+    assert row["completeness"]["next_check_at"] == when.isoformat()
+    assert row["completeness"]["deferred_s"] == round((when - now).total_seconds())

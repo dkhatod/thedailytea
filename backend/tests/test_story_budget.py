@@ -263,3 +263,39 @@ async def test_a_story_evicted_by_the_remembered_limit_is_counted_and_refetched(
     accounting3 = third.state.get("accounting")
     assert isinstance(accounting3, dict)
     assert accounting3["refetched"] == 1, "each run counts its own refetch, only once per story"
+
+
+async def test_the_cap_takes_pending_entries_oldest_expiring_first_across_two_runs() -> None:
+    """Two runs, distinct expires_at: the entry nearest expiry is fetched, not oldest-published."""
+    at_2h = excerpt_item(
+        "https://news.test/story/x", external_id="x", published=AT - dt.timedelta(hours=2)
+    )
+    at_1h = excerpt_item(
+        "https://news.test/story/d", external_id="d", published=AT - dt.timedelta(hours=1)
+    )
+    # Run 1: two items an hour apart (window 2 h); cap 0 queues both at expires AT + 2 h.
+    first = Context()
+    out = await fullstory.fetch_story(first, [at_2h, at_1h], cap=0)
+    assert [story_of(item)["state"] for item in out] == ["capped", "capped"]
+    pending = first.state.get("pending")
+    assert isinstance(pending, dict) and set(pending) == {"x", "d"}, pending
+    assert pending["x"]["expires_at"] == (AT + dt.timedelta(hours=2)).isoformat()
+    x_expires = pending["x"]["expires_at"]
+
+    # Run 2 five minutes later: a new, oldest-published story y enters the queue with a later
+    # expires_at; the plan must take x (expires first) even though y sorts first by published.
+    later = AT + dt.timedelta(minutes=5)
+    y = excerpt_item(
+        "https://news.test/story/y", external_id="y", published=AT - dt.timedelta(hours=3)
+    )
+    second = Context(now=later, state=first.state)
+    out2 = await fullstory.fetch_story(second, [y, at_2h, at_1h], cap=1)
+    by_id = {str(item["external_id"]): item for item in out2}
+    assert story_of(by_id["x"])["state"] == "fetched", "the entry expiring first was not taken"
+    assert story_of(by_id["y"])["state"] == "capped"
+    assert story_of(by_id["d"])["state"] == "capped"
+    fetched = [url for url in second.requests if "/story/" in url]
+    assert fetched == ["https://news.test/story/x"], fetched
+    pending2 = second.state.get("pending")
+    assert isinstance(pending2, dict) and set(pending2) == {"d", "y"}, pending2
+    assert pending2["y"]["expires_at"] > x_expires
