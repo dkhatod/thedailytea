@@ -1,8 +1,14 @@
 # s3-qualifications-test — work log
 
-**Wall clock:** 2026-12-17T01:13:19-05:00 → 2026-12-17T01:32:00-05:00 (~19 min)
-**Commands:** 16   **Guarded seconds:** 340 s (verify-changed tests; 326 s of it capacity wait, 11 s tests)
-**Tip at start:** 94c96136d   **Tip at end:** (final commit)   **Files touched:** 2 code/state + this log
+**TL;DR:** restored the qualifications DB coverage at the curated write path
+(`backend/tests/test_qualification_evidence_db.py`, 5 slow tests, mutation-red on a bypassed
+`record_qualifications` and a broken `as_of`). The blind inventory is not on this base — it lives
+on `land/final5`; at the merge, 18 − 2 stale + 1 `edition_limits` = 17 rows (no `qualifications`
+row: the restored test imports it). Checks green except the lander's stale `suite_green` receipt.
+
+**Wall clock:** 2026-12-17T01:13:19-05:00 → 2026-12-17T01:30:00-05:00 (~17 min)
+**Commands:** 19   **Guarded seconds:** 340 s (verify-changed tests; 326 s of it capacity wait, 11 s tests)
+**Tip at start:** 94c96136d   **Tip at end:** 0863f9ea9 (code + derived wall; this log's commit follows)   **Files touched:** 2 code/state + 1 derived + this log
 
 ## LOG
 
@@ -19,6 +25,9 @@
 {"t": null, "stamp": "none", "cmd": "TEST_DATABASE_URL=... uv run pytest backend/tests/test_curated_compose_db.py backend/tests/test_edition_readable_404_db.py -q", "exit": 0, "why": "neighbors"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_impact_base.py scripts/tests/test_verify_changed.py scripts/tests/test_verify_changed_selection.py -q", "exit": 0, "why": "neighbors"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "derive"}
+{"t": "2026-12-17T01:28:48-05:00", "stamp": "observed", "cmd": "git commit scripts/tip_stamps.json (scenarios wall re-read at 9c34a90d5)", "exit": 0, "why": "derive"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree at 0863f9ea9)", "exit": 0, "why": "derive"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "checks"}
 ```
 
 ## 1. Where I started, and why there
@@ -84,6 +93,12 @@ unchanged (94 universe), EXPECTED 167 unchanged, reachable counts unchanged, and
 run `test_blind_inventory` on this tree because the file does not exist at `94c96136d`; a scratch
 merge onto final5 was deliberately not attempted (lander-owned landing conflict).
 
+`rederive` at the clean tip re-read the `scenarios` wall (stale when the new test file landed;
+`make scenarios` green in 6.6 s, 49 cases) and committed `scripts/tip_stamps.json`; a second clean
+run at `0863f9ea9` reports report `--check` green and 0 of 4 walls stale. `tip-audit
+--require-tip` is 69/70 with only the `suite_green` receipt stale (read at `197a98ec507a`) — the
+lander's land-suite step, never run in a lane.
+
 ## 6. Where I waited
 
 `make verify-changed`'s test stage waited ~326 s for CPU capacity (4/4 held by other lanes;
@@ -119,7 +134,8 @@ queued ~250 s. Total guarded seconds 340 s, of which ~326 s is waiting, not comp
   6.83 s (evidenced). No time saved estimated.
 - `make verify-changed`: green, static 10.2 s + tests 339.9 s (11 s child), selected 1 of 766 test
   files (evidenced). Neighbours 10 + 41 passed (evidenced). Red-first mutation time ~8 s each
-  (evidenced).
+  (evidenced). `tip-audit --require-tip`: 69/70, 1 red `suite_green` stale (lander's), 0 of 4
+  walls stale, tree clean at `0863f9ea9` (evidenced; exit 1 because the receipt is stale).
 
 ## 10. Tools I did not use, and why
 
