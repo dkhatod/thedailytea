@@ -3,6 +3,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T08:36:00+00:00", "stamp": "observed", "why": "lane start"}
 {"t": "2026-12-17T08:36:24+00:00", "stamp": "observed", "cmd": "git merge lane/telemetry-chain-pass2 lane/perf-loop-a-stages-pass3 lane/perf-loop-b-bench-followups", "exit": 0, "why": "join the stack at 54b552d83; conflicts only in derived pins, re-derived later"}
 {"t": "2026-12-17T08:38:10+00:00", "stamp": "observed", "cmd": "uv run python scripts/probes/compose_bench.py --freeze-pool", "exit": 0, "why": "freeze the 16-source pool; pool_sha 3227f638 matches the followups' pool"}
 {"t": "2026-12-17T08:39:00+00:00", "stamp": "observed", "cmd": "make bench ARGS='--record --label baseline'", "exit": 0, "why": "baseline compose p50 38 339 ms, 8 family shares measured, n=5, wall 242 s"}
