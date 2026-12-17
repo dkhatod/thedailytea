@@ -191,10 +191,14 @@ def test_the_crowned_walk_stops_at_its_loop_head_on_the_budget() -> None:
     candidate = Candidate({}, {}, {}, plan)
     paper = SimpleNamespace(scale_step=0.0, findings=[])
 
-    def judge(_paper: Any, _frame: Any) -> float:
-        return 0.5
+    class Judge:
+        def __call__(self, _paper: Any, _frame: Any) -> float:
+            return 0.5
 
-    judge.cast_pages = lambda _paper, _frame: ()  # type: ignore[attr-defined]
+        def cast_pages(self, _paper: Any, _frame: Any) -> tuple[int, ...]:
+            return ()
+
+    judge = Judge()
     with budget.use(0.0, clock=lambda: 0.0) as active:
         chosen, out, _rank = search.crowns(
             style,
