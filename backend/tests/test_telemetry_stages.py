@@ -115,7 +115,5 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
     # the recorder's allow-list, and the job reports the seven families it timed.
     performed = set(FAMILIES) - {"compose.templates"}
     assert set(names) == performed, "every family the composer times is reported"
-    assert len(names) == len(performed), (
-        "aggregated: once per family per compose job, not per call"
-    )
+    assert len(names) == len(performed), "aggregated: once per family per compose job, not per call"
     assert all(isinstance(ms, int) and ms >= 0 for _, ms in seen)

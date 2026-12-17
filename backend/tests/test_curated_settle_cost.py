@@ -97,7 +97,7 @@ def _probe_costs(monkeypatch: pytest.MonkeyPatch, day: str) -> list[int]:
 def test_a_desk_papers_probe_already_composes_the_paper_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The control: a paper with desks reaches `book.pinned`, so each probe composes at most once."""
+    """The control: a desk paper reaches `book.pinned`, so each probe composes at most once."""
     costs = _probe_costs(monkeypatch, PINNED_DAY)
     assert costs, "this day never reaches the fill ladder: pick a day that asks for a move"
     # The compose memo serves a probe whose (frame, candidate, step, caps) was already drawn

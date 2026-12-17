@@ -68,3 +68,29 @@ def batch_steps(
     )
     ordered = [(step, charges[step]) for step in step_list]
     return ordered, paper, winner, charges[winner]
+
+
+def serial_steps(
+    composed_at: Callable[..., PagePlan],
+    style: Style,
+    chosen: Any,
+    facts: Mapping[str, Any],
+    cuts: Mapping[str, Any],
+    frame: Any,
+    step_list: Sequence[float],
+    cost_fn: Callable[[PagePlan, float, Style, Any], float],
+) -> tuple[list[tuple[float, float]], PagePlan, float, float]:
+    """Measure the scale steps serially, for a direct caller whose compose carries no batch.
+
+    Same charges, winner (earliest step on a tie) and return shape as `batch_steps`; the
+    caller records the ledger.
+    """
+    charges: list[tuple[float, float]] = []
+    papers: dict[float, PagePlan] = {}
+    for step in step_list:
+        drawn = composed_at(style, chosen, facts, cuts, frame, step)
+        papers[step] = drawn
+        charges.append((step, cost_fn(drawn, step, style, frame)))
+    by_step = dict(charges)
+    winner = min(step_list, key=lambda one: by_step[one])
+    return charges, papers[winner], winner, by_step[winner]

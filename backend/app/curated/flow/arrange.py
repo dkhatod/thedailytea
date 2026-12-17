@@ -23,7 +23,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
-from . import arrangement_offer, axes, axes_batch, search
+from . import arrangement_offer, axes, axes_batch, compose_batch, search
 from . import memo as memo_mod
 from . import score as score_flow
 from .arrange_compat import (
@@ -159,15 +159,9 @@ def walked(
         nonlocal composed_calls
         raw_batch = getattr(compose_at, "batch", None)
         if raw_batch is None:
-            papers: dict[float, PagePlan] = {}
-            charges: list[tuple[float, float]] = []
-            for one in step_list:
-                drawn = compose_at(style, chosen, facts, cuts, frame, one)
-                papers[one] = drawn
-                charges.append((one, cost(drawn, one, style, frame)))
-            charged_by_step = dict(charges)
-            winner = min(step_list, key=lambda one: charged_by_step[one])
-            paper, step, charged = papers[winner], winner, charged_by_step[winner]
+            charges, paper, step, charged = compose_batch.serial_steps(
+                compose_at, style, chosen, facts, cuts, frame, step_list, cost
+            )
         else:
             charges, paper, step, charged = raw_batch(
                 style, chosen, facts, cuts, frame, step_list, cost
@@ -198,15 +192,11 @@ def walked(
             reasons=reasons,
         )
     candidate, composed, rank = best
-    # The template family is not composed: the study curated-prune-2026-12-16 measured 0 wins
-    # in 16 template candidates (80 composes) per issue over five warm issues, every template
-    # compose printing the incumbent arrangement paper byte-for-byte, at 45-48 % of compose
-    # time (ADR-0088 amendment 38). Its offer still counts in the allowance's denominator so
-    # the editorial axes' budget keeps its bound (`layout.candidate_budget`): pruning a family
-    # must not silently shrink an unrelated search (docs/decisions.md, 14 December 2026).
-    # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
-    # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
-    # arrangement options beside each desk's default (amendment 39) and the template family (38).
+    # Templates are not composed (0 wins in 80 composes per issue over five warm issues, every
+    # one the incumbent paper byte-for-byte, 45-48 % of compose: ADR-0088 amendment 38), and the
+    # tie arrangement offers are declined (amendment 39); both offers still count in the
+    # allowance's denominator so a cheaper walk never shrinks the editorial axes' bound
+    # (`layout.candidate_budget`, docs/decisions.md, 14 December 2026).
     declined = len(arrangement_offers(seed, style)) - len(arrangement_offer.candidates(seed, style))
     composed_calls += declined * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)

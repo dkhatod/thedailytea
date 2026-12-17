@@ -132,7 +132,7 @@ def slice_indices(count: int, width: int) -> list[list[int]]:
     return [list(range(worker, count, workers)) for worker in range(workers)]
 
 
-def place(arrivals: Sequence[tuple[Sequence[int], Sequence[T]]], count: int) -> list[T]:
+def place[T](arrivals: Sequence[tuple[Sequence[int], Sequence[T]]], count: int) -> list[T]:
     """Place each `(indices, values)` arrival at its input index, in whatever order it arrived."""
     out: list[Any] = [None] * count
     for indices, values in arrivals:

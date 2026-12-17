@@ -96,7 +96,6 @@ def test_the_colophon_is_drawn_once_and_finish_paper_runs_once(monkeypatch) -> N
     """
     from collections import Counter
     from functools import wraps
-    from typing import Any
 
     from app.curated.flow import book
 
