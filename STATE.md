@@ -41,12 +41,22 @@ Worklog `evidence/worklogs/lanes/docs-followups-sweep.md`. Brief
 
 ## Last thing that worked
 
-Edits applied on a clean floor worktree; `uv run python scripts/check_doc_citations.py`,
-`adr_index.py --check`, `harness_docs.py`, `vocab.py` all exit 0 on the floor before the edits.
+Final commit `871815803` on a clean tree. `make harness-docs` exit 0; owning doc tests
+(`test_harness_docs`, `test_tool_inventory`, `test_check_doc_headings`, `test_doc_whole_paths`,
+`test_vocab`, `test_explain*`) 169 passed / 1 skipped with `test_projection_census`, `test_view`;
+`make verify-changed BASE=c0ca5ef29` green (static 10.0 s + tests 93.8 s, 2 declared tests, run
+`20261217T042202-d1676f65e7`); `static_delta --base c0ca5ef29` PASS; `check_sizes --changed
+c0ca5ef29` vacuous (doc-only diff, no `.py`/`.svelte`); seam `--base c0ca5ef29` 0 touches;
+`rederive.py` at the final commit: every pin matches (census 95; explain consumer 85, tip-audit
+consumer 69; walls: sabotage re-read at `029e14222` 47/47 BITE, the other three at `34bae5cbd`).
+`make tip-audit ARGS=--require-tip` at `871815803`: 69/70, 0 of 4 walls STALE, 1 red = the stale
+`evidence/suite_green.json` receipt (read at `612400df7a68`) — **the lander's**, per the brief.
 
 ## Next command
 
-Run the owning doc tests (`scripts/tests/test_harness_docs.py`, `test_tool_inventory.py`,
-`test_explain*.py`, `test_check_doc_headings.py`), `make harness-docs`, `check_sizes --changed`,
-`static_delta --base c0ca5ef29`, `make verify-changed BASE=c0ca5ef29`, re-derive at the FINAL commit,
-`make tip-audit ARGS=--require-tip`; write the worklog; commit.
+Lander: nothing code-shaped to resolve. Rebase onto the then-current floor, re-run `rederive.py`
+twice (dirty then clean) and a fresh `make land-suite` receipt; conflicts expected only in
+`STATE.md`, `census.json`, `tip_stamps.json`, `docs/projection-layer-design.md` §6 (derived).
+Items 2 and 3 of the brief are **not done and cannot be on this floor**: they need
+`lane/harness-router-no-card` (unlanded at `c0ca5ef29`) — see the work log §8 for the two
+test shapes to add once the toolbelt card is deleted.
