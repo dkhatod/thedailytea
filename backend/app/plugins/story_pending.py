@@ -15,7 +15,9 @@ from typing import Any
 
 #: Used when a feed states fewer than two dated entries: one day is a conservative window.
 DEFAULT_WINDOW_S = 24 * 60 * 60
-MIN_WINDOW_S = 60 * 60
+#: Clamps on an *observed* window: a feed that turns over in two minutes really does forget in
+#: two minutes, so the floor is a minute (a shorter observation is a burst, not a window).
+MIN_WINDOW_S = 60
 MAX_WINDOW_S = 30 * 24 * 60 * 60
 
 
@@ -31,21 +33,31 @@ def _when(value: object) -> dt.datetime | None:
     return None
 
 
-def retention_window(items: Sequence[Mapping[str, Any]]) -> dt.timedelta:
-    """How long a feed keeps an entry offered, estimated from its own depth and cadence.
+def window_for_moments(moments: Sequence[dt.datetime | None]) -> dt.timedelta | None:
+    """The span a feed's observed depth covers, from published moments, or `None`.
 
     The oldest and newest published moments state the span the feed's depth covers; one
-    more gap is the margin before an entry falls off. Clamped to [1 h, 30 d].
+    more gap is the margin before an entry falls off. Fewer than two dated moments state
+    nothing (`None`) — the caller chooses its own default rather than mistaking a made-up
+    window for an observation. Clamped to [1 min, 30 d].
     """
-    dated = sorted(
-        moment for item in items if (moment := _when(item.get("published_at"))) is not None
-    )
+    dated = sorted(moment for moment in moments if moment is not None)
     if len(dated) < 2:
-        return dt.timedelta(seconds=DEFAULT_WINDOW_S)
+        return None
     span = dated[-1] - dated[0]
     cadence = span / (len(dated) - 1)
     seconds = (span + cadence).total_seconds()
     return dt.timedelta(seconds=min(MAX_WINDOW_S, max(MIN_WINDOW_S, seconds)))
+
+
+def retention_window(items: Sequence[Mapping[str, Any]]) -> dt.timedelta:
+    """How long a feed keeps an entry offered, estimated from its own depth and cadence.
+
+    Falls back to one day when the feed states fewer than two dated entries.
+    """
+    moments = [moment for item in items if (moment := _when(item.get("published_at"))) is not None]
+    window = window_for_moments(moments)
+    return window if window is not None else dt.timedelta(seconds=DEFAULT_WINDOW_S)
 
 
 def new_entry(
