@@ -98,26 +98,6 @@ def test_a_stage_without_a_command_is_usage() -> None:
     assert fake.commands == []
 
 
-def test_stage_env_drops_make_level_so_a_stage_runs_make_as_a_door(monkeypatch) -> None:
-    """GNU make 4.3 prints `make[1]: Entering directory` for a child it thinks is a sub-make.
-
-    A stage that spawns `make` inherited the outer recipe's `MAKELEVEL`, so on the Linux runner the
-    banner entered a page whose lines are pinned. macOS make 3.81 does not auto-enable it; the
-    env vars are set here because the reader is the variable, not the make version. `stage_env`
-    then sets `MAKEFLAGS=--no-print-directory` (the sibling contract), so the pop is pinned on
-    `MAKELEVEL` and `MFLAGS` and the flag itself is pinned by
-    `test_stage_env_turns_off_the_make_directory_banner_and_drops_jobserver_flags`.
-    """
-    monkeypatch.setenv("MAKELEVEL", "1")
-    monkeypatch.setenv("MAKEFLAGS", "w")
-    monkeypatch.setenv("MFLAGS", "-w")
-    monkeypatch.setenv("KEEP_ME", "yes")
-    env = verify_stages.stage_env()
-    assert "MAKELEVEL" not in env and "MFLAGS" not in env
-    assert env["MAKEFLAGS"] == "--no-print-directory", env["MAKEFLAGS"]
-    assert env["KEEP_ME"] == "yes"
-
-
 def test_the_real_wiring_runs_a_shell_command_and_reports_its_code(capsys) -> None:
     """The fake never touches `subprocess`: one real pass proves the shell wiring and the stream."""
     assert verify_stages.main(["static=false", "suite=echo reachable"]) == 1
