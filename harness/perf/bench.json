@@ -1,0 +1,79 @@
+{
+  "commit": "39073f986e8321758ae771a3f9c7c49e63182d19",
+  "compose_ms": [
+    47810.0,
+    69487.0,
+    46258.0,
+    20018.0,
+    12266.0
+  ],
+  "compose_p50_ms": 46258.0,
+  "edition_items": {
+    "per_issue_sha256": [
+      "9e27593d6f83be3da5ef2bcae87c09a358a52cef9941cff071b752eb10a045f5",
+      "1d2f903a57e78bf735069ba55a50945a0b04e3ba4d7d303273b96bd38252ba23",
+      "8ab455f2e64bdd8e21961f84a5ebc74217baa365b7c973dcda61b24616ac136f",
+      "65e2234713cd0e9f6734a4536e84c711e179202bfbd3139b472616dc83a4393a",
+      "b04f7af98ee432f8695b1a5a5de346a688f790c95e5eacf9925b9d9e997b0250"
+    ],
+    "rows": 80,
+    "sha256": "b04f7af98ee432f8695b1a5a5de346a688f790c95e5eacf9925b9d9e997b0250"
+  },
+  "families": {
+    "compose.arrangements": {
+      "measured": false,
+      "why": "no `compose.arrangements` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.axes_trials": {
+      "measured": false,
+      "why": "no `compose.axes_trials` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.critic": {
+      "measured": false,
+      "why": "no `compose.critic` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.crowns": {
+      "measured": false,
+      "why": "no `compose.crowns` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.editorial": {
+      "measured": false,
+      "why": "no `compose.editorial` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.facts": {
+      "measured": false,
+      "why": "no `compose.facts` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.settle_pinned": {
+      "measured": false,
+      "why": "no `compose.settle_pinned` span in any of 5 issues — this tree records no family stage"
+    },
+    "compose.templates": {
+      "measured": false,
+      "why": "no `compose.templates` span in any of 5 issues — this tree records no family stage"
+    }
+  },
+  "label": "baseline",
+  "n": 5,
+  "page_plan": {
+    "normalized_bytes": 1954568,
+    "per_issue_sha256": [
+      "990d6c4ba5898556a75016c5eb5185ba148f3dc1a4d4ecd3e240ed2f31717d29",
+      "46c6401561e5bccf578191de5c8f593aa856ec9caf5d57e441d2cc162627d17b",
+      "e252750db02aef5164f90907e49591fcae93c26fc79fcce083b8d2db09980ebe",
+      "6e22d48d7514e410d365549927afbde20130ea4289768cb4fccdbd54ec664767",
+      "d629313ce99a58c90334bae3543b994d240adaa6bd32ef501c10cf31b53bad34"
+    ],
+    "sha256": "d629313ce99a58c90334bae3543b994d240adaa6bd32ef501c10cf31b53bad34"
+  },
+  "pool": {
+    "items": 726,
+    "profile": "8eb9da88-e051-4c0b-bf82-b9bbfbd8ad2a",
+    "snapshot_at": "2026-12-11T01:45:45.955230-05:00",
+    "sources": 16
+  },
+  "pool_sha": "66afbcea53bc5e3b5b0cbcf3a9a6aeb843e1b7421c14a6f574779b79bc1b9d0d",
+  "schema": "tdt.bench.v1",
+  "wall_s": 277.293,
+  "warmup": 1
+}
