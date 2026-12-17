@@ -322,14 +322,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("land-check", "none", 0, "manual"),
     Provenance("land-suite", "the suite-green receipt it writes", 1, "manual"),
-    Provenance(
-        "land-train",
-        "the suite-green receipt it lands at the train tip",
-        1,
-        "manual",
-        declared="read by `tip_audit.py`'s suite check over the receipt the tip suite wrote; "
-        "`scripts/land_train.py` is the batch lander a human types, nothing runs it",
-    ),
+    Provenance("land-train", "the suite-green receipt it lands at the train tip", 1, "manual"),
     Provenance(
         "lake",
         "none",
