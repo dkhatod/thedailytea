@@ -63,52 +63,52 @@
       "budget_bytes": 1536,
       "files": [
         {
-          "bytes": 2370,
+          "bytes": 1525,
           "path": "backend/app/composition/CONTEXT.md"
         },
         {
-          "bytes": 3746,
+          "bytes": 1514,
           "path": "backend/app/core/CONTEXT.md"
         },
         {
-          "bytes": 2474,
+          "bytes": 1530,
           "path": "backend/app/curated/CONTEXT.md"
         },
         {
-          "bytes": 2469,
+          "bytes": 1529,
           "path": "backend/app/repositories/CONTEXT.md"
         },
         {
-          "bytes": 2495,
+          "bytes": 1525,
           "path": "backend/app/services/CONTEXT.md"
         },
         {
-          "bytes": 2599,
+          "bytes": 1532,
           "path": "docs/CONTEXT.md"
         },
         {
-          "bytes": 2421,
+          "bytes": 1528,
           "path": "harness/CONTEXT.md"
         },
         {
-          "bytes": 2473,
+          "bytes": 1532,
           "path": "scripts/CONTEXT.md"
         }
       ],
       "id": "L2",
-      "measured_bytes": 3746,
+      "measured_bytes": 1532,
       "name": "per-dir context",
-      "over": true,
-      "over_by": 2210,
+      "over": false,
+      "over_by": 0,
       "read": true,
       "rule": "each CONTEXT.md <= 1.5 KB, pointers only",
       "target": "**/CONTEXT.md",
-      "total_bytes": 21047
+      "total_bytes": 12215
     },
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1452376,
+      "measured_bytes": 1394686,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
@@ -120,22 +120,22 @@
         "docs/composition-engine.md",
         "docs/composition.md",
         "docs/connect-spotify.md",
-        "docs/curated-edition-implementation-plan.md"
+        "docs/curated-edition-page-kit.md"
       ],
       "over": true,
-      "over_by": 32,
-      "over_cut": 50,
+      "over_by": 31,
+      "over_cut": 49,
       "pages": 91,
       "read": true,
       "rule": "<= 8 KB read whole OR a TL;DR in the first 20 lines; no byte cap",
       "target": "docs/**/*.md",
-      "without_tldr": 32
+      "without_tldr": 31
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 364,
+      "files": 366,
       "id": "L4",
-      "measured_bytes": 2841970,
+      "measured_bytes": 2905898,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -162,10 +162,10 @@
     "always_read_bytes": 13431,
     "always_read_over_by": 5239,
     "duplicate_rules": {
-      "avg": 9.6,
+      "avg": 9.5,
       "in_scope_docs": 158,
       "per_rule": {
-        "404_not_403": 16,
+        "404_not_403": 15,
         "append_only": 14,
         "never_log_secrets": 4,
         "never_update": 4,
@@ -174,23 +174,23 @@
         "user_id": 10,
         "verify_fast": 18
       },
-      "restatements": 77,
+      "restatements": 76,
       "rules": 8
     },
     "orphans": {
       "adr_orphans": 166,
       "adr_readme_links": 0,
       "adr_total": 233,
-      "documents": 519,
-      "orphan_bytes": 2935539,
-      "orphan_docs": 372,
-      "reachable_from_entries": 114
+      "documents": 521,
+      "orphan_bytes": 2931659,
+      "orphan_docs": 373,
+      "reachable_from_entries": 115
     },
     "read_cut": {
-      "offenders": 93,
+      "offenders": 92,
       "over_cut": 114,
-      "scope_pages": 347,
-      "with_tldr": 21
+      "scope_pages": 348,
+      "with_tldr": 22
     },
     "red_gates": {
       "concepts_check": 0,
@@ -206,9 +206,9 @@
       "T2": 44466,
       "T3": 46896
     },
-    "tracked_doc_bytes": 4763097,
-    "tracked_doc_files": 519,
-    "unverified_pages": 505,
+    "tracked_doc_bytes": 4761570,
+    "tracked_doc_files": 521,
+    "unverified_pages": 507,
     "verified_pages": 14
   },
   "tasks": [
@@ -401,14 +401,13 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 4763097,
-    "files": 519,
-    "lines": 70687,
-    "present_files": 519
+    "bytes": 4761570,
+    "files": 521,
+    "lines": 70815,
+    "present_files": 521
   },
   "violations": [
-    "L2 backend/app/core/CONTEXT.md is 3746 B, over the 1536 B budget by 2210 B",
-    "L3 32 of 91 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
+    "L3 31 of 91 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
     "always-read stack is 13431 B, over the 8192 B budget by 5239 B",
     "T1 Change a composition stage minimal routed set is 64262 B, over the 32768 B first ratchet by 31494 B",
     "T2 Add a source plugin minimal routed set is 44466 B, over the 32768 B first ratchet by 11698 B",

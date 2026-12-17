@@ -1,0 +1,59 @@
+# agent-docs-2-trim — work log
+
+**Tip at start:** origin/land/final5 @ 0ddc4e9c1 (stacked lane/repo-context-layers-pass3 + lane/agent-docs-1)
+**Worktree:** /tmp/wt-ad2 · branch `lane/agent-docs-2-trim` · OptMem skipped.
+
+## What changed and the measurements
+
+| Trim | Before | After | Measure |
+|---|---:|---:|---|
+| `AGENTS.md` (L0) | 8,046 B | **4,066 B** | `wc -c`; <= 4,096 budget |
+| `docs/README.md` (L1) | 10,041 B | **6,132 B** | `wc -c`; <= 6,144 budget; +3 task rows (composition stage, source plugin, review gate) |
+| `backend/app/core/CONTEXT.md` (L2 worst) | 3,746 B | **1,532 B** | all 8 CONTEXT.md now <= 1,536 B |
+| `context_budget --check` violations | 8 after stack (7 recorded floor) | **5** | L3 31 of 91, always-read 13,431, T1/T2/T3; L0/L1/L2 gone |
+| `docs/concepts.md` | 180,195 B markdown | **1,514 B index** + `scripts/concepts.json` 332,180 B data | `make concepts --write/--check` |
+| Top read-cut: `curated-edition-design.md` | 103,435 B | **71,923 B** (+ TL;DR; §13 32 KB archived) | `check_read_cut` |
+| Top read-cut: `composition-engine-gaps.md` | 87,478 B | **72,269 B** (+ TL;DR; GAP-09 16 KB archived) | `check_read_cut` |
+| Top read-cut: `testing-visibility.md` | 87,258 B | **87,611 B** (+ TL;DR signpost; live reference, not deleted) | `check_read_cut` |
+| Executed plan: `curated-edition-implementation-plan.md` | 62,409 B | **5,786 B** (§§1–10 58 KB archived, headings kept) | `check_read_cut` |
+| Read-cut pinned offenders | 101 of 114 | **92 of 114** | baseline lowered via `--write-baseline`; no add/grow |
+| docs_dupes restatements | 77 | **76** | baseline lowered |
+| Tracked markdown | 504 files / 4,837,214 B | **520 files / 4,756,618 B** | `context_budget` scoreboard |
+
+## Decisions
+- **Concepts ledger is data**: `scripts/concepts.json` is the one owner (schema 1, counts + shared
+  rows); `docs/concepts.md` is the generated 1.5 KB index. `concepts.py --write/--check` covers
+  both; `rederive_docs.PATHS` now owns both; census reads `scripts/concepts.json` and excludes
+  mutable `STATE.md` as a consumer (the train's written STATE used to flip the count after
+  rederive — caught by `test_land_train_derived_docs.py`).
+- **check_doc_citations floor**: moving ~785 `path::symbol` ledger rows out of a swept markdown
+  page to JSON lowered the docs/ population 1741 -> 956; floor lowered 1740 -> 955 in the same
+  commit, named in the comment (reader_floor.POLICY).
+- **Archives keep headings** in the surviving doc (a pointer per heading) so
+  `check_doc_headings` stays green without allow rows; the archived files open with `**TL;DR:**`
+  so they do not become new read-cut offenders.
+- **Context files fit L2** by keeping only pointers/gate-pinned facts per ADR-0196; pass3's
+  context-layer gate stays green.
+- **Deferred / queued against**: `docs/testing-visibility.md` is touched by 3 queued lanes
+  (`selection-record-default`, `selection-shadow-dedupe`, `test-window-receipts`); only the
+  TL;DR signpost was added to it (no section moves), and the queue collision is noted. Makefile
+  and `docs/harness/HOWTO-tooling.md` are also hot: only the 4 ledger mentions in HOWTO-tooling
+  were shortened (a shrink), Makefile was not edited.
+
+## Checks
+- Owning tests: 140 passed (test_concepts, test_rederive_docs, test_context_budget,
+  test_context_map, test_check_read_cut, test_docs_dupes, test_check_doc_citations,
+  test_reader_floor, test_agent_context_layers, test_projection_quotes); 22 passed
+  (test_land_train_derived_docs, test_projection_census); test_explain_targets/provenance green
+  in batch. Followup tests were written red first: the context_budget L3 denominator test failed
+  before the wording change; the context_map truncation fixture pins the 2 KB branch and its
+  constant.
+- Gates: context_budget --check-evidence green, docs_dupes --check green, check_read_cut --check
+  green, context_map --check green, concepts --check green, check_doc_citations green,
+  check_doc_headings green, check_doc_freshness unchanged, vocab green, adr_index --check green,
+  harness_docs green.
+- `context_budget --check` exits 1 by design with 5 remaining violations (L3 31 of 91 L3 pages,
+  always-read 13,431 B, T1/T2/T3) — below the 7-violation recorded floor; owner acceptance of the
+  floor is still the open question.
+- Sizes/static/seam/verify-changed/rederive/tip-audit/log-lint receipts: see final commit and
+  STATE.md.

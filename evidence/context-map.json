@@ -451,17 +451,17 @@
     "adr_readme_links": 0,
     "adr_total": 233,
     "adr_unreachable": 183,
-    "documents": 519,
-    "markdown_links": 394,
+    "documents": 521,
+    "markdown_links": 395,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 167,
       "docs/archive": 7,
       "docs/harness": 25,
-      "other": 149
+      "other": 150
     },
-    "orphan_bytes": 2935539,
-    "orphan_docs": 372,
+    "orphan_bytes": 2931659,
+    "orphan_docs": 373,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -733,6 +733,7 @@
       "evidence/worklogs/lanes/adoption-truth.md",
       "evidence/worklogs/lanes/adoption-witness.md",
       "evidence/worklogs/lanes/agent-docs-1.md",
+      "evidence/worklogs/lanes/agent-docs-2-trim.md",
       "evidence/worklogs/lanes/arm-b1.md",
       "evidence/worklogs/lanes/base-reds-2.md",
       "evidence/worklogs/lanes/blind-selection-edges-pass2.md",
@@ -836,7 +837,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 114,
+    "reachable_from_entries": 115,
     "top_inbound": [
       {
         "inbound": 15,
