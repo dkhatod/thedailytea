@@ -146,11 +146,27 @@ class HeaderBudget:
         self._max_reads = max(0, max_reads)
         self._slots = asyncio.Semaphore(max(1, concurrency))
         self._seen: set[str] = set()
+        self._allowed: set[str] | None = None
         self.reads = 0
         self.deduped = 0
         self.skipped = 0
         self._in_flight = 0
         self.peak = 0
+
+    @property
+    def max_reads(self) -> int:
+        """How many reads this run may spend on unique addresses."""
+        return self._max_reads
+
+    def reserve(self, urls: Sequence[str]) -> None:
+        """Pin this run's allowance to these addresses, in this order.
+
+        A batch read together spends its allowance in whatever order the reads answer, so the
+        pictures that cross the ceiling would depend on the network. The run plans its rows in
+        order first (`fill_changed`) and pins the ceiling to the plan, so a run that wants more
+        than its allowance reads the same addresses a sequential pass would have.
+        """
+        self._allowed = set(urls)
 
     async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
         """One item's payload, with at most the allowance spent on it."""
@@ -161,7 +177,10 @@ class HeaderBudget:
         if url in self._seen:
             self.deduped += 1
             return None
-        if self.reads >= self._max_reads:
+        over = (
+            url not in self._allowed if self._allowed is not None else self.reads >= self._max_reads
+        )
+        if over:
             self.skipped += 1
             return None
         self._seen.add(url)
@@ -184,6 +203,39 @@ def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
     return HeaderBudget(_headers_from(http))
 
 
+def _planned_reads(payload: Mapping[str, Any]) -> list[str]:
+    """The addresses one payload would ask for, in the order `record_sizes` asks for them.
+
+    Every picture in the payload, not only the first `MAX_PICTURES` that fill: a read that
+    states no size does not count against that ceiling, and a sequential pass goes on to the
+    next picture, so the plan lists every address the run could ask for. An address whose
+    size the facts store already states costs no read and no form probe.
+    """
+    pictures: list[Mapping[str, Any]] = []
+    image = payload.get("image")
+    if isinstance(image, Mapping):
+        pictures.append(image)
+    extra = payload.get("image_extra_large")
+    if isinstance(extra, Mapping) and extra.get("url"):
+        pictures.append(extra)
+    body = payload.get("body")
+    if isinstance(body, Sequence) and not isinstance(body, str):
+        for block in body:
+            if isinstance(block, Mapping) and block.get("kind") == "image":
+                pictures.append(block)
+    urls: list[str] = []
+    for picture in pictures:
+        url = picture.get("url")
+        if not isinstance(url, str) or not url.strip():
+            continue
+        if _stored_size(url) is not None:
+            continue
+        if not _stated(picture.get("width"), picture.get("height")):
+            urls.append(url)
+        urls.extend(larger_forms(url)[:MAX_FORM_PROBES])
+    return urls
+
+
 async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict[str, int]:
     """Record picture sizes on the rows a run is about to insert, and only those.
 
@@ -194,7 +246,22 @@ async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict
     The rows are read *together*: the budget's `concurrency` is the run's, and a row awaited
     one after another spent one read at a time whatever the budget said. Every row's picture
     dict is own state, so gathering changes no value the payload gets.
+
+    The ceiling is spent in row order: the rows' addresses are planned in order first (what a
+    sequential pass would ask for) and the allowance is pinned to that plan, so a run that
+    wants more than its allowance reads the same addresses a sequential pass would have.
     """
+    plan: list[str] = []
+    planned: set[str] = set()
+    for row in rows:
+        payload = row.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        for url in _planned_reads(payload):
+            if url not in planned:
+                planned.add(url)
+                plan.append(url)
+    budget.reserve(plan[: budget.max_reads])
 
     async def one(row: dict[str, Any]) -> None:
         payload = row.get("payload")

@@ -221,6 +221,60 @@ async def test_only_a_few_reads_are_in_flight_at_once() -> None:
 
 
 @pytest.mark.asyncio()
+async def test_a_runs_allowance_goes_to_the_addresses_a_sequential_pass_would_read() -> None:
+    """Rows read together spend the ceiling in row order, not in the order the network answers.
+
+    The ceiling is per run (64 reads on a busy feed); under concurrency the pictures that cross
+    it must be the ones a row-by-row pass would have reached, or which picture gains a size
+    would depend on which response came back first.
+    """
+    import asyncio
+
+    from app.services.picture_sizes import fill_changed
+
+    class Reversed(Counting):
+        """A host whose later rows answer first."""
+
+        async def __call__(self, url: str) -> bytes | None:
+            row = int(url.split("/")[-1].split("_")[0].lstrip("r"))
+            await asyncio.sleep(0.004 * (8 - row))
+            return await super().__call__(url)
+
+    def rows() -> list[dict[str, object]]:
+        # Two pictures a row: the first picture of every row is asked for together, so the
+        # second pictures race and an unpinned ceiling falls to whichever row answers first.
+        return [
+            {
+                "payload": {
+                    "image": {"url": f"https://example.test/r{i}_a.png"},
+                    "body": [
+                        {"kind": "paragraph", "text": "words"},
+                        {"kind": "image", "url": f"https://example.test/r{i}_b.png"},
+                    ],
+                }
+            }
+            for i in range(8)
+        ]
+
+    fetch = Reversed()
+    budget = HeaderBudget(fetch, max_reads=12)
+    stats = await fill_changed(cast(list[dict[str, object]], rows()), budget)
+    together = sorted(fetch.asked)
+
+    control = Counting()
+    control_budget = HeaderBudget(control, max_reads=12)
+    for row in rows():
+        await control_budget.fill(row["payload"])  # type: ignore[arg-type]
+    assert together == sorted(control.asked), "the ceiling landed on other pictures"
+    assert stats["reads"] == control_budget.stats()["reads"] == 12
+    assert stats["skipped"] == control_budget.stats()["skipped"] == 4
+    assert together == sorted(
+        [f"https://example.test/r{i}_a.png" for i in range(6)]
+        + [f"https://example.test/r{i}_b.png" for i in range(6)]
+    )
+
+
+@pytest.mark.asyncio()
 async def test_a_runs_rows_spend_the_budgets_concurrency_together() -> None:
     """The rows a run is about to insert are sized concurrently, not one after another.
 
