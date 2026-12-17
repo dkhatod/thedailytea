@@ -656,7 +656,7 @@
   "backend/app/telemetry.py": 364,
   "backend/app/telemetry_cli.py": 44,
   "backend/app/telemetry_retention.py": 73,
-  "backend/app/worker.py": 534,
+  "backend/app/worker.py": 533,
   "backend/app/worker_cli.py": 103,
   "backend/migrations/_guards.py": 71,
   "backend/migrations/env.py": 89,
