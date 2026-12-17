@@ -1,8 +1,9 @@
 # verify-full-nightly-pass2 — work log
 
-**Wall clock:** 21:36 → 22:07 (~31 min)   **Commands:** ~35   **Guarded seconds:** unknown
+**Wall clock:** 21:36 → 22:22 (~46 min)   **Commands:** ~45   **Guarded seconds:** unknown
 **Tip at start:** `lane/verify-full-nightly` = `932756f54`   **Tip at end:** the worklog commit on `lane/verify-full-nightly-pass2`
-**Files touched:** 1 test file (`harness/tests/test_nightly_jobs.py`), 1 worklog + STATE
+**Files touched:** 1 test file (`harness/tests/test_nightly_jobs.py`), 1 doc page (§6 consumer row),
+the derived `evidence/projection/census.json`, the worklog + STATE
 
 ## LOG
 
@@ -23,6 +24,16 @@
 {"t": "~22:05", "stamp": "observed", "cmd": "uv run python scripts/static_delta.py --base 932756f54", "exit": 0, "why": "PASS, 0/0/0 across ruff, format, pyrefly, sizes"}
 {"t": "~22:06", "stamp": "observed", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "65/66: the one red is the suite receipt (the lander's, re-read at the final commit)"}
 {"t": "~22:07", "stamp": "observed", "cmd": "uv run python scripts/verdict.py --base 932756f54", "exit": 2, "why": "UNKNOWN only on 'verify-fast: no run in the lake' — a lane may not start verify-fast; static+sizes+receipt green"}
+{"t": "~22:11", "stamp": "observed", "cmd": "git commit docs(lane): worklog + STATE (15023e53a)", "exit": 0, "why": "worklog written, log-lint leaves it out of the 27 pre-existing red logs"}
+{"t": "~22:13", "stamp": "observed", "cmd": "pytest scripts/tests/test_projection_census.py scripts/tests/test_check_sizes_write_tree.py -q", "exit": 1, "why": "neighbour check found a red I caused: census stale (tip-audit records 26 -> 27, total 68 -> 69)"}
+{"t": "~22:14", "stamp": "observed", "cmd": "python /tmp/census_diff.py", "exit": 0, "why": "the diff is one file: this worklog names scripts/tip_audit.py and consumers() counts tracked evidence/ files — a new records consumer"}
+{"t": "~22:15", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census written (95 in universe); report + stamps skipped on a dirty tree"}
+{"t": "~22:17", "stamp": "observed", "cmd": "git commit chore(pins): re-derive the census (53ab3fcb6)", "exit": 0, "why": "census.json + docs/projection-layer-design.md §6 rows 68|26|4|12|26 -> 69|26|4|12|27 and the 277 -> 278 sum"}
+{"t": "~22:18", "stamp": "observed", "cmd": "uv run python scripts/rederive.py (clean tree)", "exit": 0, "why": "every pin matches 53ab3fcb6: report page --check green, 0 of 4 walls to re-read"}
+{"t": "~22:19", "stamp": "observed", "cmd": "pytest test_nightly_jobs + test_verification_workflow + test_projection_census + test_check_sizes_write_tree -q", "exit": 0, "why": "50 passed at 53ab3fcb6"}
+{"t": "~22:20", "stamp": "observed", "cmd": "verify_changed --base 932756f54 / check_sizes --changed / static_delta --base 932756f54", "exit": 0, "why": "green · 1 of 821 test file(s), 5 passed, static 7.7 + tests 1.1 = 10.7 s · 1 file 0 over budget · PASS 0/0/0"}
+{"t": "~22:21", "stamp": "observed", "cmd": "tip_audit --require-tip at 53ab3fcb6", "exit": 1, "why": "65/66, 0 of 4 walls stale: the only red is the suite receipt (the lander's)"}
+{"t": "~22:22", "stamp": "observed", "cmd": "harness.py scrub + check_doc_citations + adr_index --check + harness_docs + vocab + seam gate --base 932756f54", "exit": 0, "why": "4 pre-existing home-path scrub findings (none mine); citations, 231 ADRs, 26 deleted paths, 730 claims 0 red, seam gate 'no seam touches detected'"}
 ```
 
 ## 1. Where I started, and why there
@@ -92,6 +103,17 @@ Bought nothing:
   it first, and I read that doc after the fix was committed; the LOG rows above carry the derived times instead
   of pretending the opening row is the whole story).
 
+**The finding that cost the most to see, and was mine:** I ran the two *derived-pin* neighbours
+(`test_projection_census.py`, `test_check_sizes_write_tree.py`) only because `verify-changed` selects by
+test import graph and cannot see a census drift — the census is a whole-tree count, not an import edge.
+It red on `test_the_committed_census_is_what_the_script_prints_now`: my own worklog names
+`scripts/tip_audit.py`, `consumers()` counts tracked `evidence/` files as `records`, so tip-audit went
+68 -> 69 (records 26 -> 27) and `docs/projection-layer-design.md` §6 quotes those five numbers.
+`scripts/rederive.py` derived the census, I updated the two doc lines it pins (the row and the
+84 + 82 + 68 + 43 = 277 sum), and the re-derive on the clean tree then said every pin matches
+(`report` page `--check` green, 0 of 4 walls to re-read). **A lane's own worklog is a census input** —
+that is the line worth putting in the next brief.
+
 ## 5. What I could not find
 
 Nothing was missing. The one thing I could not make green without breaking a rule: `make verdict`'s
@@ -128,13 +150,16 @@ that is what turned "the test should red" into a table someone else can re-run.
 
 - Red-first evidence, 9 rows (M0–M5 incl. M3a/M3b + 2 base rows): **one script, < 1 s total**, `evidenced`
   (the script output is in this log's §LOG).
-- `make verify-changed BASE=932756f54`: **11.0 s** (static 7.8 s + tests 1.6 s), 1 of 821 test files — vs
+- `make verify-changed BASE=932756f54`: **11.0 s** at `eca113f28`, **10.7 s** at `53ab3fcb6` (static 7.7 s
+  + tests 1.1 s), 1 of 821 test files — vs
   `make verify-fast`, which a lane may not run: `evidenced` (the tool's own line).
 - Saved: the whole `test_verification_workflow.py` + full-suite run, ~733 s at this tree (`evidenced` by the
   parent lane's receipt), because a 1-file test-only diff selects 1 test file and 5 tests.
 - Lost: ~2 min to the `lane-start` name shape and the `reviews/` path (`evidenced`: 4 wasted commands).
 - Not measured: whether a real GitHub runner ever sees a header drift — this is a docs assertion, and the
   nightly job running it is `verify.yml`'s backend cut; the local suite is the judge (`unevidenced` beyond that).
+- Cost of the census red: **~4 min** (the neighbour run, the diff script, the rederive, the doc edit, the
+  second rederive), `evidenced` by the LOG rows; the fix costs 2 lines of doc and 1 derived JSON.
 
 ## 10. Tools I did not use, and why
 
@@ -147,5 +172,9 @@ that is what turned "the test should red" into a table someone else can re-run.
 - `make reds` — not_run (the only red is `tip-audit`'s suite receipt, named by the brief as the lander's).
 - `make lanes` — not_used (a fresh worktree, one file, no shared-checkout writer: `git status` is the answer).
 - `make verify-full` / `verify-fast` — not_run (forbidden in a lane; `verify-changed` is the lane verb).
+- `make verify-docs` — wrong_shape as a make target (its `scrub` step is red on 4 pre-existing home-path
+  findings in other lanes' files); ran its six pieces directly instead, all green except that scrub.
 - `make land-suite` — not_run (the brief names the suite-receipt red as the lander's; 733 s for a receipt this
   diff cannot earn back).
+- `make tests FILES=harness/tests/test_nightly_jobs.py` — not_used (`verify-changed` printed the same five
+  tests' run in its own stage; `pytest` on the four files was the wider read).
