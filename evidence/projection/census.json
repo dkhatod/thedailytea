@@ -519,11 +519,10 @@
    ],
    "prints": 7,
    "targets": [
-    "cost",
-    "tests"
+    "cost"
    ],
    "importers": [
-    "scripts/tests_cmd.py"
+    "scripts/tests_cap.py"
    ],
    "ir": [
     "explain_tables"
@@ -836,17 +835,18 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 9,
+   "prints": 10,
    "targets": [
     "land-check",
     "land-suite",
     "tip-audit"
    ],
    "importers": [
+    "scripts/known_reds.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 348,
+   "lines": 403,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1112,13 +1112,13 @@
    "module": "scripts/probes/compose_bench.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 21,
    "targets": [
     "bench"
    ],
    "importers": [],
    "ir": [],
-   "lines": 630,
+   "lines": 684,
    "tool": "",
    "cls": "different",
    "why": "compose bench: median compose ms over a frozen pool on a throwaway DB"
@@ -1530,7 +1530,7 @@
    "ir": [
     "receipts"
    ],
-   "lines": 298,
+   "lines": 287,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1678,7 +1678,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 382,
+   "lines": 402,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -1830,11 +1830,13 @@
    "functions": [],
    "prints": 7,
    "targets": [
+    "bench",
     "capacity-report"
    ],
    "importers": [
     "harness/core/capacity_guard.py",
-    "harness/core/capacity_profile.py"
+    "harness/core/capacity_profile.py",
+    "scripts/probes/compose_bench.py"
    ],
    "ir": [
     "receipts"
@@ -2009,8 +2011,8 @@
    ]
   },
   "selftest": {
-   "total": 82,
-   "code": 29,
+   "total": 83,
+   "code": 30,
    "docs": 7,
    "tests": 21,
    "records": 25,
@@ -2040,6 +2042,7 @@
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
+    "scripts/size_budgets.json",
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
@@ -2070,11 +2073,11 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
+   "total": 74,
    "code": 25,
    "docs": 3,
    "tests": 11,
-   "records": 26,
+   "records": 35,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2117,8 +2120,8 @@
    ]
   },
   "scorecard": {
-   "total": 43,
-   "code": 18,
+   "total": 44,
+   "code": 19,
    "docs": 11,
    "tests": 2,
    "records": 12,
@@ -2140,6 +2143,7 @@
     "scripts/ops.py",
     "scripts/reachable_pins.json",
     "scripts/report.py",
+    "scripts/size_budgets.json",
     "scripts/trial_report.py"
    ],
    "test_files": [
@@ -2768,8 +2772,8 @@
    ]
   },
   "scenarios": {
-   "paths": 129,
-   "universe": 21,
+   "paths": 122,
+   "universe": 16,
    "command": "make scenarios",
    "declared": [
     "harness/bin/tdt_test_visibility/",
@@ -2806,12 +2810,10 @@
     "harness/bin/emails.py",
     "harness/bin/env.py",
     "harness/bin/gitutil.py",
-    "harness/bin/observe",
     "harness/bin/scrub.py",
     "harness/bin/scrub_floor.py",
     "harness/bin/tdt_test_visibility/",
     "harness/bin/tdt_test_visibility/__init__.py",
-    "harness/bin/tdt_test_visibility/commands.py",
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
@@ -2821,13 +2823,13 @@
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
-    "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
+    "harness/bin/tdt_test_visibility/schema_migrate.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
@@ -2839,7 +2841,6 @@
     "harness/core/home.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
-    "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/perf/bench.json",
     "harness/quarantine.toml",
@@ -2867,7 +2868,6 @@
     "scripts/edition_reel/reel.py",
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
-    "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
@@ -2878,13 +2878,10 @@
     "scripts/harness_docs.py",
     "scripts/impact.py",
     "scripts/impact_frontend.py",
-    "scripts/lanes.py",
     "scripts/lanes_ledger.py",
-    "scripts/law_check.py",
     "scripts/makefile_census.py",
     "scripts/ops.py",
     "scripts/page_png.py",
-    "scripts/quick.py",
     "scripts/reader_floor.py",
     "scripts/run_drills.py",
     "scripts/sabotage.py",
@@ -3022,7 +3019,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39612,
+  "orphan_lines": 39730,
   "views_without_ir": 0
  }
 }
