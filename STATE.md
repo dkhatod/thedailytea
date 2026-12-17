@@ -6,19 +6,24 @@ Base = `origin/land/final5` @ `34d5c55b4`; merged `lane/repo-context-layers-pass
 
 ## Done
 
-- Merge of pass3 (derived conflicts resolved `--ours`, re-derived at the FINAL commit).
-- Adopt-now 1–7 implemented red-first: CONTEXT count gate, test_curated_naming.py (27 duplicate
-  stems measured, not the brief's 30; 3 private core names on flow/accent.py), 3 import-linter
-  edits (14 kept / 0 broken, 3 named ignores each on engine+flow), curated seam + stale doc
-  triggers, concepts --families-py (new scripts/concept_families.py to stay under the size budget),
-  docs/review-rubric.md, three stage CONTEXT.md + index rows.
+- Merge of pass3 (derived conflicts resolved `--ours`, re-derived at the final commit).
+- Adopt-now 1–7 red-first: CONTEXT count gate (`test_agent_context_layers.py`), `backend/tests/test_curated_naming.py`
+  (27 measured duplicate stems, 3 private `app.core` names in `flow/accent.py`, 4 unrowed stages baseline,
+  curated contract names), 3 import-linter edits (14 kept / 0 broken), curated seam + domain mapping +
+  two missing-dir doc triggers removed, `concepts.py --families-py` via `scripts/concept_families.py`,
+  `docs/review-rubric.md` + docs/README row, three stage `CONTEXT.md` + index rows.
+- Green: own tests (10 + 25 + 24 + 10), `check_sizes --changed` 0 over, `static_delta` PASS 0/0,
+  seam gate 4 checks, `verify-changed BASE=34d5c55b4` 178 passed / 1 skipped / 86.6 s.
+- Reconciled size budgets by splitting `concepts.py` → `concept_families.py` and moving the family
+  tests to `test_concept_families.py`; `test_architecture.py` left untouched.
 
 ## Next command
 
-- `uv run python harness/bin/harness.py check --fail-on-seam --base 34d5c55b4`; `make concepts
-  ARGS=--write` (docs/concepts.md header changed); `rederive.py` at the final commit; own tests;
-  verify-changed, sizes, static delta, tip-audit; worklog; no merge/push.
+- `uv run python scripts/rederive.py` at this clean worklog commit (census records move with the
+  worklog; report + wall stamps refresh; wall rows for sabotage/scenarios/parameter-proofs/parity).
+- Re-quote §6 if the consumer counts move, commit derived pins, re-run rederive (must be a clean
+  no-op), `make tip-audit ARGS=--require-tip`, `make log-lint`, final report; no merge/push.
 
 ## Open questions
 
-- none
+- The one tip-audit red that stays is the lander's suite receipt (`evidence/suite_green.json`).
