@@ -8,8 +8,8 @@ uses it. This is the answer to a lane's first question — *does a thing for thi
 when a filename search would take half a minute and return three plausible files.
 
 - **1171 shared concepts** (≥2 consumers): rows below. These are what a lane should reuse.
-- **1465 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
-  until a second consumer appears; `make find TERM=<term>` searches all 2636 either way.
+- **1466 single-consumer names**: not listed here on purpose. ADR-0190 §3 keeps them inline
+  until a second consumer appears; `make find TERM=<term>` searches all 2637 either way.
 - `make find TERM=<term>` — exact name, then prefix, then purpose words.
 - `make concepts ARGS=--families` — components sharing a last word: the UNHOMED signal. It reports;
   it never moves a file.
@@ -1032,7 +1032,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 |---|---|---|---|---|
 | `compose_plans` | `backend/app/services/curated_compose.py::compose_plans` | Compose and judge every frame the style declares, or the frames named here. | 32 | 79 |
 | `ComposeService` | `backend/app/services/compose.py::ComposeService` | Composes one edition for one paper. | 22 | 491 |
-| `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 12 | 194 |
+| `run_ingest` | `backend/app/services/ingest.py::run_ingest` | Fetch one source and write what changed. | 13 | 194 |
 | `validate_layout` | `backend/app/services/layouts.py::validate_layout` | Raise `InvalidLayoutError` unless `layout` is a schema-3 layout. | 10 | 50 |
 | `Decoded` | `backend/app/services/picture_sizes.py::Decoded` | What one whole-file read came to: its bytes, or why there are none. | 8 | 21 |
 | `record_loaded_plugins` | `backend/app/services/plugins.py::record_loaded_plugins` | Write each loaded plugin's manifest to the catalog. | 8 | 9 |
