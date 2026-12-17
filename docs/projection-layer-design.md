@@ -201,6 +201,7 @@ named patterns.
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
 | `scripts/pr_stack.py` | 467 | printer | pr-stack | — | cuts three review branches and proves lossless (action) |
 | `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
+| `scripts/probes/grab_probe.py` | 687 | printer | grab-probe | — | source-grab probe: per-source/stage timing |
 | `scripts/quarantine.py` | 316 | renderer | flake-quarantine, verdict | collected | writes a flaky test into quarantine.toml |
 | `scripts/quick.py` | 691 | printer | quick | escalation, explain_tables | driver of the quick page; the page is quick_page.py |
 | `scripts/repo_search.py` | 299 | printer | search | — | wraps an external search binary; not a store projection |

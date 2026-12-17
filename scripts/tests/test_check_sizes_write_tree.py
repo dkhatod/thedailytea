@@ -15,15 +15,16 @@ sys.path.insert(0, str(SCRIPTS))
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # sha256 of the sorted recorded and written >= 50 names; a split or a new >= 50 file moves these
-PINNED_ROWS_50 = "18d2f894bdbc83b301fd8ce1247a0ff3c660fb0104f9fae27d6167dfbcdddc72"
+PINNED_ROWS_50 = "db9fd7e126494f42514ce7e938ef108914b60a42eea62c3a00484189f5c07510"
 #: land_check.py, test_land_check.py; test_view_claims.py; reports_sql/_catalogue.py,
 #: reports_sql/windows.py, verify_selection.py, test_visibility_report_windows.py,
 #: test_verify_changed_selection.py; pointers.py, reports_sql/selection.py,
 #: report_stability_lake.py, test_visibility_report_selection.py; test_blind_inventory.py;
 #: test_ci_names_the_size_gate.py; test_curated_walk_templates.py; test_verify_jobs.py;
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
-#: land_train.py, test_land_train*.py (land-train-pass2).
-PINNED_WRITTEN_50 = "aa8d7eca225b7fe9e7acf6ce1f70acaa699b120ed76e81fa682c01cfab133204"
+#: land_train.py, test_land_train*.py (land-train-pass2); the 365 >= 50 files the refresh-decisions
+#: stack added and 14 budgets lowered at the extraction-probes-1 merge (2026-12-17).
+PINNED_WRITTEN_50 = "db9fd7e126494f42514ce7e938ef108914b60a42eea62c3a00484189f5c07510"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(
