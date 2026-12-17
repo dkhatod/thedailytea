@@ -1,9 +1,16 @@
-# The browser layer's full CI-eligible suite, on a schedule.
+# The full verification, on a schedule -- the slow Python lane included.
 #
-# `make verify-full` is the proof for a change, and it runs on the machine
-# making the change. This workflow is the other half: it keeps the ~300 tests
-# that are not `@smoke` honest in a second environment, so "green on my
-# machine" is checked by a runner instead of by a reviewer.
+# Owner ruling (16 Dec): "`verify-full` can be in CI nightly -- I just don't
+# wanna have to run it for each PR." So the whole proof lives here, on a cron
+# (`17 8 * * *`) and on demand; a PR runs the landing floor plus `verify.yml`'s
+# jobs, and `make verify-full` stays as the local one-command equivalent -- the
+# way to reproduce a nightly red without waiting a day, and the only place the
+# Playwright files that are local-only by design run.
+#
+# What it adds over a fast PR cut, in a second environment: the ~300 browser
+# tests that are not `@smoke`, the slow Python lane (`pytest backend/tests
+# harness/tests -m "slow"`), so "green on my machine" is checked by a runner
+# instead of by a reviewer.
 #
 # "CI-eligible" is defined in `frontend/playwright.config.ts`: its `testIgnore`
 # list (reader, gestures, page geometry) measures the font's line box and
@@ -534,6 +541,85 @@ jobs:
             echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind run."
           fi
           exit "$rc"
+
+  # The slow half of `make verify-full` (`pytest backend/tests harness/tests
+  # -m slow`, 903 of 7 413 tests collected) -- the lane `coverage` above
+  # deliberately leaves out, since it runs `-m "not slow"`. v0.1 of the 16 Dec
+  # owner ruling (`verify-full` belongs in CI nightly, not in every PR) had no
+  # runner for this half at all, so a PR that stopped paying for it would have
+  # left the queue/lock/retention invariants exercised nowhere. verify.yml's
+  # backend job still runs them on a pull request today; this job is the same
+  # command in the nightly lane, so the ruling holds whichever way that PR cut
+  # goes.
+  #
+  # Postgres 17, the disposable TEST_DATABASE_URL and the migrations -- copied
+  # from `coverage` above, itself verify.yml's backend shape -- are what make
+  # these tests *execute* rather than skip: those invariants are Postgres-only
+  # (never SQLite), and a skipped slow test is a green row that proved nothing.
+  #
+  # A failure here is a report, not a merge gate: nightly gates nothing, and a
+  # PR runs the floor plus verify.yml's jobs, never this lane.
+  slow-tests:
+    runs-on: ubuntu-latest
+    # 30 min for this lane alone. verify.yml's backend job budgets 40 for the
+    # same suite plus the fast cut, the drills, the seam gate and the observer.
+    timeout-minutes: 30
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort).
+      # Never a real secret; same dummy as verify.yml.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+      # libpq URL for the psql step (psql does not parse `+psycopg` specs).
+      PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      # Migrations land on the disposable database itself: a test database
+      # that is not at head is refused by the drift guard, and the slow suite
+      # opens real connections rather than skipping.
+      - name: Apply migrations to the disposable test database
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+      # The same command `make verify-full` runs for this half, unwrapped:
+      # this job fills no lake and selects nothing, so the observer would only
+      # add a second verdict to a report nobody gates on.
+      - name: Run slow tests (make verify-full's slow half)
+        run: uv run pytest backend/tests harness/tests -q -m slow
 
   # Fault-injection drills (D1-D4): each injects an environment-level
   # fault and asserts the stated fallback, not merely that nothing

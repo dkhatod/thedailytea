@@ -89,12 +89,16 @@ verified: 2026-12-16
   worktree before the first test: `uv run` there builds its own `.venv`, while the main
   checkout's editable install points at the main tree — a worktree that borrows it silently
   derives 0 routes from `load_app()` and fails four route tests that are not broken.
-- **Where the full Playwright suite runs.** Run `make verify-full` on the final
-  combined revision before integration. On CI, pushes and PRs run
-  only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
-  job of `verify.yml`, for a fail-fast signal; `nightly.yml` runs the whole
-  CI-eligible suite on `main` every night, and on demand. A nightly failure is a
-  report, not a merge gate.
+- **Where the full verification runs.** In CI, nightly. `nightly.yml` runs the whole
+  proof on a schedule (`17 8 * * *`) and on demand: the CI-eligible Playwright
+  suite, Vitest, and both Python cuts (`-m "not slow"` in `coverage`, `-m slow`
+  in `slow-tests`) against Postgres 17. A PR runs the landing floor plus
+  `verify.yml`'s jobs, which include only the cases tagged `@smoke` (one flow per
+  surface, ten today) in its `e2e` job, for a fail-fast signal. A nightly failure
+  is a report, not a merge gate. `make verify-full` stays as the local
+  one-command equivalent: the way to reproduce a nightly red without waiting a
+  day, and the only place the Playwright files that are local-only by design
+  (`testIgnore`, next bullet) run.
 - **What "CI-eligible" means.** `frontend/playwright.config.ts` names it: its
   `testIgnore` list — reader, gestures, page geometry — measures printed-page
   geometry, which differs between Linux and macOS, so those files stay

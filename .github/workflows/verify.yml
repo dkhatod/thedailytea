@@ -15,9 +15,11 @@
 #                lands in the visibility lake (deferred verdict: tests failing
 #                or observation untrustworthy both fail the job).
 #   e2e          the `@smoke` Playwright subset: one flow per surface, for a
-#                fail-fast signal. The rest of the CI-eligible browser suite
-#                runs nightly (nightly.yml); the whole 358 run in
-#                `make verify-full` on the machine making the change.
+#                fail-fast signal. The full verification runs nightly
+#                (nightly.yml), the whole 358 and the slow Python lane
+#                included (owner ruling, 16 Dec: no `verify-full` per PR);
+#                `make verify-full` is the local equivalent, and the only
+#                place the local-only Playwright files run.
 #   security     workflow lint (zizmor) and a secret scan of full history.
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.

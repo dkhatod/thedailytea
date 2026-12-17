@@ -99,9 +99,10 @@ real decision or prevents a failure. Prefer making the mistake impossible.
   executed owner test at this sha, and did the change introduce a failure? It runs no
   suite — it reads the lake (0 evidence complete, 1 a named gap or an introduced red,
   2 unmeasurable, 3 usage). `make verify-fast` is **advisory for a change**: run it when
-  you want the suite, not as a merge prerequisite. The whole suite stays exercised by
-  nightly (`backend/tests`, nightly.yml) and the weekly soak (`make verify-full` on the
-  final revision); CI runs the observed backend cut on a pull request and on a push to
+  you want the suite, not as a merge prerequisite. The full verification runs in CI
+  nightly (`nightly.yml`: the slow Python lane, the CI-eligible Playwright suite,
+  Vitest), and `make verify-full` is its local one-command equivalent; CI runs the
+  observed backend cut on a pull request and on a push to
   `main` only, so *advisory* is about blocking a merge, never about running — a branch
   pushed with no PR runs nothing, and the lake holds no row for it.
   Cite checks, counts and limits. Reproduce unrelated failures on the base
