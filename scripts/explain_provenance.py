@@ -54,6 +54,8 @@ class Provenance:
     call: str = ""  # the words after `make <target>` on the card, placeholders in <angle>s
 
 
+from explain_provenance_lane import LANE_PROVENANCE  # noqa: E402  # pyrefly: ignore[missing-import]
+
 #: The bar, one row per target. The three cells and the invoker/reader convention are in
 #: `Provenance`'s docstring - one owner for that rule, so a lane cannot have to choose between two.
 #:
@@ -659,41 +661,17 @@ PROVENANCE: tuple[Provenance, ...] = (
         question="are my docs and links true?",
         call="BASE=HEAD~3",
     ),
-    Provenance("verify-fast", "receipt + lake run row", 4, "ci:verify.yml"),
-    Provenance("verify-full", "receipt + lake run row", 2, "ci:nightly.yml"),
-    Provenance("verify-static", "receipt", 2, "gate:verify-fast"),
-    Provenance("verify-static-changed", "none", 2, "manual"),
     Provenance(
-        "verify-static-delta",
-        "none",
-        2,
-        "manual",
-        question="which lint and type findings did I add?",
-        call="BASE=HEAD~3",
-    ),
-    Provenance("verify-tally", "none", 1, "manual"),
-    Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
-    Provenance("visibility-report", "none", 0, "manual"),
-    Provenance(
-        "vocabulary",
+        "escape-rate",
         "none",
         1,
         "gate:selftest",
-        declared="`make verify-static` runs the *script* (Makefile::verify-static) rather than the "
-        "target; the [[instrument]] row runs `make vocabulary`, so selftest is its invoker",
+        declared="the `[[instrument]]` row in harness/selftest.toml runs `make escape-rate` "
+        "and grades a row / a refusal, so selftest is its invoker and that grading the code "
+        "reader. No gate itself: it reads the lake's recorded selections and their `land-suite` "
+        "truth runs and prints the rate rather than judging the product, and stays a declared "
+        "non-gate in census; exit 2 only refuses an argument it cannot honour. No card row: the "
+        "landing's escape rate is read after landings exist, not before the first grep",
     ),
-    Provenance("view", "none", 1, "gate:selftest"),
-    Provenance(
-        "walls-refresh",
-        "the certificate file `scripts/tip_stamps.json` and the measured seconds beside it",
-        0,
-        "manual",
-        declared="the code that names this command is `scripts/tip_audit.py` (the refusal it "
-        "prints) and `scripts/tip_stamps.py` (the verb itself); both are their own modules and so "
-        "count zero readers by this table's rule -- the lane whose `STALE` red printed it is the "
-        "reader, and the deletion queue is right to ask. It is not a candidate for retirement: "
-        "deleting it leaves `certs()` pointing at a four-step recipe no lane retypes under "
-        "pressure, and `--record` alone certifies walls nobody read",
-    ),
-    Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+    *LANE_PROVENANCE,
 )
