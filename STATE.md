@@ -19,12 +19,25 @@ Tests DB for this checkout: `TEST_DATABASE_URL=postgresql://dailytea:dailytea@lo
 - Probe instrumentation bugs fixed (by-name `_whole_from`/`measure_owed` rebind), red tests in
   `scripts/tests/test_pictures_probe.py`.
 
-## Next command
-Final checks at the final commit: `make verify-changed BASE=4be8047f5`, `check_sizes --changed
-4be8047f5`, `static_delta --base 4be8047f5`, seam check, `rederive.py` (census/tip_stamps/report/
-walls), `make tip-audit ARGS=--require-tip`, `make log-lint`. Then commit the derived files
-(census.json, tip_stamps.json, docs/projection-layer-design.md §6 row/sum, report page).
+## Final checks at the final commit
+- `make verify-changed BASE=4be8047f5`: selected 166 of 834 files, 1 939 passed / 2 failed / 2
+  skipped / 303.0 s; both failures reproduce on base `4be8047f5` (`test_source_plugin_add_db::
+  test_an_anilist_user_is_added_and_prints_in_the_paper`, `test_source_plugin_add_media_db::
+  test_a_google_news_search_is_added_and_its_headlines_print` — live-feed drift).
+- `check_sizes --changed 4be8047f5`: 40 files, 0 over budget, 1 over ceiling named debt (census.py
+  777 over the 700 hard ceiling at its 929 budget).
+- `static_delta --base 4be8047f5`: PASS (0 introduced across ruff/format/pyrefly/sizes).
+- seam check `--fail-on-seam --base 4be8047f5`: passed (openapi.json domain `api`; check
+  `test_openapi_edition_fields` ran).
+- `rederive.py`: green at the final commit (census 96/88, EXPECTED 172, reachable 305, report page
+  green, 0 of 4 walls to re-read; walls read green at 90832e335: sabotage 47/47 BITE,
+  parameter-proofs 17/17, scenarios 49, parity 76).
+- `make tip-audit ARGS=--require-tip`: 69/70, 1 red = the lander's suite receipt, 0 of 4 walls
+  STALE.
+- `make log-lint`: this lane's log green (34 pre-existing reds unchanged from base).
+- Owning tests at the final commit: 162 passed (picture/matte/page-need/probe/openapi/edition-API
+  selection with `TEST_DATABASE_URL=…/dailytea_test_vis2`).
 
 ## Open question
 - None blocking. The pre-plan first-edition slice (8) and the page-need pass (18 here) both pay in
-  one run; the brief's sequence keeps both.
+  one run; the brief's sequence keeps both. No merge, no push by this lane.
