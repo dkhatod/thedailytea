@@ -1,7 +1,7 @@
 # perf-loop-b-bench-pass2 — work log
 
-**Wall clock:** 2026-12-16T22:38:10-05:00 → 2026-12-16T22:38:59-05:00 (lane-start ran late; see §1)   **Commands:** 22   **Guarded seconds:** unknown
-**Tip at start:** b0ad601a9   **Tip at end:** 789f35b46   **Files touched:** 5
+**Wall clock:** 2026-12-16T22:38:10-05:00 → 2026-12-16T22:53:34-05:00 (lane-start ran late; see §1)   **Commands:** 30   **Guarded seconds:** unknown
+**Tip at start:** b0ad601a9   **Tip at end:** 80086e89e   **Files touched:** 8
 
 ## LOG
 
@@ -25,6 +25,14 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base b0ad601a9", "exit": 0, "why": "PASS"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "suite pre-existing red + 4 walls stale on explain_provenance.py"}
 {"t": null, "stamp": "none", "cmd": "make lane-start LANE=perf-loop-b-bench-pass2", "exit": 0, "why": "ran late: after the edit and first commit"}
+{"t": "2026-12-16T22:40:14-05:00", "stamp": "observed", "cmd": "git commit -m 'docs(worklog): perf-loop-b-bench-pass2 — the two blockers, the row at 700/700, the pins re-derived'", "exit": 0, "why": "worklog + STATE committed before the final rederive"}
+{"t": "2026-12-16T22:40:53-05:00", "stamp": "observed", "cmd": "git commit -m 'chore(pins): re-derive census.json, the doc numbers and view.py map budget at the final tree'", "exit": 0, "why": "derived files last (census 86/13, tip-audit 64/25)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/sabotage.py", "exit": 2, "why": "BASELINE RED doc-citation-symbol: 2 stale census.py::CLASSES citations"}
+{"t": "2026-12-16T22:46:41-05:00", "stamp": "observed", "cmd": "git commit -m 'fix(docs): the two census.py::CLASSES citations point at the split census_classes.py'", "exit": 0, "why": "makes the sabotage wall green again"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "walls-refresh at clean tree: sabotage 43/43 BITE green, parameter-proofs 17/17, scenarios 49, parity 76"}
+{"t": "2026-12-16T22:49:49-05:00", "stamp": "observed", "cmd": "git commit -m 'chore(pins): walls re-read at 5e036317f'", "exit": 0, "why": "tip_stamps.json committed last"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=b0ad601a9", "exit": 0, "why": "green: 16 files selected, 220 passed, 1 skipped, 175.8 s"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "65/66, 0 walls STALE, only the lander suite receipt red"}
 ```
 
 ## 1. Where I started, and why there
@@ -72,8 +80,15 @@ Did not pay: grepping for a code reader of `harness/perf/bench.json` — there i
   census `explain map` == `view.py`'s budget. At base the committed census read 18334 while
   `view.py` still read 18327, so that test was red at base for the same stale-pin class; after the
   rederive all three agree at 18341.
-- **`docs/projection-layer-design.md`**: the doc's quoted numbers moved (explain consumers
-  84→85, docs 11→12; tip-audit 62→63, records 23→24; map 18 334→18 341; sum line 271→273).
+- **`docs/projection-layer-design.md`**: the doc's quoted numbers moved twice (after the worklog
+  commit, the final census reads explain 86 = 41 code / 12 docs / 20 tests / 13 records, tip-audit
+  64 = 25 / 3 / 11 / 25, map 18 334→18 341, wall inputs parameter-proofs 69→70 and scenarios
+  128→129; sum line 271→275).
+- **Two stale citations fixed** (`docs/projection-layer-design.md:48`,
+  `scripts/rederive.py:91`): both named `evidence/projection/census.py::CLASSES`, which the
+  previous lane moved to `evidence/projection/census_classes.py`; `doc-citation-symbol` was
+  BASELINE RED at b0ad601a9, so the required `make walls-refresh` recorded the sabotage wall red.
+  Pointing both at `census_classes.py::CLASSES` made it 43/43 BITE green. Two words, no logic.
 
 ## 4. Dead ends, with their price
 
@@ -84,6 +99,10 @@ Did not pay: grepping for a code reader of `harness/perf/bench.json` — there i
   was 3 red on the doc's quoted numbers and `verify-changed` (15 files, 153.2 s) was 1 red in
   `test_view` on the `full_budget_bytes` pin. Cost ~3 min + one 140 s test run. Lesson: rederive is
   not done until `test_view` and `test_projection_census` are both run.
+- **The first `walls-refresh` recorded sabotage red (42/43 BITE, 1 BASELINE RED)**: the one guard
+  was `doc-citation-symbol` on the two `census.py::CLASSES` pointers above — a baseline red at
+  b0ad601a9, not the mutation. Cost one 87 s `sabotage.py` run + one 103 s re-read after the fix.
+  Signal: `uv run python scripts/sabotage.py` prints the BASELINE RED guard and its two citations.
 
 ## 5. What I could not find
 
@@ -96,9 +115,12 @@ into a sibling module (the docstring already says the split is the honest shape)
 
 ## 6. Where I waited
 
-- `make verify-changed BASE=b0ad601a9`: 153.2 s (static 9.1 s + tests 140.8 s, 15 test files, 212
-  passed / 1 failed before the `view.py` fix / 0 errors).
+- `make verify-changed BASE=b0ad601a9`: first 153.2 s (15 files, 1 red on the `view.py` pin), final
+  175.8 s (16 files, 220 passed, 1 skipped).
 - `uv run pytest scripts/tests/test_view.py -q`: 76.8 s (34 passed, 1 skipped on a dirty tree).
+- `walls-refresh` (inside `rederive.py`): sabotage 103.0 s, parameter-proofs 54.0 s, scenarios
+  6.1 s, parity 9.3 s; total measured 267.8 s then recorded. The first pass was 82.1 s sabotage
+  baseline-red on the stale citations.
 - `make lane-start`, `rederive.py`, `census.py`, `check_sizes`, `static_delta`: each ≤ 3 s.
 
 ## 7. What I would delete, and what I would keep
@@ -107,7 +129,8 @@ Keep: `scripts/view.py`'s `full_budget_bytes` equality test — it is what caugh
 the `explain map` byte count when the committed census and `view.py` disagreed. Would delete (next
 pass, not here): that second pin itself; `view.py` could read `evidence/projection/census.json`'s
 `byte_baselines["explain map"]` instead of carrying its own literal, which is the reason it was 7 B
-stale at base.
+stale at base. (The one deletion this lane did believe in and make: the two `census.py::CLASSES`
+pointers, which were pointing at a symbol that no longer lived there.)
 
 ## 8. What I would tell the next lane, in three lines
 
@@ -128,8 +151,12 @@ stale at base.
   exit 1 → 0; `test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now`
   exit 1 → 0; `test_projection_census.py` 10 passed; `test_explain_provenance.py` +
   `test_explain_targets.py` + `test_explain.py` 51 passed; `test_view.py` 34 passed, 1 skipped.
-- `verify-changed` after the fixes: selected 15 test files, 212 passed / 0 failed (evidenced by the
-  run receipt, §6). Re-run of the 153.2 s selection is the cost of the `view.py` fix.
+- `verify-changed` final (receipt-cdf14826cb46ec0f): selected 16 test files (test_rederive joins
+  after the `rederive.py` citation fix), **220 passed, 1 skipped, 175.8 s** (static 8.9 s + tests
+  163.4 s). `test_view.py`'s one skip is the clean-tree baseline, asserted separately as 34 passed.
+- `tip-audit --require-tip` final at `80086e89e`: 65/66, 0 of 4 walls STALE, walls green reads at
+  `5e036317f`; the sole red is `suite` (`evidence/suite_green.json` read at `e058b0691206`) —
+  the lander's, never run `land-suite` in a lane.
 - No seconds saved estimate; this lane is a pin fix, not a speed change.
 
 ## 10. Tools I did not use, and why
