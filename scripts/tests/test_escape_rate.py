@@ -18,7 +18,8 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
-for _path in (str(ROOT), str(SCRIPTS)):
+TOOL_DIR = ROOT / "harness" / "bin"
+for _path in (str(ROOT), str(SCRIPTS), str(TOOL_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -34,7 +35,7 @@ def _lake_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An empty writable lake under a temp home; returns the duckdb path."""
     home = tmp_path / "vis"
     monkeypatch.setenv("VISIBILITY_HOME", str(home / "runs"))
-    from harness.bin.tdt_test_visibility import lake
+    from tdt_test_visibility import lake
 
     conn = lake.connect()
     conn.close()

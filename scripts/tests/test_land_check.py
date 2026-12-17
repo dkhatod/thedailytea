@@ -232,6 +232,7 @@ def _fake_observed(code: int, run_id: str = "run-1"):
         argv = tuple(str(a) for a in argv)
         if argv[0] == "git":
             return proc.run(argv, cwd=cwd, timeout=timeout)
+        assert env is not None, "the observer run is handed the caller's run-id sink"
         Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
             json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
         )
