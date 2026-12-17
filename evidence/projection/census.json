@@ -2017,8 +2017,8 @@
    ]
   },
   "selftest": {
-   "total": 82,
-   "code": 29,
+   "total": 83,
+   "code": 30,
    "docs": 7,
    "tests": 21,
    "records": 25,
@@ -2036,6 +2036,7 @@
     "scripts/explain_gate_selfaudit.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_row.py",
     "scripts/explain_queue.py",
     "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
@@ -2078,11 +2079,11 @@
    ]
   },
   "tip-audit": {
-   "total": 74,
+   "total": 75,
    "code": 27,
    "docs": 3,
    "tests": 12,
-   "records": 32,
+   "records": 33,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2713,7 +2714,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 72,
+   "paths": 73,
    "universe": 23,
    "command": "make parameter-proofs",
    "declared": [
@@ -2778,6 +2779,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_provenance_lane.py",
+    "scripts/explain_provenance_row.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
@@ -2798,7 +2800,7 @@
    ]
   },
   "scenarios": {
-   "paths": 122,
+   "paths": 123,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2899,6 +2901,7 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_provenance.py",
     "scripts/explain_provenance_lane.py",
+    "scripts/explain_provenance_row.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
