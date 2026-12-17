@@ -57,3 +57,14 @@ product fact back; reworded and the count fell as intended.
 Check whether `origin/land/final5` actually holds the branch you are stacking on before cherry-picking.
 A moved symbol's dependency closure moves with it; re-export the old path.
 Re-measure the fact count after wording any moved docstring; a synonym can silently re-add a fact.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

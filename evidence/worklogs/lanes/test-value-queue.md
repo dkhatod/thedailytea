@@ -108,7 +108,7 @@ claimed dearest-first ranking. Fix:
   failed (`test_a_queue_built_without_the_cost_signal_reds`,
   `test_the_committed_queue_carries_measured_durations`).
 - Regenerated with `--lake .cache/tdt-visibility/visibility.duckdb --memory .../memory.jsonl`
-  from `/Users/dkat/Documents/cs/tea-pgstack`: **214 of 416 rows priced** (was 0/416), cost
+  from `~/Documents/cs/tea-pgstack`: **214 of 416 rows priced** (was 0/416), cost
   `present: true`, 135 272 lake rows / 3 112 tests with a duration; dearest-first 4.10 s, 1.82 s.
   `--check` green; 0/416 -> 214/416 durations.
 
@@ -168,3 +168,14 @@ Checks (all exit 0 unless noted):
 - `scripts/check_sizes.py --changed land/final5`: 17 changed files, 0 over budget, 0 over ceiling.
 - `make tip-audit ARGS=--require-tip`: **60/60, 0 red, 0 of 4 walls stale**.
 - `python scripts/report.py --check`: matches the tree.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

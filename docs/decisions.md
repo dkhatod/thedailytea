@@ -273,6 +273,13 @@ budget and `dropped` climbs.
 **Confirmed — one env name for the telemetry directory, no backward compat (16 December 2026).**
 Owner ruling: "no need for backward compat, legacy is deleted, we high velocity and lean." `TDT_TELEMETRY_DIR` is the only env name for `Settings.telemetry_dir`: `TDT_PERFORMANCE_DIR` and `PERFORMANCE_DIR` left `AliasChoices` in `backend/app/config_telemetry.py` and the lake's env fallback (`harness/bin/tdt_test_visibility/lake.py`), so `TDT_PERFORMANCE_DIR` is now refused like any unknown `TDT_*` name and the bare `PERFORMANCE_DIR` is ignored (it never carried the `TDT_` prefix). `make config --key telemetry_dir` lists only `TDT_TELEMETRY_DIR` and `TELEMETRY_DIR`.
 
+**Accepted — a context file states only what a gate pins or points at the owner (17 December 2026).**
+[ADR-0196](adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md): a `CONTEXT.md`
+names the contract, constant, table or test that owns a boundary, tunable, hash or test claim, and
+never restates it. Two blind reviews found prose the tree contradicted; the mechanical gate pins
+paths, headings, targets and `ROOT_OWNED` phrases over every `CONTEXT.md` and the index, and the
+rule covers what the gate cannot read.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

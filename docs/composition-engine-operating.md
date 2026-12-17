@@ -247,9 +247,9 @@ make engine-ab ARGS="--render-only"       # the pair rows, foot · air · hole b
 ### The reel
 
 ```bash
-make reel-warm          # the network tier
-make reel               # the offline tier
-make reel-serve         # open the latest reel
+make reel REEL_MODE=warm   # the network tier
+make reel                  # the offline tier
+make reel REEL_MODE=serve  # open the latest reel
 ```
 
 `warm` is the explicit network command; `run` is offline and never fetches. Two tiers exist so a
@@ -328,9 +328,15 @@ svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `ma
 the harness seam check, `scrub` and the harness tests (`Makefile::verify-docs`). CI runs the
 Playwright `@smoke` subset, so the full local suite is not covered by that job.
 
-On this tip `make verify-docs` fails at its `scrub` step with 19 findings that predate the branch (the
-same 19 reproduce at `HEAD` in a clean worktree); the seam check and the 169 harness tests pass. Read
-the finding before assuming your diff made it.
+On this tip `make verify-docs` (BASE defaults to `origin/main`) is red on findings that are
+pre-existing and not yours — read the finding before assuming your diff made it. Measured at
+`c0ca5ef29`: the seam check's `uv run lint-imports` breaks *the curated flow pours with the
+typesetter only* (`app.curated.flow` imports `app.curated.styles`); `uv run harness/bin/harness.py
+scrub` prints 6 home-path findings, all in `evidence/worklogs/lanes/` and
+`scripts/tests/test_arm_trace.py`; and `uv run pytest harness/tests -q` is 1 failed, 1087 passed,
+1 skipped — `test_product_facts.py::test_the_product_fact_count_only_falls`
+(`harness/bin/tdt_test_visibility` 99 occurrences against a pin of 96). The other steps
+(`check_doc_citations`, `adr_index --check`, `harness_docs`, `vocab`) pass.
 
 The suite is not all green on this tip. The known red tests, with node ids and the reason each is
 expected, are listed in [`composition-engine-gaps.md`](composition-engine-gaps.md) under GAP-09. Do
