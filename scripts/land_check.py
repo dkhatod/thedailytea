@@ -11,16 +11,20 @@ because a base guessed from a stale claim is the failure `verify_changed.py` alr
 through `observe run land-suite -- <pytest argv>` so the truth run lands in the lake as one
 `runs` row (`stage='land-suite'`, `exit_code`, `verdict`, counts) with one `test_results` row per
 test and one `git_snapshots` row (`sha` = this tree, `dirty = false`). The receipt
-`evidence/suite_green.json` keeps `{digest, sha, passed, failed, skipped, seconds, workers, run,
+`evidence/suite_green.json` keeps `{digest, sha, passed, failed, skipped, xfail, tests, seconds, workers, run,
 when}`: `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with
 the receipt file itself excluded. Committing only the receipt therefore leaves the digest
 identical: the receipt names the tree's content, not the commit date or the receipt's own
-existence. `passed`/`failed`/`skipped` come from the observed run row -- the observer refuses a
-caller's `--junitxml` (`binding.inspect_command`), so no junit file is written by this floor --
-and `run` is the row they came from. A failing suite writes no receipt at all, and a dirty tree
-is refused with exit 2 before pytest is started. `tip_audit.py` reads the receipt and recomputes
-the digest; that check is `suite_green` and lives here because this module owns the receipt's
-shape and digest rule.
+existence. `passed`/`failed`/`skipped`/`xfail` come from the observed run row -- the observer
+refuses a caller's `--junitxml` (`binding.inspect_command`), so no junit file is written by
+this floor -- `skipped` excludes xfails (the run row keeps them apart), `tests` is their sum
+(`passed + failed + skipped + xfail`, the run row's counted outcomes), and `run` is the row
+they came from. Before certifying the receipt, `run_suite` requires the truth run's joined
+`git_snapshots` row to name this tree's head sha with `dirty = false`; a missing, dirty or
+other-sha snapshot refuses exit 2 and writes no receipt. A failing suite writes no receipt at
+all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the
+receipt and recomputes the digest; that check is `suite_green` and lives here because this
+module owns the receipt's shape and digest rule.
 
 The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
 `suite_argv`, also used by `scripts/known_reds.py`'s nightly `scripts-tests`). `LAND_SUITE_WORKERS`
@@ -493,6 +497,8 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
 
     One read-only lake question (fail-soft: a missing lake or table reads as no row, never a
     crash): the counts are the observer's own for the truth run, not a parsed log or junit file.
+    The row's `git_snapshots` join (`sha`, `dirty`; both ``None`` without a snapshot row) lets
+    `run_suite` refuse a receipt for a tree other than the one the run measured.
     """
     if not run_id:
         return None
@@ -504,7 +510,9 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
         return None
     try:
         row = conn.execute(
-            "SELECT stage, exit_code, verdict, passed, failed, skipped FROM runs WHERE run_id = ?",
+            "SELECT r.stage, r.exit_code, r.verdict, r.passed, r.failed, r.skipped, r.xfail,"
+            " g.sha, g.dirty FROM runs r LEFT JOIN git_snapshots g ON g.run_id = r.run_id"
+            " WHERE r.run_id = ?",
             [run_id],
         ).fetchone()
     except Exception:
@@ -514,7 +522,7 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
             conn.close()
     if not row:
         return None
-    stage, exit_code, verdict, passed, failed, skipped = row
+    stage, exit_code, verdict, passed, failed, skipped, xfail, snapshot_sha, snapshot_dirty = row
     return {
         "stage": stage,
         "exit_code": exit_code,
@@ -522,6 +530,9 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
         "passed": passed,
         "failed": failed,
         "skipped": skipped,
+        "xfail": xfail if isinstance(xfail, int) and not isinstance(xfail, bool) else 0,
+        "sha": snapshot_sha,
+        "dirty": snapshot_dirty,
     }
 
 
@@ -586,6 +597,7 @@ def run_suite(
         )
         return NOT_MEASURED
     passed, failed, skipped = row["passed"], row["failed"], row["skipped"]
+    xfail = row.get("xfail", 0)
     if row["stage"] != STAGE or failed != 0 or not isinstance(passed, int) or passed <= 0:
         print(
             "land-suite: exit 2 — NOT MEASURED: the run row is not a green truth run"
@@ -593,12 +605,24 @@ def run_suite(
             f" failed {failed!r})"
         )
         return NOT_MEASURED
+    head = head_sha(root, run)
+    if row.get("sha") != head or row.get("dirty") is not False:
+        print(
+            "land-suite: exit 2 — NOT MEASURED: the truth run's git snapshot is not this clean"
+            f" tree (snapshot sha {str(row.get('sha'))[:12] or '?'}, dirty {row.get('dirty')!r};"
+            f" head {head[:12] or '?'})"
+        )
+        return NOT_MEASURED
+    counts = [passed, failed, skipped, xfail]
+    tests = sum(one for one in counts if isinstance(one, int) and not isinstance(one, bool))
     receipt = {
         "digest": tree_digest(root, run),
-        "sha": head_sha(root, run),
+        "sha": head,
         "passed": passed,
         "failed": failed,
         "skipped": skipped,
+        "xfail": xfail,
+        "tests": tests,
         "seconds": seconds,
         "workers": workers,
         "run": run_id,

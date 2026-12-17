@@ -129,9 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     limit, source, as_json = parsed
     conn, label = _connect(source)
     if conn is None:
-        print(f"escape-rate: NOT MEASURED — {label}")
         if as_json:
             print(json.dumps({"lake": label, "last": limit, "report": None, "landings": []}))
+        else:
+            print(f"escape-rate: NOT MEASURED — {label}")
         return 0
     try:
         text, data = render(conn, label, limit)
