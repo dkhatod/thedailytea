@@ -649,7 +649,6 @@ def test_families_py_reports_overloaded_python_stem_words_and_their_consumers(
     assert "families with 2+ members over 6 modules" in out
 
 
-
 def test_find_reads_a_two_word_question_from_the_name_and_the_purpose(
     tmp_path, monkeypatch, capsys
 ):
