@@ -110,7 +110,10 @@ def test_stage_env_drops_make_level_so_a_stage_runs_make_as_a_door(monkeypatch) 
     monkeypatch.setenv("MFLAGS", "-w")
     monkeypatch.setenv("KEEP_ME", "yes")
     env = verify_stages.stage_env()
-    assert "MAKELEVEL" not in env and "MAKEFLAGS" not in env and "MFLAGS" not in env
+    assert "MAKELEVEL" not in env and "MFLAGS" not in env
+    # HEAD replaces MAKEFLAGS with the banner flag rather than leaving it unset (the suite's
+    # `make help`/`make selftest` page pins expect no `Entering directory` banner under GNU Make).
+    assert env["MAKEFLAGS"] == "--no-print-directory"
     assert env["KEEP_ME"] == "yes"
 
 
