@@ -1126,6 +1126,21 @@
    "why": "composition A/B rig: shoots both editions"
   },
   {
+   "module": "scripts/probes/grab_probe.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "grab-probe"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 625,
+   "tool": "",
+   "cls": "different",
+   "why": "source-grab instrument: per-source/per-stage timing through the worker path"
+  },
+  {
    "module": "scripts/quarantine.py",
    "found_by": "renderer",
    "functions": [
@@ -2055,9 +2070,9 @@
    ]
   },
   "tip-audit": {
-   "total": 75,
+   "total": 74,
    "code": 26,
-   "docs": 4,
+   "docs": 3,
    "tests": 12,
    "records": 33,
    "code_files": [
@@ -2977,32 +2992,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19849,
+  "explain map": 19873,
   "explain one gate": 1337
  },
  "explain_catalogue": {
   "gates": 48,
-  "targets": 111,
+  "targets": 112,
   "with_entry": 35,
   "aliases": 3,
-  "non_gate": 73,
+  "non_gate": 74,
   "unclassified": 0
  },
  "counts": {
-  "universe": 95,
+  "universe": 96,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 87,
+  "orphans": 88,
   "views": 23,
   "one_off": 27,
-  "different": 37,
+  "different": 38,
   "unclassified": 0,
-  "view_share": 0.264,
+  "view_share": 0.261,
   "found_by": {
    "renderer": 34,
-   "printer": 53
+   "printer": 54
   },
-  "orphan_lines": 39292,
+  "orphan_lines": 39917,
   "views_without_ir": 0
  }
 }
