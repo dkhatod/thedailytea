@@ -245,7 +245,7 @@ def _unpaired_size_callers(root: Path) -> list[str]:
             and isinstance(node.body[0].value, ast.Constant)
             and isinstance(node.body[0].value.value, str)
         }
-        strings = []
+        strings: list[tuple[ast.expr, str]] = []
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if id(node) not in docstrings:
