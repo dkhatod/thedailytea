@@ -1,6 +1,6 @@
 # lane/verify-full-nightly — work log
 
-**Wall clock:** 20:17 → 20:5x (~40 min)   **Commands:** ~45   **Guarded seconds:** unknown
+**Wall clock:** 20:17 → 20:56 (~40 min)   **Commands:** ~55   **Guarded seconds:** unknown
 **Tip at start:** `origin/land/final5` = `c7178e1f5`   **Tip at end:** the `chore(receipt)` commit that closes this lane
 **Files touched:** 2 workflows, 2 docs pages, 1 test file, 2 explain registries, 5 derived pins
 
@@ -104,8 +104,10 @@ instead. HEAD.md's "write STATE.md at every commit" needs a per-lane spelling, o
 
 ## 6. Where I waited
 
-- `make verify-changed BASE=c7178e1f5` in the background while writing this log (it attributes the whole merged
-  stack, not just my diff — the price of the merge; the number is in the report).
+- `make verify-changed BASE=c7178e1f5`: 4 m 15 s the first time (red, 3 failures), 5 m 40 s the second (green). It
+  attributes the whole merged stack, not just my diff — the price of the merge. The 39-file pytest run is
+  310 s, the counting step behind it another ~5 min, and `pytest_counts.py` is why it is minutes and not
+  seconds.
 - `make land-suite` at the final tree (the stack's own receipt says 645.6 s).
 
 ## 7. What I would delete, and what I would keep
@@ -140,6 +142,11 @@ tree instead of writing a sha it cannot know. It turned a 7-conflict merge into 
   red on stale prose, 1 test red on a comment word — `evidenced` (the `test(nightly): red` commit and the
   `selection` failure).
 - CI minutes added per night: slow lane wall + 30 s service/uv install — **unevidenced** (section 5).
+- `make verify-changed BASE=c7178e1f5`: 39 of 821 test files selected, **628 passed, 1 skipped, 0 failed**, static
+  11.7 s + tests 310.0 s = 325.9 s, exit 0 — `evidenced` (run receipt-266cfe1089b4ef0b). The first run was red
+  on 3 failures (the stale `PINNED_WRITTEN_50`, and the two explain registrations) — `evidenced`.
+- `make verify-static`: exit 0 (ruff check, ruff format --check, pyrefly, vulture, reachable --check, check_sizes
+  2 056 files / 0 over budget / 32 named debt) — `evidenced`.
 
 ## 10. Tools I did not use, and why
 
