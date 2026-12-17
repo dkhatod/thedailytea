@@ -10,14 +10,13 @@ receipt necessary (19 failures surfaced weeks later in CI). These tests pin
   from selecting everything;
 * the graph's own build beside a selection (``graph: n source file(s) with
   edges of m recordable``), because a 1.4 % graph must not read as a verdict;
-* the escape line, and that it says ``NOT REPORTED`` instead of ``0 %`` when
-  no selection has been scored by a later run.
+* the escape line lives in its own module (`test_visibility_escape_line.py`)
+  once this one reached the 700-line ceiling; the graph numbers stay here.
 """
 
 from __future__ import annotations
 
 import sys
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -58,9 +57,7 @@ from impact_fixture import (  # noqa: E402
     _rewrite_c,
     _seed_history,
     _write,
-    insert_result,
     insert_row,
-    insert_run,
     seed_conn,
 )
 
@@ -240,89 +237,6 @@ def test_graph_size_line_counts_edges_recordable_files_and_manifest(tmp_path: Pa
     line = impact_numbers.graph_line(size)
     assert line.startswith("graph: 1 source file(s) with edges of 7 recordable (14.3 %)")
     assert f"1 nodeid(s) of {len(FILLERS)} manifest tests" in line
-
-
-def test_escape_line_is_not_reported_without_a_scored_selection(tmp_path: Path) -> None:
-    conn = seed_conn()
-    _seed_history(conn)
-
-    report = impact_numbers.escape_report(conn)
-    assert report["scored"] == 0
-    line = impact_numbers.escape_line(report)
-    assert line.startswith("escapes: NOT REPORTED (n=0 selections scored)")
-    assert "observe affected --record" in line  # the command that would produce it
-    assert "0 %" not in line
-
-
-def test_escape_line_reports_a_real_rate_with_its_denominator(tmp_path: Path) -> None:
-    root, base = _repo(tmp_path)
-    conn = seed_conn()
-    _seed_history(conn)
-    head = _head(root, _rewrite_c)
-    sel = selector.select_tests(conn, base, head_sha=head, root=root)
-    run_id = selector.record_selection(conn, sel, "9")
-
-    later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
-    insert_run(
-        conn,
-        run_id="later-1",
-        started_at=later,
-        finished_at=later,
-        stage="verify",
-        exit_code=1,
-        verdict="red",
-        passed=0,
-        failed=2,
-        skipped=0,
-        xfail=0,
-        host="test-host",
-    )
-    escaped = "backend/tests/test_typing_faces.py::test_face"
-    for nodeid, file in ((escaped, "backend/tests/test_typing_faces.py"), (DEEP_NODEID, DEEP_TEST)):
-        insert_result(
-            conn,
-            run_id="later-1",
-            nodeid=nodeid,
-            file=file,
-            line=1,
-            outcome="failed",
-            reason_code=None,
-            signature="sig-" + nodeid,
-            setup_ms=1,
-            call_ms=1,
-            teardown_ms=1,
-            total_ms=3,
-            attempt=1,
-            skip_reason=None,
-        )
-
-    report = impact_numbers.escape_report(conn, persist=True)
-    assert report["selections"] == 1 and report["scored"] == 1
-    assert report["escaped"] == 1 and report["pairs"] == 1  # DEEP_NODEID was selected
-    assert report["rate"] == 1.0
-    assert impact_numbers.escape_line(report).startswith(
-        "escapes: 1/1 pairs (100.0 %) · 1 selection(s) scored"
-    )
-    assert conn.execute(
-        "SELECT escaped_nodeids FROM selection_runs WHERE run_id = ?", [run_id]
-    ).fetchone()[0] == [escaped]
-
-
-def test_escape_report_is_read_only_safe(tmp_path: Path) -> None:
-    """`observe affected` opens the lake read-only; scoring must not write."""
-    root, base = _repo(tmp_path)
-    conn = seed_conn()
-    _seed_history(conn)
-    head = _head(root, _rewrite_c)
-    sel = selector.select_tests(conn, base, head_sha=head, root=root)
-    selector.record_selection(conn, sel, "10")
-
-    report = impact_numbers.escape_report(conn, persist=False)
-    assert report["scored"] == 0
-    assert (
-        conn.execute("SELECT escaped_nodeids FROM selection_runs WHERE pr = '10'").fetchone()[0]
-        is None
-    )
 
 
 @pytest.mark.parametrize("path", ["backend/app/comp/deep/c.py"])
@@ -543,7 +457,7 @@ def test_cli_plain_mode_prints_graph_escape_and_cap(tmp_path, monkeypatch, capsy
     captured = capsys.readouterr()
     assert "graph: 0 source file(s) with edges of" in captured.err
     assert "recordable (0.0 %) · 0 nodeid(s) of 4 manifest tests" in captured.err
-    assert "escapes: NOT REPORTED (n=0 selections scored)" in captured.err
+    assert "escapes: NOT MEASURED (n=0 selections judged)" in captured.err
     assert "import closure: cap hit at 4 edges" in captured.err
     assert "graph:" not in captured.out  # stdout stays pipeable nodeids
 
