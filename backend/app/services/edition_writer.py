@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from app.repositories.editions import EditionWriteRepo
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services.composer_record import check_binding
+from app.services.reader_plan import wire_artifacts
 
 if TYPE_CHECKING:
     from app.services.compose import Composed
@@ -55,6 +56,19 @@ async def write_edition(
     )
     if composed.page_plans:
         await page_plans.add(edition_id=composed.edition_id, plans=composed.page_plans)
+        await page_plans.add_wire(
+            edition_id=composed.edition_id,
+            artifacts=[
+                {
+                    "frame_id": frame_id,
+                    "page_n": page_n,
+                    "gzip": artifact.gzip,
+                    "etag": artifact.etag,
+                }
+                for frame_id, plan in composed.page_plans.items()
+                for page_n, artifact in wire_artifacts(plan).items()
+            ],
+        )
     await writes.add_items(composed.item_rows)
     await writes.add_cuts(composed.cut_rows)
     # Qualification evidence rides the same transaction (slice B3): the

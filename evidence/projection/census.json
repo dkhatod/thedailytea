@@ -2087,9 +2087,9 @@
    ]
   },
   "tip-audit": {
-   "total": 97,
+   "total": 96,
    "code": 29,
-   "docs": 5,
+   "docs": 4,
    "tests": 17,
    "records": 46,
    "code_files": [

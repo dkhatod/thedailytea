@@ -312,11 +312,13 @@ The reader is the only surface that draws a curated paper. Its split:
 | The overlay | `frontend/src/lib/reader/ReaderModalArticle.svelte` → `ArticleReader.svelte` | The article a reader opens from the page. |
 
 **The frame split.** The reader asks for one frame from one url: `width < 700` asks for `phone`, else
-`a4` (`frontend/src/lib/reader/state.svelte.ts:831`). The plan is not inlined; the edition payload
+`a4` (`frontend/src/lib/reader/state.svelte.ts:839`). The plan is not inlined; the edition payload
 carries only its url (`frontend/src/lib/server/editions.ts:164`), which is
-`/api/editions/<id>/plan/a4`. A phone request that answers 404 falls back to the A4 plan with a stated
-notice, and the A4 plan is also read for print (`state.svelte.ts:845-865`). The 700 px breakpoint is a
-code constant today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
+`/api/editions/<id>/plan/a4`. The first open reads `?page=1`, draws that sheet, then reads
+`?page=2..page_count` one page at a time (ADR-0196). A phone request that answers 404 falls back to
+the A4 plan with a stated notice, and a frame switch reads the whole plan so the reader's place can
+be matched; the A4 plan is also read whole for print. The 700 px breakpoint is a code constant
+today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 **The title is a button.** A title-level text primitive whose item is known draws as a real `<button>`
 when the sheet is interactive (`frontend/src/lib/curated/primitives/Text.svelte:213-215`). The click —
@@ -331,16 +333,22 @@ The two are different, and the difference is a decision, not drift.
 - **The writer is gated by the contract.** A plan is stored as the validated model's own JSON
   (`services/curated_record.py:24`), with the schema version and the four contract versions in its
   `provenance`. A plan that does not validate is not stored.
-- **The reader trusts the stored artifact.** `GET /api/editions/{id}/plan?frame=<frame>` serves the
-  stored row **as it was written**, with no re-validation
-  (`backend/app/api/v1/editions.py:460-489`). A plan stored before a field was removed still carries
-  that field; re-validating it through today's model would turn a readable edition into a 500 (the
-  route's comment cites the dev paper's No. 5: a removed `hard_edge` on 477 primitives). The reader
-  draws what it knows and ignores the rest.
+- **The reader wire is the projection of the stored artifact (ADR-0196).** The stored row is the
+  judge/critic view and is never re-validated (`app.services.edition_plans.page_plan`). The reader
+  fetches `GET /v1/editions/{id}/plan?frame=<frame>[&page=<n>]` (via the SvelteKit route): the
+  projection in `app.services.reader_plan`, whose field sets are pinned to `page-plan.ts` and to
+  the reader components' reads by `backend/tests/test_reader_plan.py`. `ledger`, `findings`,
+  `score`, `printed_bodies`, `provenance`, `badness`, `scale_step` and each page's fit records
+  never cross the wire; a plan stored before a field was removed still answers 200 (its stored row
+  is judged intact, and the wire drops removed fields instead of re-validating them into a 500).
+  The dev paper's removed `hard_edge` on No. 5 is the regression test.
 - **The read is scoped.** The plan read takes `user_id`; another reader's edition has no plan and
   answers 404, exactly as an unknown frame does (`services/edition_plans.py:17`).
-- **The browser never calls FastAPI.** The SvelteKit route reads the internal API as the signed-in
-  reader and returns the plan gzipped (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`).
+- **The browser never calls FastAPI.** The SvelteKit route reads `/plan/wire` as the signed-in
+  reader and streams the gzip-9 bytes stored at publish with `Content-Encoding: gzip`, the stored
+  strong ETag, a 304 on `If-None-Match` and `Cache-Control: private, max-age=31536000, immutable`
+  (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). `edition_plan_wire` (migration
+  0043) holds one row per frame (`page_n = 0`) and per page; the read never compresses.
 
 ## The style as data
 

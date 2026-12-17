@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from sqlalchemy import text
 
@@ -39,6 +39,17 @@ _READ = text(
     " WHERE user_id = :user_id AND edition_id = :edition_id AND frame_id = :frame_id"
 )
 
+_INSERT_WIRE = text(
+    "INSERT INTO edition_plan_wire"
+    " (edition_id, frame_id, user_id, page_n, gzip, etag)"
+    " VALUES (:edition_id, :frame_id, :user_id, :page_n, CAST(:gzip AS bytea), :etag)"
+)
+
+_READ_WIRE = text(
+    "SELECT gzip, etag FROM edition_plan_wire"
+    " WHERE user_id = :user_id AND edition_id = :edition_id"
+    " AND frame_id = :frame_id AND page_n = :page_n"
+)
 
 class EditionPagePlanRepo(BaseRepository):
     """The page plans of one reader's curated editions."""
@@ -73,6 +84,48 @@ class EditionPagePlanRepo(BaseRepository):
         )
         plan = result.scalar_one_or_none()
         return plan if isinstance(plan, dict) else None
+
+    async def add_wire(
+        self, *, edition_id: uuid.UUID, artifacts: Iterable[Mapping[str, object]]
+    ) -> None:
+        """Write the precompressed readable slices of one edition's frames, once.
+
+        `artifacts` are `{frame_id, page_n, gzip, etag}` rows computed at publish by
+        `app.services.reader_plan`: `page_n = 0` is the whole frame, `n` one page.
+        The caller owns the transaction; the rows are write-once like the plans.
+        """
+        rows = [
+            {
+                "edition_id": edition_id,
+                "frame_id": artifact["frame_id"],
+                "user_id": self.user_id,
+                "page_n": artifact["page_n"],
+                "gzip": artifact["gzip"],
+                "etag": artifact["etag"],
+            }
+            for artifact in artifacts
+        ]
+        if rows:
+            await self.session.execute(_INSERT_WIRE, rows)
+
+    async def read_wire(
+        self, *, edition_id: uuid.UUID, frame_id: str, page_n: int
+    ) -> tuple[bytes, str] | None:
+        """One stored slice's gzip bytes and ETag, or `None` when it was not stored."""
+        row = (
+            await self.session.execute(
+                _READ_WIRE,
+                {
+                    "user_id": self.user_id,
+                    "edition_id": edition_id,
+                    "frame_id": frame_id,
+                    "page_n": page_n,
+                },
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return bytes(row[0]), str(row[1])
 
 
 def _json(plan: Mapping[str, object]) -> str:

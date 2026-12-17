@@ -2,14 +2,20 @@
 
 **Where.** Base `0ddc4e9c1` (`origin/land/final5`), worktree `/tmp/wt-ppw1`, branch `lane/page-plan-wire-1`.
 
-**Brief + study read.** Projection of the reader wire (drop ledger/findings/critic/judge fields, keep judge view server-side),
-per-page split (first sheet ≤ ~5 KB gzip), precompressed bytes + ETag at publish (no per-request gzip-9/brotli-11), identity proof.
+**Done (wip).** Reader-plan projection `backend/app/services/reader_plan.py` (48 primitive fields, page/plan
+fields pinned to `page-plan.ts` and component reads; `page.refs`/`page.blocks` kept — both read by the reader),
+per-page split + first-page slice, migration `0043 edition_plan_wire` (gzip-9 + strong ETag stored at publish in
+`edition_writer`), `/plan` projected + 304 + immutable cache, `/plan/wire` raw gzip/identity hop for the SvelteKit
+route, SvelteKit route streams stored bytes, reader state loads `?page=1` then per page; fake-api updated; openapi +
+generated client regenerated; ADR-0196 + docs updated; rederive ran.
 
-**Premise corrections found in recon (to document in the report):**
-- `page.refs` IS read by the reader: `frontend/src/lib/reader/memory.ts:62-78` `seenItemIds` (via `state.svelte.ts:740`, page passes). Keeping it.
-- `page.blocks` IS read by `frontend/src/lib/reader/frameContinuity.ts:4-8` (`mapFramePage`, called from `state.svelte.ts:884`). Keeping it.
-- `continued_from`/`continued_on` are only read by the review inspector; kept conservatively (in `page-plan.ts` `Page`, tiny).
+**Measured (dev DB, gzip-9, mtime 0).** no1-60 (799d65e3): stored 954,783/92,251 → reader 563,982/31,622; first
+page slice 1,184 B; max page 5,640 B. huge-263 (f7bbd432): 6,520,504/913,313 → 2,032,926/121,959; first page 2,251 B.
 
-**Next command.** Red tests first: backend `tests/test_reader_page_plan.py` (projection + split + precompress + 304), frontend plan route server test, identity render test.
+**Next command.** Run checks: static on changed files, check_sizes --changed 0ddc4e9c1, static_delta, frontend
+`npm run check`, slow tests against `/tmp/ppw1/testdb_url.txt` (disposable Postgres on 5432), then commit; rederive
+at final commit; tip-audit --require-tip; log-lint; worklog.
 
-**Last thing that worked.** `git coworktree add` worktree created; recon files read.
+**Last thing that worked.** Fast + slow suite for the wire: `TEST_DATABASE_URL=$(cat /tmp/ppw1/testdb_url.txt) uv run
+pytest tests/test_edition_plan_wire.py tests/test_edition_plan_api.py tests/test_curated_page_plans_repo.py -q` → 27
+passed; `npx vitest run src/lib/reader src/lib/curated src/routes/api/editions` → 49 files / 445 tests passed.

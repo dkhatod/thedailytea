@@ -846,9 +846,9 @@ export class ReaderState {
   const intent = ++this.frameIntent;
   this.pendingFrame = null;
   this.frameNotice = null;
-  const url = (name: string) => base.replace(/[^/]+$/, name);
-  const read = async (name: string) => {
-   const response = await fetch(url(name));
+  const url = (name: string, page?: number) => `${base.replace(/[^/]+$/, name)}${page === undefined ? '' : `?page=${page}`}`;
+  const read = async (name: string, page?: number) => {
+   const response = await fetch(url(name, page));
    if (!response.ok) return { status: response.status, plan: null };
    const plan = await response.json() as PagePlan;
    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
@@ -857,10 +857,14 @@ export class ReaderState {
    return { status: response.status, plan };
   };
   try {
-   let result = await read(frame);
+   // The first open reads the first sheet alone (`?page=1`); the rest arrives per page.
+   // A frame switch needs the whole plan to match the reader's place, so it reads it whole.
+   const old = this.plan;
+   const firstPage = old ? undefined : 1;
+   let result = await read(frame, firstPage);
    if (intent !== this.frameIntent) return;
    if (frame === 'phone' && result.status === 404) {
-    result = await read('a4');
+    result = await read('a4', firstPage);
     if (intent !== this.frameIntent) return;
     this.frameNotice = 'The phone edition is not available. Showing A4 instead.';
    }
@@ -868,7 +872,9 @@ export class ReaderState {
     this.frameNotice = 'The edition could not be loaded. Try again.';
     return;
    }
-   if (result.plan.frame_id === 'a4') { this.printPlan = result.plan; this.printNotice = null; }
+   const plan = result.plan;
+   const pages = plan.page_count ?? plan.pages.length;
+   if (plan.frame_id === 'a4') { this.printPlan = plan; this.printNotice = null; }
    if (frame === 'phone' && !this.printPlan) {
     void read('a4').then((print) => {
      if (intent !== this.frameIntent) return;
@@ -878,18 +884,33 @@ export class ReaderState {
      if (intent === this.frameIntent) this.printNotice = 'The A4 print edition could not be loaded. Try again.';
     });
    }
-   const old = this.plan;
    const remembered = this.awaitingInitialPlan && !this.interacted
-    ? readPosition(this.editionKey, result.plan.pages.length, result.plan.frame_id) : null;
-   const index = old ? mapFramePage(old, this.currentPageIndex(), result.plan) : remembered ?? 0;
-   if ((old && old.frame_id !== result.plan.frame_id && index === null) || (!old && this.interacted)) {
-    this.pendingFrame = result.plan;
+    ? readPosition(this.editionKey, pages, plan.frame_id) : null;
+   const index = old ? mapFramePage(old, this.currentPageIndex(), plan) : remembered ?? 0;
+   if ((old && old.frame_id !== plan.frame_id && index === null) || (!old && this.interacted)) {
+    this.pendingFrame = plan;
     this.frameNotice = 'Your place could not be matched in the other layout.';
     return;
    }
-   this.source.edition.pagePlan = result.plan;
+   this.source.edition.pagePlan = plan;
    this.awaitingInitialPlan = false;
    if (index !== null) this.gi = this.groupFor(index);
+   if (old || plan.pages.length >= pages) return;
+   let loaded = plan;
+   for (let n = loaded.pages.length + 1; n <= pages; n++) {
+    if (intent !== this.frameIntent) return;
+    const next = await read(frame, n);
+    if (intent !== this.frameIntent) return;
+    const page = next.plan?.pages.find((candidate) => candidate.n === n);
+    if (!page) {
+     this.requestedFrame = null;
+     this.frameNotice = 'The edition could not be loaded. Try again.';
+     return;
+    }
+    loaded = { ...loaded, pages: [...loaded.pages, page] };
+    this.source.edition.pagePlan = loaded;
+    if (loaded.frame_id === 'a4') this.printPlan = loaded;
+   }
   } catch {
    if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
   }

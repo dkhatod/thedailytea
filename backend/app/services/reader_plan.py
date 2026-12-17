@@ -1,0 +1,283 @@
+"""The reader's page-plan wire: projected fields, per-page slices, precompressed bytes.
+
+A stored plan is the whole artifact: the ledger, findings, the critic's score,
+provenance and each page's fit records are read by the judge/critic and review
+station (`app.curated.critic`, `app.curated.dev.review`) off the stored row. The
+reader draws a much smaller document: only the fields `frontend/src/lib/curated/
+page-plan.ts` declares and the reader's components read (ADR-0196). This module is
+the one owner of that projection, the per-page split and the canonical bytes:
+
+- `reader_plan(stored)` keeps the reader's fields and drops every judge field; the
+  field set is pinned to `page-plan.ts` by `backend/tests/test_reader_plan.py`.
+- `slice_plan(projected, n)` returns one page's slice (metadata + that page's
+  reading-order refs), so the first sheet travels alone (~1-2 kB gzip).
+- `wire_artifacts(stored)` builds the canonical JSON, its gzip-9 bytes and a strong
+  ETag per slice. `edition_writer` stores them at publish (`edition_plan_wire`);
+  the API answers a cached read from the stored bytes and never compresses per
+  request.
+
+`page_count` is the one wire-only field: it states the full plan's page count on a
+page slice, so the reader knows how many pages to ask for.
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+#: Top-level fields the reader wire carries (pinned to `PagePlan` in page-plan.ts).
+READER_PLAN_FIELDS = (
+    "schema_version",
+    "edition_id",
+    "frame_id",
+    "palette",
+    "print_palette",
+    "pages",
+    "reading_order",
+    "native_face",
+    "page_count",
+)
+
+#: The judge/critic view's top-level fields, kept on the stored row and never sent.
+DROPPED_PLAN_FIELDS = (
+    "provenance",
+    "badness",
+    "scale_step",
+    "ledger",
+    "printed_bodies",
+    "findings",
+    "score",
+)
+
+#: Page fields the reader draws (`Page.svelte` and the reader state).
+READER_PAGE_FIELDS = (
+    "n",
+    "role",
+    "section",
+    "stock",
+    "palette",
+    "primitives",
+    "blocks",
+    "refs",
+)
+
+#: Page fields the review station or the fit search reads and the reader never draws.
+DROPPED_PAGE_FIELDS = (
+    "desk",
+    "shape",
+    "slack_px",
+    "fit",
+    "feats",
+    "rids",
+    "air",
+    "finding",
+    "reasons",
+    "continued_from",
+    "continued_on",
+)
+
+#: Primitive fields the reader's components and drawing helpers read (`Primitive`).
+READER_PRIMITIVE_FIELDS = (
+    "type",
+    "x_px",
+    "y_px",
+    "w_px",
+    "h_px",
+    "role",
+    "cut",
+    "size_px",
+    "line_px",
+    "caps",
+    "tracking_px",
+    "initial_lines",
+    "initial_text",
+    "initial_font_px",
+    "end_mark",
+    "lines",
+    "item_id",
+    "open_item_id",
+    "page_ref",
+    "franchise_id",
+    "slot",
+    "edges",
+    "picture_focal",
+    "picture_scale",
+    "anchor",
+    "picture_item_id",
+    "group_id",
+    "alt",
+    "credit",
+    "src",
+    "play",
+    "badge",
+    "marks_filled",
+    "marks_of",
+    "tone",
+    "align",
+    "form",
+    "shape",
+    "transform",
+    "clip",
+    "z",
+    "opacity",
+    "blend",
+    "filter",
+    "writing_mode",
+    "stroke_only",
+    "stroke_px",
+    "stroke_tone",
+)
+
+#: Primitive fields the reader never reads: four declared on its type but unused,
+#: three contract fields its type never declared, and any removed legacy field.
+DROPPED_PRIMITIVE_FIELDS = (
+    "block_index",
+    "initial_w_px",
+    "line_index",
+    "note_n",
+    "kind",
+    "numbers",
+    "picture_rendition",
+)
+
+_PAGE_FIELDS = frozenset(READER_PAGE_FIELDS)
+_PRIMITIVE_FIELDS = frozenset(READER_PRIMITIVE_FIELDS)
+
+
+@dataclass(frozen=True)
+class PlanWire:
+    """One slice's precompressed bytes and their strong ETag."""
+
+    gzip: bytes
+    etag: str
+
+
+def reader_page(page: Mapping[str, Any]) -> dict[str, Any]:
+    """One page's reader fields, in the wire's order."""
+    out: dict[str, Any] = {}
+    for key in READER_PAGE_FIELDS:
+        if key == "primitives":
+            raw = page.get("primitives", [])
+            out[key] = [reader_primitive(p) for p in raw if isinstance(p, Mapping)]
+        elif key in page:
+            out[key] = page[key]
+    return out
+
+
+def reader_primitive(primitive: Mapping[str, Any]) -> dict[str, Any]:
+    """One primitive's reader fields (nested drawing values stay whole)."""
+    return {key: value for key, value in primitive.items() if key in _PRIMITIVE_FIELDS}
+
+
+def reader_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
+    """Project one stored plan to the fields the reader draws.
+
+    The stored plan is never mutated. Nested values (palette, a primitive's lines or
+    shape) are shared by reference because a stored plan is write-once: no caller may
+    edit what it returns.
+    """
+    raw_pages = plan.get("pages", [])
+    pages = [reader_page(page) for page in raw_pages if isinstance(page, Mapping)]
+    out: dict[str, Any] = {}
+    for key in READER_PLAN_FIELDS:
+        if key == "pages":
+            out[key] = pages
+        elif key == "page_count":
+            out[key] = len(pages)
+        elif key in plan:
+            out[key] = plan[key]
+    return out
+
+
+def slice_plan(projected: Mapping[str, Any], page_n: int | None) -> dict[str, Any] | None:
+    """One page of a projected plan, or the whole plan for `None`.
+
+    The slice carries the plan's metadata, only that page's primitives and only that
+    page's reading-order refs: `orderedPrimitives` ranks a page's own refs, so the
+    filtered order draws the same page. `None` when the plan has no such page.
+    """
+    if page_n is None:
+        return dict(projected)
+    pages = projected.get("pages", [])
+    chosen = [page for page in pages if page.get("n") == page_n]
+    if not chosen:
+        return None
+    out = {key: value for key, value in projected.items() if key not in ("pages", "reading_order")}
+    if "reading_order" in projected:
+        out["reading_order"] = [
+            ref for ref in projected["reading_order"] if ref.get("page_n") == page_n
+        ]
+    out["pages"] = chosen
+    return out
+
+
+def json_bytes(document: Mapping[str, Any]) -> bytes:
+    """Canonical JSON bytes: sorted keys, compact separators, UTF-8.
+
+    The same document always yields the same bytes, so the publish-time gzip and its
+    ETag do not depend on dict insertion order.
+    """
+    return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+
+
+def gzip_bytes(body: bytes) -> bytes:
+    """Gzip-9 with a fixed mtime: deterministic bytes for a deterministic ETag."""
+    return gzip.compress(body, compresslevel=9, mtime=0)
+
+
+def etag_for(body: bytes) -> str:
+    """A strong ETag naming these exact bytes."""
+    return '"' + hashlib.sha256(body).hexdigest() + '"'
+
+
+def wire_body(plan: Mapping[str, Any], page_n: int | None = None) -> bytes:
+    """The canonical JSON one slice of a stored plan answers with."""
+    sliced = slice_plan(reader_plan(plan), page_n)
+    if sliced is None:
+        raise ValueError(f"the plan has no page {page_n}")
+    return json_bytes(sliced)
+
+
+def wire_artifacts(plan: Mapping[str, Any]) -> dict[int, PlanWire]:
+    """Every precompressed slice of one plan: `0` is the whole plan, `n` page `n`."""
+    projected = reader_plan(plan)
+    full = gzip_bytes(json_bytes(projected))
+    out: dict[int, PlanWire] = {0: PlanWire(gzip=full, etag=etag_for(full))}
+    for page in projected["pages"]:
+        page_n = page["n"]
+        sliced = slice_plan(projected, page_n)
+        assert sliced is not None
+        packed = gzip_bytes(json_bytes(sliced))
+        out[page_n] = PlanWire(gzip=packed, etag=etag_for(packed))
+    return out
+
+
+def _write_fixture() -> None:
+    """Write the reader fixture the DOM equality test reads (`--write`)."""
+    root = __import__("pathlib").Path(__file__).resolve().parents[3]
+    full_path = root / "frontend/src/lib/curated/fixtures/lead.json"
+    out_path = root / "frontend/src/lib/curated/fixtures/lead-reader.json"
+    stored = json.loads(full_path.read_text())
+    projected = reader_plan(stored)
+    document = {
+        "full": projected,
+        "pages": [slice_plan(projected, page["n"]) for page in projected["pages"]],
+    }
+    out_path.write_text(
+        json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
+    )
+
+
+if __name__ == "__main__":
+    import sys
+
+    if "--write" in sys.argv:
+        _write_fixture()
+    else:
+        print("usage: reader_plan.py --write   (writes frontend/src/lib/curated/fixtures/lead-reader.json)")
