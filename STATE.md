@@ -37,6 +37,9 @@ Branch `lane/refresh-10x-1` from `origin/land/final5` = `90565a148`. Worktree `/
 `.../data/source-grab-10x-2026-12-17/` (`analyze.py` recomputes every table). Worklog
 `evidence/worklogs/lanes/refresh-10x-1.md`.
 
-## Next command
+## Final state
 
-Re-run the tip probe on the final commit, copy raw data, commit, final `rederive.py` + report.
+40 commits on `lane/refresh-10x-1`; tip measurement at the final code: warm p50 10 323 ms (base 12 373).
+Final checks: verify-static-changed green (20 files), check_sizes 0 over budget, seam gate passed (plugins =
+gated review note), rederive clean, tip-audit 69/70 (suite receipt = lander's), owning tests 301 + 10 DB pass.
+Scratch DBs dropped; raw data + `analyze.py` + `grab_stub_probe.py` in the shared records dir.
