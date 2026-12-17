@@ -21,11 +21,19 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
   --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
 - a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs plus the
-  suite receipt) resolves mechanically (`--ours`), the merge commits, `scripts/rederive.py`
-  rewrites the derived files and the train commits them;
-- a conflict with **any** non-derived path **stops**, names the lane and the files, and leaves the
+  suite receipt) or the lander's own state page (`TRAIN_OWNED`: `STATE.md`) resolves mechanically
+  (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and the train
+  commits them; the train writes its own `STATE.md` at the tip;
+- a conflict with **any** other path **stops**, names the lane and the files, and leaves the
   train at the last good merge. A train never hand-resolves a code conflict -- that is a pass-2
   lane's job.
+
+**Measured on the 25 reviewed-clean lanes queued at `c7178e1f5`** (`--dry-run`): 22 conflict on
+`STATE.md` (every lane writes one at its tip), 22 on the census/stamps, 15 on the hand-maintained
+`docs/projection-layer-design.md` and 5 on `scripts/tests/test_check_sizes_write_tree.py` (recorded
+budgets) -- so a strict "rederive set only" train would stop at merge 1 on the current queue. The
+train keeps the lander's `STATE.md` and writes its own; the other hand-maintained docs/tests stay
+pass-2 lane work and stop the train by name.
 
 **At the tip.** `scripts/rederive.py` on the clean tree (commit what it rewrote, derived only) ->
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the
@@ -98,6 +106,13 @@ DERIVED = frozenset(
         land_check.RECEIPT,
     }
 )
+
+#: The lander's own state page. Every lane writes one at its tip, so 22 of the current 25 queued
+#: branches conflict on `STATE.md` the moment they join a train; the train **is** the lander, so
+#: it keeps the page (`--ours`) and writes its own at the tip. A conflict beside any other
+#: non-derived path still stops the train.
+TRAIN_OWNED = frozenset({"STATE.md"})
+STATE = "STATE.md"
 
 
 @dataclass(frozen=True)
@@ -233,9 +248,7 @@ def verdict_status(root: Path, lane: str) -> tuple[int, str]:
         return REFUSED, f"{lane}: {refused.reason}"
 
 
-def predicted_conflicts(
-    root: Path, ours: str, theirs: str, run: Runner = proc.run
-) -> list[str]:
+def predicted_conflicts(root: Path, ours: str, theirs: str, run: Runner = proc.run) -> list[str]:
     """The paths `merge-tree` names as conflicted, without touching index or worktree."""
     ran = _git(root, "merge-tree", "--write-tree", "--name-only", ours, theirs, run=run)
     if ran.code != 1:
@@ -291,12 +304,19 @@ def plan(
 
 
 def print_plan(plan_: Plan) -> None:
-    """One line per lane: its verdict, whether it is skipped, and what its merge will conflict on."""
+    """One line per lane: its verdict, skip state, and what its merge will conflict on."""
     for row in plan_.rows:
         where = "skip (already in the base)" if row.skipped else "merge"
         if row.conflicts:
             clashes = ", ".join(
-                f"{path}{' (derived)' if path in DERIVED else ' (NOT derived)'}"
+                f"{path}"
+                + (
+                    " (derived)"
+                    if path in DERIVED
+                    else " (train-owned)"
+                    if path in TRAIN_OWNED
+                    else " (NOT derived)"
+                )
                 for path in row.conflicts
             )
         else:
@@ -463,7 +483,7 @@ def run(
                 ).stdout.splitlines()
                 if line.strip()
             ]
-            foreign = [path for path in conflicted if path not in DERIVED]
+            foreign = [path for path in conflicted if path not in DERIVED | TRAIN_OWNED]
             if not conflicted or foreign:
                 _git(tree, "merge", "--abort", run=run_proc)
                 named = ", ".join(foreign or ["unknown (git reported no conflicted path)"])
@@ -505,6 +525,11 @@ def run(
     if _rederive_and_commit(tree, "chore(pins): re-derive at the train tip", cmds, run_proc):
         print(f"land-train: STOP at the tip: the re-derive refused ({tree})", flush=True)
         return REFUSED
+    if (tree / STATE).exists():
+        (tree / STATE).write_text(state_page(active, base_sha), encoding="utf-8")
+        if _commit(tree, f"docs(state): land train of {len(active)} lane(s)", run_proc) != 0:
+            print(f"land-train: STOP at the tip: could not write {STATE} ({tree})", flush=True)
+            return REFUSED
     suite_code = cmds.suite(tree)
     if suite_code != 0:
         print(
@@ -533,8 +558,7 @@ def run(
     floor_code = cmds.floor_check(tree, base_sha)
     if floor_code != 0:
         print(
-            f"land-train: STOP at the tip: floor check exit {floor_code} — nothing pushed "
-            f"({tree})",
+            f"land-train: STOP at the tip: floor check exit {floor_code} — nothing pushed ({tree})",
             flush=True,
         )
         return REFUSED
@@ -591,6 +615,20 @@ def run(
     return 0
 
 
+def state_page(rows: Sequence[Row], base_sha: str) -> str:
+    """The train's own `STATE.md`: the lanes, the floor, and what the receipt on top means."""
+    lanes = "\n".join(f"- `{row.lane}` @ `{row.sha[:10]}`" for row in rows)
+    return (
+        "# Land train — state\n\n"
+        f"One train on floor `{base_sha[:10]}`: {len(rows)} reviewed-clean lane(s) merged with "
+        "`--no-ff`, one `land-suite` at this tip, receipt committed alone on top of this page.\n\n"
+        f"{lanes}\n\n"
+        "Next: `make tip-audit ARGS=--require-tip` and `make land-check BASE=<floor>` at the "
+        "receipt commit; intermediate merges carry no green receipt (`tip-audit` reads HEAD "
+        "only — the bisect caveat in `docs/harness/HOWTO-tooling.md`).\n"
+    )
+
+
 def _shell_cmd(text: str) -> Callable[..., int]:
     """A `--<stage>-cmd` seam: one shell command run in the train tree, its exit code the answer."""
 
@@ -605,7 +643,9 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("lanes", nargs="*", help="the ordered lane branches to land")
-    parser.add_argument("--base", metavar="REF", help="the floor to build on (default origin/land/final5)")
+    parser.add_argument(
+        "--base", metavar="REF", help="the floor to build on (default origin/land/final5)"
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--integration", default=INTEGRATION)
