@@ -16,8 +16,14 @@
 - Study data: `harness-local/.../data/curated-prune-2026-12-16/levers2.json` + `levers2.md`.
 - Worklog: `evidence/worklogs/lanes/curated-prune-levers-2.md`.
 
-**Next command:** `make rederive` then `make tip-audit ARGS=--require-tip` at the final commit; check the
-`verify-changed` selected-suite background run (`make tests FILES=... TIMEOUT=2300`).
+**Checks at the tip:** `verify-static-changed BASE=3b2992c3e` green (5 files); `static_delta --base
+3b2992c3e` PASS; `check_sizes --changed` 0 over (arrange.py 337/338, search.py 359/369, new
+arrangement_offer.py 38); `rederive` ran (census 95, report unchanged, scenarios re-read green);
+`tip-audit --require-tip` **65/66**: the one red is the lander's `suite green at this tree` receipt
+(read at e058b0691 = `origin/land/final5`; reproduced at base 3b2992c3e: 65/67). `make verify-changed`:
+static green, its `make tests` stage (254 files) was killed at the 600 s timebox and re-run with
+`TIMEOUT=2300` in the background (`make tests FILES="$(cat /tmp/cpl2-run/files.txt)" TIMEOUT=2300`).
+**Next command:** land after `lane/curated-prune-templates`; the lander runs `make land-suite`.
 
 **Open question:** the `+0.5`/`+1.0` scale steps (1 010 ms/issue) wait on the budget-as-input design;
 pruning the ladder drops `composed_calls` 55 -> 33/frame (bound 5 -> 3, trials 10 -> 6).
