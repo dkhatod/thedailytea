@@ -322,7 +322,7 @@
    "module": "scripts/check_comments.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 10,
+   "prints": 11,
    "targets": [
     "check-comments",
     "verify-static",
@@ -330,7 +330,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 581,
+   "lines": 623,
    "tool": "",
    "cls": "different",
    "why": "gate: unmarked comments over the area pin; exit is the verdict"
@@ -1939,11 +1939,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 85,
+   "total": 86,
    "code": 41,
    "docs": 11,
    "tests": 20,
-   "records": 13,
+   "records": 14,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2072,9 +2072,9 @@
    ]
   },
   "tip-audit": {
-   "total": 75,
+   "total": 74,
    "code": 26,
-   "docs": 4,
+   "docs": 3,
    "tests": 12,
    "records": 33,
    "code_files": [
@@ -3019,7 +3019,7 @@
    "renderer": 34,
    "printer": 54
   },
-  "orphan_lines": 39873,
+  "orphan_lines": 39915,
   "views_without_ir": 0
  }
 }
