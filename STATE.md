@@ -6,6 +6,8 @@ the Linux container re-run (`docker run … ubuntu:24.04`).
 
 **Open question:** none blocking.
 
+**Checks to run at the tip:** `make tip-audit ARGS=--require-tip`, `make log-lint`, `rederive.py`.
+
 **Last thing that worked:** reproduced the CI red on Linux (ubuntu:24.04 container via OrbStack):
 
 - 20-file set at `4be8047f5` (base `3ba49ad90`): 245 passed, 2 failed. One is the container's
