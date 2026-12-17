@@ -21,10 +21,16 @@ frontend suite passed (11 Playwright smoke in 12.4 s, Vitest green) with no
 `ERR_MODULE_NOT_FOUND`. Origin `land/final5` stayed at `34d5c55b4`; both scratch train worktrees
 were removed.
 
-**Next command.** Final checks at this commit (`make verify-changed BASE=34d5c55b4`, `check_sizes
---changed 34d5c55b4`, `static_delta --base 34d5c55b4`, seam gate, `rederive.py`, `tip-audit
---require-tip`, `make log-lint`) and land the branch (single landing: trains are not usable until
-this lands).
+**Final checks at `d0c46d32b`.** `make verify-changed BASE=34d5c55b4` green (95 passed, 1
+skipped; static 6.9 s + tests 75.8 s = 84.3 s, peak 392 MB). `check_sizes --changed 34d5c55b4`:
+6 changed files, 0 over budget/ceiling. `static_delta --base 34d5c55b4`: PASS, 0 introduced.
+Seam gate: no seam touches. `rederive.py`: every pin matches, 0 of 4 walls to re-read. `tip-audit
+--require-tip`: 69/70, the one red is the stale suite receipt (the lander's). `make log-lint
+ARGS="--repo /tmp/wt-lttp"`: this log clean; 36 pre-existing tracked logs red. Scrub: 6
+pre-existing findings, none from this lane.
+
+**Next command.** Land `lane/land-train-tree-provision` (single landing; trains are not usable
+until this lands). Then the 18 trainable lanes in `QUEUE-PLAN.md` can train.
 
 **Open question (next lane).** The 4-lane scratch train still stops at `dead-code-prune-1` on 3
 page-hash tests red (`backend/tests/test_page_hashes.py::test_the_three_cheap_days_still_hash_to_their_baseline`
