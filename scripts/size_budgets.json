@@ -1129,7 +1129,7 @@
   "backend/tests/test_worker_payload.py": 56,
   "backend/tests/wall_fixtures.py": 119,
   "evidence/projection/census.py": 777,
-  "evidence/projection/census_classes.py": 165,
+  "evidence/projection/census_classes.py": 133,
   "evidence/tier/counts.py": 85,
   "frontend/src/lib/atlas/AtlasChart.svelte": 428,
   "frontend/src/lib/atlas/AtlasControls.svelte": 79,
