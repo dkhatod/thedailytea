@@ -79,9 +79,7 @@ REFUSED = 2
 
 def names_50(rows: Mapping[str, int]) -> list[str]:
     """The sorted names at or above `SMALL_FILE_LINES`: both pins hash this one list shape."""
-    return sorted(
-        rel for rel, count in rows.items() if count >= check_sizes.SMALL_FILE_LINES
-    )
+    return sorted(rel for rel, count in rows.items() if count >= check_sizes.SMALL_FILE_LINES)
 
 
 def pin(names: Sequence[str]) -> str:
@@ -89,9 +87,7 @@ def pin(names: Sequence[str]) -> str:
     return hashlib.sha256("\n".join(names).encode()).hexdigest()
 
 
-def pins_of(
-    budgets: Mapping[str, int], files: Sequence[tuple[str, int, int]]
-) -> tuple[str, str]:
+def pins_of(budgets: Mapping[str, int], files: Sequence[tuple[str, int, int]]) -> tuple[str, str]:
     """(PINNED_ROWS_50, PINNED_WRITTEN_50) from the recorded table and the measured tree files."""
     written = {rel: size for rel, size, _ceiling in files}
     return pin(names_50(budgets)), pin(names_50(written))
@@ -184,9 +180,7 @@ def run(root: Path, write: bool) -> int:
         check_sizes_guard.refuse_raised_budgets(set(sizes), sizes, post)
         reasons_file = root / REASONS
         reasons = (
-            json.loads(reasons_file.read_text(encoding="utf-8"))
-            if reasons_file.is_file()
-            else {}
+            json.loads(reasons_file.read_text(encoding="utf-8")) if reasons_file.is_file() else {}
         )
         check_sizes_guard.refuse_unreasoned_new_debt(set(sizes), files, post, reasons)
     except SystemExit as exc:
@@ -250,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="exit 1 and name what drifted")
-    mode.add_argument("--write", action="store_true", help="lower stale rows and re-pin both hashes")
+    mode.add_argument("--write", action="store_true", help="lower stale rows, re-pin both hashes")
     args = parser.parse_args(argv)
     return run(ROOT, write=args.write)
 

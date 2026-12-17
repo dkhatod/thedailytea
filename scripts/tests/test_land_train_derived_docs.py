@@ -140,7 +140,7 @@ def _branch(tree: Path, floor: str, name: str, files: dict[str, str]) -> str:
 def _branch_with_pin(
     tree: Path, floor: str, name: str, files: dict[str, str], probe_rel: str
 ) -> str:
-    """`_branch` plus a new >= 50 file and the real `size_pins --write` re-pin (a budget conflict)."""
+    """`_branch` plus a new >= 50 file and a real `size_pins --write` re-pin (budget conflict)."""
     lt._git(tree, "checkout", "-q", "-b", name, floor)
     for rel, text in files.items():
         path = tree / rel

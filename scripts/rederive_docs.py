@@ -34,7 +34,8 @@ ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
 CONCEPTS_WRITER, CONCEPTS_MD = "scripts/concepts.py", "docs/concepts.md"
 QUOTES_WRITER = "scripts/projection_quotes.py"
 SIZE_WRITER = "scripts/size_pins.py"
-SIZE_BUDGETS, SIZE_PINS_TEST = "scripts/size_budgets.json", "scripts/tests/test_check_sizes_write_tree.py"
+SIZE_BUDGETS = "scripts/size_budgets.json"
+SIZE_PINS_TEST = "scripts/tests/test_check_sizes_write_tree.py"
 
 #: Every path these writers own; the train treats a conflict on one as mechanical.
 PATHS = frozenset(

@@ -21,7 +21,7 @@ named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
   --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
 - a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs, the
-  `rederive.DOC_PINS` docs and budget cluster, and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
+  `rederive.DOC_PINS` docs+budgets and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
   mechanically (`--ours`), the merge commits, `scripts/rederive.py` rewrites the derived files and
   the train commits them; the train writes its own `STATE.md` at the tip;
 - a conflict with **any** other path **stops**, names the lane and the files, and leaves the

@@ -1609,7 +1609,7 @@
   "scripts/seam_impact.py": 308,
   "scripts/setup.py": 1168,
   "scripts/showcase_png.py": 376,
-  "scripts/size_pins.py": 259,
+  "scripts/size_pins.py": 253,
   "scripts/static_delta.py": 341,
   "scripts/test_health.py": 342,
   "scripts/test_health_signals.py": 380,
