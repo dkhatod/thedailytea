@@ -308,3 +308,9 @@ tool = "type"
 kind = "attr-defined"
 count = 1
 reason = "`_rows` takes `conn: object`, so its `.execute` is an unknown attribute to pyrefly; every caller passes a duckdb connection"
+
+[[suppression]]
+file = "evidence/projection/census.py"
+kind = "missing-import"
+count = 1
+reason = "census.py runs as a script from evidence/projection, so its sibling census_tables resolves from the script's own directory at run time and not from pyrefly's import root."
