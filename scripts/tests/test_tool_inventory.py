@@ -40,8 +40,6 @@ import shutil
 import sys
 from pathlib import Path
 
-from harness.core import proc  # pyrefly: ignore[missing-import]
-
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
@@ -50,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
 import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
 import toolbelt_card  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from test_toolbelt_card import _resolves  # noqa: E402  # pyrefly: ignore[missing-import]
 
 MAKEFILE = REPO / "Makefile"
