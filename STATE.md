@@ -1,37 +1,32 @@
-# STATE — lane compose-prefix-cache-1
+# STATE — lane compose-prefix-cache-1 (FINAL)
 
-Base = `origin/land/final5` @ `34d5c55b4`; stacked `lane/compose-walk-speed-1-pass2` @ `9de37df36`
-merged (census_classes rows combined, pins re-derived: census 97/89/39, EXPECTED 174,
-reachable 312, §6 re-quoted; parity green re-read at 1ad949854). Worktree `/tmp/wt-cpc1`;
-branch `lane/compose-prefix-cache-1`. No merge, no push.
+Base `origin/land/final5` @ `34d5c55b4`; stacked `lane/compose-walk-speed-1-pass2` @ `9de37df36`
+merged (census 97 / 89 / 39, EXPECTED 174, reachable 312, §6 re-quoted; parity green re-read at
+1ad949854). Worktree `/tmp/wt-cpc1`; branch `lane/compose-prefix-cache-1`. **No merge, no push.**
 
-## Implemented (working tree, to be committed)
+## Result
 
-- A1 block/page prefix cache: render memo key now uses the block's own slots (`_slot_names`),
-  `TypeScale` content and `ItemFacts` content (equal copies hit; changed read misses);
-  `pour_cached.py` content-addressed pour results for pinnable sections (offset/reserve/bound/
-  style/frame/cuts/edition/sections keys; fresh `Poured` lists), counters `hits["pour"]`;
-  part copy helper `part_ops.with_part` replaces hot `dataclasses.replace` calls (same frozen
-  value); `number_stamp.py` substring pre-check for `_appears`; inline atom count in
-  `printed_words_by_item`; true-LRU `MeasureMemo._bounded` with `move_to_end` on hits.
-- A2 witness matrix in `test_curated_flow_memo.py` (style copy, facts, cuts non-empty/ids/Cut
-  frozen, frame, step, settled, cut_ends, goodbye, candidate plan/arrangements/templates/
-  crowns/cover/treatments/reasons, cover finding, plan/no-candidate, blurb threshold).
-- A3 width invariance test in `test_curated_flow_fanout.py` (widths 1/2/4/8 identical bytes).
-- A4 `flow/budget.py` outer guard (deadline at walk step, settle pass, fill-window start,
-  section-ends head; `layout.budget_expired {stage, steps}`; R10 respected); `book.compose`
-  takes internal `deadline_s`; tests in `test_curated_budget.py`.
-- C4 true LRU + test; C5 RSS measured (parent 428-469 MB, child 297-302 MB at widths 2/4/8)
-  and documented in `fanout.py`; C3/C6 probe recorded (35 passes, tails-only 0, before==after 9,
-  cross-issue compose_key hits 0/128); docs `composition-engine-operating.md` updated.
+- A1–A4 implemented and tested: `flow/part_ops.py`, `flow/pour_cached.py`, `flow/budget.py`,
+  `flow/number_stamp.py`, `flow/crown_rules.py`, `flow/walk_reasons.py`; render memo content key
+  (block's own slots, TypeScale content, ItemFacts content); true-LRU `MeasureMemo._bounded`;
+  inline atom count in `printed_words_by_item`; faster `_appears`. Tests:
+  `test_curated_flow_prefix.py`, `test_curated_budget.py`, witness matrix in
+  `test_curated_flow_memo.py`, width invariance in `test_curated_flow_fanout.py`.
+- Paired `make bench` n=5 (no `--record`, pool_sha 3227f638, workers 2): base `92bc9d187` p50
+  4690 ms (load 9.51–8.29) vs tip p50 4700 ms (load 7.22–8.69): **Δ +10 ms; −0.45 s gate NOT
+  met — reported honestly**. Identity: edition_items sha b04f7af9 on all 5 issues; normalized
+  page_plan bytes identical every issue (1967270 B last); normalized sha differs only on issues 2
+  and 5 by `/score/binding` (random edition id). Data in shared
+  `records/studies/data/compose-prefix-cache-1/`.
+- Probes recorded: C3 (`c3_c6.json`: 35 passes, 9 stable, 0 tails-only, 0 printed-equal-with-diff),
+  C4 (`c4_memo_stores.json`: max briefs 252 / renders 4054 / bands 250 / composed 8), C5
+  (`c5_rss.json`: parent 428–469 MB, child 297–302 MB at widths 2/4/8; documented in `fanout.py`),
+  C6 (0 of 128 cross-issue compose_key duplicates). Shared study:
+  `records/studies/compose-prefix-cache-1-2026-12-17.md`. Worklog:
+  `evidence/worklogs/lanes/compose-prefix-cache-1.md`.
 
 ## Next command
 
-Paired `make bench` n=5 (base worktree `/private/tmp/wt-cpc1-base` @ 92bc9d187 vs tip, load
-recorded, no --record), identity check (edition_items sha, normalised page_plan bytes),
-verify-changed BASE=34d5c55b4, sizes/static/seam, rederive at FINAL commit, tip-audit
---require-tip, log-lint, shared study/data + worklog, final STATE.
-
-## Open question
-
-Bench delta vs the −0.45 s p50 gate at comparable load; report honestly if below.
+None for the lancer: reviewer reads the worklog, shared study/data and branch
+`lane/compose-prefix-cache-1`; final checks (verify-changed, sizes, static, seam, rederive at FINAL
+commit, tip-audit --require-tip, log-lint) are recorded in the worklog/report.
