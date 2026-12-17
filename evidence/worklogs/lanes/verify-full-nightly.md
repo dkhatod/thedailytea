@@ -2,7 +2,7 @@
 
 **Wall clock:** 20:17 → 20:5x (~40 min)   **Commands:** ~45   **Guarded seconds:** unknown
 **Tip at start:** `origin/land/final5` = `c7178e1f5`   **Tip at end:** the `chore(receipt)` commit that closes this lane
-**Files touched:** 2 workflows, 2 docs pages, 1 test file, 5 derived pins
+**Files touched:** 2 workflows, 2 docs pages, 1 test file, 2 explain registries, 5 derived pins
 
 ## 1. Where I started, and why there
 
@@ -63,6 +63,17 @@ Bought nothing:
 
 ## 4. Dead ends, with their price
 
+- **A new CI job has two registrations nobody's brief mentions.** `make verify-changed` came back red on
+  `test_explain.py::test_every_ci_step_is_either_a_gate_we_explain_or_a_declared_setup`
+  ("unclassified CI steps: nightly/slow-tests/Run slow tests …") and on
+  `test_explain_setup_steps.py::…` (the three blocking SETUP steps of the new job). The fix was two files:
+  a `StepRule` in `scripts/explain_shape_ci.py` (NOT `explain_shape_steps.py` — it is at 74/74 and its
+  own docstring says a rule moves to the CI block rather than the budget being raised) and three
+  `(workflow, job, step)` rows in `scripts/explain_setup_prerequisites.py`. Price: one 4-minute
+  `verify-changed` that I could not read in full (see below) + about 3 minutes of finding the owners.
+- **`make verify-changed | tail -40` loses the failure names.** verify-changed prints them above the
+  summary; the names survive in `.cache/tdt-last-failures.txt` (3 lines). Cost: one `head` that would have
+  been a re-run.
 - **"A comment cannot break a test" — it can.** `test_nightly_selector_escapes_cannot_leak_into_coverage_gate`
   failed because `_step_block` reads the coverage job's last step up to end-of-section, and the comment block I
   put *above* `slow-tests:` is inside that span. The word `selection` in my comment reddened a gate about the
@@ -112,9 +123,12 @@ tree instead of writing a sha it cannot know. It turned a 7-conflict merge into 
    the "on the machine making the change" sentence sit 15 lines apart; merge the stack first, then edit.
 2. A comment block above a job you add **lands inside the previous job's last step block** for every
    `_step_block`-based gate; the coverage gate forbids `selection`, `selector` and `escapes` in that span.
-3. `git merge` on two lanes' derived pins → resolve by taking one side, then `uv run python scripts/rederive.py`
-   twice (it stamps only a clean tree), then `python scripts/tip_audit.py --require-tip` to name what is left
-   (for me: only `evidence/suite_green.json`, i.e. run `make land-suite`).
+3. A new node in either workflow owes two registrations: `scripts/explain_shape_ci.py` (`StepRule`) and
+   `scripts/explain_setup_prerequisites.py` (`(workflow, job, step)` for each blocking setup step). The
+   census test names the step; reading `.cache/tdt-last-failures.txt` is faster than re-running.
+4. `git merge` on two lanes' derived pins → resolve by taking one side, then `uv run python
+   scripts/rederive.py` twice (it stamps only a clean tree), then `python scripts/tip_audit.py
+   --require-tip` to name what is left (for me: only `evidence/suite_green.json`, i.e. `make land-suite`).
 
 ## 9. Honest numbers
 

@@ -34,4 +34,9 @@ CI_STEP_RULES: tuple[StepRule, ...] = (
     StepRule(r"\bnpm audit\b", "ci-audit", "the node advisory gate"),
     StepRule(r"\bruff check \.", "verify-fast", "CI spells out verify-fast's python half"),
     StepRule(r"harness\.py check --fail-on-seam", "verify-docs", "verify-docs' first line"),
+    StepRule(
+        r"pytest backend/tests harness/tests -q -m slow",
+        "verify-full",
+        "the slow Python lane, nightly only: the other half of the suite `coverage` leaves out",
+    ),
 )
