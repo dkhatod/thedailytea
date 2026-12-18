@@ -21,6 +21,8 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No push; the wide gates named
 - Pre-existing base red surfaced by verify-changed: scheduled `ingest` jobs without a payload
   trigger defaulted to `manual`, skipping the `now - lead` freshness window; the worker now
   defaults an ingest job's missing trigger to `schedule`.
+- Touching `backend/app` turns on the vulture @60 ratchet; the merged floor's 8 new findings are
+  framework-route / test-facing false positives, triaged in `backend/vulture_whitelist.py`.
 
 ## Open question
 - Owner: should the live day's back/reading pages count as casts of equals, or should the crown

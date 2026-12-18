@@ -79,3 +79,31 @@ probe_scorecard = None
 _ = probe_scorecard  # unused function (backend/app/services/completeness.py:182)
 result_record = None
 _ = result_record  # unused function (backend/app/services/completeness.py:51)
+
+# `get_edition_plan` / `get_edition_plan_wire` — FastAPI `@router.get(...)` handlers; the router
+# registers and calls them from the decorator, which vulture does not trace. Framework-route
+# false positive (same mechanism as the pydantic validators above).
+get_edition_plan = None
+_ = get_edition_plan  # unused function (backend/app/api/v1/edition_plan.py:101)
+get_edition_plan_wire = None
+_ = get_edition_plan_wire  # unused function (backend/app/api/v1/edition_plan.py:157)
+
+# `IGNORED_FIELDS` / `READ_FIELDS` — the paper-shape field sets pinned by
+# `test_curated_walk_axis_repro.py`; vulture scans `backend/app` only, so a test-facing API has
+# no caller in its scan set. Test-facing API false positive (same mechanism as `law_share`).
+IGNORED_FIELDS = None
+_ = IGNORED_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:27)
+READ_FIELDS = None
+_ = READ_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:25)
+
+# `wire_body` / `DROPPED_*_FIELDS` — the reader-plan projection and its dropped-field tables,
+# pinned by `test_reader_plan.py` and `test_edition_plan_wire.py`. Test-facing API false positive
+# (same mechanism as `law_share`).
+wire_body = None
+_ = wire_body  # unused function (backend/app/services/reader_plan.py:241)
+DROPPED_PLAN_FIELDS = None
+_ = DROPPED_PLAN_FIELDS  # unused variable (backend/app/services/reader_plan.py:48)
+DROPPED_PAGE_FIELDS = None
+_ = DROPPED_PAGE_FIELDS  # unused variable (backend/app/services/reader_plan.py:71)
+DROPPED_PRIMITIVE_FIELDS = None
+_ = DROPPED_PRIMITIVE_FIELDS  # unused variable (backend/app/services/reader_plan.py:139)
