@@ -7,8 +7,8 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-18T11:50:59Z", "stamp": "observed", "cmd": "git coworktree add -b lane/workflow-eval-followups-1 /tmp/wt-wef1 origin/land/final5 && git merge --no-edit lane/workflow-eval-1-pass2", "exit": 0, "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git fetch origin && git rev-parse origin/land/final5", "exit": 0, "why": "read"}
-{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/workflow-eval-followups-1 /tmp/wt-wef1 origin/land/final5 && git merge --no-edit lane/workflow-eval-1-pass2", "exit": 0, "why": "lane start, fast-forward to 0a8577f81"}
 {"t": "2026-12-18T11:56:28Z", "stamp": "observed", "cmd": "git commit -m 'wip(lane): red-first tests for linked-worktree refusal and tracked floor snapshot'", "exit": 0, "why": "red-first commit bf288df77 (commit time)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_workflow_eval.py -q -k 'linked_worktree_claiming or every_why or floor_snapshot'", "exit": 1, "why": "red first: 2 failed (missing floor snapshot), 1 passed (refusal)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_workflow_eval.py -q -k linked_worktree_claiming", "exit": 1, "why": "mutation: neutered refusal branch (if False) -> 1 failed (exit 0 != 2); restored"}
@@ -25,6 +25,10 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "86/87; sole red lander suite_green.json receipt; 0 of 4 walls STALE"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/projection unchanged after floor extract; every pin matches"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py --repo /tmp/wt-wef1", "exit": 0, "why": "own worklog lint check"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/projection updated after worklog (records +1); committed 1e9ebc652"}
+{"t": "~12:26", "stamp": "derived", "cmd": "uv run python scripts/tip_stamps.py --refresh", "exit": 0, "why": "sabotage wall 64/64 in 477.6 s at 1e9ebc652 (stamp commit 56b96aae0)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at 56b96aae0: every pin matches, census unchanged, report green, 0 of 4 walls to re-read"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "86/87 at 56b96aae0; sole red lander suite_green.json; 0 of 4 walls STALE"}
 ```
 
 ## 1. Where I started, and why there
@@ -37,15 +41,16 @@ shared snapshot at `harness.core.home.shared_checkout()` = `/Users/dkat/Document
 
 ## 2. Premises corrected against the tree
 
-- **A verbatim full-snapshot copy would have moved the census and staled a wall.** The shipped
-  `latest.json` contains the strings `tip_stamps` (in `sources` and `conflicts.top_files`);
-  `evidence/projection/census.py`'s `consumers()` greps for `tip_audit|tip-audit|tip_inputs|tip_stamps`
-  and would count the new tracked file as a tip-audit code consumer (181→182), changing
-  `evidence/projection/census.json` and the projection doc. Census is one of the sabotage wall's 41
-  inputs, so that would mark the sabotage wall STALE and require a 409.7 s re-read. The tracked fixture
-  is therefore the **33-path `floor_metrics` extract** (same `as_of 2026-12-18T11:15:58Z` and exact
-  values, provenance fields kept, no census trigger strings); `rederive.py` reports census and
-  projection quotes unchanged.
+- **A verbatim full-snapshot copy adds a code consumer on top of the worklog drift.** The shipped
+  `latest.json` contains the census patterns (the wall-stamp key in `sources` and
+  `conflicts.top_files`), so a tracked copy under `scripts/` would be counted as a tip-audit code
+  consumer (code 33→34, total 181→182). The **33-path `floor_metrics` extract** keeps the same
+  `as_of 2026-12-18T11:15:58Z` values and provenance without that spurious code-consumer shift, so the
+  fixture itself moves nothing. The new lane worklog still names the audit and explain commands, which
+  adds one records consumer in `consumers()` (total 181→182); `rederive.py` refreshed
+  `evidence/projection/census.json` and projection quotes (committed `1e9ebc652`), and because census
+  is one of the sabotage wall's 41 inputs the wall was re-read with `tip_stamps.py --refresh`
+  (**64/64 in 477.6 s**, stamp committed `56b96aae0`).
 - **The why-floor test now reads a tracked file, not the untracked shared store.** It no longer calls
   `shared_checkout` and never skips; the shared store is an optional extra assertion only.
 
@@ -114,12 +119,16 @@ Reverted the verbatim 549-line snapshot copy (which would have changed census/wa
 - `check_sizes --changed 0a8577f81` — 1 changed file, **0 over budget, 0 over ceiling**.
 - `harness.py check --fail-on-seam --base 0a8577f81` — **no seam touches**, exit 0.
 - `workflow_eval.py --write/--check/--delta --records /tmp/wef1-scratch` — all exit 0; write
-  `as_of 2026-12-18T11:59:22Z`, inputs shared checkout, check green, delta first snapshot.
+  `as_of 2026-12-18T11:59:22Z`, inputs shared checkout, check green, delta first snapshot; rerun after
+  the wall refresh at `12:23:35Z` write/check/delta exit 0 (tip `3b048f13b`).
 - `verify_changed.py --base 0a8577f81` — **green: 13 passed, 0 skipped, 1 of 903 files selected,
   static 19.2 s + tests 65.5 s = 88.4 s** (wall 89 s) at `2ba99c550`.
-- `rederive.py` — census/projection unchanged; every pin matches (report/stamps re-run on the clean
-  final commit).
-- `tip_audit.py --require-tip` — 86/87; 0 of 4 walls STALE at `2ba99c550`; sole red is the lander's
+- `rederive.py` — after the worklog commit: census/projection updated (records consumer +1) and
+  committed `1e9ebc652`; at `56b96aae0` every pin matches, census unchanged, report `--check` green,
+  0 of 4 walls to re-read.
+- `tip_stamps.py --refresh` — 1 of 4 walls stale (sabotage, census input); re-read **64/64 guards bit
+  in 477.6 s** at `1e9ebc652`, stamp committed `56b96aae0`.
+- `tip_audit.py --require-tip` — 86/87; 0 of 4 walls STALE at `56b96aae0`; sole red is the lander's
   stale `evidence/suite_green.json` receipt read at `279863bc7d35` (unchanged from pass2).
 - Line counts: `test_workflow_eval.py` 408 (was 337), `workflow_eval.py` 654 unchanged, fixture module
   398 unchanged; all under the 700-line ceiling.
@@ -128,7 +137,8 @@ Reverted the verbatim 549-line snapshot copy (which would have changed census/wa
 
 - Scoped `verify_changed` at base `0a8577f81`: **88.4 s** (evidenced, observed receipt; 89 s wall).
 - Targeted 3-test run: **1.96 s**; full workflow_eval file 13 tests: ~**44 s** (evidenced, observed).
-- Avoided sabotage wall re-read: **409.7 s** saved by the extract fixture (evidenced from pass2 stamp).
+- Sabotage wall re-read after census moved: **477.6 s** paid once (evidenced, observed; the extract
+  avoided a second census shift but not the worklog's records-consumer shift).
 - The guard now runs in CI/fresh clones where it previously skipped: **13 tests instead of 12**
   locally and **no skip** for the why test (evidenced, observed).
 
