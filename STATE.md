@@ -1,16 +1,15 @@
-# STATE — lane/repo-scaffolding-2-renames-1
+# STATE — lane/repo-scaffolding-2-renames-1-pass2
 
 ## Done
-- Final sha: see `git log -1` (last commit updates this state/worklog; sabotage/parameter-proofs/parity walls signed at 16d93e92f, scenarios at 39e094c61, report at bdf01ac6a, vulture whitelist at 6e0bdbaae).
-- Stage commits: cheap renames + dev->probes; runtime memo/fanout; flow sub-roles pour/settle/pages/measure; docs/contracts/context/budgets/pins + `make where REL=`; selftest registration for where; vulture `__getattr__` whitelist; walls + report.
-- Checks: lint-imports 14/0; check_sizes --changed 0 over budget; static_delta PASS 0 introduced; seam exit 0; rederive clean; tip-audit 91/92 (suite receipt only), 0/4 walls STALE green; log-lint 0 red; context-map/inventory/concepts green.
-- verify-changed BASE=8b4a44baa: static red only at the floor rename-cap (`check_comments --changed` diffs `--no-renames` -> 611 comments in moved files counted as added); owning tests pass directly.
+- Final sha: see `git log -1` (context map and rederive are the last commits).
+- Blockers: (1) Makefile warm-compose + residual stale refs point at `app.curated.probes.review` / `probes.real_cache`; `make warm-compose` exit 0, cold 334 s, warm 104 s, `real_day_plans()` 6.6 s warm for 30 days; stale grep 0 outside five dated lane worklogs. (2) Frontend review station/e2e/artifact helper now name `app.curated.probes.review`; `--help` exit 0; artifact helper ran the builder (30 bundles + index, 14 s) but its hardcoded 26/27 is stale vs the current private corpus (pre-existing, followup). (3) `check_comments --changed` is rename-aware (`-M`) with a re-pointed-comment rule; the 33 edited comments resolved (12 re-pointed, 16 vulture `# why:` markers, 5 doc lines restored/one why line); 31 tests pass; `--changed 8b4a44baa` = 0. (4) `make where REL=<absent>` exits 2 `no such path`; walls record corrected (scenarios at 39e094c61, others 16d93e92f).
+- Attribution: `probes/rhythm.py` declared as a `test_measure.py` data edge in `harness.toml`; blind pin 14→13; verify-changed now selects 616 python test files instead of falling back to verify-fast; frontend still falls back to `make tests-fe` (no vitest relation for `src/lib/curated/review`).
 
 ## Next command
-- Land after review; re-warm corpus plan cache when corpus tests are run (flow module hash changed).
+- Record the verify-changed receipt and tip-audit; land after review.
 
 ## Open question
-- services/ by domain split (170 importers) split out as its own lane; `render_memo.py` stayed in flow.
+- Artifact `EXPECTED_BUNDLES=26` vs 30 bundles from the current corpus (room-wire-2026-12-02, live-2026-11-28 added after 28 Nov); derive or re-record with the owner.
 
 ## Last thing that worked
-- Walls refresh green 4/4 (scenarios at 39e094c61, the other three at 16d93e92f); clean rederive every pin matches; tip-audit 0/4 stale.
+- `check_comments --changed 8b4a44baa` 0; `verify-static-changed BASE=8b4a44baa` green after `context_map --write`.

@@ -12,13 +12,14 @@ already owns:
 `owners` map, the CONTEXT.md list, the harness.toml declarations and the link-graph stats
 (documents, internal links, orphans, ADR index links, ADR records unreachable from the two entry
 pages). Nothing is guessed: a page no `governs:` block names is printed **UNMAPPED**, and a
-directory with no `CONTEXT.md` says **absent** — an honest absence, never a silent green.
+directory with no `CONTEXT.md` says **absent** — an honest absence, never a silent green. A path
+that names no file or directory is refused (`no such path`), never printed as a `(file)`.
 
 The human output is capped at 2 KB per path (`MAX_OUTPUT_BYTES`), because the reader is a lane
 deciding whether to open another page, not a browser.
 
-Exit: 0 printed / check green · 1 `--check` found the stored map stale · 2 not measured (not a git
-checkout, no tracked files, or no map file to compare).
+Exit: 0 printed / check green · 1 `--check` found the stored map stale · 2 not measured or refused
+(not a git checkout, no tracked files, no map file to compare, or a query that is no such path).
 
     uv run python scripts/context_map.py backend/app/repositories/read_state.py
     uv run python scripts/context_map.py docs/composition-engine.md --json

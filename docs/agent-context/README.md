@@ -64,7 +64,9 @@ scoreboard, and `--write-baseline` lowers only).
 `make where REL=<path>` prints `scripts/context_map.py`'s record for one repository path: its
 layer and role, governing doc(s), owner `CONTEXT.md`, owning tests, commands, doc triggers and
 inbound links. `PATH=` cannot work — make exports it into the recipe, so `uv` and `git` no longer
-resolve; `REL=` is the spelling. The map is checked by `scripts/context_map.py --check`.
+resolve; `REL=` is the spelling. A `REL` that names no file or directory refuses with exit 2
+(`no such path`), never a `(file)` record for a path that is not there. The map is checked by
+`scripts/context_map.py --check`.
 
 ## Deferred until later lanes
 

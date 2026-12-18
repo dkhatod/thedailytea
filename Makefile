@@ -159,8 +159,9 @@ export REEL_TESTS := scripts/edition_reel/tests
 # script's boundary could land unmeasured. 52 tests in 6 s on 1 Dec 2026.
 export SCRIPTS_TESTS := scripts/tests
 
-# The station's real-day bundles cost 388 s cold and 4 s warm (measured 30 Nov): warm the
-# shared compose cache once, so no corpus test pays the 300 s per-test guard on a miss.
+# The station's real-day bundles cost 334 s cold and 104 s warm (measured 18 Dec 2026 at load
+# 12; the plan cache loads warm in 6.6 s for 30 days): warm the shared compose cache once, so no
+# corpus test pays the 300 s per-test guard on a miss.
 warm-compose:
 	uv run python -c "from app.curated.probes.review import build_real_bundles; build_real_bundles()"
 
