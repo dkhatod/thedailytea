@@ -1,0 +1,370 @@
+"""Red-first proofs for `scripts/land_precheck.py` — the merged-tree precheck (rot #4).
+
+Two layers, because a precheck has two ways to be wrong: it can hand a stage the wrong command
+(cheap, an injected runner), or it can be unable to *see* a defect on a real tree (expensive, a
+real worktree). The five scratch-tree cases are the rot's own list — an E501, an expired doc page,
+a stale derived pin, a failing owning test, and a clean tree — each built by committing into a
+detached worktree of this repo at HEAD, so the precheck measures a real diff against a real base
+with the tools a lander runs.
+
+A test that mutated the tree it lives in would red its own suite; every case commits in `tmp_path`
+and removes the worktree and the branch in `finally`.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPTS = REPO / "scripts"
+for _path in (str(REPO), str(SCRIPTS)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import land_check  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import land_precheck  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from harness.core import proc  # noqa: E402
+from harness.core.ran import TIMEOUT, Ran  # noqa: E402
+
+
+def _green(code: int = 0, out: str = "ok") -> Ran:
+    return Ran(code=code, stdout=out, stderr="")
+
+
+def _boom(*_args: object, **_kwargs: object) -> Ran:
+    raise AssertionError("no child should have been run")
+
+
+def _git(cwd: Path, *args: str) -> str:
+    ran = proc.run(("git", *args), cwd=cwd, timeout=180)
+    assert ran.code == 0, f"git {' '.join(args)}: {ran.stderr}"
+    return str(ran.stdout)
+
+
+def _commit(tree: Path, message: str) -> None:
+    _git(tree, "add", "-A")
+    _git(tree, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message)
+
+
+def _uv_sync(tree: Path) -> None:
+    offline = proc.run(("uv", "sync", "--offline", "--no-progress", "-q"), cwd=tree, timeout=300)
+    if offline.code != 0:  # a cold cache needs the network, once
+        online = proc.run(("uv", "sync", "--no-progress", "-q"), cwd=tree, timeout=900)
+        assert online.code == 0, f"uv sync: {online.stderr}"
+
+
+@contextmanager
+def scratch_tree(tmp_path: Path, name: str) -> Iterator[tuple[Path, str]]:
+    """A detached worktree of this repo at HEAD, with its own venv and its own branch.
+
+    Its own `.venv` is not a convenience: `scripts/static_delta.py` measures the current side in
+    the tree's own environment, and a borrowed venv carries another tree's editable install — the
+    phantom-half bug `scripts/static_delta_env.py` documents (measured here: 13 phantom "new"
+    findings and a FAIL on an untouched tree). `uv sync --offline` links it from the cache.
+    """
+    base = _git(REPO, "rev-parse", "HEAD").strip()
+    tree = tmp_path / f"scratch-{name}"
+    branch = f"lpm-scratch-{name}-{os.getpid()}"
+    _git(REPO, "worktree", "add", "-b", branch, str(tree), base)
+    try:
+        _uv_sync(tree)
+        yield tree, base
+    finally:
+        _git(REPO, "worktree", "remove", "--force", str(tree))
+        _git(REPO, "branch", "-D", branch)
+
+
+def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
+    """Run the precheck as a lander does — the verb itself, not its internals."""
+    env = {key: value for key, value in os.environ.items() if key != "UV_PROJECT_ENVIRONMENT"}
+    started = time.monotonic()
+    ran = proc.run(
+        (sys.executable, "scripts/land_precheck.py", "--base", base),
+        cwd=tree,
+        env=env,
+        timeout=600,
+    )
+    return ran, time.monotonic() - started
+
+
+def _stage_line(ran: Ran, name: str) -> str:
+    rows = [
+        one for one in str(ran.stdout).splitlines() if one.startswith(f"land-precheck: {name} ")
+    ]
+    assert rows, f"no {name!r} line in:\n{ran.stdout}"
+    return rows[-1]
+
+
+def _says(ran: Ran) -> str:
+    return str(ran.stdout) + str(ran.stderr)
+
+
+# --- the shape of the run, with an injected runner --------------------------------------------
+
+
+def test_no_base_refuses_rather_than_guessing(capsys: pytest.CaptureFixture[str]) -> None:
+    assert land_precheck.run_precheck(None, run=lambda *a, **k: _green()) == 2
+    assert "NOT MEASURED" in capsys.readouterr().out
+
+
+def test_a_base_that_is_not_a_sha_refuses(capsys: pytest.CaptureFixture[str]) -> None:
+    ran = Ran(code=128, stdout="", stderr="fatal: not a commit")
+    assert land_precheck.run_precheck("notasha", run=lambda *a, **k: ran) == 2
+    assert "is not a commit sha" in capsys.readouterr().out
+
+
+def test_the_six_stages_run_in_order_and_stop_at_the_first_red(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+
+    def fake(name: str, code: int):
+        def action(*_args: object, **_kwargs: object) -> tuple[int, str]:
+            seen.append(name)
+            return code, f"{name} detail"
+
+        return action
+
+    codes = {"doc-freshness": 1}
+    for name, attr in _ATTR.items():
+        monkeypatch.setattr(land_precheck, attr, fake(name, codes.get(name, 0)))
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 1
+    out = capsys.readouterr().out
+    assert seen == ["static", "doc-freshness"], "a stage after the red one ran"
+    assert "stopped at doc-freshness" in out
+    assert "land-precheck: static        · exit 0" in out
+
+
+def test_the_linters_are_the_scoped_static_trio_on_the_touched_files() -> None:
+    argv = land_precheck._linters(["scripts/a.py", "scripts/b.py"])
+    assert [label for _argv, label in argv] == ["ruff check", "ruff format", "pyrefly check"]
+    assert argv[0][0][2:] == ("ruff", "check", "scripts/a.py", "scripts/b.py")
+    assert argv[1][0][2:6] == ("ruff", "format", "--check", "scripts/a.py")
+    assert argv[2][0][-4:] == land_precheck.PYREFLY_EXCLUDES[-4:]
+
+
+def test_a_red_static_line_names_the_file_and_the_rule(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(land_precheck.static_changed, "changed_python", lambda base, root: ["a.py"])
+    said = Ran(
+        code=1, stdout="a.py:3:101: E501 Line too long (120 > 100)\nFound 1 error.\n", stderr=""
+    )
+    code, detail = land_precheck.stage_static("0" * 40, tmp_path, run=lambda *a, **k: said)
+    assert code == 1
+    assert "ruff check" in detail and "E501" in detail and "a.py:3" in detail
+
+
+def _selection(**overrides: object) -> object:
+    from scripts import impact
+
+    fields: dict[str, object] = {
+        "base": "0" * 40,
+        "changed": ("a.py",),
+        "tests": ("scripts/tests/test_a.py",),
+        "universe": 10,
+        "importers": 1,
+        "rule": "imports",
+    }
+    fields.update(overrides)
+    return impact.Selection(**fields)  # type: ignore[arg-type]
+
+
+def test_a_fallback_selection_runs_no_test_and_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import impact
+
+    fallback = "no importer: a.py"
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection(fallback=fallback))
+    code, detail = land_precheck.stage_owning_tests("0" * 40, tmp_path, run=_boom)
+    assert code == 0 and detail.startswith(land_precheck.SKIP)
+    assert fallback in detail
+
+
+def test_a_selection_past_the_precheck_cap_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import impact
+
+    tests = tuple(f"scripts/tests/test_{n:02d}.py" for n in range(land_precheck.MAX_TEST_FILES + 1))
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection(tests=tests, universe=900))
+    code, detail = land_precheck.stage_owning_tests("0" * 40, tmp_path, run=_boom)
+    assert code == 0 and detail.startswith(land_precheck.SKIP)
+    assert f"{len(tests)} of 900 test file(s)" in detail
+
+
+def test_a_killed_test_stage_is_named_as_a_stage_budget_not_a_test_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import impact
+
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection())
+    code, detail = land_precheck.stage_owning_tests(
+        "0" * 40, tmp_path, run=lambda *a, **k: Ran(code=TIMEOUT, stdout="", stderr="")
+    )
+    assert code == TIMEOUT
+    assert "stage budget" in detail and "land-suite" in detail
+
+
+def test_a_failing_owning_test_is_named_in_the_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import impact
+
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection())
+    failed = Ran(
+        code=1, stdout="FAILED scripts/tests/test_a.py::test_x - assert 1 == 2\n", stderr=""
+    )
+    ran_argv: list[tuple[str, ...]] = []
+
+    def run(argv: tuple[str, ...], **_kwargs: object) -> Ran:
+        ran_argv.append(tuple(argv))
+        return failed
+
+    code, detail = land_precheck.stage_owning_tests("0" * 40, tmp_path, run=run)
+    assert code == 1
+    assert "test_a.py::test_x" in detail
+    assert ran_argv[0][1:4] == ("-m", "pytest", "scripts/tests/test_a.py")
+
+
+def test_the_pins_stage_is_land_check_pins_in_pins_only_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[bool] = []
+
+    def fake_pins(root: Path, run: object, pins_only: bool = False) -> tuple[int, str]:
+        seen.append(pins_only)
+        return 0, "pins match this tree"
+
+    monkeypatch.setattr(land_check, "pins", fake_pins)
+    assert land_precheck.stage_pins(tmp_path, run=_boom) == (0, "pins match this tree")
+    assert seen == [True], "the precheck must not pay for the commit-pinned report and wall stamps"
+
+
+_ATTR = {
+    "static": "stage_static",
+    "doc-freshness": "stage_doc_freshness",
+    "static-delta": "stage_static_delta",
+    "sizes": "stage_sizes",
+    "owning-tests": "stage_owning_tests",
+    "derived-pins": "stage_pins",
+}
+_STAGES = land_precheck.stages
+
+
+@pytest.mark.parametrize("dropped", list(_ATTR))
+def test_removing_one_stage_makes_that_defect_green(
+    dropped: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The mutation: a defect is red only while its own stage is in the list."""
+    for name, attr in _ATTR.items():
+        code = 1 if name == dropped else 0
+        monkeypatch.setattr(land_precheck, attr, lambda *a, c=code, n=name, **k: (c, f"{n} detail"))
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 1
+    capsys.readouterr()
+    monkeypatch.setattr(
+        land_precheck,
+        "stages",
+        lambda base, root, run: [
+            (name, action) for name, action in _STAGES(base, root, run) if name != dropped
+        ],
+    )
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 0
+    assert "land-precheck: green — 5 of 5" in capsys.readouterr().out
+
+
+def test_land_check_routes_precheck_and_refuses_a_mixed_mode(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(land_precheck, "run_precheck", lambda base, **k: 0 if base else 2)
+    assert land_check.main(["--base", "0" * 40, "--precheck"]) == 0
+    assert land_check.main(["--base", "0" * 40, "--precheck", "--suite"]) == 2
+    assert "differ in mode" in capsys.readouterr().out
+
+
+# --- the real tree: a defect a lander could actually meet ---------------------------------------
+
+
+def test_an_e501_in_a_touched_file_reds_the_static_stage(tmp_path: Path) -> None:
+    with scratch_tree(tmp_path, "e501") as (tree, base):
+        probe = tree / "scripts" / "zz_precheck_probe.py"
+        probe.write_text('"""probe."""\n\nLONG = "' + "a" * 120 + '"\n', encoding="utf-8")
+        _commit(tree, "probe: a line past 100 columns")
+        ran, took = _precheck(tree, base)
+        assert ran.code == 1, _says(ran)
+        line = _stage_line(ran, "static")
+        assert "E501" in line and "zz_precheck_probe.py" in line
+        assert "doc-freshness" not in str(ran.stdout), "the precheck ran past its own red"
+        assert took < 60, f"the precheck spent {took:.1f} s on a one-line lint red"
+
+
+def test_an_expired_doc_page_reds_the_freshness_stage(tmp_path: Path) -> None:
+    with scratch_tree(tmp_path, "fresh") as (tree, base):
+        page = tree / "docs" / "lanes.md"
+        text = page.read_text(encoding="utf-8")
+        stale, count = re.subn(r"^verified: .*$", "verified: 2020-01-01", text, count=1, flags=re.M)
+        assert count == 1, "docs/lanes.md lost its verified: block — pick another governed page"
+        page.write_text(stale, encoding="utf-8")
+        governed = tree / "scripts" / "lanes.py"
+        governed.write_text(governed.read_text(encoding="utf-8") + "\n# probe: moved after 2020\n")
+        _commit(tree, "probe: a page past its window over code that moved")
+        ran, took = _precheck(tree, base)
+        assert ran.code == 1, _says(ran)
+        assert "expired" in _stage_line(ran, "doc-freshness")
+        assert "static-delta" not in str(ran.stdout)
+        assert took < 60
+
+
+def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Path) -> None:
+    with scratch_tree(tmp_path, "pin") as (tree, base):
+        probe = tree / "scripts" / "zz_precheck_probe.py"
+        probe.write_text('"""probe: one more top-level script than EXPECTED counts."""\n')
+        _commit(tree, "probe: a script the derived pins have not counted")
+        ran, took = _precheck(tree, base)
+        assert ran.code == 1, _says(ran)
+        line = _stage_line(ran, "derived-pins")
+        assert "stale pin(s) rewritten" in line and "test_script_cli_imports.py" in line
+        assert took < 90, f"the pins stage took {took:.1f} s"
+
+
+def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> None:
+    with scratch_tree(tmp_path, "owning") as (tree, base):
+        module = tree / "scripts" / "static_changed.py"
+        module.write_text(module.read_text(encoding="utf-8") + "\n# probe: a moved module\n")
+        owner = tree / "scripts" / "tests" / "test_static_changed.py"
+        owner.write_text(
+            owner.read_text(encoding="utf-8")
+            + "\n\ndef test_probe_fails() -> None:\n    assert False, 'probe red'\n"
+        )
+        _commit(tree, "probe: a failing test in a file that owns a touched module")
+        ran, took = _precheck(tree, base)
+        assert ran.code == 1, _says(ran)
+        line = _stage_line(ran, "owning-tests")
+        assert "test_probe_fails" in line
+        assert "derived-pins" not in str(ran.stdout)
+        assert took < 90
+
+
+def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
+    with scratch_tree(tmp_path, "clean") as (tree, base):
+        module = tree / "scripts" / "static_changed.py"
+        module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
+        _commit(tree, "docs(pin): a comment-only change to one module")
+        ran, took = _precheck(tree, base)
+        assert ran.code == 0, _says(ran)
+        assert "land-precheck: green" in str(ran.stdout)
+        for name in _ATTR:
+            assert _stage_line(ran, name).split("·")[1].strip() == "exit 0"
+        assert took < 60, f"a clean precheck took {took:.1f} s"

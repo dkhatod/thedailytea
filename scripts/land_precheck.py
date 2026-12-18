@@ -56,7 +56,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 import static_changed  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.ran import TIMEOUT, Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
 Runner = Callable[..., Ran]
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
@@ -72,17 +72,29 @@ PYREFLY_EXCLUDES: tuple[str, ...] = (
 #: machine): static 0.3 s, doc-freshness 1.0 s, static-delta 6.9 s, sizes 0.2 s, pins-only 10.4 s.
 STAGE_TIMEOUT = 240.0
 RED_NODEIDS = 8
+#: The most test files a precheck will run. Measured on the land-75 merged diff (17 lanes,
+#: 100 touched .py files): `impact.select` attributed 645 of 753 test files and the run was
+#: killed at this stage's own 240 s budget — the exact shape of land-75's owner-tests cap
+#: (600 s / 4,000 MB, exit 124). A gate that can become the suite is not a precheck: past this
+#: count the stage names the number and leaves the whole suite to `make land-suite`.
+MAX_TEST_FILES = 25
 #: A stage that ran nothing on purpose says so in this prefix, so the closing line can count it.
 SKIP = "skipped — "
-#: What a red line is, in the order the tools print them: a lint/type location, a format verdict,
-#: the tool's own `... error` line, or the first line there is.
-ITEM = re.compile(r"\.py:\d+|would reformat|must be formatted|\berror\b", re.IGNORECASE)
+#: A lint or type location. ruff prints the rule `E501 Line too long` on the line *above* it and
+#: pyrefly prints the code in brackets after it, so the item is both lines and never the count.
+LOCATION = re.compile(r"\.py:\d+")
+#: What else names a red in one line: a format verdict, or the tool's own `... error` line.
+ITEM = re.compile(r"would reformat|must be formatted|\berror\b", re.IGNORECASE)
 
 
 def _item(ran: Ran, limit: int = 160) -> str:
     """The one line that names *what* was red — the file and the rule, not the summary count."""
     text = str(ran.stdout) + "\n" + str(ran.stderr)
     lines = [one.strip() for one in text.splitlines() if one.strip()]
+    for at, one in enumerate(lines):
+        if LOCATION.search(one):
+            rule = lines[at - 1] if at else ""
+            return " ".join(part for part in (rule, one) if part)[:limit]
     for one in lines:
         if ITEM.search(one):
             return one[:limit]
@@ -167,8 +179,18 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
             f"{SKIP}the selector fell back ({verify_changed.unattributed(found)}) — the whole "
             "suite is `make land-suite`'s gate, the precheck runs bounded"
         )
+    if len(found.tests) > MAX_TEST_FILES:
+        return 0, (
+            f"{SKIP}the selection is {len(found.tests)} of {found.universe} test file(s) — more "
+            f"than this precheck's {MAX_TEST_FILES}; `make land-suite` owns a selection that big"
+        )
     argv = (sys.executable, "-m", "pytest", *found.tests, "-q", "-x", *DIST_FLAGS)
     ran = run(argv, cwd=root, timeout=STAGE_TIMEOUT)
+    if ran.code == TIMEOUT:
+        return ran.code, (
+            f"killed at the {STAGE_TIMEOUT:.0f} s stage budget on {len(found.tests)} test file(s)"
+            " — too slow for a precheck; `make land-suite` owns it"
+        )
     if ran.code != 0:
         ids = [
             one.strip()
