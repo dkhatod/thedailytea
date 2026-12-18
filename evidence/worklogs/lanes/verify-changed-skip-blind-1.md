@@ -1,7 +1,7 @@
 # verify-changed-skip-blind-1 — work log
 
 **Wall clock:** 2026-12-18 ~02:57 (worktree created; `ls -la /tmp/wt-vcsb1` showed 02:57) → final commit.
-**Tip at start:** 08386e4eb (`origin/land/final5`)   **Tip at end:** 0f2b06572 (code+tests+docs 042c3d37c, pins 704965cf1, walls 32108ae8a/0f2b06572; this worklog and STATE on top)
+**Tip at start:** 08386e4eb (`origin/land/final5`)   **Tip at end:** this branch's HEAD (code+tests+docs 042c3d37c; pins 704965cf1, fac7b0cd8, 0b288c415; walls 32108ae8a, 0f2b06572 and the final sabotage stamp at 0b288c415)
 **Files touched:** `scripts/skip_guard.py` (new), `scripts/verify_changed.py`, `scripts/land_check.py`,
 `scripts/tests/test_skip_guard.py` (new), `scripts/tests/test_verify_changed_selection.py`,
 `scripts/tests/test_land_check.py`, `docs/harness/HOWTO-tooling.md`, rederived pins, `STATE.md`, this log.
