@@ -1,59 +1,36 @@
-# STATE — lane ci-walls-baseline-1-pass2
+# STATE — lane floor-reds-2
 
-**Status: complete on branch `lane/ci-walls-baseline-1-pass2` (no merge, no push).**
-Floor: origin/land/final5 @ dc03238a2 (59 sabotage anchors); merges lane/ci-walls-baseline-1 @
-29462af45, origin/land/final5 @ d07086b32, 18fa51fe7 and dc03238a2.
-Worktree: /tmp/wt-cwb1p2 (uv sync --frozen; .venv present).
-Brief: harness-local/agent-workflow/briefs/ci-walls-baseline-1-pass2.md.
-Review: harness-local/agent-workflow/reviews/ci-walls-baseline-1.json.
+**Status: complete on branch `lane/floor-reds-2` (no merge, no push).**
+Floor: origin/land/final5 @ 9c079cb3b.
+Worktree: /tmp/wt-fr2.
+Brief: harness-local/agent-workflow/briefs/floor-reds-2.md.
 
-## Blocker closed
-- Merge conflicts were only in `scripts/tip_stamps.json` (plus derived `census.json` / projection
-  quotes on the later floors); resolved by re-reading at the merged tree, not picking a side.
-- Walls page denominator stayed **82 checks** on every merged floor (59 sabotage anchors:
-  59+18+2+1+1+1); final5's a00754497 had already re-recorded `tip-audit checks` 70 -> 82, so the
-  pin in `evidence/projection/census.py` is 82. Re-generated `evidence/projection/census.json`
-  at the final floor (tip-audit 142 mentions / 92 records) and re-derived the projection doc
-  quotes; §2 table row 82 checks, §7 row 70/70 -> 78/78 -> 82/82 at 59 anchors, §7 note 82
-  checks / 59 anchors, test docstring 82 checks (59 anchors).
-- Walls re-read at the final merged tree 115f25663: sabotage 59/59, parameter-proofs 17/17,
-  scenarios 49 cases, parity 76 passed (all green); rederive clean reaches 0/4 walls (exit 0).
+## Red closed
+- At 9c079cb3b `scripts/context_budget.py --check` was red 1: T3 47,780 B > accepted floor
+  47,397 B. Cause: agent-docs-2-trim-pass3 added a 383 B `**TL;DR:**` to
+  docs/testing-and-deployment.md (the only T3 minimal doc that changed since dc03238a2).
+- Fix: docs/testing-and-deployment.md trimmed by exactly 383 B (TL;DR 383 -> 280 B; 14 prose
+  clauses tightened, all facts/commands/paths kept). T3 = 47,397 B, baseline untouched.
+- Evidence refreshed: `scripts/context_budget.py --write` -> evidence/context-budget.json.
 
-## Records published (followup 2)
-- `evidence/worklogs/lanes/ci-walls-baseline-1.md` (root cause, reproduction, fix, red-first +
-  mutation, trial-merge note, ## LOG, ## 10).
-- This STATE.md for pass2.
-
-## Followup 3 — recorded for the harness owner (not changed here)
-- `scripts/static_delta.py` is exactly at its 341-line budget in `scripts/size_budgets.json`, so
-  extending the unmeasured guard to current-side tool exit 2 (and adding the red test) needs a
-  budget/refactor decision by the static_delta / verify-static owner; no ceiling raised, no code
-  compressed. The gap remains: a bare worktree with no synced `.venv` gets current-side `uv`
-  exit 2 and a PASS with zero findings.
-
-## Checks at the final tree (tip 88c8014ef; report re-derived at 506346abd)
-- `scripts/view.py walls` clean: `tip-audit: 81/82 check(s) pass · 1 red · 0 of 4 wall(s) STALE ·
-  staleness checked · tree clean` (82 = pin 82 + 0 stale + 0 hand; 590 B with the suite-red line;
-  413 B when the suite receipt is fresh — the lane cannot run land-suite; the receipt belongs to
-  the lander). Dirty-tree probe: 81/82 · 1 red · 0/4 stale · tree dirty (same identity 82 ==
-  82 + 0 + 0).
-- Owning tests green: test_view.py 44 passed / 1 skipped (clean-branch byte check skipped while
-  the suite receipt is stale; the strengthened guard runs on any tree), test_projection_census.py
-  (both inside `make verify-changed BASE=dc03238a2`: selected 2 tests, static 12.3 s + tests
-  142.2 s = 157.2 s, green), test_tip_audit.py + test_tip_stamps.py + test_tip_inputs.py +
-  test_land_check.py 92 passed in 56.2 s.
-- `check_doc_citations.py` exit 0; `rederive.py` exit 0 and 0/4 walls; `check_sizes.py` 0 over
-  budget (2217 files, 1671 budgets); `static_delta.py --base dc03238a2` PASS (0 introduced, 0
-  pre-existing, 0 fixed); `verify-static-changed BASE=dc03238a2` green for 1 changed file (static
-  12.3 s); seam check exit 0 (no seam touches); `tip-audit --require-tip` exit 1 with 81/82,
-  1 red (`suite` receipt stale at this tree; lander runs land-suite); `log-lint` own worklog 0
-  §10 and 0 LOG defects (other tracked logs red are pre-existing).
-- Report page re-derived at 506346abd: static delta 0 introduced, sizes 2217 files / 1671 budgets;
-  `rederive.py` reports report --check green.
+## Checks at the final tree
+- `context_budget.py --check`: green — at the recorded floor, 5 accepted of 5 pinned; 0 new,
+  0 grown; always-read 13,441 B. `--check-evidence`: green. `context_map.py --check`: green.
+- Owning tests: `test_context_budget.py`, `test_agent_context_layers.py`,
+  `test_context_map.py` 49 passed in 10.01 s.
+- Doc gates: `check_doc_citations`, `check_doc_headings`, `check_doc_freshness`, `vocab`,
+  `adr_index --check`, `harness_docs` all exit 0. `check_read_cut --check` red 5 findings,
+  all pre-existing at 9c079cb3b and not docs/testing-and-deployment.md.
+- `make verify-static-changed BASE=9c079cb3b` green; `make check-sizes` 2,235 files / 1,671
+  budgets / 0 over budget; `static_delta --base 9c079cb3b` PASS; seam check exit 0 (no seam
+  touches); `rederive.py` clean at the final commit (0 of 4 walls to re-read).
+- `tip-audit --require-tip` red only on the lander's stale `evidence/suite_green.json` receipt;
+  `make log-lint` own worklog green. No verify-fast/verify-full/land-suite run.
 
 ## Next command
-- Lander: re-run `make land-suite` at the landed tree to refresh `evidence/suite_green.json`;
-  then the walls clean page returns to 413 B with 0 red.
+- Lander: merge `lane/floor-reds-2`; optionally run `context_budget.py --write-baseline` to
+  lower L3 24 -> 21 (pre-existing improvement, not T3; baseline left untouched here), then
+  refresh `evidence/context-budget.json` and `evidence/context-map.json`.
 
 ## Last thing that worked
-- `rederive.py` clean at 1a97aee2e: 0 of 4 walls to re-read, exit 0.
+- `context_budget.py --check` green at 47,397 B; rederive clean at the final commit.
