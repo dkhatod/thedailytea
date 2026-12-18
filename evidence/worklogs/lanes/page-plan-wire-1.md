@@ -375,13 +375,17 @@ broken and the seam gate 4 checks passed (api, schema).
 0043); owning vitest 5 files + identity/Print 2 files **60 passed**; `read-path.e2e.ts` **3 passed**; `npm run check`
 0 errors / 3 pre-existing warnings; `make check-sizes-changed BASE=d07086b32` **0 over budget, 0 over ceiling**;
 `make verify-static-delta BASE=d07086b32` **PASS** (ruff/format/pyrefly 0 introduced, 0 pre-existing);
-`verify-static-changed BASE=d07086b32` green (22 files; 12.9 s static stage in the final verify-changed); seam gate 4 checks passed
+`verify-static-changed BASE=d07086b32` green (22 files; 9.4 s static stage in the final verify-changed); seam gate 4 checks passed
 (api, schema; `lint-imports` 15 kept); `rederive.py` on the clean tree: every pin matches, **0/4 walls stale**,
 sabotage 59/59 guards bit, parameter-proofs 17/17, scenarios 49, parity 76 passed; `tip-audit --require-tip` 81/82
 checks pass, 1 red (sole red = the lander's `evidence/suite_green.json` receipt, read at `b27bf566c657`), 0/4 walls
 STALE; `make log-lint` own log green; `make verify-changed
 BASE=d07086b32` with `TEST_DATABASE_URL=postgresql://…/dailytea_test_ppw1p4` (fresh DB migrated to head 0043):
-static 12.9 s, pytest **1411 passed / 3 failed / 0 error / 2 skipped** (289.9 s, peak 1271 MB) — the 3 failures are
+static 9.4 s, pytest **1411 passed / 3 failed / 2 error / 2 skipped** (271 s, peak 1262 MB; the 2 errors are
+the migration teardown tests `test_migration_edition_status::test_history_repair_does_not_convert_sources[000000000015]`
+and `test_migration_source_names::test_the_backfill_keeps_the_newest_stated_name_and_invents_nothing[000000000028]`,
+which pass standalone in 3.12 s; a repeat run at the same code tree was 1411 passed / 3 failed / 0 error / 2 skipped
+in 289.9 s) — the 3 failures are
 `test_scheduler_db::test_ingest_skips_a_source_fetched_inside_the_lead_window`,
 `test_source_plugin_add_db::test_an_anilist_user_is_added_and_prints_in_the_paper` and
 `test_source_plugin_add_media_db::test_a_google_news_search_is_added_and_its_headlines_print`, reproduced on base
