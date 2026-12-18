@@ -173,9 +173,7 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
     target = tmp_path / "harness.toml"
     target.write_text(MALFORMED, encoding="utf-8")
 
-    # `environ={}`: CI=true or TDTOBS_PROFILE in the runner's environment legitimately selects
-    # another rung; this test is about the malformed `[profile.laptop-shared]` row, not the rung
-    # the runner chose (verify-fast's whole suite failed here under CI=true).
+    # why: CI=true selects another rung; this test judges the malformed row, not the runner's rung · capacity-profile
     with pytest.raises(ValueError, match="max_njobs"):
         load_profile(path=target, environ={})
 

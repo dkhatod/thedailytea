@@ -91,10 +91,7 @@ describe('the projected + split page plan draws the stored plan', () => {
 			expect(seenItemIds(geom, index, reader.full)).toEqual(seenItemIds(geom, index, stored));
 			expect(seenItemIds(sliceGeom, 0, slice)).toEqual(seenItemIds(geom, index, stored));
 		}
-		// The fixture exercises `blocks`; `refs` (seen items) and a page that names exactly one
-		// story are stated by a full edition's pages, not the lead-only fixture. State both on a
-		// copy so the reader helpers are exercised without asking the engine for a page it does
-		// not compose (the projection keeps refs and blocks: test_reader_plan.py).
+		// why: fixture carries blocks only; refs and a one-story page are stated on a copy (test_reader_plan.py) · curated-reader
 		const blockPage = stored.pages.findIndex((page) => (page.blocks ?? []).length > 0);
 		expect(blockPage).toBeGreaterThanOrEqual(0);
 		const synthetic = structuredClone(stored);

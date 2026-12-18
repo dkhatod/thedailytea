@@ -377,10 +377,7 @@ def shared_dirs() -> list[str]:
     this is the line that makes the choice visible before it costs anybody ten minutes.
     """
     try:
-        # `from scripts import evidence`, never a bare `import evidence`: the repo's tracked
-        # `evidence/` directory is a namespace package, and once any consumer caches it in
-        # sys.modules a bare import returns that namespace (no `shared_checkout`) — the listing
-        # printed NOT MEASURED instead of the dirs (PR #129's land-suite reds).
+        # why: repo's tracked evidence/ namespace shadows a bare import once cached in sys.modules · PR #129
         from scripts import evidence
 
         checkout = evidence.shared_checkout(ledger.ROOT)

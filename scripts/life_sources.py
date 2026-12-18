@@ -398,9 +398,7 @@ def events_path(root: Path = ROOT) -> Path:
     override = os.environ.get("TDT_LIFE_EVENTS", "").strip()
     if override:
         return Path(override).expanduser().resolve()
-    # `from scripts import evidence`, never a bare `from evidence import …`: the tracked
-    # `evidence/` directory is a namespace package once cached in sys.modules (see
-    # `lanes_claims.shared_dirs` for the PR #129 failure).
+    # why: tracked evidence/ namespace shadows a bare import once cached in sys.modules · PR #129
     from scripts import evidence
 
     return evidence.shared_checkout(root) / ".cache" / "tdt-visibility" / EVENT_NAME

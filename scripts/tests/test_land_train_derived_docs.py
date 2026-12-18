@@ -377,11 +377,7 @@ def test_census_consumer_counts_never_count_mutable_state(
     finally:
         sys.path = old_path
         sys.modules.pop("census_state_guard", None)
-        # The load created `evidence`, `evidence.projection`, … namespace entries while scripts/
-        # was off sys.path. Restoring only the keys that existed before left those behind, and a
-        # later bare `import evidence` found the namespace package instead of scripts/evidence.py
-        # (PR #129: two land-suite reds printed NOT MEASURED). Remove what the load added, then
-        # put back what was there.
+        # why: remove the evidence* namespace modules the load added, then restore the old keys · PR #129
         for name in [k for k in sys.modules if k == "evidence" or k.startswith("evidence.")]:
             sys.modules.pop(name, None)
         sys.modules.update(old_modules)
