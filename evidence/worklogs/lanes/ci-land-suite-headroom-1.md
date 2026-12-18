@@ -1,6 +1,6 @@
 # ci-land-suite-headroom-1 — work log
 
-**Wall clock:** 2026-12-18T15:08:16-05:00 → (open)   **Commands:** see LOG   **Guarded seconds:** unknown
+**Wall clock:** 2026-12-18T15:08:16-05:00 → 2026-12-18T16:05:00-05:00   **Commands:** see LOG   **Guarded seconds:** unknown
 **Tip at start:** 8b4a44baa (floor) → trial-merge eb3c49056 (874a16656 coverage-gap)   **Tip at end:** (see final commit)   **Files touched:** scripts/land_check.py, scripts/land_rows.py, .github/workflows/verify.yml, docs/harness/LANDING.md, docs/decisions.md, scripts/tests/test_land_check_red.py, harness/tests/test_land_suite_timeout.py, worklog
 
 ## LOG
@@ -16,6 +16,11 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 874a16656", "exit": 0, "why": "static_delta PASS, 0 introduced, 10 pre-existing"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 874a16656", "exit": 0, "why": "seam exit 0: no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "make verify-docs BASE=874a16656", "exit": 1, "why": "seam green; scrub red on 11 pre-existing home paths in docs/worklogs untouched by this lane"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "derived pins updated (concepts, scripts inventory, census, projection quotes); report+stamps skipped on dirty tree"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree)", "exit": 0, "why": "report unchanged; walls-refresh re-read sabotage 287.4 s (66/69, 3 baseline red), parameter-proofs 77.4 s green 17/17, scenarios 10.7 s green 49"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "context-map staleness from docs/worklog edits"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 2, "why": "floor cost: selected 58 of 882 files, 2-worker laptop-shared hit 600 s timeout at 480/785 (NOT MEASURED); retried 4 workers at lane base"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=874a16656 (TDTOBS_PROFILE=laptop-solo)", "exit": 0, "why": "green — 358 passed, 0 failed, 1 skipped; static 37.8 s + tests 406.5 s = 450.0 s, selected 30 of 882"}
 ```
 
 ## 1. Where I started, and why there
@@ -54,6 +59,9 @@ The observer's stderr ingest line is the last line of `stdout+stderr` when the r
 - sizes --changed --base 874a16656: 0 over budget, 0 over ceiling (4 changed files of ours; land_check 679/700) — evidenced.
 - static_delta --base 874a16656: PASS, 0 introduced, 10 pre-existing — evidenced.
 - seam check: exit 0, no seam touches detected — evidenced.
+- verify-changed BASE=874a16656 (TDTOBS_PROFILE=laptop-solo, 4 workers): green — 358 passed, 0 failed, 1 skipped; static 37.8 s + tests 406.5 s = 450.0 s; selected 30 of 882 test files (2 changed test files run themselves) — evidenced.
+- verify-changed BASE=8b4a44baa (floor): NOT MEASURED twice — at default 2-worker laptop-shared the 58-file selection hit the 600 s tests cap at 480/785; note the floor selection includes the unlanded coverage-gap lane's 29 files, which is why the lane uses its true base 874a16656 for the scoped proof.
+- rederive at FINAL worklog tree: derived pins green; walls refresh sabotage 287.4 s red 66/69 (3 baseline red, tree unchanged), parameter-proofs 77.4 s green 17/17, scenarios 10.7 s green 49; audit total 391.5 s measured — evidenced.
 - verify-docs scrub: 11 pre-existing home-path findings in docs/worklogs untouched by this lane — evidenced.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
