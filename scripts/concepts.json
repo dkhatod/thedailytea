@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1204,
+  "shared": 1205,
   "inline": 1555,
-  "total": 2759
+  "total": 2760
  },
  "concepts": [
   {
@@ -224,6 +224,16 @@
    "symbol": "assert_direct_connection",
    "area": "backend",
    "purpose": "Warn when the direct URL looks like a transaction pooler (§13).",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
+   "name": "compose_workers",
+   "kind": "function",
+   "path": "backend/app/compose_families.py",
+   "symbol": "compose_workers",
+   "area": "backend",
+   "purpose": "`Settings.compose_workers` for the curated fan-out, read in the app layer.",
    "consumers": 2,
    "lines": 15
   },
