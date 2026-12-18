@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "~19:10Z", "stamp": "derived", "cmd": "git coworktree add -b lane/recon-verbs-debloat-1 /tmp/wt-rvd1 origin/land/final5", "exit": 0, "why": "lane start at 8b4a44baa"}
+{"t": "~19:10Z", "stamp": "derived", "cmd": "git coworktree add -b lane/recon-verbs-debloat-1 /tmp/wt-rvd1 origin/land/final5", "exit": 0, "why": "lane start"}
 {"t": "~19:20Z", "stamp": "derived", "cmd": "uv run pytest -q <owning tests, log-lint>", "exit": 0, "why": "baseline 99 passed"}
 {"t": "~19:35Z", "stamp": "derived", "cmd": "make explain ARGS=--map", "exit": 0, "why": "floor: 51 gates, 117 targets, 3 alias, 76 non-gate, queue 32"}
 {"t": "~19:45Z", "stamp": "derived", "cmd": "python count over 229 lane logs: find 219 (not_used 110, not_known 73, not_needed 31, wrong_shape 5); owns 1; measure 1", "exit": 0, "why": "retirement evidence"}

@@ -108,8 +108,7 @@ ENUM = (
 )
 ENUM_LINE = " | ".join(ENUM)
 
-#: The kit verbs this module's summary groups: the standard's HEAD.md four (`make find` retired
-#: 18 Dec). A §10 owes them no row — it owes only the tools the lane itself considered.
+# why: a §10 owes the tools a lane considered, not a row per kit verb · recon-verbs-debloat-1
 KIT = {
     "make explain": re.compile(r"\bmake\s+explain\b"),
     "make cost": re.compile(r"\bmake\s+cost\b"),
@@ -124,8 +123,7 @@ _HEADING = re.compile(r"^(#{1,6})\s*(.*)$")
 _MAKE_VERB = re.compile(r"\bmake\s+([a-z][a-z0-9_-]*)")
 _BARE_VERB = re.compile(r"\b(verify-fast|verify-full|static_delta|check_sizes)\b")
 _BULLET = re.compile(r"^\s*[-*+] |^\s*\|")
-#: One line that stands for the rows: `none needed: <why>`, and the markdown around it is not the
-#: reason. A colon, dash or em dash joins the claim to its why; `none needed` alone has no why.
+# why: an empty block needs its why, so none needed takes a separator · recon-verbs-debloat-1
 _NONE_NEEDED = re.compile(r"\bnone\s+needed\b\s*[:\u2014\u2013-]\s*\S", re.IGNORECASE)
 _MARKUP = re.compile(r"[*`_]")
 

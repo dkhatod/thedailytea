@@ -616,8 +616,7 @@ def main(argv: list[str] | None = None) -> int:
         help="measure the working index (staged files) instead of HEAD; for a lane about to commit",
     )
     options = parser.parse_args(argv)
-    # `families` answers *what is in front of me right now*, so it reads the working index; the
-    # two modes that decide green or write a tracked file measure the revision.
+    # why: families reads the working index; the deciding modes read the revision · ADR-0190
     tree_source.WORKING_INDEX = options.worktree or bool(options.families or options.families_py)
     if note := tree_source.unmeasured_note(ROOT, TEXT_SUFFIXES):
         print(note, file=sys.stderr)
