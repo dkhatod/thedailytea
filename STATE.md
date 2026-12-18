@@ -1,21 +1,24 @@
 # STATE — lane/capacity-rung-dynamic-1
 
 ## Done
-- One policy loader: admission (`capacity_guard.main`) reads `load_profile(environ=...).policy`;
-  `load_profile` reads the TOML once via `capacity.read_tables`; `reserve`/`capacity-report` use the
-  same seam. Profile keys (`cpu_budget`, `nice`, ...) now reach admission.
-- Personal env rungs: `capacity.ENV_RUNG_KEYS` maps 8 scalar POLICY_KEYS to `MEMGUARD_<RUNG>`;
-  precedence explicit `--policy`/`MEMGUARD_CAPACITY_POLICY` > env rungs > profile > file > defaults;
-  malformed/unknown rung-like env refused naming var + accepted rungs; `Policy.origins` prints
-  `cpu_budget 5 (MEMGUARD_CPU_BUDGET)` from `Policy.note()`.
-- `harness.toml [capacity] cpu_budget = 5` (dated owner rung 18 Dec); CAPACITY.md rung table + env
-  table/one-sentence rule; testing-visibility.md mentions updated.
-- Owning tests green: `test_capacity*.py` 55 passed; `scripts/tests/test_memguard.py`,
-  `test_receipt_lane.py`, `test_receipt_width.py` 18 passed.
+- c037578d3 feat: admission (`capacity_guard.main`) reads `load_profile(environ=...).policy`; env rungs
+  `MEMGUARD_<RUNG>` over 8 scalar POLICY_KEYS; precedence explicit `--policy`/`MEMGUARD_CAPACITY_POLICY`
+  > env rungs > profile > harness.toml [capacity] > defaults; malformed/unknown refused naming var +
+  accepted rungs; `Policy.origins` prints `cpu_budget 5 (MEMGUARD_CPU_BUDGET)`; harness.toml cpu_budget
+  = 5 (dated owner rung 18 Dec); CAPACITY.md rung table + env table; testing-visibility mentions.
+- a32180891 refactor: Policy/POLICY_KEYS/loaders moved to `capacity_profile.py` (re-exported from
+  `capacity.py`) to fit 700-line ceilings; `load_profile` reads the policy file once; root conftest
+  loaded by path in tests (avoids `scripts/tests/conftest.py` shadowing).
+- Worklog `evidence/worklogs/lanes/capacity-rung-dynamic-1.md`; log-lint green (0 red).
+- Checks: pytest capacity/profile/memguard/receipt 72 passed; sizes 4 changed 0 over; static_delta PASS
+  (0 introduced, 11 pre-existing); seam exit 0; red-first profile gap test failed at floor (exit 0)
+  then passed (exit 75, `refused after 1 s`, `holder=1`). Load: 1.702 ms/load plain, 1.986 ms with
+  `MEMGUARD_CPU_BUDGET=5` (200 loads in one `uv run python -c`).
 
 ## Next command
-- Run brief checks (verify-changed BASE=8b4a44baa, sizes, static_delta, seam, worklog, walls
-  refresh detached + rederive at final commit, tip-audit, log-lint).
+- `make walls-refresh ARGS=--detach` after this commit; commit only `scripts/tip_stamps.json`;
+  `uv run python scripts/rederive.py`; `make tip-audit ARGS=--require-tip`; `make verify-changed
+  BASE=8b4a44baa` (receipt = lander's).
 
 ## Last thing that worked
-`uv run pytest harness/tests/test_capacity.py harness/tests/test_capacity_profile.py -q` -> 55 passed.
+`uv run python harness/devx/worklog_lint.py` -> 0 red; `uv run pytest ...` 72 passed.
