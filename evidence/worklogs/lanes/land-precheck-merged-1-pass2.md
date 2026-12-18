@@ -26,6 +26,7 @@ blockers. This pass closes all five. No merge, no push; never land-suite/verify-
 {"t": "05:36", "stamp": "observed", "cmd": "make verify-changed BASE=08386e4eb", "exit": 0, "why": "green: 23 of 903 test file(s) selected, static 17.9 s + tests 585.2 s = 608.4 s, 295 passed, 1 skipped"}
 {"t": "~05:36", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "86/87, 0 of 4 walls STALE at 499990ae1; the one red is the land-suite receipt (the lander's)"}
 {"t": "05:37", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree at 499990ae1; report page unchanged, 0 of 4 walls to re-read"}
+{"t": "05:54", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "re-read the sabotage wall 64/64 (336.4 s) at dbc000e4d after the census commit moved its inputs; tree unchanged 0 -> 0"}
 ```
 
 **Wall clock:** 04:48 → (see STATE.md)   **Commands:** ~40   **Guarded seconds:** the precheck's own
@@ -135,6 +136,11 @@ exit 5 is the shape of a module that skipped itself. `wc -l` the file before quo
   pin matches, 0 of 4 walls to re-read; `tip_audit --require-tip` 86/87, 0 of 4 walls STALE (the
   one red is the stale `make land-suite` receipt, the lander's); `worklog_lint.py` 1 red, the
   pre-existing `verify-changed-plugin-edges-1.md`.
+- The pass2 work log itself is counted by the census as one more consumer doc for `explain` and
+  `tip-audit` (119 → 120, 175 → 176), so the census commit moved the sabotage wall's input
+  digest: `rederive.py` re-read it **green, 64/64 guards bit, 336.4 s, tree unchanged 0 → 0** at
+  `dbc000e4d`, recorded in `scripts/tip_stamps.json`; the next clean `rederive.py` reports
+  every pin matches and 0 of 4 walls to re-read.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
