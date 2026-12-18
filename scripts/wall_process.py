@@ -20,6 +20,7 @@ import subprocess
 import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from typing import Any
 
 #: How long a cancelled or timed-out group gets after SIGTERM before SIGKILL.
 TERM_GRACE = 3.0
@@ -111,7 +112,7 @@ def restore_on_terminate():
 
     SIGINT already raises `KeyboardInterrupt`, which unwinds the same way.
     """
-    previous: dict[signal.Signals, object] = {}
+    previous: dict[signal.Signals, Any] = {}
 
     def _stop(signum: int, _frame: object) -> None:
         raise SystemExit(128 + signum)
@@ -127,7 +128,7 @@ def restore_on_terminate():
     finally:
         for sig, handler in previous.items():
             with suppress(ValueError, OSError, TypeError):
-                signal.signal(sig, handler)  # pyrefly: ignore[bad-argument-type]
+                signal.signal(sig, handler)
 
 
 class WallRunner:
@@ -143,7 +144,7 @@ class WallRunner:
         self.cap = cap
         self.grace = grace
         self.active: subprocess.Popen[str] | None = None
-        self._previous: dict[int, object] = {}
+        self._previous: dict[int, Any] = {}
 
     def __enter__(self) -> WallRunner:
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
@@ -158,7 +159,7 @@ class WallRunner:
         self._cancel()
         for sig, handler in self._previous.items():
             with suppress(ValueError, OSError, TypeError):
-                signal.signal(sig, handler)  # pyrefly: ignore[bad-argument-type]
+                signal.signal(sig, handler)
         self._previous.clear()
 
     def _on_signal(self, signum: int, _frame: object) -> None:

@@ -401,10 +401,19 @@ def _detached_refresh(root: Path = ROOT) -> int:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         log = _git_dir(root) / f"walls-refresh-{stamp}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
+        # A make command-line variable is exported to this process; `ARGS=--detach` reaching the
+        # walls' own recipes expands `$(ARGS)` into a usage error. The child runs the walls, not
+        # the make invocation, so make's variable environment stops here.
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in ("ARGS", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")
+        }
         with log.open("ab") as handle:
             child = _popen(
                 _detached_argv(root),
                 cwd=root,
+                env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=handle,
                 stderr=subprocess.STDOUT,

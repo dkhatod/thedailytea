@@ -451,11 +451,15 @@ def test_detach_is_refresh_only_and_prints_where_the_log_went(tmp_path, monkeypa
         return type("_Child", (), {"pid": 4242})()
 
     monkeypatch.setattr(tip_stamps, "_popen", _fake_popen)
+    monkeypatch.setenv("ARGS", "--detach")
+    monkeypatch.setenv("MAKEFLAGS", "ARGS=--detach")
     assert tip_stamps.main(["--refresh", "--detach"], root=root) == 0
     out = capsys.readouterr().out
     kw = launched["kw"]
     assert isinstance(kw, dict)
     assert kw["start_new_session"] is True, "the detached child must outlive the shell's session"
+    env = kw["env"]
+    assert isinstance(env, dict) and "ARGS" not in env and "MAKEFLAGS" not in env, env
     assert "--refresh" in launched["argv"], launched["argv"]
     log = launched["log"]
     assert isinstance(log, Path) and log.parent == root / ".git" and log.suffix == ".log"
