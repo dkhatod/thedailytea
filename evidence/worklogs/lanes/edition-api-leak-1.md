@@ -1,7 +1,7 @@
 # edition-api-leak-1 — work log
 
-**Wall clock:** 2026-12-18T01:58:59-05:00 → (open)   **Commands:** 15   **Guarded seconds:** unknown
-**Tip at start:** 9c079cb3b   **Tip at end:** 70d9988c8   **Files touched:** 1
+**Wall clock:** 2026-12-18T01:58:59-05:00 → 2026-12-18T02:20-05:00 (21 min)   **Commands:** 20   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** f97db94ae (this worklog/STATE commit is the lane tip)   **Files touched:** 1
 
 ## LOG
 
@@ -22,6 +22,11 @@
 {"t": "2026-12-18T02:07:23-05:00", "stamp": "observed", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 9c079cb3b  # no seam touches detected", "exit": 0, "why": "gate"}
 {"t": "2026-12-18T02:07:35-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip  # 82/84, suite receipt stale (lander's), scenarios STALE at 70d9988c8", "exit": 2, "why": "audit"}
 {"t": "2026-12-18T02:08:09-05:00", "stamp": "observed", "cmd": "TEST_DATABASE_URL=postgresql://.../rev_eal1_mut uv run pytest backend/tests/test_edition_api.py --no-header -q  # opt-in line removed (mutation): 19 passed, 25 users / 21 profiles / 9 jobs returned", "exit": 0, "why": "mutation"}
+{"t": "2026-12-18T02:09:37-05:00", "stamp": "observed", "cmd": "make walls-refresh  # scenarios wall re-read green in 5.8 s (49 cases); scripts/tip_stamps.json updated", "exit": 0, "why": "walls"}
+{"t": "2026-12-18T02:09:49-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py  # census tip-audit consumers 151/101 -> 152/102, projection quotes updated; report/stamps skipped (dirty tree)", "exit": 0, "why": "rederive"}
+{"t": "2026-12-18T02:17:46-05:00", "stamp": "observed", "cmd": "make walls-refresh  # sabotage wall re-read green in 177.1 s (60/60 guards bit) after census.json moved", "exit": 0, "why": "walls"}
+{"t": "2026-12-18T02:18:05-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py  # every pin matches, 0 of 4 walls to re-read, report page --check green", "exit": 0, "why": "rederive"}
+{"t": "2026-12-18T02:18:14-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip  # 82/83, 1 red: suite green receipt (lander's), 0 of 4 walls stale", "exit": 2, "why": "audit"}
 ```
 
 ## 1. Where I started, and why there
@@ -91,6 +96,10 @@ paid for honestly instead (see §3).
 - First `make verify-changed` before the budget fix exited 2 at the static stage: `size:
   backend/tests/test_edition_api.py: 504 lines, budget 503` (15.9 s). Fixed by deleting the dead
   return value, not by editing `size_budgets.json`.
+- The first `rederive.py` at the final step triggered its stamps refresh, which found the sabotage
+  wall stale because `evidence/projection/census.json` is 1 of its 40 inputs; my 120 s execution
+  timeout killed the wrapper while `make sabotage` was still running (~4 min spent, certificate
+  never recorded). Re-ran `make walls-refresh` with a long timeout: 177.1 s, 60/60 guards bit.
 
 ## 5. What I could not find
 
@@ -102,9 +111,10 @@ reading the whole file.
 
 ## 6. Where I waited
 
-Nothing waited ≥ 30 s. Longest single command: `make verify-changed BASE=9c079cb3b` green run,
-38.3 s wall (static 13.4 s + tests 22.7 s, peak 1244 MB). `uv run` provisioned a venv in the
-worktree (no `.venv` there) before the probes, a few seconds.
+Waited 177.1 s for the sabotage wall re-read (`make wall-refresh` after the census move; `make
+sabotage` 60 anchors), plus ~4 min on the first attempt that my 120 s program timeout cut off.
+Otherwise: `make verify-changed BASE=9c079cb3b` green run 38.3 s (static 13.4 s + tests 22.7 s,
+peak 1244 MB). `uv run` provisioned a venv in the worktree (no `.venv` there) before the probes.
 
 ## 7. What I would delete, and what I would keep
 
@@ -130,8 +140,12 @@ worktree (no `.venv` there) before the probes, a few seconds.
   psql count vs `rev_eal1_after` all-zero).
 - Mutation cost: one line removed returns the same 25/21/9/13/19 — **evidenced**
   (`rev_eal1_mut`, 19 passed in 2.62 s).
-- Time lost to two avoidable exit-2 runs (7 s + 28.6 s ≈ 36 s) — **evidenced** (log mtimes and
-  verify-changed's own wall line).
+- Time lost: two avoidable exit-2 runs (7 s + 28.6 s ≈ 36 s) — **evidenced** (log mtimes and
+  verify-changed's own wall line); one killed rederive wrapper (~4 min) — **evidenced** (process
+  elapsed 01:58 -> 04:00 and the missing stamp in `scripts/tip_stamps.json`).
+- Wall refreshes paid by this lane's cascade: scenarios 5.8 s + sabotage 177.1 s — **evidenced**
+  (`walls-refresh` lines in `/tmp/eal1_walls.log` and `/tmp/eal1_walls2.log`; census moved because
+  the new worklog is a tip-audit consumer, and census.json is a sabotage input).
 
 ## 10. Tools I did not use, and why
 
