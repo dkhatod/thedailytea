@@ -5300,7 +5300,7 @@
   {
    "name": "Executor",
    "kind": "class",
-   "path": "backend/app/curated/fanout.py",
+   "path": "backend/app/curated/runtime/fanout.py",
    "symbol": "Executor",
    "area": "backend/curated",
    "purpose": "The seam the walk composes through; a test drives a fake one, never a real pool.",

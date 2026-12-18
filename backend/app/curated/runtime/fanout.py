@@ -184,7 +184,7 @@ def resolve_width(configured: int | None = None) -> int:
 
 def _capacity_width() -> int:
     """Read the repo's capacity table for the rung this process is on (1 when absent)."""
-    table = Path(__file__).resolve().parents[3] / "harness" / "harness.toml"
+    table = Path(__file__).resolve().parents[4] / "harness" / "harness.toml"
     if not table.is_file():
         return 1
     import tomllib

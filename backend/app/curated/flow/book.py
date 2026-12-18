@@ -21,9 +21,9 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .. import fanout
+from ..runtime import fanout
+from ..runtime import memo as memo_mod
 from . import budget, compose_batch, cut_trace, page_end
-from . import memo as memo_mod
 from .accent import accent_parameters
 from .arrangement_cost import _cost
 from .book_furniture import _cover_claim, _edition, _with_colophon
@@ -147,7 +147,7 @@ def compose(
 
         `run` walks it and `pinned` recomposes it, so the two paths cannot measure a paper two
         different ways. The request's memo answers a compose whose inputs are equal to one it
-        already made (the exact key names everything `_compose_at` reads; `flow.memo`).
+        already made (the exact key names everything `_compose_at` reads; `runtime.memo`).
         """
 
         def composed_at(

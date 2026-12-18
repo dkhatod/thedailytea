@@ -13,7 +13,7 @@ from dataclasses import replace
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from . import memo as memo_mod
+from ..runtime import memo as memo_mod
 from .block_layout import TYPE_LEAD_PREFIX, _opened, render_primitives
 from .blocks import BlockContext, Part
 from .errors import FlowError

@@ -22,10 +22,10 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from ..runtime import memo as memo_mod
 from . import axes, axes_batch, candidate_walk, compose_batch, paper_shape
 from . import budget as compose_budget
 from . import flatplan_predict as score_flow
-from . import memo as memo_mod
 from .arrange_compat import (
     ComposeAt,
     Judge,

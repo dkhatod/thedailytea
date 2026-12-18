@@ -32,7 +32,6 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compose_families import OnStage, compose_workers
-from app.curated import fanout as fanout_mod
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
@@ -62,6 +61,7 @@ from app.curated.flow.book import printed_cut_ends
 from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.flow.stage_timer import StageTotals, timed
+from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source

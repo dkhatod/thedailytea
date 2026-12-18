@@ -442,8 +442,16 @@ forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api"
 [[tool.importlinter.contracts]]
 name = "The curated contracts stand alone"
 type = "forbidden"
-source_modules = ["app.curated.contracts"]
-forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typeset", "app.curated.flow", "app.curated.critic"]
+source_modules = ["app.curated.contracts", "app.curated.runtime"]
+forbidden_modules = [
+  "app.curated.runtime",
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
 
 # The engine's stages reach no app layer. `app.curated.probes` is deliberately not a source module:
 # the dev fixtures read `app.config` and `app.db` (`backend/app/curated/probes/outcomes.py`), the one
@@ -462,6 +470,7 @@ source_modules = [
   "app.curated.flow",
   "app.curated.critic",
   "app.curated.styles",
+  "app.curated.runtime",
 ]
 forbidden_modules = [
   "app.api",

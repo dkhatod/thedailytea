@@ -20,7 +20,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from . import memo as memo_mod
+from ..runtime import memo as memo_mod
 from .page_primitives import item_primitives
 from .picture_moves import picture_treatment
 from .pieces import block_item, item_words
@@ -152,7 +152,7 @@ def _rendered(
     The band is the page end's largest measured question: every form and row count asks the
     same stories at the same widths across every candidate of the walk. The answer depends
     only on the frozen style, shape, cuts, facts, ids, form, story, width and scale, so the
-    request's memo keeps it (see `flow.memo`).
+    request's memo keeps it (see `runtime.memo`).
     """
     memo = memo_mod.active()
     if memo is None:

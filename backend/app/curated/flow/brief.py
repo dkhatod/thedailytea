@@ -13,7 +13,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from . import memo as memo_mod
+from ..runtime import memo as memo_mod
 
 
 def fit_brief(

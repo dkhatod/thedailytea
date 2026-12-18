@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
-from app.curated.fanout import Executor
+from app.curated.runtime.fanout import Executor
 
 from . import budget
 from .settle_ends import FILL_TARGET, _fill_kept, _fill_openings

@@ -10,7 +10,7 @@ from collections.abc import Collection, Mapping
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.style import Style
-from app.curated.fanout import Executor
+from app.curated.runtime.fanout import Executor
 
 from .direction import printed_items
 from .edition_plan import (
