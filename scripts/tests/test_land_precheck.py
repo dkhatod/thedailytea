@@ -418,8 +418,12 @@ def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
     with scratch_tree(tmp_path, "clean") as (tree, base):
         module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
+        _commit(tree, "docs(pin): a comment-only change to one module")
+        # The lander's order, and the order is the point: the resolution is committed first, then
+        # the pins are re-derived from the committed tree (a pin derived from an uncommitted edit
+        # records the day before the commit and drifts the moment it lands), then that is committed.
         _rederive(tree)
-        _commit(tree, "docs(pin): a comment-only change, its pins re-derived as a lander does")
+        _commit(tree, "chore(derived): re-derive the pins before the suite")
         ran, took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         assert "land-precheck: green — 6 of 6" in str(ran.stdout)
