@@ -18,6 +18,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
+from . import budget
 from .page_keep import keeps_pages
 from .settle_measure import (
     _body_pages,
@@ -142,7 +143,9 @@ def _section_ends(
     `_lower_to_paragraphs` already leaves the fullest whole thought that fits the cap; a section
     end is a better CLOSE, so it is taken only when page 2 loses no more than a few lines for it.
     """
-    for item_id, body in paper.printed_bodies.items():
+    for index, (item_id, body) in enumerate(paper.printed_bodies.items()):
+        if budget.should_stop("settle", index):
+            break
         if _desk_page_cap(plan, style, item_id) is None:
             continue
         end = _section_end(plan, facts, style, item_id, body.end_block)
@@ -158,45 +161,6 @@ def _section_ends(
         if before - after > _lines_share(style, body.frame_id, _depth(plan)):
             continue
         caps, paper = {**caps, item_id: end}, moved
-    return caps, paper
-
-
-def _fill_settled(
-    plan: EditorialPlan,
-    style: Style,
-    caps: dict[str, int],
-    paper: PagePlan,
-    again: Callable[[Mapping[str, int] | None], PagePlan],
-    tried: set[str],
-) -> tuple[dict[str, int], PagePlan]:
-    """Move each underfilled main to the ending that prints the fullest last page.
-
-    Every rung of a body is measured (one recomposition each), and the best page over the
-    owner's floor is kept: the first rung that reaches `FILL_TARGET` ends the search, so a
-    page that can be full is not left merely acceptable. One move per body, because a body
-    this round measured is in `tried`: the round count is the number of printed bodies, and
-    the settle never hunts.
-    """
-    for _ in range(len(paper.printed_bodies) + 1):
-        moved = False
-        for item_id, ends in _fill_openings(style, paper, tried).items():
-            tried.add(item_id)
-            best: tuple[float, dict[str, int], PagePlan] | None = None
-            for end in ends:
-                filled = again({**caps, item_id: end})
-                share = _fill_kept(plan, paper, filled, {item_id: end}, style)
-                if share is None:
-                    continue
-                if best is None or share > best[0]:
-                    best = (share, {**caps, item_id: end}, filled)
-                if share >= FILL_TARGET:
-                    break
-            if best is not None:
-                _, caps, paper = best
-                moved = True
-                break
-        if not moved:
-            break
     return caps, paper
 
 
@@ -276,3 +240,6 @@ def _fill_kept(
             return None
         earned.append(share)
     return min(earned) if earned else None
+
+
+from .fill_ladder import _fill_settled as _fill_settled  # noqa: E402 - re-export

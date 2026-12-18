@@ -88,6 +88,13 @@ tests = [
 why = "the `different` rows of CLASSES split from census_classes.py; imported by it after a sys.path insert (evidence/projection is no package), read by test_census_classes.py and re-derived through census.py by test_projection_census.py"
 
 [[visibility.data_edges]]
+glob = "backend/vulture_whitelist.py"
+tests = [
+  "scripts/tests/test_vulture_ratchet.py",
+]
+why = "the vulture whitelist is passed on vulture's argv by scripts/vulture_ratchet.py and the Makefile; test_vulture_ratchet.py asserts that argv names it"
+
+[[visibility.data_edges]]
 glob = "scripts/brief_check.py"
 tests = [
   "scripts/tests/test_brief_check.py",

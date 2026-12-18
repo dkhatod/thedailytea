@@ -23,22 +23,18 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
-FAKE = """{codes!r}
-"""
-
-
 def _writer(root: Path, check: int, write: int, verify: int) -> str:
     """`scripts/fake_writer.py`: logs its argv and exits with the code for the mode."""
     script = root / "scripts" / "fake_writer.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(
-        "import sys\n"
-        "from pathlib import Path\n"
-        "args = sys.argv[1:]\n"
-        "with Path('calls.txt').open('a', encoding='utf-8') as log:\n"
-        "    log.write(' '.join(args) + '\\n')\n"
-        f"codes = {check!r} if args == ['--check'] else "
-        f"{verify!r} if '--check' in args else {write!r}\n"
+        "import sys\nfrom pathlib import Path\nargs = sys.argv[1:]\n"
+        "log = Path('calls.txt')\n"
+        "seen = log.read_text(encoding='utf-8').splitlines() if log.exists() else []\n"
+        "with log.open('a', encoding='utf-8') as handle:\n"
+        "    handle.write(' '.join(args) + '\\n')\n"
+        "codes = " + repr(write) + " if '--write' in args else "
+        + repr(verify) + " if any('--write' in one for one in seen) else " + repr(check) + "\n"
         "raise SystemExit(codes)\n",
         encoding="utf-8",
     )
@@ -73,14 +69,18 @@ def test_a_green_check_runs_nothing_else(tmp_path: Path) -> None:
     assert "unchanged" in said[0][1]
 
 
-def test_drift_writes_then_verifies_with_the_working_copy_check(tmp_path: Path) -> None:
+def test_drift_checks_writes_and_verifies_with_the_same_tree_source(tmp_path: Path) -> None:
     script = _writer(tmp_path, check=1, write=0, verify=0)
     said: list[tuple[str, str]] = []
     code = rederive_docs._step(
         tmp_path, lambda s, m: said.append((s, m)), "concepts", script, ("p",), ("--worktree",)
     )
     assert code == 0
-    assert _calls(tmp_path) == ["--check", "--write", "--check --worktree"]
+    assert _calls(tmp_path) == [
+        "--check --worktree",
+        "--write --worktree",
+        "--check --worktree",
+    ]
     assert "updated" in said[0][1]
 
 
@@ -120,7 +120,7 @@ def test_the_steps_are_size_pins_then_adr_then_concepts_then_projection_quotes()
         "projection quotes",
     ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
-    assert concepts[3] == ("--worktree",), "concepts --check reads HEAD, the verify reads the copy"
+    assert concepts[3] == ("--worktree",), "concepts measures the working index in every mode"
     pins = next(step for step in rederive_docs.STEPS if step[0] == "size pins")
     assert pins[1] == "scripts/size_pins.py"
     assert pins[2] == (

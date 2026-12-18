@@ -23,7 +23,7 @@ unrelated places:
 - the page template per desk is chosen at `flow/deskflow.py:342` (`_composer`), leaving
   `page.template` on the section;
 - the accent is a static property of a Look (`contracts/looks.py::Look` `accent`,
-  `accent_paper`), resolved once per style at `flow/plan.py:208` (`palette`);
+  `accent_paper`), resolved once per style at `contracts/palette.py::palette`;
 - the rhythm is measured after composition, on pages that already exist
   (`critic/rhythm.py:381` `rhythm`).
 
@@ -127,7 +127,7 @@ The method, in four steps:
    nothing produces the field (§Context). The screen keeps the Look's accent, so the paper
    looks exactly as it looks now until the producer lands.
 2. **Solve, do not pick.** Two values come from the one colour, by the walk that
-   `flow/plan.py:186` (`muted_ink`) already performs: mix in 2% steps until
+   `contracts/palette.py::muted_ink` already performs: mix in 2% steps until
    `contrast_ratio(value, ground) >= 4.5`. One direction does not fit, and this is the one
    part the composer must not get wrong. `muted_ink` mixes towards the **ground**, which
    darkens an ink on a light sheet. A picture's colour may sit on either side of the ground,
@@ -142,7 +142,7 @@ The method, in four steps:
 
 The day accent is not the reader's `colour` option (page kit §6). That option replaces the
 Look and its grounds. This move replaces two accent values inside a Look. When a style names
-no Looks, `flow/plan.py:230` resolves the palette from the option, and the move is
+no Looks, `contracts/palette.py::palette_for_look` resolves the palette from the option, and the move is
 `on=false`, `params={"why": "no_look"}`: the reader chose their own colour, and the paper
 does not overrule it.
 
@@ -192,7 +192,7 @@ Flow reads the record in four places, and each place takes one value:
 | move | flow reads it at | what changes |
 |---|---|---|
 | `poster_cover` | `flow/furniture/covers.py:140` `choose_cover` | a seventh `CoverLayout`, `poster-lead`, tried first when the move is on |
-| `day_accent` | `flow/plan.py:62` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
+| `day_accent` | `flow/plan.py::page_plan` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
 | `breathing_page` | `flow/sections.py` `build`, then `flow/pour.py` | one head-only `Section` at the recorded slot |
 | `quote_spread` | `flow/sections.py` opener head | the opener prints the quote above the title |
 

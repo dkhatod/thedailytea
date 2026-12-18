@@ -9,8 +9,9 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
+from typing import Any, cast
 
 from app.compose_families import OnStage
 from app.curated.contracts.absence import withdraw
@@ -21,13 +22,15 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import cut_trace, page_end
+from .. import fanout
+from . import budget, compose_batch, cut_trace, page_end
+from . import memo as memo_mod
 from .accent import accent_parameters
 from .arrangement_cost import _cost
 from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
-from .compose_settle import settle_winner
+from .compose_settle import settle_winner, with_critique
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
@@ -67,6 +70,8 @@ from .stage_timer import timed
 from .versions import require_current_inputs
 
 
+@budget.guarded_compose
+@memo_mod.scoped
 def compose(
     *,
     style: Style,
@@ -82,6 +87,8 @@ def compose(
     strict: bool = True,
     cannot_serve: Collection[str] = (),
     on_stage: OnStage | None = None,
+    executor: fanout.Executor | None = None,
+    deadline_s: float | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -121,11 +128,27 @@ def compose(
         min_chars=style.pages.shape(plan.inputs.preset.time).blurb_min_chars
     )
 
+    memo = memo_mod.active()
+    if memo is None:  # pragma: no cover - @scoped always sets one
+        raise FlowError("compose ran outside its request memo")
+    workers = executor if executor is not None else fanout.SerialExecutor()
+
+    def critique(paper: PagePlan) -> PagePlan:
+        """The critic's findings on the one paper that prints (C2, the single carrier).
+
+        Every candidate is ranked without them (the judge reads pages, never these reasons),
+        so they are computed on the survivor `settle_winner` hands back rather than on every
+        trial the walk discards: the same findings, in the same place on the same paper.
+        """
+        with timed(on_stage, "compose.critic"):
+            return _with_axis_findings(paper, judge, frame)
+
     def drawer(settled: bool, cut_ends: Mapping[str, int] | None) -> Callable[..., PagePlan]:
         """The callback the walk calls: one candidate, at one scale, in this edition's frame.
 
         `run` walks it and `pinned` recomposes it, so the two paths cannot measure a paper two
-        different ways.
+        different ways. The request's memo answers a compose whose inputs are equal to one it
+        already made (the exact key names everything `_compose_at` reads; `flow.memo`).
         """
 
         def composed_at(
@@ -136,6 +159,24 @@ def compose(
             frame: Frame,
             step: float,
         ) -> PagePlan:
+            key = memo_mod.compose_key(
+                memo,
+                style=style,
+                facts=facts,
+                cuts=cuts,
+                frame_id=frame.frame_id,
+                step=step,
+                already_settled=settled,
+                cut_ends=cut_ends,
+                goodbye=goodbye,
+                candidate=chosen,
+                plan=chosen.plan,
+            )
+            remembered = memo.composed.get(key)
+            if remembered is not None:
+                memo.composed.move_to_end(key)
+                memo.hits["compose"] += 1
+                return remembered
             paper = _compose_at(
                 style,
                 chosen.plan,
@@ -153,9 +194,25 @@ def compose(
                 drawer=chosen.treatment("recipe"),
                 words=more_words,
             )
-            with timed(on_stage, "compose.critic"):
-                return _with_axis_findings(paper, judge, frame)
+            memo.misses["compose"] += 1
+            memo.remember_compose(key, paper)
+            return paper
 
+        def batch(
+            style: Style,
+            chosen: Candidate,
+            facts: Mapping[str, ItemFacts],
+            cuts: Mapping[str, Cut],
+            frame: Frame,
+            step_list: Sequence[float],
+            cost_fn: Callable[[PagePlan, float, Style, Frame], float],
+        ) -> tuple[list[tuple[float, float]], PagePlan, float, float]:
+            """One candidate's scale steps: see `flow.compose_batch.batch_steps`."""
+            return compose_batch.batch_steps(
+                composed_at, workers, style, chosen, facts, cuts, frame, step_list, cost_fn
+            )
+
+        cast(Any, composed_at).batch = batch
         return composed_at
 
     def run(
@@ -180,7 +237,14 @@ def compose(
                 variants=variants,
                 sequence_reason=sequence_reason,
                 on_stage=on_stage,
+                executor=workers,
             )
+            winner_paper = (
+                with_critique(walked.paper, walked.trace, critique)
+                if judge is not None
+                else walked.paper
+            )
+            walked = replace(walked, paper=winner_paper)
             if will_render_composition(candidate, facts, style, frame.frame_id):
                 return walked  # the drawn form replaces the colophon, as it did before
             paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
@@ -246,6 +310,19 @@ def compose(
         paper = paper.model_copy(
             update={"findings": [*paper.findings, *first.trace], "score": chosen.score}
         )
+        # A hand-drawn frame's colophon is furniture appended after the settle: the settle's
+        # decisions read the body pages and the printed bodies, never the colophon pages, so
+        # the one colophon the reader gets is drawn once, on the settled paper
+        # (`book.compose.finish`). Every pass of the settle stays a pure compose.
+        return paper
+
+    def finish_paper(paper: PagePlan, settled: EditorialPlan) -> PagePlan:
+        """A hand-drawn frame's colophon, drawn once on the settled paper before its S reasons.
+
+        The critic's findings are already on the paper (in their place before the walk's
+        trace), so the colophon counts the same labelled reasons it counted when every
+        settling pass drew it; the settle's decisions never read the colophon pages.
+        """
         if will_render_composition(settled, facts, style, frame.frame_id):
             return paper
         return _with_colophon(style, settled, facts, tables, frame, paper)
@@ -264,6 +341,9 @@ def compose(
             pinned=pinned,
             cut_ends=cut_ends,
             badness=getattr(judge, "badness", None),
+            critique=critique,
+            executor=workers,
+            finish=finish_paper,
         )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)

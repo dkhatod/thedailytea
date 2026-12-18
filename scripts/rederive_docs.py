@@ -53,9 +53,7 @@ PATHS = frozenset(
     }
 )
 
-#: (step name, writer script, paths the writer owns, verify args). `concepts.py --check` reads
-#: `HEAD`'s ledger by default, so the post-write check measures the working copy it just wrote;
-#: the other checks already read the files on disk.
+#: (step name, writer script, paths the writer owns, flags): flags reach check, write and verify.
 STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("adr index", ADR_WRITER, (ADR_README,), ()),
@@ -71,10 +69,10 @@ def _step(
     name: str,
     script: str,
     paths: tuple[str, ...],
-    verify: tuple[str, ...] = (),
+    flags: tuple[str, ...] = (),
 ) -> int:
-    """`--check` first, `--write` only on drift (exit 1), then `--check` again; refusals are 2."""
-    checked = proc.run([sys.executable, script, "--check"], cwd=root, timeout=300)
+    """`--check` first, `--write` on drift, then `--check`; `flags` reach all three; refusals are 2."""
+    checked = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
     if checked.code == 0:
         say(name, f"{', '.join(paths)} unchanged (--check green)")
         return 0
@@ -82,12 +80,12 @@ def _step(
         detail = str(checked.stderr).strip()[-400:] or str(checked.stdout).strip()[-400:]
         say(name, f"refused (--check exit {checked.code}): {detail}")
         return 2
-    ran = proc.run([sys.executable, script, "--write"], cwd=root, timeout=300)
+    ran = proc.run([sys.executable, script, "--write", *flags], cwd=root, timeout=300)
     if ran.code != 0:
         detail = str(ran.stderr).strip()[-400:] or str(ran.stdout).strip()[-400:]
         say(name, f"writer failed (exit {ran.code}): {detail}")
         return 2
-    again = proc.run([sys.executable, script, "--check", *verify], cwd=root, timeout=300)
+    again = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
     if again.code != 0:
         say(name, f"still drifted after writing (--check exit {again.code})")
         return 2
@@ -103,7 +101,7 @@ POST = STEPS[4:]
 
 def _run(root: Path, say: Callable[[str, str], None], steps: tuple[Any, ...]) -> int:
     return max(
-        [_step(root, say, name, script, paths, verify) for name, script, paths, verify in steps]
+        [_step(root, say, name, script, paths, flags) for name, script, paths, flags in steps]
     )
 
 
