@@ -1420,7 +1420,7 @@
   "scripts/check_sizes_guard.py": 88,
   "scripts/check_sizes_paths.py": 64,
   "scripts/concept_scan.py": 174,
-  "scripts/concepts.py": 641,
+  "scripts/concepts.py": 640,
   "scripts/corpus_measure.py": 269,
   "scripts/cover.py": 205,
   "scripts/curated_store.py": 64,
