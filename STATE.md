@@ -1,6 +1,6 @@
 # STATE — lane base-reds-fix-redo-1
 
-**Status: in progress on branch `lane/base-reds-fix-redo-1` (no merge, no push).**
+**Status: complete on branch `lane/base-reds-fix-redo-1` (no merge, no push).**
 Floor: origin/land/final5 @ 08386e4eb.
 Worktree: /tmp/wt-brfr1.
 Brief: harness-local/agent-workflow/briefs/base-reds-fix-redo-1.md.
@@ -14,11 +14,23 @@ Brief: harness-local/agent-workflow/briefs/base-reds-fix-redo-1.md.
 - docs/art-direction.md: only edition.folio_mismatch exists; six other edition.* codes and
   rhythm.density_alternates proposed, not built; word cut fit.word_wider_than_measure. verified
   2026-12-18.
-- Blocker-1 root fix (docs-truth-pass3) NOT on floor (9436a19a0 not ancestor of 08386e4eb); noted,
-  not duplicated.
+- scripts/tip_stamps.json: sabotage wall re-read at 63ade3bcb (64/64 guards bit, 289.2 s) because
+  docs/extension-seams.md is a wall input.
+- Blocker-1 root fix (docs-truth-pass3 @ 9436a19a0) NOT on floor; noted, not duplicated (land-76).
+
+## Checks at the final tree
+- Blocker-2 falsifier: RED on floor 08386e4eb (exit 1), GREEN after (exit 0).
+- Owning doc tests: 66 passed in 44.44 s (freshness, citations, projection_census, concepts).
+- verify-changed BASE=08386e4eb: exit 0 (doc sweeps green, 0 python selected).
+- static_delta --base 08386e4eb: PASS; seam check: exit 0 (no seam touches); check_sizes
+  --changed: vacuous green; whole tree 2270 files / 0 over budget / 30 over ceiling debt.
+- rederive at 63ade3bcb: exit 0, "every pin matches this tree".
+- tip-audit --require-tip at b078470cc: 86/87, only red = lander's stale suite_green receipt;
+  0 of 4 walls STALE; tree clean.
+- log-lint: own worklog green; one corpus red is pre-existing at floor.
 
 ## Next command
-- rederive on the clean tree, commit derived pins; run final checks and update this file/worklog.
+- Review `base-reds-fix-redo-1`; lander merges and refreshes the suite receipt for tip-audit.
 
 ## Last thing that worked
-- Blocker-2 falsifier GREEN after edits; owning doc tests 66 passed; verify-changed exit 0 (docs-only).
+- rederive recorded the re-read sabotage wall; owning tests and tip-audit stable at b078470cc.
