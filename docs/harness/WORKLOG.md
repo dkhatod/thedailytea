@@ -116,7 +116,8 @@ Estimated seconds saved / lost, each tagged `evidenced` (a receipt row, a run id
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 One line per tool you considered and did not use, or one line `none needed: <why>` when the brief answered
-everything — no fixed list of verbs:
+everything — no fixed list of verbs. The lint's `KIT` (`explain`, `cost`, `verdict`, `lanes` — the old
+five-verb kit minus the retired `make find`) only feeds its kit-coverage line; no block owes a row per verb:
 `make cost — not_known | not_needed | blocked (error: …) | wrong_shape (ran, then I used …) | not_used | not_run | not_present | not_found`.
 **The three extra values are not sloppiness — three lanes invented them in one night.** `not_used` (the verb existed, I chose another),
 `not_run` (it was not applicable to this work), `not_present` (the target does not exist on my base). Use them rather than forcing a
