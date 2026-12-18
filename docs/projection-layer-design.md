@@ -151,7 +151,7 @@ named patterns.
 | `scripts/brief_check.py` | 390 | printer | brief-check | facts | argument (BRIEF=): one brief's premise rows |
 | `scripts/check_examples.py` | 679 | renderer | — | explain_tables, receipts, visibility_lake | gate: every documented command runs once; row list |
 | `scripts/check_sizes_delta.py` | 198 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
-| `scripts/context_map.py` | 530 | printer | where | collected, concepts | argument (REL=): context form for one repository path |
+| `scripts/context_map.py` | 538 | printer | where | collected, concepts | argument (REL=): context form for one repository path |
 | `scripts/cost.py` | 659 | renderer | cost | explain_tables, visibility_lake | argument query: prices one pytest command from the lake |
 | `scripts/cover.py` | 205 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
 | `scripts/defect_replay.py` | 690 | printer | defect-replay | — | one replay run over git history's fix: commits |
@@ -184,7 +184,7 @@ named patterns.
 | `harness/core/capacity.py` | 697 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
-| `scripts/check_comments.py` | 623 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
+| `scripts/check_comments.py` | 668 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
 | `scripts/check_doc_citations.py` | 412 | printer | verify-docs, verify-static-changed | concepts, explain_tables | gate: dead citations; exit is verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed, where | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: doc lost heading; exit is verdict |

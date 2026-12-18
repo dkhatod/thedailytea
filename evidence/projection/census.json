@@ -337,7 +337,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 623,
+   "lines": 668,
    "tool": "",
    "cls": "different",
    "why": "gate: unmarked comments; exit is verdict"
@@ -563,7 +563,7 @@
     "collected",
     "concepts"
    ],
-   "lines": 530,
+   "lines": 538,
    "tool": "",
    "cls": "one-off",
    "why": "argument (REL=): context form for one repository path"
@@ -3327,7 +3327,7 @@
    "renderer": 36,
    "printer": 61
   },
-  "orphan_lines": 44699,
+  "orphan_lines": 44752,
   "views_without_ir": 0
  }
 }

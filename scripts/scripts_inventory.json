@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 209,
+  "count": 210,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -170,7 +170,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 623,
+      "lines": 668,
       "callers": {
         "make": [
           "check-comments",
@@ -195,7 +195,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "check_doc_citations": {
       "role": "gate",
@@ -638,6 +638,27 @@
       },
       "last_change": "2026-12-17"
     },
+    "comment_git": {
+      "role": null,
+      "owner": null,
+      "lines": 85,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_comments.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_comments.py"
+      },
+      "last_change": "2026-12-18"
+    },
     "concept_families": {
       "role": "library",
       "owner": "docs",
@@ -792,7 +813,7 @@
     "context_map": {
       "role": "view",
       "owner": "harness",
-      "lines": 530,
+      "lines": 538,
       "callers": {
         "make": [
           "where"
