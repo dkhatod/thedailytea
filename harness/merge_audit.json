@@ -196,6 +196,34 @@
       "hunk": 15,
       "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
       "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/workflow-eval-truth-1-pass3",
+      "path": "scripts/workflow_eval.py",
+      "hunk": 4,
+      "why": "Line-based false positive: merged scripts/workflow_eval.py is byte-identical to lane/workflow-eval-truth-1-pass3 (git diff --stat lane/workflow-eval-truth-1-pass3 HEAD -- scripts/workflow_eval.py empty); the audit matched generic `)` lines at the later pr-base merge whose incoming branch carried an older copy.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/workflow-eval-truth-1-pass3",
+      "path": "scripts/workflow_eval.py",
+      "hunk": 13,
+      "why": "Line-based false positive: merged scripts/workflow_eval.py is byte-identical to lane/workflow-eval-truth-1-pass3 (git diff --stat lane/workflow-eval-truth-1-pass3 HEAD -- scripts/workflow_eval.py empty); the audit matched generic `)` lines at the later pr-base merge whose incoming branch carried an older copy.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/workflow-eval-truth-1-pass3",
+      "path": "scripts/workflow_eval.py",
+      "hunk": 14,
+      "why": "Line-based false positive: merged scripts/workflow_eval.py is byte-identical to lane/workflow-eval-truth-1-pass3 (git diff --stat lane/workflow-eval-truth-1-pass3 HEAD -- scripts/workflow_eval.py empty); the audit matched generic `)` lines at the later pr-base merge whose incoming branch carried an older copy.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/pr-base-static-green-1",
+      "path": "scripts/land_train.py",
+      "hunk": 1,
+      "why": "Both pr-base-static-green-1 and the merged tree fix the same E501 long docstring line; retained the already-merged wording `(owner tests)` (same truth, one line) instead of the lane's wrapped `(the owner tests by the diff)`, so the wrap-only hunk was dropped by hand reconciliation.",
+      "date": "2026-12-18"
     }
   ]
 }
