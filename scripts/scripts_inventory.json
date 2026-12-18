@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 196,
+  "count": 197,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -2174,7 +2174,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 586,
+      "lines": 600,
       "callers": {
         "make": [
           "land-check",
@@ -2205,7 +2205,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "land_gate": {
       "role": "gate",
@@ -4150,6 +4150,32 @@
       },
       "last_change": "2026-12-17"
     },
+    "skip_guard": {
+      "role": null,
+      "owner": null,
+      "lines": 241,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_check.py",
+          "scripts/verify_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/test_skip_guard.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_skip_guard.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_check.py"
+      },
+      "last_change": "2026-12-18"
+    },
     "static_changed": {
       "role": "gate",
       "owner": "landing",
@@ -4983,7 +5009,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 406,
+      "lines": 486,
       "callers": {
         "make": [
           "verify-changed"
@@ -5012,7 +5038,7 @@
         "state": "live",
         "via": "make verify-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "verify_commit": {
       "role": "gate",

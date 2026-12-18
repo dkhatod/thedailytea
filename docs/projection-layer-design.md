@@ -197,7 +197,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 586 | printer | land-check, land-suite, land-train, tests, tip-audit | — | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 600 | printer | land-check, land-suite, land-train, tests, tip-audit | — | gate runner: land-check sequences the existing verbs |
 | `scripts/land_train.py` | 681 | printer | land-train | budgets, concepts, tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/ops.py` | 623 | printer | ops | reds | driver of the morning page; the page is ops_page.py |
@@ -216,7 +216,7 @@ named patterns.
 | `scripts/test_value.py` | 674 | printer | test-health, test-taxonomy, test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 276 | printer | tests | — | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 518 | printer | verdict | escalation, explain_tables | driver of the verdict page; page is verdict_answer.py |
-| `scripts/verify_changed.py` | 406 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
+| `scripts/verify_changed.py` | 486 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 147 | printer | verify-commit, verify-fast | — | gate runner: runs a gate's stages |
 | `scripts/vocab.py` | 524 | printer | verify-docs, verify-static, vocabulary | — | gate: make targets named by pages exist |
 | `scripts/vulture_ratchet.py` | 173 | printer | verify-static | — | gate: vulture @60 dead-code ratchet vs baseline; exit is the verdict |
@@ -375,7 +375,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 41,
-parameter-proofs 73, scenarios 128, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 73, scenarios 178, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
