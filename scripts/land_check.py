@@ -106,7 +106,7 @@ from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
-#: The observer's own log-upkeep lines: never a step's summary (rot #15, the CI red line).
+# why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_check
 OBSERVER_NOISE = ("observer:", "observer warning:")
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"

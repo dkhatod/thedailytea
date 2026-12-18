@@ -146,7 +146,7 @@ def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
     return ids[:limit]
 
 
-#: How many failing nodeids a red child prints beside its one-line summary.
+# why: a red child prints at most this many nodeids beside its one-line summary · land_rows
 RED_TAIL = 12
 
 
