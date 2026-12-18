@@ -127,6 +127,7 @@ judge = { role = "view", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
+land_precheck = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
 land_train = { role = "gate", owner = "landing" }
 lanes = { role = "view", owner = "harness" }
@@ -282,3 +283,7 @@ why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for it
 [[raise]]
 date = "2026-12-18"
 why = "the empty-run guard split out of static_delta.py (static-delta-current-side lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the merged-tree precheck before the 430 s land-suite split out of land_check.py (rot #4, land-precheck-merged-1 lane)"
