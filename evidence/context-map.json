@@ -554,7 +554,7 @@
         "scripts/lanes_stale.py",
         "scripts/lanes_content.py"
       ],
-      "verified": "2026-12-16"
+      "verified": "2026-12-18"
     },
     "docs/postgres-architecture.md": {
       "governs": [
@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 240,
     "adr_unreachable": 187,
-    "documents": 661,
+    "documents": 666,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 171,
       "docs/archive": 7,
       "docs/harness": 28,
-      "other": 279
+      "other": 284
     },
-    "orphan_bytes": 4468992,
-    "orphan_docs": 509,
+    "orphan_bytes": 4548715,
+    "orphan_docs": 514,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -929,6 +929,8 @@
       "evidence/worklogs/lanes/ci-calls-floor.md",
       "evidence/worklogs/lanes/ci-green-after-land74-1-pass2.md",
       "evidence/worklogs/lanes/ci-green-after-land74-1.md",
+      "evidence/worklogs/lanes/ci-green-after-land75-1.md",
+      "evidence/worklogs/lanes/ci-green-after-land76-1.md",
       "evidence/worklogs/lanes/ci-green-code.md",
       "evidence/worklogs/lanes/ci-green-workflow.md",
       "evidence/worklogs/lanes/ci-owner-tests-red-pass2.md",
@@ -960,6 +962,7 @@
       "evidence/worklogs/lanes/demo-sample-removal.md",
       "evidence/worklogs/lanes/denominator-build.md",
       "evidence/worklogs/lanes/devx-home.md",
+      "evidence/worklogs/lanes/docs-art-direction-recuth-1.md",
       "evidence/worklogs/lanes/docs-followups-sweep-pass2.md",
       "evidence/worklogs/lanes/docs-followups-sweep.md",
       "evidence/worklogs/lanes/docs-scrub-pre-existing-1.md",
@@ -1055,6 +1058,8 @@
       "evidence/worklogs/lanes/p7-night-dispatch.md",
       "evidence/worklogs/lanes/p8-seam.md",
       "evidence/worklogs/lanes/page-plan-wire-1.md",
+      "evidence/worklogs/lanes/pending-lanes-path-1-pass2.md",
+      "evidence/worklogs/lanes/pending-lanes-path-1.md",
       "evidence/worklogs/lanes/perf-loop-a-stages-pass2.md",
       "evidence/worklogs/lanes/perf-loop-a-stages-pass3.md",
       "evidence/worklogs/lanes/perf-loop-a-stages.md",
