@@ -1,9 +1,10 @@
 """Falsifiers for `make eval` (`scripts/probes/eval.py`): registry, readers, scorecard, JSON.
 
-Fixtures live in temp dirs: a synthetic bench JSON and, where a real query is needed, one real
-DuckDB telemetry segment. The tests prove the table is derived from raw samples, that warm-build
-is the job's measured wall (never a sum of p50s), that every registry row is measured or says
-NOT MEASURED with a reason, and that the ladder / share / status arithmetic is honest.
+Fixtures live in temp dirs (plus the committed `harness/perf/eval.json` for the renderer): a
+synthetic bench JSON and, where a real query is needed, one real DuckDB telemetry segment. The
+tests prove the table is derived from raw samples, that warm-build is the job's measured wall
+(never a sum of p50s), that every registry row is measured or says NOT MEASURED with a reason,
+and that the ladder / share / status arithmetic is honest.
 """
 
 from __future__ import annotations
@@ -316,43 +317,33 @@ def test_cli_refuses_a_missing_bench_json(
 def test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    doc = {
-        "rows": [
-            {
-                "id": "slow",
-                "label": "slow ms",
-                "unit": "ms",
-                "p50_ms": 500.0,
-                "share_pct": 100.0,
-                "parent": "",
-                "measured": True,
-            },
-            {
-                "id": "fast",
-                "label": "fast ms",
-                "unit": "ms",
-                "p50_ms": 100.0,
-                "share_pct": 20.0,
-                "parent": "slow",
-                "measured": True,
-            },
-            {
-                "id": "bytes",
-                "label": "plan bytes",
-                "unit": "bytes",
-                "p50_bytes": 13301.0,
-                "share_pct": 100.0,
-                "parent": "",
-                "measured": True,
-            },
-        ]
-    }
+    root = Path(__file__).resolve().parents[2]
+    doc = json.loads((root / "harness" / "perf" / "eval.json").read_text(encoding="utf-8"))
     eval_render.print_leaderboard(doc)
     out = capsys.readouterr().out
+    measured = [row for row in doc["rows"] if row["measured"]]
+    by_unit: dict[str, list[dict]] = {}
+    for row in measured:
+        by_unit.setdefault(str(row.get("unit", "ms")), []).append(row)
+    assert "ms" in by_unit and "bytes" in by_unit
     assert "  ms:" in out and "  bytes:" in out
     ms_block, bytes_block = out.split("  bytes:", 1)
-    assert "1. slow ms" in ms_block and "2. fast ms" in ms_block
-    assert "plan bytes" not in ms_block
-    assert "1. plan bytes" in bytes_block
-    assert "of parent" not in bytes_block
-    assert "20.0 % of parent" in ms_block
+    parented = parentless = False
+    for unit, block in (("ms", ms_block), ("bytes", bytes_block)):
+        rows = sorted(
+            by_unit[unit],
+            key=lambda row: (row.get(f"p50_{unit}") is None, -(row.get(f"p50_{unit}") or 0.0)),
+        )
+        for rank, row in enumerate(rows[:12], start=1):
+            prefix = f"{rank:>2}. {row['label']:<24}"
+            line = next(line for line in block.splitlines() if prefix in line)
+            if row.get("parent") and row.get("share_pct") is not None:
+                parented = True
+                assert f"· {row['share_pct']:.1f} % of parent" in line
+            else:
+                parentless = parentless or row.get("share_pct") is not None
+                assert "of parent" not in line
+        other = "bytes" if unit == "ms" else "ms"
+        for row in by_unit[other]:
+            assert f". {row['label']:<24} " not in block
+    assert parented and parentless

@@ -6,8 +6,9 @@ gates journeys, family shares and byte rows against `scripts/perf_baseline.json`
 MEASURED or NOT COMPARABLE, never a silent pass; a raise needs an unexpired reason row).
 
 One command, `make eval`, answers *where does the reader's wait go, and how far are we from 10x?*
-It prints a scorecard (journeys × stages), a bottleneck leaderboard (worst measured rows first), and
-the 10x ladder (baseline → 2x → 5x → 10x, ticked at the current reading). Rows live in data
+It prints a scorecard (journeys × stages), a bottleneck leaderboard (ranked per unit, worst first,
+share printed only under a parent), and the 10x ladder (baseline → 2x → 5x → 10x, ticked at the
+current reading). Rows live in data
 (`harness/perf/journeys.toml`); the readers live in `scripts/probes/eval_sources.py`, the CLI in
 `scripts/probes/eval.py` (probe, beside `scripts/probes/engine_ab.py`), and the gate in
 `scripts/check_perf.py` (`make check-perf`, inside `make verify-static`).
