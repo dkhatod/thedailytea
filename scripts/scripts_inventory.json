@@ -3400,7 +3400,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "pytest_counts": {
       "role": "library",
@@ -3491,7 +3491,7 @@
         "state": "live",
         "via": "make quick"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "quick_affected": {
       "role": "library",
@@ -3541,7 +3541,7 @@
         "state": "live",
         "via": "import from scripts/quick.py"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-18"
     },
     "reachable": {
       "role": "gate",
@@ -4073,7 +4073,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue_gates.py"
       },
-      "last_change": null
+      "last_change": "2026-12-18"
     },
     "sabotage_catalogue_gates": {
       "role": "library",
@@ -4094,7 +4094,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "sabotage_catalogue_perf": {
       "role": "library",
@@ -5289,7 +5289,7 @@
         "state": "live",
         "via": "make view"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "vocab": {
       "role": "gate",
