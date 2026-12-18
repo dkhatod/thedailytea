@@ -1,34 +1,36 @@
 # STATE — lane/capacity-rung-dynamic-1
 
+## Final sha
+- 23755a94e style(capacity): mark or delete added comments so the comments gate stays green
+- Parent chain: 3a0c69096 pins -> fc47ac0f1 wall receipt (rederive clean at 3a0c) -> 23755a94e.
+
 ## Done
-- c037578d3 feat: admission (`capacity_guard.main`) reads `load_profile(environ=...).policy`; env rungs
-  `MEMGUARD_<RUNG>` over 8 scalar POLICY_KEYS; precedence explicit `--policy`/`MEMGUARD_CAPACITY_POLICY`
-  > env rungs > profile > harness.toml [capacity] > defaults; malformed/unknown refused naming var +
-  accepted rungs; `Policy.origins` prints `cpu_budget 5 (MEMGUARD_CPU_BUDGET)`; harness.toml cpu_budget
-  = 5 (dated owner rung 18 Dec); CAPACITY.md rung table + env table; testing-visibility mentions.
-- a32180891 refactor: Policy/POLICY_KEYS/loaders moved to `capacity_profile.py` (re-exported from
-  `capacity.py`) to fit 700-line ceilings; `load_profile` reads the policy file once; root conftest
-  loaded by path in tests (avoids `scripts/tests/conftest.py` shadowing).
-- Worklog `evidence/worklogs/lanes/capacity-rung-dynamic-1.md`; log-lint green (0 red).
-- Checks: pytest capacity/profile/memguard/receipt 72 passed; sizes 4 changed 0 over; static_delta PASS
-  (0 introduced, 11 pre-existing); seam exit 0; red-first profile gap test failed at floor (exit 0)
-  then passed (exit 75, `refused after 1 s`, `holder=1`). Load: 1.702 ms/load plain, 1.986 ms with
-  `MEMGUARD_CPU_BUDGET=5` (200 loads in one `uv run python -c`).
+- One policy loader: `capacity_guard.main` uses `load_profile(environ=...).policy`; admission and
+  `conftest.py` share it; `load_profile` reads the policy TOML once (`read_tables`).
+- `MEMGUARD_<RUNG>` env rungs over 8 scalar POLICY_KEYS, precedence explicit `--policy` /
+  `MEMGUARD_CAPACITY_POLICY` > env rungs > active `[profile.*]` > `harness.toml [capacity]` > defaults;
+  malformed/unknown rung-like env refused naming var + accepted rungs; `Policy.origins` prints
+  `cpu_budget 5 (MEMGUARD_CPU_BUDGET)`; `harness.toml [capacity] cpu_budget = 5` (owner rung 18 Dec).
+- CAPACITY.md rung table + env table/one-sentence precedence; testing-visibility mentions.
+- Policy/loaders live in `capacity_profile.py` (re-exported from `capacity.py`) to fit 700-line ceilings.
+- Worklog `evidence/worklogs/lanes/capacity-rung-dynamic-1.md` (log-lint 0 red); rederive clean at
+  23755a94e (0 of 4 walls stale, report unchanged); context-map current.
 
-## Wall fixes after first refresh
-- parity: moved whole() pyrefly ignore out (cast Any) and deleted its stale table row; removed new
-  test no-matching-overload ignore; replaced new raw subprocess spawns with too many count by
-  house `proc.run` + fcntl slot lock, so spawn-pins and suppression counts are unchanged.
-- parity 77 passed; parameter-proofs 17 proved 0 red; capacity tests 55 passed.
+## Checks at final tree
+- `make verify-changed BASE=8b4a44baa`: green, 406 passed, 1 skipped, static 17.9 s + tests 412.8 s =
+  435.1 s, 27 of 879 test files selected (run on the identical pre-commit content; commit adds only
+  the comment-gate fixes already included in that run).
+- `pytest harness/tests/test_capacity.py harness/tests/test_capacity_profile.py -q`: 55 passed;
+  with `scripts/tests/test_memguard.py` + `test_receipt_lane.py` 72 passed.
+- `check_sizes --changed --base 8b4a44baa`: 4 changed, 0 over budget, 0 over ceiling.
+- `static_delta --base 8b4a44baa`: PASS (0 introduced, 11 pre-existing); seam exit 0; comments 0 added.
+- walls refresh detached at 2236cb909 (all four green), rederive at 3a0c69096 re-signed sabotage +
+  parameter-proofs green after census pin commit; rederive at 23755a94e clean, 0 stale.
+- `make tip-audit ARGS=--require-tip`: 91/92 (the one red is `evidence/suite_green.json` stale — the
+  lander's `make land-suite` receipt, as briefed).
 
-## Context map
-- evidence/context-map.json refreshed after docs edits (`context_map.py --write`); committed before
-  final walls refresh so sabotage baseline is green.
-
-## Next command
-- `make walls-refresh ARGS=--detach` after this commit; commit only `scripts/tip_stamps.json`;
-  `uv run python scripts/rederive.py`; `make tip-audit ARGS=--require-tip`; `make verify-changed
-  BASE=8b4a44baa` (receipt = lander's).
+## Next command (lander)
+- `make land-suite` / land the branch; suite receipt is the lander's.
 
 ## Last thing that worked
-`uv run python harness/devx/worklog_lint.py` -> 0 red; `uv run pytest ...` 72 passed.
+`uv run python scripts/rederive.py` -> every pin matches this tree; 0 of 4 walls to re-read.
