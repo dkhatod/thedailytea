@@ -25,8 +25,8 @@
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "check"}
 ```
 
-**Wall clock:** ~03:42 → ~04:35 (~53 min)   **Commands:** ~60   **Guarded seconds:** static 18.2 s + tests 31.7 s (verify-changed)
-**Tip at start:** 08386e4eb   **Tip at end:** see git log   **Files touched:** 7 (main lane) + 2 (cache branch) + 2 (shallow branch)
+**Wall clock:** ~03:42 → ~04:55 (~73 min)   **Commands:** ~80   **Guarded seconds:** 224.1 s (final verify-changed) + 417 s (walls refresh)
+**Tip at start:** 08386e4eb   **Tip at end:** bf35735cb + the worklog commit   **Files touched:** 12 (main lane) + 2 (cache branch) + 2 (shallow branch)
 
 ## 1. Where I started, and why there
 The brief's first premise held for one fix of three. At **08386e4eb** (origin/land/final5 tip):
@@ -108,6 +108,11 @@ branches, and only one of the three code sites existed at the floor.
 ## 6. Where I waited
 - Other lanes' gates (wt-wros1, wt-lpm1, wt-wfe1) at 100% CPU from 03:56 on: `uv run` + pytest
   wall times roughly doubled; two fabric_exec calls died at the 120 s kernel cap.
+- The walls refresh at the final commit: sabotage 322.8 s, parameter-proofs 75.8 s, scenarios 7.7 s,
+  parity 12.2 s (~7 min, and it must run ALONE: the first attempt ran while `make verify-changed`
+  was running in the same worktree, sabotage left `scripts/verify_changed.py` mutated, parameter-proofs
+  went 2 red and the gate was BASELINE RED. A sabotage line reading "tree unchanged (0 -> 0
+  paths)" is the signal nothing else is mutating).
 - No lock waits; `uv` built the worktree venv in 0.8 s each time.
 
 ## 7. What I would delete, and what I would keep
@@ -128,9 +133,20 @@ branches, and only one of the three code sites existed at the floor.
 ## 9. Honest numbers
 - Gate cost of the new check: **0.21 s warm / 0.27 s cold** per invocation, 3 call sites — but a
   lane hits one per run (evidenced: `/usr/bin/time -p` above).
-- Lane gate: verify-changed BASE=08386e4eb = **static 18.2 s + tests 31.7 s = 53.5 s**, 85 passed,
-  4 of 902 test files selected (evidenced: /tmp/verify-changed-sg1.log, run id
-  20261218T085225-907fd0156a).
+- Lane gate at the first fix commit: verify-changed BASE=08386e4eb = **static 18.2 s + tests 31.7 s
+  = 53.5 s**, 85 passed, 4 of 902 test files selected (evidenced: /tmp/verify-changed-sg1.log, run id
+  20261218T085225-907fd0156a). At the FINAL commit bf35735cb: **static 24.5 s + tests 194.5 s =
+  224.1 s**, 234 passed, 1 skipped, 11 of 902 files selected (more because the sabotage catalogue
+  row reaches test_sabotage, test_view and test_tip_audit; evidenced: /tmp/verify-changed-final.log,
+  run 20261218T094300-8d305413fe).
+- Walls at 9debb2382: sabotage **65/65 BITE in 322.8 s**, parameter-proofs 17/17 in 75.8 s,
+  scenarios 49 in 7.7 s, parity 77 passed in 12.2 s; rederive report/size pins/census/reachable all
+  green. tip-audit at bf35735cb: 87/88, 0 of 4 walls STALE — the one red is `suite_green.json`
+  stale, the land receipt, which is the lander's to write (`make land-suite` is forbidden in a
+  lane).
+- Three detours the gates named on the way: the new Makefile line was UNCOVERED by the sabotage
+  catalogue (a row was added), and the tracked map staled twice after rederive moved a doc (each
+  reds the lane gate as designed).
 - Fix 3 before: 7 tests red (review fresh-clone-corpus-red-1, evidenced by a review file; my own run
   with HEAD's guard showed "F" before the alarm). After: 8 skipped in 0.86 s (evidenced, this lane).
 - Time lost to the false premise (fixes 1 and 3 not at the floor): ~10 min (unevidenced).
