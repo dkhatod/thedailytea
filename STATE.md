@@ -13,7 +13,7 @@ Brief: harness-local/agent-workflow/briefs/tip-audit-pin-auto-1.md.
   `projection_quotes.py` re-quotes the doc from census.json.
 - `scripts/tests/test_view.py`: guard (`total == checks + stale + hand`) + clean byte compare
   unchanged; failure line now names `uv run python scripts/rederive.py`.
-- Red-first `test_projection_census.py::test_a_new_catalogue_row_moves_the_derived_tip_audit_pin`
+- Red-first `test_rederive_docs.py::test_a_new_catalogue_row_moves_the_derived_tip_audit_pin`
   failed `83 -> 83` on the floor, green after (84 + doc 84 checks). Unit test in
   `test_tip_audit.py` proves `checked_count` sums all six and moves with a catalogue row.
 - Mutation `31cd0fa30` (return 83 hardcoded) red the fake-row test `83 -> 83`; reset.

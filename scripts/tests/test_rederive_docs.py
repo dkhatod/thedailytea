@@ -93,8 +93,7 @@ def test_a_new_catalogue_row_moves_the_derived_tip_audit_pin(tmp_path: Path) -> 
         marker = "ENTRIES: tuple[Entry, ...] = (*ENTRIES, *GATE_ENTRIES)"
         assert marker in text, "the catalogue tail moved; update this writer test's marker"
         fake = (
-            marker
-            + "\nENTRIES = (\n    *ENTRIES,\n    Entry(\n"
+            marker + "\nENTRIES = (\n    *ENTRIES,\n    Entry(\n"
             '        name="auto-pin-fake-probe",\n'
             '        guard="scripts/sabotage.py::test_never_run",\n'
             '        target="missing-auto-pin-probe.txt",\n'

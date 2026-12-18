@@ -30,7 +30,8 @@ could not see the drift because the page size did not change.
   pin number).
 
 ## Tests, red-first and mutation
-- `scripts/tests/test_projection_census.py::test_a_new_catalogue_row_moves_the_derived_tip_audit_pin`:
+- `scripts/tests/test_rederive_docs.py::test_a_new_catalogue_row_moves_the_derived_tip_audit_pin`
+  (moved here from `test_projection_census.py`, which sits at its 700-line budget):
   a scratch `head_tree` gets one fake sabotage catalogue row; before the fix (HEAD at the floor)
   the test failed `a new sabotage row must move the derived tip-audit checks pin: 83 -> 83`;
   after commit it passes and `projection_quotes.py --write` re-quotes `84 checks` in the doc.
