@@ -19,8 +19,8 @@ from sqlalchemy.dialects import postgresql
 
 from migrations._guards import index_exists, table_exists
 
-revision = "000000000043"
-down_revision = "000000000042"
+revision = "000000000044"
+down_revision = "000000000043"
 branch_labels = None
 depends_on = None
 

@@ -319,7 +319,7 @@
         "state": "live",
         "via": "argv from scripts/report_facts.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "check_perf": {
       "role": "gate",

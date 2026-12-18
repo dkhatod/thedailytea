@@ -1,70 +1,47 @@
 /**
- * The backend table and the frontend list name the same looks (design §14 T2).
+ * The looks fixture and the render vocabulary name the same looks (design §14 T2).
  *
- * The backend `LOOKS` table is the source of truth. This test reads it, so a look
- * added on one side only fails here instead of at render time.
- *
- * **A parse that finds nothing is a failure, not a pass with an empty list.** This
- * test grepped `looks.py` for `LOOKS: Mapping` and kept passing after TASK-DK0266
- * moved the table to `look_catalogue.py`: it parsed no names, compared nothing to
- * nothing, and the drift it exists to catch was unguarded. It now reads the file
- * that defines the table, and `parseLooks` throws when the block holds no entries —
- * or fewer entries than the block's own `Look(` count, which is the same lie told
- * about half a table.
+ * `backend/app/composition/look_catalogue.py` was the backend table this test used to
+ * read; ADR-0088 amendment 38 deleted that table with the legacy composer. What is
+ * live now is the frontend's closed vocabulary: the looks fixture is the stored data
+ * the reader tests draw, so a look the fixture carries that LOOK_NAMES cannot print
+ * fails here instead of silently drawing a plain fallback.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { LOOK_NAMES } from './index';
+import { ENTRY_LOOKS, LOOK_NAMES } from './index';
 
-//: Where the table is defined. `composition/looks.py` only re-exports it.
-const BACKEND = fileURLToPath(
-	new URL('../../../../backend/app/composition/look_catalogue.py', import.meta.url)
+const FIXTURE = fileURLToPath(
+	new URL('../server/fixtures/looks-edition-no1.json', import.meta.url)
 );
-const TABLE = 'LOOKS: Mapping[str, Look] = {';
 
-function parseLooks(source: string): string[] {
-	const start = source.indexOf(TABLE);
-	if (start === -1) {
-		throw new Error(`no \`${TABLE}\` in the backend catalogue — the table moved, and this parse sees nothing`);
+function fixtureLookNames(): string[] {
+	const edition = JSON.parse(readFileSync(FIXTURE, 'utf8')) as {
+		items?: { display?: { look?: string } }[];
+	};
+	const names = new Set<string>();
+	for (const item of edition.items ?? []) {
+		if (item.display?.look) names.add(item.display.look);
 	}
-	const end = source.indexOf('LOOK_NAMES', start);
-	if (end === -1) {
-		throw new Error('the `LOOKS` block has no end marker (`LOOK_NAMES`)');
-	}
-	const block = source.slice(start, end);
-	const names = [...block.matchAll(/^\s{4}"(\w+)": Look\(/gm)].map((match) => match[1]);
-	const declared = block.match(/Look\(/g)?.length ?? 0;
-	if (names.length === 0) {
-		throw new Error(`parsed 0 looks from \`${TABLE}\` — the shape changed under the parse`);
-	}
-	if (names.length !== declared) {
-		throw new Error(`parsed ${names.length} names for ${declared} \`Look(\` entries — part of the table`);
-	}
-	return names;
+	return [...names].sort();
 }
 
-function backendLookNames(): string[] {
-	return parseLooks(readFileSync(BACKEND, 'utf8'));
-}
-
-describe('look registry parity', () => {
-	it('reads the backend table', () => {
+describe('look vocabulary parity', () => {
+	it('reads the looks the fixture prints', () => {
 		// A parse that silently found nothing would prove nothing.
-		expect(backendLookNames().length).toBeGreaterThanOrEqual(6);
+		expect(fixtureLookNames().length).toBeGreaterThanOrEqual(4);
+		expect(fixtureLookNames()).toContain('agenda');
 	});
 
-	it('names the same looks on both sides', () => {
-		// The backend's own `LOOK_NAMES` adds "auto", which is the editing verb and not a
-		// look, so the comparison is against the table's keys.
-		expect([...LOOK_NAMES].sort()).toEqual(backendLookNames().sort());
-	});
-
-	it('refuses to parse a table it cannot find', () => {
-		// The guard itself, exercised: a source with no table must throw, never return [].
-		expect(() => parseLooks('STYLE_LOOKS: Mapping[str, str] = {}\n')).toThrow(/no `LOOKS: Mapping/);
-		expect(() => parseLooks(`${TABLE}\n    "story": Other(\n)\nLOOK_NAMES = 1\n`)).toThrow(
-			/parsed 0 looks/
+	it('names every fixture look in the closed vocabulary', () => {
+		const unknown = fixtureLookNames().filter(
+			(name) => !(LOOK_NAMES as readonly string[]).includes(name)
 		);
+		expect(unknown).toEqual([]);
+	});
+
+	it('keeps the entry looks inside the closed vocabulary', () => {
+		for (const look of ENTRY_LOOKS) expect(LOOK_NAMES).toContain(look);
 	});
 });

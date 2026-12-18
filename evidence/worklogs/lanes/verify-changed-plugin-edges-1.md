@@ -100,10 +100,12 @@ the one false claim and it is gone.
 3. `make impact FILE=plugins/youtube/youtube/shorts.py` still shows fan-in 1 via the package; the
    branch selection comes from the declared row, not the closure.
 
+> §10 backfilled by `ci-green-after-land76-1` (make log-lint red at 3b048f13b): the lane wrote none; values are `not_known` unless the worklog records the verb.
+
 ## 10. Tools I did not use, and why
 
-- `make find` — not_known: the brief named the files.
-- `make explain` — not_needed: no gate contract changed.
-- `make cost` — not_used: no long-running command in this lane.
-- `make verdict` — not_used: verify-changed and tip-audit answered the reds.
-- `make lanes` — not_used: single worktree.
+- `make find` — not_known: the lane worklog records no use of it.
+- `make explain` — not_known: the lane worklog records no use of it.
+- `make cost` — not_known: the lane worklog records no use of it.
+- `make verdict` — not_known: the lane worklog records no use of it.
+- `make lanes` — not_known: the lane worklog records no use of it.

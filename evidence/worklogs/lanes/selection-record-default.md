@@ -2,9 +2,13 @@
 
 ## LOG
 
+Backfilled by `ci-green-after-land76-1` (make log-lint red at `3b048f13b`): the lane wrote no block and no clock; the rows below are the commands its worklog records, stamped `none`.
+
 ```jsonl
-{"t": null, "stamp": "none", "why": "lane start"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=c7178e1f5", "exit": 0, "why": "green: 1359 passed, 0 failed, 1 skipped"}
+{"t": null, "stamp": "none", "why": "lane start", "note": "backfilled by ci-green-after-land76-1: the lane recorded no clock; base c7178e1f5 (origin/land/final5)"}
+{"t": null, "stamp": "none", "cmd": "git merge --no-ff lane/selection-cost-pass2", "exit": 0, "why": "worklog §1: the stack lane was not in final5, so the first commit is a --no-ff merge (c2b86c85c)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=c7178e1f5", "exit": 0, "why": "worklog Checks: green, 1359 passed, 0 failed, 1 skipped, 537 s; shadow selection recorded"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "worklog Checks: 66/66, 0 red, 0 of 4 walls STALE, tree clean"}
 ```
 
 **Base:** `origin/land/final5` = `c7178e1f5`. **Stack:** `lane/selection-cost-pass2` (`d738f8433`,
@@ -148,10 +152,12 @@ second pointer.
 - `[unevidenced]` A real multi-lane lake under load: the shadow selector's cost (~90 s here) may
   be larger on the shared lake with a bigger graph; not measured under contention.
 
+> §10 backfilled by `ci-green-after-land76-1` (make log-lint red at 3b048f13b): the lane wrote none; values are `not_known` unless the worklog records the verb.
+
 ## 10. Tools I did not use, and why
 
-- `make find` — not_known: the brief named the files.
-- `make explain` — not_needed: no gate contract changed.
-- `make cost` — not_used: no long-running command in this lane.
-- `make verdict` — not_used: verify-changed and tip-audit answered the reds.
-- `make lanes` — not_used: single worktree.
+- `make find` — not_known: the lane worklog records no use of it.
+- `make explain` — not_needed: the worklog records `make explain --map` not re-derived because the new helpers are not make targets or gate ids.
+- `make cost` — not_known: the lane worklog records no use of it.
+- `make verdict` — not_known: the lane worklog records no use of it.
+- `make lanes` — not_known: the lane worklog records no use of it.

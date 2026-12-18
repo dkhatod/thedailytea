@@ -156,7 +156,7 @@ def test_a_refused_run_records_the_wait_it_spent_before_refusing(tmp_path: Path)
                 f"with reserve(1, 'holder', policy=policy, root=Path({str(tmp_path)!r}),"
                 " load1=lambda: 0.0):\n"
                 "    print('held', flush=True)\n"
-                "    time.sleep(3)\n"
+                "    time.sleep(30)\n"
             ),
         ],
         stdout=subprocess.PIPE,
