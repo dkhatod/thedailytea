@@ -540,9 +540,10 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Pa
         _commit(tree, "probe: a test file the selector runs itself")
         _rederive(tree)
         _commit(tree, "chore(derived): re-derive the pins before the precheck")
-        ran, took = _precheck(tree, base)
+        ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         line = _stage_line(ran, "owning-tests")
         assert line.split("·")[1].strip() == "exit 0", line
-        assert "skipped —" in line or "attributable, green" in line, line
-        assert took < 90, f"the nested precheck tests ran inside the precheck: {took:.1f} s"
+        assert "pytest collected no tests" in line, line
+        seconds = float(line.rsplit("(", 1)[1].split(" s")[0])
+        assert seconds < 60, f"the nested precheck tests ran inside the precheck: {seconds:.1f} s"
