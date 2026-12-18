@@ -64,8 +64,8 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     **53 KB median** to answer questions whose routed answers are 160–273 B (14 Dec); the best reports ran 5–8 KB
     briefs. At `870136f90` (16 Dec) **3 of 185 briefs** were green and six of nine carried a false premise (370 brief
     files, median 3 690 B today). `verify-changed` measured 26 of 26 commits in 6.7 s (15 Dec) against that tree's
-    `verify-fast` **1 364 s**; the 14 Dec tree measured `verify-fast` ~700 s (`make explain ARGS=verify-fast` owns the
-    current cost). Over 30 studied lanes (14 Dec): fast lanes (≤35 min) bounded every command 4 of 8, slow lanes
+    whole-gate run **1 364 s** (the 14 Dec tree ~700 s; `make explain ARGS=<gate>` owns the gate's current
+    cost). Over 30 studied lanes (14 Dec): fast lanes (≤35 min) bounded every command 4 of 8, slow lanes
     (≥60 min) 0 of 9, and 68 of 95 priced dead ends were `wrong_model` at ~159 s each.
 
 ## 15 Dec — the owner's product ruling, one home, and both judges

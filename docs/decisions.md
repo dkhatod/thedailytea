@@ -283,7 +283,8 @@ the ignore.
 irreversible:** the deleted rows cannot be restored by a downgrade or by the old code; only a
 pre-migration backup holds them. The other three edition columns the brief called legacy
 (`frozen_layout`, `composer_plan`, `composer_version`) are curated-owned and were kept. A stored
-edition the reader cannot render is a plain 404 (no `unsupported_edition` contract). **Provisional**
+edition the reader cannot render is simply not served ([root contracts](../AGENTS.md)), with no
+`unsupported_edition` contract. **Provisional**
 that the next edition a reader could want for a deleted day is a fresh compose rather than
 history: if a product need for old editions returns, it needs a restored backup and a reader
 contract, not a column back.

@@ -160,8 +160,8 @@ repository module per aggregate, split into Read and Write classes.
 selects material for one paper and freezes the result with its decisions.
 The curated engine stores one page plan per frame and the edition's editorial
 record. Opening an edition reads the frozen publication, not a fresh selection;
-an edition written by a retired composer is deleted by migration 0043 and would
-answer a plain 404.
+an edition written by a retired composer is deleted by migration 0043 and is
+not served ([root contracts](../AGENTS.md)).
 Notebook inspection is separate (ADR-0027): a mark opens its exact version;
 an attachment can open the latest saved version of the item.
 
@@ -192,7 +192,7 @@ The original MVP checklist described the retired layout engine. For the current 
 
 ## 8. Open items and assumptions
 
-- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable (plain 404, ADR-0088 am.38).
+- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable ([root contracts](../AGENTS.md), ADR-0088 am.38).
 - In-process plugins require trust. See [the plugin boundary](plugins.md) before considering new execution models.
 - Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants).
 - Revisit [the open product questions](product-architecture.md#paper-settings-decisions-under-pressure) with real paper examples before making a storage choice irreversible.
