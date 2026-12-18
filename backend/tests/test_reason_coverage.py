@@ -358,7 +358,6 @@ ALLOWLIST: dict[str, str] = {
     "route.desk": "the route the plan assigned a desk; needs an editor plan test",
     "story_coverage": "selection's coverage measure; needs a select test that measures coverage",
     # -- curated.flow: the composer's own fit notes -------------------------------------------
-    "arrangement.chosen": "the composition a desk chose; no test reads the choice",
     "article.cut": (
         "2026-12-14 — fed as a More row's continuation input by test_curated_critic_membership; "
         "needs a cut-trace test asserting the plan states it"
@@ -419,7 +418,6 @@ ALLOWLIST: dict[str, str] = {
     "layout.score_loudness": "the loudness term; same score gap",
     "layout.score_order": "the order term; same score gap",
     "layout.score_turn": "the turn term; same score gap",
-    "layout.settle_cycle": "a settle cycle; needs a compose-settle test",
     "main.ending.fit": "the main's ending fit; needs a main-article test",
     "main.opener": "the opener row chosen; needs a main-article test",
     "more.fact_missing": "a More row missing its fact; needs a more-entries test",
