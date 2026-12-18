@@ -4858,7 +4858,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 695,
+      "lines": 694,
       "callers": {
         "make": [
           "trial-report"

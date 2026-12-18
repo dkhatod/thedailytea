@@ -136,7 +136,7 @@ named patterns.
 | `scripts/reviews.py` | 615 | printer | crit, escapes, reviews | reds, reviews | evidence/reviews.jsonl -> the reviews page |
 | `scripts/test_health.py` | 342 | renderer | test-health, test-taxonomy | collected | taxonomy queue + collected.json -> test health |
 | `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected, taxonomy | taxonomy queue -> the deletion-queue page |
-| `scripts/trial_report.py` | 695 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
+| `scripts/trial_report.py` | 694 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 580 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 502 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
 | `scripts/view.py` | 400 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
