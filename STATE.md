@@ -1,17 +1,25 @@
 # STATE — lane/ci-red-after-land77-1
 
 ## Done
-- E501 fix in scripts/tests/test_skip_guard.py:105 (comment moved above `parts.append`; lines <=100).
-- static_delta --base 3b048f13b: PASS, new 0, pre-existing 10 (was ruff: 1 introduced E501 at 8b4a44baa).
+- E501 fix scripts/tests/test_skip_guard.py:105 (comment wrapped to <=100, marked why/owner),
+  context-map refreshed (0953a30f8 + 8b...).
+- Deterministic holder tests in scripts/tests/test_receipt_lane.py: a fixed-sleep holder raced
+  guard startup under load (queued wait_s>=2 read 0; refused 0==75). Holder now waits for the
+  guard's own waiter marker / until killed. Restores the merge-regressed holder window (d2c28fb3b
+  set 30 s; land-77 merge reverted it to 6 s).
 
-## In flight
-- CI-like fresh-clone pytest run at /tmp/cr77-fresh/repo (CI=true, 4 workers, no .env/harness-local/
-  node_modules, TEST_DATABASE_URL set to closed port, ripgrep on PATH) → /tmp/cr77-fresh/ci-like-run.log
-  (land_check --suite; ~12 min; observer logs under .cache/tdt-visibility/runs/<id>/logs/).
+## Proof
+- Before: under 80 CPU hogs + nice 19 queued test failed wait_s=0; under 120 hogs refused test
+  failed assert 0 == 75. After: same load, both pass (40.1 s).
+- Fresh clone CI-like at 8b4a44baa (mac, 4 workers): green 2407 passed/10 skipped 545 s; 2 workers:
+  green 2407 passed/10 skipped 963.7 s. CI land-suite red is load-dependent, not deterministic here.
 
 ## Next command
-- Read /tmp/cr77-fresh/ci-like-run.log + observer stderr.log; capture the failing nodeids/assertions.
+- Commit worklog + STATE; run remaing checks (verify-changed BASE=8b4a44baa, verify-static-changed,
+  static_delta --base 8b4a44baa, seam, sizes, rederive at FINAL commit, tip-audit, log-lint),
+  fresh-clone after-fix land-suite.
 
-## Open question
-- Which 2 tests fail under CI env? Suspicion: env (CI=true/TEST_DATABASE_URL/MAKEFLAGS/COMPARE_BASE)
-  or 4-worker load flake.
+## Open question / finding
+- CI log's "observer: 2 receipt(s) folded into the lake" is the observer auto-ingest line (2 guard
+  receipts), not a failure count; land_check._summary fell back to it and named no failing test
+  (observer hides child stdout; junit lives in .cache/tdt-visibility/runs/<id>/native/pytest.xml).
