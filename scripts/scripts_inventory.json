@@ -3252,7 +3252,8 @@
           "scripts/rederive_docs.py"
         ],
         "tests": [
-          "scripts/tests/test_projection_quotes.py"
+          "scripts/tests/test_projection_quotes.py",
+          "scripts/tests/test_rederive_docs_tip_audit_pin.py"
         ],
         "docs": [
           "docs/harness/HOWTO-tooling.md",
@@ -4555,7 +4556,7 @@
     "tip_audit": {
       "role": "gate",
       "owner": "landing",
-      "lines": 613,
+      "lines": 634,
       "callers": {
         "make": [
           "tip-audit"
@@ -5140,7 +5141,7 @@
     "view": {
       "role": "view",
       "owner": "harness",
-      "lines": 406,
+      "lines": 400,
       "callers": {
         "make": [
           "view"

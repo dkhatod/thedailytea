@@ -146,7 +146,7 @@
     "registry",
     "tip_stamps"
    ],
-   "lines": 613,
+   "lines": 634,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -1824,7 +1824,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 406,
+   "lines": 400,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
@@ -2167,11 +2167,11 @@
    ]
   },
   "tip-audit": {
-   "total": 169,
+   "total": 171,
    "code": 31,
    "docs": 4,
-   "tests": 17,
-   "records": 117,
+   "tests": 18,
+   "records": 118,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2216,6 +2216,7 @@
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_projection_quotes.py",
+    "scripts/tests/test_rederive_docs_tip_audit_pin.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_audit.py",
@@ -3101,7 +3102,6 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 87,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -3120,7 +3120,8 @@
   },
   "explain brief": 378,
   "explain map": 20179,
-  "explain one gate": 1337
+  "explain one gate": 1337,
+  "tip-audit checks": 87
  },
  "explain_catalogue": {
   "gates": 49,
@@ -3144,7 +3145,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41637,
+  "orphan_lines": 41631,
   "views_without_ir": 0
  }
 }
