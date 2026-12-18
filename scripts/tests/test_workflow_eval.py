@@ -35,6 +35,7 @@ from workflow_eval_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-im
     SELF_IMPROVE,
     _age,
     _cli,
+    _commit,
     _git,
     _review,
     _run,
@@ -176,6 +177,110 @@ def test_write_check_is_idempotent_and_detects_drift(tmp_path: Path) -> None:
     done = _cli(tree, "--check")
     assert done.code == 1
     assert "latest.md" in done.stderr
+
+
+def test_check_refuses_a_snapshot_behind_the_floor_unless_allowed(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    doc = _written(tree)
+    old = doc["tip"]
+    _commit(
+        tree["root"],
+        "chore(note): floor moved after the snapshot",
+        "2026-12-16T13:00:00+00:00",
+        {"scripts/foo.py": "x = 7\n"},
+    )
+    new = _git(tree["root"], "rev-parse", "HEAD")
+    _git(tree["root"], "update-ref", f"refs/remotes/{REF}", new)
+    refused = _cli(tree, "--check")
+    assert refused.code == 1
+    assert f"snapshot at {old[:9]}, floor {new[:9]} — run workflow_eval" in refused.stderr
+    allowed = _cli(tree, "--check", "--allow-behind")
+    assert allowed.code == 1
+    assert "snapshot at" not in allowed.stderr
+    assert "DRIFT" in allowed.stderr
+
+
+def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
+    tmp_path: Path,
+) -> None:
+    tree = _tree(tmp_path)
+    _git(tree["root"], "checkout", "-q", "-b", "lane/omega-1", "main")
+    _commit(
+        tree["root"],
+        "feat(omega-1): work",
+        "2026-12-16T13:00:00+00:00",
+        {"scripts/omega.py": "x = 1\n"},
+    )
+    _git(tree["root"], "checkout", "-q", "main")
+    _git(
+        tree["root"],
+        "merge",
+        "-q",
+        "--no-ff",
+        "lane/omega-1",
+        "-m",
+        "Merge branch 'lane/omega-1' into main",
+        when="2026-12-16T14:00:00+00:00",
+    )
+    _git(tree["root"], "update-ref", f"refs/remotes/{REF}", "HEAD")
+    a1 = tree["a1"][:9]
+    b1 = tree["b1"][:9]
+    rows = [
+        "| 1 | e1 | shape one | rot one | `fix-one` (READY) | know one |",
+        f"| 2 | e2 | shape two | rot two | landed in land-75 (`{a1}`) | know two |",
+        f"| 3 | e3 | shape three | rot three | `{a1}` (READY) | know three |",
+        f"| 4 | e4 | shape four | rot four | `{b1}` (READY) | know four |",
+        "| 5 | e5 | shape five | rot five | `omega-1` (READY) | know five |",
+        f"| 6 | e6 | shape six | rot six | `omega-1` landed; `{b1}` pending | know six |",
+    ]
+    path = tree["root"] / "harness-local/agent-workflow/SELF-IMPROVE.md"
+    path.write_text(
+        "# SELF-IMPROVE\n\n"
+        "| # | evidence | problem shape (reframe term) | the rot | fix (brief / landed) | how we know |\n"
+        "|---:|---|---|---|---|---|\n" + "\n".join(rows) + "\n",
+        encoding="utf-8",
+    )
+    doc = _written(tree)
+    rot = doc["rot"]
+    assert rot["landed_drift"] == 2
+    assert [row["n"] for row in rot["landed_drift_rows"]] == [3, 5]
+    assert {row["n"]: row["named"] for row in rot["landed_drift_rows"]} == {
+        3: [a1],
+        5: ["omega-1"],
+    }
+    # reported, never rewritten: the cell keeps its own prose
+    assert "`omega-1` (READY)" in path.read_text(encoding="utf-8")
+    assert doc["metrics"]["register"]["landed_drift"] == 2
+    check = _cli(tree, "--check")
+    assert check.code == 0, check.stderr
+    assert "row 3" in check.stdout and "row 5" in check.stdout
+
+
+def test_superseded_ledger_drops_only_git_verified_review_claims(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    ledger = tree["root"] / "evidence/workflow/superseded_lanes.json"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "superseded": [
+                    {"lane": "gamma", "by": "alpha", "evidence": "alpha merge is an ancestor"},
+                    {"lane": "epsilon", "by": "beta-pass2", "evidence": "not merged yet"},
+                    {"lane": "zeta", "by": "no-such-lane", "evidence": "unverifiable"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    doc = _written(tree)
+    lanes = doc["metrics"]["lanes"]
+    assert lanes["awaiting_rereview"] == 2
+    assert lanes["awaiting_superseded"] == 1
+    assert lanes["awaiting_superseded_lanes"] == ["gamma"]
+    assert lanes["awaiting_unverified_claims"] == ["epsilon", "zeta"]
+    page = (tree["records"] / "latest.md").read_text(encoding="utf-8")
+    assert "superseded_lanes.json" in page
 
 
 def test_delta_names_what_moved_and_first_snapshot_says_so(tmp_path: Path) -> None:
