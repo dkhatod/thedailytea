@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/
-verified: 2026-12-17
+verified: 2026-12-18
 ---
 
 # Data model
@@ -106,8 +106,11 @@ sign-in `state` can only be used by the user who began it. Tests assert each.
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 `layout` (current layout JSON) and its generated `layout_schema`, `archived_at`,
-`composer` — `legacy` (database default) or `curated` (ADR-0089).
-  The SQL constraint still permits `intent`; it is not a third active engine.
+`composer` — `curated` is the database default since migration 0042, which also
+  flipped the existing `legacy` rows (its downgrade restores only the default, never
+  the rows), and `ProfileRepository.create` writes `'curated'` explicitly (ADR-0088
+  amendment 09 step 1, ADR-0089). The SQL constraint still permits `legacy` and
+  `intent`; neither is the default or an active engine.
 - `profile_desks`: one row per paper and desk. `room`, `hidden` and `position` describe the section, not any one source. A section can contain many sources.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag,
   `desk`, `treatment`. This row is the **per-paper link**: alias, priority,
