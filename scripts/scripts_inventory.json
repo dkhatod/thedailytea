@@ -1779,7 +1779,7 @@
       "last_change": "2026-11-29"
     },
     "gen_schema_doc": {
-      "role": "view",
+      "role": "probe",
       "owner": "product",
       "lines": 399,
       "callers": {
@@ -2704,7 +2704,7 @@
       "last_change": "2026-12-14"
     },
     "ops": {
-      "role": "view",
+      "role": "probe",
       "owner": "harness",
       "lines": 623,
       "callers": {
@@ -3178,7 +3178,7 @@
       "last_change": "2026-12-16"
     },
     "quarantine": {
-      "role": "view",
+      "role": "probe",
       "owner": "lake",
       "lines": 316,
       "callers": {
@@ -3405,7 +3405,7 @@
       "last_change": "2026-12-15"
     },
     "reap": {
-      "role": "view",
+      "role": "probe",
       "owner": "harness",
       "lines": 449,
       "callers": {

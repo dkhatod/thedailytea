@@ -1,10 +1,13 @@
 # The scripts/ register: what every top-level `scripts/*.py` is for, who answers for it, and how
 # many there may be.
 #
-# `role` is `docs/harness/MAP.md`'s role set (gate · view · probe · library · registry · generated)
-# — `gate` refuses a tree or a rule, `view` prints stored data and decides nothing, `probe`
-# measures or runs an experiment, `library` is imported and never typed. `owner` is the subsystem
-# that answers for the script when it reds, listed below with the file that governs it.
+# `role` is `docs/harness/MAP.md`'s role set (gate · view · probe · library · registry · generated):
+# `gate` is a tool whose exit code is the answer (it refuses a tree or a rule); `view` reads and
+# renders stored data or the tree and decides nothing; `probe` is a human-run non-gate tool — an
+# experiment, a measure or an operation (it never judges the tree); `library` is imported by
+# another module and has no command surface of its own. `registry` and `generated` stay in the set
+# because they are MAP's; no top-level script is one today. `owner` is the subsystem that answers
+# for the script when it reds, listed below with the file that governs it.
 #
 # Registration: a top-level script a real root-`Makefile` recipe line runs is a make verb
 # (`harness.core.registry.script_commands`); every other top-level script needs a row here with
@@ -107,7 +110,7 @@ flake_hunt = { role = "gate", owner = "lake" }
 flake_report = { role = "library", owner = "lake" }
 found_nothing = { role = "library", owner = "harness" }
 gen_page_roles = { role = "probe", owner = "product" }
-gen_schema_doc = { role = "view", owner = "product" }
+gen_schema_doc = { role = "probe", owner = "product" }
 harness_docs = { role = "gate", owner = "harness" }
 impact = { role = "view", owner = "lake" }
 impact_deletion = { role = "library", owner = "lake" }
@@ -140,7 +143,7 @@ mutation_catalogue = { role = "library", owner = "lake" }
 mutation_probe = { role = "probe", owner = "lake" }
 mutation_residue = { role = "library", owner = "lake" }
 mutation_select = { role = "library", owner = "lake" }
-ops = { role = "view", owner = "harness" }
+ops = { role = "probe", owner = "harness" }
 ops_page = { role = "library", owner = "harness" }
 ops_queue = { role = "library", owner = "harness" }
 ops_types = { role = "library", owner = "harness" }
@@ -159,7 +162,7 @@ pr_stack = { role = "probe", owner = "harness" }
 projection_doc = { role = "library", owner = "docs" }
 projection_quotes = { role = "library", owner = "docs" }
 pytest_counts = { role = "library", owner = "lake" }
-quarantine = { role = "view", owner = "lake" }
+quarantine = { role = "probe", owner = "lake" }
 quick = { role = "gate", owner = "landing" }
 quick_affected = { role = "library", owner = "landing" }
 quick_page = { role = "library", owner = "landing" }
@@ -167,7 +170,7 @@ reachable = { role = "gate", owner = "harness" }
 reachable_edges = { role = "library", owner = "harness" }
 reachable_graph = { role = "library", owner = "harness" }
 reader_floor = { role = "library", owner = "harness" }
-reap = { role = "view", owner = "harness" }
+reap = { role = "probe", owner = "harness" }
 rederive = { role = "gate", owner = "harness" }
 rederive_docs = { role = "library", owner = "harness" }
 reds = { role = "view", owner = "lake" }
