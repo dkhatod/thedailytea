@@ -79,7 +79,6 @@ def _tables_referencing_item_versions() -> set[str]:
                 if table and table != ITEM_VERSIONS and references:
                     found.add(table)
             elif call == "op.create_foreign_key":
-                # (name, source_table, referent_table, local_cols, remote_cols)
                 if len(node.args) >= 3:
                     referent = node.args[2]
                     source = node.args[1]

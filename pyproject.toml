@@ -183,6 +183,9 @@ select = [
   "S",         # flake8-bandit — §13: no secret/content logging
   "T20",       # flake8-print — use structured logging, never print()
   "ASYNC",     # flake8-async — this codebase is async-first
+  "ERA",       # flake8-eradicate — commented-out code, before the comment gate's pin
+  "TD",        # flake8-todos — a TODO tag must be found, not remembered
+  "FIX",       # flake8-fixme — the same for FIXME
 ]
 ignore = [
   # FastAPI declares endpoints as function args with defaults (Depends, Query);

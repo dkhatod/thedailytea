@@ -783,3 +783,11 @@ why = """the perf pin gate (`check_perf`): its valid input is the committed pin 
 refusal is a share or journey above the pin, which `make check-perf` and `verify-static` assert.
 Its own refusal tests (`scripts/tests/test_check_perf.py`) own the fixtures, and a probe here would
 re-run the same JSON comparison under the gate that invokes it."""
+
+[[excluded]]
+glob = "scripts/check_comments*.py"
+why = """the comment gate (`check_comments`): its valid input is the tree and its refusal is an
+unmarked comment above the area's pin, which `make check-comments` and `make verify-static` assert.
+Its refusal proofs are `scripts/tests/test_check_comments.py` on a scratch tree, where a pin and a
+comment are one line each; a selftest row would need that same fixture tree and would re-count
+the whole checkout it exists to stay clear of."""

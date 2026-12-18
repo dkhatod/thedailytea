@@ -22,6 +22,18 @@ at HEAD is a named base and stays a vacuous green. The meaningful form is
 vacuous green too, and the line says so. The same trap in other tools: any check whose base
 defaults to `HEAD`.
 
+**A comment is deleted unless it is a pragma or proves a constraint we cannot change.**
+`make check-comments` (`scripts/check_comments.py`, inside `make verify-static` and the changed form
+in `make verify-static-changed`) counts unmarked prose comments per area in Python (`tokenize`; a `#`
+in a string is not a comment, docstrings stay) and in `.ts`/`.js`/`.mjs`/`.svelte`, against a pin per
+area in `scripts/comment_pins.json` that may only fall (`--write` refuses a raise). What may stay:
+a tool pragma from the allow-list in the script's docstring (`# noqa`, `# ruff: noqa`, `# type: ignore`,
+`// @ts-expect-error`, `<!-- svelte-ignore -->`, ...), or a constraint comment with the marker
+`# why: <reason> · <owner or ADR>` (`// why: ...` in the frontend; the dot is U+00B7). `make explain
+ARGS=check-comments` is the gate's own page; a sweep deletes comments for one area and lowers that
+row with `ARGS='--write --area <name>'`. `ruff`'s `ERA`/`TD`/`FIX` remain the first layer for
+commented-out code and TODOs; this gate is the one that counts prose.
+
 ## `make quick` - the four stages a lane may run before a commit
 
 `make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that wanted to know "did *I*

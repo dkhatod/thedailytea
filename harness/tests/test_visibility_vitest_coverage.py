@@ -99,7 +99,6 @@ def _write_sources(work: Path) -> None:
         path.write_text(text, encoding="utf-8")
 
 
-# (title, line, column, status)
 _CASES = (("passes one", 10, 3), ("passes two", 20, 3))
 
 

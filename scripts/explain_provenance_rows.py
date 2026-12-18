@@ -98,6 +98,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "reading the top line before its next command, which is not code this tree can count",
     ),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
+    Provenance("check-comments", "none", 2, "gate:verify-static"),
     Provenance(
         "check-sizes-changed",
         "none",

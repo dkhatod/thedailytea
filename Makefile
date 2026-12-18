@@ -84,6 +84,16 @@ check-sizes:
 check-perf:
 	uv run python scripts/check_perf.py $(ARGS)
 
+# An unmarked prose comment is dead weight unless it is a tool pragma or proves a constraint we
+# cannot change: `# why: <reason> · <owner or ADR>` (frontend `// why: ...`). One pin row per area
+# in `scripts/comment_pins.json` (backend/scripts/harness/evidence/frontend/other) that may only
+# fall; `--write` refuses a raise, and the changed form reds the line a lane added. The pragma
+# allow-list and the marker regex are in `scripts/check_comments.py`'s docstring. ARGS=--report
+# prints the counts and the ten worst files; ARGS='--write --area backend' records a sweep's
+# lower row.
+check-comments:
+	uv run python scripts/check_comments.py $(ARGS)
+
 # A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
 # files this change grew (its verdict), then the branch's counts as debt that never enters the exit
 # code. "Yours" is `--base` if you pass one, else the sha your claim recorded, else the upstream
@@ -251,6 +261,7 @@ ifeq ($(strip $(FILES)),)
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
 	uv run python scripts/check_perf.py
+	uv run python scripts/check_comments.py
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	$(call SCOPED_STATIC,$(FILES))
@@ -328,6 +339,7 @@ verify-static-changed:
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
 		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
+		uv run python scripts/check_comments.py --changed "$$base" || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
@@ -340,6 +352,7 @@ verify-static-changed:
 	$(call SCOPED_STATIC,$$files) && \
 	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" --base "$$base" && \
+	uv run python scripts/check_comments.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
