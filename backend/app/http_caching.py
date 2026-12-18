@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 
 from fastapi import Request
@@ -49,16 +50,20 @@ def if_none_match_matches(header: str | None, etag: str) -> bool:
     return False
 
 
+_Q_VALUE = re.compile(r"(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
+
+
 def _q_value(params: list[str]) -> float:
-    """The q-value of one Accept-Encoding entry: 1 without `q=`, 0 when malformed/out of range."""
+    """The q-value of one Accept-Encoding entry: 1 without `q=`, 0 when malformed.
+
+    Only RFC 9110 qvalue decimals are honoured: `0[.ddd]` or `1[.000]`.
+    """
     raw = next((part[2:].strip() for part in params if part.startswith("q=")), None)
     if raw is None:
         return 1.0
-    try:
-        q = float(raw)
-    except ValueError:
+    if not _Q_VALUE.fullmatch(raw):
         return 0.0
-    return q if 0.0 <= q <= 1.0 else 0.0
+    return float(raw)
 
 
 def accepts_gzip(header: str | None) -> bool:

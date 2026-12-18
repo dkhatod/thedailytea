@@ -41,6 +41,23 @@ describe('HTTP validators and encoding (read-path-1)', () => {
 		expect(acceptsGzip(null)).toBe(false);
 	});
 
+	it('accepts only RFC 9110 q-value decimal grammar', () => {
+		expect(acceptsGzip('GZIP')).toBe(true);
+		expect(acceptsGzip('br, *')).toBe(true);
+		for (const header of ['gzip;q=0.5', 'gzip;q=0.123', 'gzip;q=1', 'gzip;q=1.000']) {
+			expect(acceptsGzip(header)).toBe(true);
+		}
+		for (const header of [
+			'gzip;q=0x1',
+			'gzip;q=.5',
+			'gzip;q=0.1234',
+			'gzip;q=1.001',
+			'gzip;q=2'
+		]) {
+			expect(acceptsGzip(header)).toBe(false);
+		}
+	});
+
 	it('appends Vary without clobbering an existing value', () => {
 		expect(appendVary(null, 'Accept-Encoding')).toBe('Accept-Encoding');
 		expect(appendVary('cookie', 'Accept-Encoding')).toBe('cookie, Accept-Encoding');

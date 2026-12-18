@@ -59,11 +59,14 @@ export function acceptsGzip(header: string | null): boolean {
 	return false;
 }
 
+const Q_VALUE = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
+
+/** RFC 9110 qvalue decimals only; malformed literals read as 0 like the Python `_q_value`. */
 function quality(params: string[]): number {
 	const raw = params.find((part) => part.startsWith('q='));
 	if (!raw) return 1;
-	const q = Number(raw.slice(2));
-	return Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0;
+	const value = raw.slice(2).trim();
+	return Q_VALUE.test(value) ? Number(value) : 0;
 }
 
 /** Append a token to Vary unless it is already there. */

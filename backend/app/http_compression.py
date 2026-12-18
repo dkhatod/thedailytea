@@ -4,10 +4,12 @@ The plan is 955 KB raw on the 60-item dev edition and crossed the internal hop w
 `content-encoding` (`grep GZipMiddleware` found none). Gzip at the default level costs
 ~5 ms on that body and cuts it ~10x; brotli is deliberately not used per request.
 
-Starlette's `GZipMiddleware` matches the raw `gzip` substring of `Accept-Encoding`, so
-`gzip;q=0, identity` would be compressed even though the client refused gzip. The outer
-`_AcceptEncodingPreference` rewrites a refused header to `identity` first, using the same
-RFC 9110 parser (`app.http_caching.accepts_gzip`) the plan route uses.
+Starlette's `GZipMiddleware` matches the raw lowercase `gzip` substring of `Accept-Encoding`, so
+`gzip;q=0, identity` would be compressed even though the client refused gzip, while `*` and
+`GZIP` would be left identity even though the client accepted it. The outer
+`_AcceptEncodingPreference` normalises the header once through the same RFC 9110 parser
+(`app.http_caching.accepts_gzip`) the plan route uses: accepted becomes `gzip`, refused
+becomes `identity`.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ MIN_GZIP_BYTES = 1024
 
 
 class _AcceptEncodingPreference:
-    """Rewrite an `Accept-Encoding` that refuses gzip to `identity` for the gzip middleware."""
+    """Normalise `Accept-Encoding` to `gzip` or `identity` for the stock gzip middleware."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -31,13 +33,14 @@ class _AcceptEncodingPreference:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
             header = Headers(scope=scope).get("accept-encoding")
-            if not accepts_gzip(header):
+            if header is not None:
+                coding = b"gzip" if accepts_gzip(header) else b"identity"
                 headers = [
                     (name, value)
                     for name, value in scope["headers"]
                     if name.lower() != b"accept-encoding"
                 ]
-                headers.append((b"accept-encoding", b"identity"))
+                headers.append((b"accept-encoding", coding))
                 scope = {**scope, "headers": headers}
         await self.app(scope, receive, send)
 
