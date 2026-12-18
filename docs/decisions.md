@@ -328,3 +328,14 @@ reports; the row was put there because the product table sat at its 700-line bud
 `pictures-probe` stays in the lane table and the docstring now names evidence runs on a seeded pool;
 moving it beside `engine-ab` waits for the product table's split. **Provisional** until that split
 lands, when the two probes should sit together.
+
+**Confirmed — `land_check`'s owner-tests step cap is 1200 s, owner-approved (18 December 2026).**
+`scripts/land_check.py` runs the `owner-tests` stage (`scripts/verify_changed.py`) under
+`OWNER_TESTS_CAP = 1200`; the other six stages keep `_step`'s 900 s default. Reason: on a
+4-vCPU PR-base runner the whole-suite fallback measured ~995 s (suite floor ≈841–873 s + ~86 s
+other stages; `pr-base-fallback-fit-1`, rot #15), over the old 900 s cap, while memory fits
+(guard single-process peak 3,051 MB < 6,144 MB); 1200 s leaves ~205 s headroom. The 8-vCPU runner
+was considered and rejected (cpu_s +4 %). Unchanged on the owner's instruction: `Makefile`
+`TIMEOUT 600`, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and the backend job's
+`timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves 40 min tight is
+a follow-up, not edited here.

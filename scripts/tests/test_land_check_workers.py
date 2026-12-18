@@ -77,3 +77,30 @@ def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
     assert ran.code == 1
     assert detail.startswith("tests: 245 passed, 2 failed"), detail
     assert "red: scripts.tests.test_x::test_y" in detail, detail
+
+
+def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap(tmp_path: Path) -> None:
+    """Owner-approved 18 Dec: the fallback measured ~995 s (> 900 s); only this step rises."""
+    sha = "a" * 40
+    seen: dict[str, float | None] = {}
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        joined = " ".join(argv)
+        if argv[0] == "git":
+            if argv[1:4] == ("rev-parse", "--verify", "--quiet"):
+                return Ran(0, sha + "\n", "", argv)
+            if argv[1:3] == ("status", "--porcelain"):
+                return Ran(0, "", "", argv)
+            if argv[1:3] == ("diff", "--name-only"):
+                return Ran(0, "", "", argv)
+            raise AssertionError(argv)
+        if "verify_changed.py" in joined:
+            seen["owner-tests"] = timeout
+        elif "tip_stamps.py" in joined:
+            seen["wall-signal"] = timeout
+        return Ran(0, "ok\n", "", argv)
+
+    assert land_check.run_checks(sha, root=tmp_path, run=fake) == 0
+    assert seen["owner-tests"] == 1200, seen
+    assert seen["wall-signal"] == 900, "the other stages keep the 900 s default"

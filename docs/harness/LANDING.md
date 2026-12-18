@@ -88,7 +88,7 @@ that merge `e4fb8afe4` reverted to 6 s. **What it cannot see:** derived and pin 
 is not a loss), a hunk present but semantically undone, a squash landing whose lane is not named with
 `--lane`, and whether a `why` is a good reason.
 
-**It is a precheck, never a gate.** `make land-check`'s six steps, its 900 s cap and `make land-suite`'s
+**It is a precheck, never a gate.** `make land-check`'s six steps, its 1200 s owner-tests cap and `make land-suite`'s
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
 report page (commit-pinned, 150–280 s — the lander's refresh step), the whole suite when the selector falls
 back, attributes more than 25 test files, or exceeds the 240 s owning-tests stage budget (it prints
