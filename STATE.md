@@ -35,6 +35,8 @@ the tip moved during the resumed run) merged onto `lane/compose-prefix-cache-1-p
 - **Rederive at the final commit:** size pins, ADR index, concepts, census **100 in universe**,
   projection quotes, **EXPECTED 190**, reachable **338 live / 9 manual / 1 one-shot / 0 orphan**,
   report page, stamps; walls re-read. **0 of 4 walls stale.**
+- **Checks:** `tip-audit --require-tip` 81/82 (only red = lander's suite receipt), wall stamps
+  current for all four walls.
 
 ## Next command
 
