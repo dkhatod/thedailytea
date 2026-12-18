@@ -105,6 +105,45 @@
   were 1564 / 1663 / 1714 B, over the 1,536 B budget; trimmed to 1528 / 1508 / 1535 B (pointers
   kept), restoring context_budget violations 6 -> 5.
 
+## Pass 3 — merged onto the moved floor `d07086b32`
+
+- **7 merge conflicts:** 1 semantic — the floor split the view rows out of
+  `evidence/projection/census_classes.py` into `census_classes_views.py` (+ `_different.py`,
+  `_perf.py`), so the lane's one-line ledger string moved to `census_classes_views.py:13`
+  (`docs/concepts.md ledger` -> `scripts/concepts.json ledger`); 6 derived/train-owned
+  (`docs/concepts.md`, `docs/projection-layer-design.md`, `evidence/projection/census.json`,
+  `harness/report/report.{md,html}`, `scripts/tip_stamps.json`) resolved `--ours` and
+  re-derived. After rederive: census universe **100**, `EXPECTED` **190**, reachable live
+  **338** / manual 9 / one-shot 1 / orphan **0**, concepts and quotes green.
+- **Inherited floor read-cut reds (confirmed red at `d07086b32` itself):** baseline pinned
+  **101** with `docs/development-setup.md` 24,960 -> 25,220 B and
+  `docs/testing-and-deployment.md` 16,926 -> 17,417 B, and new `docs/harness/PERF.md`
+  12,310 B with no TL;DR. Added `**TL;DR:**` signposts to all three (content kept), then
+  `check_read_cut --write-baseline` shrank the baseline **83 -> 81** (lower only); `--check`
+  green (81 pinned offenders of 117 over 8,192 B in 353 in scope).
+- **Two more inherited floor reds:** `lint-imports` was red at `d07086b32` (stale
+  `app.curated.fanout -> app.config` ignore rows for a module absent since the split ->
+  `No matches for ignored import`); removed the three rows + comment, now **15 contracts
+  kept, 0 broken**. The vulture @60 ratchet was red at `d07086b32` (10 new findings, 6 removed
+  stale rows); whitelisted 9 proven false positives (route handler, two pydantic validators, a
+  schema field, five test/probe-facing functions) and deleted unused `source_state.STATES`;
+  green, **453 current findings, 0 new, 6 removed** vs 459 baseline rows.
+- **Merged-tip quote + headings:** `docs/projection-layer-design.md`'s hand wall-input line
+  quote restored `654 -> 662` (merged `harness/selftest.toml` line 662). Allow rows updated
+  (ADR why 200 -> 203 at the tip; 2 projection counts 88 -> 92 and 38 -> 42; 5 `STATE.md`
+  headings + `backend/app/core/CONTEXT.md`'s trimmed heading); `check_doc_headings` green
+  against default, `--base 0ddc4e9c1` (33 decisions) and `--base d07086b32` (34 decisions).
+- **Context evidence + walls:** `context_budget --write` + `context_map --write` refreshed
+  (always-read 13,441 B, 5 violations by design; map 571 docs). Four walls re-read green at the
+  tip (sabotage 59/59, parameter proofs 17/17, scenarios 49, parity 76); `rederive.py` clean,
+  **0/4 walls STALE**.
+- **Receipts:** owning 12-file tests **167 passed in 83.43 s**; `verify-changed BASE=d07086b32`
+  static green (12.2 s) with whole-suite fallback (no static importer for
+  `backend/vulture_whitelist.py`) killed by memguard exit 2 (run
+  `20261218T012852-bf68579a29`), so owning + static delta PASS; sizes 13 changed / 0 over
+  budget / 1 named debt; seam 4 checks passed; `tip-audit --require-tip` **83/84** (sole red =
+  lander suite receipt, 0/4 walls STALE); log-lint own green.
+
 ## 10. Tools I did not use, and why
 
 - `make find` — `not_used`: the brief named every path and the concepts ledger was regenerated
