@@ -27,10 +27,7 @@ DEFAULT_WORKERS = "auto"
 #: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.
 DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 
-#: The landing receipt's scope: every Python suite the floor owns. The receipt names this list,
-#: and `land_check.suite_green` refuses a receipt whose scope is narrower, so an old
-#: `scripts/tests`-only receipt cannot pass tip-audit. `known_reds` passes its own narrower
-#: `tests="scripts/tests"` because its list is a scripts/tests ratchet.
+# why: the landing receipt must name the whole suite, not scripts/tests only · rot #12 / LANDING.md
 SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests")
 
 
