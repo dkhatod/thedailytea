@@ -40,7 +40,7 @@ def signal(root: Path | None = None) -> int:
     differ from the recorded digest remain a red at any depth.
     """
     import tip_audit
-    import tip_stamps
+    import tip_stamps  # pyrefly: ignore[missing-import] - a sibling script
 
     if root is None:
         root = tip_stamps.ROOT
