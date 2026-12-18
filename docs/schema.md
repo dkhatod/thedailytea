@@ -1,5 +1,11 @@
 # Database schema
 
+**TL;DR:** the concrete Postgres catalog: §2 is the ER diagram sketch, §3 the DDL by area (§3.4
+covers `editions`, `edition_page_plans` and `edition_plan_wire`), §5 the extension rules. Section 3
+is generated from the live database, not edited by hand; invariants and retention are in
+`docs/data-model.md`. The diagram is a sketch; generated expressions appear as `...`, and triggers,
+policies and migration order need the migrations.
+
 | | |
 |---|---|
 | **Status** | Catalog snapshot. Migrations define the schema. Rationale lives in `docs/data-model.md`. |

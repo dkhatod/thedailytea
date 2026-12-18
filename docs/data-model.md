@@ -5,6 +5,10 @@ verified: 2026-12-17
 
 # Data model
 
+**TL;DR:** what the database promises, in prose: §2 identity and instance, §5 editions and the
+reader's plan wire, §8 invariants and the retention table. Concrete DDL and triggers live in
+`docs/schema.md`; request sequences in `docs/user-flows.md`.
+
 > **Legacy layout and placement fields in §5 still support existing callers** (retired as design
 > direction on 13 November 2026). For new composition work see
 > [the curated engine](composition-engine.md). Retention in §8 is policy, not a running job.

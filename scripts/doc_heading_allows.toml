@@ -238,6 +238,13 @@ why = """scripts/adr_index.py owns this generated heading; the ADR count moved 1
   stayed; only the number in the heading changed."""
 
 [[allow]]
+doc = "docs/adr/README.md"
+heading = "Everything else (203 ADRs, by number)"
+why = """scripts/adr_index.py owns this generated heading; the ADR count moved 203 -> 204 when
+  ADR-0088 amendment 39 landed with page-plan-wire-1-pass3 after the lane base. The section and
+  its rows stayed; only the number in the heading changed."""
+
+[[allow]]
 doc = "docs/harness/TOOLBELT.md"
 heading = "The measured load, tonight"
 why = """the stale-counts lane retitled the snapshot section to name its date and base

@@ -5,6 +5,11 @@ verified: 2026-12-16
 
 # Art direction: one paper, many voices
 
+**TL;DR:** the one direction every paper follows: §1 the house hand and where each material's
+voice enters, §2–§6 type, colour, numerals, movement, picture size and page structure, and
+§10–§12 the artist's process and how this becomes the engine. The art is free; type and
+furniture are strict.
+
 | | |
 |---|---|
 | **Status** | Proposed, 30 November 2026. Approved by the owner on 30 November 2026: all of it. §1 is strict for type and furniture; the art is free. |
