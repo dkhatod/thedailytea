@@ -28,7 +28,7 @@ export default defineConfig({
 		{
 			command: `npm run build && npm run preview -- --port ${webPort} --strictPort`,
 			port: Number(webPort),
-			env: { INTERNAL_API_URL: `http://localhost:${apiPort}`, SAMPLE_EDITIONS: '1' },
+			env: { INTERNAL_API_URL: `http://localhost:${apiPort}` },
 			reuseExistingServer: false
 		}
 	],

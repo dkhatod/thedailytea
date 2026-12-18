@@ -203,7 +203,7 @@ def render(
         tally[row.klass if row.klass in tally else "unproven"] += 1
     for klass in CLASSES:
         rule = (
-            "a named twin already holds the kill"
+            "a body-identical twin already holds the kill"
             if klass == "redundant"
             else (
                 "no signal earned it, on a measured module"
