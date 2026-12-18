@@ -1231,7 +1231,7 @@
   "backend/tests/test_retention.py": 146,
   "backend/tests/test_rss_body.py": 444,
   "backend/tests/test_schedule_api_db.py": 117,
-  "backend/tests/test_scheduler_db.py": 472,
+  "backend/tests/test_scheduler_db.py": 432,
   "backend/tests/test_schema_invariants.py": 765,
   "backend/tests/test_setup.py": 484,
   "backend/tests/test_shot_consumers.py": 163,
