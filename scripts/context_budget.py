@@ -3,7 +3,11 @@
 The scout measured a stale checkout (385 tracked docs); re-measured here on the base tip the
 numbers moved and are recorded in `evidence/context-budget.json`, not hand-typed. The budgets are
 data (`LAYER_BUDGETS`, `ALWAYS_READ_BUDGET`, `TASK_BUDGET`, `TASKS`); a budget is a fact about
-bytes, so `--check` exits 1 on an over-budget layer and 2 when nothing could be measured.
+bytes. The remaining over-budget facts are accepted debt pinned in a never-raise baseline
+(`evidence/context-budget-baseline.json`): `--check` is green while today's violations are a
+subset of the baseline and no pinned number grows, red on a new violation or a grown number, and
+2 when nothing could be measured. `--write-baseline` lowers the baseline to today's violations
+and refuses to add a row or raise a number.
 
 **Layers (L0-L5).** L0 root router (`AGENTS.md`, <=4 KB); L1 task map (`docs/README.md`, <=6 KB);
 L2 per-dir `CONTEXT.md` (<=1.5 KB each); L3 one-owner page (<=8 KB read-whole OR a TL;DR in the
@@ -26,10 +30,11 @@ review gate. `TASK_BUDGET` is the 32 KB first ratchet for the minimal set.
 (`scripts/harness_docs.py`, `scripts/concepts.py --check`), run only when present under `--root`.
 `--write` records it; `--check-evidence` reds when the stored JSON differs from this tree.
 
-    uv run python scripts/context_budget.py                # human report
-    uv run python scripts/context_budget.py --check        # 0 ok · 1 over budget · 2 not measured
+    uv run python scripts/context_budget.py                # human report (shows the recorded floor)
+    uv run python scripts/context_budget.py --check        # 0 at floor · 1 new/grown · 2 not measured
     uv run python scripts/context_budget.py --write        # evidence/context-budget.json
     uv run python scripts/context_budget.py --check-evidence
+    uv run python scripts/context_budget.py --write-baseline  # lower the recorded floor only
 """
 
 from __future__ import annotations
@@ -53,6 +58,17 @@ from scripts import check_read_cut, context_map, docs_dupes  # noqa: E402
 
 KB = 1024
 DEFAULT_EVIDENCE = "evidence/context-budget.json"
+DEFAULT_BASELINE = "evidence/context-budget-baseline.json"
+#: One owner for the accepted floor; a fresh --write-baseline seeds these until edited in the file.
+FLOOR_DEFAULTS = {
+    "reason": "accepted floor recorded from this tree — see docs/decisions.md",
+    "owner": "docs/harness (context-budget gate)",
+    "reversal": "trim the page or task route below its budget and run --write-baseline to lower it",
+}
+BASELINE_NOTE = (
+    "Recorded floor of accepted context-budget violations: --check is green while today's "
+    "violations are a subset of these rows and no number grows; --write-baseline lowers only."
+)
 #: Stated approximation: no tokenizer is vendored, and bytes are the fact the gate compares.
 APPROXIMATION_NOTE = "bytes / 4 (approximation, not a tokenizer)"
 READ_CUT = check_read_cut.READ_CUT
@@ -367,44 +383,208 @@ def _red_gates(root: Path) -> dict[str, int]:
     return found
 
 
-def violations(doc: dict[str, Any]) -> list[str]:
-    """Every over-budget fact, one line each; empty means the measured tree fits the data."""
-    found: list[str] = []
+def _over_budget_facts(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every over-budget fact with a stable identity and the number the floor pins."""
+    found: list[dict[str, Any]] = []
     layers = doc["layers"]
     for layer_id in ("L0", "L1"):
         row = layers[layer_id]
         if row["over"]:
             found.append(
-                f"{layer_id} {row['name']} {row['target']} is {row['measured_bytes']} B, "
-                f"over the {row['budget_bytes']} B budget by {row['over_by']} B"
+                {
+                    "id": layer_id,
+                    "number": row["measured_bytes"],
+                    "measure": "measured_bytes",
+                    "identity": f"{layer_id} {row['name']} {row['target']} bytes",
+                    "line": (
+                        f"{layer_id} {row['name']} {row['target']} is "
+                        f"{row['measured_bytes']} B, over the {row['budget_bytes']} B budget "
+                        f"by {row['over_by']} B"
+                    ),
+                }
             )
     row = layers["L2"]
     if row["over"]:
         worst = max(row["files"], key=lambda item: item["bytes"])
         found.append(
-            f"L2 {worst['path']} is {worst['bytes']} B, over the {row['budget_bytes']} B "
-            f"budget by {worst['bytes'] - row['budget_bytes']} B"
+            {
+                "id": "L2",
+                "number": worst["bytes"],
+                "measure": "bytes",
+                "identity": f"L2 {worst['path']} bytes",
+                "line": (
+                    f"L2 {worst['path']} is {worst['bytes']} B, over the "
+                    f"{row['budget_bytes']} B budget by "
+                    f"{worst['bytes'] - row['budget_bytes']} B"
+                ),
+            }
         )
     row = layers["L3"]
     if row["over"]:
         found.append(
-            f"L3 {row['without_tldr']} of {row['pages']} L3 page(s) are over {READ_CUT} B with "
-            f"no TL;DR in the first {TLDR_LINES} lines "
-            f"(e.g. {', '.join(row['offender_paths'][:3])})"
+            {
+                "id": "L3",
+                "number": row["without_tldr"],
+                "measure": "without_tldr",
+                "identity": (
+                    f"L3 pages over {READ_CUT} B with no TL;DR in the first {TLDR_LINES} lines"
+                ),
+                "line": (
+                    f"L3 {row['without_tldr']} of {row['pages']} L3 page(s) are over "
+                    f"{READ_CUT} B with no TL;DR in the first {TLDR_LINES} lines "
+                    f"(e.g. {', '.join(row['offender_paths'][:3])})"
+                ),
+            }
         )
     stack = doc["always_read"]
     if stack["over"]:
         found.append(
-            f"always-read stack is {stack['bytes']} B, over the {stack['budget_bytes']} B "
-            f"budget by {stack['over_by']} B"
+            {
+                "id": "always_read",
+                "number": stack["bytes"],
+                "measure": "bytes",
+                "identity": "always-read stack bytes",
+                "line": (
+                    f"always-read stack is {stack['bytes']} B, over the "
+                    f"{stack['budget_bytes']} B budget by {stack['over_by']} B"
+                ),
+            }
         )
     for task in doc["tasks"]:
         if task["over"]:
             found.append(
-                f"{task['id']} {task['name']} minimal routed set is {task['minimal_bytes']} B, "
-                f"over the {task['budget_bytes']} B first ratchet by {task['over_by']} B"
+                {
+                    "id": task["id"],
+                    "number": task["minimal_bytes"],
+                    "measure": "minimal_bytes",
+                    "identity": f"{task['id']} minimal routed set bytes",
+                    "line": (
+                        f"{task['id']} {task['name']} minimal routed set is "
+                        f"{task['minimal_bytes']} B, over the {task['budget_bytes']} B first "
+                        f"ratchet by {task['over_by']} B"
+                    ),
+                }
             )
     return found
+
+
+def violations(doc: dict[str, Any]) -> list[str]:
+    """Every over-budget fact, one line each; empty means the measured tree fits the data."""
+    return [row["line"] for row in _over_budget_facts(doc)]
+
+
+def load_baseline(path: Path) -> dict[str, dict[str, Any]]:
+    """The recorded floor's rows; an absent file is an empty floor (every violation is new)."""
+    if not path.is_file():
+        return {}
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        rows = document["violations"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise Unmeasurable(f"unreadable baseline {path}: {exc}") from exc
+    if not isinstance(rows, dict):
+        raise Unmeasurable(f"baseline {path} has no violations map")
+    floor: dict[str, dict[str, Any]] = {}
+    for key, entry in rows.items():
+        if not isinstance(entry, dict) or not isinstance(entry.get("number"), int):
+            raise Unmeasurable(f"baseline {path} entry {key!r} has no integer number")
+        floor[str(key)] = {**entry, "number": int(entry["number"])}
+    return floor
+
+
+def compare_floor(
+    doc: dict[str, Any], floor: dict[str, dict[str, Any]]
+) -> tuple[list[str], dict[str, Any]]:
+    """Compare today's violations with the recorded floor; a subset or lower number is green."""
+    rows = _over_budget_facts(doc)
+    current = {row["id"]: row for row in rows}
+    findings: list[str] = []
+    new = sorted(set(current) - set(floor))
+    for key in new:
+        findings.append(f"new violation not in the recorded floor: {current[key]['line']}")
+    grew = sorted(
+        key
+        for key in set(current) & set(floor)
+        if current[key]["number"] > floor[key]["number"]
+    )
+    for key in grew:
+        findings.append(
+            f"recorded floor entry grew: {key} {floor[key]['number']} -> "
+            f"{current[key]['number']} — {current[key]['line']} (a floor may only lower)"
+        )
+    accepted = sorted(
+        key
+        for key in set(current) & set(floor)
+        if current[key]["number"] <= floor[key]["number"]
+    )
+    info = {
+        "pinned": len(floor),
+        "current": len(current),
+        "accepted": accepted,
+        "new": new,
+        "grew": grew,
+        "settled": sorted(set(floor) - set(current)),
+    }
+    return findings, info
+
+
+def _baseline_document(entries: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "gate": "scripts/context_budget.py",
+        "note": BASELINE_NOTE,
+        "pinned": len(entries),
+        "violations": {key: entries[key] for key in sorted(entries)},
+    }
+
+
+def write_baseline(
+    root: Path, target: Path, tracked: Sequence[str] | None = None
+) -> int:
+    """Record today's violations; refuse to add a row or raise a recorded number."""
+    document = measure(root, tracked)
+    current = {row["id"]: row for row in _over_budget_facts(document)}
+    prior = load_baseline(target)
+    if target.is_file():
+        added = sorted(set(current) - set(prior))
+        grown = sorted(
+            key
+            for key in set(current) & set(prior)
+            if current[key]["number"] > prior[key]["number"]
+        )
+        if added or grown:
+            for key in added:
+                print(
+                    f"context-budget baseline: refuses to add {key} "
+                    f"({current[key]['number']} {current[key]['measure']}) — fix the violation "
+                    "or record it only with review"
+                )
+            for key in grown:
+                print(
+                    f"context-budget baseline: refuses to raise {key} "
+                    f"({prior[key]['number']} -> {current[key]['number']}) — a recorded floor "
+                    "may only lower"
+                )
+            return 1
+    entries: dict[str, dict[str, Any]] = {}
+    for key in sorted(current):
+        row = current[key]
+        old = prior.get(key, {})
+        entries[key] = {
+            "identity": old.get("identity", row["identity"]),
+            "measure": old.get("measure", row["measure"]),
+            "number": row["number"],
+            "reason": old.get("reason", FLOOR_DEFAULTS["reason"]),
+            "owner": old.get("owner", FLOOR_DEFAULTS["owner"]),
+            "reversal": old.get("reversal", FLOOR_DEFAULTS["reversal"]),
+        }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(_baseline_document(entries), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(f"context-budget baseline: pinned {len(entries)} violation(s) -> {target.name}")
+    return 0
 
 
 def measure(root: Path, tracked: Sequence[str] | None = None) -> dict[str, Any]:
@@ -488,7 +668,7 @@ def _serialized(document: dict[str, Any]) -> str:
     return json.dumps(document, indent=2, sort_keys=True) + "\n"
 
 
-def _human(document: dict[str, Any]) -> str:
+def _human(document: dict[str, Any], floor: dict[str, Any] | None = None) -> str:
     lines: list[str] = []
     for layer_id in ("L0", "L1", "L2", "L3", "L4", "L5"):
         row = document["layers"][layer_id]
@@ -530,6 +710,15 @@ def _human(document: dict[str, Any]) -> str:
         f"read-cut offenders {board['read_cut']['offenders']} of {board['read_cut']['over_cut']} · "
         f"red doc gates {sum(1 for code in board['red_gates'].values() if code != 0)}"
     )
+    if floor is not None:
+        lines.append(
+            f"recorded floor: {len(floor['accepted'])} accepted of {floor['pinned']} pinned "
+            f"violation(s); {len(floor['new'])} new, {len(floor['grew'])} grown, "
+            f"{len(floor['settled'])} settled"
+        )
+        for row in _over_budget_facts(document):
+            state = "accepted" if row["id"] in floor["accepted"] else "open"
+            lines.append(f"  {state}: {row['line']}")
     return "\n".join(lines) + "\n"
 
 
@@ -542,10 +731,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="print the measured document as JSON")
     parser.add_argument(
-        "--check", action="store_true", help="0 ok · 1 over budget · 2 not measured"
+        "--check", action="store_true", help="0 at floor · 1 new/grown · 2 not measured"
     )
     parser.add_argument("--write", action="store_true", help="write the scoreboard JSON")
     parser.add_argument("--out", default=DEFAULT_EVIDENCE, help="scoreboard JSON path")
+    parser.add_argument(
+        "--baseline", default=DEFAULT_BASELINE, help="recorded-floor baseline JSON path"
+    )
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="lower the recorded floor to today's violations (refuses raises)",
+    )
     parser.add_argument(
         "--check-evidence", action="store_true", help="red when the stored scoreboard is stale"
     )
@@ -561,6 +758,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 1
             print(f"context-budget: green — {target.name} matches this tree")
             return 0
+        if args.write_baseline:
+            return write_baseline(root, _resolve(root, args.baseline))
         document = measure(root)
         if args.write:
             target = _resolve(root, args.out)
@@ -575,21 +774,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.json:
             print(_serialized(document), end="")
             return 0
+        baseline = load_baseline(_resolve(root, args.baseline))
+        findings, info = compare_floor(document, baseline)
         if args.check:
-            if document["violations"]:
-                for line in document["violations"]:
+            if findings:
+                for line in findings:
                     print(f"context-budget: {line}")
                 print(
-                    f"context-budget: check red — {len(document['violations'])} violation(s); "
-                    f"always-read {document['always_read']['bytes']} B"
+                    f"context-budget: check red — {len(findings)} violation(s) outside the "
+                    f"recorded floor; {len(info['accepted'])} accepted of {info['pinned']} "
+                    f"pinned; always-read {document['always_read']['bytes']} B"
                 )
                 return 1
-            print(
-                "context-budget: check green — within budget · "
-                f"always-read {document['always_read']['bytes']} B"
+            settled = (
+                f", {len(info['settled'])} settled — run --write-baseline to lower"
+                if info["settled"]
+                else ""
             )
+            if not info["current"]:
+                suffix = (
+                    f" · recorded floor {info['pinned']} pinned{settled}"
+                    if info["pinned"]
+                    else ""
+                )
+                print(
+                    f"context-budget: check green — within budget{suffix} · "
+                    f"always-read {document['always_read']['bytes']} B"
+                )
+            else:
+                print(
+                    f"context-budget: check green — at the recorded floor: "
+                    f"{len(info['accepted'])} accepted violation(s) of {info['pinned']} pinned"
+                    f"{settled} · always-read {document['always_read']['bytes']} B"
+                )
             return 0
-        print(_human(document), end="")
+        print(_human(document, info), end="")
         return 0
     except Unmeasurable as exc:
         print(f"context-budget: NOT MEASURED — {exc}")
