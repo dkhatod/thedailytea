@@ -8,12 +8,18 @@
 #                D1/D2/D4, the seam gate, and the fast and slow pytest suites under the
 #                visibility observer against Postgres 17 (never SQLite — queue/lock/retention
 #                are Postgres-only). Slow tests run here against a service container.
+#                The fallback paths (`make tests-fe` / `make verify-fast`) are why this job
+#                also installs frontend/node_modules, Chromium and ripgrep: the floor's needs,
+#                not only the happy path's.
 #   land-suite   the floor's full suite on the merge candidate (push to `land/**` only):
 #                `make land-suite` runs `scripts/tests` on a clean tree and writes the
-#                `evidence/suite_green.json` receipt tip-audit reads.
+#                `evidence/suite_green.json` receipt tip-audit reads. No node, npm or browser:
+#                `scripts/tests` never runs `make tests-fe` or Playwright; ripgrep is the one
+#                external tool it shells (`test_check_search_truth`).
 #   frontend     svelte-check, then Vitest through `observe run` so the run
 #                lands in the visibility lake (deferred verdict: tests failing
-#                or observation untrustworthy both fail the job).
+#                or observation untrustworthy both fail the job). Unit tests only:
+#                no Playwright browser is needed (the e2e job owns Chromium).
 #   e2e          the `@smoke` Playwright subset: one flow per surface, for a
 #                fail-fast signal. The rest of the CI-eligible browser suite
 #                runs nightly (nightly.yml); the whole 358 run in
@@ -22,6 +28,7 @@
 #   docker-boot  build the images, `compose up --profile app`, assert
 #                /readyz on the api container.
 #   env-matrix   the matte/picture subset under `env -i` (`make test-env-stripped`).
+#                Five DB-free backend test files: no node, browser or ripgrep.
 name: verify
 
 on:
@@ -172,15 +179,24 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
           DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
         run: uv run python scripts/migrate.py
-      # The frontend tree, because `verify-changed` falls back to `make tests-fe` (or `make
-      # verify-fast`, whose frontend stage is `npm run check` in `frontend/`) when the import graph
-      # cannot attribute a change (a new script, a file nothing imports). The npm cache restored
-      # above makes this `npm ci` cheap; without it an unattributable diff would red on a missing
-      # node_modules instead of on its own tests. Above the floor because the floor's own
-      # owner-tests stage calls verify-changed and hits the same missing tree first.
-      - name: Install frontend tree (verify-changed's whole-suite fallback)
+      # The frontend tree, because `verify-changed` runs `make tests-fe` when `impact_frontend`
+      # cannot attribute a change (a deleted file, a new route, a missing vitest relation), and
+      # `make verify-fast` (whose frontend stage is `npm run check` in `frontend/`) when the
+      # import graph cannot attribute the python half. The npm cache restored above makes this
+      # `npm ci` cheap; without it an unattributable diff would red on a missing node_modules
+      # instead of on its own tests. Above the floor because the floor's own owner-tests stage
+      # calls verify-changed and hits the same missing tree first.
+      - name: Install frontend tree (verify-changed's frontend fallback)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+      # Chromium, because `make tests-fe` — its no-FILES floor and its selected `.e2e.ts` files
+      # alike — launches Playwright, and `land-check`'s owner-tests can reach that path whenever
+      # the diff touches frontend routes or the selection falls back. The e2e job installs the
+      # same browser; without it the fallback reds on `Executable doesn't exist` (PR #129:
+      # owner-tests exit 2, 362 s) instead of measuring the smoke floor. One engine, as in e2e.
+      - name: Install Chromium (verify-changed's tests-fe fallback)
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
       # `ubuntu-latest` ships no ripgrep, and `scripts/check_search_truth.py` shells `rg`
       # directly: the six `scripts/tests/test_check_search_truth.py` cases refused with exit 127
       # whenever the floor's owner tests or its whole-suite fallback reached `scripts/tests`.

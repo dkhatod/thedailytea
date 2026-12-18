@@ -9,6 +9,7 @@ from every total the page prints.
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from life_sources import (  # noqa: E402  # pyrefly: ignore[missing-import]
     LifeError,
     append,
     cut,
+    events_path,
     identity,
     read_claims,
     read_events,
@@ -261,6 +263,27 @@ def test_a_regression_names_the_one_landing_between_green_and_red() -> None:
 
 
 # --- the file ----------------------------------------------------------------
+
+
+def test_the_events_path_survives_a_poisoned_evidence_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cached `evidence/` namespace package must not hide the sibling `scripts/evidence.py`.
+
+    `test_land_train_derived_docs` loads census.py with scripts/ off sys.path, leaving the repo's
+    `evidence/` namespace in sys.modules on that worker; a bare `from evidence import …` then
+    raised ImportError on the path every lane run reads.
+    """
+    spec = importlib.util.spec_from_loader("evidence", loader=None, is_package=True)
+    assert spec is not None
+    namespace = importlib.util.module_from_spec(spec)
+    namespace.__path__ = [str(ROOT / "evidence")]
+    monkeypatch.setitem(sys.modules, "evidence", namespace)
+    monkeypatch.delitem(sys.modules, "scripts.evidence", raising=False)
+
+    got = events_path(tmp_path)
+
+    assert got == tmp_path / ".cache" / "tdt-visibility" / "events.jsonl"
 
 
 def test_append_is_idempotent_and_never_rewrites(tmp_path: Path) -> None:
