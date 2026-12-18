@@ -131,7 +131,7 @@ uv.toml.local
 
 
 # --- Node / SvelteKit ------------------------------------------------------
-node_modules/
+node_modules
 .pnpm-store/
 .yarn/
 .yarnrc.yml
