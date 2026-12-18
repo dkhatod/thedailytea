@@ -1,7 +1,7 @@
 # stale-wall-stamp-signal-1 — work log
 
 **Wall clock:** 2026-12-17T23:40-05:00 → (close)   **Commands:** see LOG   **Guarded seconds:** 279.3 s walls-refresh (measured), 0.86 s signal
-**Tip at start:** 9c079cb3b   **Tip at end:** 761f6e656 (code + certificates; worklog + STATE follow in the next commit)   **Files touched:** Makefile, scripts/tip_stamps.py, scripts/tip_audit.py, scripts/tests/test_wall_signal.py, docs/harness/HOWTO-tooling.md, AGENTS.md, docs/README.md, docs/testing-and-deployment.md, scripts/size_budgets.json, scripts/tests/test_check_sizes_write_tree.py, evidence/projection/census.json, docs/projection-layer-design.md, scripts/tip_stamps.json, STATE.md, this worklog
+**Tip at start:** 9c079cb3b   **Tip at end:** 761f6e656 (code + certificates); the census re-derive and the final sabotage refresh follow in the next two commits   **Files touched:** Makefile, scripts/tip_stamps.py, scripts/tip_audit.py, scripts/tests/test_wall_signal.py, docs/harness/HOWTO-tooling.md, AGENTS.md, docs/README.md, docs/testing-and-deployment.md, scripts/size_budgets.json, scripts/tests/test_check_sizes_write_tree.py, evidence/projection/census.json, docs/projection-layer-design.md, scripts/tip_stamps.json, STATE.md, this worklog
 
 ## LOG
 
@@ -140,6 +140,9 @@ while `scripts/tip_audit.py` is 613/613 (no headroom at all) and `test_tip_stamp
 - Signal cost on the unchanged tree: **0.86 s** wall (red working-tree case, `time uv run python
   scripts/tip_stamps.py --signal`); green at final commit: 0.835 s (evidenced, timed).
 - `tip_audit.walls()` alone 0.56 s: evidenced (this lane's timed run).
+- The worklog itself is a census *record*: it names `tip-audit` and `explain`, so committing it moved
+  census `records` +1 for both tools (33 -> 34 explain, 101 -> 102 tip-audit) and the two projection
+  quote rows; re-derived at the commit after the worklog (evidenced, `evidence/projection/census.json`).
 - Walls refresh (evidenced, stamp `seconds`): first complete run at `ee3488f56` was
   **red** (159.2 + 44.8 + 4.9 + 8.5 s; sabotage signed red because the signal was still inside
   `verify-static-changed`); the all-green run at `a3cec4414` took 190.5 + 62.9 + 6.5 + 10.0 =
