@@ -126,6 +126,7 @@ judge = { role = "view", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
+land_precheck = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
 land_rows = { role = "library", owner = "landing" }
 land_train = { role = "gate", owner = "landing" }
@@ -298,3 +299,7 @@ why = "scripts/land_rows.py and scripts/parameter_inputs_escape_rate.py helpers 
 [[raise]]
 date = "2026-12-18"
 why = "scripts/obligations_check.py frozen obligations runner (obligations-spike-pass2 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the merged-tree precheck before the 430 s land-suite split out of land_check.py (rot #4, land-precheck-merged-1 lane)"
