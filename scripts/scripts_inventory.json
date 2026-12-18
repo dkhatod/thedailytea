@@ -592,7 +592,7 @@
     "claim_kit": {
       "role": "library",
       "owner": "harness",
-      "lines": 588,
+      "lines": 589,
       "callers": {
         "make": [],
         "scripts": [
@@ -614,7 +614,7 @@
         "state": "live",
         "via": "import from scripts/lanes_claims.py"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-17"
     },
     "concept_families": {
       "role": "library",
