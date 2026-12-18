@@ -297,6 +297,14 @@ tests = [
 ]
 why = "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
 
+[[visibility.data_edges]]
+glob = "backend/vulture_whitelist.py"
+tests = [
+  "scripts/tests/test_vulture_ratchet.py",
+  "scripts/tests/test_static_argv_parity.py",
+]
+why = "passed on vulture's argv by scripts/vulture_ratchet.py (Makefile and nightly); the tests assert the argv carries it"
+
 [seam_warn]
 enabled = true
 warn_paths = [
