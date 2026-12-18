@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import reader_plan
+from app.services.composer_record import CURRENT_VERSION
 from app.services.edition_plans import page_plan as stored_plan
 from tests.compose_fixtures import seed_profile
 from tests.support import make_user
@@ -485,9 +486,16 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
             "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
             " status, frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/10', :u)"
+            " :version, :u)"
         ),
-        {"e": edition_id, "p": profile_id, "d": NOW.date(), "now": NOW, "u": user},
+        {
+            "e": edition_id,
+            "p": profile_id,
+            "d": NOW.date(),
+            "now": NOW,
+            "u": user,
+            "version": CURRENT_VERSION,
+        },
     )
     await EditionPagePlanRepo(session, user_id=user).add(
         edition_id=edition_id, plans={"a4": STORED_PLAN}
