@@ -12,19 +12,18 @@
 | **Role** | Hub. Each subsystem has its own spoke; see the Doc map. |
 
 **What this document is not.** This is a living design document, not an API
-reference, a deployment manual, or a specification of the current code. It
-records the shape of the system — its boundaries, invariants, and extension
-seams — and the reasoning behind them. For the API contract, read the exported
-`openapi.json`. For deployment steps, read `docs/testing-and-deployment.md`.
-For the agent harness command contract, read `harness/README.md`. When this
-document and the code disagree, the code is the truth and this document has a
-bug; report it.
+reference, a deployment manual, or a specification of the current code: it
+records the shape of the system — boundaries, invariants, extension seams — and
+the reasoning behind them. Read the exported `openapi.json` for the API
+contract, `docs/testing-and-deployment.md` for deployment steps and
+`harness/README.md` for the harness command contract. When this document and
+the code disagree, the code is the truth and this document has a bug; report it.
 
 ---
 
 ## 1. Purpose and principles
 
-The Daily Tea publishes a finite newspaper from material the reader chooses. A reader can recognize a writer across interests without giving every newspaper the same subscriptions. See [product direction](product-direction.md) for intent and [implementation boundaries](product-architecture.md#implementation-boundaries) for what the system can represent today.
+The Daily Tea publishes a finite newspaper from material the reader chooses. A reader can recognize a writer across interests without giving every newspaper the same subscriptions. See [product direction](product-direction.md) and [implementation boundaries](product-architecture.md#implementation-boundaries) for intent and present limits.
 
 Principles, in priority order when they conflict:
 
@@ -160,8 +159,8 @@ repository module per aggregate, split into Read and Write classes.
 selects material for one paper and freezes the result with its decisions.
 The curated engine stores one page plan per frame and the edition's editorial
 record. Opening an edition reads the frozen publication, not a fresh selection;
-an edition written by a retired composer is deleted by migration 0043 and would
-answer a plain 404.
+an edition written by a retired composer is deleted by migration 0043 and is
+not served ([root contracts](../AGENTS.md)).
 Notebook inspection is separate (ADR-0027): a mark opens its exact version;
 an attachment can open the latest saved version of the item.
 
@@ -192,7 +191,7 @@ The original MVP checklist described the retired layout engine. For the current 
 
 ## 8. Open items and assumptions
 
-- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable (plain 404, ADR-0088 am.38).
+- The composer and reader share the page plan contract. Check a change at both ends; an edition from an older schema is not readable ([root contracts](../AGENTS.md), ADR-0088 am.38).
 - In-process plugins require trust. See [the plugin boundary](plugins.md) before considering new execution models.
 - Separate a retention policy from the job that would enforce it. See [invariants](data-model.md#8-invariants).
 - Revisit [the open product questions](product-architecture.md#paper-settings-decisions-under-pressure) with real paper examples before making a storage choice irreversible.

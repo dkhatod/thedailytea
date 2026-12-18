@@ -280,10 +280,11 @@ the ignore.
 `editions.composer_reasons` and `editions.layout_schema`, and deletes every edition whose
 `composer_version` is not the current `curated/` + `SCHEMA_VERSION` (`curated/13`) with its
 `edition_page_plans`, `edition_items` and `edition_cuts`; `item_versions` stay. **Destructive and
-irreversible:** the deleted rows cannot be restored by a downgrade or by the old code; only a
-pre-migration backup holds them. The other three edition columns the brief called legacy
+irreversible:** the deleted rows cannot be restored by a downgrade or the old code; only a
+pre-migration backup holds them. The other three legacy columns
 (`frozen_layout`, `composer_plan`, `composer_version`) are curated-owned and were kept. A stored
-edition the reader cannot render is a plain 404 (no `unsupported_edition` contract). **Provisional**
+edition the reader cannot render is not served ([contracts](../AGENTS.md)); no
+`unsupported_edition` contract. **Provisional**
 that the next edition a reader could want for a deleted day is a fresh compose rather than
 history: if a product need for old editions returns, it needs a restored backup and a reader
 contract, not a column back.
