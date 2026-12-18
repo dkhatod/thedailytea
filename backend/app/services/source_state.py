@@ -22,8 +22,6 @@ SKIPPED_BY_BUDGET = "skipped_by_budget"
 OWED = "owed"
 FAILED = "failed"
 
-STATES = (OK, PENDING, DEFERRED, SKIPPED_BY_BUDGET, OWED, FAILED)
-
 
 def ingest_state(
     *,
