@@ -261,8 +261,7 @@
    ],
    "prints": 6,
    "targets": [
-    "adoption",
-    "lake"
+    "adoption"
    ],
    "importers": [
     "scripts/parameter_inputs.py",
@@ -413,7 +412,7 @@
     "receipts",
     "visibility_lake"
    ],
-   "lines": 679,
+   "lines": 678,
    "tool": "",
    "cls": "one-off",
    "why": "gate: every documented command runs once; row list"
@@ -508,10 +507,9 @@
     "render_data",
     "render_index"
    ],
-   "prints": 12,
+   "prints": 5,
    "targets": [
     "concepts",
-    "find",
     "upkeep"
    ],
    "importers": [
@@ -522,7 +520,7 @@
    "ir": [
     "concepts"
    ],
-   "lines": 681,
+   "lines": 643,
    "tool": "",
    "cls": "view",
    "why": "scripts/concepts.json ledger -> one row per concept"
@@ -1004,29 +1002,6 @@
    "why": "claims + receipts + events.jsonl -> lifecycle numbers"
   },
   {
-   "module": "scripts/measure.py",
-   "found_by": "renderer",
-   "functions": [
-    "render"
-   ],
-   "prints": 7,
-   "targets": [
-    "measure",
-    "owns"
-   ],
-   "importers": [
-    "scripts/owns.py",
-    "scripts/owns_index.py"
-   ],
-   "ir": [
-    "index_doc"
-   ],
-   "lines": 653,
-   "tool": "",
-   "cls": "one-off",
-   "why": "argument (TERM=) over the measure index (INDEX_DOC)"
-  },
-  {
    "module": "scripts/mem_profile.py",
    "found_by": "renderer",
    "functions": [
@@ -1118,25 +1093,6 @@
    "why": "the five sections of one `make ops` run (page half)"
   },
   {
-   "module": "scripts/owns.py",
-   "found_by": "renderer",
-   "functions": [
-    "render"
-   ],
-   "prints": 4,
-   "targets": [
-    "owns"
-   ],
-   "importers": [],
-   "ir": [
-    "styles"
-   ],
-   "lines": 389,
-   "tool": "",
-   "cls": "one-off",
-   "why": "argument (TERM=) over the ownership index"
-  },
-  {
    "module": "scripts/page_end.py",
    "found_by": "printer",
    "functions": [],
@@ -1169,7 +1125,7 @@
     "parameter_proofs",
     "registry"
    ],
-   "lines": 486,
+   "lines": 482,
    "tool": "",
    "cls": "view",
    "why": "proofs registry + selftest -> per-number proof"
@@ -1705,7 +1661,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 698,
+   "lines": 695,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -2045,7 +2001,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 634,
+   "lines": 638,
    "tool": "",
    "cls": "different",
    "why": "gate: worklog \u00a710 block rules"
@@ -2253,8 +2209,8 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
-   "code": 36,
+   "total": 64,
+   "code": 35,
    "docs": 5,
    "tests": 23,
    "records": 1,
@@ -2276,7 +2232,6 @@
     "scripts/known_reds.py",
     "scripts/land_check.py",
     "scripts/land_train.py",
-    "scripts/measure.py",
     "scripts/parameter_proofs.py",
     "scripts/projection_doc.py",
     "scripts/projection_quotes.py",
@@ -2941,8 +2896,8 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 56,
-   "universe": 22,
+   "paths": 54,
+   "universe": 21,
    "command": "make parameter-proofs",
    "declared": [
     "harness/parameter_proofs.toml",
@@ -2952,7 +2907,6 @@
    ],
    "path_list": [
     "Makefile",
-    "backend/app/core/upscale.py",
     "claims.jsonl",
     "docs/",
     "evidence/reds.jsonl",
@@ -2999,7 +2953,6 @@
     "scripts/impact.py",
     "scripts/lanes.py",
     "scripts/law_check.py",
-    "scripts/owns.py",
     "scripts/parameter_inputs.py",
     "scripts/parameter_inputs_escape_rate.py",
     "scripts/parameter_inputs_pages.py",
@@ -3010,7 +2963,7 @@
    ]
   },
   "scenarios": {
-   "paths": 172,
+   "paths": 171,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3153,7 +3106,6 @@
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
     "scripts/evidence.py",
-    "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_non_gates_probes.py",
@@ -3247,10 +3199,10 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 36
+  "universe_in_any": 35
  },
  "flags": {
-  "json": 29,
+  "json": 27,
   "brief": 0
  },
  "byte_baselines": {
@@ -3280,33 +3232,33 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21170,
+  "explain map": 20718,
   "explain one gate": 1337,
-  "tip-audit checks": 92
+  "tip-audit checks": 91
  },
  "explain_catalogue": {
   "gates": 51,
-  "targets": 117,
+  "targets": 113,
   "with_entry": 38,
-  "aliases": 3,
-  "non_gate": 76,
+  "aliases": 2,
+  "non_gate": 73,
   "unclassified": 0
  },
  "counts": {
-  "universe": 104,
+  "universe": 102,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 96,
+  "orphans": 94,
   "views": 24,
-  "one_off": 27,
+  "one_off": 25,
   "different": 45,
   "unclassified": 0,
-  "view_share": 0.25,
+  "view_share": 0.255,
   "found_by": {
-   "renderer": 36,
+   "renderer": 34,
    "printer": 60
   },
-  "orphan_lines": 44169,
+  "orphan_lines": 43085,
   "views_without_ir": 0
  }
 }

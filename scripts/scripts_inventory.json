@@ -34,8 +34,7 @@
       "lines": 588,
       "callers": {
         "make": [
-          "adoption",
-          "lake"
+          "adoption"
         ],
         "scripts": [
           "scripts/parameter_inputs.py",
@@ -1484,7 +1483,7 @@
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
-      "lines": 621,
+      "lines": 611,
       "callers": {
         "make": [],
         "scripts": [
@@ -1641,7 +1640,7 @@
     "explain_targets": {
       "role": "library",
       "owner": "harness",
-      "lines": 159,
+      "lines": 145,
       "callers": {
         "make": [],
         "scripts": [
@@ -1674,7 +1673,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_facts.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "export_faces": {
       "role": "gate",
@@ -1794,6 +1793,7 @@
           "docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md",
           "docs/agent-context/README.md",
           "docs/development-setup.md",
+          "docs/harness/HOWTO-tooling.md",
           "docs/third-party-assets.md"
         ],
         "ci": []
@@ -3144,7 +3144,7 @@
     "parameter_inputs": {
       "role": "library",
       "owner": "harness",
-      "lines": 560,
+      "lines": 499,
       "callers": {
         "make": [],
         "scripts": [
@@ -3216,7 +3216,7 @@
     "parameter_proofs": {
       "role": "gate",
       "owner": "harness",
-      "lines": 486,
+      "lines": 482,
       "callers": {
         "make": [
           "parameter-proofs"
@@ -3240,7 +3240,7 @@
         "state": "live",
         "via": "make parameter-proofs"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "peak": {
       "role": "view",
@@ -4209,7 +4209,8 @@
           "backend/tests/test_setup.py"
         ],
         "docs": [
-          "docs/development-setup.md"
+          "docs/development-setup.md",
+          "docs/harness/HOWTO-tooling.md"
         ],
         "ci": []
       },
