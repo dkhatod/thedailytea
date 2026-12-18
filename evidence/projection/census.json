@@ -709,6 +709,7 @@
    ],
    "importers": [
     "scripts/lanes_claims.py",
+    "scripts/lanes_ledger.py",
     "scripts/life_sources.py"
    ],
    "ir": [
@@ -956,7 +957,7 @@
    "ir": [
     "lanes_ledger"
    ],
-   "lines": 140,
+   "lines": 147,
    "tool": "",
    "cls": "view",
    "why": "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)"
@@ -2985,8 +2986,8 @@
    ]
   },
   "scenarios": {
-   "paths": 128,
-   "universe": 16,
+   "paths": 131,
+   "universe": 17,
    "command": "make scenarios",
    "declared": [
     "harness/bin/tdt_test_visibility/",
@@ -3017,6 +3018,7 @@
     "evidence/reds.jsonl",
     "evidence/reviews.jsonl",
     "evidence/session/aggregate.json",
+    "evidence/worklogs/lanes/",
     "frontend/AGENTS.md",
     "harness/README.md",
     "harness/__init__.py",
@@ -3056,6 +3058,7 @@
     "harness/core/__init__.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
+    "harness/devx/worklog_log.py",
     "harness/harness.toml",
     "harness/perf/bench.json",
     "harness/perf/eval.json",
@@ -3084,6 +3087,7 @@
     "scripts/edition_reel/reel.py",
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
+    "scripts/evidence.py",
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
@@ -3238,7 +3242,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44098,
+  "orphan_lines": 44105,
   "views_without_ir": 0
  }
 }
