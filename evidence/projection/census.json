@@ -2021,11 +2021,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 119,
+   "total": 120,
    "code": 48,
    "docs": 13,
    "tests": 21,
-   "records": 37,
+   "records": 38,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2169,11 +2169,11 @@
    ]
   },
   "tip-audit": {
-   "total": 180,
+   "total": 181,
    "code": 33,
    "docs": 5,
    "tests": 19,
-   "records": 123,
+   "records": 124,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2228,7 +2228,7 @@
     "scripts/tests/test_tip_stamps.py",
     "scripts/tests/test_trial_report.py",
     "scripts/tests/test_view.py",
-    "scripts/tests/test_workflow_eval.py"
+    "scripts/tests/workflow_eval_fixtures.py"
    ]
   },
   "scorecard": {
