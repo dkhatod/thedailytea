@@ -1,5 +1,5 @@
 ---
-governs: scripts/workflow_eval.py scripts/workflow_eval_evidence.py scripts/workflow_eval_page.py scripts/workflow_eval_rules.json
+governs: scripts/workflow_eval.py scripts/workflow_eval_evidence.py scripts/workflow_eval_page.py scripts/workflow_eval_rules.json scripts/workflow_eval_floor_snapshot.json
 verified: 2026-12-18
 ---
 # WORKFLOW-EVAL — the process eval: is the machine running well, and what moved?
@@ -65,8 +65,13 @@ say so.
 
 `scripts/workflow_eval_rules.json` holds every threshold (`metric`, `direction`, `limit`, `why` beside
 the measured floor value, `floor_metrics` = the snapshot paths `why` cites, `brief` = the recommended rot
-brief) and the rot-row -> metric map. `test_workflow_eval.py` fails when any number in `why` no longer
-matches the shipped snapshot at its printed precision, so a floor value cannot drift. A breach or a
+brief) and the rot-row -> metric map. `scripts/workflow_eval_floor_snapshot.json` is the tracked
+floor-metrics extract of the shipped snapshot (`as_of 2026-12-18T11:15:58Z`, 33 `floor_metrics` paths):
+`test_workflow_eval.py` reads that extract so the why-drift guard runs in CI and fresh clones instead of
+skipping when the untracked shared store is absent, and it fails when any number in `why` no longer matches
+the floor snapshot at its printed precision, so a floor value cannot drift. When the shared store is
+present, `test_floor_snapshot_copy_matches_the_shipped_shared_snapshot` also reds if any extract leaf and
+the shipped timestamped snapshot at the same `as_of` disagree, or if a rules `floor_metrics` path is absent. A breach or a
 near-miss (ratio >= 0.8) ranks into the top 3; a zero-limit target reports a breach with ratio capped at
 1.0 so it cannot mask a proportional breach, and `hygiene.*` rows are `informational` sanitation alarms
 (policy stated in `why`) excluded from the top-3 rot risks. Moving a limit is a rot brief, not a quiet
@@ -79,9 +84,13 @@ gate fallback/cap cost (no artefact records it); reviewer time; whether a `trust
 earned. The `hygiene` block is a live reading at write time: `--check` compares the artefact-derived
 metrics (and `latest.md` bytes) and excludes `hygiene` by name. The escape figure is a proxy: a
 post-receipt `fix(...)` commit is work that reopened a tree the land-suite had called green. The
-instrument's own red-first run is recorded in `evidence/worklogs/lanes/workflow-eval-1.md` but cannot be
-replayed from git: the test and the scripts landed in one commit (`f649970b7`), so only the worklog LOG
-claims the pre-script failure — an honest provenance gap, never counted as verification.
+instrument's own red-first runs for pass1/pass2 are recorded in
+`evidence/worklogs/lanes/workflow-eval-1*.md` but cannot be replayed from git: the tests and scripts
+landed in one commit (`f649970b7`, `199de0dc2`), so only the worklog LOG claims the pre-fix failure — an
+honest provenance gap, never counted as verification. `workflow-eval-followups-1` closed the portability
+gap (tracked floor snapshot; replayable red-first commit `bf288df77` where the why tests failed before
+the copy existed) and the refusal-branch ownership gap (mutation proof: neutering the branch reds the
+test, logged in that lane's worklog; the branch itself predated the test).
 
 ## The second user
 

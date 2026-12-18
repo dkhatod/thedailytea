@@ -154,3 +154,15 @@ runs; timestamped snapshots plus removal keep the trend honest.
 - `make cost` — not_run: widest command here is pytest/verify-changed already recorded at 1251 MB peak.
 - `make verdict` — not_needed: no merge or push; the lander decides.
 - `make lanes` — not_used: single lane worktree; shared outputs are gitignored records only.
+
+## Addendum — final-tip timing and provenance (workflow-eval-followups-1)
+
+- The committed §7 bullet records the pass2 run at `a1b0c607d`: green 67 passed, 1 skipped, 0 failed,
+  7 selected files, 239.7 s. A rerun at the pass2 final tip `0a8577f81` is green **67 passed, 1 skipped,
+  0 failed, 7 selected files, 244.2 s** (static 30.3 s + tests 208.0 s), observed by the reviewer in
+  `reviews/workflow-eval-1-pass2.json`. The brief's quoted 251.2 s has no receipt in git or the log and
+  is not claimed here.
+- Red-first provenance: pass2's failing tests and fix landed together in `199de0dc2`, so only the LOG
+  row above records the 6-failed/5-passed run; this is disclosed in §4 and `docs/harness/WORKFLOW-EVAL.md`.
+  Followup lane `workflow-eval-followups-1` keeps a replayable red-first commit (`bf288df77`) for the
+  portable floor guard and a logged mutation proof for the refusal test (the branch predated it).

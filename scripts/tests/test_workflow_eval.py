@@ -279,6 +279,36 @@ def test_shared_inputs_ignore_a_worktree_local_copy(tmp_path: Path) -> None:
     assert "worktree-local copy" in refused.stderr
 
 
+def test_a_linked_worktree_claiming_itself_shared_is_refused(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    worktree = tmp_path / "wt-self-shared"
+    _git(tree["root"], "worktree", "add", "--detach", str(worktree))
+    local = worktree / "harness-local" / "agent-workflow" / "reviews"
+    local.mkdir(parents=True)
+    review = local / "only.json"
+    review.write_text(_review("alpha", tree["a1"], "trustworthy"), encoding="utf-8")
+    _age(review)
+    lake = worktree / ".cache" / "tdt-visibility" / "visibility.duckdb"
+    lake.parent.mkdir(parents=True)
+    lake.write_text("", encoding="utf-8")
+    done = _run(
+        "--write",
+        "--root",
+        str(worktree),
+        "--records",
+        str(tree["records"]),
+        "--rules",
+        str(tree["rules"]),
+        "--ref",
+        REF,
+        "--now",
+        AS_OF,
+    )
+    assert done.code == 2, done.stdout + done.stderr
+    assert "shared checkout resolved to this linked worktree" in done.stderr
+    assert "tea-shared-checkout" in done.stderr
+
+
 def test_informational_zero_limit_thresholds_never_hold_the_top_risk(tmp_path: Path) -> None:
     tree = _tree(tmp_path)
     data = json.loads(tree["rules"].read_text(encoding="utf-8"))
@@ -296,20 +326,17 @@ def test_informational_zero_limit_thresholds_never_hold_the_top_risk(tmp_path: P
     assert "brief-one" in page
 
 
+FLOOR_SNAPSHOT = ROOT / "scripts" / "workflow_eval_floor_snapshot.json"
+
+
+def _floor_metrics() -> dict[str, Any]:
+    doc = json.loads(FLOOR_SNAPSHOT.read_text(encoding="utf-8"))
+    return doc.get("metrics", {})
+
+
 def test_every_why_names_the_shipped_snapshot_floor() -> None:
-    snapshot_path = (
-        shared_checkout(ROOT)
-        / "harness-local"
-        / "agent-workflow"
-        / "records"
-        / "workflow-eval"
-        / "latest.json"
-    )
-    if not snapshot_path.is_file():
-        pytest.skip(f"no shared workflow-eval snapshot on this machine ({snapshot_path})")
-    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
     rules = json.loads((ROOT / "scripts" / "workflow_eval_rules.json").read_text("utf-8"))
-    metrics = snapshot.get("metrics", {})
+    metrics = _floor_metrics()
     problems: list[str] = []
     for row in rules.get("thresholds", []):
         metric = str(row.get("metric", ""))
@@ -333,5 +360,49 @@ def test_every_why_names_the_shipped_snapshot_floor() -> None:
                 problems.append(
                     f"{metric}: why names {token} but the shipped snapshot has "
                     + ", ".join(f"{ref}={_lookup(metrics, str(ref))}" for ref in refs)
+                )
+    assert not problems, "\n".join(problems)
+
+
+def _metric_paths(node: dict[str, Any], prefix: str = "") -> list[str]:
+    paths: list[str] = []
+    for key, value in node.items():
+        dotted = f"{prefix}.{key}" if prefix else key
+        if isinstance(value, dict):
+            paths.extend(_metric_paths(value, dotted))
+        else:
+            paths.append(dotted)
+    return paths
+
+
+def test_floor_snapshot_copy_matches_the_shipped_shared_snapshot() -> None:
+    floor = json.loads(FLOOR_SNAPSHOT.read_text(encoding="utf-8"))
+    as_of = str(floor.get("as_of", ""))
+    records = (
+        shared_checkout(ROOT) / "harness-local" / "agent-workflow" / "records" / "workflow-eval"
+    )
+    stamped = records / "snapshots" / f"{as_of.replace(':', '')}.json"
+    live_path = stamped if stamped.is_file() else records / "latest.json"
+    if not live_path.is_file():
+        pytest.skip(f"no shared workflow-eval snapshot on this machine ({live_path})")
+    live = json.loads(live_path.read_text(encoding="utf-8"))
+    if live.get("as_of") != as_of:
+        pytest.skip(
+            f"shared snapshot is now {live.get('as_of')}; floor extract is pinned at {as_of}"
+        )
+    floor_metrics = floor.get("metrics", {})
+    live_metrics = live.get("metrics", {})
+    problems: list[str] = []
+    for ref in _metric_paths(floor_metrics):
+        actual = _lookup(floor_metrics, ref)
+        expected = _lookup(live_metrics, ref)
+        if actual != expected:
+            problems.append(f"{ref}: floor extract {actual!r} != shipped snapshot {expected!r}")
+    rules = json.loads((ROOT / "scripts" / "workflow_eval_rules.json").read_text("utf-8"))
+    for row in rules.get("thresholds", []):
+        for ref in row.get("floor_metrics", []):
+            if _lookup(floor_metrics, str(ref)) is None:
+                problems.append(
+                    f"{row.get('metric')}: floor_metrics names {ref!r} absent from the extract"
                 )
     assert not problems, "\n".join(problems)
