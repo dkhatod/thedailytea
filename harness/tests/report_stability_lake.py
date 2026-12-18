@@ -235,6 +235,35 @@ def rows() -> list[tuple[str, dict[str, Any]]]:
                 },
             )
         )
+    # Two compose jobs with equal family counts: the families tie on n (the leading column).
+    for job_id, ended, base in (("job7", 7000, 500), ("job8", 8000, 400)):
+        rows.append(
+            (
+                "spans",
+                {
+                    "job_id": job_id,
+                    "stage": "compose",
+                    "duration_ms": base * 2,
+                    "outcome": "ok",
+                    "source_id": "",
+                    "ended_unix_ms": ended,
+                },
+            )
+        )
+        for stage, duration in (("compose.templates", base), ("compose.facts", 100)):
+            rows.append(
+                (
+                    "spans",
+                    {
+                        "job_id": job_id,
+                        "stage": stage,
+                        "duration_ms": duration,
+                        "outcome": "ok",
+                        "source_id": "",
+                        "ended_unix_ms": ended + 1,
+                    },
+                )
+            )
     # /a under two methods with identical numbers, /b slow, /c identical to /a POST: route alone is
     # not a row identity.
     for route, method, duration, queries, base in (

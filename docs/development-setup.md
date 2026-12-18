@@ -46,10 +46,12 @@ and web app, onboarding remains queued. (Or run them by hand: `uv run uvicorn
 app.main:create_app --factory --reload`, `cd frontend && npm run dev`, and
 `RUN_WORKER=1 uv run python -m app.worker`.)
 
-`make dev-worker` enables local performance telemetry in the private
-`harness-local/performance/` directory. Set `TDT_PERFORMANCE_DIR` to use another
-private directory, or set it to an empty value to disable recording. Starting the
-worker by hand does not enable telemetry unless this variable is set.
+The API and worker record local telemetry by default (job spans, HTTP request
+spans, resource samples) in the private `harness-local/performance/` directory,
+which `observe ingest` reads. Set `TDT_TELEMETRY_DIR` to use another private
+directory, `TDT_TELEMETRY_KINDS` (`jobs,http,resources`) to narrow what is
+written, or `TDT_TELEMETRY=false` (or an empty directory) to disable recording.
+`make dev-api` / `make dev-worker` pass the environment through unchanged.
 
 Open <http://127.0.0.1:5173>.
 
@@ -180,8 +182,8 @@ default above.
 |---|---|
 | `make setup-browsers` | Explicitly install Playwright browsers for local E2E tests |
 | `make verify-docs` | Harness checks and tests for docs-only changes |
-| `make verify-static` | Static checks only (ruff, format, pyrefly, file sizes) in seconds; run before committing |
-| `make verify-static-changed` | The same checks scoped to the python files this branch changed — committed or not — for lanes (`FILES="a.py b.py"` scopes it by hand); the PR gate keeps the repo-wide form. The base is `BASE=<ref>` when you pass it, else the commit this checkout's claim recorded, else the merge base with main, and the run prints which: `BASE=HEAD` is the uncommitted-edits-only form. Nothing selected says so and runs the doc sweeps; a base that cannot be resolved exits `2` |
+| `make verify-static` | Static checks only (ruff, format, pyrefly, the vulture @60 baseline ratchet, file sizes) in seconds; run before committing |
+| `make verify-static-changed` | The same checks scoped to the python files this branch changed — committed or not — for lanes (`FILES="a.py b.py"` scopes it by hand), plus the same @60 ratchet when the diff touches `backend/app`; the PR gate keeps the repo-wide form. The base is `BASE=<ref>` when you pass it, else the commit this checkout's claim recorded, else the merge base with main, and the run prints which: `BASE=HEAD` is the uncommitted-edits-only form. Nothing selected says so and runs the doc sweeps; a base that cannot be resolved exits `2` |
 | `make check-sizes-changed` | Sizes for the files you changed only (uncommitted and untracked against `HEAD`; `BASE=origin/main` adds branch commits), green while the tree's other files are red. With no `BASE` and nothing uncommitted it refuses and exits `2`: it measured nothing, so there is no verdict to read |
 | `make check-sizes-delta BASE=origin/main` | The same answer as a table, one row per changed file: `now N  budget B  ceiling 700  (grown by D since BASE)`. Exit `0` at or under budget, `1` over budget (or a code file outside every scope), `2` nothing to compare — and a file already over its budget at BASE and not grown reads `debt, unchanged`, not this branch's red |
 | `make verify-static-delta BASE=origin/main` | Attribution: the four static checks at base vs here; fails only on failures this tree introduces |

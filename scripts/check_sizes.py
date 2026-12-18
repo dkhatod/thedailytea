@@ -342,7 +342,7 @@ def main(argv: list[str]) -> int:
     for rel, size, budget in near[:NEAR_SHOWN]:
         print(
             f"size: {rel}: {size}/{budget} lines ({size * 100 // budget} % of budget, "
-            f"{budget - size} left) — the next edit here reddens this gate"
+            f"{budget - size} left) — 100 % is normal (a budget equals its size); next edit reddens"
         )
     if len(near) > NEAR_SHOWN:
         print(
