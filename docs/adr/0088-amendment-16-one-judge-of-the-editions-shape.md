@@ -1,4 +1,4 @@
-# ADR-0088 amendment 16: one judge of the edition shape
+# ADR-0088 amendment 16: one judge of the edition's shape
 
 **TL;DR:** one judge of the edition shape; this draft is proposed, not merged.
 

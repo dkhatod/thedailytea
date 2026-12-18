@@ -302,6 +302,9 @@ doc = "backend/app/core/CONTEXT.md"
 heading = "Subsystem: core — pure helpers, preference rules and the ONNX picture models"
 why = """pass2's L2 trim (f1548fc1b) shortened this heading to fit the 1,536 B per-page CONTEXT
   budget; the section content stayed, the longer heading words went with the trim."""
+
+[[allow]]
+doc = "STATE.md"
 heading = "STATE — lane/landing-floor (pass 2)"
 why = "STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each commit; the base heading is the previous lane's status headline, replaced by this lane's status with no section lost."
 
