@@ -1087,6 +1087,23 @@ reviews:
 .PHONY: escapes
 escapes:
 	uv run python scripts/escapes.py $(ARGS)
+# --- The escape rate at the landing: did the shadow selection miss a test the truth run failed? ---
+# The other escape question -- not "did the guard exist when the defect landed" (`make escapes`),
+# but "did the selector that would have run this test pick it"? `make land-suite BASE=<tip>`
+# records the landing's nodeid-level shadow selection at the tree's head sha (`observe affected
+# --record`) and runs the full suite through `observe run land-suite`; both land in one lake at
+# one sha, so this reader joins selection to truth run with no federation: NOT MEASURED / judged
+# 0 not-selected failure pairs / K of N not-selected failure pairs, plus the over-selection
+# (selected nodeids that passed over selected nodeids the run contained). One scorer, one
+# denominator (`impact_numbers.escape_report` over `escape_scoring.compute_escapes`). A reader:
+# exit 0 on every answer, NOT MEASURED included; exit 2 only for an argument it cannot honour.
+#   make escape-rate                    # the last 20 recorded selections
+#   make escape-rate ARGS="--last 5"    # a shorter window over the newest selections
+#   make escape-rate ARGS=--json        # the same facts as data
+#   make escape-rate ARGS="--from <visibility.duckdb>"  # read another lake file
+.PHONY: escape-rate
+escape-rate:
+	uv run python scripts/escape_rate.py $(ARGS)
 # --- The art critique: the review that can overrule a pixel count (scripts/reviews.py crit) ---
 # Twenty minutes on one real page at 100 %, beside a world-class reference, no code. It prints the
 # five questions -- what did you SEE FIRST · what did you SKIP · what could you not TELL · what
