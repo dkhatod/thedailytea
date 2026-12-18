@@ -31,19 +31,25 @@ Review: harness-local/agent-workflow/reviews/ci-walls-baseline-1.json.
   compressed. The gap remains: a bare worktree with no synced `.venv` gets current-side `uv`
   exit 2 and a PASS with zero findings.
 
-## Checks at the final tree (1a97aee2e)
+## Checks at the final tree (tip 88c8014ef; report re-derived at 506346abd)
 - `scripts/view.py walls` clean: `tip-audit: 81/82 check(s) pass · 1 red · 0 of 4 wall(s) STALE ·
-  staleness checked · at 1a97aee2e · tree clean` (82 = pin 82 + 0 stale + 0 hand; 590 B with the
-  suite-red line; 413 B when the suite receipt is fresh — the lane cannot run land-suite; the
-  receipt belongs to the lander). Dirty-tree probe: 81/82 · 1 red · 0/4 stale · tree dirty
-  (same identity 82 == 82 + 0 + 0).
-- Owning tests green (run after the final merge, see report): test_view.py 44 passed / 1 skipped
-  (clean-branch byte check skipped while the suite receipt is stale; the strengthened guard runs
-  on any tree), test_projection_census.py, test_tip_audit.py, test_tip_stamps.py,
-  test_tip_inputs.py, test_land_check.py.
+  staleness checked · tree clean` (82 = pin 82 + 0 stale + 0 hand; 590 B with the suite-red line;
+  413 B when the suite receipt is fresh — the lane cannot run land-suite; the receipt belongs to
+  the lander). Dirty-tree probe: 81/82 · 1 red · 0/4 stale · tree dirty (same identity 82 ==
+  82 + 0 + 0).
+- Owning tests green: test_view.py 44 passed / 1 skipped (clean-branch byte check skipped while
+  the suite receipt is stale; the strengthened guard runs on any tree), test_projection_census.py
+  (both inside `make verify-changed BASE=dc03238a2`: selected 2 tests, static 12.3 s + tests
+  142.2 s = 157.2 s, green), test_tip_audit.py + test_tip_stamps.py + test_tip_inputs.py +
+  test_land_check.py 92 passed in 56.2 s.
 - `check_doc_citations.py` exit 0; `rederive.py` exit 0 and 0/4 walls; `check_sizes.py` 0 over
-  budget; `verify-static-changed BASE=dc03238a2`; `verify-changed BASE=dc03238a2`; seam;
-  `tip-audit --require-tip` (receipt = lander's); `log-lint` own log green.
+  budget (2217 files, 1671 budgets); `static_delta.py --base dc03238a2` PASS (0 introduced, 0
+  pre-existing, 0 fixed); `verify-static-changed BASE=dc03238a2` green for 1 changed file (static
+  12.3 s); seam check exit 0 (no seam touches); `tip-audit --require-tip` exit 1 with 81/82,
+  1 red (`suite` receipt stale at this tree; lander runs land-suite); `log-lint` own worklog 0
+  §10 and 0 LOG defects (other tracked logs red are pre-existing).
+- Report page re-derived at 506346abd: static delta 0 introduced, sizes 2217 files / 1671 budgets;
+  `rederive.py` reports report --check green.
 
 ## Next command
 - Lander: re-run `make land-suite` at the landed tree to refresh `evidence/suite_green.json`;
