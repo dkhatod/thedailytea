@@ -120,7 +120,7 @@
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1454168,
+      "measured_bytes": 1453785,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
@@ -145,9 +145,9 @@
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 432,
+      "files": 433,
       "id": "L4",
-      "measured_bytes": 3632364,
+      "measured_bytes": 3636228,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -193,9 +193,9 @@
       "adr_orphans": 169,
       "adr_readme_links": 0,
       "adr_total": 239,
-      "documents": 592,
-      "orphan_bytes": 3648038,
-      "orphan_docs": 439,
+      "documents": 593,
+      "orphan_bytes": 3651902,
+      "orphan_docs": 440,
       "reachable_from_entries": 120
     },
     "read_cut": {
@@ -216,11 +216,11 @@
     "task_minimal_bytes": {
       "T1": 74547,
       "T2": 45026,
-      "T3": 47780
+      "T3": 47397
     },
-    "tracked_doc_bytes": 5552155,
-    "tracked_doc_files": 592,
-    "unverified_pages": 577,
+    "tracked_doc_bytes": 5555636,
+    "tracked_doc_files": 593,
+    "unverified_pages": 578,
     "verified_pages": 15
   },
   "tasks": [
@@ -393,7 +393,7 @@
           "present": true
         },
         {
-          "bytes": 17800,
+          "bytes": 17417,
           "path": "docs/testing-and-deployment.md",
           "present": true
         },
@@ -403,26 +403,26 @@
           "present": true
         }
       ],
-      "minimal_bytes": 47780,
+      "minimal_bytes": 47397,
       "minimal_missing": [],
-      "minimal_tokens_approx": 11945,
+      "minimal_tokens_approx": 11849,
       "name": "Add a review gate",
       "over": true,
-      "over_by": 15012
+      "over_by": 14629
     }
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5552155,
-    "files": 592,
-    "lines": 80383,
-    "present_files": 592
+    "bytes": 5555636,
+    "files": 593,
+    "lines": 80433,
+    "present_files": 593
   },
   "violations": [
     "L3 21 of 93 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
     "always-read stack is 13441 B, over the 8192 B budget by 5249 B",
     "T1 Change a composition stage minimal routed set is 74547 B, over the 32768 B first ratchet by 41779 B",
     "T2 Add a source plugin minimal routed set is 45026 B, over the 32768 B first ratchet by 12258 B",
-    "T3 Add a review gate minimal routed set is 47780 B, over the 32768 B first ratchet by 15012 B"
+    "T3 Add a review gate minimal routed set is 47397 B, over the 32768 B first ratchet by 14629 B"
   ]
 }

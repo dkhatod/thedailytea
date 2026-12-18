@@ -32,9 +32,40 @@ describe('HTTP validators and encoding (read-path-1)', () => {
 	it('accepts gzip only when the client allows it', () => {
 		expect(acceptsGzip('gzip, br')).toBe(true);
 		expect(acceptsGzip('br;q=1, gzip;q=0.5')).toBe(true);
+		expect(acceptsGzip('*')).toBe(true);
 		expect(acceptsGzip('gzip;q=0')).toBe(false);
+		expect(acceptsGzip('gzip;q=0, *')).toBe(false);
+		expect(acceptsGzip('*;q=0')).toBe(false);
+		expect(acceptsGzip('*;q=0, gzip;q=0.5')).toBe(true);
 		expect(acceptsGzip('identity')).toBe(false);
 		expect(acceptsGzip(null)).toBe(false);
+	});
+
+	it('resolves gzip against the wildcard by the most specific coding (RFC 9110 §12.5.3)', () => {
+		expect(acceptsGzip('gzip;q=0, *')).toBe(false);
+		expect(acceptsGzip('gzip;q=0, *;q=1')).toBe(false);
+		expect(acceptsGzip('identity;q=0, *')).toBe(true);
+		expect(acceptsGzip('gzip;q=0.5, *;q=0')).toBe(true);
+		expect(acceptsGzip('*;q=0')).toBe(false);
+		expect(acceptsGzip('*')).toBe(true);
+		expect(acceptsGzip('gzip;q=0.5')).toBe(true);
+	});
+
+	it('accepts only RFC 9110 q-value decimal grammar', () => {
+		expect(acceptsGzip('GZIP')).toBe(true);
+		expect(acceptsGzip('br, *')).toBe(true);
+		for (const header of ['gzip;q=0.5', 'gzip;q=0.123', 'gzip;q=1', 'gzip;q=1.000']) {
+			expect(acceptsGzip(header)).toBe(true);
+		}
+		for (const header of [
+			'gzip;q=0x1',
+			'gzip;q=.5',
+			'gzip;q=0.1234',
+			'gzip;q=1.001',
+			'gzip;q=2'
+		]) {
+			expect(acceptsGzip(header)).toBe(false);
+		}
 	});
 
 	it('appends Vary without clobbering an existing value', () => {

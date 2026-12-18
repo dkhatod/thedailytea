@@ -126,6 +126,92 @@ async def test_the_plan_route_answers_one_page_when_asked(
     assert missing.status_code == 404
 
 
+async def test_the_plan_honours_accept_encoding_q_values(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """RFC 9110 precedence: explicit `gzip;q=0` beats `*`; absent header is identity.
+
+    The direct plan route owns its coding, so a client that refuses gzip gets the identity
+    bytes with the identity strong ETag — not compressed by the route, and not re-compressed
+    by the API's gzip middleware either.
+    """
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+    url = f"/v1/editions/{edition_id}/plan"
+
+    identity = await client.get(
+        url, params={"frame": "a4"}, headers={"accept-encoding": "identity"}
+    )
+    assert identity.status_code == 200, identity.text
+    assert identity.headers.get("content-encoding") is None
+    identity_etag = '"' + hashlib.sha256(identity.content).hexdigest() + '"'
+    assert identity.headers["etag"] == identity_etag
+    packed_bytes = gzip.compress(identity.content, compresslevel=9, mtime=0)
+    packed_etag = '"' + hashlib.sha256(packed_bytes).hexdigest() + '"'
+
+    refused_headers = (
+        "gzip;q=0, identity",
+        "gzip;q=0, *",
+        "gzip;q=0x1",
+        "gzip;q=.5",
+        "gzip;q=0.1234",
+        "gzip;q=1.001",
+        "gzip;q=2",
+    )
+    for header in refused_headers:
+        answer = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": header})
+        assert answer.status_code == 200, header
+        assert answer.headers.get("content-encoding") is None, header
+        assert answer.headers["etag"] == identity_etag, header
+        assert answer.content == identity.content, header
+        assert "accept-encoding" in answer.headers.get("vary", "").lower(), header
+
+    accepted_headers = (
+        "*",
+        "GZIP",
+        "*;q=0, gzip;q=0.5",
+        "gzip;q=0.5",
+        "gzip;q=0.123",
+        "gzip;q=1",
+        "gzip;q=1.000",
+    )
+    for header in accepted_headers:
+        answer = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": header})
+        assert answer.status_code == 200, header
+        assert answer.headers.get("content-encoding") == "gzip", header
+        assert answer.headers["etag"] == packed_etag, header
+        assert answer.content == identity.content, header
+        assert answer.headers["etag"] != identity_etag, header
+
+    absent_request = client.build_request("GET", url, params={"frame": "a4"})
+    absent_request.headers.pop("accept-encoding", None)
+    absent = await client.send(absent_request)
+    assert absent.status_code == 200, absent.text
+    assert absent.headers.get("content-encoding") is None
+    assert absent.headers["etag"] == identity_etag
+    assert absent.content == identity.content
+
+    # A 304 stays bodiless and keeps the identity tag when gzip is refused by q-value.
+    conditional = await client.get(
+        url,
+        params={"frame": "a4"},
+        headers={"accept-encoding": "gzip;q=0, identity", "if-none-match": identity_etag},
+    )
+    assert conditional.status_code == 304
+    assert conditional.content == b""
+    assert conditional.headers.get("content-encoding") is None
+    assert conditional.headers["etag"] == identity_etag
+    other_coding = await client.get(
+        url,
+        params={"frame": "a4"},
+        headers={"accept-encoding": "gzip;q=0, identity", "if-none-match": packed_etag},
+    )
+    assert other_coding.status_code == 200
+    assert other_coding.headers.get("content-encoding") is None
+    assert other_coding.content == identity.content
+
+
 async def test_the_wire_route_serves_precompressed_bytes_and_304(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -189,6 +275,71 @@ async def test_the_wire_route_serves_precompressed_bytes_and_304(
         )
         assert other_coding.status_code == 200
         assert other_coding.content == identity.content
+
+
+async def test_the_wire_identity_branch_is_never_gzipped_by_middleware(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A direct API client asking for identity gets identity bytes, whatever it accepts.
+
+    `encoding=identity` names the representation: middleware compression must not send
+    gzip-coded bytes under the identity strong ETag (RFC 9110 §8.8.3.3), and the stored
+    gzip wire keeps its `application/gzip` bytes and tag when the client accepts gzip.
+    """
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+
+    canonical = await client.get(
+        f"/v1/editions/{edition_id}/plan/wire",
+        params={"frame": "a4", "encoding": "identity"},
+        headers={"accept-encoding": "identity"},
+    )
+    assert canonical.status_code == 200, canonical.text
+    asked_identity = await client.get(
+        f"/v1/editions/{edition_id}/plan/wire",
+        params={"frame": "a4", "encoding": "identity"},
+        headers={"accept-encoding": "gzip"},
+    )
+    assert asked_identity.status_code == 200, asked_identity.text
+    assert asked_identity.headers.get("content-encoding") is None, "identity stays identity"
+    assert asked_identity.headers["x-plan-encoding"] == "identity"
+    assert asked_identity.content == canonical.content
+    assert json.loads(asked_identity.content)
+    assert asked_identity.headers["etag"] == (
+        '"' + hashlib.sha256(asked_identity.content).hexdigest() + '"'
+    )
+    assert asked_identity.headers["etag"] == canonical.headers["etag"]
+
+    stored = await client.get(
+        f"/v1/editions/{edition_id}/plan/wire",
+        params={"frame": "a4", "encoding": "gzip"},
+        headers={"accept-encoding": "gzip"},
+    )
+    assert stored.status_code == 200, stored.text
+    assert stored.headers["x-plan-encoding"] == "gzip"
+    assert stored.headers["content-type"] == "application/gzip"
+    assert stored.headers.get("content-encoding") is None
+    assert stored.headers["etag"] == '"' + hashlib.sha256(stored.content).hexdigest() + '"'
+    assert gzip.decompress(stored.content) == canonical.content
+
+
+async def test_identity_reads_name_accept_encoding_in_vary_once(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Starlette's gzip responder appends Vary again; one token is the HTTP answer."""
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+
+    for url, params in (
+        (f"/v1/editions/{edition_id}", {}),
+        (f"/v1/editions/{edition_id}/plan", {"frame": "a4"}),
+        (f"/v1/editions/{edition_id}/plan/wire", {"frame": "a4", "encoding": "identity"}),
+    ):
+        response = await client.get(url, params=params, headers={"accept-encoding": "identity"})
+        assert response.status_code == 200, (url, response.text)
+        assert response.headers.get("vary") == "Accept-Encoding", url
 
 
 async def test_publish_stores_the_wire_artifacts_and_leaves_edition_items_alone(

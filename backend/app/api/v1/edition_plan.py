@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session, require_same_origin, require_user
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
-from app.http_caching import if_none_match_matches
+from app.http_caching import accepts_gzip, if_none_match_matches
 from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services.edition_plans import reader_page_plan, reader_plan_wire
 from app.services.reader_plan import etag_for, gzip_bytes, json_bytes
@@ -54,16 +54,6 @@ class PlanNotFound(AppError):
     def __init__(self, resource: str = "page plan") -> None:
         super().__init__(f"{resource} not found")
         self.resource = resource
-
-
-def _wants_gzip(header: str | None) -> bool:
-    """Whether the plan route sends gzip: the same test as the API's gzip middleware.
-
-    `app/http_compression.py` treats any `Accept-Encoding` naming gzip as gzip, so the route
-    decides the same way and sets `Content-Encoding` itself; the middleware then leaves the
-    body alone and the strong ETag names the exact bytes sent.
-    """
-    return "gzip" in (header or "").lower()
 
 
 def _plan_slice_response(
@@ -129,7 +119,7 @@ async def get_edition_plan(
         "page_plan": sliced,
     }
     body = json_bytes(envelope)
-    if _wants_gzip(request.headers.get("accept-encoding")):
+    if accepts_gzip(request.headers.get("accept-encoding")):
         sent = gzip_bytes(body)
         return _plan_slice_response(
             request,

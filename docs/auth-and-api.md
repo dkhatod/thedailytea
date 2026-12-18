@@ -150,10 +150,18 @@ URLs.
   (RFC 9110 §8.8.3.3), so a read that owns its coding has distinct strong tags per
   coding — the plan's gzip and identity representations differ (`/plan` compresses
   explicitly, `/plan/wire` serves the publish-time stored bytes), as do SSR HTML's.
+  `/plan/wire` opts out of the gzip middleware: `encoding=identity` stays canonical JSON
+  with its identity strong ETag even when the client sends `Accept-Encoding: gzip`, and
+  the middleware emits one `Vary: Accept-Encoding` token.
   JSON reads compressed by the API's gzip middleware (`app/http_compression.py`,
   answers above 1 KB) name a **weak** ETag (`W/"…"`) shared by both codings, because
-  the middleware picks the coding after the route returns. Brotli is not run per
-  request. The edition list is `private, max-age=60`.
+  the middleware picks the coding after the route returns. Both the plan route and that
+  middleware parse `Accept-Encoding` q-values with RFC 9110 explicit-vs-wildcard
+  precedence through one rule (`app/http_caching.accepts_gzip`): `gzip;q=0` and
+  `gzip;q=0, *` stay identity, `*`, `GZIP` and `gzip;q=0.5` answer gzip; the middleware
+  normalises any accepted header to `gzip` before Starlette's stock `GZipMiddleware`
+  tests the literal substring. Brotli is not run per request. The edition list is
+  `private, max-age=60`.
 - The reader's open path resolves an edition by number in one call:
   `GET /v1/profiles/{id}/editions/by-number/{number}` (edition, nearest older/newer
   neighbours, newest sidebar page — another reader's paper is 404). Its payload mixes

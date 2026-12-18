@@ -7,7 +7,7 @@
     "L3": {
       "identity": "L3 pages over 8192 B with no TL;DR in the first 20 lines",
       "measure": "without_tldr",
-      "number": 24,
+      "number": 21,
       "owner": "docs corpus (scripts/check_read_cut.py pins each page; docs/harness owns the docs standard)",
       "reason": "The remaining long pages are deliberate and individually pinned in evidence/read-cut-baseline.json; the cheaper trims were already done.",
       "reversal": "Add a TL;DR in the first 20 lines or trim the page under 8192 B, then run scripts/context_budget.py --write-baseline to lower or drop this row."

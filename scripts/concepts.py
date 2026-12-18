@@ -419,9 +419,9 @@ def _files_naming(surveyed: Survey, path: str, name: str) -> tuple[str, ...]:
     )
 
 
-def index() -> list[Concept]:
-    """Every concept in the tree, in one stable order."""
-    surveyed = survey()
+def index(surveyed: Survey | None = None) -> list[Concept]:
+    """Every concept in the tree, in one stable order; `surveyed` reuses one survey."""
+    surveyed = surveyed if surveyed is not None else survey()
     found = [
         *python_concepts(surveyed),
         *component_concepts(surveyed),
@@ -541,8 +541,8 @@ def _signature() -> str:
     return digest.hexdigest()
 
 
-def cached_index() -> list[Concept]:
-    """The index, rebuilt only when a tracked file changed. A find must feel free."""
+def cached_index(surveyed: Survey | None = None) -> list[Concept]:
+    """The index, rebuilt only when a tracked file changed; `surveyed` reuses one survey."""
     signature = _signature()
     try:
         payload = json.loads(CACHE.read_text(encoding="utf-8"))
@@ -557,7 +557,7 @@ def cached_index() -> list[Concept]:
         # it would print a number nobody can expand, which is the defect `find` was asked to fix.
         if rows and all(one.consumers == 0 or one.consumer_files for one in rows):
             return rows
-    found = index()
+    found = index(surveyed)
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(
         json.dumps({"signature": signature, "concepts": [asdict(one) for one in found]}),

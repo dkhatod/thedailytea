@@ -200,6 +200,12 @@ class Settings(ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, Bas
         ge=0,
         description="How long before compose time ingest jobs are enqueued (§8).",
     )
+    compose_workers: int = Field(
+        default=0,
+        ge=0,
+        validation_alias=AliasChoices("TDT_COMPOSE_WORKERS"),
+        description="Compose fan-out worker processes; 0 resolves the capacity profile.",
+    )
     max_layout_bytes: int = Field(
         default=64 * 1024,
         ge=1024,

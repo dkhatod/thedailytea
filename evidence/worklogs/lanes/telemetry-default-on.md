@@ -57,3 +57,25 @@ a working alias but new code and docs say `TDT_TELEMETRY_DIR`.
 **Estimates:** storage per 47-span issue (3,102 B CSV / 2,255 B Parquet) and 43,200/day resource
 samples (1.40 MiB CSV) — *evidenced* (DuckDB export of the exact recorder schema); production
 latency overhead — *unevidenced* (not run).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T13:21:21-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add", "why": "worktree /tmp/wt-tel at origin/land/final5 7d95332c6"}
+```

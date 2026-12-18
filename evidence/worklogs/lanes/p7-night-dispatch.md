@@ -4,9 +4,12 @@
 **Tip at start:** 7d95332c6   **Tip at end:** lane/p7-night-dispatch   **Files touched:** 7
 **Claim:** `.github/workflows/bombadil-night-dispatch.yml`, `docs/bombadil-trial-design.md`, `scripts/tests/test_bombadil_trial.py`, explain census rows
 
-## LOG (representative; stamps observed where a clock was read, null otherwise)
+## LOG
+
+Representative rows; stamps observed where a clock was read, null otherwise.
 
 ```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/p7-night-dispatch /tmp/wt-p7 origin/land/final5", "exit": 0, "why": "lane worktree at 7d95332c6"}
 {"t": null, "stamp": "none", "cmd": "cat scripts/tests/test_bombadil_trial.py docs/bombadil-trial-design.md", "exit": 0, "why": "verify night-count mechanism"}
 {"t": null, "stamp": "none", "cmd": "gh run list --workflow nightly.yml --limit 15 --json databaseId,event,headBranch,createdAt,conclusion", "exit": 0, "why": "night 1 run 49819398551, workflow_dispatch on land/final5"}
@@ -72,3 +75,14 @@ documented in the trial doc).
 - Any new workflow step on land/final5 needs (a) a STEP_RULES classification and (b) an
   `ALLOWED_BLOCKING` row if it is SETUP and blocking; both census tests read all workflow files.
 - `make check BASE=` does not exist on this tree; the verb is `make verify-changed BASE=<sha>`.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

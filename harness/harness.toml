@@ -88,6 +88,15 @@ tests = [
 why = "the `different` rows of CLASSES split from census_classes.py; imported by it after a sys.path insert (evidence/projection is no package), read by test_census_classes.py and re-derived through census.py by test_projection_census.py"
 
 [[visibility.data_edges]]
+glob = "backend/vulture_whitelist.py"
+tests = [
+  "scripts/tests/test_vulture_ratchet.py",
+  "scripts/tests/test_static_argv_parity.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the vulture ratchet passes the whitelist on vulture's argv (scripts/vulture_ratchet.py and the Makefile); test_vulture_ratchet pins that argv, test_primitive_duplication reads it, and no pytest imports the file"
+
+[[visibility.data_edges]]
 glob = "scripts/brief_check.py"
 tests = [
   "scripts/tests/test_brief_check.py",
@@ -296,6 +305,128 @@ tests = [
   "harness/tests/test_named_paths.py",
 ]
 why = "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
+
+
+# all_events: the host opens plugins/all_events/all_events/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/all_events/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_all_events.py",
+  "backend/tests/test_plugin_all_events_live.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the all_events plugin itself"
+
+# anilist: the host opens plugins/anilist/anilist/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/anilist/**"
+tests = [
+  "backend/tests/test_anilist_art_fields.py",
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_anilist.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the anilist plugin itself"
+
+# google_news: the host opens plugins/google_news/google_news/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/google_news/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_google_news_topic_desks.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_google_news.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the google_news plugin itself"
+
+# rss: the host opens plugins/rss/rss/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/rss/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_parse_offload.py",
+  "backend/tests/test_plugin_rss.py",
+  "backend/tests/test_plugin_rss_paging.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the rss plugin itself"
+
+# spotify: the host opens plugins/spotify/spotify/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/spotify/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_spotify.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the spotify plugin itself"
+
+# substack: the host opens plugins/substack/substack/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/substack/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_parse_offload.py",
+  "backend/tests/test_plugin_substack.py",
+  "backend/tests/test_plugin_substack_archive.py",
+  "backend/tests/test_plugin_substack_login.py",
+  "backend/tests/test_plugins_catalog.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the substack plugin itself"
+
+# web_recipe: the host opens plugins/web_recipe/web_recipe/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/web_recipe/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_web_recipe.py",
+  "backend/tests/test_plugin_web_recipe_shape.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_recipes_api_db.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the web_recipe plugin itself"
+
+# youtube: the host opens plugins/youtube/youtube/__init__.py by path (spec_from_file_location); no
+# import statement names it, so the whole plugin folder is declared -> the tests that load or read it.
+[[visibility.data_edges]]
+glob = "plugins/youtube/**"
+tests = [
+  "backend/tests/test_dk0164_kind_vocabulary.py",
+  "backend/tests/test_onboarding_suggestions.py",
+  "backend/tests/test_plugin_host_repo.py",
+  "backend/tests/test_plugin_source_name.py",
+  "backend/tests/test_plugin_youtube.py",
+  "backend/tests/test_plugin_youtube_owed.py",
+  "backend/tests/test_plugins_catalog.py",
+  "backend/tests/test_youtube_channel_cache.py",
+]
+why = "the plugin host opens this package's __init__.py by path, not by import; these tests discover the real plugins dir (host repo, catalog, manifest kinds) or load/read the youtube plugin itself"
+
+[[visibility.data_edges]]
+glob = "backend/tests/fixtures/plugins/secretdemo/**"
+tests = [
+  "backend/tests/test_source_settings_db.py",
+]
+why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
 
 [seam_warn]
 enabled = true

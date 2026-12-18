@@ -129,14 +129,20 @@ review's local proxy.
 
 ## 10. Tools I did not use, and why
 
-- `make find` / `make explain` / `make cost` / `make verdict` / `make reds` / `make lanes` — the
-  brief named the files and the owning tests; the lane's own review recorded 0 blockers and every
-  red seen was named by its detector (census, write-tree, land-check).
+- `make find` — `not_needed`: the brief named the files and the owning tests.
+- `make explain` — `not_needed`: the lane's own review recorded 0 blockers and every red seen was named by its detector (census, write-tree, land-check).
+- `make cost` — `not_needed`: the brief named the files and the owning tests.
+- `make verdict` — `not_needed`: the lane's own review recorded 0 blockers and every red seen was named by its detector (census, write-tree, land-check).
+- `make reds` — `not_needed`: every red seen was named by its detector (census, write-tree, land-check).
+- `make lanes` — `not_needed`: the brief named the files and the owning tests.
 - `make verify-docs` / `verify-fast` / `verify-full` — not in this brief; `make land-suite` +
   `make land-check` are the landing gates.
 - `uvx zizmor` — not needed: this lane touches no `.github/workflows` file.
 
-```LOG
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/land-q65 /tmp/wt-lq65 origin/land/final5", "exit": 0, "why": "worktree"}
 {"t": null, "stamp": "none", "cmd": "git rebase --onto origin/land/final5 90565a148 feeadeb3d", "exit": 0, "why": "10 kept, 4 derived-only dropped"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_verify_stages.py -q", "exit": 0, "why": "14 passed after stage_env reconcile"}

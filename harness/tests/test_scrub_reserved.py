@@ -76,3 +76,20 @@ def test_near_miss_domains_still_flag(git_repo: Path) -> None:
     with scanned(git_repo, "near-miss.md", lines) as r:
         assert r.code == 1, r.stdout + r.stderr
         assert _flagged_lines(r) == set(range(1, len(NEAR_MISS_ADDRESSES) + 1)), r.stdout
+
+
+def test_synthetic_repeated_label_fixture_is_not_an_identifier(git_repo: Path) -> None:
+    """A nodeid quoting a deliberately invalid fixture address is not a personal identifier."""
+    fixture = "a@" + "b" * 50 + ".com"
+    text = f'  "nodeid": "backend/tests/test_signup_rules.py::test_bad[{fixture}]",\n'
+    with scanned(git_repo, "synthetic.md", text) as r:
+        assert r.code == 0, r.stdout + r.stderr
+        assert _flagged_lines(r) == set(), r.stdout
+
+
+def test_repeated_label_near_misses_still_flag(git_repo: Path) -> None:
+    """Only a one-letter local part over one long repeated domain character is a fixture."""
+    lines = ("alice@" + "b" * 50 + ".com", "a@" + "b" * 10 + ".com")
+    with scanned(git_repo, "near-synthetic.md", "\n".join(lines) + "\n") as r:
+        assert r.code == 1, r.stdout + r.stderr
+        assert _flagged_lines(r) == {1, 2}, r.stdout

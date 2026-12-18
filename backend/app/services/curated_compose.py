@@ -32,6 +32,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.compose_families import OnStage
+from app.curated import fanout as fanout_mod
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
@@ -52,7 +53,7 @@ from app.curated.editor import (
 from app.curated.editor.desks import desk_items, stated_rooms
 from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
-from app.curated.facts import FactsError, build_facts
+from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
@@ -68,6 +69,7 @@ from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 from app.services.curated_facts import _left_out as _left_out
 from app.services.curated_facts import _stored as _stored
+from app.services.curated_facts import facts_context_key, facts_with_memo
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).
@@ -320,6 +322,7 @@ def compose_plans(
     goodbye: str = "",
     variants: tuple[PlanVariant, ...] = (),
     on_stage: OnStage | None = None,
+    executor: fanout_mod.Executor | None = None,
 ) -> CuratedPlans:
     """Compose and judge every frame the style declares, or the frames named here.
 
@@ -353,6 +356,7 @@ def compose_plans(
                     sequence_reason=sequence_reason,
                     cut_ends=words or None,
                     on_stage=stages.sink,
+                    executor=executor,
                 )
                 if not words:
                     words = printed_cut_ends(page_plan)
@@ -461,6 +465,7 @@ class CuratedComposeService:
         for entry in capped:
             source_id = source_by_item[str(entry["item_id"])]
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
+        executor = fanout_mod.executor()
         with timed(on_stage, "compose.editorial"):
             variants = await self.editorial_set(
                 profile=profile,
@@ -474,6 +479,7 @@ class CuratedComposeService:
                 cut_rule=style.body_cut,
                 style=style,
                 fullest_desk=fullest_desk,
+                executor=executor,
             )
         return CuratedRun(
             edition_id=edition_id,
@@ -488,6 +494,7 @@ class CuratedComposeService:
                 goodbye=goodbye_words(getattr(profile, "schedule", None), now),
                 variants=variants.variants,
                 on_stage=on_stage,
+                executor=executor,
             ),
             left_out=tuple(left_out),
         )
@@ -527,13 +534,16 @@ class CuratedComposeService:
         ]
         source_pictures = source_picture_posts(versions)
         named = names_by_host(versions)
+        siblings = tuple(name for name in outlets.values() if name)
+        context_key = facts_context_key(source_pictures, named, siblings)
         for candidate, stored in zip(candidates, versions, strict=True):
             try:
-                facts = build_facts(
+                facts = facts_with_memo(
                     stored,
-                    siblings=tuple(name for name in outlets.values() if name),
+                    siblings=siblings,
                     source_pictures=source_pictures,
                     named_hosts=named,
+                    context_key=context_key,
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))
@@ -648,6 +658,7 @@ class CuratedComposeService:
         cut_rule: CutRule,
         style: Style | None = None,
         fullest_desk: str | None = None,
+        executor: fanout_mod.Executor | None = None,
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(
@@ -668,4 +679,5 @@ class CuratedComposeService:
                 words_per_minute=words_per_minute,
                 cut_rule=cut_rule,
                 style=style,
+                executor=executor,
             )

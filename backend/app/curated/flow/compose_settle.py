@@ -26,7 +26,7 @@ from app.curated.contracts.minutes import printed_words_by_item
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from . import cut_trace
+from . import budget, cut_trace
 from .choices import Composed, Variant
 from .errors import FlowError
 from .page_keep import keeps_pages
@@ -37,7 +37,6 @@ from .settle_measure import (
     _body_pages,
     _desk_page_cap,
     _fill_share,
-    _last_body_page,
     _over_cap,
     _over_patience,
 )
@@ -57,6 +56,9 @@ def settle_winner(
     pinned: Pinned,
     cut_ends: Mapping[str, int] | None = None,
     badness: Callable[[PagePlan], float | None] | None = None,
+    critique: Callable[[PagePlan], PagePlan] | None = None,
+    executor: Any | None = None,
+    finish: Callable[[PagePlan, EditorialPlan], PagePlan] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
@@ -71,8 +73,12 @@ def settle_winner(
     decides = not cut_ends
     guard = FloorGuard(style, winner.paper, badness)
 
+    recomposed = False
+
     def again(caps: Mapping[str, int] | None) -> PagePlan:
         """The settled paper: the same choice when there is one, else the walk."""
+        nonlocal recomposed
+        recomposed = True
         if winner.candidate is None:
             return guard(compose(plan, True, caps, variants).paper)
         return guard(pinned(plan, winner, caps))
@@ -97,7 +103,9 @@ def settle_winner(
         # The bound includes each body's possible cap moves and final stable passes.
         # Keep one extra pass per feature for the ledger and fill moves.
         bound = cut_trace.pass_bound(plan, facts) + len(plan.features)
-        for _ in range(bound):
+        for pass_index in range(bound):
+            if pass_index and budget.should_stop("settle", pass_index):
+                break
             words = printed_words_by_item(paper.pages)
             settled = plan.ledger.settle(words)
             before = cut_trace.page_fingerprints(
@@ -232,7 +240,7 @@ def settle_winner(
         # Only the frame that decides the words fills: a later frame lays the same words out,
         # so a rung it climbed would print a different story on the phone (ruling D134).
         if decides:
-            caps, paper = _fill_settled(plan, style, caps, paper, again, tried)
+            caps, paper = _fill_settled(plan, style, caps, paper, again, tried, executor=executor)
             # A cut story ends like a chapter, not like a truncation (owner, D138): among the
             # endings that print inside the cap, the deepest SECTION end wins over the deepest
             # paragraph, because a section end closes a thought. It runs last, so the fill
@@ -243,7 +251,9 @@ def settle_winner(
         # label disappear: the first pass prices it, the next paper drops it, and the
         # cut fingerprints still match. Settle that remaining drift without moving a
         # cap, so the masthead states the words the final paper actually prints.
-        for _ in range(3):
+        for drift_index in range(3):
+            if budget.should_stop("settle", drift_index):
+                break
             words = printed_words_by_item(paper.pages)
             settled = plan.ledger.settle(words)
             read = settled.number("edition.read").value
@@ -252,6 +262,14 @@ def settle_winner(
             extent = plan.extent.model_copy(update={"read": read})
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
             paper = again(caps)
+    # The critic's findings ride the paper that prints, in the one place they always stood:
+    # after the composed paper's own reasons and before the walk's trace (`winner.trace`),
+    # which the pinned paper carries at its end. Every trial the settle discarded paid no
+    # critic; the page the reader gets carries the same findings in the same order.
+    if critique is not None and recomposed and winner.candidate is not None:
+        paper = with_critique(paper, winner.trace, critique)
+    if finish is not None and recomposed and winner.candidate is not None:
+        paper = finish(paper, plan)
     # The cap's decision is stated on the paper the reader gets, after the last recompose:
     # a reason written before it would be dropped with the paper it described (D128).
     paper = _with_floor_findings(style, paper, shortened) if shortened else paper
@@ -269,64 +287,6 @@ def settle_winner(
             }
         )
     return _with_read_findings(plan, style, paper, capped) if capped else paper
-
-
-#: The share of a page's working area a body must fill for the page to earn its place.
-#: The art-direction loop's `main_fill` row measures the same number on the printed plan;
-#: a page under it is a printed page the reader paid for and did not get (owner, 30 Nov 2026).
-def _with_read_findings(
-    plan: EditorialPlan, style: Style, paper: PagePlan, moved: Mapping[str, int]
-) -> PagePlan:
-    """State the reads' decisions on the plan: the cap's move, and the air a last page keeps."""
-    stated: list[Reason] = []
-    for item_id, before in moved.items():
-        body = paper.printed_bodies.get(item_id)
-        cap = _desk_page_cap(plan, style, item_id)
-        if body is None or cap is None:
-            continue
-        reason = plan.desk_reasons.get(item_id)
-        pages = _body_pages(paper, item_id)
-        stated.append(
-            Reason(
-                kind="layout",
-                code="layout.page_cap",
-                params={
-                    "item": item_id,
-                    "desk": str(reason.params.get("desk", "")) if reason is not None else "",
-                    "cap": cap,
-                    "pages": pages,
-                    "from_break": before,
-                    "to_break": body.end_block,
-                    # The reading floor outranks the cap: 1 is the stated conflict.
-                    "over_cap": 1 if pages > cap else 0,
-                },
-            )
-        )
-    # A read's last page under the shape's fill target states its air, so a hole is a decision
-    # the colophon can print and never an accident (owner, D138/D149; the target is data).
-    target = style.pages.shape(_depth(plan)).reading_fill
-    for item_id in paper.printed_bodies:
-        if _desk_page_cap(plan, style, item_id) is None:
-            continue
-        share = _fill_share(paper, style, item_id)
-        if share >= target:
-            continue
-        page = _last_body_page(paper, item_id)
-        stated.append(
-            Reason(
-                kind="layout",
-                code="layout.reading_air",
-                params={
-                    "item": item_id,
-                    "page": page.n if page is not None else 0,
-                    "fill": round(share, 3),
-                    "target": target,
-                },
-            )
-        )
-    if not stated:
-        return paper
-    return paper.model_copy(update={"findings": [*paper.findings, *stated]})
 
 
 #: The break reasons that close a section of the story rather than stop it mid-thought
@@ -348,28 +308,8 @@ def _under_floor(plan: EditorialPlan, style: Style, paper: PagePlan) -> tuple[st
     )
 
 
-#: How many of the editor's endings one underfilled body may try on each side of the one
-#: it printed. A cut lists nine or ten endings on the captured days, so a body whose every
-#: nearest ending leaves the page short still reaches the one that ends at a page foot.
-#: Each try is one settled recomposition of the same choice, never a search.
-def _with_floor_findings(style: Style, paper: PagePlan, moved: Mapping[str, int]) -> PagePlan:
-    """State every read the empty floor shortened: the page it kept and the share it fills."""
-    shape = style.pages.default_shape
-    stated = [
-        Reason(
-            kind="layout",
-            code="page_end.floor_shortened",
-            params={
-                "item": item_id,
-                "from_break": before,
-                "to_break": paper.printed_bodies[item_id].end_block
-                if item_id in paper.printed_bodies
-                else before,
-                "empty_floor": style.pages.shapes[shape].empty_floor
-                if shape in style.pages.shapes
-                else 0.25,
-            },
-        )
-        for item_id, before in moved.items()
-    ]
-    return paper.model_copy(update={"findings": [*paper.findings, *stated]}) if stated else paper
+from .settle_findings import (  # noqa: E402
+    _with_floor_findings,
+    _with_read_findings,
+    with_critique,
+)

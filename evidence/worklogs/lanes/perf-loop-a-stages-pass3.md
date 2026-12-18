@@ -7,6 +7,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T00:58-05:00", "stamp": "derived", "why": "lane start"}
 {"t": "2026-12-17T00:58:43-05:00", "stamp": "observed", "cmd": "git coworktree add -b lane/perf-loop-a-stages-pass3 /tmp/wt-pla3 lane/perf-loop-a-stages-pass2", "exit": 0, "why": "base: pass2 not an ancestor of origin/land/final5 @ 90565a148"}
 {"t": null, "stamp": "none", "cmd": "rg -n 'File: reviews/perf-loop-a-stages-pass2.json'", "exit": 0, "why": "brief path reviews/ is not on this tree; the review lives at harness-local/agent-workflow/reviews/perf-loop-a-stages-pass2.json"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest harness/tests/test_visibility_report_compose_families_reap.py backend/tests/test_worker_ingest_telemetry.py scripts/tests/test_size_near_budget.py -q (red tests first)", "exit": 1, "why": "red: reap n=2 each (250 ms / 295 p95 / 50 % vs n=1 300 / 60 %); ingest-off reads [0.0, 0.0]; near-budget has no 100 % note"}

@@ -36,17 +36,38 @@ export function ifNoneMatchMatches(header: string | null, etag: string): boolean
 	return false;
 }
 
-/** Whether the client accepts gzip (honours `gzip;q=0`). */
+/**
+ * Whether the client accepts gzip (RFC 9110 explicit-vs-wildcard precedence).
+ *
+ * An explicit `gzip` entry, including `gzip;q=0`, beats the wildcard `*`; only when
+ * `gzip` is unnamed does `*` decide. Repeated codings take the most permissive quality.
+ * No header means no gzip.
+ */
 export function acceptsGzip(header: string | null): boolean {
 	if (!header) return false;
+	let gzipQ: number | null = null;
+	let wildcardQ: number | null = null;
 	for (const raw of header.split(',')) {
-		const [name, ...params] = raw.trim().toLowerCase().split(';');
+		const [coding, ...params] = raw.toLowerCase().split(';');
+		const name = coding.trim();
 		if (name !== 'gzip' && name !== '*') continue;
-		const q = params.map((part) => part.trim()).find((part) => part.startsWith('q='));
-		if (q && Number(q.slice(2)) === 0) continue;
-		return true;
+		const q = quality(params.map((part) => part.trim()));
+		if (name === 'gzip') gzipQ = gzipQ === null ? q : Math.max(gzipQ, q);
+		else wildcardQ = wildcardQ === null ? q : Math.max(wildcardQ, q);
 	}
+	if (gzipQ !== null) return gzipQ > 0;
+	if (wildcardQ !== null) return wildcardQ > 0;
 	return false;
+}
+
+const Q_VALUE = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/;
+
+/** RFC 9110 qvalue decimals only; malformed literals read as 0 like the Python `_q_value`. */
+function quality(params: string[]): number {
+	const raw = params.find((part) => part.startsWith('q='));
+	if (!raw) return 1;
+	const value = raw.slice(2).trim();
+	return Q_VALUE.test(value) ? Number(value) : 0;
 }
 
 /** Append a token to Vary unless it is already there. */

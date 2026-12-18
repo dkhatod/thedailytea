@@ -17,8 +17,8 @@
   "bytes": {
     "open_edition_plan_gzip_bytes": 13301.0
   },
-  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --record\"",
-  "commit": "9c079cb3b07f7632a4aefec751f7999e07e9e567",
+  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --record\"",
+  "commit": "9eec1ee0d72332b05ec0cfb6c480b7bad3726d7a",
   "cores": 18,
   "families": {
     "compose.arrangements": {
@@ -101,6 +101,7 @@
   "rows": [
     {
       "baseline_ms": 75503.0,
+      "fixture": "",
       "id": "warm_build",
       "kind": "journey",
       "label": "warm-build",
@@ -127,6 +128,7 @@
     },
     {
       "baseline_ms": 38339.0,
+      "fixture": "",
       "id": "compose",
       "kind": "journey",
       "label": "compose",
@@ -160,6 +162,7 @@
     },
     {
       "baseline_ms": 15466.0,
+      "fixture": "",
       "id": "grab",
       "kind": "journey",
       "label": "grab",
@@ -187,6 +190,7 @@
     },
     {
       "baseline_ms": 65628.0,
+      "fixture": "",
       "id": "cold_first",
       "kind": "journey",
       "label": "cold-first",
@@ -213,6 +217,7 @@
     },
     {
       "baseline_ms": 120.0,
+      "fixture": "7-page / 8-item edition",
       "id": "open_edition",
       "kind": "journey",
       "label": "open-edition",
@@ -253,6 +258,7 @@
     },
     {
       "baseline_bytes": 13301.0,
+      "fixture": "7-page / 8-item edition (target is the 60-item frame)",
       "id": "open_edition.plan_bytes",
       "kind": "journey",
       "label": "open-edition plan bytes",
@@ -291,6 +297,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "7-page / 8-item edition",
       "id": "open_edition.ttfb",
       "kind": "stage",
       "label": "open-edition \u00b7 ttfb",
@@ -331,6 +338,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.lcp",
       "kind": "stage",
       "label": "open-edition \u00b7 lcp",
@@ -369,6 +377,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.plan",
       "kind": "stage",
       "label": "open-edition \u00b7 plan",
@@ -407,6 +416,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.detail",
       "kind": "stage",
       "label": "open-edition \u00b7 detail",
@@ -459,6 +469,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.plan_api",
       "kind": "stage",
       "label": "open-edition \u00b7 plan api",
@@ -500,6 +511,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.web",
       "kind": "stage",
       "label": "open-edition \u00b7 web",
@@ -550,6 +562,7 @@
     },
     {
       "baseline_ms": 2070.3,
+      "fixture": "",
       "id": "compose.facts",
       "kind": "family",
       "label": "compose.facts",
@@ -574,6 +587,7 @@
     },
     {
       "baseline_ms": 805.1,
+      "fixture": "",
       "id": "compose.editorial",
       "kind": "family",
       "label": "compose.editorial",
@@ -598,6 +612,7 @@
     },
     {
       "baseline_ms": 20319.7,
+      "fixture": "",
       "id": "compose.templates",
       "kind": "family",
       "label": "compose.templates",
@@ -622,6 +637,7 @@
     },
     {
       "baseline_ms": 5175.8,
+      "fixture": "",
       "id": "compose.arrangements",
       "kind": "family",
       "label": "compose.arrangements",
@@ -646,6 +662,7 @@
     },
     {
       "baseline_ms": 2147.0,
+      "fixture": "",
       "id": "compose.crowns",
       "kind": "family",
       "label": "compose.crowns",
@@ -670,6 +687,7 @@
     },
     {
       "baseline_ms": 3028.8,
+      "fixture": "",
       "id": "compose.axes_trials",
       "kind": "family",
       "label": "compose.axes_trials",
@@ -694,6 +712,7 @@
     },
     {
       "baseline_ms": 3987.3,
+      "fixture": "",
       "id": "compose.settle_pinned",
       "kind": "family",
       "label": "compose.settle_pinned",
@@ -718,6 +737,7 @@
     },
     {
       "baseline_ms": 6747.7,
+      "fixture": "",
       "id": "compose.critic",
       "kind": "family",
       "label": "compose.critic",
@@ -742,6 +762,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "grab.source",
       "kind": "stage",
       "label": "grab \u00b7 source",
@@ -792,6 +813,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "grab.fetch",
       "kind": "stage",
       "label": "grab \u00b7 fetch",
@@ -842,6 +864,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "grab.store",
       "kind": "stage",
       "label": "grab \u00b7 store",
@@ -897,6 +920,7 @@
         10638.0,
         10537.0
       ],
+      "fixture": "",
       "id": "source.149646b1",
       "kind": "source",
       "label": "grab \u00b7 source 149646b1",
@@ -935,6 +959,7 @@
         1393.0,
         973.0
       ],
+      "fixture": "",
       "id": "source.2d2b3640",
       "kind": "source",
       "label": "grab \u00b7 source 2d2b3640",
@@ -973,6 +998,7 @@
         1947.0,
         1280.0
       ],
+      "fixture": "",
       "id": "source.3937a1f2",
       "kind": "source",
       "label": "grab \u00b7 source 3937a1f2",
@@ -1011,6 +1037,7 @@
         1190.0,
         818.0
       ],
+      "fixture": "",
       "id": "source.6a0cc041",
       "kind": "source",
       "label": "grab \u00b7 source 6a0cc041",
@@ -1049,6 +1076,7 @@
         1454.0,
         977.0
       ],
+      "fixture": "",
       "id": "source.77ee56da",
       "kind": "source",
       "label": "grab \u00b7 source 77ee56da",
@@ -1087,6 +1115,7 @@
         10463.0,
         9538.0
       ],
+      "fixture": "",
       "id": "source.7c992b67",
       "kind": "source",
       "label": "grab \u00b7 source 7c992b67",
@@ -1125,6 +1154,7 @@
         1396.0,
         962.0
       ],
+      "fixture": "",
       "id": "source.afb97312",
       "kind": "source",
       "label": "grab \u00b7 source afb97312",
@@ -1163,6 +1193,7 @@
         4593.0,
         3803.0
       ],
+      "fixture": "",
       "id": "source.be02a7b6",
       "kind": "source",
       "label": "grab \u00b7 source be02a7b6",
@@ -1201,6 +1232,7 @@
         1394.0,
         969.0
       ],
+      "fixture": "",
       "id": "source.c07c45fa",
       "kind": "source",
       "label": "grab \u00b7 source c07c45fa",
@@ -1239,6 +1271,7 @@
         1443.0,
         985.0
       ],
+      "fixture": "",
       "id": "source.d7a797b8",
       "kind": "source",
       "label": "grab \u00b7 source d7a797b8",
@@ -1277,6 +1310,7 @@
         10982.0,
         10305.0
       ],
+      "fixture": "",
       "id": "source.fa098d02",
       "kind": "source",
       "label": "grab \u00b7 source fa098d02",

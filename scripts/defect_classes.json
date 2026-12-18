@@ -1,7 +1,7 @@
 {
   "measured": {
-    "at": "2026-12-16",
-    "base": "522b01138"
+    "at": "2026-12-17",
+    "base": "9c079cb3b"
   },
   "classes": [
     {
@@ -31,6 +31,13 @@
       "guard": "scripts/tests/test_projection_census.py::test_the_committed_census_is_what_the_script_prints_now",
       "since": "2026-12-16",
       "owner": "census owner"
+    },
+    {
+      "class": "personal-home-path-in-worklog",
+      "finding": "a lane's tracked worklog landed an absolute personal home path after a scrub sweep (recurred three times); every tracked worklog is scanned prose and a scheme prefix without a host (unix://, file://) must not exempt a home path",
+      "guard": "harness/tests/test_scrub_url_path.py::test_a_home_path_in_a_worklog_fails",
+      "since": "2026-12-17",
+      "owner": "scrub owner"
     }
   ]
 }

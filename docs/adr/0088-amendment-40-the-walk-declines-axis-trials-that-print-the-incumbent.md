@@ -1,5 +1,9 @@
 # ADR-0088 amendment 40: the walk declines axis trials that would print the incumbent
 
+**TL;DR:** an amendment to the curated walk: axis trials that would print the incumbent edition
+are declined before composing, still recorded in `tried` and the budget as `prints_alike`; the
+context, decision, consequences and alternatives carry the re-measurement behind it.
+
 - **Status:** tracked draft, proposed to the owner; **not merged**. Gated tier
   (`harness/harness.toml` doc trigger `backend/app/curated/`): the owner merges it with the code.
 - **Date:** 2026-12-17

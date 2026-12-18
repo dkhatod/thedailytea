@@ -131,3 +131,4 @@ that the declared `path_roots` did not name, and 35 are scripts/tools/dead modul
 - `make explain` — `not_used`: the failure was ours, not a gate's red.
 - `make lanes` — `not_used`: worktree created per brief.
 - `make brief-check` — `not_run`: two premises were measured directly against the tree.
+- `make verdict` — `not_run`: no merge verdict in this lane; the one red left by `tip-audit --require-tip` is the lander's suite receipt.

@@ -497,17 +497,17 @@
     "adr_readme_links": 0,
     "adr_total": 239,
     "adr_unreachable": 186,
-    "documents": 592,
+    "documents": 593,
     "markdown_links": 402,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 170,
       "docs/archive": 7,
       "docs/harness": 26,
-      "other": 212
+      "other": 213
     },
-    "orphan_bytes": 3648038,
-    "orphan_docs": 439,
+    "orphan_bytes": 3651902,
+    "orphan_docs": 440,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -829,6 +829,7 @@
       "evidence/worklogs/lanes/extraction-probes-1-pass4.md",
       "evidence/worklogs/lanes/extraction-probes-1.md",
       "evidence/worklogs/lanes/fe-impact.md",
+      "evidence/worklogs/lanes/floor-reds-2.md",
       "evidence/worklogs/lanes/followups-1.md",
       "evidence/worklogs/lanes/followups-3.md",
       "evidence/worklogs/lanes/grab-completeness-2-pass2.md",

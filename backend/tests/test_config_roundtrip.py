@@ -1,10 +1,9 @@
 """A settings object round-trips its own dump.
 
-`validation_alias` replaces the field name as an accepted input key unless the model says otherwise,
-and `extra="forbid"` turns the rejected name into an error. So without `validate_by_name` on
-`Settings`, every dump→validate path dies on the six alias-bearing fields (corpus locations,
-telemetry directory/switch/kinds): a queue payload, `model_copy(update=...)` and settings
-re-validation — what `test_connections_rules.py` found. Each aliased field is proved, then all.
+`validation_alias` replaces the field name as an accepted input key unless the model says
+otherwise, and `extra="forbid"` rejects the name. Without `validate_by_name` on `Settings`,
+every dump→validate path dies on the alias-bearing fields (corpus, telemetry, workers): a
+queue payload, `model_copy(update=...)` and re-validation (`test_connections_rules.py`).
 """
 
 from __future__ import annotations
@@ -38,6 +37,7 @@ def aliased_values(root: Path) -> dict[str, Any]:
         "telemetry": False,
         "telemetry_dir": str(root / "performance"),
         "telemetry_kinds": "jobs,http",
+        "compose_workers": 2,
     }
 
 

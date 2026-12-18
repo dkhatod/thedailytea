@@ -146,7 +146,7 @@
     "registry",
     "tip_stamps"
    ],
-   "lines": 613,
+   "lines": 634,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -185,7 +185,8 @@
    "importers": [
     "harness/core/registry.py",
     "harness/core/selftest_page.py",
-    "scripts/parameter_inputs.py"
+    "scripts/parameter_inputs.py",
+    "scripts/scripts_inventory.py"
    ],
    "ir": [
     "registry"
@@ -784,7 +785,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 689,
+   "lines": 698,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -1272,6 +1273,7 @@
    ],
    "importers": [
     "scripts/rederive.py",
+    "scripts/scripts_inventory.py",
     "scripts/tip_audit.py"
    ],
    "ir": [
@@ -1406,6 +1408,7 @@
    ],
    "importers": [
     "scripts/sabotage_catalogue.py",
+    "scripts/sabotage_catalogue_edges.py",
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_catalogue_perf.py",
     "scripts/sabotage_selftest.py",
@@ -1455,7 +1458,7 @@
    "module": "scripts/static_delta.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 10,
+   "prints": 9,
    "targets": [
     "explain",
     "verify-static-delta"
@@ -1464,7 +1467,7 @@
     "scripts/explain.py"
    ],
    "ir": [],
-   "lines": 341,
+   "lines": 332,
    "tool": "",
    "cls": "different",
    "why": "runs the four checks; the page is static_delta_page.py"
@@ -1737,7 +1740,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 404,
+   "lines": 406,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -1821,7 +1824,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 406,
+   "lines": 400,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
@@ -2016,14 +2019,15 @@
  ],
  "consumers": {
   "explain": {
-   "total": 111,
-   "code": 45,
-   "docs": 12,
+   "total": 118,
+   "code": 48,
+   "docs": 13,
    "tests": 21,
-   "records": 33,
+   "records": 36,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
+    "harness/scripts.toml",
     "harness/selftest.toml",
     "scripts/check_doc_citations.py",
     "scripts/check_examples.py",
@@ -2059,6 +2063,8 @@
     "scripts/reachable_graph.py",
     "scripts/report_facts.py",
     "scripts/sabotage_catalogue_gates.py",
+    "scripts/scripts_inventory.json",
+    "scripts/scripts_inventory.py",
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
@@ -2093,8 +2099,8 @@
    ]
   },
   "selftest": {
-   "total": 90,
-   "code": 32,
+   "total": 91,
+   "code": 33,
    "docs": 9,
    "tests": 24,
    "records": 25,
@@ -2126,6 +2132,7 @@
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
+    "scripts/scripts_inventory.py",
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
@@ -2160,15 +2167,16 @@
    ]
   },
   "tip-audit": {
-   "total": 152,
-   "code": 29,
+   "total": 174,
+   "code": 31,
    "docs": 4,
-   "tests": 17,
-   "records": 102,
+   "tests": 18,
+   "records": 121,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
     "harness/core/selftest.py",
+    "harness/scripts.toml",
     "harness/selftest.toml",
     "pyproject.toml",
     "scripts/brief_check.py",
@@ -2189,6 +2197,7 @@
     "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_discovery.py",
+    "scripts/scripts_inventory.json",
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
@@ -2207,6 +2216,7 @@
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_projection_quotes.py",
+    "scripts/tests/test_rederive_docs_tip_audit_pin.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_audit.py",
@@ -2217,8 +2227,8 @@
    ]
   },
   "scorecard": {
-   "total": 46,
-   "code": 20,
+   "total": 47,
+   "code": 21,
    "docs": 11,
    "tests": 2,
    "records": 13,
@@ -2242,6 +2252,7 @@
     "scripts/projection_quotes.py",
     "scripts/reachable_pins.json",
     "scripts/report.py",
+    "scripts/scripts_inventory.json",
     "scripts/trial_report.py"
    ],
    "test_files": [
@@ -2739,7 +2750,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 40,
+   "paths": 41,
    "universe": 6,
    "command": "make sabotage",
    "declared": [
@@ -2782,6 +2793,7 @@
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
     "scripts/sabotage_catalogue.py",
+    "scripts/sabotage_catalogue_edges.py",
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_catalogue_perf.py",
     "scripts/sabotage_discovery.py",
@@ -3077,7 +3089,7 @@
   "universe_in_any": 35
  },
  "flags": {
-  "json": 25,
+  "json": 26,
   "brief": 0
  },
  "byte_baselines": {
@@ -3090,7 +3102,6 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 83,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -3109,7 +3120,8 @@
   },
   "explain brief": 378,
   "explain map": 20179,
-  "explain one gate": 1337
+  "explain one gate": 1337,
+  "tip-audit checks": 87
  },
  "explain_catalogue": {
   "gates": 49,
@@ -3133,7 +3145,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41635,
+  "orphan_lines": 41631,
   "views_without_ir": 0
  }
 }

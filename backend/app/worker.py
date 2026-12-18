@@ -128,14 +128,14 @@ def _job(job_id: int, kind: str, payload: object) -> _Job:
 
     `jobs.payload` is `jsonb`, so psycopg hands it over as a `dict` already; a
     `str` is accepted too, in case a caller or driver returns raw JSON. A
-    compose payload without a trigger predates the scheduler: it is manual.
+    compose without a trigger predates the scheduler (manual); ingest without one is schedule.
     """
     data = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
     if not isinstance(data, dict):
         raise TypeError("job payload is not an object")
     if kind not in (COMPOSE, INGEST):
         raise ValueError(f"unknown job kind: {kind}")
-    trigger = str(data.get("trigger", "manual"))
+    trigger = str(data.get("trigger", "schedule" if kind == INGEST else "manual"))
     if trigger not in ("manual", "schedule", "catchup"):
         raise ValueError(f"unknown trigger: {trigger}")
     slot = data.get("slot")

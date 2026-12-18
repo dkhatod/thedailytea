@@ -5,16 +5,15 @@ verified: 2026-12-17
 
 # Testing, deployment, observability
 
-**TL;DR:** the CI landing floor (`make land-check`) gates every PR and `make land-suite` re-earns
-the receipt on merge candidates; tests use real Postgres and every test body must be able to fail.
-Deployment defaults to a local container, with Docker self-hosting; observability is structured
-JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operations page.
+**TL;DR:** `make land-check` gates each PR and `make land-suite` re-earns the receipt; tests use
+real Postgres and every body must be able to fail; deployment defaults to a local container;
+logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operations page.
 
 > Source of truth for: CI gates, test strategy, deployment, observability.
 
 ## 1. Testing
 
-- Test evidence without rerunning suites: [testing-visibility.md](testing-visibility.md) — query the lake (`observe report|digest|brief|affected|sql`) before paying for another run.
+- Test evidence without rerunning suites: [testing-visibility.md](testing-visibility.md) — query the lake (`observe report|digest|brief|affected|sql`) first.
 
 - **Real Postgres in tests.** Never SQLite. Never a remote database. The queue,
   `SKIP LOCKED`, `RESTRICT` rules and retention are Postgres semantics. CI uses
@@ -63,20 +62,19 @@ JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operatio
   `harness/tests/test_verify_jobs.py` parses the workflow and probes `make` with that env.
   The `backend` job's `timeout-minutes` is **40**: a diff the import graph cannot attribute
   makes the floor's owner-tests stage fall back to `make verify-fast` (1 364 s measured),
-  which alone exceeds the old 20-min (1 200 s) budget — worst case is ~1 400 s floor +
-  ~25 s other floor stages + CI-only steps (~1 600–2 000 s), so 40 min holds it.
+  over the old 20-min (1 200 s) budget alone — worst case is ~1 400 s floor + ~25 s other
+  floor stages + CI-only steps (~1 600–2 000 s), so 40 min holds it.
   Additional gates: `harness check --fail-on-seam` (change boundary checks),
   `harness scrub` (personal-identifier scan) and `scripts/check_doc_citations.py` (a
   doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`
   and `npm audit` (dependency vulnerabilities), `zizmor` (workflow lint), and `gitleaks`
   (secret scan of full history, complementing `scrub`). Nightly only, never on a push:
-  `deptry` (declared dependencies vs the imports `backend/app` and `plugins/` make), the
-  two instrument alarms, `make sabotage` (every guard still fails when its own subject
-  breaks) and bare `make flake-test` (the flake hunt still measures), and `scripts/tests`
-  under `scripts/known_reds.py` (the suite CI ran before the floor; nightly schedules
-  `main` and is out of this page's scope).
-- **The static five, with the exact commands.** Each line below is copy-pasteable: they are
-  the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
+  `deptry` (declared dependencies vs `backend/app` and `plugins/` imports), the two instrument
+  alarms, `make sabotage` (each guard fails when its subject breaks), bare `make flake-test`
+  (the flake hunt still measures), and `scripts/tests` under `scripts/known_reds.py` (the
+  pre-floor suite CI; nightly schedules `main`, out of scope).
+- **The static five, with the exact commands.** Each line is copy-pasteable: the gate's own
+  commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
   `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes
   'frontend/scripts/**'` (the excludes are CLI flags because pyrefly 1.3 ignores the
   `pyproject.toml` key, and untracked scratch probes under `harness-local/` are not the
@@ -97,11 +95,11 @@ JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operatio
   without `--changed` asks the same question of the whole suite. A `--changed` run writes a
   `partial` marker, so it can never become the baseline it is measured against. A run records its
   `mode`: `fast` leaves out the `-m slow` modules, `--slow` measures them too, and a diff between
-  the two modes warns, because a red one of them never ran is not a red it fixed. A red the
+  modes warns, because a red one never ran is not a red it fixed. A red the
   per-test alarm took (`conftest.py`'s 300 s limit on a machine another lane was rendering on) is
   reported in its own `timeout.under_load` column, never as a failed test: no commit fixes a busy
   machine, so it is unmeasured and the run exits nonzero until the named file is re-run alone.
-- **One worktree per writer lane, made with `git coworktree add`.** It takes the same options as
+- **One worktree per writer lane: `git coworktree add`.** It takes the same options as
   `git worktree add`, shares APFS blocks, and places the ignored files `.worktreeinclude` lists
   (`.env`, `frontend/node_modules/`, `harness-local/`). Measured on 13 Dec: spawn 1.5 s, `uv sync`
   0.8 s, first focused test 3.8 s — about six seconds for a tree no other lane can corrupt with a
@@ -113,8 +111,8 @@ JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operatio
   checkout's editable install points at the main tree — a worktree that borrows it silently
   derives 0 routes from `load_app()` and fails four route tests that are not broken.
 - **Where the full Playwright suite runs.** Run `make verify-full` on the final
-  combined revision before integration. On CI, pushes and PRs run
-  only the cases tagged `@smoke` (one flow per surface, ten today) in the `e2e`
+  revision before integration. On CI, pushes and PRs run only the cases tagged
+  `@smoke` (one flow per surface, ten today) in the `e2e`
   job of `verify.yml`, for a fail-fast signal; `nightly.yml` runs the whole
   CI-eligible suite on `main` every night, and on demand. A nightly failure is a
   report, not a merge gate.
@@ -134,12 +132,11 @@ JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operatio
   break it, so only the rule can make it green or red. A test that runs the real style over
   the real pool states something the material cannot change (`no ink stands past the foot`,
   `the job composes`) and never a reason that today's fit happens to emit. Pin the reason in
-  the fixture test, the outcome in the real one. The cost of ignoring this is on record:
+  the fixture test, the outcome in the real one. Cost is on record:
   `test_curated_compose_plans.py` demanded `fit.shape_refused` for the diptych after two fits
   made the diptych fit, so `main` was red from 8 to 12 December on a paper that had improved.
-  That test was deleted rather than pinned to the new fit: the composition-plans tests were a
-  work in progress, and the fit law's own falsifier is the fixture test in
-  `test_curated_shape_layout.py`.
+  That test was deleted rather than pinned: the composition-plans tests were a work in
+  progress; the fit law's falsifier is the fixture test in `test_curated_shape_layout.py`.
 - **Invariant tests.** No unscoped repository query returns another user's rows.
   The retention registry covers every table that references `item_versions`.
   Editions and item versions are never updated.
@@ -149,9 +146,8 @@ JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operatio
   double ticks. They share one database, so they are exclusive by construction:
   pytest runs in one process here (no `-n`, no xdist), and each test parks every
   profile that is due before it runs `work_tick`, then restores those slots with
-  a compare-and-set (`backend/tests/test_scheduler_db.py`). Running this module
-  with `-n` or against a second worker would break that, because `work_tick` has
-  no paper scope.
+  a compare-and-set (`backend/tests/test_scheduler_db.py`). Running with `-n` or a
+  second worker breaks that: `work_tick` has no paper scope.
 - **Playwright flows.** Cover onboarding, login, reading an edition, history,
   and print rendering. One flow per surface carries `@smoke` for the PR gate.
 - **Plugin fixtures** are recorded responses. A live-network smoke test runs
@@ -160,18 +156,18 @@ JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operatio
 ## 2. Deployment
 
 - **Development:** `uv` and the Vite dev server run natively. A Postgres is
-  needed: `docker compose up postgres`, a locally installed Postgres, or a
-  personal remote database. **The local container is the default.** No
+  needed: `docker compose up postgres`, a local Postgres, or a personal remote
+  database. **The local container is the default.** No
   developer is required to own a database, and no workflow depends on which
   database is in use.
 - **The shared cloud database is a test box, not a development database.** It
-  exists so a change can be checked against a hosted runtime without running
-  Docker. It is optional. Local verification does not require it, and its
-  contents are disposable.
+  exists only to check a change against a hosted runtime without Docker; it is
+  optional, local verification does not require it, and its contents are
+  disposable.
 - **Prefer a private database for day-to-day work.** A shared development
   database makes failures ambiguous: a migration collision or a job claimed by
   another developer's worker looks like a bug in your change. A local database
-  removes the question, at no cost beyond running a container.
+  removes the question for the cost of a container.
 - **Docker self-hosting:** `compose.yaml` builds the backend and web images,
   runs migrations, and starts Postgres, the API, worker and web app. Follow the
   [README](../README.md#self-host-with-docker) for the local setup. The app
@@ -235,6 +231,6 @@ See `docs/auth-and-api.md` §1 for accepted formats and account behavior.
   100 recent failed or dead compose jobs on their own papers. This endpoint does
   not expose diagnostic stack details and is not an alerting system.
 - Old logs cannot recover exception details the formatter did not record.
-  Logs alone do not notify operators; connect the standard output stream to
-  a monitoring system if alerts or log retention are required.
+  Logs do not notify operators; connect stdout to a monitoring system if alerts
+  or log retention are required.
 - Prometheus metrics and error-reporting hooks are post-MVP.

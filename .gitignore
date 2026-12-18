@@ -131,7 +131,11 @@ uv.toml.local
 
 
 # --- Node / SvelteKit ------------------------------------------------------
-node_modules/
+# No trailing slash: a worktree shares dependencies as a `node_modules` SYMLINK, which
+# `node_modules/` does not ignore, so a lane's `git add -A` committed one (demo-sample-removal
+# pass2) and `npm ci` then replaced it in CI, leaving the tracked symlink deleted and the
+# checkout dirty before land-check. Both directories and symlinks are ignored.
+node_modules
 .pnpm-store/
 .yarn/
 .yarnrc.yml

@@ -58,3 +58,25 @@ two facts a report owns but its SQL cannot say); `_shared.py` dropped 52 lines a
 - Measurement/verification cost of this lane: `verify-changed` 241.8 s (80 files, 1075 passed) — *evidenced*; the 80-file selection is the helper-in-test-directory rule — *evidenced* by the plan line.
 - Time to read the unmerged template without merging it: ~3 commands (`git show`)
   — *evidenced* by this session; cost of re-deriving instead: one new spec module — *evidenced*.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T14:09:07-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-docs", "why": "fails on pre-existing scrub findings in four untouched files, not on this lane; the doc checks after it pass individually"}
+```

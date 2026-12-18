@@ -9,7 +9,6 @@ render: `work_tick` takes a render object, and the plugin never touches
 
 from __future__ import annotations
 
-import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -24,6 +23,7 @@ from app.plugins.sdk import RenderedPage
 from app.services.plugins import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
+from tests.source_plugin_support import _listed, _post_with_worker, pin_legacy_composer
 
 pytestmark = pytest.mark.slow
 
@@ -39,6 +39,14 @@ async def catalog(session, plugins: dict[str, LoadedPlugin]):
     await record_loaded_plugins(session, (p.manifest for p in plugins.values()))
     await session.commit()
     yield
+
+
+@pytest.fixture()
+def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _alive(_: object) -> bool:
+        return True
+
+    monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)
 
 
 LISTING = """
@@ -68,40 +76,6 @@ def fake_render(html: str | None = None, error: RenderError | None = None) -> An
         return RenderedPage(html=html or LISTING, final_url=url, status=200)
 
     return SimpleNamespace(render=render)
-
-
-@pytest.fixture()
-def worker_alive(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _alive(_: object) -> bool:
-        return True
-
-    monkeypatch.setattr("app.services.sources.worker_is_alive", _alive)
-
-
-async def _post_with_worker(
-    api: httpx.AsyncClient,
-    database: Database,
-    web: FakeWeb,
-    plugins: dict[str, LoadedPlugin],
-    render: Any,
-    body: dict,
-) -> httpx.Response:
-    """Send the add request and run the worker until it is answered."""
-    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
-    async with web.client() as http:
-        for _ in range(80):
-            await work_tick(
-                database.session_factory, "test-worker", plugins=plugins, http=http, render=render
-            )
-            if request.done():
-                break
-            await asyncio.sleep(0.1)
-    return await asyncio.wait_for(request, timeout=10)
-
-
-async def _listed(api: httpx.AsyncClient) -> list[dict]:
-    paper = (await api.get("/v1/profiles/default")).json()["id"]
-    return (await api.get(f"/v1/profiles/{paper}/sources")).json()
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
@@ -514,6 +488,7 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
     assert settings["config"]["trending_manga"] is False
 
     paper = (await api.get("/v1/profiles/default")).json()["id"]
+    await pin_legacy_composer(database, paper)
     r = await api.post(f"/v1/profiles/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:

@@ -59,7 +59,7 @@ Three consequences hold everywhere below:
 |---|---|---|---|
 | 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
 | 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py::make_plan_set`) | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan_set.py::make_plan_set`) | The incumbent plan and every admissible form and lead of the day, as variants. |
 | 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
 | 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
 | 6 | Pour | `flow.pour.pour` (`flow/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
@@ -423,7 +423,7 @@ reproducible:
 | The two land-gate test names | `grep -n 'parameter\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
-| The reader plan streams the stored gzip bytes | `backend/app/api/v1/edition_plan.py:157-190` |
+| The reader plan streams the stored gzip bytes | `backend/app/api/v1/edition_plan.py:147-180` |
 | The frame split | `frontend/src/lib/reader/state.svelte.ts:831` |
 
 The engine's known gaps, its deliberate omissions and the red tests on this tip are in

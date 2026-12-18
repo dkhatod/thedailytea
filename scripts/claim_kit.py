@@ -162,7 +162,8 @@ class Indexes:
     @property
     def concepts(self) -> list[Any]:
         if self._concepts is None:
-            self._concepts = concepts.cached_index()
+            # Hand over the survey this block already ran, so a cold cache rebuild surveys once.
+            self._concepts = concepts.cached_index(self.surveyed)
         return self._concepts
 
     @property

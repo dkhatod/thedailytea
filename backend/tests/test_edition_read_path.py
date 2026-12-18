@@ -159,6 +159,37 @@ async def test_conditional_detail_answers_304_with_no_body(
     assert stale.content, "a different validator is served the body"
 
 
+async def test_conditional_list_and_cuts_answer_304(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile, _ = await three_editions(session, user_id=user)
+    await auth(client, session, user)
+
+    listing = await client.get(f"/v1/profiles/{profile}/editions")
+    assert listing.status_code == 200
+    assert listing.headers["etag"].startswith('W/"'), "a weak ETag shared across codings"
+    assert "private" in listing.headers["cache-control"]
+    again = await client.get(
+        f"/v1/profiles/{profile}/editions",
+        headers={"if-none-match": listing.headers["etag"]},
+    )
+    assert again.status_code == 304
+    assert again.content == b""
+
+    edition_id = listing.json()["items"][0]["id"]
+    cuts = await client.get(f"/v1/editions/{edition_id}/cuts")
+    assert cuts.status_code == 200
+    assert cuts.headers["etag"].startswith('W/"'), "a weak ETag shared across codings"
+    assert "private" in cuts.headers["cache-control"]
+    cuts_again = await client.get(
+        f"/v1/editions/{edition_id}/cuts",
+        headers={"if-none-match": cuts.headers["etag"]},
+    )
+    assert cuts_again.status_code == 304
+    assert cuts_again.content == b""
+
+
 async def test_conditional_plan_answers_304_per_coding_with_a_strong_etag(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -272,6 +303,64 @@ async def test_the_plan_is_gzipped_when_the_client_accepts_gzip(
     assert conditional.status_code == 304
     assert conditional.headers.get("content-encoding") is None
     assert "accept-encoding" in conditional.headers.get("vary", "").lower()
+
+
+async def test_gzip_negotiation_honours_q_values_in_the_middleware(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The API's gzip middleware agrees with `accepts_gzip` on q=0, wildcards and case."""
+    user = await make_user(session)
+    edition_id, _ = await compose_edition(session, user_id=user)
+    await auth(client, session, user)
+    url = f"/v1/editions/{edition_id}"
+
+    identity = await client.get(url, headers={"accept-encoding": "identity"})
+    assert identity.status_code == 200, identity.text
+    assert len(identity.content) >= 1024, "the body is above the middleware's compression floor"
+    assert identity.headers.get("content-encoding") is None
+    assert identity.headers["etag"].startswith('W/"')
+
+    for header in ("gzip;q=0, identity", "gzip;q=0, *"):
+        refused = await client.get(url, headers={"accept-encoding": header})
+        assert refused.status_code == 200, header
+        assert refused.headers.get("content-encoding") is None, header
+        assert refused.headers["etag"] == identity.headers["etag"], header
+
+    for header in ("gzip;q=0.5", "*", "br, *", "*;q=0, gzip;q=0.5", "GZIP"):
+        accepted = await client.get(url, headers={"accept-encoding": header})
+        assert accepted.status_code == 200, header
+        assert accepted.headers.get("content-encoding") == "gzip", header
+        assert accepted.headers["etag"] == identity.headers["etag"], header
+
+
+async def test_a_wildcard_accept_encoding_answers_gzip_on_edition_and_plan(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """`*` answers gzip on the middleware read (weak tag) and the route's strong plan tag."""
+    user = await make_user(session)
+    edition_id, _ = await compose_edition(session, user_id=user)
+    await auth(client, session, user)
+
+    edition_url = f"/v1/editions/{edition_id}"
+    identity = await client.get(edition_url, headers={"accept-encoding": "identity"})
+    wildcard = await client.get(edition_url, headers={"accept-encoding": "*"})
+    assert wildcard.status_code == 200, wildcard.text
+    assert wildcard.headers.get("content-encoding") == "gzip"
+    assert wildcard.headers["etag"].startswith('W/"')
+    assert wildcard.headers["etag"] == identity.headers["etag"]
+
+    plan_url = f"/v1/editions/{edition_id}/plan"
+    params = {"frame": "a4"}
+    plain = await client.get(plan_url, params=params, headers={"accept-encoding": "identity"})
+    packed = await client.get(plan_url, params=params, headers={"accept-encoding": "*"})
+    assert plain.status_code == 200, plain.text
+    assert packed.status_code == 200, packed.text
+    assert packed.headers.get("content-encoding") == "gzip"
+    packed_bytes = gzip.compress(plain.content, compresslevel=9, mtime=0)
+    packed_etag = '"' + hashlib.sha256(packed_bytes).hexdigest() + '"'
+    assert packed.headers["etag"] == packed_etag
+    assert packed.headers["etag"] != plain.headers["etag"]
+    assert packed.content == plain.content
 
 
 # --- By-number lookup: one route, scoped to the owner ------------------------------

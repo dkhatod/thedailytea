@@ -116,7 +116,7 @@ def test_walls_page_is_tip_audit_page_byte_for_byte() -> None:
 
 
 def test_walls_clean_page_equals_the_recorded_baseline() -> None:
-    """Clean tree with fresh certificates: the pinned 413 B / 82 checks (59 anchors)."""
+    """Clean tree with fresh certificates: the pinned 413 B and the derived check count."""
     base = _baselines()
     got = _run("scripts/view.py", "walls")
     checks = int(base["tip-audit checks"])
@@ -134,8 +134,8 @@ def test_walls_clean_page_equals_the_recorded_baseline() -> None:
     total, stale, hand = int(found.group(2)), int(found.group(3)), int(found.group(4) or 0)
     assert total == checks + stale + hand, (
         f"the walls page runs {total} checks; the recorded pin is {checks} plus {stale} STALE and"
-        f" {hand} hand-signed wall(s): re-record `tip-audit checks` in"
-        f" evidence/projection/census.py from a clean tree"
+        f" {hand} hand-signed wall(s): re-derive it from the checks with"
+        f" `uv run python scripts/rederive.py` (census.py derives `tip-audit checks`)"
     )
     if not _clean_tip_audit_page(got.stdout):
         pytest.skip("tree is dirty or a wall certificate is stale: the baseline is the clean read")

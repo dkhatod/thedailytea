@@ -79,3 +79,34 @@ probe_scorecard = None
 _ = probe_scorecard  # unused function (backend/app/services/completeness.py:182)
 result_record = None
 _ = result_record  # unused function (backend/app/services/completeness.py:51)
+# `get_edition_plan` / `get_edition_plan_wire` — FastAPI registers route handlers through
+# `@router.get`; nothing in the module body names them. Framework-callback false positive (same
+# mechanism as `signum`).
+get_edition_plan = None
+_ = get_edition_plan  # unused function (backend/app/api/v1/edition_plan.py:97)
+get_edition_plan_wire = None
+_ = get_edition_plan_wire  # unused function (backend/app/api/v1/edition_plan.py:144)
+
+# `wire_body` and the three `DROPPED_*_FIELDS` tuples are the reader-plan's test-facing API:
+# `backend/tests/test_reader_plan.py` and `backend/tests/test_edition_plan_wire.py` read them
+# through the module (`reader_plan.wire_body`, `reader_plan.DROPPED_PAGE_FIELDS`, and the other two
+# DROPPED tuples); vulture scans `backend/app` only, so the tests are outside its scan set.
+# Import-boundary false positive, same mechanism as `law_share`.
+wire_body = None
+_ = wire_body  # unused function (backend/app/services/reader_plan.py:241)
+DROPPED_PAGE_FIELDS = None
+_ = DROPPED_PAGE_FIELDS  # unused variable (backend/app/services/reader_plan.py:71)
+DROPPED_PLAN_FIELDS = None
+_ = DROPPED_PLAN_FIELDS  # unused variable (backend/app/services/reader_plan.py:48)
+DROPPED_PRIMITIVE_FIELDS = None
+_ = DROPPED_PRIMITIVE_FIELDS  # unused variable (backend/app/services/reader_plan.py:139)
+
+# `use` / `READ_FIELDS` / `IGNORED_FIELDS` — test-facing API: `test_curated_budget.py` drives
+# `budget.use` and `test_curated_walk_axis_repro.py` reads paper_shape's field lists; vulture
+# scans `backend/app` only, so these have no caller in its scan set.
+use = None
+_ = use  # unused function (backend/app/curated/flow/budget.py:77)
+READ_FIELDS = None
+_ = READ_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:25)
+IGNORED_FIELDS = None
+_ = IGNORED_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:27)

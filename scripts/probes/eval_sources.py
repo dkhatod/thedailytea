@@ -288,6 +288,7 @@ def measure(
             "unit": unit,
             "metric": row.get("metric", ""),
             "target": row.get("target"),
+            "fixture": str(row.get("fixture") or ""),
             "n": int(facts.get("n") or 0),
             f"p50_{unit}": facts.get(f"p50_{unit}"),
             f"p95_{unit}": facts.get(f"p95_{unit}"),
