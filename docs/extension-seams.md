@@ -13,12 +13,12 @@ now and painful to retrofit.
 
 ## 1. Seam table
 
-The rows reserving `DecisionProvider` stages and layout feeds are historical: they describe the previous composition direction, retired on 13 November 2026 (`docs/curated-edition-design.md` §13). The rest are live.
+The rows reserving `DecisionProvider` stages, layout feeds and the `Summarizer` are historical: they describe or name the previous composition direction, retired on 13 November 2026 (`docs/curated-edition-design.md` §13). The rest are live.
 
 | Idea | Where it lives | What it needs later (additive) |
 |---|---|---|
 | **User context and decision-model categorization** | `DecisionProvider`, reserved in the retired legacy composer (deleted, ADR-0088 am.38; no code) | An `item_annotations` side table (item version, question, provider, model, answer, probability, confidence, optional profile ID when user-context dependent); a `user_context` field; `labels` in layout feeds |
-| **Summarization for blurb and teaser modules** | A `Summarizer` interface, separate from `DecisionProvider` | A per-item cached summary keyed by item version and provider; the module falls back to first-sentence extraction when no summarizer is configured. The blurb and teaser modules are the first consumers |
+| **Summarization for blurb and teaser modules** | A `Summarizer` interface, separate from `DecisionProvider` — a name only: no `Summarizer` symbol or `summarize(` call exists in `backend/app`; no blurb or teaser module is on this tree | A per-item cached summary keyed by item version and provider; the module falls back to first-sentence extraction when no summarizer is configured. A future blurb or teaser module would be the first consumer |
 | **Catalogues and moodboards** | A feature module | `collections` and `collection_entries` that pin item versions under the same retention rule; free-form positions live in the *entry*, so the paper layout rule is untouched |
 | **Agent research, discount finder, friend tracker** | Plugins (that is, sources) | New item types (`report`, `offer`, `person_update`) need no migration thanks to the open envelope. Price history comes free, since each price change is a new item version. Browser automation is a **fetch-layer capability** (`ctx.render`, ADR-0036), not a manifest field: the plugin asks for a rendered page and never holds a browser. The `capabilities` manifest field was retired — nothing read it, and a field that reserves a decision you have already made is a lie |
 | **Sharing** | A feature module | A `shares` table pinning an item version, with a token and expiry, and a public read-only route |
@@ -52,11 +52,12 @@ The rows reserving `DecisionProvider` stages and layout feeds are historical: th
    `profiles` carries a generated `schedule_schema`. A future change to a
    normalization, hashing or schedule rule is a backfill scoped by version, not
    a silent reinterpretation of every stored row (`docs/adr/0005`).
-8. **`Summarizer` seam.** Named, unimplemented, consumed by the blurb and
-   teaser modules via a declared `summarize(item)` call. The MVP implementation
-   is a rule-based extractor (first sentence, or the source's own summary if the
-   plugin captured one); the seam exists so a future model implementation does
-   not change the module or its schema. Do not fold this into
+8. **`Summarizer` seam (name only).** Unimplemented, and no `Summarizer`
+   symbol or `summarize(item)` call exists in `backend/app`; the blurb and
+   teaser modules it was named for are not on this tree. The intended
+   implementation is a rule-based extractor (first sentence, or the source's
+   own summary if the plugin captured one); the seam exists so a future model
+   implementation does not change its module or schema. Do not fold this into
    `DecisionProvider`: summarization is content, not a decision, and its
    caching and provenance rules differ.
 
