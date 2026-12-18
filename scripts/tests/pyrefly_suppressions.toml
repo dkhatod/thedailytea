@@ -308,3 +308,9 @@ tool = "type"
 kind = "attr-defined"
 count = 1
 reason = "`_rows` takes `conn: object`, so its `.execute` is an unknown attribute to pyrefly; every caller passes a duckdb connection"
+[[suppression]]
+file = "evidence/projection/census_classes.py"
+tool = "pyrefly"
+kind = "missing-import"
+count = 3
+reason = "census_classes.py is imported both as `evidence.projection.census_classes` (census.py) and bare with evidence/projection on sys.path (test_census_classes.py); the bare fallback branch for its three sibling tables (different, views, perf) cannot be resolved statically"

@@ -223,6 +223,9 @@ services:
       TDT_VAULT_PATH: ${TDT_VAULT_PATH:-/vault}
       # 2 MiB PNG plus multipart framing; retain the route's 2 MiB file cap.
       BODY_SIZE_LIMIT: "3M"
+      # Same private store the API and worker write: hooks.server.ts appends web_spans.jsonl
+      # here (route template, ms, outcome; no content or URL parameters).
+      TDT_TELEMETRY_DIR: /var/lib/dailytea/telemetry
     depends_on:
       api:
         condition: service_healthy
@@ -239,6 +242,7 @@ services:
       # TDT_VAULT_HOST_PATH only matters for Docker; leave it unset and the
       # vault lands in ./harness-local/vault, which is gitignored.
       - ${TDT_VAULT_HOST_PATH:-./harness-local/vault}:/vault
+      - performance-data:/var/lib/dailytea/telemetry
     profiles: ["app"]
 
 volumes:

@@ -1,0 +1,308 @@
+# The eval scorecard's rows — data, not prose. One row is one wait a reader pays, or one stage
+# inside it. A later lane extends the loop by adding a row here (or a new `source` kind in
+# scripts/probes/eval_sources.py); it never edits the renderer.
+#
+#   kind      journey | stage | family | source (source expands per source_id)
+#   parent    the journey row this row's share % is taken against ("" for a journey itself)
+#   source    where the reading comes from:
+#               bench               the compose bench run (p50 over its issues)
+#               bench_family        one compose.<family> row of the bench record
+#               span_job            the job span of a non-first-edition compose job
+#               span_job_first      the job span of a first-edition job (the one with `pictures`)
+#               span_stage          one worker job stage span (stage = refresh/compose/persist)
+#               span_source         one per-source stage span (stage = source/fetch/store)
+#               source_rows         expands into one row per source_id in the source spans
+#               product_span        one product_spans route (method + route suffix)
+#               browser_journey     one browser probe sample metric (metric; mode cold|warm)
+#               web_span            one SvelteKit route-template span (route)
+#   stage     the span stage name for span_stage / span_source / bench_family, else ""
+#   metric    browser_journey sample field to read (ms, bytes or count), else ""
+#   mode      browser_journey sample kind (cold|warm), else ""
+#   unit      ms (default) or bytes; a bytes row pins under the baseline bytes map
+#   target    the read-path target for this row in its unit, optional
+#   pin       the pin key this row is gated by: a journeys key or a compose.<family> key, or ""
+#   why       printed beside NOT MEASURED when the tree cannot measure this row
+#
+# The share, the baseline, ×baseline, ×10x and status columns are computed by eval from the row
+# plus the measured reading and the committed pin (scripts/perf_baseline.json).
+schema = "tdt.eval.journeys.v1"
+
+[[row]]
+id = "warm_build"
+label = "warm-build"
+kind = "journey"
+parent = ""
+source = "span_job"
+stage = ""
+pin = "warm_build_p50_ms"
+why = "no non-first-edition compose job span in the telemetry dir (run a compose job with telemetry on)"
+
+[[row]]
+id = "compose"
+label = "compose"
+kind = "journey"
+parent = ""
+source = "bench"
+stage = ""
+pin = "compose_p50_ms"
+why = "no compose bench run: the bench needs the frozen pool (make bench ARGS=--freeze-pool)"
+
+[[row]]
+id = "grab"
+label = "grab"
+kind = "journey"
+parent = ""
+source = "span_stage"
+stage = "refresh"
+pin = "grab_p50_ms"
+why = "no `refresh` span in the telemetry dir (a manual compose or an ingest job records it)"
+
+[[row]]
+id = "cold_first"
+label = "cold-first"
+kind = "journey"
+parent = ""
+source = "span_job_first"
+stage = ""
+pin = "cold_first_p50_ms"
+why = "no first-edition job (a job with a `pictures` span) in the telemetry dir; not run by default `make eval` — it needs an empty pool and an onboarding compose"
+
+[[row]]
+id = "open_edition"
+label = "open-edition"
+kind = "journey"
+parent = ""
+source = "browser_journey"
+metric = "first_sheet_ms"
+mode = "warm"
+stage = ""
+pin = "open_edition_p50_ms"
+target = 1000
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.plan_bytes"
+label = "open-edition plan bytes"
+kind = "journey"
+parent = ""
+source = "browser_journey"
+metric = "plan_gzip_bytes"
+mode = "warm"
+stage = ""
+pin = "open_edition_plan_gzip_bytes"
+unit = "bytes"
+target = 45000
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.ttfb"
+label = "open-edition · ttfb"
+kind = "stage"
+parent = "open_edition"
+source = "browser_journey"
+metric = "ttfb_ms"
+mode = "warm"
+stage = ""
+pin = ""
+target = 200
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.lcp"
+label = "open-edition · lcp"
+kind = "stage"
+parent = "open_edition"
+source = "browser_journey"
+metric = "lcp_ms"
+mode = "warm"
+stage = ""
+pin = ""
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.plan"
+label = "open-edition · plan"
+kind = "stage"
+parent = "open_edition"
+source = "browser_journey"
+metric = "plan_ms"
+mode = "warm"
+stage = ""
+pin = ""
+why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
+
+[[row]]
+id = "open_edition.detail"
+label = "open-edition · detail"
+kind = "stage"
+parent = "open_edition"
+source = "product_span"
+stage = ""
+method = "GET"
+route = "/v1/editions/{edition_id}"
+pin = ""
+why = "no GET /v1/editions/{edition_id} product span in the telemetry dir"
+
+[[row]]
+id = "open_edition.plan_api"
+label = "open-edition · plan api"
+kind = "stage"
+parent = "open_edition"
+source = "product_span"
+stage = ""
+method = "GET"
+route = "/v1/editions/{edition_id}/plan"
+pin = ""
+why = "no GET /v1/editions/{edition_id}/plan product span in the telemetry dir"
+
+[[row]]
+id = "open_edition.web"
+label = "open-edition · web"
+kind = "stage"
+parent = "open_edition"
+source = "web_span"
+stage = ""
+route = "/papers/[slug]/editions/[number]"
+pin = ""
+why = "no SvelteKit web span for /papers/[slug]/editions/[number] in the telemetry dir"
+
+[[row]]
+id = "compose.facts"
+label = "compose.facts"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.facts"
+pin = "compose.facts"
+why = "the bench recorded no compose.facts span"
+
+[[row]]
+id = "compose.editorial"
+label = "compose.editorial"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.editorial"
+pin = "compose.editorial"
+why = "the bench recorded no compose.editorial span"
+
+[[row]]
+id = "compose.templates"
+label = "compose.templates"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.templates"
+pin = "compose.templates"
+why = "the bench recorded no compose.templates span"
+
+[[row]]
+id = "compose.arrangements"
+label = "compose.arrangements"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.arrangements"
+pin = "compose.arrangements"
+why = "the bench recorded no compose.arrangements span"
+
+[[row]]
+id = "compose.crowns"
+label = "compose.crowns"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.crowns"
+pin = "compose.crowns"
+why = "the bench recorded no compose.crowns span"
+
+[[row]]
+id = "compose.axes_trials"
+label = "compose.axes_trials"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.axes_trials"
+pin = "compose.axes_trials"
+why = "the bench recorded no compose.axes_trials span"
+
+[[row]]
+id = "compose.settle_pinned"
+label = "compose.settle_pinned"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.settle_pinned"
+pin = "compose.settle_pinned"
+why = "the bench recorded no compose.settle_pinned span"
+
+[[row]]
+id = "compose.critic"
+label = "compose.critic"
+kind = "family"
+parent = "compose"
+source = "bench_family"
+stage = "compose.critic"
+pin = "compose.critic"
+why = "the bench recorded no compose.critic span"
+
+[[row]]
+id = "grab.source"
+label = "grab · source"
+kind = "stage"
+parent = "grab"
+source = "span_source"
+stage = "source"
+pin = ""
+why = "no source spans in the telemetry dir"
+
+[[row]]
+id = "grab.fetch"
+label = "grab · fetch"
+kind = "stage"
+parent = "grab"
+source = "span_source"
+stage = "fetch"
+pin = ""
+why = "no fetch spans in the telemetry dir"
+
+[[row]]
+id = "grab.store"
+label = "grab · store"
+kind = "stage"
+parent = "grab"
+source = "span_source"
+stage = "store"
+pin = ""
+why = "no store spans in the telemetry dir"
+
+[[row]]
+id = "grab.per_source"
+label = "grab · per-source"
+kind = "source"
+parent = "grab"
+source = "source_rows"
+stage = "source"
+pin = ""
+why = "no per-source spans in the telemetry dir"
+
+# Profile-aware absolute tolerance: `check_perf.py` reds a journey p50 only above pin x tolerance.
+# Shares are load-robust and gated without a band. The basis is the observed repeat spread at the
+# pinned pool_sha on that profile (`scripts/perf_baseline.json` records the one in force).
+[tolerance]
+default = 1.5
+
+[tolerance.profiles]
+laptop-shared = 1.5
+laptop-solo = 1.2
+ci = 1.15
+
+[tolerance.basis]
+laptop-shared = "three runs at the joined stack tip, pool_sha 3227f638, profile laptop-shared, workers 2: compose p50 38 339 / 48 157 / 55 227 ms (max/min 1.44 under machine load 15-19 on 18 cores); band 1.50"
+laptop-solo = "provisional: no repeat on this profile yet; 1.20 until a repeat calibrates it"
+ci = "provisional: no repeat on this profile yet; 1.15 until a repeat calibrates it"
+
+# Owner and why the pin exists: copied into harness/perf/eval.json and scripts/perf_baseline.json.
+[pin]
+owner = "owner"
+why = "the measured baseline of the reader's waits at the joined stack tip (telemetry-chain-pass2 + perf-loop-a-stages-pass3 + perf-loop-b-bench-followups); the 10x programme lowers these pins"

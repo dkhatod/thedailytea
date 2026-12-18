@@ -30,6 +30,11 @@ from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.jobs import COMPOSE, INGEST
 from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+from app.services.worker_refresh import (
+    _fetch_one,
+    _refresh,
+    refreshes_before_compose,
+)
 from app.worker_boot import (
     RUN_WORKER_ENV,
     beat_once,
@@ -37,10 +42,8 @@ from app.worker_boot import (
     catalog_blocking,
     catalog_plugins,
     register_plugins,
-    run_once,
     worker_id,
 )
-from app.worker_refresh import _fetch_one, _refresh
 from app.worker_telemetry import JobTelemetry
 
 if TYPE_CHECKING:
@@ -68,7 +71,6 @@ __all__ = [
     "catalog_plugins",
     "logger",
     "register_plugins",
-    "run_once",
     "work_tick",
     "work_tick_blocking",
     "worker_id",
@@ -88,18 +90,37 @@ class _Job:
     first_edition: bool = False
 
 
-def refreshes_before_compose(*, trigger: str, first_edition: bool) -> bool:
-    """Every manual press fetches before it composes (ADR-0009; docs/user-flows.md §2a).
+async def _pool_is_empty(
+    session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Whether this paper's pool holds no stored item at all (the empty-pool guard)."""
+    row = await session.execute(
+        text(
+            "SELECT NOT EXISTS ("
+            " SELECT 1 FROM items i JOIN profile_sources ps"
+            " ON ps.source_id = i.source_id AND ps.user_id = i.user_id"
+            " WHERE i.user_id = :u AND ps.profile_id = :p)"
+        ),
+        {"u": user_id, "p": profile_id},
+    )
+    return bool(row.scalar_one())
 
-    "Generate now" waits for the fetch inside the job, so a press on an empty pool
-    prints the reader's posts and a press whose fetch fails states that failure on
-    the source. `first_edition` does not gate the fetch — it only selects the longer
-    refresh budget in `_refresh`. Scheduled composes do not fetch: their ingest job
-    ran a lead time earlier. Narrowing this to first editions (2026-12-02) made a
-    generate-now press compose the pool as it stood: empty editions, no new posts,
-    and a failing source that never stated `failed`/`unreachable`.
-    """
-    return trigger == "manual"
+
+async def _queue_ingest(
+    session: AsyncSession, *, now: datetime, user_id: uuid.UUID, profile_id: uuid.UUID
+) -> None:
+    """Queue the background `ingest` job that finishes a manual press's refresh."""
+    from app.services.jobs import enqueue
+
+    await enqueue(
+        session,
+        kind=INGEST,
+        user_id=user_id,
+        profile_id=profile_id,
+        slot="manual",
+        run_at=now,
+        payload={"trigger": "manual"},
+    )
 
 
 def _job(job_id: int, kind: str, payload: object) -> _Job:
@@ -153,11 +174,11 @@ async def work_tick(
     `running` row the reaper recovers, never a lost job.
 
     - `ingest` fetches the paper's sources, skipping ones already fresh.
-    - `compose` with `trigger=manual` first fetches the paper's sources
-      (`refresh_profile_sources`, bounded by its own deadline), so a manual
-      edition includes posts published since the last fetch (ADR-0009). A
-      scheduled compose does not fetch and does not wait: its ingest ran a
-      lead time earlier.
+    - `compose` with `trigger=manual` refreshes before composing only when the
+      paper's pool is empty (an empty edition must never print) or it is a first
+      edition (ADR-0009 am. 01); a non-empty pool composes as it stands and queues
+      a background `ingest` job to finish the refresh. A scheduled compose does
+      not fetch: its ingest ran a lead time earlier.
 
     A source that fails or runs out of time degrades its own slot; the
     compose still runs. Without `plugins` nothing is fetched. `http` is the
@@ -301,7 +322,7 @@ async def _run_ingest(
             job.profile_id,
             plugins,
             http,
-            now - lead,
+            None if job.trigger == "manual" else now - lead,
             secrets_key,
             render,
             provider_apps,
@@ -356,7 +377,10 @@ async def _run_compose(
     # Every manual press fetches first (ADR-0009; docs/user-flows.md §2a): "generate now"
     # waits for the fetch inside the job. A scheduled compose does not fetch — its ingest
     # job ran a lead time earlier. `first_edition` only picks the refresh budget in `_refresh`.
-    refreshing = refreshes_before_compose(trigger=job.trigger, first_edition=job.first_edition)
+    pool_empty = await _pool_is_empty(session, profile_id=job.profile_id, user_id=user_id)
+    refreshing = refreshes_before_compose(
+        trigger=job.trigger, first_edition=job.first_edition, pool_empty=pool_empty
+    )
     stage = "refresh" if refreshing else "compose"
     stage_started = started
     rec = JobTelemetry(telemetry, job.id)
@@ -383,6 +407,8 @@ async def _run_compose(
                 fence=(job.id, wid, attempt),
             )
             rec.stage("refresh", stage_started, "ok")
+        elif job.trigger == "manual":
+            await _queue_ingest(session, now=now, user_id=user_id, profile_id=job.profile_id)
         if job.first_edition:
             stage = "pictures"
             stage_started = time.monotonic()

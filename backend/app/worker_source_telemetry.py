@@ -1,8 +1,7 @@
 """Worker-side per-source telemetry callbacks, bound to one job's recorder.
 
-Split from `worker_telemetry.py` so the per-source `on_source`/`on_stage` rows and the
-compose job's stage/family rows each have their own small owner. Both bind the same
-recorder and job id; with no recorder every method is a no-op.
+Split from `worker_telemetry.py` so per-source `on_source`/`on_stage` rows and the compose
+job's rows have their own small owner; with no recorder the callbacks are `None`, as `sink`.
 """
 
 from __future__ import annotations
@@ -23,13 +22,13 @@ class SourceSpans:
     def __init__(self, recorder: PerformanceRecorder | None, job_id: int) -> None:
         self._recorder = recorder
         self._job_id = str(job_id)
+        self.source = self._emit_source if recorder is not None else None
+        self.source_stage = self._emit_stage if recorder is not None else None
 
-    def source(self, source_id: uuid.UUID, duration_ms: int, outcome: str) -> None:
+    def _emit_source(self, source_id: uuid.UUID, duration_ms: int, outcome: str) -> None:
         self._span("source", duration_ms, outcome, source_id=str(source_id))
 
-    def source_stage(
-        self, source_id: uuid.UUID, stage: str, duration_ms: int, outcome: str
-    ) -> None:
+    def _emit_stage(self, source_id: uuid.UUID, stage: str, duration_ms: int, outcome: str) -> None:
         self._span(stage, duration_ms, outcome, source_id=str(source_id))
 
     def _span(

@@ -349,7 +349,7 @@ ignore-missing-imports = [
   # 2. Imported after a runtime `sys.path.insert`, which no static checker sees: the harness entry
   #    points and the scripts add `scripts/`, `scripts/tests/` and `harness/bin` to the path before
   #    importing, so `ops`, `life`, `impact_fixture`, `lanes_claims`, `worklog_log` and
-  #    `worklog_lint` have no static module to resolve against. Twelve names.
+  #    `worklog_lint` have no static module to resolve against. Thirteen names.
   "explain_provenance",
   "impact_fixture",
   "lanes_claims",
@@ -359,6 +359,7 @@ ignore-missing-imports = [
   "reader_floor",
   "reachable_edges",
   "reachable_graph",
+  "selector_fixture",
   "tip_audit",
   "worklog_lint",
   "worklog_log",

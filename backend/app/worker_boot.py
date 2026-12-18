@@ -18,7 +18,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app import db
-from app.config import Settings
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 
 logger = logging.getLogger("app.worker")
@@ -88,19 +87,3 @@ def beat_once_blocking(engine: AsyncEngine, wid: str) -> None:
     import asyncio
 
     asyncio.run(beat_once(engine, wid), loop_factory=db.event_loop_factory())
-
-
-def run_once(settings: Settings, builtin_dir: Path, plugins_dir: Path | None) -> None:
-    """One boot cycle: register plugins, write one heartbeat. Testable in isolation."""
-    import asyncio
-
-    register_plugins(builtin_dir, plugins_dir)
-    engine = db.create_async_engine_from_settings(settings)
-
-    async def _beat_and_close() -> None:
-        try:
-            await beat_once(engine, worker_id())
-        finally:
-            await engine.dispose()
-
-    asyncio.run(_beat_and_close(), loop_factory=db.event_loop_factory())

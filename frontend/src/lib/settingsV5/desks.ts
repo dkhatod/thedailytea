@@ -34,11 +34,6 @@ export const DESKS: readonly DeskRow[] = [
 	{ id: 'practical', name: 'Practical', format: 'briefing', how: 'Recipes and how-tos, with steps' }
 ];
 
-/** The row a source's stated desk belongs to, or More for the rest. */
-export function deskOf(key: string | null): DeskRow {
-	return DESKS.find((desk) => desk.id === key) ?? DESKS[DESKS.length - 1];
-}
-
 /** The plugin that feeds a section, for its Add source link. Topics and News take Google News. */
 const FEEDS: Record<string, string> = {
 	substack: 'substack', anime: 'anilist', youtube: 'youtube', watching: 'youtube', listening: 'spotify', local: 'all_events'

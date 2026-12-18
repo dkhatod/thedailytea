@@ -19,7 +19,6 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
@@ -30,11 +29,15 @@ from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeService
 from app.plugins.host import LoadedPlugin
-from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
+from app.plugins.sdk import RenderedPage, TypedFailure
+from app.repositories.errors import NotFoundError
 from app.repositories.pool import PoolRepository
+from app.repositories.source_defer import SourceDeferRepository
 from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
+from app.services.ingest_context import HostContext, _plugin_log
+from app.services.ingest_result import IngestResult, finish_state, when
 from app.services.ingest_store import store_batch, version_row
 from app.services.picture_sizes import budget_for
 from app.services.plugin_auth import prepare_for_plugin
@@ -42,59 +45,6 @@ from app.services.plugin_fetch import fetch_with_auth_retry
 
 logger = logging.getLogger("app.ingest")
 _DETAIL_MAX = 200
-
-_LOG_LEVELS = {
-    "debug": logging.DEBUG,
-    "info": logging.INFO,
-    "warning": logging.WARNING,
-    "error": logging.ERROR,
-}
-
-
-def _no_log(*_: object, **__: object) -> None:
-    return None
-
-
-def _plugin_log(source_id: uuid.UUID, plugin_id: str) -> Callable[..., None]:
-    """`ctx.log`, bound to one source, so a plugin's own note reaches the log.
-
-    The plugin chooses the words, so §13 (no item content, no secrets) is the
-    plugin's rule; the host adds which source and plugin said it, and refuses a
-    level it does not know rather than failing the fetch.
-    """
-
-    def log(level: str, message: str, *args: object) -> None:
-        logger.log(
-            _LOG_LEVELS.get(str(level).lower(), logging.INFO),
-            "plugin=%s source=%s " + message,
-            plugin_id,
-            source_id,
-            *args,
-        )
-
-    return log
-
-
-@dataclass
-class HostContext:
-    """The `FetchContext` the host hands a plugin (app.plugins.sdk)."""
-
-    http: httpx.AsyncClient
-    render: Callable[[str], Awaitable[RenderedPage]] | None = None
-    scrape: Callable[[ScrapeRecipe], Awaitable[ScrapedPage]] | None = None
-    state: dict[str, object] = field(default_factory=dict)
-    log: Callable[..., None] = _no_log
-    now: Callable[[], dt.datetime] = utcnow
-
-
-@dataclass(frozen=True)
-class IngestResult:
-    source_id: uuid.UUID
-    status: str  # ok | partial | failed | skipped
-    error_code: str | None
-    items_seen: int
-    items_new: int
-    items_invalid: int
 
 
 def _valid(item: object) -> bool:
@@ -236,6 +186,11 @@ async def run_ingest(
         now=now(),
     )
     run_id = await pool.start_run(source_id, started_at=now())
+    seen = new = invalid = 0
+    pending = pictures_skipped = plugin_skipped = 0
+    next_check: dt.datetime | None = None
+    error_code: str | None = None
+    error_detail: str | None = None
 
     if plugin is None:
         outcome: list[Any] | TypedFailure = TypedFailure(
@@ -244,11 +199,14 @@ async def run_ingest(
     elif isinstance(config, TypedFailure):
         outcome = config
     else:
+        # `accounting` is this run's report, never last run's: carrying it over would count
+        # a debt twice (runs 1+2's pending shown again on run 3).
+        prior_state = {k: v for k, v in plugin_state.items() if k != "accounting"}
         context = HostContext(
             http=http,
             render=render or _no_render,
             scrape=scraper.scrape,
-            state=dict(plugin_state),
+            state=prior_state,
             log=_plugin_log(source_id, source.plugin_id),
             now=now,
         )
@@ -275,10 +233,18 @@ async def run_ingest(
             raise
         report("fetch", fetch_started, "failed" if isinstance(outcome, TypedFailure) else "ok")
         await _save_plugin_state(sources, source_id, context.state)
+        accounting = context.state.get("accounting")
+        if isinstance(accounting, dict):
+            pending = int(accounting.get("pending", 0))
+            plugin_skipped = int(accounting.get("skipped_by_budget", 0))
+        next_check = when(context.state.get("next_check_at"))
+    try:
+        await SourceDeferRepository(session, user_id=user_id).set_next_fetch_at(
+            source_id, next_check
+        )
+    except NotFoundError:  # a stand-in session in a test, or a source removed mid-run
+        logger.warning("next-check not stored: source=%s", source_id)
 
-    seen = new = invalid = 0
-    error_code: str | None = None
-    error_detail: str | None = None
     if isinstance(outcome, TypedFailure):
         status = "failed"
         error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]
@@ -318,6 +284,7 @@ async def run_ingest(
             )
             raise
         report("store", store_started, "ok")
+        pictures_skipped = int(pictures.stats().get("skipped", 0))
         # The host owns the row: the run's first stated name refreshes the source's.
         if stated_name is not None:
             await names.set_stated_name(source_id=source_id, stated_name=stated_name)
@@ -335,13 +302,37 @@ async def run_ingest(
         error_detail=error_detail,
     )
     await sources.record_outcome(source_id, ok=status != "failed")
+    skipped_by_budget = pictures_skipped + plugin_skipped
+    state, reason = finish_state(
+        status=status,
+        error_code=error_code,
+        pending=pending,
+        skipped_by_budget=skipped_by_budget,
+    )
     logger.info(
-        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d",
+        "ingest source=%s status=%s state=%s error=%s seen=%d new=%d invalid=%d"
+        " pending=%d skipped_by_budget=%d",
+        source_id,
+        status,
+        state,
+        error_code,
+        seen,
+        new,
+        invalid,
+        pending,
+        skipped_by_budget,
+    )
+    return IngestResult(
         source_id,
         status,
         error_code,
         seen,
         new,
         invalid,
+        items_pending=pending,
+        pictures_skipped=pictures_skipped,
+        next_check_at=next_check,
+        skipped_by_budget=skipped_by_budget,
+        state=state,
+        reason=reason,
     )
-    return IngestResult(source_id, status, error_code, seen, new, invalid)

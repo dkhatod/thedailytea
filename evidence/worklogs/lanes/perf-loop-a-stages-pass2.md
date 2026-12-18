@@ -1,11 +1,11 @@
 # perf-loop-a-stages-pass2 — work log
 
-**Wall clock:** 2026-12-17T00:10:09-05:00 → 2026-12-17T00:25Z (work log written last; `make lane-start` ran at the end,
-so the header's tip is the code tip `477fdc2cb`, not the lane base `f712804e6`)   **Commands:** ~60   **Guarded
-seconds:** verify-changed 68.4 s (static 11.2 s + tests 52.9 s), lint-imports ×3 ~9 s, owning tests 2.6 s + 2.1 s +
-1.7 s + 0.6 s
+**Wall clock:** 2026-12-16T23:53-05:00 (worktree created) → 2026-12-17T00:37-05:00 (~44 min) · `make lane-start`
+ran at 00:10-05:00, near the end, so its header named the code tip `477fdc2cb` instead of the lane base   **Commands:**
+~70   **Guarded seconds:** verify-changed 68.4 s + 60.3 s (final tip), rederive walls sabotage 161.7 s +
+parameter-proofs 95.1 s + scenarios 8.1 s = 264.9 s, lint-imports ×3 ~9 s, owning set 2.56 s
 **Tip at start:** `f712804e6` (`lane/perf-loop-a-stages`)   **Tip at end:** see `git log -1`   **Files touched:** 13
-changed + 2 new + 2 derived (concepts.md, and whatever `rederive.py` writes)
+changed + 2 new + 3 derived (docs/concepts.md, evidence/projection/census.json, scripts/tip_stamps.json)
 
 ## LOG
 
@@ -32,6 +32,10 @@ changed + 2 new + 2 derived (concepts.md, and whatever `rederive.py` writes)
 {"t": null, "stamp": "none", "cmd": "make verdict BASE=f712804e6", "exit": 2, "why": "UNKNOWN: 2 declared-list escalations (worker.py concurrency, families.py lake), both naming make verify-fast"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest <owning set at final code tip> -q", "exit": 0, "why": "40 passed in 2.56 s"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/concepts.py --write", "exit": 0, "why": "1177 shared from 2636; JobTelemetry row ref count 10 -> 27, new StageTotals row"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree, 7e2c1d5e2)", "exit": 0, "why": "walls re-read: sabotage 43/43 BITE 161.7 s, parameter-proofs 17/17 95.1 s, scenarios 49 cases 8.1 s; stamps recorded"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (at c2689c5f8)", "exit": 2, "why": "65/66: the one red is the stale land-suite receipt (the lander's), 0 of 4 walls STALE"}
+{"t": null, "stamp": "none", "cmd": "make reds", "exit": null, "why": "killed after ~900 s + 280 s with no output: the suite-reading reds inventory did not finish in this lane's budget"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=f712804e6 (final tip c2689c5f8)", "exit": 0, "why": "green again: 406 passed, 0 failed, 82 skipped, 60.3 s (static 11.4 s + tests 44.9 s)"}
 ```
 
 ## 1. Where I started, and why there
@@ -170,19 +174,23 @@ every one of the five followups I closed, with two exceptions worth naming:
   50/50 budget red ≈ 3 min.
 - **Lost, evidenced:** the empty-`if` mutation (30 s) and the first `--changed` run before any edit (refused: nothing
   changed) — 1 command.
+- **Lost, evidenced:** `make reds` ran ~19 min (900 s + 280 s) and printed nothing before being killed; not one
+  of this brief's checks, and the same question is answered by `make verdict`'s reds line.
 - **Not measured:** the `make verdict` escalation to `verify-fast` was not resolved (a lane does not start it):
   worker.py's concurrency list and families.py's lake list are the two open escalations for the owner.
 
 ## 10. Tools I did not use, and why
 
-`make land-suite` was not run either (the brief: never run it in a lane).
-
-```
-make find        — not_used (the review named every file to open)
-make explain     — not_used (no gate was red that I did not own; check_sizes_guard's own docstring said it)
-make cost        — not_used (no command I ran was big: longest was verify-changed at 68.4 s)
-make verdict     — ran (BASE=f712804e6): exit 2 UNKNOWN, 2 declared-list escalations naming verify-fast
-make reds        — ran (see the report): nothing red that is mine
-make tip-audit   — ran ARGS=--require-tip (see the report; the 1 suite-receipt red is the lander's)
-make verify-fast — not_run (a lane never starts it; named by two escalations, owner to rule)
-```
+- `make find` — `not_used`: the review named every file and followup to open; no search needed.
+- `make explain` — `not_used`: no gate was red that was not mine, and `check_sizes_guard.py`'s own
+  docstring stated the refusal rule.
+- `make cost` — `not_needed`: no command was big — the longest was `verify-changed` at 60–68 s.
+- `make verdict` — `not_run` as a pass: ran it with `BASE=f712804e6`, exit 2 UNKNOWN (two declared-list
+  escalations, `worker.py` concurrency and `reports_sql/families.py` lake, both naming `verify-fast`).
+- `make lanes` — `not_used`: own worktree, no shared-checkout edits.
+- `make land-suite` — `not_run` by the brief (lander's; the stale suite receipt is the one tip-audit red).
+- `make verify-fast` — `not_run`: a lane never starts it; used `verify-changed`, the static delta and the
+  owning tests instead.
+- `make reds` — `not_known` to finish: 900 s + 280 s with no output before I killed it.
+- `make verify-docs` — `not_run`: headings, citations, freshness and concepts ran inside `verify-changed`
+  and `concepts.py --write`.

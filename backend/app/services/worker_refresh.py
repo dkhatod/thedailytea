@@ -1,9 +1,7 @@
-"""Worker adapters for fetching sources: the paper refresh and one-source fetch.
+"""The worker's fetch steps: when a press refreshes, the refresh itself, and the client.
 
-Split out of `app/worker.py` so the job loop and its telemetry seams stay
-under their size budget. Both adapters take the same optional `on_source` and
-`on_stage` callbacks, so an ingest job records the same source/fetch/store
-spans whether the scheduler refreshed a paper or fetched one source.
+Split out of `worker.py` to hold its size budget as the manual press gained the
+pool-as-it-stands rule (ADR-0009 am. 01) and the deadline became a deferral.
 """
 
 from __future__ import annotations
@@ -15,26 +13,34 @@ import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.connections import ProviderApp
-from app.fetch import build_client
-from app.fetch.render import RenderService
 from app.plugins.host import LoadedPlugin
+
+if TYPE_CHECKING:
+    from app.fetch.render import RenderService
 
 logger = logging.getLogger("app.worker")
 
 
-@asynccontextmanager
-async def _fetch_client(http: httpx.AsyncClient | None) -> AsyncIterator[httpx.AsyncClient]:
-    """The caller's client, or a fresh fetch-layer client closed afterwards."""
-    if http is not None:
-        yield http
-        return
-    async with build_client() as client:
-        yield client
+def refreshes_before_compose(*, trigger: str, first_edition: bool, pool_empty: bool) -> bool:
+    """The exact rule (ADR-0009 am. 01; docs/user-flows.md §2a).
+
+    A manual press refreshes **before** composing iff the paper's pool is empty (an
+    empty edition must never print) or the job is a first edition (which carries the
+    longer 300 s cold-pool budget). A manual press on a non-empty pool composes the pool
+    as it stands and queues a background `ingest` job to finish the refresh; the edition
+    names sources with queued/owed work in `frozen_sources`. Scheduled and catch-up
+    composes never refresh: their ingest job ran a lead time earlier.
+
+    The 2026-12-02 narrowing skipped refresh on every manual press and printed empty
+    editions with no stated failure; the empty-pool guard keeps both promises at once.
+    """
+    return trigger == "manual" and (pool_empty or first_edition)
 
 
 async def _refresh(
@@ -101,7 +107,7 @@ async def _fetch_one(
 
     if plugins is None:
         return
-    started = time.monotonic()
+    started = time.monotonic() if on_source is not None else 0.0
     outcome = "failed"
     async with _fetch_client(http) as client, session_factory() as session:
         try:
@@ -135,3 +141,15 @@ async def _fetch_one(
                     on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
                 except Exception as exc:
                     logger.warning("source telemetry failed: %s", type(exc).__name__)
+
+
+@asynccontextmanager
+async def _fetch_client(http: httpx.AsyncClient | None) -> AsyncIterator[httpx.AsyncClient]:
+    """The caller's client, or a fresh fetch-layer client closed afterwards."""
+    if http is not None:
+        yield http
+        return
+    from app.fetch import build_client
+
+    async with build_client() as client:
+        yield client

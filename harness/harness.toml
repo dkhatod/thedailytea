@@ -56,7 +56,7 @@ tests = [
 why = "the test launches evidence/projection/census.py by argv; no import statement names it"
 
 [[visibility.data_edges]]
-glob = "evidence/projection/census_classes.py"
+glob = "evidence/projection/census_classes*.py"
 tests = [
   "scripts/tests/test_projection_census.py",
   "harness/tests/test_primitive_duplication.py",
@@ -75,9 +75,17 @@ why = "written by evidence/projection/census.py and opened by path in the test; 
 [[visibility.data_edges]]
 glob = "evidence/projection/census_classes.py"
 tests = [
+  "scripts/tests/test_census_classes.py",
+]
+why = "imported by evidence/projection/census.py after a sys.path insert (evidence/projection is no package); test_census_classes.py reads the map directly"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census_classes_different.py"
+tests = [
+  "scripts/tests/test_census_classes.py",
   "scripts/tests/test_projection_census.py",
 ]
-why = "census.py imports it from its own directory on sys.path; no package import statement names it"
+why = "the `different` rows of CLASSES split from census_classes.py; imported by it after a sys.path insert (evidence/projection is no package), read by test_census_classes.py and re-derived through census.py by test_projection_census.py"
 
 [[visibility.data_edges]]
 glob = "scripts/brief_check.py"

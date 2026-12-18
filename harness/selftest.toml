@@ -488,6 +488,14 @@ assert. A probe here would need a fixture tree over budget, and `check_sizes_del
 that falsifier against a base."""
 
 [[excluded]]
+glob = "scripts/vulture_ratchet.py"
+why = """the vulture @60 dead-code ratchet: its valid input is the live tree against
+`backend/vulture_baseline.txt` (it runs vulture --min-confidence 60 on backend/app), and its
+three states are owned by `scripts/tests/test_vulture_ratchet.py`; a selftest probe would re-scan
+the tree and red this gate whenever the ratchet itself is correctly red, instead of judging
+whether the instrument answers."""
+
+[[excluded]]
 glob = "scripts/verify_*.py"
 why = """the verify stages (`verify_commit`, `verify_stages`, `verify_tally`): steps of `make
 verify-full`, which aggregates their exit codes. Each needs the whole suite or the lake to answer,
@@ -747,6 +755,13 @@ refuses. The refusal is owned where a tree can be built along with the script:
 runs `scripts/reachable.py --check` as a stage gate. Landed 2026-12-16 without a row, so the
 manifest called `make reachable`'s script UNREGISTERED (new) and unrouted."""
 
+[[registered]]
+entry = "scripts/probes/grab_probe.py"
+why = """`make grab-probe` — one paper's source grab, per source and per stage, through the worker
+path with telemetry on. Registered rather than judged: it needs a seeded scratch DB and the live
+origins, so it decides nothing; the answer is the table it prints (recorded in
+`records/studies/source-grab-10x-2026-12-17.md`), never the exit code."""
+
 [[instrument]]
 name = "view"
 entry = "scripts/view.py"
@@ -757,6 +772,18 @@ valid = { args = ["ARGS=census"], expect = "text" }
 invalid = { args = ["ARGS=no-such-view"], expect = "refuses" }
 
 [[registered]]
+entry = "scripts/probes/eval.py"
+why = """`make eval` — the evaluation loop's scorecard, leaderboard and 10x ladder. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's (its gate is `make check-perf`)."""
+
+[[registered]]
 entry = "scripts/probes/compose_bench.py"
 why = """`make bench` — the compose bench over a frozen pool on a throwaway DB. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
+
+[[excluded]]
+glob = "scripts/check_perf*.py"
+why = """the perf pin gate (`check_perf`): its valid input is the committed pin and snapshot and its
+refusal is a share or journey above the pin, which `make check-perf` and `verify-static` assert.
+Its own refusal tests (`scripts/tests/test_check_perf.py`) own the fixtures, and a probe here would
+re-run the same JSON comparison under the gate that invokes it."""

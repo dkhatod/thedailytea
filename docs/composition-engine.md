@@ -367,6 +367,11 @@ The two are different, and the difference is a decision, not drift.
   answers 404, exactly as an unknown frame does (`services/edition_plans.py:17`).
 - **The browser never calls FastAPI.** The SvelteKit route reads the internal API as the signed-in
   reader and returns the plan gzipped (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`).
+  The composed frame is immutable, so the route names a weak ETag (`W/"…"`) over its plan
+  JSON — one tag for the gzip and identity codings, since a strong validator must name the exact
+  bytes sent (RFC 9110 §8.8.3.3) — answers a matching `If-None-Match` (tag, list or `*`) with a
+  bodiless 304, and caches `private, max-age=31536000, immutable`; the internal API does the same
+  weak conditional read and gzips the JSON on that hop (read-path-1).
 
 ## The style as data
 

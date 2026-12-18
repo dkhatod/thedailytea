@@ -111,9 +111,10 @@ async def test_the_composer_reports_each_family_once_per_compose_job(monkeypatch
 
     await service.run(profile, now=datetime(2026, 12, 17, tzinfo=UTC), on_stage=on_stage)
     names = [name for name, _ in seen]
-    # ADR-0088 amendment 38 pruned the template family: the vocabulary keeps the slot for
-    # the recorder's allow-list, and the job reports the seven families it timed.
-    performed = set(FAMILIES) - {"compose.templates"}
-    assert set(names) == performed, "every family the composer times is reported"
-    assert len(names) == len(performed), "aggregated: once per family per compose job, not per call"
+    # The template family is not composed (ADR-0088 amendment 38): the vocabulary keeps all
+    # eight names for the recorder allow-list and old samples, while a compose job reports the
+    # seven families it actually spends time in.
+    active = tuple(name for name in FAMILIES if name != "compose.templates")
+    assert set(names) == set(active), "every active family reported"
+    assert len(names) == len(active), "aggregated: once per family per compose job, not per call"
     assert all(isinstance(ms, int) and ms >= 0 for _, ms in seen)

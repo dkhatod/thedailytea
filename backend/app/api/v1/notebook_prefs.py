@@ -19,7 +19,6 @@ async def read_prefs(
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NotebookPrefsResponse:
-    request.state.audit_user = str(user.id)
     saved, prefs = await service.read_prefs(session, user_id=user.id)
     return NotebookPrefsResponse(
         user_id=user.id, saved=saved, preferences=NotebookPrefsPayload.from_prefs(prefs)
@@ -34,7 +33,6 @@ async def save_prefs(
     user: AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> NotebookPrefsResponse:
-    request.state.audit_user = str(user.id)
     prefs = await service.save_prefs(
         session, user_id=user.id, prefs=payload.to_prefs(), only_if_unset=only_if_unset
     )
