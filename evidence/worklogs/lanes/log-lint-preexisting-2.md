@@ -1,6 +1,6 @@
 # log-lint-preexisting-2 — finish the log-lint sweep at the moved floor
 
-**Wall clock:** 2026-12-17T22:37:32-05:00 (worktree created) → 2026-12-17T23:10-05:00   **Commands:** ~30   **Guarded seconds:** ~196 s sabotage wall (scripts/tip_stamps.json)
+**Wall clock:** 2026-12-17T22:37:32-05:00 (worktree created) → 2026-12-17T23:05-05:00   **Commands:** ~30   **Guarded seconds:** 155.0 s sabotage wall (scripts/tip_stamps.json)
 **Tip at start:** `1fd088849` (`lane/log-lint-preexisting-1`) merged with `origin/land/final5` `9c079cb3b`   **Files touched:** 4 post-base logs repaired, 5 inferred exits dropped, the lane-1 worklog corrected, derived pins, this log
 
 ## LOG
@@ -16,7 +16,8 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=origin/land/final5", "exit": 0, "why": "doc sweeps green, 0 python files selected, vulture ratchet skipped (nothing under backend/app)"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base origin/land/final5", "exit": 0, "why": "no seam touches detected (gated doc change noted)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at worklog commit ddfa220c3)", "why": "census moved to tip-audit 153/103 and doc row 153 | 29 | 4 | 17 | 103, sum 111+90+153+46=400; report and stamps skipped on the dirty tree"}
-{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "why": "__FINAL_TIPAUDIT__"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at fccf1f29b)", "exit": 0, "why": "report page unchanged; 1 of 4 walls to re-read: sabotage green in 155.0 s (60/60 guards bit, exit 0), recorded in scripts/tip_stamps.json; every pin matches this tree"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/83 checks pass; the one red is the suite receipt stale (evidence/suite_green.json read at cf67759f20ad) — the lander's make land-suite, forbidden in a lane"}
 ```
 
 ## 1. Where I started, and why there
@@ -48,7 +49,7 @@ No log states the exact terminal exit for the five derived command rows, so the 
 
 ## 6. Where I waited
 
-The sabotage wall (~196 s) was the only long wait; it ran inside `rederive.py`'s stamp refresh. All lints and tests were seconds.
+The sabotage wall (155.0 s measured) was the only long wait; it ran inside `rederive.py`'s stamp refresh. All lints and tests were seconds.
 
 ## 7. What I would delete, and what I would keep
 
@@ -65,7 +66,7 @@ Delete the habit of starting the wall-refresh inside a foreground tool call with
 - Merged floor before repair: §10 140 of 155 have a block, LOG 144 of 155 have the block, 4 unique tracked logs red, rc 1 — `evidenced` (`make log-lint` at `cb96ceac4`).
 - After repair plus this log: §10 145 of 156, LOG 146 of 156, 0 red — `evidenced` (`make log-lint` at the final commit); 56 worklog/lane-start tests and 39 `harness/devx/tests` passed; `make check-sizes` 0 over budget (31 recorded debt); `make verify-static-changed BASE=origin/land/final5` green; seam check `no seam touches detected`.
 - Census moved by this lane: merge/repair re-quote 152/102 (doc row `152 | 29 | 4 | 17 | 102`, sum 399), then this worklog moved tip-audit to 153/103 (doc row `153 | 29 | 4 | 17 | 103`, sum 400) — `evidenced` (`rederive.py` and `git diff`).
-- Walls at the final commit: __FINAL_WALLS__ — `evidenced` (`rederive.py` / `scripts/tip_stamps.json`). `make tip-audit ARGS=--require-tip`: __FINAL_TIPAUDIT__ — `evidenced`.
+- Walls at the final commit: `rederive.py` refreshed 1 of 4 walls — sabotage green in 155.0 s (60/60 guards bit) recorded at `fccf1f29b`; parameter-proofs, parity and scenarios stayed current; every pin matches this tree — `evidenced` (`rederive.py` / `scripts/tip_stamps.json`). `make tip-audit ARGS=--require-tip`: 82/83 checks pass; the one red is the suite receipt stale (evidence/suite_green.json read at cf67759f20ad) — the lander's make land-suite, forbidden in a lane — `evidenced`.
 
 ## 10. Tools I did not use, and why
 
