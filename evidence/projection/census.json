@@ -2013,11 +2013,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 110,
+   "total": 111,
    "code": 45,
    "docs": 14,
    "tests": 21,
-   "records": 30,
+   "records": 31,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2157,11 +2157,11 @@
    ]
   },
   "tip-audit": {
-   "total": 142,
+   "total": 140,
    "code": 29,
-   "docs": 4,
+   "docs": 5,
    "tests": 17,
-   "records": 92,
+   "records": 89,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3087,7 +3087,7 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 70,
+  "tip-audit checks": 82,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -3105,7 +3105,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20182,
+  "explain map": 20175,
   "explain one gate": 1337
  },
  "explain_catalogue": {

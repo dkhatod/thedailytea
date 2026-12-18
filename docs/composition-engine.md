@@ -143,7 +143,7 @@ carries (for example the poster-cover margin) are still code constants in `edito
   step)` duplicates, 439 ms/issue) and now reads `composed.scale_step` (`flow/book.py:567`);
   `search.candidates` composes each printed desk's first `score.desk_options` name only, because
   `Built.arrangements` has no reader - `news:brief_columns` won 0/10 warm candidates (0/12 with
-  the cold issue), tied `default`'s rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
+  the cold issue 0), tied `default`'s rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
   template family) and the crown's reused step still count in the candidate-budget denominator, so
   `layout.candidate_budget` keeps its bound and the trials stay at 10/issue (**ADR-0088 amendment
   39**). Paired before/after: compose p50 12.61 → 10.49 s, composes 72 → 57 per issue,

@@ -35,7 +35,7 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
 
 1. **The fetch layer owns per-host pacing and deferral** (`app/fetch/budget.py`, wrapped into
    `build_client`). One `HostBudget` per fetch client: a per-host token bucket (`HOST_BURST = 8`,
-   `HOST_RATE_PER_S = 32.0`), a per-host concurrency cap (`HOST_CONCURRENCY = 8`), `Retry-After`
+   `HOST_RATE_PER_S = 32.0`), a per-host concurrency cap (`HOST_CONCURRENCY = 16`), `Retry-After`
    (integer seconds or HTTP-date) defers its host, and `Cache-Control: max-age` defers that
    address. Pacing waits for a token (our own politeness); a deferred host is **not** waited for
    and **not** an exception: the transport answers `429` with `Retry-After` and
@@ -83,7 +83,7 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
    - `OWED_PER_INGEST = 16` / `OWED_PER_COMPOSE = 8`: derived from the pool (never lost) and now
      reader-visible as `frozen_sources[alias].owed_pictures`; draining on every tick when there is
      debt is followup.
-   - YouTube `SHORTS_CONCURRENCY = 4` → 8 (all videos still checked; latency only) and the channel
+   - YouTube `SHORTS_CONCURRENCY = 4` → 16 (15 Shorts HEADs in one wave; all videos still checked; latency only) and the channel
      id is cached in `ctx.state["channels"]` (refreshed on 404); `duration_limit` is a reader
      setting and a missing length is logged as absent.
    - Substack `ARCHIVE_LIMIT = 25` posts are `unverified` (stated, not lost) and paid posts are
@@ -155,7 +155,7 @@ a source still running at `DEFAULT_DEADLINE_S = 20` with outcome `cancelled` and
 - Conditional GET validators are not wired into `rss`/`substack` in this lane.
 - Substack free truncated posts still do not call `fetch_story`, and its archive is not paginated
   past its newest 25 rows.
-- Whether per-host token-bucket numbers (`8 burst / 32 per s / 8 in flight`) fit every publisher; they are rows to tune
+- Whether per-host token-bucket numbers (`8 burst / 32 per s / 16 in flight`) fit every publisher; they are rows to tune
   from the probe, like `FETCH_PER_RUN`.
 
 ## Alternatives considered

@@ -23,7 +23,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import arrangement_offer, axes, axes_batch, compose_batch, search
+from . import axes, axes_batch, compose_batch, search
 from . import budget as compose_budget
 from . import memo as memo_mod
 from . import score as score_flow
@@ -43,7 +43,7 @@ from .arrange_compat import (
     candidates,
     templates_for,
 )
-from .arrangement_offer import arrangement_offers
+from .arrangement_offer import declined_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .errors import FlowError
@@ -194,13 +194,8 @@ def walked(
             reasons=reasons,
         )
     candidate, composed, rank = best
-    # Templates are not composed (0 wins in 80 composes per issue over five warm issues, every
-    # one the incumbent paper byte-for-byte, 45-48 % of compose: ADR-0088 amendment 38), and the
-    # tie arrangement offers are declined (amendment 39); both offers still count in the
-    # allowance's denominator so a cheaper walk never shrinks the editorial axes' bound
-    # (`layout.candidate_budget`, docs/decisions.md, 14 December 2026).
-    declined = len(arrangement_offers(seed, style)) - len(arrangement_offer.candidates(seed, style))
-    composed_calls += declined * len(steps)
+    # Declined offers keep their place in the allowance's denominator (arrangement_offer).
+    composed_calls += declined_offers(seed, style) * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     with timed(on_stage, "compose.crowns"):
         candidate, composed, rank = search.crowns(

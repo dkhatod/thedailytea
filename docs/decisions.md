@@ -149,13 +149,12 @@ second day or profile re-opens the family behind a measured gate.
 **Provisional — the walk reuses the crown's composed step and declines tie arrangements (16 December
 2026).** Re-measured on the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s):
 `search.crowns` recomposed the winning candidate's whole scale walk (20/20 exact `(frame, candidate,
-step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/10 warm candidates, 0/12 with
-the cold issue, 10/10 rank ties with `default`, 50/50 composes printing the default paper -
-`Built.arrangements` has no reader). `crowns` now
-reads `composed.scale_step`; `search.candidates` walks the default map only and
-`arrangement_offer.arrangement_offers` (`flow/arrangement_offer.py`) keeps the declared options,
-whose composes still count in the allowance
-denominator, so `layout.candidate_budget` keeps its bound and the trials stay at 10/issue. Paired
+step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/10 warm candidates, 0/12
+with the cold issue 0, 10/10 rank ties with `default`, 50/50 identical papers - `Built.arrangements`
+has no reader). `crowns` now reads `composed.scale_step`; `search.candidates` walks the default map
+only and `arrangement_offer.arrangement_offers` keeps the declared options, whose composes still
+count in the allowance denominator, so `layout.candidate_budget` keeps its bound and the trials stay
+at 10/issue. Paired
 before/after (same DB state, back-to-back): compose **p50 12.61 → 10.49 s** (−2.12 s, −16.8 %),
 composes 72 → 57/issue, `edition_items` identical, pages identical apart from `edition_id`-derived
 hashes, the only non-derived diff is `layout.arrangement.chosen`'s `params.tried` (one declined name)

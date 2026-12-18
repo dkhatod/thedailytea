@@ -46,8 +46,7 @@ probe):
    is the same one. No cache, no key, no memoisation oracle.
 2. **The walk composes the default arrangement map only.** `search.arrangements` walks
    `search.candidates`, which now returns each printed desk's first declared
-   `score.desk_options` name; `arrangement_offer.arrangement_offers`
-   (`flow/arrangement_offer.py`) keeps the full declared list. A
+   `score.desk_options` name; `arrangement_offer.arrangement_offers` keeps the full declared list. A
    department still names its arrangement in `layout.arrangement.chosen` (`name`) and in
    `Candidate.identity()`.
 3. **Every declined offer still counts in the allowance denominator.** `arrange.walked` adds
