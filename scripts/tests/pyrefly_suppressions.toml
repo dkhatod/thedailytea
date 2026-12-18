@@ -309,3 +309,10 @@ tool = "pyrefly"
 kind = "missing-import"
 count = 3
 reason = "census_classes.py is imported both as `evidence.projection.census_classes` (census.py) and bare with evidence/projection on sys.path (test_census_classes.py); the bare fallback branch for its three sibling tables (different, views, perf) cannot be resolved statically"
+
+[[suppression]]
+file = "scripts/lanes_ledger.py"
+tool = "pyrefly"
+kind = "missing-attribute"
+count = 1
+reason = "`evidence` is a sibling script imported by path, and pyrefly resolves the bare name to a different module; `shared_checkout` is the documented owner the pending-lanes reader calls at run time"
