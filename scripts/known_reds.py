@@ -129,10 +129,12 @@ def run(xml_path: Path) -> int:
     suite three times.
 
     The argv is `land_check.suite_argv`'s (parallel `-n auto --dist loadfile -p no:randomly`,
-    `LAND_SUITE_WORKERS` cap): one owner for the floor's suite and this nightly one.
+    `LAND_SUITE_WORKERS` cap): one owner for the flags. The path stays `scripts/tests` alone --
+    this frozen list is a scripts/tests ratchet, while the landing receipt covers the whole suite
+    (`land_suite_config.SUITE_PATHS`).
     """
     xml_path.parent.mkdir(parents=True, exist_ok=True)
-    argv = suite_argv(sys.executable, xml_path)
+    argv = suite_argv(sys.executable, xml_path, tests="scripts/tests")
     return proc.run(argv, cwd=ROOT).code  # fixed argv, no shell; the seam takes the code
 
 

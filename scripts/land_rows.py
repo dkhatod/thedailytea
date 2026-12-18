@@ -109,6 +109,41 @@ def skip_refusal(run_id: str | None) -> str:
     return skip_guard.audit_rows(grouped).refusal
 
 
+def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
+    """The failing nodeids of one observed run's `test_results` rows, or `[]`.
+
+    The observer captures the child's output and prints a summary line, so the `FAILED ...`
+    lines `_red_nodeids` reads are not in the caller's stdout when a real observed suite reds;
+    the lake rows are where the nodeids actually live. Fail-soft: a missing lake or table reads
+    as no rows, never a crash.
+    """
+    if not run_id:
+        return []
+    try:
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+        conn = lake.connect(read_only=True)
+    except Exception:
+        return []
+    try:
+        rows = conn.execute(
+            "SELECT nodeid FROM test_results WHERE run_id = ? AND outcome IN ('failed', 'error')"
+            " ORDER BY nodeid",
+            [run_id],
+        ).fetchall()
+    except Exception:
+        return []
+    finally:
+        with suppress(Exception):
+            conn.close()
+    ids: list[str] = []
+    for (nodeid,) in rows:
+        said = str(nodeid or "")
+        if said and said not in ids:
+            ids.append(said)
+    return ids[:limit]
+
+
 def published_run_id(path: Path) -> str | None:
     """The run id `observe run` published to the caller's private file, or ``None``."""
     try:

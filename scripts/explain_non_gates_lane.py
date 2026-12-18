@@ -107,11 +107,13 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="land-suite",
         does=(
-            "runs the full `scripts/tests` suite on a clean tree through `observe run land-suite` "
+            "runs the whole Python suite (`scripts/tests backend/tests harness/tests`, "
+            "`land_suite_config.SUITE_PATHS`) on a clean tree through `observe run land-suite` "
             "(parallel xdist argv; the truth run's `runs`/`test_results` rows land in the lake) "
             "and writes `evidence/suite_green.json` from that run row (digest over `git "
-            "ls-files -s` minus the receipt); with `BASE=<tip>` it first records the landing's "
-            "shadow selection at the tree's head sha (`observe affected --record`)"
+            "ls-files -s` minus the receipt; `scope` = SUITE_PATHS, and `suite_green` refuses a "
+            "narrower scope); with `BASE=<tip>` it first records the landing's shadow selection "
+            "at the tree's head sha (`observe affected --record`)"
         ),
         because=(
             "its exit code is pytest's own and the answer is the receipt it writes, which "
