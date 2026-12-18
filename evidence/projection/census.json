@@ -2003,13 +2003,12 @@
    ],
    "importers": [
     "harness/core/capacity_guard.py",
-    "harness/core/capacity_profile.py",
     "scripts/probes/compose_bench.py"
    ],
    "ir": [
     "receipts"
    ],
-   "lines": 697,
+   "lines": 608,
    "tool": "",
    "cls": "different",
    "why": "capacity mechanism; the page is capacity_report.py"
@@ -3306,7 +3305,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44169,
+  "orphan_lines": 44080,
   "views_without_ir": 0
  }
 }
