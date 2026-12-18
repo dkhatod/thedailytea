@@ -29,8 +29,9 @@ No merge/push; land-suite/verify-fast/verify-full never run. Worklog:
 - `make check-perf`: green — 5 journeys, 1 byte pin, 8 family shares within pin.
 - `make verify-static-changed BASE=9c079cb3b`: green — 1 changed python file, 88/88 budget;
   doc sweeps green after removing a citation of the absent followups-1 test from STATE.md.
-- `make verify-changed BASE=9c079cb3b`: green — selected 4 of 893 test files, 19 passed,
-  static 10.3 s + tests 36.0 s = 49.5 s.
+- `make verify-changed BASE=9c079cb3b`: green — selected 5 of 893 test files (test_view joined
+  after the derived census/projection quotes), 53 passed / 1 skipped, static 15.1 s + tests
+  145.0 s = 163.0 s.
 - `uv run python scripts/check_sizes.py --changed 9c079cb3b`: 0 over budget, 0 over ceiling.
 - `uv run python scripts/static_delta.py --base 9c079cb3b`: PASS, 0 introduced.
 - seam (`harness.py check --fail-on-seam --base 9c079cb3b`): no seam touches detected.
@@ -43,8 +44,8 @@ No merge/push; land-suite/verify-fast/verify-full never run. Worklog:
   (`make land-suite` at this tree; never run in a lane), 0 of 4 walls STALE.
 - `make log-lint`: exit 2 pre-existing — 31 tracked historical logs lack ## LOG, all unchanged
   from base 9c079cb3b; this lane's log is not in the red list.
-- `rederive.py` at clean commit 44f9cd711: every pin matches this tree, report page unchanged,
-  0 of 4 walls to re-read.
+- `rederive.py` at the final clean commit: every pin matches this tree, report page unchanged,
+  0 of 4 walls to re-read. `tip-audit --require-tip`: 82/83, 1 red (suite receipt), 0 of 4 STALE.
 
 ## Next command / handoff
 - After lane/eval-loop-followups-1 lands, rewrite its leaderboard test to build its doc from

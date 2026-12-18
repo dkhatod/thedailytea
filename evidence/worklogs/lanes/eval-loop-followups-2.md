@@ -30,6 +30,9 @@
 {"t": "2026-12-18T02:13:55-05:00", "stamp": "observed", "cmd": "uv run python scripts/sabotage.py --strict-coverage", "exit": 0, "why": "clean rerun: 60/60 guards bit (60 BITE), tree unchanged, 199.7 s"}
 {"t": "2026-12-18T02:17:50-05:00", "stamp": "observed", "cmd": "make walls-refresh", "exit": 0, "why": "recorded sabotage green 60/60 (182.1 s) at 39423e7a1"}
 {"t": "2026-12-18T02:20:59-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at 44f9cd711: every pin matches, report unchanged, 0 of 4 walls to re-read"}
+{"t": "2026-12-18T02:22:03-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at d3368a65b: every pin matches, report unchanged, 0 of 4 wall(s) to re-read"}
+{"t": "2026-12-18T02:22:22-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/83, 1 red = suite receipt stale, 0 of 4 walls STALE, tree clean at d3368a65b"}
+{"t": "2026-12-18T02:22:49-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 0, "why": "5 of 893 test files, 53 passed / 1 skipped, static 15.1 s + tests 145.0 s = 163.0 s"}
 ```
 
 ## 1. Where I started, and why there
@@ -108,16 +111,16 @@ eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and pe
 - `static_delta --base 9c079cb3b`: PASS, 0 introduced in ruff/format/pyrefly/sizes.
 - `check_sizes --changed 9c079cb3b`: 0 over budget, 0 over ceiling.
 - seam: no seam touches detected.
-- `verify-changed BASE=9c079cb3b`: green, 4/893 test files, 19 passed, static 10.3 s + tests
-  36.0 s = 49.5 s.
+- `verify-changed BASE=9c079cb3b`: green, 5/893 test files (test_view joined after the derived
+  census/projection quotes), 53 passed / 1 skipped, static 15.1 s + tests 145.0 s = 163.0 s.
 - `make walls-refresh`: sabotage re-read green 60/60 at 39423e7a1 (182.1 s); parameter-proofs
   and scenarios green 60.8 s / 5.6 s at 2274b7344; parity 5e30d6b51.
 - `tip-audit --require-tip`: 82/83, 1 red = lander suite receipt stale at this tree (no lane
   land-suite), 0 of 4 walls STALE; see the final audit in STATE.md for the final commit sha.
 - `log-lint`: exit 2 pre-existing — 31 tracked historical logs lack `## LOG`, all unchanged from
   base 9c079cb3b; this lane's log is not in the red list.
-- `rederive.py` at final clean commit 44f9cd711: every pin matches, report page unchanged,
-  0 of 4 walls to re-read.
+- `rederive.py` at the final clean commit: every pin matches, report page unchanged, 0 of 4
+  walls to re-read; `tip-audit --require-tip` 82/83, 1 red (suite receipt), 0 of 4 STALE.
 
 ## Estimates
 
