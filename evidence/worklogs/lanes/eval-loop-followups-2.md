@@ -1,7 +1,7 @@
 # eval-loop-followups-2 — work log
 
-**Wall clock:** 2026-12-18T01:57:13-05:00 → (open)   **Commands:** 1   **Guarded seconds:** unknown
-**Tip at start:** 9c079cb3b   **Tip at end:** 9c079cb3b   **Files touched:** 0
+**Wall clock:** 2026-12-18T01:57:13-05:00 → 2026-12-18T02:06:00-05:00   **Commands:** 20   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** see STATE.md   **Files touched:** 6 + this log
 
 ## LOG
 
@@ -10,8 +10,19 @@
 {"t": null, "stamp": "none", "cmd": "git fetch origin; git coworktree add -b lane/eval-loop-followups-2 /tmp/wt-elf2 origin/land/final5", "exit": 0, "why": "worktree"}
 {"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor 6b8577f6a 9c079cb3b; git branch --contains 6b8577f6a", "exit": 1, "why": "premise check: followups-1 not on final5"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/probes/eval.py --bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --json", "exit": 0, "why": "dry-run snapshot provenance"}
-{"t": "~01:58", "stamp": "derived", "why": "between lane start 01:57:13 and the 01:59 clock reading", "cmd": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --record\"", "exit": 0, "why": "re-record eval.json with explicit journey-json"}
-{"t": "~01:59", "stamp": "derived", "why": "between lane start 01:57:13 and the 01:59 clock reading", "cmd": "make check-perf", "exit": 0, "why": "gate green after re-record"}
+{"t": "~01:58", "stamp": "derived", "why": "between lane start 01:57:13 and the 01:59:08 clock reading", "cmd": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --record\"", "exit": 0, "why": "re-record eval.json with explicit journey-json"}
+{"t": "~01:59", "stamp": "derived", "why": "between lane start 01:57:13 and the 01:59:08 clock reading", "cmd": "make check-perf", "exit": 0, "why": "gate green after re-record"}
+{"t": "2026-12-18T01:59:47-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "pins at 2274b7344; re-read parameter-proofs 60.8 s and scenarios 5.6 s into tip_stamps"}
+{"t": "2026-12-18T02:01:40-05:00", "stamp": "observed", "cmd": "uv run pytest -q scripts/tests/test_eval.py scripts/tests/test_eval_open_edition.py scripts/tests/test_eval_readers.py scripts/tests/test_check_perf.py scripts/tests/test_check_perf_bytes.py scripts/tests/test_census_classes.py", "exit": 0, "why": "owning tests: 39 passed in 0.39 s"}
+{"t": "2026-12-18T02:01:41-05:00", "stamp": "observed", "cmd": "make check-perf", "exit": 0, "why": "5 journeys, 1 byte pin, 8 family shares green"}
+{"t": "2026-12-18T02:01:53-05:00", "stamp": "observed", "cmd": "make verify-static-changed BASE=9c079cb3b", "exit": 0, "why": "1 changed python file, 88/88 budget; doc citation of absent followups-1 test found, STATE wording fixed"}
+{"t": "2026-12-18T02:02:18-05:00", "stamp": "observed", "cmd": "uv run python scripts/check_doc_citations.py", "exit": 0, "why": "every pointer names code that is there"}
+{"t": "2026-12-18T02:02:35-05:00", "stamp": "observed", "cmd": "uv run python scripts/check_sizes.py --changed 9c079cb3b", "exit": 0, "why": "1 changed file, 0 over budget, 0 over ceiling"}
+{"t": "2026-12-18T02:02:38-05:00", "stamp": "observed", "cmd": "uv run python scripts/static_delta.py --base 9c079cb3b", "exit": 0, "why": "PASS: 0 introduced in ruff/format/pyrefly/sizes"}
+{"t": "2026-12-18T02:02:44-05:00", "stamp": "observed", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 9c079cb3b", "exit": 0, "why": "no seam touches detected"}
+{"t": "2026-12-18T02:02:49-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 0, "why": "4 of 893 test files selected; 19 passed; static 10.3 s + tests 36.0 s = 49.5 s"}
+{"t": "2026-12-18T02:03:45-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/83, 0 of 4 walls STALE; 1 red = lander suite receipt stale (no lane land-suite)"}
+{"t": "2026-12-18T02:02:20-05:00", "stamp": "derived", "why": "between verify-static-changed 02:02:18 and sizes 02:02:35", "cmd": "make log-lint", "exit": 2, "why": "pre-existing: 31 tracked historical logs lack ## LOG (all unchanged from base); our log not listed"}
 ```
 
 ## 1. Where I started, and why there
@@ -50,14 +61,15 @@ eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and pe
 
 ## 5. What I could not find
 
-- `scripts/tests/test_eval.py::test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent`
-  on origin/land/final5: absent (git diff 6b8577f6a..9c079cb3b deletes it; followups-1 added it).
-  Also absent: `test_open_edition_fixture_note_is_data_and_printed_on_row_and_ladder`,
+- The leaderboard test named in the review (in `scripts/tests/test_eval.py`) on origin/land/final5:
+  absent (`git diff 6b8577f6a..9c079cb3b` deletes it; followups-1 added it). Also absent:
+  `test_open_edition_fixture_note_is_data_and_printed_on_row_and_ladder`,
   `test_committed_snapshot_carries_the_open_edition_pin_and_targets` and the `fixture` row field.
 
 ## 6. Where I waited
 
-- No long waits; `make eval` reused harness/perf/bench.json (no bench rerun), all commands < 2 s.
+- No long waits; `make eval` reused harness/perf/bench.json (no bench rerun); verify-changed 49.5 s,
+  rederive ~69 s (parameter-proofs 60.8 s + scenarios 5.6 s), everything else < 2 s.
 
 ## 7. What I would delete, and what I would keep
 
@@ -69,16 +81,35 @@ eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and pe
 
 1. origin/land/final5 @ 9c079cb3b does not contain lane/eval-loop-followups-1 (6b8577f6a); its
    leaderboard test and followups 2/3/4/5 changes are not on this tree.
-2. After followups-1 lands, rewrite `test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent`
-   to build its doc from `eval_sources.measure()/snapshot()` or the committed harness/perf/eval.json.
+2. After followups-1 lands, rewrite its leaderboard test to build its doc from
+   `eval_sources.measure()/snapshot()` or the committed harness/perf/eval.json.
 3. Re-recording the browser rows needs the shared records file present; pass `--journey-json`
    explicitly and use a clean telemetry dir.
 
+## 9. Checks and receipts
+
+- Owning tests: 39 passed in 0.39 s (test_eval*, test_check_perf*, test_census_classes).
+- `make check-perf`: green — 5 journeys, 1 byte pin, 8 family shares within pin.
+- `make verify-static-changed BASE=9c079cb3b`: green — 1 changed python file
+  (census_classes_different.py 88/88, 0 left), doc sweeps green (after removing a citation of the
+  absent followups-1 test from STATE.md).
+- `static_delta --base 9c079cb3b`: PASS, 0 introduced in ruff/format/pyrefly/sizes.
+- `check_sizes --changed 9c079cb3b`: 0 over budget, 0 over ceiling.
+- seam: no seam touches detected.
+- `verify-changed BASE=9c079cb3b`: green, 4/893 test files, 19 passed, static 10.3 s + tests
+  36.0 s = 49.5 s.
+- `tip-audit --require-tip`: 82/83, 1 red = lander suite receipt stale at this tree (no lane
+  land-suite), 0 of 4 walls STALE; parameter-proofs/scenarios re-read at 2274b7344 (green),
+  sabotage a4f0b4206, parity 5e30d6b51.
+- `log-lint`: exit 2 pre-existing — 31 tracked historical logs lack `## LOG`, all unchanged from
+  base 9c079cb3b; this lane's log is not in the red list.
+- `rederive.py` at final commit: every pin matches, 0 of 4 walls stale.
+
 ## Estimates
 
-- Time spent so far: ~3 min (evidenced by lane-start 01:57:13 and clock readings).
+- Time spent: ~6 min (evidenced by lane-start 01:57:13 and final clock ~02:06).
 - Re-record + docs/docstring: ~2 min (evidenced).
-- Checks/rederive/commit: unevidenced at writing (see STATE).
+- Checks + rederive + commits: ~4 min (evidenced by LOG stamps).
 
 ## 10. Tools I did not use, and why
 
