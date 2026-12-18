@@ -5,9 +5,10 @@
     load-bearing  earns its place -- a unique kill, a defect catch, a refusal code a reader is
                   shown, or a `# test-value: declare smoke|perf|oracle` reason.
                   DELETION RULE: never queued. Something measured names what it protects.
-    redundant     another test covers every break it notices (a strict-subset kill-set, or a twin
-                  whose costlier side is named).
-                  DELETION RULE: queued -- a named twin already holds the kill.
+    redundant     a body-identical twin (same canonical AST body and kill-set) names the
+                  costlier/unknown-cost side as the candidate. A kill-set subset or shadow with
+                  a different body is a candidate lead, never a redundancy warrant.
+                  DELETION RULE: queued -- the named body twin already holds the kill.
     unproven      inside a module a kill map covers, and none of the four signals earned it.
                   DELETION RULE: queued -- this is the mirror of the code: it fails with the code,
                   passes with the code, and no reader ever sees the difference.
@@ -156,14 +157,17 @@ PINNED: dict[str, tuple[int, str]] = {
         " distinct mutant; 411 rest on two or more and 207 on five or more. Read a low-share row"
         " as not-contradicted, not as a proved mirror. The first figure quoted for weak rows was"
         " 54, which was wrong -- kill_share counted killer nodeids instead of distinct mutants,"
-        " inflating every share and hiding exactly the weak rows an owner needs to see first",
+        " inflating every share and hiding exactly the weak rows an owner needs to see first."
+        " The 16 Dec subset-rule tightening moved every kill-set-shadow row from redundant to"
+        " unproven (a body-identical twin is now the only redundancy warrant); both classes queue,"
+        " so the pin is unchanged and the move is class honesty, not a deletion",
     ),
     "scripts/tests": (
         26,
         "THE FIRST PIN ON THIS ROOT -- it was unpinned-and-unmeasured until 16 Dec. The map of"
         " `backend/app/config.py` (12 mutants, 10 killed) made scripts/tests/test_config_explain.py"
         " and scripts/tests/test_kit_receipts.py detector files: a scripts test does import an app"
-        " module, so 26 tests here are now judgeable rows (22 unproven, 4 subset-redundant) rather"
+        " module, so 26 tests here are now judgeable rows (26 unproven, 0 body-identical twins) rather"
         " than unseen. It may only shrink; a rise with no new map is a regression.",
     ),
 }

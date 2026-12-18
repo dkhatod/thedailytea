@@ -164,8 +164,8 @@ def finding(report: Report) -> list[str]:
     return [
         f"unmeasured: {len(blind)} of {total_tests} tests — the model is BLIND, not exonerating: "
         f"{report.signals['kill-map']['modules']} app module(s) have a kill map",
-        f"redundant: {len(redundant)} of {total_tests} tests — another test covers every break they"
-        " notice; read it against the unmeasured count above, never alone",
+        f"redundant: {len(redundant)} of {total_tests} tests — an identical-body twin covers"
+        " every sampled break they notice; read it against the unmeasured count above, never alone",
         f"unproven: {len(unproven)} of {total_tests} tests — inside the modules a kill map covers,"
         " and no signal earned them",
         f"  their cost: {known_seconds:.1f}s known for {len(known)} of them; "
