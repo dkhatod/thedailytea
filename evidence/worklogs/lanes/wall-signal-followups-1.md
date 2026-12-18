@@ -1,12 +1,13 @@
 # wall-signal-followups-1 — work log
 
-**Wall clock:** 2026-12-18T01:38-05:00 → (close)   **Commands:** see LOG   **Guarded seconds:** 0.90 s signal (measured); verify-changed selected 40 test file(s)
-**Tip at start:** 9c079cb3b (floor) + merged lane/stale-wall-stamp-signal-1 @ 41397087c   **Tip at end:** d81132368 (code+docs+STATE; worklog/rederive commits after)   **Files touched:** scripts/tip_stamps.py, scripts/land_check.py, scripts/tests/test_wall_signal.py, scripts/tests/test_land_check.py, scripts/explain_gate_lane.py, docs/harness/HOWTO-tooling.md, docs/harness/REVIEW.md, docs/testing-and-deployment.md, STATE.md, this worklog
+**Wall clock:** 2026-12-18T01:38-05:00 → 02:28-05:00   **Commands:** see LOG   **Guarded seconds:** 0.90 s signal (measured); verify-changed selected 41 test file(s), 230 s tests; sabotage refresh 180.3 s
+**Tip at start:** 9c079cb3b (floor) + merged lane/stale-wall-stamp-signal-1 @ 41397087c   **Tip at end:** 630e4a727 (code+docs+derived census/quotes+refreshed sabotage certificate; the worklog/STATE word update is the docs commit after it)   **Files touched:** scripts/tip_stamps.py, scripts/land_check.py, scripts/tests/test_wall_signal.py, scripts/tests/test_land_check.py, scripts/explain_gate_lane.py, docs/harness/HOWTO-tooling.md, docs/harness/REVIEW.md, docs/testing-and-deployment.md, scripts/view.py, evidence/projection/census.json, docs/projection-layer-design.md, scripts/tip_stamps.json, STATE.md, this worklog
 
 ## LOG
 
 ```jsonl
-{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/wall-signal-followups-1 /tmp/wt-wsf1 origin/land/final5", "exit": 0, "why": "lane start at floor 9c079cb3b"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/wall-signal-followups-1 /tmp/wt-wsf1 origin/land/final5", "exit": 0, "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git rev-parse origin/land/final5", "exit": 0, "why": "floor 9c079cb3b; 41397087c not in it"}
 {"t": null, "stamp": "none", "cmd": "git merge --no-edit lane/stale-wall-stamp-signal-1", "exit": 0, "why": "41397087c not in the floor; fast-forward"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_wall_signal.py scripts/tests/test_land_check.py -q", "exit": 1, "why": "red-first at 41397087c: 4 failed, 32 passed (shallow truth + land_check stage absent)"}
 {"t": null, "stamp": "none", "cmd": "sed -i '' real WALLS mutation (add README.md to sabotage declared) && uv run pytest scripts/tests/test_wall_signal.py -q", "exit": 1, "why": "mutation proof: 2 real-wall tests fail, 13 other pass"}
@@ -18,6 +19,16 @@
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 9c079cb3b", "exit": 0, "why": "no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/83 pass; 1 red = lander suite receipt stale; 0 of 4 walls STALE"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 2, "why": "582 passed, 4 failed, 1 skipped in 257 s (280 s total): 3 census-stale reds after the explain_gate_lane edit + test_check_examples timing flake (green on re-run)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_check_examples.py::test_the_text_this_tool_prints_does_not_change_with_json -q", "exit": 0, "why": "flake green on re-run: 1 passed in 0.11s"}
+{"t": null, "stamp": "none", "cmd": "git commit -qm docs(lane): worklog (## LOG + §10) and STATE ...", "exit": 0, "why": "2195b1332"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census + projection quotes updated (100 in universe); report/stamps skipped dirty"}
+{"t": null, "stamp": "none", "cmd": "git commit -qm chore(rederive): census + projection quotes after explain_gate_lane step count and lane worklog", "exit": 0, "why": "b7b7edd32"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "report unchanged; walls-refresh re-read sabotage green 60/60 in 180.3 s; stamp at b7b7edd32"}
+{"t": null, "stamp": "none", "cmd": "git commit -qm chore(walls): refresh sabotage certificate at b7b7edd32 ...", "exit": 0, "why": "630e4a727; signal 4 walls current"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 9c079cb3b", "exit": 0, "why": "8 changed file(s) checked, 0 over budget, 0 over ceiling"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 9c079cb3b", "exit": 0, "why": "no seam touches detected"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/83 pass at 630e4a727; 1 red = lander suite receipt; 0 of 4 walls STALE"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 0, "why": "GREEN at 630e4a727: 593 passed, 1 skipped, 0 failed in 230 s (245.9 s total); 41 of 894 test files selected"}
 ```
 
 ## 1. Where I started, and why there
@@ -109,17 +120,26 @@ At the review's three followups (`reviews/stale-wall-stamp-signal-1.json`), read
   (evidence: both real-wall tests failed, 13 synthetic/other passed).
 - Owning tests after implementation: 4 files **101 passed in 52.96s**; `test_wall_signal.py` +
   `test_land_check.py` **36 passed in 9.94 s**.
-- `check_sizes --changed 9c079cb3b`: 7 changed files, **0 over budget / 0 over ceiling**
+- `check_sizes --changed 9c079cb3b`: 8 changed files, **0 over budget / 0 over ceiling**
   (`tip_audit.py` unchanged at 592/592). `static_delta --base 9c079cb3b`: **PASS**, 0 introduced.
   Seam: `no seam touches detected`, exit 0.
-- `make tip-audit ARGS=--require-tip`: 82/83 pass, **1 red = the lander's suite receipt**
-  (`evidence/suite_green.json` stale at this tree), 0 of 4 walls STALE.
+- `make tip-audit ARGS=--require-tip` at 630e4a727: 82/83 pass, **1 red = the lander's suite
+  receipt** (`evidence/suite_green.json` stale at this tree), 0 of 4 walls STALE.
 - `make verify-changed BASE=9c079cb3b` at d81132368: 40 of 894 test files selected, **582 passed,
   4 failed, 1 skipped, 257 s tests / 279 s total**: 3 reds are the stale
   `evidence/projection/census.json` after the `explain_gate_lane` edit
   (`test_projection_census`, `test_view`, `test_land_train_derived_docs`), 1 is the
-  `test_check_examples` stdout timing flake (same test passed in 0.11 s on re-run). Census is
-  re-derived after the worklog commit and the gate re-run at the final commit (below).
+  `test_check_examples` stdout timing flake (same test passed in 0.11 s on re-run).
+- `rederive.py` at 2195b1332 moved census: `tip_stamps.py` lines 504→539 / prints 19→22,
+  `land_check.py` lines 586→595 and `ir: ["tip_stamps"]`, `tip-audit` records 153→154 (this
+  worklog), `explain map` bytes 20179→20228; projection quotes updated `docs/projection-layer-design.md`
+  and `scripts/view.py`. Committed at b7b7edd32.
+- `rederive.py` at b7b7edd32 (clean tree): report unchanged, walls-refresh re-read **sabotage
+  green 60/60 in 180.3 s** (census is a sabotage input), stamp recorded at b7b7edd32; committed
+  `scripts/tip_stamps.json` at 630e4a727.
+- `make verify-changed BASE=9c079cb3b` at 630e4a727: **GREEN** — 41 of 894 test files selected,
+  **593 passed, 1 skipped, 0 failed, 230 s tests / 245.9 s total**; first line `wall-signal: 4
+  wall(s) current at 630e4a727`. Static 10.2 s; peak 1243 MB.
 - `make log-lint`: red tree-wide on 31 pre-existing tracked lane logs (other lanes; unchanged);
   our own `wall-signal-followups-1.md` is absent from the red list (own green).
 
