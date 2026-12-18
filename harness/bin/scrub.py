@@ -93,8 +93,8 @@ def cmd_scrub(a) -> int:
             for label, rx in SCRUB_PATTERNS:
                 m = rx.search(line)
                 if m:
-                    if label == "email" and emails.reserved_domain(m.group()):
-                        continue  # RFC 2606/6761 name: it cannot resolve to a person
+                    if label == "email" and emails.non_identifying(m.group()):
+                        continue  # a reserved name or a synthetic fixture shape cannot identify
                     if label == "email" and "://" in line:
                         continue  # user:pass@host database URL
                     if label == "email" and CORPUS_STEM.search(line):

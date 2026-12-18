@@ -7,7 +7,7 @@ lane-side `scripts/explain_provenance_rows.json`; source overlaps resolved and d
 re-derived at the final commit). Worktree `/tmp/wt-ep1p4`; branch
 `lane/extraction-probes-1-pass4`; worklogs `evidence/worklogs/lanes/extraction-probes-1.md`,
 `-pass2.md`, `-pass3.md`, `-pass4.md`; raw data
-`/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow/records/studies/data/extraction-probes-1/`;
+`harness-local/agent-workflow/records/studies/data/extraction-probes-1/`;
 study `records/studies/extraction-probes-1-2026-12-17.md`; ledger
 `records/studies/library-decisions-2026-12-17.md`. No merge, no push; commit on the branch;
 land-suite/verify-fast/verify-full never run.
