@@ -147,16 +147,16 @@ def report_path(work: Path, iteration: int, index: int) -> Path:
 
 
 def db_server() -> Any:
-    """The repo's one owner of scratch databases (`backend/tests/db_server.py`).
-
-    Imported late and by **path**, because the name is ambiguous: `backend/tests` and
-    `harness/tests` both import as `tests` (the root `conftest.py` exists for that reason), so
-    `from tests import db_server` reads whichever tree was imported first and raises
-    `ImportError` in a session that holds both — which is exactly what `make verify-fast` runs.
-    `db_server.py` imports nothing from its own package, so one file by path is the whole module.
-    """
-    if str(BACKEND) not in sys.path:
-        sys.path.insert(0, str(BACKEND))
+    """The repo's one owner of scratch databases, by path: the `tests` name can be shadowed."""
+    if str(BACKEND) in sys.path:
+        sys.path.remove(str(BACKEND))
+    sys.path.insert(0, str(BACKEND))
+    tests_mod = sys.modules.get("tests")
+    if tests_mod is not None and not str(getattr(tests_mod, "__file__", "")).startswith(
+        str(BACKEND)
+    ):
+        for key in [k for k in sys.modules if k == "tests" or k.startswith("tests.")]:
+            sys.modules.pop(key, None)
     name = "tdt_backend_db_server"
     loaded = sys.modules.get(name)
     if loaded is not None:
