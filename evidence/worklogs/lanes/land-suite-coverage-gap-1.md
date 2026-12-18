@@ -23,6 +23,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree, 00eb41a9a)", "exit": 0, "why": "report unchanged; walls-refresh re-read 4 walls in 363 s (sabotage 66/69 red 3 BASELINE RED, others green)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base 8b4a44baa (first run at 637e2272b)", "exit": 2, "why": "static red twice (E501 in touched land_train, 4 unmarked comments); then 3 tests failed: scripts_inventory drift + setup prerequisites"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write && uv run python scripts/check_comments.py --changed 8b4a44baa", "exit": 0, "why": "static gates fixed: context-map 667 docs, 0 unmarked comments"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base 8b4a44baa (final at cac9ca379)", "exit": 0, "why": "green: 779 passed, 0 failed, 1 skipped; static 23.9 s + tests 541.5 s = 571.4 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/scripts_inventory.py --check && scripts/context_map.py --check && scripts/adr_index.py --check && scripts/concepts.py --check", "exit": 0, "why": "derived pins green at final commit"}
 ```
 
 ## 1. Where I started, and why there
@@ -70,6 +72,8 @@ The old receipt shape's implicit promise (`suite_green` meaning scripts/tests) �
 - Scratch clean tree new gate: 1.8 s for 3 tests across all three dirs; red probe caught in <2 s — evidenced.
 - Local whole-suite at default laptop-shared 2 workers: unevidenced estimate ~25–28 min (old scripts receipt alone was 942 s at 2 workers).
 - verify-changed first run at 637e2272b: 776 passed, 3 failed, 1 skipped in 589 s after two static reds (pre-existing E501 in touched land_train; 4 unmarked comments in land_suite_config) and a stale context-map; the 3 failures were scripts_inventory line-count drift and the land-suite setup prerequisites allowlist (all three fixed in the final commits).
+- verify-changed FINAL at cac9ca379: green — 779 passed, 0 failed, 1 skipped; static 23.9 s + tests 541.5 s = 571.4 s (selected 57 of 881 test files, 8 changed test files run themselves).
+- Derived pins at FINAL: scripts_inventory/context_map/adr_index/concepts/check_comments all green; rederive.py ran green at dff1b0ad5 before the final context-map+stamp commits; tip-audit 91/92 with the only red = stale suite receipt (lander earns it), 0 of 4 walls stale.
 - Walls refresh at 00eb41a9a: 363 s elapsed for 4 walls (sabotage 239.3 s red 66/69, 3 BASELINE RED; parameter-proofs 72.9 s green; scenarios 8.7 s green; parity 11.2 s green) — evidenced by /tmp/lscg1-rederive2.log.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
