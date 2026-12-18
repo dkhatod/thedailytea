@@ -4,8 +4,8 @@
 **Tip at start:** 08386e4eb (`origin/land/final5`); base branch `lane/verify-changed-skip-blind-1` @ cff76db41.
 **Tip at end:** this branch's HEAD.
 **Files touched:** `scripts/skip_guard.py`, `scripts/verify_changed.py`,
-`scripts/tests/test_skip_guard.py`, `scripts/tests/test_verify_changed.py`,
-`scripts/tests/test_verify_changed_selection.py`, `docs/harness/HOWTO-tooling.md`,
+`scripts/tests/test_skip_guard.py`, `scripts/tests/test_verify_changed_selection.py`,
+`docs/harness/HOWTO-tooling.md`,
 `docs/projection-layer-design.md`, `evidence/projection/census.json`,
 `scripts/scripts_inventory.json`, `scripts/tip_stamps.json`, `STATE.md`, this log.
 
@@ -24,6 +24,10 @@
 {"t": "05:05:31", "stamp": "observed", "cmd": "git commit chore(lane): lint, projection census 486->501 lines, doc count", "exit": 0, "why": "commit (cd9a75866)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "pins: scripts_inventory skip_guard 264 / verify_changed 501"}
 {"t": null, "stamp": "none", "cmd": "mutation A/B/C/D (see evidence/vcsb-p2-mutations.txt)", "exit": 1, "why": "each reverted fix makes its test red; restored"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh (sabotage 64/64 BITE, scenarios 49)", "exit": 0, "why": "refresh after test relocation + census pin"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=08386e4eb", "exit": 0, "why": "final: green 357 passed, 0 failed, 1 skipped in 444.7 s"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest test_skip_guard.py test_verify_changed.py test_verify_changed_selection.py test_land_check.py -q", "exit": 0, "why": "final owning: 73 passed in 58.26 s"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "86/87, 0/4 STALE, sole red = lander suite_green receipt"}
 ```
 
 ## 1. Where I started, and why there
@@ -62,6 +66,10 @@ followups real) matched the checked-out tree at cff76db41 and the review's repro
   running `evidence/projection/census.py`, updating the projection doc row, then walls-refresh.
 - Initially scanned 814 files with a script that printed raw skip reasons; the first output exceeded
   the read cap and had to be redirected to a file and chunked. Price ~2 min, no code impact.
+- Added the fallback test to `test_verify_changed.py`, which is a sabotage-discovered guard file:
+  adding a `def test_` there made `make sabotage` report 1 UNCOVERED (64/64 BITE) and sign red;
+  moved the test to `test_verify_changed_selection.py` where the catalogue does not discover guards,
+  re-read sabotage (315 s), green 64/64 BITE. Price ~11 min including the two reads.
 
 ## 5. What I could not find
 - No `scripts/tests/test_land_precheck.py` on this floor (brief said "if present"); owning land
@@ -69,8 +77,10 @@ followups real) matched the checked-out tree at cff76db41 and the review's repro
   without guessing from the brief.
 
 ## 6. Where I waited
-- `make verify-changed BASE=08386e4eb`: 449 s (425.9 s tests) — the 27-file selection the lane owns.
-- Wall refresh (sabotage + scenarios) after the fix: ~min, see final stamps.
+- `make verify-changed BASE=08386e4eb`: 449 s first (425.9 s tests, 3 failures from stale
+  census/walls); final run 444.7 s (417.3 s tests) green 357/0/1.
+- Wall refreshes: 337 s (sabotage red with 1 UNCOVERED before test relocation), 315 s + 266.8 s
+  (sabotage green 64/64 BITE); scenarios 14.6 s.
 
 ## 7. What I would delete, and what I would keep
 - Delete the duplicated private-guard phrase copies: a new whole-file private guard should call the
@@ -95,7 +105,14 @@ followups real) matched the checked-out tree at cff76db41 and the review's repro
   C 1 failed in 7.80 s; D 1 failed in 0.62 s.
 - Red-first: skip_guard 6 failed/8 passed; verify_changed new tests 2 failed/1 passed (evidenced:
   transcript and evidence summary).
-- Final `make verify-changed` and wall refresh numbers: see final STATE / evidence log.
+- Final `make verify-changed BASE=08386e4eb` at fd65ba8ac: exit 0 green — 357 passed, 0
+  failed, 1 skipped in 444.7 s (static 21.8 s + tests 417.3 s), 27 of 903 files selected.
+- Final owning tests: 73 passed in 58.26 s.
+- `check_sizes --changed 08386e4eb`: 8 changed files, 0 over budget, 0 over ceiling;
+  `static_delta --base 08386e4eb`: PASS (0 introduced); seam exit 0; `rederive` clean at
+  fd65ba8ac (0 of 4 walls to re-read); `tip-audit --require-tip`: 86/87, 0/4 STALE, sole red
+  is the lander's stale suite_green receipt; log-lint: own log 0 defects (whole-tree exit 1 is
+  the pre-existing `verify-changed-plugin-edges-1.md` §10 red).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find` — not_used (the brief named the exact files and rot location)
