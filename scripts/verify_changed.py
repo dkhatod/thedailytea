@@ -40,6 +40,18 @@ and `backend/vulture_whitelist.py`. When it cannot attribute a change it prints 
 the whole suite instead. A scoped gate that
 silently ran fewer tests than the risk would be worse than the slow one it replaced.
 
+**A skipped owning test is not a pass.** Measured 18 Dec (rot #9, review-edition-api-leak-1):
+without `TEST_DATABASE_URL` the gate exited 0 and printed green — 44 passed, 20 skipped — while
+all 19 selected `test_edition_api.py` DB tests skipped invisibly. The receipt now reports
+`passed/failed/skipped` from the observed run's `test_results` rows, and the gate exits 2
+NOT MEASURED naming the file(s), the skip reason and the missing env var when a selected test
+skipped for a required environment (any `TEST_DATABASE_URL`/`DATABASE_URL`-style name) or when
+a selected file's every test skipped for a reason that is not a private-material guard. Whole-file
+private-material skips (absent `harness-local/` corpus/showcase/reel, the fresh-clone
+`requires_private_material` reasons) stay green-allowed; the rule is one owner,
+`scripts/skip_guard.py`. When no observed run exists (a fake runner in a test, the frontend
+target) the line says `skips not measured` rather than inventing a count.
+
 **The plan is the receipt's file list, and it is printed after the verdict.** The discovery layer
 (`make find`, `measure`, `owns`) was unused because nothing broke when a lane skipped it, so the
 one place every lane already stands now says what it ran: the test files attributable to the diff,
@@ -81,7 +93,7 @@ import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
-from scripts import impact_frontend  # noqa: E402
+from scripts import impact_frontend, skip_guard  # noqa: E402
 from scripts.impact import MAX_LIST, Selection, selector_closure  # noqa: E402
 from scripts.impact import select as impact_select  # noqa: E402
 
@@ -301,6 +313,75 @@ def _record_shadow(base: str, pr: str) -> None:
     )
 
 
+def _run_rows(run_file: Path) -> dict[str, list[dict[str, object]]] | None:
+    """Per-file test rows of the observed run this stage performed, or None when unobserved.
+
+    The observed child publishes its run id to `run_file` and folds outcome/skip_reason rows into
+    the lake; reading those rows is how the gate sees a skipped owning test instead of trusting
+    pytest's counts line. None means no observed run existed (a fake runner in a unit test, or the
+    frontend target, which has no observer): the receipt then says `skips not measured`.
+    """
+    from tdt_test_visibility import lake, verify_selection
+
+    run_id = verify_selection.run_id_from_pointer(run_file)
+    if not run_id:
+        return None
+    conn = lake.connect(read_only=True)
+    try:
+        rows = conn.execute(
+            "SELECT file, outcome, reason_code, skip_reason FROM test_results WHERE run_id = ?",
+            [run_id],
+        ).fetchall()
+    finally:
+        conn.close()
+    grouped: dict[str, list[dict[str, object]]] = {}
+    for file_name, outcome, reason_code, skip_reason in rows:
+        grouped.setdefault(str(file_name or ""), []).append(
+            {"outcome": outcome, "reason_code": reason_code, "skip_reason": skip_reason}
+        )
+    return grouped
+
+
+def _audit_run(found: Selection, kind: str, run_file: Path) -> skip_guard.Audit:
+    """The skip audit for one stage's observed run: its counts and any NOT MEASURED refusal."""
+    try:
+        rows = _run_rows(run_file)
+    except Exception as exc:  # a run id exists, so unreadable rows are NOT MEASURED, not green
+        return skip_guard.Audit(
+            False,
+            0,
+            0,
+            0,
+            f"the observed run's test results could not be read ({type(exc).__name__}: {exc})",
+        )
+    if rows is None:
+        return skip_guard.Audit(False, 0, 0, 0, "")
+    # The selected path names its files up front. The whole-suite fallback did not, and passing
+    # `expected=()` skipped the whole-file rule there; its observed files are the expected set.
+    expected = tuple(found.tests) if kind == SELECTED else tuple(rows)
+    return skip_guard.audit_rows(rows, expected=expected)
+
+
+def _refusal_for(code: int, audit: skip_guard.Audit) -> str:
+    """The refusal sentence to print for a child code, or "" when a red is a counted failure.
+
+    A child exit 0 is audited for skips. The observer exits 2 when it saw a child exit 0 but its
+    observed run is not green (a one-file selection whose only test skipped is the common shape),
+    and make also collapses any failing recipe to 2: print the named NOT MEASURED sentence for
+    the former, never over a counted failure.
+    """
+    if code == 0 or (code == 2 and audit.failed == 0):
+        return audit.refusal
+    return ""
+
+
+def _counts(audit: skip_guard.Audit) -> str:
+    """`N passed, N failed, N skipped`, or `skips not measured` when no observed run exists."""
+    if not audit.measured:
+        return "skips not measured"
+    return f"{audit.passed} passed, {audit.failed} failed, {audit.skipped} skipped"
+
+
 def _run_stage(
     found: Selection,
     kind: str,
@@ -322,12 +403,19 @@ def _run_stage(
             )
         code, seconds = _run([_suite_target(found)], run, env=_child_env(run_file))
         _record_selection(found, kind, run_file, pr)
+        audit = _audit_run(found, kind, run_file)
+        refusal = _refusal_for(code, audit)
+        if refusal:
+            code = 2
         print(
-            f"verify-changed: whole suite {verdict(code)}"
+            f"verify-changed: whole suite {'NOT MEASURED (skips)' if refusal else verdict(code)}"
+            f" · {_counts(audit)}"
             f" · static {static_seconds:.1f} s + suite {seconds:.1f} s"
             f" = {time.monotonic() - started:.1f} s"
             f" · floor make {_suite_target(found)}"
         )
+        if refusal:
+            print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return code
     missed = found.universe - len(found.tests)
     print(
@@ -341,16 +429,23 @@ def _run_stage(
         env=_child_env(run_file),
     )
     _record_selection(found, kind, run_file, pr)
+    audit = _audit_run(found, kind, run_file)
+    refusal = _refusal_for(code, audit)
+    if refusal:
+        code = 2
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
     # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
-        f"verify-changed: {verdict(code)}"
+        f"verify-changed: {'NOT MEASURED (skips)' if refusal else verdict(code)}"
+        f" · {_counts(audit)}"
         f" · static {static_seconds:.1f} s + tests {tests_seconds:.1f} s"
         f" = {time.monotonic() - started:.1f} s"
         f" · selected by {found.rule or 'imports'}"
         f" · {found.cap_cost()}"
         f" · selection {found.command()}"
     )
+    if refusal:
+        print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
     return code
 
 

@@ -74,6 +74,41 @@ def run_row(run_id: str | None) -> dict[str, object] | None:
     }
 
 
+def skip_refusal(run_id: str | None) -> str:
+    """The env-required skip refusal for one observed truth run's `test_results` rows, or "".
+
+    The truth run legitimately carries whole-file private-material guards, so only the env rule
+    applies here (`skip_guard.audit_rows` with no expected file list): a skip whose reason names
+    a required environment variable refuses the receipt. Fail-soft: a missing lake or an
+    unreadable table reads as no row to audit, never a crash.
+    """
+    if not run_id:
+        return ""
+    try:
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+        import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
+
+        conn = lake.connect(read_only=True)
+    except Exception:
+        return ""
+    try:
+        rows = conn.execute(
+            "SELECT file, outcome, reason_code, skip_reason FROM test_results WHERE run_id = ?",
+            [run_id],
+        ).fetchall()
+    except Exception:
+        return ""
+    finally:
+        with suppress(Exception):
+            conn.close()
+    grouped: dict[str, list[dict[str, object]]] = {}
+    for file_name, outcome, reason_code, skip_reason in rows:
+        grouped.setdefault(str(file_name or ""), []).append(
+            {"outcome": outcome, "reason_code": reason_code, "skip_reason": skip_reason}
+        )
+    return skip_guard.audit_rows(grouped).refusal
+
+
 def published_run_id(path: Path) -> str | None:
     """The run id `observe run` published to the caller's private file, or ``None``."""
     try:

@@ -738,3 +738,85 @@ def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     out = capsys.readouterr().out
     assert "review refused" in out and "did not run" in out, out
     assert calls == []
+
+
+def test_the_owner_tests_summary_names_the_skip_refusal_not_a_green_line(
+    tmp_path: Path,
+) -> None:
+    """Rot #9 in land-check's summary: a verify-changed exit 2 NOT MEASURED is the line shown."""
+    output = (
+        "tests: 10 passed, 0 failed, 0 error, 0 deselected, 19 skipped · 5 s · peak 240 MB"
+        " · exit 0\n"
+        "verify-changed: NOT MEASURED (skips) · 10 passed, 0 failed, 19 skipped · static 0.0 s\n"
+        "verify-changed: exit 2 — NOT MEASURED: skipped tests name a missing required environment:"
+        ' backend/tests/test_edition_api.py — "no TEST_DATABASE_URL (set it to a disposable'
+        ' Postgres)" — set TEST_DATABASE_URL\n'
+    )
+
+    def refused(argv, *, cwd=None, timeout=None):
+        return Ran(2, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, refused)
+    assert ran.code == 2
+    assert detail.startswith("verify-changed: exit 2 — NOT MEASURED"), detail
+    assert "missing required environment" in detail, detail
+
+
+def _observed_skip_repo(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    rows: list[tuple[str, str, str]],
+    passed: int,
+):
+    """A temp repo and lake holding one green truth run with the given skipped rows."""
+    root = _repo(tmp_path)
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    writer = lake.connect()
+    writer.execute(
+        "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
+        " VALUES ('run-skip', 'land-suite', 0, 'green', ?, 0, ?, 0)",
+        [passed, len(rows)],
+    )
+    writer.execute(
+        "INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('run-skip', ?, false)",
+        [land_check.head_sha(root)],
+    )
+    for index, (file_name, reason, reason_code) in enumerate(rows):
+        writer.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, outcome, reason_code, skip_reason)"
+            " VALUES ('run-skip', ?, ?, 'skipped', ?, ?)",
+            [f"{file_name}::test_{index}", file_name, reason_code, reason],
+        )
+    writer.close()
+    return root
+
+
+def test_land_suite_refuses_an_observed_skip_that_names_a_missing_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The same false-green shape at the land floor: 19 DB tests skipped is not a green receipt."""
+    rows = [
+        (
+            "backend/tests/test_edition_api.py",
+            "no TEST_DATABASE_URL (set it to a disposable Postgres)",
+            "env",
+        )
+    ] * 19
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "TEST_DATABASE_URL" in out, out
+    assert "test_edition_api" in out, out
+    assert not (root / land_check.RECEIPT).exists()
+
+
+def test_land_suite_keeps_a_private_material_skip_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [("backend/tests/test_x.py", "the private corpus is absent", "private")]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 1

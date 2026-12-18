@@ -34,6 +34,29 @@ ARGS=check-comments` is the gate's own page; a sweep deletes comments for one ar
 row with `ARGS='--write --area <name>'`. `ruff`'s `ERA`/`TD`/`FIX` remain the first layer for
 commented-out code and TODOs; this gate is the one that counts prose.
 
+## A skipped owning test is not a pass — `verify-changed` / `land-check` exit 2 NOT MEASURED
+
+Rot #9 (18 Dec): without `TEST_DATABASE_URL`, `make verify-changed` exited 0 and printed green —
+44 passed, 20 skipped — while all 19 selected `test_edition_api.py` tests skipped invisibly. The
+receipt now carries `passed, failed, skipped` from the observed run's `test_results` rows, and the
+gate exits 2 NOT MEASURED naming the file(s), the skip reason and the env var when a selected test
+skipped for a required environment (`TEST_DATABASE_URL`, `DATABASE_URL`, …) or when every test in
+a selected file skipped for anything other than absent private material. The same whole-file rule
+applies to the observed rows of a `verify-fast` whole-suite fallback, and an observer-indeterminate
+exit 2 (a one-file selection whose only test skipped) still prints the named NOT MEASURED sentence.
+Whole-file private-material guards — the `requires_private_material` reasons from
+`fresh-clone-corpus-red-1` (absent `harness-local/` corpus/showcase/reel), the saved-day, review
+bundle, taste-ledger and answer-key guards — stay green-allowed; the marker set is derived from the
+tree's actual whole-file guards and `scripts/tests/test_skip_guard.py` scans the tree so a new
+private guard cannot silently miss it. The directory appears only as concrete asset prefixes, never
+bare `harness-local/`, so an env failure mentioning it still refuses. `land-check`'s
+`owner-tests` inherits the refusal and prints it, and `land-suite` refuses (exit 2, no receipt)
+when a junit `<skipped>` message **or child text** names a required env var (module-level
+`allow_module_level` skips put the reason in the text). One owner: `scripts/skip_guard.py`.
+Fix a red by setting the named env var (e.g. `TEST_DATABASE_URL` for a disposable Postgres); a
+run with no observed run (the frontend target, a fake runner in a test) prints
+`skips not measured`, never an invented zero.
+
 ## `make quick` - the four stages a lane may run before a commit
 
 `make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that wanted to know "did *I*
