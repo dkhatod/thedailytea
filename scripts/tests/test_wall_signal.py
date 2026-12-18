@@ -306,6 +306,34 @@ def test_a_shallow_checkout_refuses_an_unverifiable_sha_and_names_the_deepen_rem
     assert "1 wall(s) current" in capsys.readouterr().out
 
 
+def test_a_shallow_checkout_does_not_excuse_a_sha_less_stamp(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Followup 1 of the review: the shallow excuse needs a `sha` to excuse.
+
+    A stamp with no `sha` and HEAD's recorded input digest is provably malformed, not
+    unverifiable: a full clone reds the same stamp (`its sha (none) names no commit in this
+    checkout`). `rev-parse --verify (none)^{commit}` fails for an empty sha too, so the shallow
+    branch used to excuse it as NOT MEASURED (exit 2) — depth must not change the answer for a
+    stamp that names no commit anywhere.
+    """
+    source = _stamped(_repo(tmp_path, monkeypatch))
+    clone = _shallow_clone(source, tmp_path)
+    _one_wall_on(clone, monkeypatch)
+    stamps = json.loads((clone / "tip_stamps.json").read_text(encoding="utf-8"))
+    stamps["wall"]["sabotage"].pop("sha")
+    (clone / "tip_stamps.json").write_text(json.dumps(stamps, indent=2) + "\n", encoding="utf-8")
+    tip_audit.git(
+        "-c", "user.email=a@b.c", "-c", "user.name=t", "commit", "-qam", "drop the sha", root=clone
+    )
+
+    assert tip_stamps.signal(clone) == 1
+    page = capsys.readouterr().out
+    assert "wall-signal: RED" in page and "sabotage" in page, page
+    assert "its sha (none) names no commit" in page, page
+    assert "NOT MEASURED" not in page, f"a malformed stamp is not unverifiable: {page}"
+
+
 def test_a_shallow_checkout_with_a_moved_input_still_reds_stale(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:

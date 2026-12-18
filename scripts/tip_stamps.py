@@ -454,8 +454,12 @@ def signal(root: Path = ROOT) -> int:
             continue
         sha = str(stamp.get("sha") or "")
         recorded = str(stamp.get("inputs") or "")
+        # `and sha`: a stamp that names no commit is malformed, not unverifiable — `rev-parse`
+        # fails for an empty sha too, so without this the shallow excuse coerced it to NOT MEASURED
+        # (exit 2) where a full clone reds it (review wall-signal-followups-1, followup 1).
         if (
             shallow
+            and sha
             and recorded
             and tip_audit.inputs_digest(paths, root) == recorded
             and not tip_audit.git(
