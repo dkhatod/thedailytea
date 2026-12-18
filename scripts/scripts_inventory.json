@@ -4027,7 +4027,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": null
+      "last_change": "2026-12-17"
     },
     "seam_impact": {
       "role": "library",

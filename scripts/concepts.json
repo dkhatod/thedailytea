@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1200,
-  "inline": 1536,
+  "shared": 1203,
+  "inline": 1533,
   "total": 2736
  },
  "concepts": [
@@ -11858,6 +11858,16 @@
    "lines": 60
   },
   {
+   "name": "Name",
+   "kind": "class",
+   "path": "scripts/reachable_graph.py",
+   "symbol": "Name",
+   "area": "scripts",
+   "purpose": "Dotted-name resolution: one table, built once, so `import harness.core.proc` means a file.",
+   "consumers": 3,
+   "lines": 42
+  },
+  {
    "name": "append",
    "kind": "function",
    "path": "scripts/life_sources.py",
@@ -11908,16 +11918,6 @@
    "lines": 11
   },
   {
-   "name": "Name",
-   "kind": "class",
-   "path": "scripts/reachable_graph.py",
-   "symbol": "Name",
-   "area": "scripts",
-   "purpose": "Dotted-name resolution: one table, built once, so `import harness.core.proc` means a file.",
-   "consumers": 2,
-   "lines": 42
-  },
-  {
    "name": "Ran",
    "kind": "class",
    "path": "scripts/ops_types.py",
@@ -11954,6 +11954,26 @@
    "symbol": "cut",
    "area": "scripts",
    "purpose": "The cut a number was taken at: sha256 and byte size of exactly what this page read.",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
+   "name": "modules",
+   "kind": "function",
+   "path": "scripts/reachable_graph.py",
+   "symbol": "modules",
+   "area": "scripts",
+   "purpose": "Every module this tool judges, keyed by its repo-relative path.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
+   "name": "path_roots",
+   "kind": "function",
+   "path": "scripts/reachable_graph.py",
+   "symbol": "path_roots",
+   "area": "scripts",
+   "purpose": "The `sys.path` roots, from `harness/harness.toml` -- the owner of that fact, not a copy.",
    "consumers": 2,
    "lines": 11
   },
@@ -12006,6 +12026,16 @@
    "purpose": "Gate runs from the lake, with their branch and sha.",
    "consumers": 2,
    "lines": 33
+  },
+  {
+   "name": "test_files",
+   "kind": "function",
+   "path": "scripts/reachable_graph.py",
+   "symbol": "test_files",
+   "area": "scripts",
+   "purpose": "Every test module under a `tests/` directory that could hold an edge into the universe.",
+   "consumers": 2,
+   "lines": 19
   }
  ]
 }
