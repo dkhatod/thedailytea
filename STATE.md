@@ -1,20 +1,16 @@
 # STATE — lane/ci-green-after-land75-1
 
-Floor: 08386e4eb (origin/land/final5). Branch: lane/ci-green-after-land75-1.
+Floor: 08386e4eb. Branch lane/ci-green-after-land75-1.
+
+## Fixed so far
+- evidence namespace leak in test_land_train_derived_docs (6 sys.modules entries) + bare evidence imports in lanes_claims/life_sources; red-first tests.
+- backend CI job installs Chromium before the floor; workflow audit comments; docs updated; new workflow test.
+- land-75 regression in backend/app/http_compression.py: `_AcceptEncodingPreference` copied scope, hiding `scope["route"]` from outer HttpSpanMiddleware (every span recorded `/{unmatched}`; CI PR verify-fast red on test_telemetry_defaults). Mutates headers in place; test isolated to this process's own telemetry file.
 
 ## Next command
-- Fresh-clone proof at lane tip (workflow steps + TDTOBS_PROFILE=laptop-solo to mirror a 4-vCPU runner):
-  `make land-check BASE=db5085eb`, `make land-check BASE=9c079cb3b`, `make land-suite`.
-- Then update worklog with the proof outputs, rederive, and run final checks.
+- Fresh-clone proof at tip D (workflow steps, TDTOBS_PROFILE=laptop-solo): land-check db5085eb, land-check 9c079cb3b, land-suite.
+- Update worklog with exact outputs, rederive, final checks (verify-changed, sizes, static_delta, seam, log-lint, tip-audit).
 
-## Open questions
-- `BASE=9c079cb3b` selects 642 python test files; under the 600 s / 4 000 MB `make tests` observer
-  cap (known record, do not edit land_check's cap) the local 4-worker run may hit the timeout. Record
-  the exact exit, never mask it.
-- `BASE=db5085eb` python fallback is `make verify-fast`, owner-tests step timeout 900 s; record.
-
-## Fixed
-- census test no longer leaks `sys.modules['evidence']` namespace (6 modules); lanes_claims and
-  life_sources import `from scripts import evidence`; tests in test_lanes/harness test_life.
-- backend CI job installs Chromium before the floor; workflow comments audit all jobs; doc updated;
-  new check `harness/tests/test_verify_jobs_browser.py`.
+## Open question
+- Push base 9c079cb3b selected 644 python files; CI push run killed at the known 600 s/4000 MB observer cap
+  (artifact run 20261218T070739: 4790 passed/1 failed/128 skipped, receipt exit 124, 599.5 s). Record local result; do not edit the cap.

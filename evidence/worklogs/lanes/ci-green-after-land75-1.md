@@ -8,7 +8,8 @@ browser) and two `scripts/tests/test_lanes.py` reds in CI's fresh clone.
 ## LOG
 
 ```jsonl
-{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/ci-green-after-land75-1 /tmp/wt-cig75 origin/land/final5", "exit": 0, "why": "lane start at 08386e4eb"}
+{"t": "~03:02", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/ci-green-after-land75-1 /tmp/wt-cig75 origin/land/final5", "exit": 0, "why": "create the worktree at 08386e4eb"}
 {"t": null, "stamp": "none", "cmd": "gh run view 50245251859; gh run view 50245259488", "exit": 0, "why": "read both red jobs: backend owner-tests exit 2 (362 s PR / 673 s push), land-suite 2 failed of 2158"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q scripts/tests/test_lanes.py -k 'worktree_says or listing_names' (fresh clone at 08386e4eb)", "exit": 0, "why": "isolated run passed — the red is order-dependent, not path-dependent"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q scripts/tests/test_land_train_derived_docs.py::test_census_consumer_counts_never_count_mutable_state scripts/tests/test_lanes.py::test_a_worktree_says_which_checkout_it_is_reading scripts/tests/test_lanes.py::test_the_listing_names_the_evidence_and_runs_dirs (fresh clone)", "exit": 1, "why": "reproduced both CI reds: shared NOT MEASURED (AttributeError: module 'evidence' has no attribute 'shared_checkout')"}
