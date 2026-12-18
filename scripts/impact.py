@@ -63,8 +63,9 @@ A change the ladder cannot place is a **fallback** -- ``→ cannot attribute thi
 change — <reason>`` -- and ``verify-changed`` runs the whole suite rather than a
 selection. Four limits remain, and they are the tree's and the graph's, not the
 rung's: a tree that declares no ``[visibility] path_roots`` (``no layout:``), a
-file a declared load site opens (``load site:``), a deleted path no statement or
-base-tree file names (``deletion:``), and a file nothing static reaches, whose only
+file a declared load site opens that no ``[[visibility.data_edges]]`` row names
+(``load site:``), a deleted path no statement or base-tree file names (``deletion:``),
+and a file nothing static reaches, whose only
 consumer may be a subprocess, a fixture or nobody (``no importer:``). The blind
 fallback names the file and the two ways out -- declare the real consumer in
 ``[[visibility.data_edges]]``, or pin it with a reason in
@@ -287,11 +288,16 @@ def declared_tests(matched: tuple[str, ...], edges: tuple[DataEdge, ...]) -> tup
 
 
 def load_site_files(root: Path) -> set[str]:
-    """The files a declared load site opens by path, and the loader that opens them."""
+    """The files a declared load site opens by path.
+
+    **Not the loader.** `host.py` is imported like any other module, so its importers are the
+    real edge a change to it needs; adding it here printed `load site: backend/app/plugins/host.py
+    is opened by path, not imported` for a file the graph already attributes, and handed the
+    whole test tree back. The loader is still named by `declared_load_sites`, the report's question.
+    """
     found: set[str] = set()
     for site in selector_closure.LOAD_SITES:
         found.update(str(path.relative_to(root)) for path in root.glob(site.glob) if path.is_file())
-        found.add(site.loader)
     return found
 
 
@@ -525,7 +531,13 @@ def select(root: Path, base: str) -> Selection:
                 " it, so nothing here reaches it"
             ),
         )
-    loaded = sorted(set(touched) & load_site_files(root))
+    # A load site a declared data edge names is attributed by that row, not handed back: the
+    # plugin packages are path-opened *and* declared (`plugins/<id>/**` -> the tests that load
+    # them), and this rung used to run first, so declaring the edge selected nothing. What is
+    # left is the load site with no declared row, and that one still refuses loudly.
+    loaded = sorted(
+        path for path in touched if path in load_site_files(root) and not is_declared(path, edges)
+    )
     if loaded:
         return replace(
             selection,

@@ -29,7 +29,7 @@ PINS = ROOT / "scripts" / "blind_pins.json"
 #: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
 #: pin that recomputes itself pins nothing. The count may only fall; a new blind file needs a reason
 #: *and* this owner-visible bump argued in review.
-BLIND_PINNED = 15
+BLIND_PINNED = 14
 
 
 def _pins() -> dict[str, object]:
@@ -113,6 +113,75 @@ def test_the_checkout_declares_valid_edges_and_the_census_writer_edge() -> None:
     assert "evidence/projection/census.py" in rows, sorted(rows)
     assert "scripts/tests/test_projection_census.py" in rows["evidence/projection/census.py"]
     assert "evidence/projection/census.json" in rows, sorted(rows)
+
+
+def test_the_plugin_load_sites_and_vulture_whitelist_are_declared_edges() -> None:
+    """The path-opened plugins and the argv-only whitelist have rows naming their owning tests.
+
+    Each plugin package is opened by the host through `spec_from_file_location`, so no import
+    statement names it and `verify_changed` handed the whole suite back (361-644 test files).
+    The rows are the mapping: one per plugin folder, one for the fixture plugin, one for
+    `backend/vulture_whitelist.py` (passed on vulture's argv, never imported).
+    """
+    rows = {edge.glob: edge.tests for edge in impact.data_edges(ROOT)}
+    common = [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py",
+    ]
+    expected = {
+        "all_events": [
+            "backend/tests/test_plugin_all_events.py",
+            "backend/tests/test_plugin_all_events_live.py",
+        ],
+        "anilist": [
+            "backend/tests/test_anilist_art_fields.py",
+            "backend/tests/test_plugin_anilist.py",
+        ],
+        "google_news": [
+            "backend/tests/test_google_news_topic_desks.py",
+            "backend/tests/test_onboarding_suggestions.py",
+            "backend/tests/test_plugin_google_news.py",
+        ],
+        "rss": [
+            "backend/tests/test_onboarding_suggestions.py",
+            "backend/tests/test_plugin_parse_offload.py",
+            "backend/tests/test_plugin_rss.py",
+            "backend/tests/test_plugin_rss_paging.py",
+        ],
+        "spotify": ["backend/tests/test_plugin_spotify.py"],
+        "substack": [
+            "backend/tests/test_onboarding_suggestions.py",
+            "backend/tests/test_plugin_parse_offload.py",
+            "backend/tests/test_plugin_substack.py",
+            "backend/tests/test_plugin_substack_archive.py",
+            "backend/tests/test_plugin_substack_login.py",
+        ],
+        "web_recipe": [
+            "backend/tests/test_onboarding_suggestions.py",
+            "backend/tests/test_plugin_web_recipe.py",
+            "backend/tests/test_plugin_web_recipe_shape.py",
+            "backend/tests/test_recipes_api_db.py",
+        ],
+        "youtube": [
+            "backend/tests/test_onboarding_suggestions.py",
+            "backend/tests/test_plugin_source_name.py",
+            "backend/tests/test_plugin_youtube.py",
+            "backend/tests/test_plugin_youtube_owed.py",
+            "backend/tests/test_youtube_channel_cache.py",
+        ],
+    }
+    for plugin, owning in expected.items():
+        glob = f"plugins/{plugin}/**"
+        assert glob in rows, sorted(rows)
+        assert sorted(rows[glob]) == sorted(owning + common), (plugin, rows[glob])
+    assert rows["backend/tests/fixtures/plugins/secretdemo/**"] == (
+        "backend/tests/test_source_settings_db.py",
+    ), rows["backend/tests/fixtures/plugins/secretdemo/**"]
+    assert rows["backend/vulture_whitelist.py"] == ("scripts/tests/test_vulture_ratchet.py",), rows[
+        "backend/vulture_whitelist.py"
+    ]
+    assert "backend/vulture_whitelist.py" not in impact.blind_files(ROOT)
 
 
 def test_a_declared_edge_with_a_missing_test_is_named(tmp_path: Path) -> None:

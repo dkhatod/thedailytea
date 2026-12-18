@@ -27,8 +27,10 @@ composed gate and its static stage now refuse the same guessed base in the same 
 receipt opens with the base and the clause for choosing it.
 
 **The fallback is the honesty of the whole thing.** The import graph is static and blind by
-construction to a subprocess, a fixture, a `conftest.py` and a declared plugin load site. When it
-cannot attribute a change it prints the reason and runs the whole suite instead. A scoped gate that
+construction to a subprocess, a fixture, a `conftest.py` and a plugin load site with no declared
+row; a `[[visibility.data_edges]]` row names the owning tests of the path-opened plugin packages
+and `backend/vulture_whitelist.py`. When it cannot attribute a change it prints the reason and runs
+the whole suite instead. A scoped gate that
 silently ran fewer tests than the risk would be worse than the slow one it replaced.
 
 **The plan is the receipt's file list, and it is printed after the verdict.** The discovery layer

@@ -362,3 +362,111 @@ def test_a_renamed_test_that_still_names_the_deleted_path_is_selected(tmp_path: 
     found = impact.select(root, base)
     assert found.fallback == "", found.fallback
     assert found.tests == ("scripts/tests/test_renamed.py",), found.tests
+
+
+# --- declared plugin load sites: the mapping exists, the undeclared fallback stays loud ---------
+
+# The fixture layout a plugin tree needs: `plugins/` is a path root and a scan root, because the
+# path-opened package's own `from .shorts import ...` is an edge the graph must see.
+PLUGIN_LAYOUT = (
+    '[visibility]\npath_roots = ["scripts/", "", "plugins/"]\nscan_roots = ["scripts", "plugins"]\n'
+)
+NO_EDGE = PLUGIN_LAYOUT
+PLUGIN_EDGE = (
+    PLUGIN_LAYOUT + '\n[[visibility.data_edges]]\nglob = "plugins/desks/**"\n'
+    'tests = ["scripts/tests/test_mod.py"]\n'
+    'why = "the plugin host opens the package by path; this test loads it through the host"\n'
+)
+PLUGIN_INIT = "plugins/desks/parlour/__init__.py"
+PLUGIN_SUBMODULE = "plugins/desks/parlour/shorts.py"
+
+
+def _commit_all(root: Path, message: str) -> None:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", message)
+
+
+def test_a_declared_plugin_load_site_selects_its_tests_instead_of_falling_back(
+    tmp_path: Path,
+) -> None:
+    """The plugin host opens __init__.py by path; a declared row puts the owning test back."""
+    root = _committed(tmp_path)
+    _write(root, "harness/harness.toml", PLUGIN_EDGE)
+    _write(root, PLUGIN_INIT, "VALUE = 1\n")
+    _write(root, "plugins/desks/plugin.toml", 'id = "parlour"\n')
+    found = impact.select(root, "HEAD")
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.rule.startswith("declared"), found.rule
+    assert verify_changed.route(found) == verify_changed.SELECTED
+    assert verify_changed.print_plan(found) == 0
+
+
+def test_removing_the_declared_plugin_edge_restores_the_load_site_fallback(tmp_path: Path) -> None:
+    """The mutation: without the row the plugin package refuses loudly, as it always did."""
+    root = _committed(tmp_path)
+    _write(root, "harness/harness.toml", PLUGIN_EDGE)
+    _write(root, PLUGIN_INIT, "VALUE = 1\n")
+    selected = impact.select(root, "HEAD")
+    assert selected.tests == ("scripts/tests/test_mod.py",), selected.tests
+
+    _write(root, "harness/harness.toml", NO_EDGE)
+    found = impact.select(root, "HEAD")
+    assert found.fallback.startswith("load site:"), found.fallback
+    assert PLUGIN_INIT in found.fallback
+    assert verify_changed.route(found) == verify_changed.WHOLE_SUITE
+    assert verify_changed.print_plan(found) == 1
+
+
+def test_a_declared_plugin_submodule_selects_its_owning_tests(tmp_path: Path) -> None:
+    """A plugin submodule is reached only through its path-opened package; the row names it too."""
+    root = _committed(tmp_path)
+    _write(root, "harness/harness.toml", PLUGIN_EDGE)
+    _write(root, PLUGIN_INIT, "from .shorts import VALUE\n")
+    _write(root, PLUGIN_SUBMODULE, "VALUE = 1\n")
+    _commit_all(root, "plugin package")
+
+    _write(root, PLUGIN_SUBMODULE, "VALUE = 2\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == (PLUGIN_SUBMODULE,), found.changed
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert found.rule.startswith("declared"), found.rule
+
+    _write(root, "harness/harness.toml", NO_EDGE)
+    bare = impact.select(root, "HEAD")
+    assert bare.fallback == "", bare.fallback
+    assert bare.tests == (), bare.tests
+    assert verify_changed.route(bare) == verify_changed.WHOLE_SUITE
+
+
+def test_the_plugin_loader_is_attributed_by_imports_not_a_load_site_fallback(
+    tmp_path: Path,
+) -> None:
+    """`host.py` is imported: naming it "opened by path" hid its real import edge behind a suite."""
+    root = _committed(tmp_path)
+    host = "backend/app/plugins/host.py"
+    test = "scripts/tests/test_host.py"
+    _write(
+        root,
+        "harness/harness.toml",
+        '[visibility]\npath_roots = ["scripts/", "", "backend/"]\n'
+        'scan_roots = ["scripts", "backend"]\n',
+    )
+    _write(root, host, "def load(path):\n    return path\n")
+    _write(
+        root,
+        test,
+        "from app.plugins.host import load\n\n\ndef test_load():\n    assert load(1) == 1\n",
+    )
+    _write(root, PLUGIN_INIT, "VALUE = 1\n")
+    _commit_all(root, "loader and plugin")
+
+    _write(root, host, "def load(path):\n    return path  # touched\n")
+    found = impact.select(root, "HEAD")
+    assert found.changed == (host,), found.changed
+    assert found.fallback == "", found.fallback
+    assert found.tests == (test,), found.tests
+    assert found.rule == "imports", found.rule
+    assert host not in impact.load_site_files(root)
+    assert PLUGIN_INIT in impact.load_site_files(root)
