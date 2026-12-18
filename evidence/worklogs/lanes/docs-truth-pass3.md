@@ -111,6 +111,7 @@ did; the real receipt stays the lander's.
 - `make find` — not_used: the brief and review named every file.
 - `make explain` — not_used: no gate contract change.
 - `make cost` — not_used: the wall and suite costs are recorded in `tip_stamps.json` / `suite_green.json`.
+- `make verdict` — not_used: the tree reds were read with `make reds` and `make tip-audit`; no lake run exists at this sha.
 - `make reds` — not_used: `make verdict` and `make tip-audit` answer the same question for this tree.
 - `make lanes` — not_used: one worktree, no competing lane in it.
 - `make land-suite` — not_run: 559 s wide full-suite run, the lander's receipt to sign; simulated receipt

@@ -68,3 +68,13 @@ at 100 %. Re-run `make tip-audit ARGS=--require-tip` after any Makefile edit.
 
 - Saved: one 584-line accidental budgets diff, reverted (evidenced: `git diff --stat`).
 - Lost: ~4 minutes to the stale-wall red in the first verify-changed run (evidenced: `/tmp/vc.out`).
+
+> §10 backfilled by `ci-green-after-land76-1` (make log-lint red at 3b048f13b): the lane wrote none; values are `not_known` unless the worklog records the verb.
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_known: the lane worklog records no use of it.
+- `make explain` — not_known: the lane worklog records no use of it.
+- `make cost` — not_known: the lane worklog records no use of it.
+- `make verdict` — not_known: the lane worklog records no use of it.
+- `make lanes` — not_known: the lane worklog records no use of it.

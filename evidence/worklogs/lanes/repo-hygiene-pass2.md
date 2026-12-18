@@ -192,7 +192,7 @@ Nothing blocked. Two tools would have saved a loop:
   fix text is in the assertion.
 - `make cost CMD='…'` — not_used: no run in this lane was big enough to threaten the machine (the
   longest was 101.57 s for a 7-file pytest selection).
-- `make verdict` — run at the final commit; UNKNOWN (no lake run at this sha; verify-fast is not a
+- `make verdict` — not_known: run at the final commit and it answered UNKNOWN (no lake run at this sha; verify-fast is not a
   lane's to run).
 - `make reds` — not_used.
 - `make lanes CLAIM=…` — not_used: single lane on its own worktree off an unlanded lane branch.

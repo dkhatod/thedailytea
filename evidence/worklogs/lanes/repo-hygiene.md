@@ -3,7 +3,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-16T20:22:00-05:00", "stamp": "observed", "why": "lane start; brief path /tmp/wt-rh was occupied by lane/reachable"}
+{"t": "2026-12-16T20:22:00-05:00", "stamp": "observed", "why": "lane start", "note": "brief path /tmp/wt-rh was occupied by lane/reachable; why trimmed to the exact lane start row by ci-green-after-land76-1"}
 {"t": "2026-12-16T20:33:41-05:00", "stamp": "observed", "cmd": "git worktree list | wc -l", "exit": 0, "why": "647 worktrees, 197 detached, 232 merged"}
 {"t": "2026-12-16T20:41:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/worktree_prune.py --apply", "exit": null, "why": "background one-off; 30 min cap killed it after 196 of 208 removals"}
 {"t": "2026-12-16T21:21:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/worktree_prune.py --apply", "exit": 0, "why": "remaining 12 removed; 0 failed; 440 worktrees left"}
@@ -118,3 +118,13 @@ looks exactly like litter except its directory mtime (the 2 h guard is the only 
 - Dead-end cost: census budget red → split `CLASSES`; ~10 min. `unevidenced` rough total.
 - Kept classes at the final read (441): detached 197, unmerged 193, queued 26, dirty 20, protected 5;
   plan `0 remove` (`/tmp/rh-plan-final.txt`). `evidenced`.
+
+> §10 backfilled by `ci-green-after-land76-1` (make log-lint red at 3b048f13b): the lane wrote none; values are `not_known` unless the worklog records the verb.
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_known: the lane worklog records no use of it.
+- `make explain` — not_known: the lane worklog records no use of it.
+- `make cost` — not_known: the lane worklog records no use of it.
+- `make verdict` — not_known: the lane worklog records no use of it.
+- `make lanes` — not_known: the lane worklog records no use of it.

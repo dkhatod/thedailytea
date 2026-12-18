@@ -1,5 +1,15 @@
 # legacy-composer-s3-pass2 — work log
 
+## LOG
+
+Backfilled by `ci-green-after-land76-1` (make log-lint red at `3b048f13b`): the lane wrote no block; its Wall clock line reads ~23:50 → 00:15 (~25 min) without a date, so the rows carry `stamp: "none"` and the commands its worklog records.
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start", "note": "backfilled by ci-green-after-land76-1: wall clock ~23:50 (undated); base lane/legacy-composer-s3 = 1027d161e"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/legacy-composer-s3-pass2 /tmp/wt-s3b lane/legacy-composer-s3", "exit": 0, "why": "worklog §1: branched a fresh worktree off the lane branch as the brief said"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_view.py::test_census_bytes_equal_the_recorded_baselines", "exit": 1, "why": "worklog §1: blocker reproduced, assert 18315 == 18327"}
+```
+
 **Wall clock:** ~23:50 → 00:15 (~25 min)   **Commands:** ~24   **Guarded seconds:** ~470 s of pytest (2x test_view, 3 short files) + 0 s skipped runs
 **Tip at start:** `1027d161e`   **Tip at end:** `febfd1a16` (+ this log/STATE commit)   **Files touched:** 9 (5 fixes + STATE.md + report.{md,html} + tip_stamps.json) + this log
 

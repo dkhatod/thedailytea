@@ -1,5 +1,15 @@
 # lane/verify-full-nightly — work log
 
+## LOG
+
+Backfilled by `ci-green-after-land76-1` (make log-lint red at `3b048f13b`): the lane wrote no block; its Wall clock line reads 20:17 → 20:56 (~40 min) without a date, so the rows carry `stamp: "none"` and the commands its worklog records.
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start", "note": "backfilled by ci-green-after-land76-1: wall clock 20:17 (undated); base origin/land/final5 = c7178e1f5"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/verify-full-nightly /tmp/wt-vfn origin/land/final5", "exit": 0, "why": "worklog §1: fresh worktree off final5"}
+{"t": null, "stamp": "none", "cmd": "git merge lane/ci-calls-floor-pass2", "exit": 0, "why": "worklog §1: the stacked lane was not in final5, merged first (102cb490f, 33 files)"}
+```
+
 **Wall clock:** 20:17 → 20:56 (~40 min)   **Commands:** ~55   **Guarded seconds:** unknown
 **Tip at start:** `origin/land/final5` = `c7178e1f5`   **Tip at end:** the `chore(receipt)` commit that closes this lane
 **Files touched:** 2 workflows, 6 docs pages, 1 test file, 2 explain registries, 5 derived pins
@@ -165,10 +175,13 @@ tree instead of writing a sha it cannot know. It turned a 7-conflict merge into 
 
 - `make find` — not_known: the brief named the files; I grepped. (Briefing defect: HEAD.md lists the kit but no
   brief repeats it.)
+- `make explain` — not_known: the worklog records no use of it.
 - `make cost` — wrong_shape for what I needed: it prices a local command against a memory cap; the timeout
   question was a *CI* budget, answered by reading verify.yml's 40 min.
 - `make lanes CLAIM=…` — not_needed: a fresh worktree at `/tmp/wt-vfn`, nothing of mine is contested.
-- `make reds` / `make verdict` — replaced by `make verify-static-delta` + `make verify-changed` (the brief names
+- `make reds` — not_used: the tree has no lake runs; `make verify-static-delta` + `make verify-changed`
+  answer for it.
+- `make verdict` — not_used: replaced by `make verify-static-delta` + `make verify-changed` (the brief names
   them; `verdict` reads the lake and this lane's tree has no pushed runs).
 - `make verify-full` — skipped by rule (HEAD.md: never start a wide gate in a lane), and by the owner ruling
   this lane exists to implement.
