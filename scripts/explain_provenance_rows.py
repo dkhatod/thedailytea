@@ -625,7 +625,6 @@ PROVENANCE: tuple[Provenance, ...] = (
     ),
     Provenance("verdict", "none", 2, "ci:verify.yml"),
     Provenance("verify-commit", "none", 1, "gate:verify-full"),
-    Provenance("verify-contracts", "none", 1, "manual"),
     Provenance(
         "verify-changed",
         "receipt (the lake run row `make tests` lands)",

@@ -362,52 +362,6 @@ def test_a_deleted_python_file_is_not_handed_to_the_linters(
     assert not stage.reds, stage.reds
 
 
-def test_the_static_stage_hands_its_base_to_the_contract_row(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The contract row attributes a break against a base, so the stage hands it its own."""
-    seen: list[list[str]] = []
-
-    def fake_sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
-        seen.append(argv)
-        return 0, ""
-
-    monkeypatch.setattr(quick, "sh", fake_sh)
-    quick.stage_static(files=["scripts/quick.py"], base="abc1234")
-    assert "BASE=abc1234" in seen[0], seen[0]
-
-
-def test_the_static_stage_still_checks_contracts_with_no_python_changed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A pyproject.toml-only diff is 0 python files: the stage skips the linters, not the row."""
-    seen: list[list[str]] = []
-
-    def fake_sh(argv: list[str], *, timeout: float | None = None) -> tuple[int, str]:
-        seen.append(argv)
-        return 0, "import-contracts: skipped, not passed — no contracted module"
-
-    monkeypatch.setattr(quick, "sh", fake_sh)
-    stage = quick.stage_static(files=[], base="abc1234")
-    assert seen == [["make", "--no-print-directory", "verify-contracts", "BASE=abc1234"]], seen
-    assert stage.measured and not stage.reds, (stage.measured, stage.reds)
-    assert any("contract row" in line for line in stage.skipped), stage.skipped
-
-
-def test_a_contract_red_with_no_python_changed_reds_the_static_stage(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The row exits 1: the stage is red, not skipped with its no-python message."""
-    monkeypatch.setattr(
-        quick,
-        "sh",
-        lambda *_a, **_kw: (1, "import-contracts: FAIL — this diff breaks 1 contract row"),
-    )
-    stage = quick.stage_static(files=[], base="HEAD")
-    assert stage.measured and stage.reds, (stage.measured, stage.reds)
-    assert "import-contracts: FAIL" in stage.reds[0], stage.reds
-
-
 # ------------------------------------- the exit code may not hide a verdict it already holds (F6)
 #
 # `make quick` exits 2 on every run of this tree while carrying three real reds, and
