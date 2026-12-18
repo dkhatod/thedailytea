@@ -1,36 +1,32 @@
-# STATE — lane floor-reds-2
+# STATE — lane walls-refresh-orphan-safe-1
 
-**Status: complete on branch `lane/floor-reds-2` (no merge, no push).**
-Floor: origin/land/final5 @ 9c079cb3b.
-Worktree: /tmp/wt-fr2.
-Brief: harness-local/agent-workflow/briefs/floor-reds-2.md.
+**Status: implementation committed at a071a4cf5; worklog/STATE/derived pins pending; no merge, no push.**
+Floor: origin/land/final5 @ 08386e4eb. Worktree: /tmp/wt-wros1.
+Brief: harness-local/agent-workflow/briefs/walls-refresh-orphan-safe-1.md.
 
-## Red closed
-- At 9c079cb3b `scripts/context_budget.py --check` was red 1: T3 47,780 B > accepted floor
-  47,397 B. Cause: agent-docs-2-trim-pass3 added a 383 B `**TL;DR:**` to
-  docs/testing-and-deployment.md (the only T3 minimal doc that changed since dc03238a2).
-- Fix: docs/testing-and-deployment.md trimmed by exactly 383 B (TL;DR 383 -> 280 B; 14 prose
-  clauses tightened, all facts/commands/paths kept). T3 = 47,397 B, baseline untouched.
-- Evidence refreshed: `scripts/context_budget.py --write` -> evidence/context-budget.json.
+## The three mechanisms (all tested red-first + mutation)
+- **No orphans:** `scripts/wall_process.py` owns process groups. `tip_stamps.refresh` runs each wall
+  in its own session via `WallRunner(root, RUN_CAP, TERM_GRACE)`, stops the group with SIGTERM, a
+  short grace (3 s), then SIGKILL on signal/timeout/KeyboardInterrupt/exception; `sabotage` traps
+  SIGTERM/SIGHUP to unwind its existing `finally` restore, and `run_gate` kills its gate session on
+  any exception. A signalled refresh returns 128+signum and releases its lock.
+- **One refresh at a time:** `$(git rev-parse --git-dir)/walls-refresh.lock` holds
+  `{pid, start, lane}`; a live pid refuses (exit 2, message names pid/lane/start and "wait for it
+  or kill it first"), a dead pid is cleared as stale, and the owner file is released on exit.
+- **Never sign a moved tree:** `_refresh_locked` snapshots full HEAD + porcelain status before the
+  walls run and refuses (exit 2, old stamp byte for byte) when they differ after; a wall's own
+  mutate/restore run is signed green (neighbour test).
 
-## Checks at the final tree
-- `context_budget.py --check`: green — at the recorded floor, 5 accepted of 5 pinned; 0 new,
-  0 grown; always-read 13,441 B. `--check-evidence`: green. `context_map.py --check`: green.
-- Owning tests: `test_context_budget.py`, `test_agent_context_layers.py`,
-  `test_context_map.py` 49 passed in 10.01 s.
-- Doc gates: `check_doc_citations`, `check_doc_headings`, `check_doc_freshness`, `vocab`,
-  `adr_index --check`, `harness_docs` all exit 0. `check_read_cut --check` red 5 findings,
-  all pre-existing at 9c079cb3b and not docs/testing-and-deployment.md.
-- `make verify-static-changed BASE=9c079cb3b` green; `make check-sizes` 2,235 files / 1,671
-  budgets / 0 over budget; `static_delta --base 9c079cb3b` PASS; seam check exit 0 (no seam
-  touches); `rederive.py` clean at the final commit (0 of 4 walls to re-read).
-- `tip-audit --require-tip` red only on the lander's stale `evidence/suite_green.json` receipt;
-  `make log-lint` own worklog green. No wide suite gate run (lane standard).
+## Ergonomics
+`make walls-refresh ARGS=--detach` (or `uv run python scripts/tip_stamps.py --refresh --detach`)
+spawns a new session, prints pid + log path under the git dir (`walls-refresh-*.log`), and returns;
+`docs/harness/HOWTO-tooling.md` and `scripts/tip_stamps.py` docstrings updated.
 
 ## Next command
-- Lander: merge `lane/floor-reds-2`; optionally run `context_budget.py --write-baseline` to
-  lower L3 24 -> 21 (pre-existing improvement, not T3; baseline left untouched here), then
-  refresh `evidence/context-budget.json` and `evidence/context-map.json`.
+- Run `uv run python scripts/rederive.py` on the committed tree, commit pins, then detached
+  `make walls-refresh ARGS=--detach` (all four walls stale from Makefile/sabotage edits), commit
+  `scripts/tip_stamps.json`, re-run rederive at FINAL and `make tip-audit ARGS=--require-tip`.
 
 ## Last thing that worked
-- `context_budget.py --check` green at 47,397 B; rederive clean at the final commit.
+- `uv run pytest scripts/tests/test_wall_refresh_safety.py -q` 11 passed; mutation proofs 1a/1b/1c/
+  2a/2b/3 all reddened the named tests.
