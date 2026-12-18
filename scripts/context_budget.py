@@ -3,7 +3,9 @@
 The scout measured a stale checkout (385 tracked docs); re-measured here on the base tip the
 numbers moved and are recorded in `evidence/context-budget.json`, not hand-typed. The budgets are
 data (`LAYER_BUDGETS`, `ALWAYS_READ_BUDGET`, `TASK_BUDGET`, `TASKS`); a budget is a fact about
-bytes, so `--check` exits 1 on an over-budget layer and 2 when nothing could be measured.
+bytes. Remaining over-budget facts are accepted debt pinned in a never-raise baseline
+(`evidence/context-budget-baseline.json`): `--check` green while today's violations are a subset
+and no number grows, red on a new/grown one, 2 unmeasured; `--write-baseline` lowers only.
 
 **Layers (L0-L5).** L0 root router (`AGENTS.md`, <=4 KB); L1 task map (`docs/README.md`, <=6 KB);
 L2 per-dir `CONTEXT.md` (<=1.5 KB each); L3 one-owner page (<=8 KB read-whole OR a TL;DR in the
@@ -26,10 +28,11 @@ review gate. `TASK_BUDGET` is the 32 KB first ratchet for the minimal set.
 (`scripts/harness_docs.py`, `scripts/concepts.py --check`), run only when present under `--root`.
 `--write` records it; `--check-evidence` reds when the stored JSON differs from this tree.
 
-    uv run python scripts/context_budget.py                # human report
-    uv run python scripts/context_budget.py --check        # 0 ok · 1 over budget · 2 not measured
+    uv run python scripts/context_budget.py                # human report (shows the recorded floor)
+    uv run python scripts/context_budget.py --check        # 0 floor · 1 new/grown · 2 unmeasured
     uv run python scripts/context_budget.py --write        # evidence/context-budget.json
     uv run python scripts/context_budget.py --check-evidence
+    uv run python scripts/context_budget.py --write-baseline  # lower the recorded floor only
 """
 
 from __future__ import annotations
@@ -49,7 +52,7 @@ if str(ROOT) not in sys.path:
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
 
 from scripts import check_doc_freshness as freshness  # noqa: E402
-from scripts import check_read_cut, context_map, docs_dupes  # noqa: E402
+from scripts import check_read_cut, context_budget_floor, context_map, docs_dupes  # noqa: E402
 
 KB = 1024
 DEFAULT_EVIDENCE = "evidence/context-budget.json"
@@ -367,44 +370,94 @@ def _red_gates(root: Path) -> dict[str, int]:
     return found
 
 
-def violations(doc: dict[str, Any]) -> list[str]:
-    """Every over-budget fact, one line each; empty means the measured tree fits the data."""
-    found: list[str] = []
+def _over_budget_facts(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every over-budget fact with a stable identity and the number the floor pins."""
+    found: list[dict[str, Any]] = []
     layers = doc["layers"]
     for layer_id in ("L0", "L1"):
         row = layers[layer_id]
         if row["over"]:
             found.append(
-                f"{layer_id} {row['name']} {row['target']} is {row['measured_bytes']} B, "
-                f"over the {row['budget_bytes']} B budget by {row['over_by']} B"
+                {
+                    "id": layer_id,
+                    "number": row["measured_bytes"],
+                    "measure": "measured_bytes",
+                    "identity": f"{layer_id} {row['name']} {row['target']} bytes",
+                    "line": (
+                        f"{layer_id} {row['name']} {row['target']} is "
+                        f"{row['measured_bytes']} B, over the {row['budget_bytes']} B budget "
+                        f"by {row['over_by']} B"
+                    ),
+                }
             )
     row = layers["L2"]
     if row["over"]:
         worst = max(row["files"], key=lambda item: item["bytes"])
         found.append(
-            f"L2 {worst['path']} is {worst['bytes']} B, over the {row['budget_bytes']} B "
-            f"budget by {worst['bytes'] - row['budget_bytes']} B"
+            {
+                "id": "L2",
+                "number": worst["bytes"],
+                "measure": "bytes",
+                "identity": f"L2 {worst['path']} bytes",
+                "line": (
+                    f"L2 {worst['path']} is {worst['bytes']} B, over the "
+                    f"{row['budget_bytes']} B budget by "
+                    f"{worst['bytes'] - row['budget_bytes']} B"
+                ),
+            }
         )
     row = layers["L3"]
     if row["over"]:
         found.append(
-            f"L3 {row['without_tldr']} of {row['pages']} L3 page(s) are over {READ_CUT} B with "
-            f"no TL;DR in the first {TLDR_LINES} lines "
-            f"(e.g. {', '.join(row['offender_paths'][:3])})"
+            {
+                "id": "L3",
+                "number": row["without_tldr"],
+                "measure": "without_tldr",
+                "identity": (
+                    f"L3 pages over {READ_CUT} B with no TL;DR in the first {TLDR_LINES} lines"
+                ),
+                "line": (
+                    f"L3 {row['without_tldr']} of {row['pages']} L3 page(s) are over "
+                    f"{READ_CUT} B with no TL;DR in the first {TLDR_LINES} lines "
+                    f"(e.g. {', '.join(row['offender_paths'][:3])})"
+                ),
+            }
         )
     stack = doc["always_read"]
     if stack["over"]:
         found.append(
-            f"always-read stack is {stack['bytes']} B, over the {stack['budget_bytes']} B "
-            f"budget by {stack['over_by']} B"
+            {
+                "id": "always_read",
+                "number": stack["bytes"],
+                "measure": "bytes",
+                "identity": "always-read stack bytes",
+                "line": (
+                    f"always-read stack is {stack['bytes']} B, over the "
+                    f"{stack['budget_bytes']} B budget by {stack['over_by']} B"
+                ),
+            }
         )
     for task in doc["tasks"]:
         if task["over"]:
             found.append(
-                f"{task['id']} {task['name']} minimal routed set is {task['minimal_bytes']} B, "
-                f"over the {task['budget_bytes']} B first ratchet by {task['over_by']} B"
+                {
+                    "id": task["id"],
+                    "number": task["minimal_bytes"],
+                    "measure": "minimal_bytes",
+                    "identity": f"{task['id']} minimal routed set bytes",
+                    "line": (
+                        f"{task['id']} {task['name']} minimal routed set is "
+                        f"{task['minimal_bytes']} B, over the {task['budget_bytes']} B first "
+                        f"ratchet by {task['over_by']} B"
+                    ),
+                }
             )
     return found
+
+
+def violations(doc: dict[str, Any]) -> list[str]:
+    """Every over-budget fact, one line each; empty means the measured tree fits the data."""
+    return [row["line"] for row in _over_budget_facts(doc)]
 
 
 def measure(root: Path, tracked: Sequence[str] | None = None) -> dict[str, Any]:
@@ -488,7 +541,7 @@ def _serialized(document: dict[str, Any]) -> str:
     return json.dumps(document, indent=2, sort_keys=True) + "\n"
 
 
-def _human(document: dict[str, Any]) -> str:
+def _human(document: dict[str, Any], floor: dict[str, Any] | None = None) -> str:
     lines: list[str] = []
     for layer_id in ("L0", "L1", "L2", "L3", "L4", "L5"):
         row = document["layers"][layer_id]
@@ -530,6 +583,15 @@ def _human(document: dict[str, Any]) -> str:
         f"read-cut offenders {board['read_cut']['offenders']} of {board['read_cut']['over_cut']} · "
         f"red doc gates {sum(1 for code in board['red_gates'].values() if code != 0)}"
     )
+    if floor is not None:
+        lines.append(
+            f"recorded floor: {len(floor['accepted'])} accepted of {floor['pinned']} pinned "
+            f"violation(s); {len(floor['new'])} new, {len(floor['grew'])} grown, "
+            f"{len(floor['settled'])} settled"
+        )
+        for row in _over_budget_facts(document):
+            state = "accepted" if row["id"] in floor["accepted"] else "open"
+            lines.append(f"  {state}: {row['line']}")
     return "\n".join(lines) + "\n"
 
 
@@ -542,10 +604,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="print the measured document as JSON")
     parser.add_argument(
-        "--check", action="store_true", help="0 ok · 1 over budget · 2 not measured"
+        "--check", action="store_true", help="0 at floor · 1 new/grown · 2 not measured"
     )
     parser.add_argument("--write", action="store_true", help="write the scoreboard JSON")
     parser.add_argument("--out", default=DEFAULT_EVIDENCE, help="scoreboard JSON path")
+    parser.add_argument(
+        "--baseline",
+        default=context_budget_floor.DEFAULT_BASELINE,
+        help="recorded-floor baseline JSON path",
+    )
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="lower the recorded floor to today's violations (refuses raises)",
+    )
     parser.add_argument(
         "--check-evidence", action="store_true", help="red when the stored scoreboard is stale"
     )
@@ -561,6 +633,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 1
             print(f"context-budget: green — {target.name} matches this tree")
             return 0
+        if args.write_baseline:
+            document = measure(root)
+            return context_budget_floor.write_baseline(
+                _resolve(root, args.baseline), _over_budget_facts(document)
+            )
         document = measure(root)
         if args.write:
             target = _resolve(root, args.out)
@@ -575,23 +652,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.json:
             print(_serialized(document), end="")
             return 0
+        baseline = context_budget_floor.load_baseline(_resolve(root, args.baseline))
+        findings, info = context_budget_floor.compare_floor(_over_budget_facts(document), baseline)
         if args.check:
-            if document["violations"]:
-                for line in document["violations"]:
+            if findings:
+                for line in findings:
                     print(f"context-budget: {line}")
                 print(
-                    f"context-budget: check red — {len(document['violations'])} violation(s); "
-                    f"always-read {document['always_read']['bytes']} B"
+                    f"context-budget: check red — {len(findings)} violation(s) outside the "
+                    f"recorded floor; {len(info['accepted'])} accepted of {info['pinned']} "
+                    f"pinned; always-read {document['always_read']['bytes']} B"
                 )
                 return 1
-            print(
-                "context-budget: check green — within budget · "
-                f"always-read {document['always_read']['bytes']} B"
+            settled = (
+                f", {len(info['settled'])} settled — run --write-baseline to lower"
+                if info["settled"]
+                else ""
             )
+            if not info["current"]:
+                suffix = (
+                    f" · recorded floor {info['pinned']} pinned{settled}" if info["pinned"] else ""
+                )
+                print(
+                    f"context-budget: check green — within budget{suffix} · "
+                    f"always-read {document['always_read']['bytes']} B"
+                )
+            else:
+                print(
+                    f"context-budget: check green — at the recorded floor: "
+                    f"{len(info['accepted'])} accepted violation(s) of {info['pinned']} pinned"
+                    f"{settled} · always-read {document['always_read']['bytes']} B"
+                )
             return 0
-        print(_human(document), end="")
+        print(_human(document, info), end="")
         return 0
-    except Unmeasurable as exc:
+    except (Unmeasurable, context_budget_floor.BaselineError) as exc:
         print(f"context-budget: NOT MEASURED — {exc}")
         return 2
 

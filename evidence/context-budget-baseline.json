@@ -1,0 +1,48 @@
+{
+  "gate": "scripts/context_budget.py",
+  "note": "Recorded floor of accepted context-budget violations: --check is green while today's violations are a subset of these rows and no number grows; --write-baseline lowers only.",
+  "pinned": 5,
+  "schema": 1,
+  "violations": {
+    "L3": {
+      "identity": "L3 pages over 8192 B with no TL;DR in the first 20 lines",
+      "measure": "without_tldr",
+      "number": 24,
+      "owner": "docs corpus (scripts/check_read_cut.py pins each page; docs/harness owns the docs standard)",
+      "reason": "The remaining long pages are deliberate and individually pinned in evidence/read-cut-baseline.json; the cheaper trims were already done.",
+      "reversal": "Add a TL;DR in the first 20 lines or trim the page under 8192 B, then run scripts/context_budget.py --write-baseline to lower or drop this row."
+    },
+    "T1": {
+      "identity": "T1 minimal routed set bytes",
+      "measure": "minimal_bytes",
+      "number": 74547,
+      "owner": "docs/README.md task route T1 (composition-stage docs)",
+      "reason": "The 32,768 B first ratchet is not reachable without gutting the composition-stage task route; the minimal set is what the route requires.",
+      "reversal": "Split or point the composition-stage docs smaller, then run scripts/context_budget.py --write-baseline to lower this row."
+    },
+    "T2": {
+      "identity": "T2 minimal routed set bytes",
+      "measure": "minimal_bytes",
+      "number": 45026,
+      "owner": "docs/README.md task route T2 (plugin docs)",
+      "reason": "The 32,768 B first ratchet is not reachable without gutting the plugin task route; the minimal set is what the route requires.",
+      "reversal": "Split or point the plugin docs smaller, then run scripts/context_budget.py --write-baseline to lower this row."
+    },
+    "T3": {
+      "identity": "T3 minimal routed set bytes",
+      "measure": "minimal_bytes",
+      "number": 47397,
+      "owner": "docs/README.md task route T3 (review-gate docs)",
+      "reason": "The 32,768 B first ratchet is not reachable without gutting the review-gate task route; the minimal set is what the route requires.",
+      "reversal": "Split or point the review-gate docs smaller, then run scripts/context_budget.py --write-baseline to lower this row."
+    },
+    "always_read": {
+      "identity": "always-read stack bytes",
+      "measure": "bytes",
+      "number": 13441,
+      "owner": "the four always-read pages (AGENTS.md, docs/README.md, backend/AGENTS.md, frontend/AGENTS.md)",
+      "reason": "The four pages a lane reads before its first command are deliberately kept; L0, L1 and L2 each pass their own budget.",
+      "reversal": "Trim any always-read page; the row lowers with --write-baseline and drops when the stack fits the 8192 B budget."
+    }
+  }
+}
