@@ -1449,7 +1449,7 @@
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
-      "lines": 683,
+      "lines": 684,
       "callers": {
         "make": [],
         "scripts": [
@@ -3579,7 +3579,7 @@
     "rederive_docs": {
       "role": "library",
       "owner": "harness",
-      "lines": 112,
+      "lines": 110,
       "callers": {
         "make": [],
         "scripts": [
