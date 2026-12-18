@@ -10,7 +10,7 @@
 - **Deciders:** the owner (rulings cited below); proposal by the ONE JUDGE design lane
 - **Related:** ADR-0088 and amendments 10, 11, 15;
   `harness-local/agent-workflow/evidence/composition-audit/DECISIONS.md` rows #1, #7, #8, #15, #17;
-  `docs/curated-edition-design.md` §2, §7.1, §15; `flow/arrange.py`, `critic/rhythm.py`;
+  `docs/curated-edition-design.md` §2, §7.1, §15; `flow/settle/arrange.py`, `critic/rhythm.py`;
   `harness-local/agent-workflow/art-exploration-method.md` §12.
 - **Merge order:** after amendment 15. The J5 build carries this tracked draft with its code;
   the owner accepts or amends it before merge.
@@ -64,7 +64,7 @@ form every time.
    params, never a failure that throws away a passing spread.
 
 6. **One rank, fixed order.** The existing keys keep their positions. `critic/rhythm.py::score`
-   appends form, cover and minus sequence cost; `flow/arrange.py::_rank` still inserts the
+   appends form, cover and minus sequence cost; `flow/settle/arrange.py::_rank` still inserts the
    edition's cost second. Rank: pass share → cost → entry → clarity → cast → holes → zigzags →
    counterpoint → form → cover → sequence. No clearer page is bought with a looser one
    (design §15:1083-1084). The winner reason names the runner-up and the rank key that decided.

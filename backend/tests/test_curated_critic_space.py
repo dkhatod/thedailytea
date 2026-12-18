@@ -114,7 +114,7 @@ def test_the_paper_s_floor_is_one_number_and_it_is_the_style_s() -> None:
     it here so neither can drift from the data that decides a page's shape.
     """
     from app.curated.critic.rules import space as space_rules
-    from app.curated.flow.pour_section import ROOM_FLOOR_PX as flow_floor
+    from app.curated.flow.pour.pour_section import ROOM_FLOOR_PX as flow_floor
 
     assert STYLE.labels["pour.max_trailing_slack_px"] == str(flow_floor)
     assert flow_floor == space_rules.ROOM_FLOOR_PX

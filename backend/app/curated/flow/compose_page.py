@@ -31,10 +31,10 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from . import spine
-from .block_layout import height_of, render
 from .blocks import Part, Slots
 from .columns import Item
 from .desks import has_still
+from .measure.block_layout import height_of, render
 from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 from .pieces import box_of, item_words, picture_aspect, quote_of, src_key
 from .row import MAX_BRIEF_LINES, fit_brief, meta_words

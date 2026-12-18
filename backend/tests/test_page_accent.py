@@ -19,8 +19,8 @@ from app.curated.contracts.picture_facts import PaletteCluster, PicturePalette, 
 from app.curated.flow.accent import Accent, AccentParameters, accent_of, accent_parameters, voting
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.head import folio
-from app.curated.flow.page_accent import accent_pages, accent_words, article_accent, hue_word
-from app.curated.flow.page_names import align_folios
+from app.curated.flow.pages.page_accent import accent_pages, accent_words, article_accent, hue_word
+from app.curated.flow.pages.page_names import align_folios
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition
 from tests.curated_editor_fixtures import facts as fx_facts

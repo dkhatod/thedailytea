@@ -5,7 +5,7 @@
 - **Related:** ADR-0088 (the curated engine), `docs/curated-edition-design.md` §15 (the spread
   grammar and its judges), `backend/app/curated/critic/piece.py` (`equals`),
   `backend/app/curated/critic/rhythm.py` (`rhythm.equal_cast`, `cast_penalty`),
-  `backend/app/curated/flow/crown.py`, `backend/app/curated/flow/arrange.py`
+  `backend/app/curated/flow/crown.py`, `backend/app/curated/flow/settle/arrange.py`
   (`_search_crowned`), `harness-local/agent-workflow/evidence/dk0416/cast-handoff.md`,
   `harness-local/agent-workflow/evidence/dk0418/corpus.py` and `result.json`
 - **Supersedes:** nothing. It answers a reading the engine could only state: the cast-of-equals

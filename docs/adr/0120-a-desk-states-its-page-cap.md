@@ -15,7 +15,7 @@ chapter close, and that More states the cut. The engine had no page rule at all:
 lived only inside a score term whose branch was dead (`contracts/main_opener.py:47` clamps it
 to 2, so `pages <= 2` was always true), the body was sliced by a fill-chosen `end_block`
 (`flow/feature_sections.py:432-434`, `flow/printed_body.py:36-37`), and the only hard page
-bound was the whole edition's `PAGES_ALLOWANCE` (`flow/pour.py:144`). Measured before the
+bound was the whole edition's `PAGES_ALLOWANCE` (`flow/pour/pour.py:144`). Measured before the
 change, over five real nights and both frames: eight reading bodies, five of them longer than
 two pages, the worst six pages of the same story on the phone.
 

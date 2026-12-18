@@ -17,11 +17,11 @@ from typing import cast
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
-from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import BAND_LINES, PageFiller
 from app.curated.flow.desks import has_still
+from app.curated.flow.measure.block_layout import render
 from app.curated.flow.notices import Notices
 from app.curated.flow.page_primitives import item_primitives
 from app.curated.flow.page_templates import TEMPLATES, Template, by_name

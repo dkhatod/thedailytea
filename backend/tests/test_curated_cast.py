@@ -43,7 +43,7 @@ def test_an_openers_cast_of_equals_is_stated() -> None:
     pages. It is stated, not failed, because the rank's pass share is one number for every
     failure a composition can have, and a floor folded into it is a cost the greedy search pays
     with passing spreads (measured in `evidence/dk0419`); the floor is enforced where the page
-    is chosen (`flow.arrange`).
+    is chosen (`flow.settle.arrange`).
     """
     spread = _spread_of(_cells(6), [])
     assert spread.cast, "six cells at one size are a cast of equals"

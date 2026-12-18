@@ -1,6 +1,6 @@
 """The settle's fill ladder: the ending that prints the fullest last page for an underfilled main.
 
-Split out of `flow/settle_ends.py` (which sat at its recorded budget) so the ladder's windowed
+Split out of `flow/settle/settle_ends.py` (at its recorded budget) so the ladder's windowed
 fan-out and its early cut stay one small module; `settle_ends` imports `_fill_settled` back.
 """
 
@@ -14,7 +14,7 @@ from app.curated.contracts.style import Style
 from app.curated.runtime.fanout import Executor
 
 from . import budget
-from .settle_ends import FILL_TARGET, _fill_kept, _fill_openings
+from .settle.settle_ends import FILL_TARGET, _fill_kept, _fill_openings
 
 
 def _fill_settled(

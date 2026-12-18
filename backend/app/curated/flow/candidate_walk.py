@@ -18,11 +18,11 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from . import budget
-from .arrangement_offer import candidates
 from .choices import Candidate
 from .crown_rules import cast_desks, crown_pins, stated_a_crown
 from .deskflow import TEMPLATE_ORDER
 from .page_templates import CROWNED_CAST
+from .settle.arrangement_offer import candidates
 
 Score = float | tuple[float, ...]
 Rank = tuple[float, ...]

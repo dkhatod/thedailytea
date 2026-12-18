@@ -9,8 +9,8 @@
 - **Related:** `harness-local/agent-workflow/records/studies/curated-prune-2026-12-16.md` and
   `.../data/curated-prune-2026-12-16/levers2.json` (the post-templates re-measurement, the paired
   before/after run and the findings diff); `docs/decisions.md` (14 December 2026: "a budget is an
-  input, never a percentage of work performed"); `backend/app/curated/flow/arrange.py`,
-  `flow/arrangement_offer.py`, `flow/candidate_walk.py`, `flow/section_types.py`.
+  input, never a percentage of work performed"); `backend/app/curated/flow/settle/arrange.py`,
+  `flow/settle/arrangement_offer.py`, `flow/candidate_walk.py`, `flow/section_types.py`.
 
 ## Context
 

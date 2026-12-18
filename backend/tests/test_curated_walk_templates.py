@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.flow import arrange, arrangement_offer, axes, candidate_walk
+from app.curated.flow import axes, candidate_walk, settle
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
@@ -64,7 +64,7 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
 
     monkeypatch.setattr(candidate_walk, "templates", counting_templates)
     monkeypatch.setattr(axes, "trials", counting_trials)
-    arrange.walked(
+    settle.arrange.walked(
         style=style,
         plan=plan,
         facts=facts,
@@ -77,7 +77,7 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
     )
     family = sum(len(names) for names in candidate_walk.templates_for(plan).values())
     arrangements = len(candidate_walk.candidates(plan, style))
-    declined = len(arrangement_offer.arrangement_offers(plan, style)) - arrangements
+    declined = len(settle.arrangement_offer.arrangement_offers(plan, style)) - arrangements
     expected = int((arrangements + declined + family) * len(steps) * 0.10)
     assert counts["template_calls"] == 0, "the walk spent a template candidate"
     assert counts["composes_before_axes"] == arrangements * len(steps), counts

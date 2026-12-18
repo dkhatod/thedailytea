@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from . import plate
-from .blocks import Part
-from .columns import Item
-from .errors import FlowError
-from .page_primitives import head_primitives, rule_primitive
+from .. import plate
+from ..blocks import Part
+from ..columns import Item
+from ..errors import FlowError
+from ..page_primitives import head_primitives, rule_primitive
 from .pour_state import (
     FILLER_MAX_ROWS,
     FILLER_MIN_ROOM_PX,

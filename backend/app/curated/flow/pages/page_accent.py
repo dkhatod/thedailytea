@@ -25,8 +25,8 @@ from app.curated.contracts.common import Reason, mount_tint
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Palette
 
-from .accent import PAPER_HEX, Accent, AccentParameters, accent_of
-from .pictures import pictures_of
+from ..accent import PAPER_HEX, Accent, AccentParameters, accent_of
+from ..pictures import pictures_of
 
 #: The hue names a folio may print: the resolver's own lexicon, rounded to a reader's word.
 _HUE_WORDS: tuple[tuple[float, str], ...] = (

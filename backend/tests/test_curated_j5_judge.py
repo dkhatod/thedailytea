@@ -15,7 +15,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.style import AxisSpec, CheckPredicate, Style
 from app.curated.critic import checks
 from app.curated.editor.edition_plan import make_plan, make_plan_set
-from app.curated.flow import arrange, axes
+from app.curated.flow import axes, settle
 from app.curated.flow.choices import Candidate
 from app.curated.flow.form_compose import selected_recipe
 from app.curated.styles import load_style
@@ -63,7 +63,7 @@ def test_a_real_desk_day_emits_a_lead_that_is_not_the_incumbent() -> None:
     for variant in variants:
         reason = next(
             one
-            for one in arrange.variant_reasons(variant, facts, style)
+            for one in settle.arrange.variant_reasons(variant, facts, style)
             if one.code == "editor.lead_eligible"
         )
         assert reason.params["item"] == variant.plan.lead
@@ -171,7 +171,7 @@ def test_the_comparison_names_the_axis_key() -> None:
     axis = AxisSpec(name="lead", source="plan_variant", slot=11)
     before = (1.0, -10.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     after = (*before[:11], 1.0)
-    reason = arrange._comparison(
+    reason = settle.arrange._comparison(
         Candidate({}, {}, {}, plan), Candidate({}, {}, {}, plan), before, after, axis
     )
     assert reason.params["key"] == "lead"

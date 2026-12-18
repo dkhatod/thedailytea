@@ -56,7 +56,7 @@ def test_a_plate_that_cannot_fit_is_refused_without_changing_the_stream() -> Non
 
 def test_pour_places_the_plate_between_the_authors_words() -> None:
     from app.curated.flow.plan_assemble import Edition
-    from app.curated.flow.pour import pour
+    from app.curated.flow.pour.pour import pour
 
     facts, _ = _tail_after_a_break()
     facts = facts.model_copy(
@@ -143,7 +143,7 @@ def test_book_draws_an_explicit_plate_candidate() -> None:
 
 def test_continuation_preserves_its_page_from_unrelated_material() -> None:
     from app.curated.flow.plan_assemble import Edition
-    from app.curated.flow.pour import pour
+    from app.curated.flow.pour.pour import pour
 
     facts, _ = _tail_after_a_break()
     facts = facts.model_copy(

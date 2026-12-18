@@ -29,11 +29,11 @@ from app.curated.contracts.style import Style
 from . import budget, cut_trace
 from .choices import Composed, Variant
 from .errors import FlowError
-from .page_keep import keeps_pages
-from .settle_caps import _written_back
-from .settle_ends import _depth, _fill_settled, _lower_to_paragraphs, _section_ends
-from .settle_guard import FloorGuard
-from .settle_measure import (
+from .pages.page_keep import keeps_pages
+from .settle.settle_caps import _written_back
+from .settle.settle_ends import _depth, _fill_settled, _lower_to_paragraphs, _section_ends
+from .settle.settle_guard import FloorGuard
+from .settle.settle_measure import (
     _body_pages,
     _desk_page_cap,
     _fill_share,
@@ -308,7 +308,7 @@ def _under_floor(plan: EditorialPlan, style: Style, paper: PagePlan) -> tuple[st
     )
 
 
-from .settle_findings import (  # noqa: E402
+from .settle.settle_findings import (  # noqa: E402
     _with_floor_findings,
     _with_read_findings,
     with_critique,

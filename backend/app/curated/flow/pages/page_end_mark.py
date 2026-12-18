@@ -1,6 +1,6 @@
 """The mark a cut story closes on: the shape's end look, the printed ends, and the mark itself.
 
-Split out of `flow/page_end.py` at the 700-line ceiling; that module imports these back.
+Split out of `flow/pages/page_end.py` at the 700-line ceiling; that module imports these back.
 """
 
 from __future__ import annotations

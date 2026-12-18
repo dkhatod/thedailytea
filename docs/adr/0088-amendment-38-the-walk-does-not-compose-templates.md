@@ -8,7 +8,7 @@
 - **Related:** `harness-local/agent-workflow/records/studies/curated-prune-2026-12-16.md` (probe,
   data and the re-run at `8c4d8e04f` under `after/`); `docs/decisions.md` (14 December 2026: "a
   budget is an input, never a percentage of work performed"); `docs/composition-engine.md` §3;
-  `backend/app/curated/flow/arrange.py`, `flow/candidate_walk.py`, `flow/deskflow.py`.
+  `backend/app/curated/flow/settle/arrange.py`, `flow/candidate_walk.py`, `flow/deskflow.py`.
 
 ## Context
 

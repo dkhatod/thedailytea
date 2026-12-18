@@ -17,9 +17,9 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import candidate_walk
-from .choices import Candidate
-from .page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
+from .. import candidate_walk
+from ..choices import Candidate
+from ..page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
 Score = candidate_walk.Score
 Rank = candidate_walk.Rank

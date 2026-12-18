@@ -14,8 +14,8 @@ names the parameter rather than a mock.
 
 from __future__ import annotations
 
-from app.curated.flow.pour_section import _PourSection
-from app.curated.flow.pour_state import _PageState
+from app.curated.flow.pour.pour_section import _PourSection
+from app.curated.flow.pour.pour_state import _PageState
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 

@@ -22,7 +22,6 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
-from app.curated.flow.block_layout import height_of, render
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.errors import FlowError
@@ -39,6 +38,7 @@ from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import head, inset, print_box
 from app.curated.flow.furniture.words import edition_words, number_words
+from app.curated.flow.measure.block_layout import height_of, render
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import width_px

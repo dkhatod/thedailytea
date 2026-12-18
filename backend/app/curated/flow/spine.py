@@ -21,8 +21,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol
 
-from .block_layout import height_of
 from .blocks import Part
+from .measure.block_layout import height_of
 from .page_templates import BRIEF_BLOCK, Spine, Zone
 from .row import MAX_BRIEF_LINES
 

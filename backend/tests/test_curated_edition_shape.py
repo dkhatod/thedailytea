@@ -618,7 +618,7 @@ def test_floor_move_keeps_the_pages_the_reader_keeps() -> None:
     The numbers are the 1 Dec home offices read: at end 13 it printed 218 words on its first
     page and 238 on its last; the floor lowered it to end 3, where the kept page held 115.
     """
-    from app.curated.flow.page_keep import keeps_pages
+    from app.curated.flow.pages.page_keep import keeps_pages
 
     before = _fake_paper((3, "a", 218), (4, "a", 238))
     one_page = _fake_paper((3, "a", 218))

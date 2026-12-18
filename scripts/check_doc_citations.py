@@ -9,14 +9,14 @@ The sweep reads every citation in `docs/` and in the scripts and checks three ch
 Python parse:
 
 * **the file** — `path.py` resolves to exactly one file, trying the source roots a doc writes from
-  (`flow/pour.py` means `backend/app/curated/flow/pour.py`) and then a bare-name lookup, so
+  (`flow/pour/pour.py` means `backend/app/curated/flow/pour/pour.py`), then a bare-name lookup, so
   `reads.py` naming four files is a finding rather than a coin toss;
 * **the range** — a cited line range exists in that file;
 * **the symbol** — in the durable form `path.py::symbol`, the symbol appears in the file. This is
   the one check a split cannot quietly rot: `reads.py` survives the split, `forget` does not;
 * **the whole path** — a record that writes a repository path (`backend/app/core/sources/names.py`)
   names a file that exists, even with no line number or symbol after it. `_walk` dropped that form
-  because a doc's shorthand (`flow/pour.py`) is resolved by basename, where `reads.py` naming four
+  because a doc's shorthand (`flow/pour/pour.py`) resolves by basename, where `reads.py` naming four
   files is a finding only when the doc meant one of them. A whole path is not shorthand: it
   asserts a location, so ADR-0095 specified a resolver at a file nobody ever wrote and the sweep
   read past it for a month. The `docs/adr/` and `docs/harness/` records are where a reader follows
@@ -72,7 +72,7 @@ TREE = {"root": 0, "docs/": 955, "scripts/": 58}
 FLOOR_CITATIONS = TREE
 
 #: Where a doc may write a path from. A doc names the module, not the repository's folders:
-#: `flow/pour.py` is `backend/app/curated/flow/pour.py`.
+#: `flow/pour/pour.py` is `backend/app/curated/flow/pour/pour.py`.
 SOURCES = (
     "backend/app/curated/",
     "backend/app/",

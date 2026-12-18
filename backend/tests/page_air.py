@@ -1,4 +1,4 @@
-"""The air measures a fixture arm reads, from the owner: `app.curated.flow.page_air`.
+"""The air measures a fixture arm reads, from the owner: `app.curated.flow.pages.page_air`.
 
 The measure itself lives in the app, not here, so a lane cannot read one number in a test and
 another in the paper: `sheet_air_share` (the law, over the sheet), `unstated_air` (the pages
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from app.curated.contracts.style import Frame, Style
-from app.curated.flow.page_air import (
+from app.curated.flow.pages.page_air import (
     BACK_ROLE,
     FURNITURE_ROLES,
     STATED_ROLES,
@@ -35,7 +35,7 @@ from app.curated.flow.page_air import (
     sheet_air_share,
     unstated_air,
 )
-from app.curated.flow.page_air import (
+from app.curated.flow.pages.page_air import (
     law_share as _law_share,
 )
 from app.curated.styles import load_style

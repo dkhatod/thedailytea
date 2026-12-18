@@ -33,7 +33,6 @@ from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
 
-from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .errors import FlowError
@@ -44,6 +43,7 @@ from .item_lengths import length_label as length_label
 from .item_lengths import printed_length as printed_length
 from .item_lengths import printed_length_of_cut as printed_length_of_cut
 from .item_lengths import reader_view_words as reader_view_words
+from .measure.block_layout import height_of, render
 from .page_primitives import _pixel
 from .page_templates import BRIEF_BLOCK
 

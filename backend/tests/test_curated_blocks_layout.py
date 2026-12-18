@@ -17,9 +17,9 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.style import Glue, Primitive
-from app.curated.flow.block_layout import height_of, render
 from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import cuts_for
+from app.curated.flow.measure.block_layout import height_of, render
 from app.curated.styles import load_style
 
 STYLE = load_style()
@@ -426,8 +426,8 @@ def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
     """
     from app.curated.contracts.page_draw import ShapeGeometry
     from app.curated.contracts.page_plan import Primitive as PagePrimitive
-    from app.curated.flow.page_parts import items_of
     from app.curated.flow.page_primitives import parts_primitives
+    from app.curated.flow.pages.page_parts import items_of
 
     ring = ShapeGeometry(kind="circle", cx=30, cy=40, r=30, fill="accent")
     page = [
@@ -452,8 +452,8 @@ def test_a_half_pixel_type_size_round_trips_through_the_pour() -> None:
     """
     from app.curated.contracts.page_plan import Primitive as PagePrimitive
     from app.curated.contracts.page_plan import TextLine
-    from app.curated.flow.page_parts import items_of
     from app.curated.flow.page_primitives import parts_primitives
+    from app.curated.flow.pages.page_parts import items_of
 
     page = [
         PagePrimitive(

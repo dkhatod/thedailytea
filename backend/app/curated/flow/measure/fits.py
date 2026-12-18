@@ -22,7 +22,7 @@ from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.picture_scale import scale_of
 from app.curated.contracts.style import Style
 
-from .columns import Item
+from ..columns import Item
 
 #: The 12 px `flow.js` leaves at the foot of a page whose picture grows (`grow(slack - 12)`).
 FOOT_KEEP_PX = 12

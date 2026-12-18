@@ -280,7 +280,7 @@ def test_a_page_procedure_s_primitives_lie_inside_the_page() -> None:
     place; this is the cheap, permanent guard that a conversion bug shows on a plain pytest run
     instead of on a screenshot (the 1 Dec feature page was shifted by the left margin).
     """
-    from app.curated.flow.page_parts import parts_of
+    from app.curated.flow.pages.page_parts import parts_of
 
     primitives = [
         Primitive(

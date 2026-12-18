@@ -135,7 +135,7 @@ def _figures(page: dict[str, Any]) -> list[tuple[str, Any]]:
     """Every figure a page prints, in order: each line's words and each number's value.
 
     This is the class the reader's own bytes taught us. A scale step does not scale type, but it
-    reprices the preview words (`flow/settlement.py:32`), so `22½ min` prints as `22 min` — the
+    reprices the preview words (`flow/settle/settlement.py:32`), so `22½ min` reads `22 min` — the
     glyphs, their widths and the number behind them all move while every box and every type size
     stays put. Measured: 4 of the 7 pages that differ on the reader's own paper are this and
     nothing else, and without this rule the classifier called them identical.

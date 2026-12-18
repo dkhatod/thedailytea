@@ -20,7 +20,7 @@ def _coda_parts(style: Style, body: object, x_px: int, y_px: int, width: int) ->
     A page form that already printed the tail (a mixed piece, a lead) keeps it: this draws the
     line only where the pour left it out, so one read never states its close twice.
     """
-    from .printed_body import label as cut_label
+    from ..printed_body import label as cut_label
 
     printed_number = getattr(body, "printed_number", None)
     total_number = getattr(body, "total_number", None)
@@ -60,7 +60,7 @@ def _calm_field(
     the field at the optical centre (a little above the middle), under a short centred rule, so
     the white reads as the page's rest and not as a page that failed to fill (owner, D221/D224).
     """
-    from .printed_body import label as cut_label
+    from ..printed_body import label as cut_label
 
     printed_number = getattr(body, "printed_number", None)
     total_number = getattr(body, "total_number", None)

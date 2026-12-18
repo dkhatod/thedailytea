@@ -14,7 +14,7 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.critic.rhythm import blocks_of, rhythm, score
-from app.curated.flow import arrange, candidate_walk, compose, cuts_for
+from app.curated.flow import candidate_walk, compose, cuts_for, settle
 from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.test_curated_rhythm import FRAME
@@ -32,8 +32,8 @@ def _compose(day: str, *, judge=score, crown: bool = True):
     facts = {item.item_id: item for item in pool}
     style = load_style()
     if not crown:
-        original = arrange._search_crowned
-        arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
+        original = settle.arrange._search_crowned
+        settle.arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
         try:
             return compose(
                 style=style,
@@ -44,7 +44,7 @@ def _compose(day: str, *, judge=score, crown: bool = True):
                 judge=judge,
             )
         finally:
-            arrange._search_crowned = original  # type: ignore[assignment]
+            settle.arrange._search_crowned = original  # type: ignore[assignment]
     return compose(
         style=style,
         plan=plan.model_copy(deep=True),
@@ -126,7 +126,7 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
     def composed_at(style, plan, facts, cuts, frame, step, arrangements, templates, crowns=None):
         return _compose_at(style, plan, facts, cuts, frame, step, arrangements, templates, crowns)
 
-    callback = arrange._candidate_compose(composed_at)
+    callback = settle.arrange._candidate_compose(composed_at)
     (candidate, incumbent, rank), _ = candidate_walk.arrangements(
         style, plan, facts, cuts, FRAME, steps, callback, _cost, score
     )
@@ -160,7 +160,7 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
     # stands on a page the equal form named and the judge no longer calls a cast — so the case
     # asks for at least one and holds the bound for every page the pins name.
     assert named, "the equal form names no cast, so the crown has nothing to clear"
-    pins = arrange._crown_pins(incumbent, named)
+    pins = settle.arrange._crown_pins(incumbent, named)
     assert set(pins) == set(named), "each judged cast pins its own lead"
     for page_n, item_id in pins.items():
         printed = {
@@ -168,7 +168,7 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
             for one in next(page for page in incumbent.pages if page.n == page_n).primitives
         }
         assert item_id in printed, "the pin is an item the judged page prints"
-    trial, _trial_rank = arrange._rank(
+    trial, _trial_rank = settle.arrange._rank(
         style,
         plan,
         facts,
@@ -179,7 +179,7 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
         _cost,
         score,
         arrangements,
-        {**templates, "news": arrange.CROWNED_CAST},
+        {**templates, "news": settle.arrange.CROWNED_CAST},
         pins,
     )
 
@@ -252,8 +252,8 @@ def test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread() -> No
         frame_id="phone",
         judge=score,
     )
-    original = arrange._search_crowned
-    arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
+    original = settle.arrange._search_crowned
+    settle.arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
     try:
         equal = compose(
             style=style,
@@ -264,7 +264,7 @@ def test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread() -> No
             judge=score,
         )
     finally:
-        arrange._search_crowned = original
+        settle.arrange._search_crowned = original
     from app.curated.critic.rhythm import cast_pages
 
     rc, re = rhythm(crowned, frame=frame), rhythm(equal, frame=frame)
@@ -341,7 +341,7 @@ def test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost(monkeypatch
         return 178.0 if paper is crowned else 100.0
 
     monkeypatch.setattr(candidate_walk, "templates_for", lambda *_: {"news": ("still_hero",)})
-    _, composed, rank = arrange._search_crowned(
+    _, composed, rank = settle.arrange._search_crowned(
         STYLE,
         edition,
         {},

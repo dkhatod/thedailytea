@@ -1510,7 +1510,7 @@
   {
    "name": "height_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/block_layout.py",
+   "path": "backend/app/curated/flow/measure/block_layout.py",
    "symbol": "height_of",
    "area": "backend/curated",
    "purpose": "A block's height: the deepest bottom any of its parts reaches.",
@@ -1960,7 +1960,7 @@
   {
    "name": "render_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/block_layout.py",
+   "path": "backend/app/curated/flow/measure/block_layout.py",
    "symbol": "render_primitives",
    "area": "backend/curated",
    "purpose": "Measure a run of primitives, optionally inside a stated box (a page shape's row).",
@@ -3280,7 +3280,7 @@
   {
    "name": "_PageState",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_state.py",
+   "path": "backend/app/curated/flow/pour/pour_state.py",
    "symbol": "_PageState",
    "area": "backend/curated",
    "purpose": "One page while it is being filled.",
@@ -3560,7 +3560,7 @@
   {
    "name": "pour",
    "kind": "function",
-   "path": "backend/app/curated/flow/pour.py",
+   "path": "backend/app/curated/flow/pour/pour.py",
    "symbol": "pour",
    "area": "backend/curated",
    "purpose": "Pour every section onto pages, and say what room the last page leaves.",
@@ -4210,7 +4210,7 @@
   {
    "name": "_PourState",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_state.py",
+   "path": "backend/app/curated/flow/pour/pour_state.py",
    "symbol": "_PourState",
    "area": "backend/curated",
    "purpose": "The session state a pour carries between sections, declared once.",
@@ -4220,7 +4220,7 @@
   {
    "name": "_body_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_body_pages",
    "area": "backend/curated",
    "purpose": "The pages one body's own paragraphs print on: a continuation is still that story.",
@@ -4240,7 +4240,7 @@
   {
    "name": "_desk_page_cap",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_desk_page_cap",
    "area": "backend/curated",
    "purpose": "The pages the item's desk allows one reading piece, or None for no cap.",
@@ -4250,7 +4250,7 @@
   {
    "name": "_fill_share",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_fill_share",
    "area": "backend/curated",
    "purpose": "How much of its page a body's last page fills: the number the fill ladder measures.",
@@ -4550,7 +4550,7 @@
   {
    "name": "fit_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/fits.py",
+   "path": "backend/app/curated/flow/measure/fits.py",
    "symbol": "fit_words",
    "area": "backend/curated",
    "purpose": "Set the most words that fit, then mark the cut (one rule for every ellipsis).",
@@ -4670,7 +4670,7 @@
   {
    "name": "keeps_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_keep.py",
+   "path": "backend/app/curated/flow/pages/page_keep.py",
    "symbol": "keeps_pages",
    "area": "backend/curated",
    "purpose": "Whether a move leaves the reader at least the words it kept.",
@@ -4860,7 +4860,7 @@
   {
    "name": "own_picture",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_offers.py",
+   "path": "backend/app/curated/flow/pages/page_offers.py",
    "symbol": "own_picture",
    "area": "backend/curated",
    "purpose": "The article's own next picture, at its own size: the page's own material, never forced.",
@@ -4870,7 +4870,7 @@
   {
    "name": "pack_page",
    "kind": "function",
-   "path": "backend/app/curated/flow/board.py",
+   "path": "backend/app/curated/flow/settle/board.py",
    "symbol": "pack_page",
    "area": "backend/curated",
    "purpose": "Fill one page with as much of `entries` as fits, in the entries' own order.",
@@ -4890,7 +4890,7 @@
   {
    "name": "page_holes",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_end_hole.py",
+   "path": "backend/app/curated/flow/pages/page_end_hole.py",
    "symbol": "page_holes",
    "area": "backend/curated",
    "purpose": "Every page the band ladder may be offered, with the depth its ink reaches.",
@@ -5370,7 +5370,7 @@
   {
    "name": "Growable",
    "kind": "class",
-   "path": "backend/app/curated/flow/fits.py",
+   "path": "backend/app/curated/flow/measure/fits.py",
    "symbol": "Growable",
    "area": "backend/curated",
    "purpose": "A head's picture that may take the room its page leaves (§7.5 step 2).",
@@ -5620,7 +5620,7 @@
   {
    "name": "_PourSection",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_section.py",
+   "path": "backend/app/curated/flow/pour/pour_section.py",
    "symbol": "_PourSection",
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
@@ -5630,7 +5630,7 @@
   {
    "name": "_Taken",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_state.py",
+   "path": "backend/app/curated/flow/pour/pour_state.py",
    "symbol": "_Taken",
    "area": "backend/curated",
    "purpose": "What one page's columns took: the items, where the pour stands, and how many.",
@@ -5700,7 +5700,7 @@
   {
    "name": "_depth",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_ends.py",
+   "path": "backend/app/curated/flow/settle/settle_ends.py",
    "symbol": "_depth",
    "area": "backend/curated",
    "purpose": "The reader's length, as the edition shape names it (`preset.time`).",
@@ -5740,7 +5740,7 @@
   {
    "name": "_last_body_page",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_last_body_page",
    "area": "backend/curated",
    "purpose": "The last page that prints one cut's body.",
@@ -5790,7 +5790,7 @@
   {
    "name": "_over_cap",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_over_cap",
    "area": "backend/curated",
    "purpose": "Bodies printing more pages than their desk allows one story on this frame.",
@@ -5800,7 +5800,7 @@
   {
    "name": "_over_patience",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_over_patience",
    "area": "backend/curated",
    "purpose": "Bodies whose printed reading asks for more time than the house allows one story.",
@@ -5860,7 +5860,7 @@
   {
    "name": "accent_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_accent.py",
+   "path": "backend/app/curated/flow/pages/page_accent.py",
    "symbol": "accent_pages",
    "area": "backend/curated",
    "purpose": "Every page that prints an article takes that article's accent; the rest keep theirs.",
@@ -5870,7 +5870,7 @@
   {
    "name": "accent_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_accent.py",
+   "path": "backend/app/curated/flow/pages/page_accent.py",
    "symbol": "accent_words",
    "area": "backend/curated",
    "purpose": "A page's accent as the colophon states it: its colour word, and how it was found.",
@@ -5910,7 +5910,7 @@
   {
    "name": "align_folios",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_names.py",
+   "path": "backend/app/curated/flow/pages/page_names.py",
    "symbol": "align_folios",
    "area": "backend/curated",
    "purpose": "Draw every folio from the name its page's running head actually printed.",
@@ -6810,7 +6810,7 @@
   {
    "name": "items_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_parts.py",
+   "path": "backend/app/curated/flow/pages/page_parts.py",
    "symbol": "items_of",
    "area": "backend/curated",
    "purpose": "The same primitives as one unbreakable item: a page a desk owns and the pour cannot split.",
@@ -6870,7 +6870,7 @@
   {
    "name": "law_share",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_air.py",
+   "path": "backend/app/curated/flow/pages/page_air.py",
    "symbol": "law_share",
    "area": "backend/curated",
    "purpose": "The share of a sheet that may stand empty: the style's own row, and no second copy.",
@@ -7170,7 +7170,7 @@
   {
    "name": "own_end",
    "kind": "function",
-   "path": "backend/app/curated/flow/pour_membership.py",
+   "path": "backend/app/curated/flow/pour/pour_membership.py",
    "symbol": "own_end",
    "area": "backend/curated",
    "purpose": "Where the run of items that belong to the page's own piece ends (§13).",
@@ -7180,7 +7180,7 @@
   {
    "name": "own_picture_reason",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_offers.py",
+   "path": "backend/app/curated/flow/pages/page_offers.py",
    "symbol": "own_picture_reason",
    "area": "backend/curated",
    "purpose": "The article's own picture took the page end: the size it earned and the air it saved.",
@@ -7710,7 +7710,7 @@
   {
    "name": "shelf_parts",
    "kind": "function",
-   "path": "backend/app/curated/flow/board_cells.py",
+   "path": "backend/app/curated/flow/settle/board_cells.py",
    "symbol": "shelf_parts",
    "area": "backend/curated",
    "purpose": "One page of a board: the packer's boxes, drawn, and the plan that states every reason.",
@@ -7940,7 +7940,7 @@
   {
    "name": "unstated_air",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_air.py",
+   "path": "backend/app/curated/flow/pages/page_air.py",
    "symbol": "unstated_air",
    "area": "backend/curated",
    "purpose": "The pages over the law that state nothing, as page -> (share of the sheet, slack px).",

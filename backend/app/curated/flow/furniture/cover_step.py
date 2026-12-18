@@ -1,7 +1,7 @@
 """The type front's display step: the largest rung of the block's own ladder the page can hold.
 
 A cover's headline is a size the style states, not one the composer writes: `tokens.json` gives a
-display role a fit ladder (`TypeSpec.sizes`) and a line cap, and `flow/block_text.py` keeps the
+display role a fit ladder (`TypeSpec.sizes`) and a line cap, `flow/measure/block_text.py` keeps the
 largest rung whose words fit the cap at the block's measure. That answers "how big may this title
 be in this column"; it cannot answer "how big may it be on this page", because the page also owes
 the reader the lead's own words and one band of air.
@@ -18,8 +18,8 @@ from typing import Any
 
 from app.curated.contracts.style import Style
 
-from ..block_layout import height_of
 from ..blocks import Part
+from ..measure.block_layout import height_of
 from .cover_air import band_px, gaps_below_head, glue_px
 
 

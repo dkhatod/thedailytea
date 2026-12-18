@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.page_plan import BlockRef, Primitive
 
-from .columns import Item
+from ..columns import Item
 
 #: The block groups whose items print a feature's stream (page kit §5, §7.4). A preview's
 #: tail states its time on the page, so it claims the feature even when its card did not fit.

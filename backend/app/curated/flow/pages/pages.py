@@ -16,11 +16,11 @@ from app.curated.contracts.page_plan import BlockRef, Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .blocks import Part
-from .columns import Item, fill_column
-from .errors import FlowError
-from .page_primitives import column_primitives, head_primitives
-from .plan_assemble import Edition, page_plan
+from ..blocks import Part
+from ..columns import Item, fill_column
+from ..errors import FlowError
+from ..page_primitives import column_primitives, head_primitives
+from ..plan_assemble import Edition, page_plan
 
 
 def place(

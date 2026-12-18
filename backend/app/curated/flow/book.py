@@ -23,9 +23,8 @@ from app.curated.typeset import Cut
 
 from ..runtime import fanout
 from ..runtime import memo as memo_mod
-from . import budget, compose_batch, cut_trace, page_end
+from . import budget, compose_batch, cut_trace
 from .accent import accent_parameters
-from .arrangement_cost import _cost
 from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
@@ -55,16 +54,16 @@ from .glyphs import glyph_findings
 from .ground import grounded, printed_paper
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
-from .page_accent import accent_pages
-from .page_end import printed_cut_ends as printed_cut_ends
-from .page_names import (
-    align_folios,
-)
+from .pages import page_end
+from .pages.page_accent import accent_pages
+from .pages.page_end import printed_cut_ends as printed_cut_ends
+from .pages.page_names import align_folios
 from .pieces import src_key
 from .plan_assemble import page_plan
-from .pour import pour
+from .pour.pour import pour
 from .sections import build, lead_on_cover
-from .settlement import settled_plan
+from .settle.arrangement_cost import _cost
+from .settle.settlement import settled_plan
 from .stage_timer import OnStage, timed
 from .versions import require_current_inputs
 
@@ -221,9 +220,9 @@ def compose(
         variants: tuple[Variant, ...] = (),
     ) -> Composed:
         if candidate.desks:
-            from . import arrange
+            from . import settle
 
-            walked = arrange.walked(
+            walked = settle.arrange.walked(
                 style=style,
                 plan=candidate,
                 facts=facts,
@@ -248,10 +247,10 @@ def compose(
                 return walked  # the drawn form replaces the colophon, as it did before
             paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
             return replace(walked, paper=paper)
-        from . import arrange
+        from . import settle
 
         editorial = variants[0].plan if variants else candidate
-        reasons = arrange.variant_reasons(variants[0], facts, style) if variants else ()
+        reasons = settle.arrange.variant_reasons(variants[0], facts, style) if variants else ()
         best: tuple[float, float, PagePlan] | None = None
         for step in steps:
             composed = _compose_at(
@@ -285,12 +284,12 @@ def compose(
         costs one composition, where searching for it again cost the whole walk (measured 86%
         of an edition's work). The search's own reasons ride along unchanged.
         """
-        from . import arrange, candidate_walk
+        from . import candidate_walk, settle
 
         chosen = first.settled(settled)
         if chosen is None:  # pragma: no cover - `again` only calls this when a choice exists
             raise FlowError("the settled paper has no choice to recompose")
-        chosen = arrange.scored(style, chosen, settled, facts)
+        chosen = settle.arrange.scored(style, chosen, settled, facts)
         paper, _at = candidate_walk.rank(
             style,
             settled,

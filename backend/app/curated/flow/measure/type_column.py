@@ -14,9 +14,9 @@ from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import Entry, Picture
 
-from .blocks import Slots
-from .composition_types import Scene
-from .pick_and_crop import Crop, pick
+from ..blocks import Slots
+from ..composition_types import Scene
+from ..pick_and_crop import Crop, pick
 
 
 def entry_of(scene: Scene, index: int) -> Entry | None:

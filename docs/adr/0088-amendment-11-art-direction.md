@@ -195,7 +195,7 @@ Flow reads the record in four places, and each place takes one value:
 |---|---|---|
 | `poster_cover` | `flow/furniture/covers.py:140` `choose_cover` | a seventh `CoverLayout`, `poster-lead`, tried first when the move is on |
 | `day_accent` | `flow/plan_assemble.py::page_plan` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
-| `breathing_page` | `flow/sections.py` `build`, then `flow/pour.py` | one head-only `Section` at the recorded slot |
+| `breathing_page` | `flow/sections.py` `build`, then `flow/pour/pour.py` | one head-only `Section` at the recorded slot |
 | `quote_spread` | `flow/sections.py` opener head | the opener prints the quote above the title |
 
 Three of the four are data that already exists:
@@ -423,7 +423,7 @@ are off.
 
 **Phase 2 — flow reads the record.** Scope: four readers, each behind a move that is off.
 Files: `flow/furniture/covers.py` (`poster-lead`), `flow/plan_assemble.py` (`palette(style, art)`),
-`flow/sections.py` (the breath section, the quote opener), `flow/pour.py` (the slot).
+`flow/sections.py` (the breath section, the quote opener), `flow/pour/pour.py` (the slot).
 Tests, red first: `backend/tests/test_curated_covers.py` gains a poster case and a
 "no poster on a portrait still" case; `backend/tests/test_curated_direction.py` gains the
 palette override (an accent that clears 4.5:1 on both grounds, and one that does not); a

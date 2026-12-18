@@ -227,12 +227,12 @@ H = (W − 2·border·k − gutter·(k−1)) / (a₁ + … + a_k)
 
 So a band cannot be uneven, and the only decision left is where the bands end — an ordered cut into
 contiguous runs, priced by one scalar (the rhythm it keeps plus the air it leaves) and solved exactly
-with memoization. `flow/board.py` owns that and nothing else; it has no fonts, pictures or page.
+with memoization. `flow/settle/board.py` owns that and nothing else; it has no fonts, pictures or page.
 
 | the piece | where | what a designer tunes |
 |---|---|---|
-| the filling | `flow/board.py` | nothing: it is pure arithmetic over the rows |
-| the route | `flow/board_cells.py` | the cell block's own children |
+| the filling | `flow/settle/board.py` | nothing: it is pure arithmetic over the rows |
+| the route | `flow/settle/board_cells.py` | the cell block's own children |
 | the page | `blocks.json` `procedure.board` | the region, the cell's stack, its glues |
 | the rules | `forms.json` `board` + `board_presets` | `band_targets`, `gutter_px`, `band_gap_px`, `block_gap_px`, `border_px`, `border_tone`, `min_cell_w`, `max_band_cells`, `fill_weight`, `deviation_power`, `evenness_weight` |
 

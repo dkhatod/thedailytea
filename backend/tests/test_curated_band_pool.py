@@ -15,7 +15,7 @@ ranked stories, measures which fit, and names `band_max` of those. Each test sta
 
 from __future__ import annotations
 
-from app.curated.flow import page_end
+from app.curated.flow import pages
 from app.curated.flow.book import compose
 from tests.test_curated_edition_shape import (
     STYLE,
@@ -48,14 +48,14 @@ def _with_pool(style, pool: int):
 def _paper(style, monkeypatch):
     """Compose the starved plan; return the paper and every pool the band was offered."""
     seen: list[list[str]] = []
-    real = page_end.more_pool
+    real = pages.page_end.more_pool
 
     def recording(*args, **kwargs):
         pool = real(*args, **kwargs)
         seen.append(pool)
         return pool
 
-    monkeypatch.setattr(page_end, "more_pool", recording)
+    monkeypatch.setattr(pages.page_end, "more_pool", recording)
     plan, item_facts = _starved(style)
     return compose(style=style, plan=plan, facts=item_facts, frame_id="a4"), seen
 

@@ -2,7 +2,7 @@
 """`make verify-static-changed`'s import-contract row: does this diff break a contract, and whose?
 
 The scoped static stage ran ruff, format, pyrefly and the size gate, and never asked import-linter.
-Measured 16 Dec at `8c4d8e04f`: the tree's contracts were red (`app.curated.flow.page_air ->
+Measured 16 Dec at `8c4d8e04f`: the tree's contracts were red (`app.curated.flow.pages.page_air ->
 app.curated.styles`, l.72) and `make verify-changed BASE=<sha>` was **green** on it, because only
 CI's backend job and `make verify-fast`'s `imports` stage ran the contracts. A change that broke one
 rode the composed lane gate to a green. This script is that row of the stage.
@@ -72,7 +72,7 @@ GREEN, RED, NOT_MEASURED = 0, 1, 2
 VERDICT = re.compile(r"^(?P<name>\S.*?) (?P<verdict>KEPT|BROKEN)(?: \(\d+ ignored imports?\))?$")
 #: The underline that turns a name into a section header in the broken-contracts detail.
 UNDERLINE = re.compile(r"^-{3,}$")
-#: `-   app.curated.flow.page_air -> app.curated.styles (l.72)` — the edge that broke it.
+#: `-   app.curated.flow.pages.page_air -> app.curated.styles (l.72)` — the edge that broke it.
 BULLET = re.compile(r"^-\s+(?P<chain>.+)$")
 #: Line references move with every edit above them and wrap across lines, so they are not part
 #: of the signature (`(l.36)`, or `(l.8, l.11, l.14, ` + `l.17, l.20)` on a narrow terminal).

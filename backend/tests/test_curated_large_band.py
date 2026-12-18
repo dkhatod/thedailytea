@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.curated.flow import band, page_end
+from app.curated.flow import band, pages
 from app.curated.flow.book import cuts_for
 from tests.curated_editor_fixtures import edit, edition
 from tests.test_curated_edition_shape import STYLE, _second_consumer, _with_spares
@@ -71,7 +71,7 @@ def test_large_text_hole_prints_the_chosen_band_on_the_page(desk_id: str, frame_
             "printed_bodies": {"a0": SimpleNamespace(**{**record.__dict__, "item_id": "a0"})},
         }
     )
-    final = page_end.fill_last_page(paper, plan, style, facts, CUTS)
+    final = pages.page_end.fill_last_page(paper, plan, style, facts, CUTS)
     items = {
         part.item_id
         for part in final.pages[0].primitives

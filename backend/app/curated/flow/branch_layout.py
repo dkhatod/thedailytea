@@ -393,7 +393,7 @@ def _board(
     """
     from app.curated.contracts.board import BoardBox
 
-    from .board_cells import shelf_parts
+    from .settle.board_cells import shelf_parts
 
     room = ctx.box_h_px or 0
     if room <= 0 or w_px <= 0:

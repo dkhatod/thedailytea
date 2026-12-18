@@ -26,16 +26,16 @@ from app.curated.typeset import (
 )
 from app.curated.typeset.lines import Line, fits_unbroken
 
-from .errors import FlowError
+from ..errors import FlowError
 
 if TYPE_CHECKING:  # a cycle, broken where it is only a name
-    from .blocks import BlockContext, Part
+    from ..blocks import BlockContext, Part
 
 
 def _text_role(primitive: StylePrimitive, ctx: BlockContext) -> PrimitiveRole:
     """A real item's title slot stays a headline regardless of its type treatment."""
     # The tables are `blocks.py`'s: it imports this module, so they are read at call time.
-    from .blocks import ROLE_BY_TYPE, UNKNOWN_ROLE
+    from ..blocks import ROLE_BY_TYPE, UNKNOWN_ROLE
 
     if (
         ctx.item is not None
@@ -56,7 +56,7 @@ def _text(
     sink: list[Reason],
 ) -> Part | None:
     # `blocks.py` imports this module; the names it owns are read here, at call time.
-    from .blocks import TONE_BY_ROLE, Part, _distinct, _up, fill
+    from ..blocks import TONE_BY_ROLE, Part, _distinct, _up, fill
 
     role_name = primitive.style or "body"
     base = style.types.get(role_name)
@@ -211,7 +211,7 @@ def _vertical(
     the composer measured (§8.0, the plan is measured).
     """
     # `blocks.py` imports this module; the names it owns are read here, at call time.
-    from .blocks import TONE_BY_ROLE, VERTICAL_FLOOR_PX, Part, _up
+    from ..blocks import TONE_BY_ROLE, VERTICAL_FLOOR_PX, Part, _up
 
     glyphs = [char for char in words if not char.isspace()]
     if not glyphs:

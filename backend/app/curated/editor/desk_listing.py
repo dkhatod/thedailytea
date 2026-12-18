@@ -46,7 +46,7 @@ def listing_rows(
 
     A format that also states `listing_reach_days` offers the dated rows between its window and
     that reach, in time order, to the page: the editor cannot know how much room the page will
-    have, so the pour asks for whole days of them (`flow/pour.py`, ADR-0121). An offer is never
+    have, so the pour asks for whole days of them (`flow/pour/pour.py`, ADR-0121). An offer is never
     a printed row, so a desk whose window is empty offers nothing: a page of far dates is not
     a listing.
 

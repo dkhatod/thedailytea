@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.curated.flow.block_layout import height_of
 from app.curated.flow.book import cuts_for
+from app.curated.flow.measure.block_layout import height_of
 from app.curated.flow.pieces import body_items
 from app.curated.flow.table_part import table_items
 from app.curated.styles import load_style

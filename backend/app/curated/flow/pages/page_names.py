@@ -17,8 +17,8 @@ from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .furniture.head import folio
-from .item_lengths import length_label
+from ..furniture.head import folio
+from ..item_lengths import length_label
 
 
 def section_name(style: Style, plan: EditorialPlan, page: Page) -> str:

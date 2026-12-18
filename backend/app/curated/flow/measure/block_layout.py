@@ -10,8 +10,8 @@ from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part
-from .branch_layout import _place
+from ..blocks import BlockContext, Part
+from ..branch_layout import _place
 
 #: A cover that sets its lead in type prints the lead's own words as its standfirst, so a deck line
 #: the resolver refused is an empty row: it must not leave its glue under the headline, where the
@@ -95,4 +95,4 @@ def _opened(parts: Sequence[Part]) -> list[Part]:
     return [replace(part, y_px=part.y_px - drop) for part in rest]
 
 
-from .render_memo import render as render  # noqa: E402 - re-export
+from ..render_memo import render as render  # noqa: E402 - re-export

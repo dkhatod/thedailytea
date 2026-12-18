@@ -26,7 +26,7 @@ from app.curated.contracts.page_plan import (
 )
 from app.curated.contracts.style import Style
 
-from .band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from ..band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -50,7 +50,7 @@ def blurb_of(item: object, min_chars: int) -> str:
     paragraph. A story with no such line of `min_chars` cannot bid: the band never slots in a
     headline with nothing under it (owner, D183's 'not ad-like' rule).
     """
-    from .row import echoes_title
+    from ..row import echoes_title
 
     title = str(getattr(item, "title", "") or "")
     summary = (getattr(item, "brief", None) or getattr(item, "deck", None) or "").strip()
@@ -82,7 +82,7 @@ def _blurb_key(item: object, min_chars: int) -> bytes:
     `title="AA\\x00BB"` and `title="AA", brief="BB\\x00"` as one material, and one paragraph
     holding a break as the two the author wrote around it: two items, one verdict.
     """
-    from .row import TITLE_ECHO
+    from ..row import TITLE_ECHO
 
     digest = hashlib.sha256()
     fields = [
@@ -189,7 +189,7 @@ def more_pool(
     The eligibility gate and a cached verdict must read one threshold: a cache made for another
     is refused, never read under this call's number.
     """
-    from .more_entries import unprinted_pool
+    from ..more_entries import unprinted_pool
 
     ranked: list[tuple[int, int, str]] = []
     for rank, item_id in enumerate(unprinted_pool(plan)):

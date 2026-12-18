@@ -74,7 +74,7 @@ next, gives the reader nothing to enter by (the owner, 19 November, reading the 
 grid: "the eye hops among several small, uneven blocks"). The judge **states** the band
 (`rhythm.equal_cast`) and the owner's ruling makes it a floor the rank cannot trade away (capture
 c6006dd9): a page with ``MIN_EQUALS`` or more equal-weight unranked pieces never prints. The
-floor is enforced where a page is chosen — `flow.arrange`'s crowned pass refuses the incumbent
+floor is enforced where a page is chosen: `flow.settle.arrange`'s crowned pass refuses it
 and keeps the best trial that clears the named page — and the reading stays a reading, because
 folding it into the pass share let the greedy search trade passing spreads for it (measured:
 `harness-local/agent-workflow/evidence/dk0419/handoff.md`).
@@ -160,10 +160,10 @@ FRONT_MATTER = ("cover", "contents", "back-cover", "colophon")
 #: The codes that say a spread's reader cannot get in: no dominant, no cast at two sizes, a run
 #: of one kind, a page of one kind, and a spread with no printed piece at all (`rhythm.entry`).
 #: A spread without one of these has its entry, whatever its fill; the search ranks a clear
-#: entry above a full page (`flow.arrange`).
+#: entry above a full page (`flow.settle.arrange`).
 #:
 #: `Spread.contested` is the finer reading and is **stated, never failed**: a rival piece on the
-#: spread reaches the record as `arrangement.chosen`'s `clarity` (`flow.arrange`), because no
+#: spread reaches the record as `arrangement.chosen`'s `clarity` (`flow.settle.arrange`), because no
 #: template makes every day uncontested yet and a failing code would trade a full page for it.
 HIERARCHY_CODES = (
     "rhythm.dominance",
@@ -178,7 +178,7 @@ HIERARCHY_CODES = (
 #: unranked pieces never prints. It is stated here rather than failed because the rank's first
 #: key is one number for every failure the composition can have, and a floor folded into it is a
 #: cost the greedy search pays with passing spreads (measured: dk0419). The floor is enforced
-#: where the page is chosen: `flow.arrange`'s crowned pass refuses the incumbent that carries it.
+#: where the page is chosen: `flow.settle.arrange`'s crowned pass refuses the incumbent.
 STATED_CODES = ("rhythm.equal_cast",)
 
 #: The code that names the crowd floor, for the callers that read it apart from the other rows.
@@ -201,7 +201,7 @@ class Spread:
     contested: bool = False
     """Whether a rival piece claims the spread's entry: a second still at `COMPETITOR` of the
     entry's frame, or a lesser piece set larger than the entry's title. A spread the eye cannot
-    enter is the owner's defect (18 November); it is stated here and ranked (`flow.arrange`),
+    enter is the owner's defect (18 November); it is stated here and ranked (`flow.settle.arrange`),
     not failed, because the composer cannot yet make every day satisfy it."""
     geometry: tuple[RuleRow, ...] = ()
     """The cells' own readings the spread states: dead air inside a cell and a checkerboard of
@@ -564,7 +564,7 @@ def _equal_cast(page: Page) -> RuleRow | None:
     (the owner, 19 November, on the live day's News grid). The reading is stated for the count
     `MIN_EQUALS` and up, from the band `critic.piece.equals` names, so the numbers in the record
     are the ones the eye saw. The owner's ruling makes it a floor, not a preference (capture
-    c6006dd9); `flow.arrange` enforces it by refusing a paper that still prints it.
+    c6006dd9); `flow.settle.arrange` enforces it by refusing a paper that still prints it.
     """
     blocks = blocks_of(page)
     if len(blocks) < MIN_EQUALS:
@@ -638,7 +638,7 @@ def score(plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()) -> 
     checkerboard** (`Rhythm.zigzag_penalty`), and **minus the share whose facing pages both
     carry a picture set** (`Rhythm.counter_penalty`). The last five are finer readings of the
     same pages, so they never contradict the first — they decide between two papers the first
-    cannot separate. The floors are not left to this number: `flow.arrange` refuses a paper that
+    cannot separate. The floors are not left to this number: `flow.settle.arrange` refuses a paper
     still prints the cast (c6006dd9) and ranks the geometry last, so a hole, a zig-zag or a
     still-heavy pair costs a tie and never a passing spread (the failing reading was measured
     and rejected: it collapsed the corpus, `evidence/r10-lane4/handoff.md`).
@@ -676,6 +676,6 @@ def cast_pages(plan: PagePlan, frame: Frame | None = None) -> tuple[int, ...]:
     return tuple(spread.pages[0] for spread in rhythm(plan, frame=frame).casts)
 
 
-#: `score` carries the pages its cast penalty is about: `flow.arrange` reads this attribute off
+#: `score` carries the pages its cast is about: `flow.settle.arrange` reads the attribute off
 #: the judge it is handed (it never imports the critic), and crowns only those opener pages.
 score.cast_pages = cast_pages  # type: ignore[attr-defined]  # a judge carries its own reading

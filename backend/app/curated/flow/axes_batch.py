@@ -1,6 +1,6 @@
 """Pre-compute the independent axis-trial ranks over the fan-out, in the editor's order.
 
-Split out of `flow/arrange.py` (which sat at its recorded budget) so the walk's trial loop and
+Split out of `flow/settle/arrange.py` (at its recorded budget) so the walk's trial loop and
 its batch stay small readers. A trial's rank is a pure compose of the trial at the pinned step,
 independent of every other trial; a trial the incumbent's printed shape already matches is
 never composed. The parent consumes the results in its own order and keeps its exact cost

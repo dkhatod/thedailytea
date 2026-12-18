@@ -11,7 +11,7 @@
 ## Context
 
 The masthead stated 39½ minutes while the live paper printed about eight minutes of
-reading. `flow/settlement.py` said the settled plan "never changes the edition's reading
+reading. `flow/settle/settlement.py` said the settled plan "never changes the edition's reading
 minutes: those belong to the editor's chosen words". Flow's fit step and the desk format
 decide what actually reaches paper: a briefing prints a `mode=full` feature as a row, a
 phone fit step prints one paragraph fewer than A4, and More prints titles, not reading.

@@ -18,11 +18,11 @@ from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .block_layout import height_of, leaves
 from .blocks import ROLE_BY_TYPE, UNKNOWN_ROLE, Part
 from .columns import Item
 from .exhibit import WIDE_MIN_PX, Exhibit
-from .fits import fit_words
+from .measure.block_layout import height_of, leaves
+from .measure.fits import fit_words
 from .pieces import block_item, item_words
 
 

@@ -25,8 +25,8 @@ from app.curated.contracts.picture_facts import (
     PictureFacts,
 )
 from app.curated.flow.blocks import BlockContext, Part
-from app.curated.flow.board_cells import shelf_parts
 from app.curated.flow.book import cuts_for
+from app.curated.flow.settle.board_cells import shelf_parts
 from app.curated.styles import load_style
 
 STYLE = load_style()
@@ -204,7 +204,7 @@ def test_the_shelf_page_a_style_ships_names_its_own_board() -> None:
 
 def test_the_shipped_composition_draws_a_shelf_into_a_page_box() -> None:
     """The tree the style ships, rendered by the renderer that prints it, prints a shelf."""
-    from app.curated.flow.block_layout import render_primitives
+    from app.curated.flow.measure.block_layout import render_primitives
 
     block = STYLE.blocks["procedure.board"]
     board = block.primitives[0].children[0].children[0]

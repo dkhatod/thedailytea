@@ -191,8 +191,8 @@ def test_a_rundown_cover_keeps_its_rows_glued_and_breathes_in_one_place() -> Non
     at 6 px: the rows floated apart under the masthead. A newspaper breathes in one place,
     and the rows are one block of type (the manager's routing note, 17 November).
     """
-    from app.curated.flow.block_layout import height_of
     from app.curated.flow.furniture.cover import breathe
+    from app.curated.flow.measure.block_layout import height_of
 
     head = [_bar(60, 0), _bar(20, 66)]
     parts = [*head]

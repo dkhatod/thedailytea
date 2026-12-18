@@ -22,10 +22,16 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..runtime import memo as memo_mod
-from . import axes, axes_batch, candidate_walk, compose_batch, paper_shape
-from . import budget as compose_budget
-from . import flatplan_predict as score_flow
+from ...runtime import memo as memo_mod
+from .. import axes, axes_batch, candidate_walk, compose_batch, paper_shape
+from .. import budget as compose_budget
+from .. import flatplan_predict as score_flow
+from ..axes import variant_reasons
+from ..choices import Candidate, Composed, Variant
+from ..errors import FlowError
+from ..page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
+from ..stage_timer import OnStage, timed
+from ..walk_reasons import _comparison as _comparison
 from .arrange_compat import (
     ComposeAt,
     Judge,
@@ -43,12 +49,6 @@ from .arrange_compat import (
     templates_for,
 )
 from .arrangement_offer import CHOSEN, declined_offers
-from .axes import variant_reasons
-from .choices import Candidate, Composed, Variant
-from .errors import FlowError
-from .page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
-from .stage_timer import OnStage, timed
-from .walk_reasons import _comparison as _comparison
 
 __all__ = [
     "CHOSEN",

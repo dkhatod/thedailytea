@@ -17,7 +17,7 @@ job. The name says the box:
   ladder could offer it. That rule is the owner of a hole in the spread; this module is the
   owner of the word "empty" and of the exemptions both arms read.
 - **the band's window — `band_min_share`, over the working area.** The share of room a band
-  needs to be worth offering at page end (`flow/page_end_hole.py`). An offer floor: a page under
+  needs to be worth offering at page end (`flow/pages/page_end_hole.py`). Offer floor: a page under
   it is never named to the ladder, because no band could bid on it.
 
 The critic's `art.air_share` (0.2 of the **content box**, `ma.unplanned`) is a fourth window and

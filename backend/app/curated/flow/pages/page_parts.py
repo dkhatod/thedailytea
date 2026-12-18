@@ -23,9 +23,9 @@ from dataclasses import replace
 
 from app.curated.contracts.page_plan import Primitive
 
-from .blocks import Part
-from .columns import Item
-from .draw import Drawn
+from ..blocks import Part
+from ..columns import Item
+from ..draw import Drawn
 
 #: The role a part draws in, from the primitive's own role: the reader's name is the part's.
 _ROLE = {

@@ -89,7 +89,7 @@ printing the 10.5 px label at 10 and putting furniture under its floor.
   alone when it fits the column and must keep company (`flow/columns.py`); an item taller than
   the column, and a line's widow need, are still left to the pour.
 - The pour's last resort now records "taller than the page" only when the item **is** taller
-  than the page. An item that fits the page prints (`flow/pour.py`): a widow rule may not burn a
+  than the page. An item that fits the page prints (`flow/pour/pour.py`): a widow rule may not burn a
   page, and the reason must be true.
 
 ### 7. Compatibility

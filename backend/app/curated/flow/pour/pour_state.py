@@ -14,11 +14,11 @@ from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .blocks import Part
-from .columns import Item
-from .fits import Growable
-from .plan_assemble import Edition
-from .section_types import Section
+from ..blocks import Part
+from ..columns import Item
+from ..measure.fits import Growable
+from ..plan_assemble import Edition
+from ..section_types import Section
 
 
 class _PourState:

@@ -7,9 +7,10 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.curated.contracts.common import Reason
-from app.curated.flow import budget, candidate_walk, compose_settle, fill_ladder, settle_ends
+from app.curated.flow import budget, candidate_walk, compose_settle, fill_ladder
 from app.curated.flow.book import compose as compose_book
 from app.curated.flow.choices import Candidate, Composed
+from app.curated.flow.settle import settle_ends
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
