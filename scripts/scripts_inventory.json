@@ -1442,7 +1442,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "explain_non_gates_probes": {
       "role": "library",
