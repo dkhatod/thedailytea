@@ -1,31 +1,29 @@
-# STATE — lane stale-wall-stamp-signal-1
+# STATE — lane wall-signal-followups-1
 
-**Status: complete on branch `lane/stale-wall-stamp-signal-1` (no merge, no push).**
-Floor: origin/land/final5 @ 9c079cb3b. Worktree: /tmp/wt-swss1.
-Brief: harness-local/agent-workflow/briefs/stale-wall-stamp-signal-1.md.
-Review read: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
-Work log: evidence/worklogs/lanes/stale-wall-stamp-signal-1.md.
+**Status: code + docs + tests implemented; checks in progress on branch `lane/wall-signal-followups-1` (no merge, no push).**
+Floor: origin/land/final5 @ 9c079cb3b (merged lane/stale-wall-stamp-signal-1 @ 41397087c first).
+Worktree: /tmp/wt-wsf1.
+Brief: harness-local/agent-workflow/briefs/wall-signal-followups-1.md.
+Review read: harness-local/agent-workflow/reviews/stale-wall-stamp-signal-1.json.
 
 ## What shipped
-- `scripts/tip_stamps.py --signal` (a mode of the certificate verb; reads `HEAD`'s stamp via
-  `git show`, never the worktree copy, never writes): reds naming the wall, the moved input, the
-  remedy (`uv run python scripts/rederive.py` / `make walls-refresh`) and
-  `scripts/tip_stamps.json` to commit when HEAD's stamp is stale; says "commit
-  scripts/tip_stamps.json" when the worktree copy is already refreshed.
-- Wired first in the `make verify-changed` recipe — **not** in `verify-static-changed`: the
-  sabotage wall's two catalogue gates run `make verify-static-changed BASE=HEAD` on a tree whose
-  stamp is stale mid-refresh, and a HEAD-stale signal there gave 2 BASELINE RED rows.
-- `tip_audit` validates the stamp's `sha`: `current()` requires the recorded `inputs` to match
-  `git ls-tree HEAD` **and** `git ls-tree <stamp sha>` over the wall's paths; an unresolvable sha
-  (the review probe 111111111) or one naming another tree grades STALE with a clause naming it.
-  `_moved`/`_moved_clause` moved to `tip_stamps.py` so tip_audit stays under budget (592/613).
-- Docs: HOWTO-tooling paragraph; Makefile comment; AGENTS/README/testing-and-deployment verified
-  dates bumped (Makefile moved 2026-12-18); census/projection quotes/size budget re-derived.
+- `tip_stamps.py --signal` (followup 1): probes `git rev-parse --is-shallow-repository`; a stamp
+  whose recorded inputs match HEAD's tree but whose recorded sha is absent from the shallow history
+  is `wall-signal: NOT MEASURED` (exit 2) naming the wall, sha and the deepen remedy
+  (`git fetch --unshallow`, CI `fetch-depth: 0`) instead of `RED … needs a fresh certificate`.
+  Inputs that moved still red exit 1 at any depth. Tests: shallow clone red-first, deepen clears.
+- `land_check.py` (followup 2): new first stage `wall-signal` runs
+  `scripts/tip_stamps.py --signal` (calls `verify_changed.py` directly, so the Makefile recipe
+  line did not run in the floor); one-line-per-stage shape and 900 s cap untouched; stage count
+  6 -> 7 updated in land_check docstring/tests/docs/explain_gate_lane. Signal is HEAD-tree based.
+- `test_wall_signal.py` (followup 3): real four-wall table + real stamps current at HEAD (green),
+  and a real wall moved to a real older tree on a scratch stamps path (red naming real wall +
+  moved input), proven by mutating the real `WALLS` table (2 real tests fail, 13 others pass).
 
 ## Next command
-Nothing owed on code. Lander: merge, re-run `uv run python scripts/rederive.py` at the merged tip
-and commit `scripts/tip_stamps.json` (wall re-reads cost ~217 s: sabotage 159 s + parameter-proofs
-45 s + scenarios 5 s + parity 8.5 s), then `make land-check BASE=<floor>`.
+Run owning checks, verify-changed BASE=9c079cb3b, check_sizes --changed, static_delta, seam,
+rederive at final commit, tip-audit --require-tip, log-lint, then commit worklog + final STATE.
 
 ## Open
-- Run `make tip-audit ARGS=--require-tip`: the lander suite receipt red at the floor is expected.
+- Re-derive at the final commit; if census/worklog moves a wall input, refresh + commit
+  scripts/tip_stamps.json once at the end.

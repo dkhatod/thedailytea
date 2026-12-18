@@ -85,7 +85,7 @@ prints the rows ready to append.
 
 **The floor refuses a code lane without it**: `make land-check BASE=<sha> LANE=<lane>` (also
 `ARGS='--lane <lane>'`, or `scripts/land_check.py --base <sha> --lane <lane>`) answers first with
-a `review` check (the six stages do not run when it refuses) and asks
+a `review` check (the seven stages do not run when it refuses) and asks
 `git diff --name-only <base>..HEAD`: a diff that touches code — a file with a code suffix
 (`.py .ts .svelte .sh .sql .css .html …`, the list is `CODE_SUFFIXES` in `scripts/land_check.py`),
 a workflow YAML under `.github/workflows/` (a change there moves the gate itself; `is_code`'s
@@ -94,7 +94,7 @@ a workflow YAML under `.github/workflows/` (a change there moves the gate itself
 `review_verdict.check`: exit 2 NOT MEASURED when the file is absent, exit 1 with the validator's
 named refusal (BLOCKED, NOT LANDABLE, …), exit 0 on a landable verdict. A docs/config/evidence-only
 diff owes no verdict and passes without asking; `pyproject.toml`, `harness/harness.toml` and
-`openapi.json` stay config. Without `--lane` the floor is unchanged (six stages), and **CI never
+`openapi.json` stay config. Without `--lane` the floor is unchanged (seven stages), and **CI never
 passes it**: the verdict file is untracked under `harness-local/` and absent from a fresh checkout,
 so the rule is a lander-side gate, not a workflow check. What it cannot see: whether the verdict
 was earned, or that `sha` names the reviewed tip — that is `scripts/reviews.py`'s ledger question;

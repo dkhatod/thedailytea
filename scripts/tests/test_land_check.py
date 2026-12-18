@@ -149,7 +149,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     assert "stale" in moved_audit.findings[0].why
 
 
-def test_run_checks_sequences_the_six_verbs_in_order_and_aggregates_the_exit(
+def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -168,7 +168,9 @@ def test_run_checks_sequences_the_six_verbs_in_order_and_aggregates_the_exit(
             if argv[1:3] == ("diff", "--name-only"):
                 return Ran(0, "", "", argv)
             return proc.run(argv, cwd=cwd, timeout=timeout)
-        if "verify_changed.py" in joined:
+        if "tip_stamps.py" in joined:
+            name = "wall-signal"
+        elif "verify_changed.py" in joined:
             name = "owner-tests"
         elif "test_static_argv_parity.py" in joined:
             name = "parity trio"
@@ -187,6 +189,7 @@ def test_run_checks_sequences_the_six_verbs_in_order_and_aggregates_the_exit(
 
     assert land_check.run_checks(sha, root=root, run=fake) == 1
     assert calls == [
+        "wall-signal",
         "owner-tests",
         "parity trio",
         "sizes",
@@ -195,12 +198,13 @@ def test_run_checks_sequences_the_six_verbs_in_order_and_aggregates_the_exit(
         "tip-audit",
     ]
     out = capsys.readouterr().out
-    assert f"red — 1 of 6 step(s) red against {sha}" in out
+    assert f"red — 1 of 7 step(s) red against {sha}" in out
 
     calls.clear()
     red.clear()
     assert land_check.run_checks(sha, root=root, run=fake) == 0
     assert calls == [
+        "wall-signal",
         "owner-tests",
         "parity trio",
         "sizes",
@@ -208,7 +212,50 @@ def test_run_checks_sequences_the_six_verbs_in_order_and_aggregates_the_exit(
         "pins",
         "tip-audit",
     ]
-    assert f"green — 6 of 6 step(s) green against {sha}" in capsys.readouterr().out
+    assert f"green — 7 of 7 step(s) green against {sha}" in capsys.readouterr().out
+
+
+def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Followup 2: a stale stamp at HEAD reds land-check's new wall-signal stage, first.
+
+    `land_check.py` calls `verify_changed.py` directly, so the Makefile recipe's signal line does
+    not run inside the floor; this stage is that check before the expensive owner-tests step, and
+    its red one-line detail names the stale wall.
+    """
+    root = _repo(tmp_path)
+    sha = land_check.head_sha(root)
+    calls: list[str] = []
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        joined = " ".join(argv)
+        if argv[0] == "git":
+            if argv[1:4] == ("rev-parse", "--verify", "--quiet"):
+                return Ran(0, sha + "\n", "", argv)
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        if "tip_stamps.py" in joined:
+            calls.append("wall-signal")
+            assert "--signal" in argv, argv
+            return Ran(
+                1,
+                "wall-signal: RED at abc123456 — 1 wall(s) need a fresh certificate\n"
+                "wall-signal: sabotage: HEAD's stamp is stale — 1 of 40 input(s) have changed "
+                "since (scripts/tip_stamps.py); run `uv run python scripts/rederive.py` "
+                "(`make walls-refresh`), then commit scripts/tip_stamps.json\n",
+                "",
+                argv,
+            )
+        calls.append("other")
+        return Ran(0, "ok\n", "", argv)
+
+    assert land_check.run_checks(sha, root=root, run=fake) == 1
+    out = capsys.readouterr().out
+    assert calls[0] == "wall-signal", f"the cheap signal runs before owner-tests: {calls}"
+    assert "land-check: wall-signal" in out and "exit 1" in out, out
+    assert "sabotage" in out, out
+    assert f"red — 1 of 7 step(s) red against {sha}" in out, out
 
 
 def test_suite_mode_refuses_a_dirty_tree_with_exit_2_and_writes_no_receipt(tmp_path: Path) -> None:
@@ -501,9 +548,9 @@ def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     assert calls == ["review"]
     out = capsys.readouterr().out
     assert "land-check: review" in out, out
-    assert f"green — 6 of 6 step(s) green against {sha}" in out, out
+    assert f"green — 7 of 7 step(s) green against {sha}" in out, out
 
-    # A refused verdict answers before the six stages, so a blocked lane pays one git call.
+    # A refused verdict answers before the seven stages, so a blocked lane pays one git call.
     calls.clear()
     monkeypatch.setattr(land_check, "review_gate", lambda *a, **k: (1, "example.json: BLOCKED"))
     assert land_check.run_checks(sha, root=root, run=fake, lane="lane/x") == 1

@@ -429,22 +429,46 @@ def signal(root: Path = ROOT) -> int:
     does not red: HEAD is what a push carries, and the sabotage wall mutates a wall input in the
     worktree before running its gate. It never writes: signing is `refresh`'s job, and only a
     wall's own read signs one.
+
+    A shallow checkout (`git rev-parse --is-shallow-repository`) keeps `HEAD`'s tree but not
+    every stamped ancestor commit: when the recorded inputs match `HEAD`'s tree and only the
+    stamp's `sha` is unresolvable, it is *unverifiable*, not stale. The signal refuses
+    `NOT MEASURED` (exit 2) naming those walls and the deepen remedy (`git fetch --unshallow`,
+    CI `fetch-depth: 0`) rather than call a true stamp stale or silently pass it; inputs that
+    differ from the recorded digest remain a red at any depth.
     """
     import tip_audit
 
     head = tip_audit.git("rev-parse", "--short=9", "HEAD", root=root) or "?"
+    shallow = tip_audit.git("rev-parse", "--is-shallow-repository", root=root) == "true"
     committed = at_ref(root)
     working = stamps()
     redo = "run `uv run python scripts/rederive.py` (`make walls-refresh`), then commit"
     red: list[str] = []
+    unverified: list[str] = []
     for wall in tip_audit.WALLS:
         name = wall.name
         paths = tip_audit.wall_paths(wall, root)
         stamp = committed.get(name, {})
         if current(stamp, paths, root):
             continue
+        sha = str(stamp.get("sha") or "")
+        recorded = str(stamp.get("inputs") or "")
+        if (
+            shallow
+            and recorded
+            and tip_audit.inputs_digest(paths, root) == recorded
+            and not tip_audit.git(
+                "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root
+            )
+        ):
+            unverified.append(
+                f"{name}: its sha {sha or '(none)'} is not in this shallow checkout, so its "
+                f"recorded inputs ({len(paths)} input(s)) cannot be verified at it"
+            )
+            continue
         where = (
-            clause(stamp, str(stamp.get("sha") or ""), paths, root)
+            clause(stamp, sha, paths, root)
             if stamp
             else f"no certificate is recorded at HEAD for its {len(paths)} input(s)"
         )
@@ -458,7 +482,18 @@ def signal(root: Path = ROOT) -> int:
         print(f"wall-signal: RED at {head} — {len(red)} wall(s) need a fresh certificate")
         for line in red:
             print(f"wall-signal: {line}")
+        for line in unverified:
+            print(f"wall-signal: NOT MEASURED — {line}")
         return 1
+    if unverified:
+        print(
+            f"wall-signal: NOT MEASURED at {head} — shallow checkout cannot verify "
+            f"{len(unverified)} wall(s)' recorded sha; deepen with `git fetch --unshallow` "
+            "(CI: `fetch-depth: 0`)"
+        )
+        for line in unverified:
+            print(f"wall-signal: {line}")
+        return 2
     print(
         f"wall-signal: {len(tip_audit.WALLS)} wall(s) current at {head} — "
         "scripts/tip_stamps.json matches every wall's input digest"
