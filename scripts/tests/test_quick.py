@@ -354,7 +354,9 @@ def test_a_deleted_python_file_is_not_handed_to_the_linters(
         return 0, ""
 
     monkeypatch.setattr(quick, "sh", fake_sh)
-    stage = quick.stage_static(files=["scripts/quick.py", "scripts/tests/test_who.py"])
+    stage = quick.stage_static(
+        files=["scripts/quick.py", "scripts/tests/test_who.py"], base="origin/main"
+    )
     linted = seen[0][seen[0].index("verify-static") + 1]
     assert "test_who.py" not in linted, linted
     assert "scripts/quick.py" in linted, linted
@@ -437,7 +439,7 @@ def test_a_killed_static_run_is_not_measured_and_never_a_blank_red(
     exactly this and `static` (a 45 s timeout) was not.
     """
     monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (proc.TIMEOUT, ""))
-    stage = quick.stage_static(files=["scripts/quick.py"])
+    stage = quick.stage_static(files=["scripts/quick.py"], base="HEAD")
     assert not stage.reds, stage.reds
     assert "static" in stage.unmeasurable, stage.unmeasurable
     assert "45 s" in stage.unmeasurable, stage.unmeasurable
@@ -483,7 +485,7 @@ def test_a_static_red_with_no_output_at_all_still_names_something(
 ) -> None:
     """A non-timeout exit with empty streams is still a red, and it may not be a blank one."""
     monkeypatch.setattr(quick, "sh", lambda *_a, **_kw: (1, ""))
-    stage = quick.stage_static(files=["scripts/quick.py"])
+    stage = quick.stage_static(files=["scripts/quick.py"], base="HEAD")
     assert stage.reds, "an exit 1 from the linters is a red"
     assert stage.reds[0].strip() != "static —", stage.reds
     assert "no line on either stream" in stage.reds[0], stage.reds

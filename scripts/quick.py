@@ -336,8 +336,9 @@ def first_failure(output: str) -> str:
 # ---------------------------------------------------------------------- stage 2: static
 
 
-def stage_static(*, files: list[str]) -> Stage:
-    """ruff, format and pyrefly on the changed python files, through their one owner."""
+def stage_static(*, files: list[str], base: str) -> Stage:
+    """ruff, format and pyrefly on the changed python files, and the import contracts, through
+    their one owner — `base` is what the contract row attributes a broken contract against."""
     stage = Stage("static", STAGE_BUDGET["static"])
     started = time.perf_counter()
     # A file deleted against the base is in `changed`, and a linter cannot read a path that is
@@ -351,19 +352,19 @@ def stage_static(*, files: list[str]) -> Stage:
             f"{', '.join(gone[:2])}) — a linter cannot read a path that is gone, so they are not "
             "linted"
         )
-    if not present:
+    if present:
+        argv = ["make", "--no-print-directory", "verify-static", f"FILES={' '.join(present)}"]
+    else:
         stage.skipped.append(
-            "static: skipped (no python file changed — the linters were not run)"
+            "static: skipped (no changed python file in the tree — the contract row still checks"
+            " its trigger)"
             if files
-            else "static: skipped (nothing to lint)"
+            else "static: skipped (no python file changed — the contract row still checks its"
+            " trigger)"
         )
-        stage.seconds = time.perf_counter() - started
-        return stage
+        argv = ["make", "--no-print-directory", "verify-contracts"]
     budget = STAGE_BUDGET["static"] * 3
-    code, out = sh(
-        ["make", "--no-print-directory", "verify-static", f"FILES={' '.join(present)}"],
-        timeout=budget,
-    )
+    code, out = sh([*argv, f"BASE={base}"], timeout=budget)
     stage.seconds = time.perf_counter() - started
     stage.measured = True
     if code == proc.TIMEOUT:
@@ -376,9 +377,7 @@ def stage_static(*, files: list[str]) -> Stage:
         )
     elif code != 0:
         # A red is never blank: an empty `static_cause` is the tool saying nothing on either stream.
-        cause = static_cause(out) or (
-            f"make verify-static exited {code} with no line on either stream"
-        )
+        cause = static_cause(out) or (f"make {argv[2]} exited {code} with no line on either stream")
         stage.reds.append(f"static — {cause}")
     return stage
 
@@ -623,7 +622,7 @@ def main(argv: list[str] | None = None) -> int:
     dirty = porcelain()
     files = changed(base) if not args.discover else []
     shape = stage_shape(base=base, cap=STAGE_BUDGET["shape"], discover=args.discover)
-    static = stage_static(files=files)
+    static = stage_static(files=files, base=base)
     sizes = stage_sizes(base=base)
     affected = stage_affected(base=base, files=files, cap=STAGE_BUDGET["affected"])
     stages = [shape, static, sizes, affected]

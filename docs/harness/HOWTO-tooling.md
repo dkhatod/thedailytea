@@ -67,7 +67,7 @@ than felt.
 | stage | promise | what it runs |
 |---|---|---|
 | `shape` | 20 s | eight whole-tree scans: raw-runner ban, the `STATE.md`/doc scan, headings vs base, page currency, the concept ledger, doc citations, census drift, `UNREGISTERED` instruments |
-| `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only |
+| `static` | 15 s | `make verify-static FILES=<changed> BASE=<your base>` - ruff, format and pyrefly on your files only, plus the attributed import-contract row (`scripts/import_contracts.py`) when the diff can break one: a changed `.py` in a package holding a module `[tool.importlinter]` names (`backend/app/**` here, so transitive chains through non-contracted modules are selected), or `pyproject.toml`. With no changed python file it still runs the row through `make verify-contracts` (a `pyproject.toml`-only edit is checked; a docs-only diff prints it skipped) |
 | `sizes` | 8 s | `check_sizes --changed <base>` - the base `--base` gave (default `1084f1eaa`); a clean tree against it is a vacuous green, and the row prints that line |
 | `affected` | 15 s | the tests the lake says your change can reach |
 
@@ -80,6 +80,8 @@ no file list: its floor (`FLOOR_CITATIONS`) is a whole-tree count per population
 NOT_MEASURED, not faster. Measured on this tree, warm: 2.72 / 2.36 / 2.78 s alone; the python-changed
 arm 9.48 s -> 11.95 s median (3 runs each: 9.69/9.48/9.27 without, 11.84/11.95/12.49 with) and the
 0-python arm 8.8 s -> 11.2 s median (8.21/8.76/9.02 without, 10.69/11.21/12.33 with).
+
+**`verify-static-changed` also asks the import contracts, attributed to the base.** `scripts/import_contracts.py` runs `uv run lint-imports --no-logo` when the diff can break a contract — `pyproject.toml` changed, or a changed `.py` in a package holding a module `[tool.importlinter]` names (`backend/app/**` here, so a transitive chain through `app/config.py` still selects it). The scoped arm, both `verify-static-changed` arms and `make verify-contracts` (what `make quick`'s static stage calls when no python file changed) call the same row, so a `pyproject.toml`-only edit still reaches it. A break the base already has is printed pre-existing, never fatal — at floor `08386e4eb` those were `The curated engine imports no app layer`, `The curated editor imports facts and contracts only` and `The curated flow pours with the typesetter only`, all KEPT at the tip after restoring the documented `app.curated.fanout -> app.config` ignore; a signature is `<contract>|<forbidden module from the full chain>` after ANSI escapes are stripped and the verdict suffix (`(N ignored imports)`, which floor contracts' `ignore_imports` produce) is dropped from the name. That stops lint-imports' varying representative chain (`flow.book` vs `flow.fill_ladder`) flipping the gate; the remaining limitation is that a new chain to an already-broken forbidden target under the same contract keeps the same signature. Measured 18 Dec at `08386e4eb`: `make verify-contracts BASE=HEAD` on a clean tree prints `skipped, not passed` in 0.32 s; 1.14 s when selected and green here (`BASE=08386e4eb`), 7.03 s when it measures the base worktree (`BASE=08386e4eb` with a broken probe); at the tip `NO_COLOR=1 uv run lint-imports --no-logo` exits 0 with `15 kept, 0 broken`.
 
 **`--discover` re-measures the candidate table.** A shape candidate is in the daily set only because
 a measured run of it was under 5 s; the excluded two are printed on every run with the seconds that

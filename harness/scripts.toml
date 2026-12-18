@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 205
+ceiling = 207
 measured = "2026-12-18"
 
 [scripts]
@@ -120,6 +120,7 @@ harness_docs = { role = "gate", owner = "harness" }
 impact = { role = "view", owner = "lake" }
 impact_deletion = { role = "library", owner = "lake" }
 impact_frontend = { role = "library", owner = "lake" }
+import_contracts = { role = "gate", owner = "landing" }
 instance_curated_fonts = { role = "gate", owner = "product" }
 instruments = { role = "gate", owner = "harness" }
 judge = { role = "view", owner = "composition" }
@@ -202,6 +203,7 @@ seam_impact = { role = "library", owner = "harness" }
 setup = { role = "probe", owner = "product" }
 showcase_png = { role = "probe", owner = "composition" }
 size_pins = { role = "library", owner = "sizes" }
+skip_guard = { role = "library", owner = "landing" }
 static_changed = { role = "gate", owner = "landing" }
 static_delta = { role = "gate", owner = "landing" }
 static_delta_env = { role = "library", owner = "landing" }
@@ -323,3 +325,11 @@ why = "the evidence-file derivations split out of workflow_eval.py for the 700-l
 [[raise]]
 date = "2026-12-18"
 why = "scripts/wall_process.py process groups shared by sabotage gates and the wall refresh (walls-refresh-orphan-safe-1 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/skip_guard.py the one owner of skipped-test refusals (verify-changed-skip-blind-1-pass2 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the static stage's attributed import-contract row (scripts/import_contracts.py, lint-imports gate redo lane)"

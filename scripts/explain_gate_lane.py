@@ -90,6 +90,52 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
     ),
     Gate(
+        id="verify-contracts",
+        kind="make",
+        decision=(
+            "fix a contract red alone, or re-run the full static stage when the row's answer "
+            "is enough"
+        ),
+        proves=(
+            "every broken contract row this diff introduces against BASE, named as "
+            "`<contract>|<forbidden module from the full chain>` with the base's own breaks "
+            "stated as pre-existing"
+        ),
+        cost=(
+            "0.32 s skipping on a clean tree; 1.14 s selected and green here; 7.03 s when the "
+            "base worktree is measured (18 Dec, this tree, `BASE=08386e4eb`)"
+        ),
+        when=(
+            "inside `make verify-static-changed` and `make quick`'s static stage; run it alone "
+            "to reproduce a contract red outside the full stage"
+        ),
+        sha="08386e4eb",
+        prevents=(
+            "a pyproject.toml-only contract edit skipping the row with "
+            "`0 python file(s) selected`, "
+            "and a new edge under an already-broken contract reading as pre-existing because "
+            "the parser kept Rich's ANSI bold escapes"
+        ),
+        causes=(
+            "a changed file outside `backend/app/` and not `pyproject.toml`: the selection "
+            "skips the row",
+            "a runtime import (`importlib`, a string fixture): import-linter's static graph "
+            "cannot see it",
+            "a new chain to an already-broken forbidden target under the same contract keeps "
+            "the same signature",
+        ),
+        fix=(
+            "remove the forbidden import or correct the contract block in pyproject.toml; the "
+            "row names every introduced signature and the base's breaks"
+        ),
+        reproduce="make verify-contracts BASE=HEAD~3",
+        exits=(
+            ("0", "green or skipped, printed: no break this diff introduces"),
+            ("1", "this diff breaks a contract the base keeps"),
+            ("2", "NOT MEASURED: the base could not be diffed or its contracts could not run"),
+        ),
+    ),
+    Gate(
         id="verify-changed",
         kind="make",
         decision=(

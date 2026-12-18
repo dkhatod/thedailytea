@@ -284,6 +284,7 @@ else
 	else \
 		echo "verify-static (scoped): vulture @60 ratchet skipped — no file in FILES is under backend/app"; \
 	fi
+	@$(CONTRACT_CHECK) $(CALLER_BASE_ARG)
 endif
 
 # The lane's own gate: the scoped form above over the python files this branch
@@ -328,12 +329,6 @@ verify-static-delta:
 # `missing-import` errors at base on 16 Dec), and a tree fact behind it is a tree fact no lane
 # reads. The pair is one process either way, so the move costs no seconds — only the order of a
 # red. `scripts/tests/test_static_argv_parity.py` pins it.
-# The caller's own base, and nothing when they did not name one: `$(BASE)` is set only when BASE=
-# was typed on the command line (there is no global origin/main default any more), so a recipe
-# that spells `--base "$(BASE)"` unconditionally would pass an empty ref or a guessed one.
-# `$(origin BASE)` is the guard, not `$(BASE)`. Shared by the size, static and composed gates: one
-# answer to "did a human name a base?", because the composed gate and its static stage must not
-# resolve it twice.
 # The scoped gate's @60 ratchet rule, in one place for both arms of verify-static-changed: the
 # ratchet is a whole-tree check (scripts/vulture_ratchet.py, 1.4 s warm, measured 16 Dec), so it
 # runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the
@@ -359,6 +354,7 @@ verify-static-changed:
 		$(VULTURE_RATCHET_SCOPED); \
 		uv run python scripts/check_doc_citations.py || exit $$?; \
 		$(MAP_CHECK); \
+		$(CONTRACT_CHECK) --base "$$base" || exit $$?; \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
@@ -367,6 +363,7 @@ verify-static-changed:
 	$(call SCOPED_STATIC,$$files) && \
 	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" --base "$$base" && \
+	$(CONTRACT_CHECK) --base "$$base" && \
 	uv run python scripts/check_comments.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
