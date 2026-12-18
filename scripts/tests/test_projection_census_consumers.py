@@ -16,7 +16,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from git_fixtures import head_tree  # pyrefly: ignore[missing-import]
+from git_fixtures import head_tree  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _git(tree: Path, *args: str) -> None:
