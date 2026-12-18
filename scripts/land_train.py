@@ -18,7 +18,7 @@ exists. A branch already an ancestor of the floor (or of an earlier train member
 named** -- a sibling lander may have landed it. Then `git merge --no-ff`, and:
 
 - a clean merge runs the diff-scoped half of the floor at the train tree -- `verify_changed.py
-  --base <floor>` (the owner tests by the diff) and `check_sizes.py --changed <floor> --base <floor>` -- so a
+  --base <floor>` (owner tests) and `check_sizes.py --changed <floor> --base <floor>` -- so a
   branch that breaks its owner tests is named at its own merge, not at the tip;
 - a conflict whose **every** path is a derived owner (`DERIVED`: the re-derive outputs, the
   `rederive.DOC_PINS` docs+budgets and the receipt) or `TRAIN_OWNED` (`STATE.md`) resolves so
