@@ -1,7 +1,7 @@
 # docs-scrub-pre-existing-1 — work log
 
 **Wall clock:** 2026-12-17T21:52:48-05:00 → (closed)   **Commands:** 15   **Guarded seconds:** ~330
-**Tip at start:** dc03238a2   **Tip at end:** 69748b474   **Files touched:** 5
+**Tip at start:** dc03238a2   **Tip at end:** 2900d9647   **Files touched:** 8
 
 ## LOG
 
@@ -16,6 +16,7 @@
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=\"--require-tip\"", "exit": 2, "why": "81/82 pass, 1 red: suite_green.json stale at this tree (land-suite prohibited in lane)"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=dc03238a2", "exit": 0, "why": "PASS: 0 introduced across ruff, format, pyrefly, sizes"}
 {"t": null, "stamp": "none", "cmd": "make verify-docs BASE=dc03238a2", "exit": 2, "why": "seam+scrub+citations+ADR+harness-docs+vocab green; pytest 1116 passed, 1 skipped, 1 pre-existing product-fact pin red (PREEXISTING-ISSUES row 13)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "worklog edit is a census consumer: tip-audit records 91->92, total 141->142; projection doc re-quoted; sabotage wall then re-read 174.1 s, 59/59 guards bit; stamps committed"}
 ```
 
 ## 1. Where I started, and why there
@@ -72,8 +73,10 @@ Nothing waited on a long run; scrub and the focused scrub tests are under a few 
 
 ## 7. What I would delete, and what I would keep
 
-Nothing deleted. Keep the reason-carrying allowlist regex next to the existing corpus-stem and
-decorator exemptions, so the next generated-report false positive has a precedent.
+Nothing deleted. Keep the address-shape decision in `emails.py` beside the reserved-domain rule,
+so the next generated-report false positive has a precedent. The worklog itself moved a census
+count (`tip-audit` records 91 -> 92, total 141 -> 142) and re-read two walls (scenarios and
+sabotage) at their new inputs; that cost is recorded, not hidden.
 
 ## 8. What I would tell the next lane, in three lines
 
