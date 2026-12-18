@@ -34,7 +34,8 @@ Brief: harness-local/agent-workflow/briefs/verify-changed-skip-blind-1.md.
   `static_delta --base 08386e4eb`: PASS (0 introduced); seam exit 0; verify-static-changed green;
   `rederive` clean at 0f2b06572 (0 of 4 walls to re-read); `tip-audit --require-tip` at
   0f2b06572: 1 red = lander's stale `evidence/suite_green.json` receipt (sabotage 64/64 BITE
-  green at 32108ae8a, scenarios/parameter-proofs/parity ok, 0 stale); log-lint own green.
+  green at 32108ae8a, scenarios/parameter-proofs/parity ok, 0 stale); log-lint: own worklog 0
+  defects (whole-tree exit 1 is the pre-existing `verify-changed-plugin-edges-1.md` §10 red).
 
 ## Next command
 - Reviewer: verify `scripts/skip_guard.py` + the red-first tests; lander merges

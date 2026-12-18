@@ -31,7 +31,7 @@
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "only lander's suite receipt red"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at 32108ae8a)", "exit": 0, "why": "sabotage green 64/64 BITE, 0 walls stale at 0f2b06572"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_verify_changed.py scripts/tests/test_verify_changed_selection.py scripts/tests/test_skip_guard.py scripts/tests/test_land_check.py -q", "exit": 0, "why": "owning tests final"}
-{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py --verbose", "exit": 0, "why": "log-lint own"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py --verbose", "exit": 1, "why": "own log 0 defects; whole-tree exit 1 is pre-existing verify-changed-plugin-edges-1.md §10"}
 ```
 
 ## 1. Where I started, and why there
