@@ -14,14 +14,14 @@
     },
     "sabotage": {
       "inputs": "285c3d69d392f2c3",
-      "seconds": 287.4,
-      "sha": "5dd32edbd",
+      "seconds": 270.6,
+      "sha": "bfde8a027",
       "state": "red"
     },
     "scenarios": {
-      "inputs": "98af79067e18351e",
-      "seconds": 10.7,
-      "sha": "5dd32edbd",
+      "inputs": "f56399c2214ce545",
+      "seconds": 9.6,
+      "sha": "bfde8a027",
       "state": "green"
     }
   }
