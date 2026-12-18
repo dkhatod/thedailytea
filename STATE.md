@@ -36,8 +36,9 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No push; the wide gates named
 ## Last thing that worked
 - Merged floor 9c079cb3b (`a889c2a00`); migration teardown stress 4 concurrent runs (10 passed
   each, 0 errors); settings e2e 6 passed; cast/crown live tests green or skipped with reasons;
-  scheduler/worker tests 30 passed after the ingest-trigger fix.
+  scheduler/worker tests 30 passed after the ingest-trigger fix; 17-file same-worker replay 446
+  passed after parking NULL slots; sabotage wall 60/60 BITE green and stamps recorded.
 
 ## Next command
-- `make verify-changed BASE=9c079cb3b` then `uv run python scripts/rederive.py` on the final commit;
-  `uv run python scripts/tip_audit.py --require-tip` after the worklog commit.
+- Final checks on this commit: `make verify-changed BASE=9c079cb3b`, `rederive.py` (expect no pin
+  change), `tip_audit.py --require-tip`, seam check, docs_dupes, sources sizes, own worklog lint.

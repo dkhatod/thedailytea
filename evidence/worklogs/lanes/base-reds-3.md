@@ -1,6 +1,6 @@
 # base-reds-3 — work log
 
-**Wall clock:** 2026-12-17T21:07:00-05:00 → 2026-12-17T22:52:00-05:00 (~105 min)   **Commands:** ~80
+**Wall clock:** 2026-12-17T21:07:00-05:00 → 2026-12-17T23:30:00-05:00 (~143 min)   **Commands:** ~80
 **Tip at start:** dc03238a2 (origin/land/final5)   **Floor merged:** 9c079cb3b (a889c2a00)
 **Tip at end:** see HEAD   **Files touched:** 18
 
@@ -26,6 +26,13 @@
 {"t": "2026-12-17T22:48:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_scheduler_db.py backend/tests/test_worker_payload.py backend/tests/test_worker_ingest_telemetry.py", "exit": 0, "why": "30 passed after defaulting an ingest job's missing trigger to schedule"}
 {"t": "2026-12-17T22:49:00-05:00", "stamp": "observed", "cmd": "for i in 1..4: uv run pytest test_migration_curated_page_plans.py test_migration_edition_status.py test_migration_source_names.py", "exit": 0, "why": "migration teardown stress on merged floor: 10 passed each, 0 errors"}
 {"t": "2026-12-17T22:50:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_crown.py", "exit": 0, "why": "4 passed in 135.8 s on the merged floor (phone live day 60.0 s standalone)"}
+{"t": "2026-12-17T23:01:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_scheduler_db.py backend/tests/test_worker_payload.py backend/tests/test_worker_ingest_telemetry.py", "exit": 0, "why": "scheduler serial 30 passed; a 17-file same-worker replay exposed a NULL-slot leftover profile scheduled by the fixed ingest branch"}
+{"t": "2026-12-17T23:07:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_plugin_youtube.py ... backend/tests/test_edition_api.py backend/tests/test_scheduler_db.py (17-file replay, fresh DB)", "exit": 0, "why": "446 passed after tests/scheduler_park.py parks NULL next_compose_at profiles too"}
+{"t": "2026-12-17T23:10:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/vulture_ratchet.py", "exit": 0, "why": "8 merged-floor findings triaged as route/test-facing false positives in backend/vulture_whitelist.py"}
+{"t": "2026-12-17T23:12:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/verify_changed.py --plan --base 9c079cb3b", "exit": 0, "why": "declared whitelist argv consumer edge + dropped blind pin 14 -> 13; no whole-suite fallback"}
+{"t": "2026-12-17T23:18:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/sabotage.py --strict-coverage --only blind-inventory-pin-ratchet", "exit": 0, "why": "anchor moved pinned 14 -> 13; guard bites (1 BITE)"}
+{"t": "2026-12-17T23:24:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "walls refresh: sabotage 60/60 BITE green, parameter-proofs 17/17, scenarios 49, parity 76 passed; recorded at 4cc83d531"}
+
 ```
 
 ## 1. Where I started, and why there
@@ -53,6 +60,8 @@ curated composer (migration 0042); a curated edition detail deliberately omits i
 (ADR-0090/0089 §7). Pinning those cases to `composer='legacy'` keeps the tests asserting what they
 name.
 
+Paid: the merged floor tracks a stale vulture @60 baseline, so touching `backend/app` reds the ratchet with 8 route/test-facing false positives; triaged in `backend/vulture_whitelist.py`, and its argv consumer declared in `harness.toml [[visibility.data_edges]]` so verify-changed stops falling back to the whole suite on that unimportable file (blind pin 14 -> 13, sabotage anchor retargeted to 13).
+
 Paid: the first verify-changed run at 9c079cb3b surfaced a pre-existing base red not in the brief:
 `test_scheduler_db::test_ingest_skips_a_source_fetched_inside_the_lead_window` failed on a fresh
 database. Root cause was one line: the scheduler enqueues ingest jobs with only the profile, and
@@ -78,6 +87,7 @@ every paper-view save.
 - Keep the save bar reachable without scripting with the `@media (scripting: none)` rule folded
   onto the existing bar rule line, so the page stays at its budget with no flash under JS.
 - Fix the scheduler freshness red at the source (worker trigger default), not by editing the test.
+- Park NULL-slot leftover profiles in `tests/scheduler_park.py` so the now-live scheduled-ingest picture pass cannot run another test file's left-over paper.
 
 ## 4. Dead ends, with their price
 
@@ -88,6 +98,7 @@ every paper-view save.
   CSS and the missing fake-API desks route.
 - First fix pass grew six files past their exact budgets; `make check-sizes-changed` priced the
   rework (~1 min) and five small splits brought every file back under budget.
+- verify-changed at 10287639e fell back to `make verify-fast` because `backend/vulture_whitelist.py` had no importer; killed it (lane rule), added the declared edge, and re-planned to 150+9 selected files.
 - Killing an interrupted rederive mid-`make sabotage` left a mutated Makefile; restored it from
   HEAD and re-ran rederive on a clean tree before claiming the pins. Walls refresh took 65 s
   (parameter-proofs) + 6 s (scenarios) + 196 s (sabotage, earlier).
@@ -115,6 +126,7 @@ one owner for the shared behavior.
 2. `DROP DATABASE ... WITH (FORCE)` on a non-superuser test role waits out autovacuum in
    `tests/db_lifecycle.py`; don't reintroduce a blind retry.
 3. The settings page is at 464/464 lines and `concepts.py` at 681/681; split before adding.
+4. Moving a blind pin number moves its sabotage anchor in `scripts/sabotage_catalogue_gates.py`; run `--only <guard>`.
 
 ## 8. Estimates
 
