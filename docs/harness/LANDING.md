@@ -89,7 +89,9 @@ fresh clone at the floor then had **18 red `backend/tests`/`harness/tests` fast 
 tests** that the landing floor never saw (measured at `8b4a44baa` with `-m "not slow"`: 5756 passed,
 18 failed, 245 skipped; `-m slow` with `TEST_DATABASE_URL`: 793 passed, 18 failed, 1 error, 45
 skipped). `tip-audit`'s `suite_green` check now refuses a receipt whose `scope` is not the whole
-suite, so an old `scripts/tests`-only receipt cannot certify a landing.
+suite, so an old `scripts/tests`-only receipt cannot certify a landing. On a floor still carrying
+those 18 fast + 18 slow reds (owner: the `fresh-clone-reds` lane), `make land-suite` is red and
+writes no receipt.
 
 **What a lander needs locally:** `TEST_DATABASE_URL` pointing at a disposable, migrated test database
 (`scripts/setup.py` or the `.env.example` setup) and `frontend/node_modules` (`npm ci` in `frontend/`,
@@ -103,10 +105,11 @@ receipt meaning the suite, and it is why the local run is longer.
 `backend/tests harness/tests -m "not slow"` with `TEST_DATABASE_URL` 5775 passed, 18 failed, 226
 skipped, 4 xfailed, **239 s** (no DB: 256 s, 245 skipped, the same 18 failed); `-m slow` with
 `TEST_DATABASE_URL` 793 passed, 18 failed, 1 error, 45 skipped, **117 s**. Whole suite ≈ **18 min** of
-pytest on 4 workers. The CI `land-suite` job now provisions Postgres 17 + creates/migrates
-`dailytea_test`, installs `frontend/node_modules` and ripgrep, and keeps **25 minutes**: setup adds
-~1–2 min, leaving a margin of about 4–5 min. If CI measures past 25 minutes, a dated timeout raise is
-the ask — do not raise it silently; the lane that measured it records the numbers here.
+pytest on 4 workers. The CI `land-suite` job provisions Postgres 17 + creates/migrates
+`dailytea_test`, installs `frontend/node_modules` and ripgrep, and its budget is **35 minutes**
+(owner-approved 25 → 35 on 18 Dec 2026, rot #15): setup adds ~1–2 min, so the projected 19–23 min
+leaves ~12–16 min of headroom instead of the 4–5 min at 25. Do not raise it silently: the lane that
+measures a new cost records the numbers here and in the workflow comment.
 
 **Rejected:** keeping `scripts/tests` as the receipt and adding a second backend/harness receipt the
 lander runs earns the same time and prerequisites while adding a two-receipt contract, a second

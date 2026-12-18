@@ -79,6 +79,7 @@ for _path in (str(ROOT),):
 
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     failed_nodeids,
@@ -103,6 +104,8 @@ from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
+#: The observer's own log-upkeep lines: never a step's summary (rot #15, the CI red line).
+OBSERVER_NOISE = ("observer:", "observer warning:")
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
 #: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
@@ -240,7 +243,7 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
 def _summary(kind: str, ran: Ran) -> str:
     """The one line that says what a step reported, never the whole child log."""
     lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
-    lines = [line for line in lines if line]
+    lines = [line for line in lines if line and not line.startswith(OBSERVER_NOISE)]
     patterns = {
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
@@ -514,6 +517,13 @@ def _junit_failed(path: Path) -> list[str]:
     return ids[:RED_TAIL]
 
 
+def _observer_junit(run_id: str | None) -> Path | None:
+    """The native pytest junit the observer wrote for one run, or None without a run id."""
+    if not run_id:
+        return None
+    return run_root() / run_id / "native" / "pytest.xml"
+
+
 def record_selection(
     base: str, root: Path = ROOT, run: Runner = proc.run, python: str | None = None
 ) -> tuple[int, str]:
@@ -602,6 +612,9 @@ def run_suite(
         ids = _red_nodeids(ran.stdout + "\n" + ran.stderr) or _junit_failed(root / JUNIT)
         if not ids:
             ids = failed_nodeids(run_id)
+        if not ids:
+            native = _observer_junit(run_id)
+            ids = _junit_failed(native) if native is not None else []
         for one in ids:
             print(f"land-suite:   red: {one}")
         return ran.code
