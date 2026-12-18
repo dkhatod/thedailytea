@@ -629,13 +629,18 @@ jobs:
   # suite on the merge candidate, because the whole suite is not a per-PR cost. Measured at floor
   # 8b4a44baa with 4 xdist workers: scripts/tests 718 s (CI job 702 s) + backend/harness not-slow
   # 239 s with TEST_DATABASE_URL + slow 117 s = ~18 min of pytest; Postgres service, migrations
-  # and npm ci add ~1-2 min, inside the 25-minute budget (a dated raise is the ask if CI measures
-  # past it). Full history: `test_explain` proves every cited sha is a commit, which a shallow
-  # checkout cannot answer; node_modules is needed by harness/tests' real-vitest cases.
+  # and npm ci add ~1-2 min = 19-23 min projected, inside the 35-minute budget (owner-approved
+  # 25 -> 35 on 18 Dec 2026, rot #15; at 25 the margin was 2-6 min). Full history: `test_explain`
+  # proves every cited sha is a commit, which a shallow checkout cannot answer; node_modules is
+  # needed by harness/tests' real-vitest cases.
   land-suite:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/land/')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Owner-approved 18 Dec 2026 (rot #15): 25 -> 35 min. Measured whole suite at floor
+    # 8b4a44baa is 718 s scripts/tests (CI 702 s) + 239 s backend/harness fast with DB + 117 s
+    # slow = ~18 min pytest at 4 workers, plus ~1-2 min Postgres/migrations/npm ci = 19-23 min;
+    # 25 left 4-6 min, 35 leaves ~12-16 min. Do not raise silently; record the measured numbers.
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:17

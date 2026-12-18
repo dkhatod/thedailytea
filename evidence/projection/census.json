@@ -907,9 +907,10 @@
    ],
    "ir": [
     "escalation",
+    "receipts",
     "tip_stamps"
    ],
-   "lines": 700,
+   "lines": 679,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3308,7 +3309,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44185,
+  "orphan_lines": 44164,
   "views_without_ir": 0
  }
 }

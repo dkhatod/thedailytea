@@ -306,12 +306,15 @@ refuses a receipt whose scope is not the whole suite, so an old scripts-only rec
 The receipt therefore requires `TEST_DATABASE_URL` + a migrated disposable test database (the
 existing skip-guard rule refuses exit 2 NOT MEASURED on env-named skips) and
 `frontend/node_modules` for harness/tests' vitest cases; the CI `land-suite` job provisions
-Postgres 17, migrations and npm ci inside its 25-minute budget. Measured at floor `8b4a44baa`, fresh
+Postgres 17, migrations and npm ci inside its 35-minute budget (owner-approved 25 → 35 on 18 Dec
+2026, rot #15; projected 19–23 min). Measured at floor `8b4a44baa`, fresh
 clone, 4 xdist workers: `scripts/tests` 718 s (CI 702 s), `backend/tests harness/tests -m "not slow"`
 239 s with the test DB (256 s without; 245 skips), `-m slow` 117 s with the test DB — about 18 min
 of pytest. Rejected: a second backend/harness receipt beside a qualified scripts receipt (same
 time and prerequisites, two contracts and two fail states). `known_reds` keeps
-`tests="scripts/tests"` because its frozen list is a scripts/tests ratchet.
+`tests="scripts/tests"` because its frozen list is a scripts/tests ratchet. On a floor still
+carrying those 18 fast + 18 slow reds (owner: the `fresh-clone-reds` lane), `make land-suite` is
+red and writes no receipt.
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

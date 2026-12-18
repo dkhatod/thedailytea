@@ -79,10 +79,13 @@ for _path in (str(ROOT),):
 
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     failed_nodeids,
+    junit_failed,
     published_run_id,
+    red_nodeids,
     run_row,
     skip_refusal,
 )
@@ -103,6 +106,8 @@ from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
+# why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_check
+OBSERVER_NOISE = ("observer:", "observer warning:")
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
 #: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
@@ -240,7 +245,7 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
 def _summary(kind: str, ran: Ran) -> str:
     """The one line that says what a step reported, never the whole child log."""
     lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
-    lines = [line for line in lines if line]
+    lines = [line for line in lines if line and not line.startswith(OBSERVER_NOISE)]
     patterns = {
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
@@ -263,7 +268,7 @@ def _step(kind: str, argv: Sequence[str], root: Path, run: Runner, timeout: floa
     ran = run(tuple(argv), cwd=root, timeout=timeout)
     detail = f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
     if ran.code != 0:
-        ids = _red_nodeids(ran.stdout + "\n" + ran.stderr)
+        ids = red_nodeids(ran.stdout + "\n" + ran.stderr)
         detail += "".join(f"\n  red: {one}" for one in ids)
     return ran, detail
 
@@ -478,40 +483,11 @@ def _junit_counts(path: Path) -> tuple[int, int, int] | None:
     return tests - failures - errors - skipped, failures + errors, skipped
 
 
-#: How many failing nodeids a red child prints beside its one-line summary.
-RED_TAIL = 12
-
-
-def _red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
-    """The failing nodeids pytest printed in its short summary, ordered, deduped, capped.
-
-    A red child only printed its one line and exit code before: the child's `FAILED ...` lines
-    were captured and discarded, so a CI log named the gate and none of the tests.
-    """
-    ids: list[str] = []
-    for line in output.splitlines():
-        match = re.match(r"^\s*(?:FAILED|ERROR)\s+(\S+)", line)
-        if match and match.group(1) not in ids:
-            ids.append(match.group(1))
-    return ids[:limit]
-
-
-def _junit_failed(path: Path) -> list[str]:
-    """`classname::name` per failing or erroring testcase in a junit report, or `[]`."""
-    try:
-        root = ET.parse(path).getroot()  # noqa: S314 - our own pytest wrote this junit report
-    except (OSError, ET.ParseError):
-        return []
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    ids: list[str] = []
-    for suite in suites:
-        for case in suite.iter("testcase"):
-            if case.find("failure") is None and case.find("error") is None:
-                continue
-            said = "::".join(one for one in (case.get("classname"), case.get("name")) if one)
-            if said and said not in ids:
-                ids.append(said)
-    return ids[:RED_TAIL]
+def _observer_junit(run_id: str | None) -> Path | None:
+    """The native pytest junit the observer wrote for one run, or None without a run id."""
+    if not run_id:
+        return None
+    return run_root() / run_id / "native" / "pytest.xml"
 
 
 def record_selection(
@@ -599,9 +575,12 @@ def run_suite(
     if ran.code != 0:
         said = _summary("parity", ran)
         print(f"land-suite: red — no green receipt written (pytest exit {ran.code}: {said})")
-        ids = _red_nodeids(ran.stdout + "\n" + ran.stderr) or _junit_failed(root / JUNIT)
+        ids = red_nodeids(ran.stdout + "\n" + ran.stderr) or junit_failed(root / JUNIT)
         if not ids:
             ids = failed_nodeids(run_id)
+        if not ids:
+            native = _observer_junit(run_id)
+            ids = junit_failed(native) if native is not None else []
         for one in ids:
             print(f"land-suite:   red: {one}")
         return ran.code
