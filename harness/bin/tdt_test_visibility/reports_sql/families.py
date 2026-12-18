@@ -1,0 +1,52 @@
+"""Compose family timings: where one compose job spends its time, one row per family.
+
+The worker records one aggregated `compose.<family>` span per family per compose job
+(`app.compose_families` owns the vocabulary) beside the job's `compose` span. This report
+joins the family rows over the newest N compose jobs (a compose job is a `spans` row with
+stage `compose`; a reaped job keeps its id, so the window keeps that job's latest compose
+row and each family's latest row, counting both once) and states n, median ms, p95 ms and
+each family's share of the window's compose median, worst first.
+
+Families are nested phases of one compose, not a partition: the critic runs inside the
+walk phases, so shares can add past 100 %. A family with no row in the window (an older
+job, or a paper with no desks) is absent, never a measured zero.
+"""
+
+from __future__ import annotations
+
+from ._spec import ReportSpec
+
+__all__ = ["REPORTS_FAMILIES"]
+
+REPORTS_FAMILIES: dict[str, ReportSpec] = {
+    "compose-families": ReportSpec(
+        "Compose families (share of compose median)",
+        "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of "
+        "the window's compose median, worst first; nested phases, not a partition.",
+        """
+        WITH compose_jobs AS (
+            SELECT job_id, compose_ms,
+                   row_number() OVER (ORDER BY ended_unix_ms DESC, job_id DESC) AS seq
+            FROM (SELECT DISTINCT ON (job_id) job_id, duration_ms AS compose_ms, ended_unix_ms
+                  FROM spans WHERE stage = 'compose' ORDER BY job_id, ended_unix_ms DESC)),
+        window_jobs AS (
+            SELECT job_id, compose_ms FROM compose_jobs WHERE seq <= $runs_window),
+        window_median AS (SELECT median(compose_ms) AS median_ms FROM window_jobs),
+        family_rows AS (
+            SELECT DISTINCT ON (s.job_id, s.stage) s.stage, s.duration_ms FROM spans s
+            JOIN window_jobs w USING (job_id) WHERE s.stage LIKE 'compose.%'
+            ORDER BY s.job_id, s.stage, s.ended_unix_ms DESC),
+        stats AS (
+            SELECT stage, count(*) AS n, median(duration_ms) AS median_ms,
+                   quantile_cont(duration_ms, 0.95) AS p95_ms
+            FROM family_rows GROUP BY stage)
+        SELECT st.stage, st.n,
+               round(st.median_ms, 1) AS median_ms,
+               round(st.p95_ms, 1) AS p95_ms,
+               round(100.0 * st.median_ms / nullif(m.median_ms, 0), 1) AS share_pct
+        FROM stats st CROSS JOIN window_median m
+        ORDER BY st.median_ms DESC, st.stage LIMIT $limit
+        """,
+        ("stage", "n", "median_ms", "p95_ms", "share_pct"),
+    ),
+}

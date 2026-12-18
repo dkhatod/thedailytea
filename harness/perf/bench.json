@@ -1,0 +1,97 @@
+{
+  "commit": "54b552d836e40ff8ee6b8fb8e7beb4fd85071d94",
+  "compose_ms": [
+    41577.0,
+    54109.0,
+    38339.0,
+    17809.0,
+    10025.0
+  ],
+  "compose_p50_ms": 38339.0,
+  "cores": 18,
+  "edition_items": {
+    "per_issue_sha256": [
+      "9e27593d6f83be3da5ef2bcae87c09a358a52cef9941cff071b752eb10a045f5",
+      "1d2f903a57e78bf735069ba55a50945a0b04e3ba4d7d303273b96bd38252ba23",
+      "8ab455f2e64bdd8e21961f84a5ebc74217baa365b7c973dcda61b24616ac136f",
+      "65e2234713cd0e9f6734a4536e84c711e179202bfbd3139b472616dc83a4393a",
+      "b04f7af98ee432f8695b1a5a5de346a688f790c95e5eacf9925b9d9e997b0250"
+    ],
+    "rows": 80,
+    "sha256": "b04f7af98ee432f8695b1a5a5de346a688f790c95e5eacf9925b9d9e997b0250"
+  },
+  "families": {
+    "compose.arrangements": {
+      "measured": true,
+      "median_ms": 5171.0,
+      "n": 5,
+      "share_pct": 13.5
+    },
+    "compose.axes_trials": {
+      "measured": true,
+      "median_ms": 3018.0,
+      "n": 5,
+      "share_pct": 7.9
+    },
+    "compose.critic": {
+      "measured": true,
+      "median_ms": 6748.0,
+      "n": 5,
+      "share_pct": 17.6
+    },
+    "compose.crowns": {
+      "measured": true,
+      "median_ms": 2158.0,
+      "n": 5,
+      "share_pct": 5.6
+    },
+    "compose.editorial": {
+      "measured": true,
+      "median_ms": 796.0,
+      "n": 5,
+      "share_pct": 2.1
+    },
+    "compose.facts": {
+      "measured": true,
+      "median_ms": 2053.0,
+      "n": 5,
+      "share_pct": 5.4
+    },
+    "compose.settle_pinned": {
+      "measured": true,
+      "median_ms": 4003.0,
+      "n": 5,
+      "share_pct": 10.4
+    },
+    "compose.templates": {
+      "measured": true,
+      "median_ms": 20318.0,
+      "n": 5,
+      "share_pct": 53.0
+    }
+  },
+  "label": "baseline",
+  "n": 5,
+  "page_plan": {
+    "normalized_bytes": 1954568,
+    "per_issue_sha256": [
+      "990d6c4ba5898556a75016c5eb5185ba148f3dc1a4d4ecd3e240ed2f31717d29",
+      "70bcc97ab65e0cc1e2b678b2eaea3bdeb7e16789a8bad1ee64551afd649cc739",
+      "e252750db02aef5164f90907e49591fcae93c26fc79fcce083b8d2db09980ebe",
+      "6e22d48d7514e410d365549927afbde20130ea4289768cb4fccdbd54ec664767",
+      "471aa692ac56d0e94ddfd26b946062da618ab6a44087e0c5d7f09dcc4bbd5e26"
+    ],
+    "sha256": "471aa692ac56d0e94ddfd26b946062da618ab6a44087e0c5d7f09dcc4bbd5e26"
+  },
+  "pool": {
+    "items": 726,
+    "profile": "8eb9da88-e051-4c0b-bf82-b9bbfbd8ad2a",
+    "snapshot_at": "2026-12-11T01:45:45.955230-05:00",
+    "sources": 16
+  },
+  "pool_sha": "3227f638bae7cfbee04248e1be76ee1d1b553f05907c654107699f263b5cc221",
+  "profile": "laptop-shared",
+  "schema": "tdt.bench.v2",
+  "warmup": 1,
+  "workers": 2
+}

@@ -44,17 +44,15 @@ used everywhere.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
-from datetime import date, datetime, tzinfo
+from datetime import datetime, tzinfo
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compose_families import OnStage
 from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
@@ -79,6 +77,8 @@ from app.repositories.errors import NotFoundError
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.repositories.profiles import ProfileRepository
 from app.services import curated_compose
+from app.services.compose_result import Composed as Composed
+from app.services.compose_result import evaluation_key as evaluation_key
 from app.services.compose_sections import probe_pages, quiet_notes, section_fill
 from app.services.edition_header import edition_header
 from app.services.edition_rows import cut_row, item_row
@@ -92,73 +92,6 @@ COMPOSER_VERSION = "8"
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
 MAX_ITEMS_PER_EDITION = 200
-
-
-@dataclass(frozen=True)
-class Composed:
-    """Everything one compose decided, before a single row is written.
-
-    `compose()` is `persist(plan())`. A preview stops after `plan()`, so the
-    page it draws is the page the scheduler would make, from the same reads and
-    the same solver, with no edition, no cut and no seen row written.
-    """
-
-    edition_id: uuid.UUID
-    profile_id: uuid.UUID
-    user_id: uuid.UUID
-    number: int
-    local_date: date
-    composed_at: datetime
-    trigger: str
-    frozen_layout: Mapping[str, object]
-    frozen_sources: Mapping[str, object]
-    composer_version: str
-    item_rows: list[dict[str, object]]
-    cut_rows: list[dict[str, object]]
-    seen_rows: list[dict[str, object]]
-    window_cuts: int
-    seen_cuts: int
-    page_count: int
-    # Stories a sketch had to leave off the paper's last page. A real compose
-    # refuses this (`EditionPageLimitError`); a shape reports it, because the
-    # answer to "how full could this be" may honestly be "fuller than the paper".
-    ceiling_cuts: int
-    geometry: Mapping[str, object]
-    type_spec: Mapping[str, object]
-    # Per section: the pages it may spend, the pages it spent, what it placed and
-    # what its sources held (docs/paper-flow-design.md §5). The preview reads it
-    # to tell a quiet section from a broken source; a stored edition ignores it.
-    fill: tuple[Mapping[str, object], ...] = ()
-    # One line per quiet section, where the composer charged it (ADR-0047). The
-    # stored edition prints them, so a reader of a past paper also learns that
-    # Books had nothing, instead of wondering where it went.
-    notes: tuple[Mapping[str, object], ...] = ()
-    # The engine's plan, stored beside the layout the reader draws (ADR-0082,
-    # ADR-0089 §4). The legacy engine keeps none, and that absence is what makes
-    # `composer_version` a checkable claim instead of a label.
-    composer_plan: Mapping[str, object] | None = None
-    # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
-    # with the edition and never updated; the legacy engine keeps none, because its
-    # page is `frozen_layout`.
-    page_plans: Mapping[str, Mapping[str, object]] | None = None
-    # Why this edition's engine composed it, as `{kind, code, params}`. A
-    # fallback records `composer` / `fell-back` here; a new engine that composed
-    # the paper records nothing, because the plan is its record.
-    composer_reasons: tuple[Mapping[str, object], ...] = ()
-    # Fingerprint of the effective inputs this edition was decided under
-    # (layout + per-source priority): the evidence key its qualification
-    # decisions are stored under (slice B3). "" = not fingerprinted (direct
-    # constructions in tests/tools write no decisions).
-    evaluation_key: str = ""
-
-    @property
-    def item_version_ids(self) -> tuple[uuid.UUID, ...]:
-        """The versions the page prints, in no particular order."""
-        return tuple(
-            version
-            for version in (row.get("item_version_id") for row in self.item_rows)
-            if isinstance(version, uuid.UUID)
-        )
 
 
 async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | None:
@@ -175,37 +108,13 @@ async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | N
         return None
 
 
-def evaluation_key(
-    frozen_layout: Mapping[str, object], frozen_sources: Mapping[str, object]
-) -> str:
-    """Fingerprint of the inputs this decision was made under (slice B3).
-
-    Layout plus each source's identity and priority — the per-paper choices
-    a reader can change between editions. Volatile snapshot fields (pool
-    freshness, paywall counts) are excluded: they describe the material,
-    not the instructions, and including them would mint a new key for
-    unchanged instructions every day.
-    """
-    sources = {
-        alias: {"source_id": entry.get("source_id"), "priority": entry.get("priority")}
-        for alias, entry in sorted(frozen_sources.items())
-        if isinstance(entry, Mapping)
-    }
-    payload = json.dumps(
-        {"layout": frozen_layout, "sources": sources},
-        sort_keys=True,
-        separators=(",", ":"),
-        default=str,
-    )
-    return hashlib.sha256(payload.encode()).hexdigest()
-
-
 class ComposeService:
     """Composes one edition for one paper. The session's transaction is the
     caller's; `compose()` writes everything and returns the edition id."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, on_stage: OnStage | None = None) -> None:
         self._session = session
+        self._on_stage = on_stage
         self._reads = EditionReadRepo(session)
         self._writes = EditionWriteRepo(session)
 
@@ -632,7 +541,7 @@ class ComposeService:
         """
         run = await curated_compose.CuratedComposeService(
             self._session, user_id=profile.user_id
-        ).run(profile, now=now, fullest_desk=fullest_desk)
+        ).run(profile, now=now, fullest_desk=fullest_desk, on_stage=self._on_stage)
         plans = run.plans
         return Composed(
             edition_id=run.edition_id,
