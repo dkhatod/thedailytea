@@ -120,7 +120,7 @@ named patterns.
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | land-train, report, session-report | receipts | session lake -> aggregate |
 | `scripts/adoption.py` | 588 | renderer | adoption, lake | receipts | receipts lake -> per-session adoption rate |
-| `scripts/concepts.py` | 688 | renderer | concepts, find, upkeep | concepts | docs/concepts.md ledger -> one row per concept |
+| `scripts/concepts.py` | 681 | renderer | concepts, find, upkeep | concepts | scripts/concepts.json ledger -> one row per concept |
 | `scripts/config_explain.py` | 216 | renderer | config | settings_model | backend/app/config.py Settings -> one row per key |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims, receipts, report_sources, reviews | instrument registry -> rate/population census |
 | `scripts/escapes.py` | 700 | renderer | escapes, view | explain_tables, reds, reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
@@ -181,7 +181,7 @@ named patterns.
 | `harness/core/capacity.py` | 697 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is the verdict |
-| `scripts/check_doc_citations.py` | 412 | printer | verify-docs | explain_tables | gate: citations name code that is still there; exit is the verdict |
+| `scripts/check_doc_citations.py` | 412 | printer | verify-docs | concepts, explain_tables | gate: citations name code that is still there; exit is the verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
 | `scripts/check_perf.py` | 389 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |
@@ -291,9 +291,9 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 
 | Tool | Files naming it | code | docs | tests | records | Sites that parse the **printed page** |
 |---|---:|---:|---:|---:|---:|---|
-| explain | 116 | 48 | 15 | 21 | 32 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
+| explain | 115 | 48 | 13 | 21 | 33 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 91 | 33 | 9 | 24 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 142 | 31 | 4 | 17 | 90 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:592`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 17 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
+| tip-audit | 144 | 31 | 4 | 17 | 92 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:592`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 17 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
 | scorecard | 47 | 21 | 11 | 2 | 13 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -301,7 +301,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-116 + 91 + 142 + 47 = 396 file mentions.
+115 + 91 + 144 + 47 = 397 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -335,12 +335,12 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 
 | Fold item | Modules | Lines |
 |---|---:|---:|
-| View `render` functions of the 17 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 6 printer-leg views have no `render` | 17 | **831** |
+| View `render` functions of the 17 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 6 printer-leg views have no `render` | 17 | **828** |
 | `test_taxonomy_report.py` non-render page formatting (whole-file fold, minus its 89 render lines already counted) | (same 1) | **479** |
 | `explain_brief.py` whole file (render 19 + dispatch 15 + overhead 28) | 1 | **62** |
 | `selftest_page.py` render (`Report` 29 + overhead stay) | 1 | **110** |
 | Tool renderers `explain.py` 214, `tip_audit.py` 19, `scorecard/__init__.py` 85 | 3 | **318** |
-| **total foldable if every `--full` is byte-identical first** | **22 distinct** | **1 800** |
+| **total foldable if every `--full` is byte-identical first** | **22 distinct** | **1 797** |
 
 Not bought: the **4 one-off page halves** (754 lines total; 198 render lines — they stay with their
 one-offs), the **4 different-things' renderers** (223 lines), and the **1093 logic lines** inside the
@@ -426,7 +426,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 - **Proved here:** population 100 = 8 tool modules + 92 orphans (34 renderer + 58 printer);
   classes 23 view / 27 one-off / 42 different, `unclassified: 0`, `views_without_ir: 0`;
   the 13-view grouping; four tools' shapes and measured page bytes; 26 `--json` flags, no
-  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 800 foldable lines before byte-identity; live wall-input
+  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 797 foldable lines before byte-identity; live wall-input
   membership (35 of the 100 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of

@@ -333,6 +333,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [
+    "concepts",
     "explain_tables"
    ],
    "lines": 412,
@@ -479,7 +480,8 @@
    "module": "scripts/concepts.py",
    "found_by": "renderer",
    "functions": [
-    "render"
+    "render_data",
+    "render_index"
    ],
    "prints": 12,
    "targets": [
@@ -495,10 +497,10 @@
    "ir": [
     "concepts"
    ],
-   "lines": 688,
+   "lines": 681,
    "tool": "",
    "cls": "view",
-   "why": "docs/concepts.md ledger -> one row per concept"
+   "why": "scripts/concepts.json ledger -> one row per concept"
   },
   {
    "module": "scripts/config_explain.py",
@@ -2015,11 +2017,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 116,
+   "total": 115,
    "code": 48,
-   "docs": 15,
+   "docs": 13,
    "tests": 21,
-   "records": 32,
+   "records": 33,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2163,11 +2165,11 @@
    ]
   },
   "tip-audit": {
-   "total": 142,
+   "total": 144,
    "code": 31,
    "docs": 4,
    "tests": 17,
-   "records": 90,
+   "records": 92,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2522,7 +2524,7 @@
   "fold": {
    "views": {
     "modules": 17,
-    "render": 831
+    "render": 828
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2533,7 +2535,7 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1800,
+   "total": 1797,
    "distinct": 22,
    "page_formatting_logic": 810,
    "different_renderers": {
@@ -2678,7 +2680,7 @@
    },
    "index": {
     "reads": [
-     "docs/concepts.md",
+     "scripts/concepts.json",
      "reachable_pins.json"
     ],
     "modules": [
@@ -2910,7 +2912,7 @@
     "docs/adr/0088-amendment-12-what-the-paper-printed.md",
     "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
     "docs/adr/0100-sections-are-records.md",
-    "docs/composition-engine-gaps.md",
+    "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
     "docs/concepts.md",
     "docs/harness/HEAD.md",
     "docs/harness/STANDARD-CHANGELOG.md",
@@ -3139,7 +3141,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41657,
+  "orphan_lines": 41650,
   "views_without_ir": 0
  }
 }

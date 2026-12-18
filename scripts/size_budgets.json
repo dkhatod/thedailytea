@@ -1639,7 +1639,7 @@
   "scripts/tests/test_page_pictures.py": 91,
   "scripts/tests/test_plan_reader.py": 460,
   "scripts/tests/test_rederive.py": 121,
-  "scripts/tests/test_rederive_docs.py": 160,
+  "scripts/tests/test_rederive_docs.py": 156,
   "scripts/tests/test_reds.py": 732,
   "scripts/tests/test_reel_warm.py": 130,
   "scripts/tests/test_refetch_predating.py": 127,
