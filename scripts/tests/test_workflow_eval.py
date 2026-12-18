@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -30,8 +29,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "tests"))
 
+import workflow_eval_evidence  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
-from workflow_eval_evidence import _replacement_merge  # noqa: E402
 from workflow_eval_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
     AS_OF,
     REF,
@@ -213,10 +213,10 @@ def test_check_refuses_a_differing_non_ancestor_tip_as_stale(tmp_path: Path) -> 
         "2026-12-16T13:00:00+00:00",
         {"scripts/bar.py": "y = 1\n"},
     )
-    unrelated = subprocess.run(
+    unrelated = proc.run(
         ["git", "merge-base", "--is-ancestor", old, new], cwd=tree["root"], timeout=60
     )
-    assert unrelated.returncode == 1
+    assert unrelated.code == 1
     _git(tree["root"], "update-ref", f"refs/remotes/{REF}", new)
     refused = _cli(tree, "--check")
     assert refused.code == 1
@@ -560,19 +560,14 @@ def _metric_paths(node: dict[str, Any], prefix: str = "") -> list[str]:
 def test_shipped_supersession_ledger_rows_are_git_proven() -> None:
     ledger = json.loads((ROOT / "evidence/workflow/superseded_lanes.json").read_text("utf-8"))
     floor = str(ledger.get("measured_at", ""))
-    present = subprocess.run(
-        ["git", "rev-parse", "--verify", f"{floor}^{{commit}}"],
-        cwd=ROOT,
-        capture_output=True,
-        timeout=60,
+    present = proc.run(
+        ["git", "rev-parse", "--verify", f"{floor}^{{commit}}"], cwd=ROOT, timeout=60
     )
-    if present.returncode != 0:
+    if present.code != 0:
         pytest.skip(f"ledger floor {floor} is not in this clone")
     inputs = shared_checkout(ROOT) / "harness-local" / "agent-workflow"
     rows = {
-        str(row.get("lane", "")).removeprefix("lane/"): str(row.get("by", "")).removeprefix(
-            "lane/"
-        )
+        str(row.get("lane", "")).removeprefix("lane/"): str(row.get("by", "")).removeprefix("lane/")
         for row in ledger["superseded"]
     }
     assert rows.get("base-reds-fix-pass2") == "base-reds-fix-redo-1"
@@ -581,7 +576,7 @@ def test_shipped_supersession_ledger_rows_are_git_proven() -> None:
     unproven = [
         f"{lane} -> {by}"
         for lane, by in rows.items()
-        if not _replacement_merge(ROOT, inputs, by, floor)
+        if not workflow_eval_evidence._replacement_merge(ROOT, inputs, by, floor)
     ]
     assert not unproven, unproven
 

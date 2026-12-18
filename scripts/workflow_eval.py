@@ -555,7 +555,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--allow-behind",
         action="store_true",
-        help="with --check: compare even when the snapshot tip differs from the floor (intentional)",
+        help=(
+            "with --check: compare even when the snapshot tip differs from the floor (intentional)"
+        ),
     )
     parser.add_argument("--now", default=None, help="as_of ISO timestamp (default: now UTC)")
     args = parser.parse_args(argv)
