@@ -84,6 +84,20 @@
       ]
     },
     {
+      "glob": "backend/tests/fixtures/plugins/secretdemo/**",
+      "tests": [
+        "backend/tests/test_source_settings_db.py"
+      ]
+    },
+    {
+      "glob": "backend/vulture_whitelist.py",
+      "tests": [
+        "scripts/tests/test_vulture_ratchet.py",
+        "scripts/tests/test_static_argv_parity.py",
+        "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
       "glob": "evidence/projection/census.json",
       "tests": [
         "scripts/tests/test_projection_census.py",
@@ -139,6 +153,96 @@
       "tests": [
         "harness/tests/test_p8_toy.py",
         "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
+      "glob": "plugins/all_events/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_all_events.py",
+        "backend/tests/test_plugin_all_events_live.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/anilist/**",
+      "tests": [
+        "backend/tests/test_anilist_art_fields.py",
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_anilist.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/google_news/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_google_news_topic_desks.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_google_news.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/rss/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_parse_offload.py",
+        "backend/tests/test_plugin_rss.py",
+        "backend/tests/test_plugin_rss_paging.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/spotify/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_spotify.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/substack/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_parse_offload.py",
+        "backend/tests/test_plugin_substack.py",
+        "backend/tests/test_plugin_substack_archive.py",
+        "backend/tests/test_plugin_substack_login.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/web_recipe/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_web_recipe.py",
+        "backend/tests/test_plugin_web_recipe_shape.py",
+        "backend/tests/test_plugins_catalog.py",
+        "backend/tests/test_recipes_api_db.py"
+      ]
+    },
+    {
+      "glob": "plugins/youtube/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_source_name.py",
+        "backend/tests/test_plugin_youtube.py",
+        "backend/tests/test_plugin_youtube_owed.py",
+        "backend/tests/test_plugins_catalog.py",
+        "backend/tests/test_youtube_channel_cache.py"
       ]
     },
     {
@@ -271,6 +375,15 @@
         "scripts/tests/test_projection_quotes.py",
         "scripts/tests/test_land_train_derived_docs.py"
       ]
+    },
+    {
+      "glob": "scripts/workflow_eval.py",
+      "tests": [
+        "scripts/tests/test_workflow_eval.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
     }
   ],
   "doc_triggers": [
@@ -365,7 +478,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/README.md": {
       "governs": [
@@ -414,6 +527,14 @@
       ],
       "verified": "2026-12-17"
     },
+    "docs/harness/WORKFLOW-EVAL.md": {
+      "governs": [
+        "scripts/workflow_eval.py",
+        "scripts/workflow_eval_page.py",
+        "scripts/workflow_eval_rules.json"
+      ],
+      "verified": "2026-12-18"
+    },
     "docs/lanes.md": {
       "governs": [
         "scripts/lanes.py",
@@ -438,7 +559,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/test-value.md": {
       "governs": [
@@ -497,17 +618,17 @@
     "adr_readme_links": 0,
     "adr_total": 239,
     "adr_unreachable": 186,
-    "documents": 593,
+    "documents": 617,
     "markdown_links": 402,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 170,
       "docs/archive": 7,
-      "docs/harness": 26,
-      "other": 213
+      "docs/harness": 27,
+      "other": 236
     },
-    "orphan_bytes": 3651902,
-    "orphan_docs": 440,
+    "orphan_bytes": 3899667,
+    "orphan_docs": 464,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -753,6 +874,7 @@
       "docs/harness/STUDIES.md",
       "docs/harness/TEMPLATE.md",
       "docs/harness/TOOLBELT.md",
+      "docs/harness/WORKFLOW-EVAL.md",
       "docs/harness/WRITING.md",
       "docs/in-brief-rail-design.md",
       "docs/looks-and-arrangement-design.md",
@@ -788,17 +910,26 @@
       "evidence/worklogs/lanes/agent-docs-2-trim.md",
       "evidence/worklogs/lanes/arm-b1.md",
       "evidence/worklogs/lanes/base-reds-2.md",
+      "evidence/worklogs/lanes/base-reds-3.md",
       "evidence/worklogs/lanes/blind-selection-edges-pass2.md",
       "evidence/worklogs/lanes/blind-selection-edges.md",
       "evidence/worklogs/lanes/bombadil-design.md",
       "evidence/worklogs/lanes/census-coverage.md",
       "evidence/worklogs/lanes/ci-calls-floor-pass2.md",
       "evidence/worklogs/lanes/ci-calls-floor.md",
+      "evidence/worklogs/lanes/ci-green-after-land74-1-pass2.md",
+      "evidence/worklogs/lanes/ci-green-after-land74-1.md",
       "evidence/worklogs/lanes/ci-green-code.md",
       "evidence/worklogs/lanes/ci-green-workflow.md",
       "evidence/worklogs/lanes/ci-owner-tests-red-pass2.md",
       "evidence/worklogs/lanes/ci-owner-tests-red.md",
       "evidence/worklogs/lanes/ci-walls-baseline-1.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass2.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass3.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass4.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1.md",
+      "evidence/worklogs/lanes/compose-walk-speed-1-pass2.md",
+      "evidence/worklogs/lanes/compose-walk-speed-1.md",
       "evidence/worklogs/lanes/config-explain.md",
       "evidence/worklogs/lanes/context-budget-floor-accept-1.md",
       "evidence/worklogs/lanes/coverage-fixture-pollution.md",
@@ -819,16 +950,20 @@
       "evidence/worklogs/lanes/devx-home.md",
       "evidence/worklogs/lanes/docs-followups-sweep-pass2.md",
       "evidence/worklogs/lanes/docs-followups-sweep.md",
+      "evidence/worklogs/lanes/docs-scrub-pre-existing-1.md",
+      "evidence/worklogs/lanes/docs-scrub-pre-existing-2.md",
       "evidence/worklogs/lanes/docstring-union.md",
       "evidence/worklogs/lanes/empty-owner.md",
       "evidence/worklogs/lanes/escape-line-semantics.md",
       "evidence/worklogs/lanes/eval-loop-1.md",
+      "evidence/worklogs/lanes/eval-loop-followups-1.md",
       "evidence/worklogs/lanes/explain-step.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass2.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass3.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass4.md",
       "evidence/worklogs/lanes/extraction-probes-1.md",
       "evidence/worklogs/lanes/fe-impact.md",
+      "evidence/worklogs/lanes/floor-reds-1.md",
       "evidence/worklogs/lanes/floor-reds-2.md",
       "evidence/worklogs/lanes/followups-1.md",
       "evidence/worklogs/lanes/followups-3.md",
@@ -874,6 +1009,8 @@
       "evidence/worklogs/lanes/law-track.md",
       "evidence/worklogs/lanes/ledger-source.md",
       "evidence/worklogs/lanes/log-instrument.md",
+      "evidence/worklogs/lanes/log-lint-preexisting-1.md",
+      "evidence/worklogs/lanes/log-lint-preexisting-2.md",
       "evidence/worklogs/lanes/merge-heads.md",
       "evidence/worklogs/lanes/nightly-coverage-red.md",
       "evidence/worklogs/lanes/nightly-phantom.md",
@@ -891,6 +1028,8 @@
       "evidence/worklogs/lanes/perf-loop-b-bench-pass2.md",
       "evidence/worklogs/lanes/perf-loop-b-bench-pass3.md",
       "evidence/worklogs/lanes/perf-loop-b-bench.md",
+      "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
+      "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
       "evidence/worklogs/lanes/product-facts-red.md",
       "evidence/worklogs/lanes/prune-2.md",
       "evidence/worklogs/lanes/quick-clean-tree-sizes-pass2.md",
@@ -914,6 +1053,8 @@
       "evidence/worklogs/lanes/sabotage-strict.md",
       "evidence/worklogs/lanes/scoped-static-citations-1-pass2.md",
       "evidence/worklogs/lanes/scoped-static-citations-1.md",
+      "evidence/worklogs/lanes/scripts-registry-gate-1-pass2.md",
+      "evidence/worklogs/lanes/scripts-registry-gate-1.md",
       "evidence/worklogs/lanes/scripts-roles.md",
       "evidence/worklogs/lanes/scrub-home-paths.md",
       "evidence/worklogs/lanes/selection-cost-pass2.md",
@@ -921,6 +1062,7 @@
       "evidence/worklogs/lanes/settle-display.md",
       "evidence/worklogs/lanes/size-budgets.md",
       "evidence/worklogs/lanes/size-truth.md",
+      "evidence/worklogs/lanes/static-delta-current-side-1.md",
       "evidence/worklogs/lanes/surface-prune.md",
       "evidence/worklogs/lanes/surface-ratchet-pass2.md",
       "evidence/worklogs/lanes/surface-ratchet.md",
@@ -931,11 +1073,14 @@
       "evidence/worklogs/lanes/test-taxonomy-subset.md",
       "evidence/worklogs/lanes/test-value-queue.md",
       "evidence/worklogs/lanes/test-window-receipts.md",
+      "evidence/worklogs/lanes/tip-audit-pin-auto-1.md",
       "evidence/worklogs/lanes/verdict-seven.md",
       "evidence/worklogs/lanes/verify-changed-parallel.md",
+      "evidence/worklogs/lanes/verify-changed-plugin-edges-1.md",
       "evidence/worklogs/lanes/view-claims.md",
       "evidence/worklogs/lanes/view-failures.md",
       "evidence/worklogs/lanes/vulture-ratchet-in-land.md",
+      "evidence/worklogs/lanes/workflow-eval-1.md",
       "frontend/AGENTS.md",
       "frontend/scripts/README-reader-gap.md",
       "frontend/src/lib/studies/notebook/README.md",
@@ -1129,6 +1274,15 @@
     ],
     "scripts/verify_tally.py": [
       "docs/testing-and-deployment.md"
+    ],
+    "scripts/workflow_eval.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_page.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_rules.json": [
+      "docs/harness/WORKFLOW-EVAL.md"
     ]
   },
   "schema": 1,

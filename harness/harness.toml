@@ -428,6 +428,18 @@ tests = [
 ]
 why = "test_source_settings_db loads it through PluginHost(..., FIXTURE_PLUGINS): the host opens the fixture's __init__.py by path, no import names it"
 
+# workflow_eval: the process eval CLI. Its own test drives it through subprocess argv (the script
+# has no importer), so it is declared -> the test that runs it and the two whole-tree sweeps.
+[[visibility.data_edges]]
+glob = "scripts/workflow_eval.py"
+tests = [
+  "scripts/tests/test_workflow_eval.py",
+  "harness/tests/test_primitive_duplication.py",
+  "harness/tests/test_named_paths.py",
+  "scripts/tests/test_script_cli_imports.py",
+]
+why = "the test drives its CLI through subprocess argv; no import statement names it"
+
 [seam_warn]
 enabled = true
 warn_paths = [
