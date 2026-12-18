@@ -1,6 +1,6 @@
 # docs-art-direction-recuth-1 — work log
 
-**Wall clock:** 2026-12-18T08:05:15-05:00 → 2026-12-18T08:16:09-05:00 (open)   **Commands:** 20   **Guarded seconds:** 49.4 s (owning tests) + 214.5 s (parameter-proofs wall read)
+**Wall clock:** 2026-12-18T08:05:15-05:00 → 2026-12-18T09:00:57-05:00 (55.7 min)   **Commands:** 30   **Guarded seconds:** 49.4 s (owning tests) + 1,710.7 s (wall reads: 214.5 + 605.2 + 450.6 + 480.4 s)
 **Tip at start:** 3b048f13b   **Tip at end:** (open — commit below)   **Files touched:** 2 (docs/art-direction.md, STATE.md) + worklog + derived stamps/census
 
 ## LOG
@@ -24,6 +24,15 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (refreshed parameter-proofs at 82dd217e2: green in 214.5 s)", "exit": 0, "why": "derive"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (90/91, sole red = lander suite receipt; tree dirty)", "exit": 1, "why": "audit"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=3b048f13b (wall-signal red: tip_stamps.json uncommitted)", "exit": 2, "why": "gate"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (worklog in tree: census updated 204/151; projection quotes written)", "exit": 0, "why": "derive"}
+{"t": "2026-12-18T08:18:33-05:00", "stamp": "observed", "cmd": "git commit worklog/STATE/census/projection doc/tip_stamps: 2aeb72b27", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py at 2aeb72b27 (report updated; stamps skipped dirty)", "exit": 0, "why": "derive"}
+{"t": "2026-12-18T08:22:05-05:00", "stamp": "observed", "cmd": "git commit harness/report/report.{md,html}: b8cd83b04", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py at b8cd83b04 (walls: parameter-proofs green 450.6 s; sabotage red 605.2 s — 67/68, 1 BASELINE RED)", "exit": 0, "why": "derive"}
+{"t": "2026-12-18T08:43:20-05:00", "stamp": "observed", "cmd": "git commit scripts/tip_stamps.json (sabotage red 67/68, parameter-proofs green): eaae4d8b2", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py at eaae4d8b2 (sabotage re-read because red-at-another-tree: 65/68, 2 BASELINE RED, 1 WRONG REASON; 480.4 s)", "exit": 0, "why": "derive"}
+{"t": null, "stamp": "none", "cmd": "ran the 64 distinct catalogue gates directly: 1 red = pytest backend/tests/test_architecture.py::test_contract_source_modules_exist[Product code never imports telemetry] — missing app.composition, app.rankers", "exit": 1, "why": "proof"}
+{"t": null, "stamp": "none", "cmd": "git ls-tree --name-only 3b048f13b backend/app/ (no composition, no rankers) — the failing gate predates this lane", "exit": 0, "why": "proof"}
 ```
 
 ## 1. Where I started, and why there
@@ -89,6 +98,13 @@ migration 0043 (land-76) and were not ported.
 
 ## 5. What I could not find
 
+- Which sabotage entry went BASELINE RED from rederive alone: rederive prints only the wall's verdict
+  line, never the failing row. I recovered it by running the catalogue's 64 distinct gates directly
+  (fast) and found one red gate, the pre-existing architecture contract above. A `--rows` summary on a
+  wall read would have saved that sweep.
+- Why the second sabotage read (eaae4d8b2) reported one more BASELINE RED and 1 WRONG REASON than the
+  first (b8cd83b04) on an unchanged tree: both runs are recorded; the one reproducible red gate is the
+  floor architecture test. A receipt of per-row status would answer it.
 - Whether land-76 had partly fixed art-direction.md: it had not — the floor text was the pre-fix original.
   Confirmed by reading floor lines 328-346 and comparing with the old base blob.
 - No tool printed the full list of the parameter-proofs wall's 56 inputs when it refreshed; `tip_inputs.py`
@@ -117,7 +133,10 @@ migration 0043 (land-76) and were not ported.
 2. Re-cut commits before `verify-changed` or its `tip_stamps.py --signal` reds on an uncommitted
    `scripts/tip_stamps.json` from rederive (costs one round trip).
 3. Never spell `check_sizes --changed --base <sha>`: it silently becomes HEAD-vs-worktree; the docs-only
-   change has no budgeted code file, so `make check-sizes` is the whole-tree number.
+   change has no budgeted code file, so `make check-sizes` is the whole-tree number. On this floor the
+   guards wall reads red on the pre-existing `test_contract_source_modules_exist` (missing app.composition,
+   app.rankers) and `tip_stamps.refresh` re-reads a red wall at every new HEAD (red-at-another-tree rule),
+   so a red wall cannot reach 0-to-re-read; commit the red-reading stamp and cite the floor gate.
 
 ## 9. Honest numbers
 
@@ -131,8 +150,19 @@ migration 0043 (land-76) and were not ported.
   (pre-existing floor lint-imports red not reached because no seam touch; recorded honestly). `evidenced`.
 - `tip_audit --require-tip` at 82dd217e2 (dirty): 90/91, sole red = lander's `evidence/suite_green.json`
   stale (read at 579b2bc865c2); 0 of 4 walls STALE. `evidenced`.
-- `rederive.py`: every pin matches; refreshed parameter-proofs at 82dd217e2 — green in 214.5 s
-  (17 numbers, 17 proved, 0 red, 0 with no proof). `evidenced`.
+- `rederive.py`: every pin matches; pin steps green at eaae4d8b2 (census 204 total / 151 records, 104 in
+  universe). Wall reads: parameter-proofs green in 214.5 s at 82dd217e2 and green in 450.6 s at
+  b8cd83b04 (17 numbers, 17 proved, 0 red, 0 with no proof); sabotage red at b8cd83b04 in 605.2 s
+  (67/68 guards bit, 1 BASELINE RED) and red again at eaae4d8b2 in 480.4 s (65/68, 2 BASELINE RED,
+  1 WRONG REASON). The pre-existing red gate is
+  `backend/tests/test_architecture.py::test_contract_source_modules_exist[Product code never imports telemetry]`:
+  it names `app.composition` and `app.rankers`, deleted by the cutover commit 18c1489d0 (16 Dec) before
+  the floor 3b048f13b; running the gate directly at this tree reproduces it, and `git ls-tree 3b048f13b
+  backend/app/` has neither directory. The extra BASELINE/WRONG REASON counts in the second reading are
+  not explained by this diff (no file this lane touched runs in that gate); recorded as measured.
+  `evidenced` (script output, direct gate run).
+- `scripts/tip_stamps.py --signal` at eaae4d8b2: all 4 walls current; the red reading is the floor gate,
+  not a moved input. `evidenced`.
 - Savings/losses: skipped the obsolete profiles.py and data-model.md edits (2 files, 6 trial-merge conflicts
   avoided per pass2 review); saved the old lane's 233 s verify-changed re-derivation by scoping to docs.
   `unevidenced` (no receipt for the avoided work). One wrong `--changed` spelling cost ~2 s and one
