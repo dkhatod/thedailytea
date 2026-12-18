@@ -137,7 +137,15 @@ def stage_static(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[
 def stage_doc_freshness(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
     """(b) The 30/14-day rule: an expired or partly expired page, answered in about a second."""
     ran = run((sys.executable, "scripts/check_doc_freshness.py"), cwd=root, timeout=STAGE_TIMEOUT)
-    return ran.code, _says(ran, "doc-freshness:")
+    summary = _says(ran, "doc-freshness:")
+    if ran.code == 0:
+        return 0, summary
+    named = [
+        one.strip()
+        for one in (str(ran.stdout) + "\n" + str(ran.stderr)).splitlines()
+        if "EXPIRED" in one or "no longer in this tree" in one
+    ]
+    return (ran.code, f"{named[0][:120]} · {summary}" if named else summary)
 
 
 def stage_static_delta(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
@@ -210,16 +218,24 @@ def tree_pins(root: Path = ROOT) -> tuple[int, str]:
     not raised to hang a mode on. The two commit-pinned steps it skips are the lander's next step:
     `_stamps` on a clean tree at a new sha re-reads every stale wall (150-280 s).
     """
+    import io
+    from contextlib import redirect_stdout
+
     import rederive  # pyrefly: ignore[missing-import] - a sibling script
 
-    worst = max(
-        [
-            rederive._docs(root, rederive._say, lambda: rederive._census(root)),
-            rederive._script_count(root),
-            rederive._reachable(root),
-        ]
-    )
-    return worst, "tree-derived pins derived"
+    box = io.StringIO()
+    with redirect_stdout(box):
+        worst = max(
+            [
+                rederive._docs(root, rederive._say, lambda: rederive._census(root)),
+                rederive._script_count(root),
+                rederive._reachable(root),
+            ]
+        )
+    said = [one.strip() for one in box.getvalue().splitlines() if one.strip()]
+    for one in said:  # the lander sees rederive's own lines, word for word, not a summary of them
+        print(one, flush=True)
+    return worst, said[-1] if said else "rederive said nothing"
 
 
 def stage_pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:

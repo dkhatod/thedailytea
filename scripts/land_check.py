@@ -306,9 +306,9 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
         # asked for it: `land_precheck.tree_pins` calls rederive's own three tree-derived steps.
         import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
 
-        code, _ = land_precheck.tree_pins(root)
+        code, said = land_precheck.tree_pins(root)
         if code != 0:
-            return code, f"rederive's tree-derived pins exited {code} — see the lines above"
+            return code, f"a tree-derived pin needs a look — {said}"[:200]
         ran = None
     else:
         ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)

@@ -14,7 +14,6 @@ and removes the worktree and the branch in `finally`.
 from __future__ import annotations
 
 import os
-import re
 import sys
 import time
 from collections.abc import Iterator
@@ -236,6 +235,26 @@ def test_a_failing_owning_test_is_named_in_the_line(
     assert ran_argv[0][1:4] == ("-m", "pytest", "scripts/tests/test_a.py")
 
 
+def test_a_rewritten_pin_is_red_naming_every_file_it_moved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The `git diff` half of `land_check.pins`: a rederive that writes is a red, not a fix."""
+    moved = "scripts/reachable_pins.json\nevidence/projection/census.json\n"
+    monkeypatch.setattr(land_check, "dirty", lambda root, run: False)
+    monkeypatch.setattr(
+        land_precheck, "tree_pins", lambda root: (0, "rederive: reachable — pinned live 343")
+    )
+
+    def run(argv: tuple[str, ...], **_kwargs: object) -> Ran:
+        assert argv[:3] == ("git", "diff", "--name-only"), argv
+        return Ran(code=0, stdout=moved, stderr="")
+
+    code, detail = land_check.pins(tmp_path, run=run, pins_only=True)
+    assert code == 1
+    assert "stale pin(s) rewritten" in detail
+    assert "scripts/reachable_pins.json" in detail and "census.json" in detail
+
+
 def test_the_pins_stage_is_land_check_pins_in_pins_only_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -311,19 +330,25 @@ def test_an_e501_in_a_touched_file_reds_the_static_stage(tmp_path: Path) -> None
 
 
 def test_an_expired_doc_page_reds_the_freshness_stage(tmp_path: Path) -> None:
+    """The page's own `Partly expired (DATE)` notice is the source a date bump can fake cheaply.
+
+    `EXPIRY_DAYS` is 14 and `behind()` counts from the day the evidence says the page stopped being
+    true, not from `verified:` — so a fresh worktree's one-day-old commits can only ever make a page
+    STALE (a printed pointer). A banner dated five weeks back is the real expiry, and it is a fact
+    the gate fails on rather than a date.
+    """
     with scratch_tree(tmp_path, "fresh") as (tree, base):
-        page = tree / "docs" / "lanes.md"
-        text = page.read_text(encoding="utf-8")
-        stale, count = re.subn(r"^verified: .*$", "verified: 2020-01-01", text, count=1, flags=re.M)
-        assert count == 1, "docs/lanes.md lost its verified: block — pick another governed page"
-        page.write_text(stale, encoding="utf-8")
-        governed = tree / "scripts" / "lanes.py"
-        governed.write_text(governed.read_text(encoding="utf-8") + "\n# probe: moved after 2020\n")
-        _commit(tree, "probe: a page past its window over code that moved")
+        page = tree / "docs" / "harness" / "WORKLOG.md"
+        banner = (
+            "> **Partly expired (13 November 2026).** These sections describe the last shape.\n\n"
+        )
+        page.write_text(banner + page.read_text(encoding="utf-8"), encoding="utf-8")
+        _commit(tree, "probe: a page whose own notice is past its window")
         ran, took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
-        assert "expired" in _stage_line(ran, "doc-freshness")
-        assert "static-delta" not in str(ran.stdout)
+        line = _stage_line(ran, "doc-freshness")
+        assert "WORKLOG.md: EXPIRED" in line and "past the 14-day window" in line
+        assert "static-delta" not in str(ran.stdout), "the precheck ran past its own red"
         assert took < 60
 
 
@@ -335,7 +360,7 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Pa
         ran, took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "derived-pins")
-        assert "stale pin(s) rewritten" in line and "test_script_cli_imports.py" in line
+        assert "EXPECTED" in line and "test_script_cli_imports.py" in line
         assert took < 90, f"the pins stage took {took:.1f} s"
 
 
