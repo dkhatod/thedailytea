@@ -38,16 +38,14 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   head commit (`ref: github.event.pull_request.head.sha || github.sha`), not GitHub's merge
   commit, so the floor tests the tree the author committed and the committed
   `evidence/suite_green.json` receipt stays valid when the base moves; pushes keep
-  `github.sha`, and `land-suite` re-earns the receipt on the pushed merge candidate. `verify.yml` no longer spells `ruff`, `pyrefly`, `check_sizes` or
-  `tip-audit` in a step of its own: the floor owns them, and
-  `harness/tests/test_ci_names_the_size_gate.py` parses the workflow and refuses a
-  re-spelled copy. The
+  `github.sha`; `land-suite` re-earns the receipt on the pushed merge candidate. `verify.yml`
+  spells no `ruff`/`pyrefly`/`check_sizes`/`tip-audit` step: the floor owns them and
+  `harness/tests/test_ci_names_the_size_gate.py` refuses a re-spelled copy. The
   **merge candidate** (push to `land/**`) also runs the `land-suite` job:
   `make land-suite` = the whole Python suite (`scripts/tests backend/tests harness/tests`,
-  `land_suite_config.SUITE_PATHS`) on a clean tree plus the `evidence/suite_green.json` receipt
-  whose `scope` names those three directories (measured at floor `8b4a44baa` in a fresh clone with
-  4 workers: 718 s + 239 s + 117 s ≈ 18 min of pytest; Postgres 17 + migrations and
-  `frontend/node_modules` are installed by the job) — not a per-PR cost. Then the
+  `SUITE_PATHS`) on a clean tree plus the `evidence/suite_green.json` receipt whose `scope`
+  names those dirs (floor `8b4a44baa` fresh clone, 4 workers: 718+239+117 s ≈ 18 min pytest;
+  job installs Postgres 17 + migrations + `frontend/node_modules`) — not a per-PR cost. Then the
   **CI-only** steps the floor does not cover: the whole-tree fast and slow `pytest` suites
   under the visibility observer (against Postgres 17), the fast fault drills D1/D2/D4, the
   seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),
@@ -60,11 +58,11 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   floor's `verify-changed` fallback runs `make tests-fe`, which launches the `@smoke` Playwright
   subset (and any selected `.e2e.ts`); without the browser PR #129's owner-tests exited 2 on
   `Executable doesn't exist`. `harness/tests/test_verify_jobs_browser.py` holds the browser
-  install before the floor. verify.yml sets `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's
-  sub-make banner stays off in every child (it broke `test_first_minute`'s 18-line `make help`
-  cap and `test_ops_verdicts`); `scripts/verify_stages.py::stage_env` sets it too after its
-  jobserver scrub, and `harness/tests/test_verify_jobs.py` parses the workflow and probes `make`
-  with that env.
+  install before the floor; `test_verify_jobs.py` parses the workflow and probes `make` with
+  that env. verify.yml sets `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's sub-make banner
+  is off in children (it broke `test_first_minute`'s 18-line `make help` cap and
+  `test_ops_verdicts`); `scripts/verify_stages.py::stage_env` sets it too after its jobserver
+  scrub.
   The `backend` job's `timeout-minutes` is **40**: a diff the import graph cannot attribute
   makes the floor's owner-tests stage fall back to `make verify-fast` (1 364 s measured), over
   the old 20-min (1 200 s) budget alone — worst case ~1 600–2 000 s, so 40 min holds it.
@@ -100,7 +98,7 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `worklog-census-decouple-1`). The fix is `--write`, never a hand edit: a new lane worklog is
   a doc the link graph counts, so the commit that adds one also refreshes the map (+1 546 B of
   `orphan_bytes` measured 18 Dec, red until `--write`).
-- **The frontend gate runs `svelte-kit sync` first.** A direct `npx svelte-check` in a worktree that has never run sync reports every route's `./$types` import as missing (230 errors on 1 Dec), because `frontend/.svelte-kit/types/` is generated and untracked. `npm run check` does both (`svelte-kit sync && svelte-check`), and so does `make verify-fast`; a landing script that calls `npx svelte-check` directly must run `npx svelte-kit sync` (or `npm run check`) before it.
+- **The frontend gate runs `svelte-kit sync` first.** A direct `npx svelte-check` in a worktree that has never run sync reports every route's `./$types` import as missing (230 errors on 1 Dec): `frontend/.svelte-kit/types/` is generated and untracked. `npm run check` does both (`svelte-kit sync && svelte-check`), as does `make verify-fast`; a script calling `npx svelte-check` directly must run `npx svelte-kit sync` (or `npm run check`) first.
 - **A red set is compared by name, not by count.** `uv run python scripts/verify_tally.py
   --diff --changed lane/integration` runs only the test files that reach the modules a branch
   touched (about a minute) and prints `NEW RED` / `FIXED` / `STILL RED` at test-name level
@@ -138,15 +136,14 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   Rankers must give a reason for every item.
 - **Composer golden files.** A fixed pool, layout, seen set and clock must
   yield byte-identical editions and decision records.
-- **A law test owns a fixture; a material test owns an invariant.** A test for a rule
-  (`the fit law refuses a shape taller than its room`) states the rule with material built to
-  break it, so only the rule can make it green or red. A test that runs the real style over
-  the real pool states something the material cannot change (`no ink stands past the foot`,
-  `the job composes`) and never a reason that today's fit happens to emit. Pin the reason in
-  the fixture test, the outcome in the real one. Cost is on record: a diptych assertion
-  `test_curated_compose_plans.py` demanded (`fit.shape_refused`) kept `main` red from 8 to
-  12 December on a paper that had improved; it was deleted rather than pinned, and the fit
-  law's falsifier is the fixture test in `test_curated_shape_layout.py`.
+- **A law test owns a fixture; a material test owns an invariant.** A rule test
+  (`the fit law refuses a shape taller than its room`) builds material to break the rule, so
+  only the rule can turn it green or red. A test running the real style over the real pool
+  states what material cannot change (`no ink stands past the foot`, `the job composes`), never
+  a reason today's fit emits. Pin the reason in the fixture test, the outcome in the real one.
+  Cost on record: `test_curated_compose_plans.py` demanded `fit.shape_refused` kept `main` red
+  8–12 December on a paper that had improved; deleted not pinned, the fit law's falsifier is
+  the fixture test in `test_curated_shape_layout.py`.
 - **Invariant tests.** No unscoped repository query returns another user's rows,
   the retention registry covers every table referencing `item_versions`, and
   editions and item versions are never updated.

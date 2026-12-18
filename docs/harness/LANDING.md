@@ -1,5 +1,10 @@
 # LANDING.md — what a creator hands its lander, and why a lander is someone else
 
+**TL;DR:** the creator never lands — it writes a landing pack (PATCH, COMMITS, NUMBERS, PROOF, TRAPS,
+LEFTOVER); a fresh lander lands from the pack, re-measures its numbers at the landed tree, commits by
+pathspec after printing `git diff --cached --name-only`, and reports what the creator got wrong. Precheck,
+suite receipt, tip-audit, push; `harness/merge_audit.json` records every deliberately dropped hunk.
+
 **Decision (14 Dec):** the agent that built a thing does **not** land it. It produces a **landing pack**;
 a fresh lander lands from the pack. Reasons, both measured tonight:
 
