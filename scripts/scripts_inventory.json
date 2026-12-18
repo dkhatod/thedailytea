@@ -4631,8 +4631,7 @@
           "scripts/tests/test_tip_stamps.py"
         ],
         "docs": [
-          "docs/harness/HOWTO-tooling.md",
-          "docs/projection-layer-design.md"
+          "docs/harness/HOWTO-tooling.md"
         ],
         "ci": []
       },

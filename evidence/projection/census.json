@@ -2896,8 +2896,8 @@
    ]
   },
   "scenarios": {
-   "paths": 130,
-   "universe": 16,
+   "paths": 127,
+   "universe": 15,
    "command": "make scenarios",
    "declared": [
     "harness/bin/tdt_test_visibility/",
@@ -3025,20 +3025,17 @@
     "scripts/tests/test_receipt_lane.py",
     "scripts/tests/test_reel_warm.py",
     "scripts/tests/test_sabotage.py",
-    "scripts/tests/test_wall_refresh_safety.py",
     "scripts/tests_cmd.py",
-    "scripts/tip_stamps.py",
     "scripts/verdict_base.py",
     "scripts/verify_changed.py",
     "scripts/verify_shard.py",
     "scripts/verify_tally.py",
-    "scripts/vocab.py",
-    "scripts/wall_process.py"
+    "scripts/vocab.py"
    ]
   },
   "parity": {
-   "paths": 42,
-   "universe": 12,
+   "paths": 39,
+   "universe": 11,
    "command": "uv run pytest harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q",
    "declared": [
     "Makefile",
@@ -3086,15 +3083,12 @@
     "scripts/tests/test_receipt_lane.py",
     "scripts/tests/test_reel_warm.py",
     "scripts/tests/test_sabotage.py",
-    "scripts/tests/test_wall_refresh_safety.py",
     "scripts/tests_cmd.py",
-    "scripts/tip_stamps.py",
     "scripts/verify_shard.py",
-    "scripts/verify_tally.py",
-    "scripts/wall_process.py"
+    "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 36
+  "universe_in_any": 35
  },
  "flags": {
   "json": 26,

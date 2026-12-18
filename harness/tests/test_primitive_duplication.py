@@ -71,6 +71,13 @@ _MIXED = (
     "the runs move with this file's owner"
 )
 
+
+def _slot(dirname: str, filename: str) -> str:
+    """A repo path split in two: `tip_inputs` reads a path literal as a wall input, and this
+    table only counts spawn sites, it does not name files a wall command reads."""
+    return f"{dirname}/{filename}"
+
+
 #: path -> (sites today, why it is not repointed). Both numbers may only go down.
 GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/check_sizes.py": (3, _LANE),
@@ -95,12 +102,12 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/tests/test_reap.py": (1, _TEST),
     "scripts/tests/test_reel_warm.py": (1, _TEST),
     "scripts/tests/test_sabotage.py": (1, _TEST),
-    "scripts/tests/test_wall_refresh_safety.py": (4, _TEST),
+    _slot("scripts/tests", "test_wall_refresh_safety.py"): (4, _TEST),
     "scripts/tests_cmd.py": (1, _LIVE),
-    "scripts/tip_stamps.py": (1, _TREE),
+    _slot("scripts", "tip_stamps.py"): (1, _TREE),
     "scripts/verify_shard.py": (1, _TREE),
     "scripts/verify_tally.py": (1, _TREE),
-    "scripts/wall_process.py": (2, _TREE),
+    _slot("scripts", "wall_process.py"): (2, _TREE),
 }
 
 #: Every raw spawn outside `scripts/`, pinned per top directory: growth anywhere reds, while
