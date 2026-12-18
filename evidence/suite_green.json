@@ -1,13 +1,13 @@
 {
-  "digest": "5730611131527b5530c7192877feb9fef2fb57643530a4cc2d9c78145e1d050f",
-  "sha": "579b2bc865c237281a4d6750d36adf4d95b358a5",
-  "passed": 2302,
+  "digest": "a28985ddcc47277cccf62c40bebfc7b2a940ec332062216f212023333dde35f3",
+  "sha": "950573cf5df081efd384defb4e2b37f6f7590153",
+  "passed": 2415,
   "failed": 0,
   "skipped": 4,
   "xfail": 0,
-  "tests": 2306,
-  "seconds": 1027.4,
+  "tests": 2419,
+  "seconds": 904.1,
   "workers": "auto",
-  "run": "20261218T114118-6b8f905d7d",
-  "when": "2026-12-18T11:58:25Z"
+  "run": "20261218T152509-d4ea9885d5",
+  "when": "2026-12-18T15:40:13Z"
 }
