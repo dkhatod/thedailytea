@@ -35,6 +35,7 @@ from app.core.errors import AppError
 from app.http_caching import accepts_gzip, if_none_match_matches
 from app.schemas.page_plans import ReaderEditionPlanResponse
 from app.services.edition_plans import reader_page_plan, reader_plan_wire
+from app.services.edition_readable import readable_edition
 from app.services.reader_plan import etag_for, gzip_bytes, json_bytes
 
 # No prefix or tag of its own: `api/v1/editions.py` includes this router under `/v1`
@@ -106,6 +107,8 @@ async def get_edition_plan(
     edition has no plan and answers 404, exactly as an unknown frame or page does.
     Nothing is composed here; the plan was frozen with its edition.
     """
+    if not await readable_edition(session, user_id=user.id, edition_id=edition_id):
+        raise PlanNotFound()
     answer = await reader_page_plan(
         session, user_id=user.id, edition_id=edition_id, frame_id=frame, page=page
     )
@@ -161,6 +164,8 @@ async def get_edition_plan_wire(
     or the canonical JSON bytes (`encoding=identity`), each with its own strong ETag, a
     one-year private immutable cache and a 304 on a matching `If-None-Match`.
     """
+    if not await readable_edition(session, user_id=user.id, edition_id=edition_id):
+        raise PlanNotFound()
     extra = {"X-Plan-Encoding": encoding}
     if encoding == "gzip":
         wire = await reader_plan_wire(

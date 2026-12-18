@@ -25,6 +25,8 @@ from app.services.picture_budgets import MatteBudget, SubjectBudget
 from app.services.picture_decode import measure_body
 from app.services.picture_facts_store import FACTS_VERSION, PictureFactsStore
 from app.services.picture_owed_state import OwedStateStore, facts_params
+from app.services.picture_owed_walk import owed_address as owed_address
+from app.services.picture_owed_walk import owed_addresses
 from app.services.picture_passes import DecodePasses
 from app.services.picture_sizes import Decoded
 
@@ -82,38 +84,6 @@ def cheap_passes(limit: int = OWED_PER_COMPOSE) -> DecodePasses:
 def background_passes(limit: int = OWED_PER_INGEST) -> DecodePasses:
     """The passes the background pass pays, off the reader's path: the full set, slice-bounded."""
     return DecodePasses(subject=SubjectBudget(max_reads=max(0, limit)))
-
-
-def owed_address(payload: Mapping[str, Any] | None) -> str | None:
-    """The address this payload owes a measurement for, or `None` when it owes nothing.
-
-    One rule, and it is the payload's own words: a picture with an address, no measured facts,
-    and not stated absent (`missing`, or a file a run refused at the byte ceiling). An item with
-    no picture owes nothing, and a measured item owes nothing however it was measured.
-    """
-    if not isinstance(payload, Mapping):
-        return None
-    image = payload.get("image")
-    if not isinstance(image, Mapping):
-        return None
-    if isinstance(image.get("picture_facts"), Mapping):
-        return None
-    if image.get("missing") is True:
-        return None
-    if image.get("unmeasured_reason") == "absent":
-        return None
-    # `refused` is owed again: the run would not spend the bytes, which is a decision about cost,
-    # not a fact about the file, and the next run may hold a different budget.
-    address = image.get("url")
-    if not isinstance(address, str) or not address.strip():
-        return None
-    form = image.get("best_form")
-    larger = form.get("url") if isinstance(form, Mapping) else None
-    if isinstance(larger, str) and larger.strip():
-        # A probed form is the address the page prints (`facts.pictures._best_form`), so it is
-        # the one a measurement is owed for: the thumbnail's facts would not describe it.
-        address = larger
-    return address.strip()
 
 
 def owed_lead(payload: Mapping[str, Any] | None, address: str) -> bool:
@@ -179,27 +149,26 @@ async def owed_rows(
     owed: list[Owed] = []
     seen: set[str] = set()
     for row in rows.mappings().all():
-        address = owed_address(row["payload"])
-        if address is None:
-            continue
-        if only is not None and address not in only:
-            continue
-        if address in seen:
-            # A stock picture shared by twelve items is one address and one decode: the debt is
-            # per address, so the slice does not spend its allowance on the same file twice.
-            continue
-        seen.add(address)
-        stored = facts.read(address)
-        if stored is not None and stored.facts_version == FACTS_VERSION:
-            continue
-        record = ledger.read(address, attempt_params)
-        if respect_clock and record is not None and not record.may_attempt(now):
-            continue
-        owed.append(
-            Owed(item_id=row["item_id"], address=address, lead=owed_lead(row["payload"], address))
-        )
-        if len(owed) >= max(0, limit):
-            break
+        payload = row["payload"]
+        for address in owed_addresses(payload):
+            if only is not None and address not in only:
+                continue
+            if address in seen:
+                # A stock picture shared by twelve items is one address and one decode: the debt
+                # is per address, so the slice does not spend its allowance on the same file twice.
+                continue
+            seen.add(address)
+            stored = facts.read(address)
+            if stored is not None and stored.facts_version == FACTS_VERSION:
+                continue
+            record = ledger.read(address, attempt_params)
+            if respect_clock and record is not None and not record.may_attempt(now):
+                continue
+            owed.append(
+                Owed(item_id=row["item_id"], address=address, lead=owed_lead(payload, address))
+            )
+            if len(owed) >= max(0, limit):
+                return owed
     return owed
 
 

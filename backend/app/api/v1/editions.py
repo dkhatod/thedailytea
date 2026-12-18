@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import uuid
 from collections.abc import Mapping
@@ -18,7 +17,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +29,7 @@ from app.api.v1.pictures import router as pictures_router
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.core.job_keys import dedupe_key
+from app.http_caching import etag_body
 from app.schemas.editions import (
     EditionCutEntry,
     EditionCutsResponse,
@@ -47,6 +47,7 @@ from app.schemas.jobs import (
 )
 from app.services import curated_preview
 from app.services.composer_record import CURRENT_VERSION, plan_index_rows
+from app.services.edition_readable import readable_edition
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
@@ -108,18 +109,6 @@ class NotFoundError(AppError):
     def __init__(self, resource: str = "resource") -> None:
         super().__init__(f"{resource} not found")
         self.resource = resource
-
-
-async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResponse:
-    """Immutable reads: ETag from the body, long-lived private cache."""
-    digest = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
-    return JSONResponse(
-        body,
-        headers={
-            "ETag": f'"{digest}"',
-            "Cache-Control": cache_control,
-        },
-    )
 
 
 async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> None:
@@ -249,11 +238,12 @@ async def get_job(
 @router.get("/profiles/{profile_id}/editions", response_model=EditionListResponse)
 async def list_editions(
     profile_id: uuid.UUID,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
-) -> JSONResponse:
+) -> Response:
     await _own_profile_id(session, user.id, profile_id)
     decoded = _decode_cursor(cursor) if cursor is not None else None
     rows = await query_editions(
@@ -278,20 +268,7 @@ async def list_editions(
     ]
     next_cursor = _encode_cursor(items[-1]) if len(items) == limit else None
     body = EditionListResponse(items=items, next_cursor=next_cursor)
-    return await _etag_body(body.model_dump(mode="json"), _LIST_CACHE)
-
-
-async def _readable(session: AsyncSession, *, user_id: uuid.UUID, edition_id: uuid.UUID) -> bool:
-    """Whether this reader owns an edition the current composer can render.
-
-    Another reader's row, an edition written by a retired composer and an unknown id all
-    answer False, so every read collapses to the same plain 404 (`docs/auth-and-api.md` §3).
-    """
-    found = await session.scalar(
-        text("SELECT 1 FROM editions WHERE id = :id AND user_id = :u AND composer_version = :v"),
-        {"id": edition_id, "u": user_id, "v": CURRENT_VERSION},
-    )
-    return found is not None
+    return await etag_body(request, body.model_dump(mode="json"), _LIST_CACHE)
 
 
 @router.get(
@@ -300,9 +277,10 @@ async def _readable(session: AsyncSession, *, user_id: uuid.UUID, edition_id: uu
 )
 async def get_edition(
     edition_id: uuid.UUID,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JSONResponse:
+) -> Response:
     row = await session.execute(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
@@ -399,17 +377,17 @@ async def get_edition(
     # The plan places every curated item, so its rows carry no legacy placement and no facets
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
     drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}}
-    return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
-
+    return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 
 @router.get("/editions/{edition_id}/cuts")
 async def get_edition_cuts(
     edition_id: uuid.UUID,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> JSONResponse:
-    if not await _readable(session, user_id=user.id, edition_id=edition_id):
+) -> Response:
+    if not await readable_edition(session, user_id=user.id, edition_id=edition_id):
         raise NotFoundError("edition")
     rows = await session.execute(
         text(
@@ -435,7 +413,7 @@ async def get_edition_cuts(
             for r in rows.mappings()
         ]
     )
-    return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
+    return await etag_body(request, body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 
 
 def _encode_cursor(item: EditionSummary) -> str:

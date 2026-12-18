@@ -67,9 +67,6 @@ async def paper_with_item(
     await session.execute(
         text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
     )
-    await session.execute(
-        text("UPDATE profiles SET composer = 'curated' WHERE id = :p"), {"p": profile_id}
-    )
     await link_source(
         session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
     )

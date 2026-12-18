@@ -38,7 +38,7 @@ async def _ingest(monkeypatch, job: _Job, recorder) -> list[float]:
     monkeypatch.setattr("app.services.ingest.run_ingest", AsyncMock(return_value=ok))
     monkeypatch.setattr(refresh_batch, "run_ingest", AsyncMock(return_value=ok))
     monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=True))
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", AsyncMock())
+    monkeypatch.setattr("app.worker.pay_background", AsyncMock())
     context = MagicMock()
     context.__aenter__ = AsyncMock(return_value=AsyncMock())
     context.__aexit__ = AsyncMock(return_value=None)

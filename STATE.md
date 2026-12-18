@@ -1,20 +1,24 @@
-# STATE — lane/small-guards-1
+# STATE — lane/backend-reds-at-land77-1
 
-## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+## Done (in progress)
+- Floor 8b4a44baa; fresh clone /tmp/fresh-br77 at 8b4a44baa with migrated dailytea_br77_test
+  (fast) and dailytea_br77_slow (slow) baselines running detached to /tmp/br77-fast-before.log
+  and /tmp/br77-slow-before.log.
+- Fixed so far in /tmp/wt-br77 (owning tests green except new full-suite findings):
+  stale `UPDATE profiles SET composer` in test_edition_read_path; stale
+  `pin_legacy_composer` + covers + outlet-on-item in source_plugin DB tests; stale
+  `pay_owed_for_paper` patch -> `pay_background`; `owed_rows` now walks every slot via
+  `owed_addresses`; weak ETag/304 restored on list/detail/cuts via `http_caching.etag_body`;
+  plan routes guard `readable_edition`; `ComposeService.compose` checks `request_key`
+  before plan/hook; `_whole_from` split to `picture_whole.py` with `ResponseTooLargeError`
+  -> `Decoded(refused=True)`; fake compose signatures accept `after_plan`;
+  `test_picture_page_need` uses `CURRENT_VERSION`. Sizes 0 over (splits: compose_key,
+  edition_readable, picture_whole).
 
-## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+## Next command
+- Read baseline logs, finish any remaining reds, then clone final commit to /tmp/fresh-br77-after
+  with fresh DB and run fast + slow suites; run verify-changed, sizes, static delta, seam,
+  rederive, tip-audit, log-lint; write worklog + review.
 
 ## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+- Worktree targeted suite (9 files incl. slow) 58 passed in 14.7s; source_plugin 2 passed 38s.

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.repositories.page_plans import EditionPagePlanRepo
+from app.services.composer_record import CURRENT_VERSION
 from app.services.picture_facts_store import PictureFactsStore
 from app.services.picture_page_need import (
     page_need_hook,
@@ -281,9 +282,16 @@ async def test_the_edition_detail_reports_the_reader_visible_owed_count(
             "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
             " status, frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/10', :u)"
+            " :version, :u)"
         ),
-        {"e": edition_id, "p": profile, "d": NOW.date(), "now": NOW, "u": user},
+        {
+            "e": edition_id,
+            "p": profile,
+            "d": NOW.date(),
+            "now": NOW,
+            "u": user,
+            "version": CURRENT_VERSION,
+        },
     )
     plan = {
         "schema_version": "1",

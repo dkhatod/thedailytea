@@ -288,7 +288,7 @@ async def test_scheduled_ingest_writes_real_source_and_stage_spans(tmp_path: Pat
 
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr("app.worker._refresh", refresh)
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", AsyncMock())
+    monkeypatch.setattr("app.worker.pay_background", AsyncMock())
     monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=True))
     job = _Job(55, "ingest", uuid.uuid4(), "schedule", None)
     try:

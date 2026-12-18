@@ -19,7 +19,7 @@ from app.plugins.sdk import RenderedPage
 from app.services.plugins import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
-from tests.source_plugin_support import _listed, _post_with_worker, pin_legacy_composer
+from tests.source_plugin_support import _listed, _post_with_worker
 
 pytestmark = pytest.mark.slow
 
@@ -224,7 +224,7 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     users: list[str],
 ) -> None:
     """ADR-0078 end to end: add a search through the API, check it, generate,
-    and read the headlines with their outlet line in the paper.
+    and read the headlines in the paper; the outlet line opens on the item.
 
     The recorded feed's times are rewritten to now: the paper's window is a
     week, and the recording ages.
@@ -264,7 +264,6 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     assert (settings["config"]["edition"], settings["config"]["limit"]) == ("US:en", 15)
 
     paper = (await api.get("/v1/profiles/default")).json()["id"]
-    await pin_legacy_composer(database, paper)
     r = await api.post(f"/v1/profiles/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:
@@ -274,4 +273,5 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     titles = {item["title"] for item in edition["items"]}
     assert "Migratory Plight of These Deer Is Spurred by Climate Change" in titles
     deer = next(i for i in edition["items"] if i["title"].startswith("Migratory Plight"))
-    assert "From Newser." in json.dumps(deer)
+    story = await api.get(f"/v1/item-versions/{deer['item_version_id']}")
+    assert "From Newser." in json.dumps(story.json()["payload"])
