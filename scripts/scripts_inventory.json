@@ -2861,7 +2861,7 @@
     "merge_audit": {
       "role": "gate",
       "owner": "landing",
-      "lines": 666,
+      "lines": 661,
       "callers": {
         "make": [],
         "scripts": [
