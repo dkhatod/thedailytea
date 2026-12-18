@@ -1,6 +1,9 @@
 # STATE — lane/land-precheck-merged-1-pass2 (close the 5 review followups)
 
-**State: code and docs done; checks in flight (tree clean at the commit below).**
+**State: done — code, pins and every check at `499990ae1`; this commit adds the work log and
+STATE text only (tree clean, nothing left running). Lane `lane/land-precheck-merged-1-pass2` off
+`lane/land-precheck-merged-1` @ `84aaa43c9`, floor `origin/land/final5` @ `08386e4eb` (ancestor,
+merge was a no-op). Worktree `/tmp/wt-lpm1p2`.**
 
 ## What this pass adds
 
@@ -8,35 +11,43 @@
   and `NO_COLOR=1` to its child pytest (`_child_env()` merges `os.environ` because `proc.run`'s
   `env` replaces); a stage-budget kill (exit 124) and pytest's exit 5 (`no tests collected`)
   report `skipped — …` and the stage exits 0; `_output()` strips ANSI from every one-line red
-  item.
-- `scripts/tests/test_land_precheck.py` (433 → 548 lines) — red-first unit tests for budget kill
-  (stage + `run_precheck` exit 0 / "1 skipped"), child env, exit 5, ANSI, linter NO_COLOR, plus a
-  scratch-tree case proving a diff selecting `test_land_precheck.py` skips it inside the precheck.
+  item. The scoped linters also get `NO_COLOR=1`.
+- `scripts/tests/test_land_precheck.py` (433 → 547 lines) — red-first unit tests for the budget
+  kill (stage + `run_precheck` exit 0 / "1 skipped"), the child env, exit 5, ANSI, linter
+  NO_COLOR, plus a scratch-tree case proving a diff selecting `test_land_precheck.py` skips it
+  inside the precheck (owning-tests stage skipped in 4.7 s, not a 240 s kill).
 - `docs/harness/LANDING.md` — `--precheck` is a **fourth** mode; six stage timings incl.
-  owning-tests; budget-kill and exit-5 semantics.
+  owning-tests (and the 244.5 s measured budget kill); budget-kill and exit-5 semantics.
 - `evidence/worklogs/lanes/land-precheck-merged-1.md` — §10 is the row block; `land_check.py` is
   616 lines (586 → 616, ceiling 700, no budget raise); true pre-existing log-lint red count 1, not 6.
 - `evidence/worklogs/lanes/land-precheck-merged-1-pass2.md` — this pass's log (§10 rows + LOG).
 - `scripts/scripts_inventory.json` — re-derived `land_precheck.lines` 328 → 360.
 
-## Next command
+## Checks at 499990ae1 (tree clean)
 
-`make verify-changed BASE=08386e4eb` (scoped); then `scripts/tests/test_explain_targets.py`,
-`scripts/tip_audit.py --require-tip`, `scripts/rederive.py` at the FINAL commit,
-`harness/devx/worklog_lint.py`, and a clean-tree `land_check.pins(pins_only=True)`.
+- `make verify-changed BASE=08386e4eb`: **green** — 23 of 903 test file(s), static 17.9 s + tests
+  585.2 s = 608.4 s, 295 passed, 1 skipped; includes `test_land_precheck.py` and
+  `test_land_check.py`. `test_explain_targets.py`: 14 passed (0.48 s).
+- `check_sizes.py --changed 08386e4eb`: 5 changed, 0 over budget, 0 over ceiling.
+- `static_delta.py --base 08386e4eb`: PASS (pre-existing 0).
+- `harness.py check --fail-on-seam --base 08386e4eb`: 0, no seam touches.
+- `rederive.py`: every pin matches this tree; report page unchanged; 0 of 4 walls to re-read.
+- `tip_audit.py --require-tip`: 86/87, 0 of 4 walls STALE; the one red is the stale land-suite
+  receipt (the lander's).
+- `worklog_lint.py`: 1 red, the pre-existing `verify-changed-plugin-edges-1.md` (base 08386e4eb
+  also 1 red); both this lane's logs green.
+- Own-diff precheck `--base 08386e4eb`: owning-tests **exit 0 · skipped — killed at the 240 s
+  precheck budget on 23 test file(s)** (244.5 s), not the review's exit 1 red.
 
 ## Open questions
 
-- On this machine, the lane's own 23-file selection still exceeds the 240 s `owning-tests`
-  budget even with `test_land_precheck.py` skipped (244.5 s under a concurrent lane); it now
-  reports `skipped` and the precheck exits 0. A single-lane timing of the 22 remaining files is
-  the lander's to measure.
-- The own-diff precheck's `derived-pins` refused on a dirty tree only because the untracked
-  pass2 worklog existed during that run; the clean-tree pins mode is re-measured after the commit.
+- On this machine the lane's own 23-file selection still exceeds the 240 s `owning-tests` budget
+  even with `test_land_precheck.py` skipped (244.5 s under a concurrent lane); it now reports
+  `skipped` and the precheck exits 0. A single-lane timing of the 22 remaining files is the
+  lander's.
+- Nothing else: the five review followups are closed, no blocker remains.
 
-## Last thing that worked
+## Next command
 
-Own-diff precheck `--base 08386e4eb`: static 0.5 s, doc-freshness 2.1 s, static-delta 13.1 s,
-sizes 0.5 s, owning-tests **exit 0 · skipped — killed at the 240 s precheck budget on 23 test
-file(s)** (244.5 s). `static_delta` PASS, `check_sizes --changed` 0 over, seam 0, log-lint 1
-pre-existing red.
+The lander's: merge, `make land-check BASE=<pre-merge sha> ARGS=--precheck` on the merged clean
+tree, then `make land-suite` for the receipt (the lane must not write it).

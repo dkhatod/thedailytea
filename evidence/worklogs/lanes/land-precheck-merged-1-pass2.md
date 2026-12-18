@@ -20,6 +20,12 @@ blockers. This pass closes all five. No merge, no push; never land-suite/verify-
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 08386e4eb", "exit": 0, "why": "5 changed file(s), 0 over budget, 0 over ceiling"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 08386e4eb", "exit": 0, "why": "no seam touches detected"}
 {"t": "05:11", "stamp": "observed", "cmd": "uv run python scripts/land_precheck.py --base 08386e4eb", "exit": 1, "why": "own-diff precheck: owning-tests exit 0 skipped — killed at the 240 s budget on 23 test file(s) (244.5 s); derived-pins refused tree is dirty (untracked worklog)"}
+{"t": "~05:21", "stamp": "derived", "cmd": "make verify-changed BASE=08386e4eb", "exit": 2, "why": "first run: 294 passed, 1 failed, 1 skipped — the new depth case's wall bound (took < 90) under two workers, not a code failure"}
+{"t": "05:25", "stamp": "observed", "cmd": "uv run python -m pytest scripts/tests/test_land_precheck.py -q -p no:randomly -k selects_this_file", "exit": 0, "why": "the depth case passes in 42.6 s; owning-tests stage skipped in 4.7 s on exit 5"}
+{"t": "~05:25", "stamp": "derived", "cmd": "uv run python -m pytest scripts/tests/test_explain_targets.py -q -p no:randomly", "exit": 0, "why": "14 passed in 0.48 s; no make target added, surface unchanged"}
+{"t": "05:36", "stamp": "observed", "cmd": "make verify-changed BASE=08386e4eb", "exit": 0, "why": "green: 23 of 903 test file(s) selected, static 17.9 s + tests 585.2 s = 608.4 s, 295 passed, 1 skipped"}
+{"t": "~05:36", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "86/87, 0 of 4 walls STALE at 499990ae1; the one red is the land-suite receipt (the lander's)"}
+{"t": "05:37", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree at 499990ae1; report page unchanged, 0 of 4 walls to re-read"}
 ```
 
 **Wall clock:** 04:48 → (see STATE.md)   **Commands:** ~40   **Guarded seconds:** the precheck's own
@@ -75,6 +81,10 @@ derived-pins reds without the re-derivation.
 - Dropping `_rederive` from the new scratch case: derived-pins red (scripts_inventory lines). ~3 min.
 - The first detached precheck run died with my shell timeout at 120 s (foreground tool deadline), not
   a code failure; re-run with `nohup`. ~2 min.
+- The new depth scratch case bounded wall time (`took < 90`) and failed inside `make verify-changed`
+  under two workers (it passed standalone at 101 s); the bound is now the `owning-tests` stage's own
+  seconds printed on the line (`< 60`), which is 4.7 s with the depth guard and 240 s without it.
+  ~4 min (one 481 s verify-changed re-run).
 
 ## 5. What I could not find
 
@@ -103,7 +113,7 @@ exit 5 is the shape of a module that skipped itself. `wc -l` the file before quo
 - Red-first: 6 new unit tests failed before the edit and pass after; the new scratch-tree case
   passes against the fix (101.8 s incl. uv sync).
 - `land_precheck.py` 328 → 360 lines; `land_check.py` 586 → 616 (ceiling 700, no budget raise);
-  `test_land_precheck.py` 433 → 548 lines; `rederive.py` 214 → 214.
+  `test_land_precheck.py` 433 → 547 lines; `rederive.py` 214 → 214.
 - Budget kill: injected `TIMEOUT` (124) at the stage and at `run_precheck` → exit 0,
   `owning-tests · exit 0 · skipped — …`, closing line `green — 6 of 6 … 1 skipped`.
 - Depth guard on a real scratch tree: touching `test_land_precheck.py` selected 1 file; the child
@@ -115,8 +125,16 @@ exit 5 is the shape of a module that skipped itself. `wc -l` the file before quo
   files): static 0.5 + doc-freshness 2.1 + static-delta 13.1 + sizes 0.5 + owning-tests **exit 0,
   `skipped — owning tests exceeded the 240 s precheck budget on 23 test file(s); make land-suite
   owns them` (244.5 s)** + derived-pins refused `tree is dirty` because the untracked pass2
-  worklog existed at the time (the review's exit 1 red at 259.7 s is now exit 0 at the stage;
-  clean-tree pins_mode was re-measured after the final commit).
+  worklog existed at the time (total 260.7 s). The review's exit 1 red at 259.7 s is now exit 0 at
+  the stage; the clean tree's pins mode is re-measured by `rederive.py` below (every pin matches).
+- Checks at `499990ae1` (tree clean): `make verify-changed BASE=08386e4eb` **green** — 23 of 903
+  test file(s), static 17.9 s + tests 585.2 s = 608.4 s, 295 passed, 1 skipped; `test_land_precheck.py`
+  and `test_land_check.py` are both in that selection; `test_explain_targets.py` 14 passed (0.48 s);
+  `check_sizes --changed 08386e4eb` 5 changed, 0 over budget, 0 over ceiling;
+  `static_delta --base 08386e4eb` PASS; `harness.py check --fail-on-seam` 0; `rederive.py` every
+  pin matches, 0 of 4 walls to re-read; `tip_audit --require-tip` 86/87, 0 of 4 walls STALE (the
+  one red is the stale `make land-suite` receipt, the lander's); `worklog_lint.py` 1 red, the
+  pre-existing `verify-changed-plugin-edges-1.md`.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
