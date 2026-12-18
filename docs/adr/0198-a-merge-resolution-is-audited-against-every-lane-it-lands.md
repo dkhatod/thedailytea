@@ -33,8 +33,9 @@ merged-tree precheck unless a lander records a reason.**
    landed (and the lane landing now): is it in `M`? An added line the merge result lacks, a
    removed line that came back, a renamed-away file or a file the lane deleted that is still there
    is **DROPPED** and named `branch path hunk` with the lost line and the merge sha. A loss is
-   attributed to the first merge that caused it, and a line the incoming lane rewrote in its own
-   diff is its visible edit, not a silent resolution.
+   attributed to the first merge that caused it, and a file or line the incoming lane added or
+   removed in its own diff is its visible edit, not a silent resolution: the merge result is never
+   charged for the incoming lane's own change.
 2. **Derived and pin files are exempt** — `STATE.md`, the census, the report page, the generated
    docs and view pins, `scripts/scripts_inventory.json`, `scripts/reachable_pins.json`,
    `scripts/size_budgets.json` and its pin test, `scripts/tip_stamps.json`, `scripts/concepts.*`,
@@ -46,20 +47,22 @@ merged-tree precheck unless a lander records a reason.**
    (exit 2, NOT MEASURED) rather than blessing a drop; a row that matches nothing is reported and
    is not a red.
 4. **It is the first stage of `land-check --precheck`** (`land_precheck.stage_merge_audit`), ahead
-   of the linters because a dropped hunk costs the most: measured **1.5 s** on the land-77 range
-   (20 lanes, 385 hunks, 45 findings), against the 430 s suite it replaces.
+   of the linters because a dropped hunk costs the most: measured **2.89 s** on the land-77 range
+   (20 lanes, 385 hunks, 44 findings) and **3.44 s** on land-76 (19 lanes, 1879 hunks, 441
+   findings) — about 3 s against the 430 s suite it replaces.
 
 ## Consequences
 
 ### Positive
-- A resolution that loses a hunk is visible in about a second, before the suite, in the same verb
+- A resolution that loses a hunk is visible in about 3 s, before the suite, in the same verb
   the lander already runs.
 - The reason a conflict was resolved toward one side is tracked with the resolution, in history.
 - Land-77's 30 s revert is named at the exact merge (`e4fb8afe4`) — measured, not remembered.
 
 ### Negative
-- 45 findings on the land-77 range is a real workload: most are deliberate supersessions the
-  lander must record in `harness/merge_audit.json`. The count is the truth, not a budget.
+- 44 findings on the land-77 range is a real workload: most are deliberate supersessions the
+  lander must record in `harness/merge_audit.json`. The count is the truth, not a budget; it was
+  45 before the incoming lane's own additions were subtracted (a line-based `"""` coincidence).
 - The check is line-based: a hunk present but semantically undone by another hunk is invisible,
   and a squash landing is audited only when its lane is named with `--lane`.
 

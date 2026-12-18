@@ -194,7 +194,7 @@ def test_an_override_makes_a_deliberate_resolution_green_only_with_a_why(
     got = _report(repo, base, tip)
     assert got.findings == ()
     assert [one.hunk for one in got.overridden] == [1, 2]
-    assert [one for one in got.stale] == ["lane/x nope.py"]
+    assert got.stale == ("lane/x nope.py",)
 
 
 def test_an_override_without_a_why_refuses_rather_than_blessing_the_drop(

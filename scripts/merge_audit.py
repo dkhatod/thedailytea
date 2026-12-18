@@ -15,7 +15,9 @@ when a line it removed is back in M, when a file it added is gone from M, or whe
 deleted is still there. Both sides are read because rot #13's own evidence is a *landed* lane's
 line: ci-green-after-land76-1 widened a holder to 30 s, and the last land-77 merge resolved the
 conflict to the incoming lane's 6 s copy. A loss is attributed to the first merge that caused it,
-so a line stays a single finding and never multiplies over later merges.
+so a line stays a single finding and never multiplies over later merges. What the incoming lane
+itself added or removed in its own diff is subtracted from both parents' outward touches: that edit
+is visible in the lane's history — a re-added file or a restored line is not a silent resolution.
 
 Why the merge commit and not the tip: a hunk that a *later ordinary commit* rewrote (the lander's
 own reconcile commit, a lane's follow-up) was changed by a named author's edit, not lost in a
@@ -34,9 +36,10 @@ names `(branch, path, hunk)` and a `why`; an entry without a `why` refuses the w
 not a red — a stale reason is worth seeing, not worth stopping the landing for.
 
 **It is a precheck stage, never the receipt.** `land_precheck.stage_merge_audit` runs this as
-the first stage of `land-check --precheck`, so a lander meets a dropped hunk in about two
-seconds instead of after the 430 s suite. Measured on land-77 (20 lanes, 3b048f13b..8b4a44baa):
-1.9 s, 545 hunks, and the `test_receipt_lane.py` hunk named.
+the first stage of `land-check --precheck`, so a lander meets a dropped hunk in about 3 s
+instead of after the 430 s suite. Measured on land-77 (20 lanes, 3b048f13b..8b4a44baa): 2.89 s,
+385 hunks, 44 findings (land-76: 3.44 s, 19 lanes, 1879 hunks, 441 findings), and the
+`test_receipt_lane.py` hunk named.
 
 ```
 uv run python scripts/merge_audit.py --base <pre-merge sha> [--tip HEAD] [--lane <ref> …]

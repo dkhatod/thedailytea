@@ -79,9 +79,11 @@ inside the precheck does not red it; make land-suite owns them` and the run exit
 **The lander's sentence:** after the merge and before the suite, write one `harness/merge_audit.json`
 row — `{branch, path, hunk?, why, date}`, with the branch and path `merge-audit` printed — for every
 conflict you resolved on purpose, and restore the hunk for every one you did not; the stage names the
-dropped `branch path hunk` and the lost line in about 1.5 s rather than after the suite. A row with no
-`why` refuses the audit (exit 2), and a row that matches nothing is reported, not a red. Measured on
-land-77 (`3b048f13b..8b4a44baa`, 20 lanes, 385 hunks): **45 findings in 1.5 s**, naming the 30 s holder
+dropped `branch path hunk` and the lost line in about 3 s (measured 2.89 s land-77 / 3.44 s
+land-76) rather than after the suite. A row with no `why` refuses the audit (exit 2), and a row that
+matches nothing is reported by name (`branch path`), not a red. Measured on land-77
+(`3b048f13b..8b4a44baa`, 20 lanes, 385 hunks): **44 findings in 2.89 s**; on land-76
+(`08386e4eb..3b048f13b`, 19 lanes, 1879 hunks): **441 findings in 3.44 s** — naming the 30 s holder
 that merge `e4fb8afe4` reverted to 6 s. **What it cannot see:** derived and pin files (a reconciliation
 is not a loss), a hunk present but semantically undone, a squash landing whose lane is not named with
 `--lane`, and whether a `why` is a good reason.

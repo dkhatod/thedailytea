@@ -11,7 +11,7 @@
 {"t": null, "stamp": "none", "cmd": "uv sync --offline --no-progress -q", "exit": 0, "why": "the worktree had no .venv; 1 command"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_merge_resolution_audit.py -x -q", "exit": 2, "why": "red-first: ModuleNotFoundError merge_audit, 0 of 14 collectable"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_merge_resolution_audit.py -q", "exit": 0, "why": "green: 10 passed after merge_audit.py + the precheck stage"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 3b048f13b --tip 8b4a44baa", "exit": 1, "why": "evidence at the floor: 20 lanes, 385 hunks, 45 dropped, 1.5 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 3b048f13b --tip 8b4a44baa", "exit": 1, "why": "evidence at the floor: 20 lanes, 385 hunks, 44 dropped, 2.89 s (pass 2 re-measure; pre-fix 45, lane's 1.5 s was low)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 08386e4eb --tip 3b048f13b", "exit": 1, "why": "land-76 range: names the compose.py after_plan/request_key hunks backend-reds-at-land77-1 listed"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_land_precheck.py -q (6 scratch-tree cases deselected)", "exit": 0, "why": "24 passed, seven-stage order + mutation"}
 {"t": null, "stamp": "none", "cmd": "uv run ruff check + ruff format --check on the 3 touched python files", "exit": 0, "why": "static green after 3 E501/RUF059 fixes"}
@@ -54,7 +54,9 @@ hand — `test_receipt_lane.py` has `sleep(30)` at 940c0568b and `sleep(6)` at 8
   brief's own evidence and the mainline parent has to be read too.
 - **Paid:** `git diff -U0 P2 M` over the whole tree is 4.3 MB for a lane that forked long ago —
   parsing it cost 6.5 s. Restricting the two outward diffs to the paths the lanes touched (`--`
-  pathspec, 385 paths) took the audit from **7.9 s to 1.5 s** with the same 45 findings.
+  pathspec, 385 paths) took the audit from **7.9 s to about 3 s** (measured 2.89 s in pass 2; the
+  1.5 s estimate was low) with 44 findings once pass 2 subtracted the incoming lane's own additions
+  (45 before).
 - **Did not pay:** `timeout 20 …` is not on this machine (`timeout: command not found`, HEAD.md's own
   warning); `sabotage.py --timeout` is the flag to reach for instead. 1 command.
 - **Did not pay:** grepping `harness-local/` for the sabotage report timed out at 120 s; the
@@ -137,8 +139,9 @@ or moved into docstrings; `0 unmarked comments added` now.
 
 ## 9. Honest numbers
 
-- A dropped hunk is named in **1.5 s** instead of after the **430.2 s** land-suite (evidenced:
-  the two timed runs in this log, and `scripts/tip_stamps.json`'s recorded 430.2 s total).
+- A dropped hunk is named in **about 3 s** (measured 2.89 s land-77 / 3.44 s land-76 in pass 2;
+  this lane's 1.5 s was low) instead of after the **430.2 s** land-suite (evidenced:
+  `scripts/tip_stamps.json`'s recorded 430.2 s total).
 - Wall time paid by this lane **~22 min** of wall reads (sabotage 400.3 + 352.3 + 272.3 s,
   scenarios 14.4 + 9.6 s, parameter-proofs 129.3 s) for stamps on a change no wall input depended
   on (evidenced: the rederive and sabotage logs). Unevidenced estimate of what it saved so far:
