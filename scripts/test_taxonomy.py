@@ -167,7 +167,7 @@ PINNED: dict[str, tuple[int, str]] = {
         "THE FIRST PIN ON THIS ROOT -- it was unpinned-and-unmeasured until 16 Dec. The map of"
         " `backend/app/config.py` (12 mutants, 10 killed) made scripts/tests/test_config_explain.py"
         " and scripts/tests/test_kit_receipts.py detector files: a scripts test does import an app"
-        " module, so 26 tests here are now judgeable rows (26 unproven, 0 body-identical twins) rather"
+        " module, so 26 tests here are now judgeable rows (26 unproven, no body twins) rather"
         " than unseen. It may only shrink; a rise with no new map is a regression.",
     ),
 }
