@@ -2880,7 +2880,7 @@
    ]
   },
   "scenarios": {
-   "paths": 129,
+   "paths": 128,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2913,7 +2913,6 @@
     "evidence/reviews.jsonl",
     "evidence/session/aggregate.json",
     "frontend/AGENTS.md",
-    "frontend/node_modules/",
     "harness/README.md",
     "harness/__init__.py",
     "harness/bin/emails.py",
