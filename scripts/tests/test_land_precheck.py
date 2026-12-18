@@ -37,7 +37,7 @@ SCRIPTS = REPO / "scripts"
 #: green, pins-only mode), not a wall-clock second: under load average 43 the stale-pin
 #: derived-pins stage printed 62.6 s and `_precheck` wall 90.3 s, so a seconds bound there is not
 #: contention-proof (review land-precheck-merged-1-pass2 saw the wall flake at 90 s), while a
-#: fallback, skip or full-rederive defect names itself in the line whatever the host load.
+#: fallback, skip or full-rederive defect shows in the detail or stdout whatever the load.
 STAGE_SECONDS = 60.0
 for _path in (str(REPO), str(SCRIPTS)):
     if _path not in sys.path:
