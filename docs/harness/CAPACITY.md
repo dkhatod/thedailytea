@@ -21,7 +21,7 @@ that governs admission is CPU:
 | rung | default | what it changes |
 |---|---|---|
 `cpu_weight` per class | measured `cpu_s` (utime+stime) p95 | admission is `sum(cpu_weight) <= cpu_budget`; a `-n 4` suite is weight 4, a single-file pytest is 1 |
-`cpu_budget` | **4** of 18 cores | how many cores the agent fleet may hold at once; 2 when the owner is working interactively |
+`cpu_budget` | **5** of 18 cores (owner rung, 18 Dec) | how many cores the agent fleet may hold at once; a person narrows it for one shell with `MEMGUARD_CPU_BUDGET` below |
 `load_ceiling` | **0.35 × nproc ≈ 6.0** | a reservation whose start would push load1 above this **queues even if a slot is free** |
 `max_njobs` | **2** | `pytest -n` is capped in two places: `memguard.sh`'s argv rewrite for guarded runs, and the root `conftest.py` for a lane that typed `uv run pytest -n auto` directly (below) |
 `nice` | **+10** (`nice -n 10`) | a suite never outranks the owner's editor/build; ionice on Linux |
@@ -85,8 +85,10 @@ memguard.sh  ──▶  capacity.reserve(weight, label)  ──▶  slot files u
 
 ### Profiles: a rung the machine is on, selected once and printed
 
-`harness/core/capacity_profile.py` reads `[profile.<name>]` from `harness/harness.toml`; the root `conftest.py` clamps
-`pytest -n` at the selected rung through xdist's own hook, so it happens **before** any worker is forked:
+`harness/core/capacity_profile.py` reads `[profile.<name>]` from `harness/harness.toml`; **both readers** use
+`load_profile(...).policy` — the root `conftest.py` clamps `pytest -n` at the selected rung through xdist's own hook
+(before any worker is forked) and admission (`capacity_guard.main`) takes the same `Policy`, so any policy key in a
+profile (`cpu_budget`, `nice`, `wait_s`, …) reaches both:
 
 ```toml
 [capacity]
@@ -102,6 +104,27 @@ Selection, first match wins: `TDTOBS_PROFILE` → `CI=1` → the hold file `~/.t
 one defaults to `laptop-shared`, **not** `laptop-solo`: a rebooted machine or a ninth relaunched lane must not be able to
 *widen* the fleet by saying nothing, and widening is a typed decision that shows up in the receipt. An unknown name is a
 refusal (`unknown profile 'laptop-shard': … must name one of …`), never a quiet default.
+
+**Personal rungs are env vars, one per scalar `[capacity]` key.** Set one for your shell and nothing is committed;
+the value is typed by `Policy` and the printed policy line names its source per rung, e.g.
+`cpu_budget 5 (MEMGUARD_CPU_BUDGET)`. **Precedence, highest first:** explicit `--policy` /
+`MEMGUARD_CAPACITY_POLICY` file > `MEMGUARD_<RUNG>` env vars > active `[profile.*]` > repo
+`harness.toml [capacity]` > code defaults. Unset or empty changes nothing; a malformed value or an unknown
+`MEMGUARD_*` rung-like name is refused, naming the env var and the accepted rungs.
+`TDTOBS_PROFILE` remains the profile selector and `MEMGUARD_WEIGHT`/`MEMGUARD_LABEL`/`MEMGUARD_CAPACITY*` are unchanged.
+
+| env var | rung | what it is for (one sentence) |
+|---|---|---|
+| `MEMGUARD_CPU_BUDGET` | `cpu_budget` | Cores the fleet may hold at once; lower it when your own work needs the machine. |
+| `MEMGUARD_WAIT_S` | `wait_s` | How long a run queues before refusing unknown, instead of starting anyway. |
+| `MEMGUARD_MAX_NJOBS` | `max_njobs` | The `pytest -n` width cap both `memguard.sh` and `conftest.py` obey. |
+| `MEMGUARD_NICE` | `nice` | `nice` increment for a guarded child, so a suite never outranks your editor or build. |
+| `MEMGUARD_RAM_MB` | `ram_mb` | One run's hard memory cap: memguard kills at it. |
+| `MEMGUARD_RESERVE_MB` | `reserve_mb` | Memory never allocated, kept for your own work and the OS. |
+| `MEMGUARD_LOAD_CEILING` | `load_ceiling` | Absolute `load1` above which a run queues even with a free core (0 = off). |
+| `MEMGUARD_GATE_SLOTS` | `gate_slots` | Reserved slots for merge gates, so a gate never queues behind a suite. |
+
+`gate_priority` and `tier_overrides` are structured tables, not env rungs.
 
 **The line is the proof**, printed once per clamped run (a worker never prints it; it inherits its width):
 

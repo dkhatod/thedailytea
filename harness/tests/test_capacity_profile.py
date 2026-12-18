@@ -17,8 +17,11 @@ not use (`nice`) still reaches the policy, so a future rung is data plus nothing
 
 from __future__ import annotations
 
+import fcntl
+import os
 import sys
 from pathlib import Path
+from typing import BinaryIO, cast
 
 import pytest
 
@@ -26,6 +29,21 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:  # the same insert conftest.py makes; importlib mode has no rootdir
     sys.path.insert(0, str(ROOT))
 
+
+def _root_conftest():
+    """The root `conftest.py` by path: `import conftest` resolves `scripts/tests/conftest.py` in a
+    combined run, which has none of the capacity hooks."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("root_conftest_under_test", ROOT / "conftest.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+from harness.core import proc  # noqa: E402 - after the sys.path insert
+from harness.core.capacity import ENV_RUNG_KEYS  # noqa: E402 - after the sys.path insert
 from harness.core.capacity_profile import (  # noqa: E402 - after the sys.path insert, on purpose
     DEFAULT_PROFILE,
     PROFILES,
@@ -142,7 +160,7 @@ def test_a_rung_may_name_any_policy_key_and_the_policy_carries_it(policy: Path) 
 
 def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.MonkeyPatch) -> None:
     """The wiring, not just the helper: the hook pytest actually calls returns the rung's width."""
-    import conftest  # the root module pytest already imported; this asserts *its* answer
+    conftest = _root_conftest()
 
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
     assert conftest.pytest_xdist_auto_num_workers(None) == 4  # pyrefly: ignore[bad-argument-type] - the hook reads no config on this path
@@ -187,6 +205,205 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
         Policy(max_njobs="two")  # pyrefly: ignore[bad-argument-type] - the refusal is the point
 
 
+# why: groups the personal env-rung tests · docs/harness/CAPACITY.md
+ENV_RUNGS = {
+    "cpu_budget": ("MEMGUARD_CPU_BUDGET", "5", 5),
+    "wait_s": ("MEMGUARD_WAIT_S", "60", 60.0),
+    "max_njobs": ("MEMGUARD_MAX_NJOBS", "1", 1),
+    "nice": ("MEMGUARD_NICE", "3", 3),
+    "ram_mb": ("MEMGUARD_RAM_MB", "4000", 4000),
+    "reserve_mb": ("MEMGUARD_RESERVE_MB", "1500", 1500),
+    "load_ceiling": ("MEMGUARD_LOAD_CEILING", "6.3", 6.3),
+    "gate_slots": ("MEMGUARD_GATE_SLOTS", "2", 2),
+}
+
+
+def test_the_env_rung_table_is_one_mapping_over_the_scalar_rungs() -> None:
+    assert {key: env for key, (env, _, _) in ENV_RUNGS.items()} == ENV_RUNG_KEYS
+
+
+def test_each_scalar_rung_parses_its_env_var_and_overrides_the_policy(policy: Path) -> None:
+    for key, (env, raw, want) in ENV_RUNGS.items():
+        loaded = load_profile("laptop-shared", policy, environ={env: raw})
+        assert getattr(loaded.policy, key) == want, (key, env)
+
+
+def test_an_unset_or_empty_env_rung_changes_nothing(policy: Path) -> None:
+    plain = load_profile("laptop-shared", policy, environ={})
+    for value in ("", "   "):
+        loaded = load_profile("laptop-shared", policy, environ={"MEMGUARD_CPU_BUDGET": value})
+        assert loaded.policy.cpu_budget == plain.policy.cpu_budget
+    assert plain.policy.max_njobs == 2 and plain.policy.nice == 15
+
+
+def test_a_malformed_env_rung_is_refused_naming_the_var_and_accepted_rungs(policy: Path) -> None:
+    with pytest.raises(ValueError) as caught:
+        load_profile("laptop-shared", policy, environ={"MEMGUARD_CPU_BUDGET": "five"})
+    message = str(caught.value)
+    assert "MEMGUARD_CPU_BUDGET" in message
+    assert "MEMGUARD_GATE_SLOTS" in message
+
+
+def test_an_unknown_rung_like_env_name_is_refused_naming_the_var_and_accepted_rungs(
+    policy: Path,
+) -> None:
+    with pytest.raises(ValueError) as caught:
+        load_profile("laptop-shared", policy, environ={"MEMGUARD_CPU_BUDGT": "5"})
+    message = str(caught.value)
+    assert "MEMGUARD_CPU_BUDGT" in message
+    assert "MEMGUARD_CPU_BUDGET" in message and "MEMGUARD_GATE_SLOTS" in message
+
+
+def test_the_guards_own_env_vocabulary_is_not_mistaken_for_a_rung(policy: Path) -> None:
+    env = {
+        "MEMGUARD_WEIGHT": "2",
+        "MEMGUARD_LABEL": "pytest",
+        "MEMGUARD_CAPACITY": "0",
+        "MEMGUARD_CAPACITY_NOWAIT": "1",
+        "MEMGUARD_LANE": "lane-x",
+    }
+    loaded = load_profile("laptop-shared", policy, environ=env)
+    assert loaded.policy.cpu_budget == 4 and loaded.policy.max_njobs == 2
+
+
+def test_an_env_rung_beats_the_active_profile(policy: Path) -> None:
+    env = {"TDTOBS_PROFILE": "laptop-shared", "MEMGUARD_MAX_NJOBS": "1", "MEMGUARD_NICE": "3"}
+    loaded = load_profile(path=policy, environ=env)
+    assert loaded.name == "laptop-shared"
+    assert loaded.policy.max_njobs == 1 and loaded.policy.nice == 3
+    assert loaded.width == 1
+
+
+def test_an_explicit_policy_file_wins_over_personal_env_rungs(tmp_path: Path) -> None:
+    one_off = tmp_path / "bench.toml"
+    one_off.write_text(
+        '[capacity]\ncpu_budget = 2\nwait_s = 30\nload_ceiling = 1e9\nprofile = "laptop-shared"\n',
+        encoding="utf-8",
+    )
+    env = {
+        "MEMGUARD_CAPACITY_POLICY": str(one_off),
+        "MEMGUARD_CPU_BUDGET": "7",
+        "TDTOBS_PROFILE": "laptop-shared",
+    }
+    loaded = load_profile(environ=env)
+    assert loaded.policy.cpu_budget == 2
+    assert loaded.source == str(one_off)
+
+
+def test_the_printed_policy_line_names_the_source_of_each_rung(policy: Path) -> None:
+    env = {"TDTOBS_PROFILE": "laptop-shared", "MEMGUARD_CPU_BUDGET": "5"}
+    loaded = load_profile(path=policy, environ=env)
+    line = loaded.policy.note()
+    assert "cpu_budget 5 (MEMGUARD_CPU_BUDGET)" in line, line
+    assert "nice 15 (profile laptop-shared)" in line, line
+    assert "gate_slots 1 (default)" in line, line
+
+
+_GUARD = ROOT / "scripts" / "memguard.sh"
+
+
+def _hold_one_slot(runs: Path) -> BinaryIO:
+    """Hold slot-1 from this process: the guard is another process, so flock blocks it."""
+    slots = runs / ".capacity"
+    slots.mkdir(parents=True, exist_ok=True)
+    handle = (slots / "slot-1.lock").open("wb")
+    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return handle
+
+
+def _guard(runs: Path, extra: dict[str, str]) -> proc.Ran:
+    env = {
+        "MEMGUARD_RECEIPTS": str(runs / "receipts.jsonl"),
+        "MEMGUARD_QUIET": "1",
+        "VISIBILITY_HOME": str(runs),
+        "HOME": os.environ.get("HOME", str(runs)),
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        **extra,
+    }
+    return proc.run(
+        ["sh", str(_GUARD), "512", "30", "sh", "-c", "exit 0"],
+        env=env,
+        timeout=120,
+    )
+
+
+def test_a_profile_cpu_budget_reaches_admission_so_a_weight_two_run_queues_on_a_one_core_rung(
+    tmp_path: Path,
+) -> None:
+    """Red-first: the profile was honoured by conftest and ignored by admission.
+
+    A profile with `cpu_budget = 1` must clamp a weight-2 run to the one slot; with a weight-1
+    holder in that slot the run queues and refuses instead of admitting on [capacity]'s 4.
+    """
+    runs = tmp_path / "runs"
+    one_slot = tmp_path / "one-slot.toml"
+    one_slot.write_text(
+        "[capacity]\ncpu_budget = 4\nwait_s = 1\nload_ceiling = 1e9\n"
+        'profile = "laptop-shared"\n[profile.laptop-shared]\ncpu_budget = 1\n',
+        encoding="utf-8",
+    )
+    holder = _hold_one_slot(runs)
+    try:
+        done = _guard(runs, {"MEMGUARD_CAPACITY_POLICY": str(one_slot), "MEMGUARD_WEIGHT": "2"})
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        holder.close()
+    assert done.code == 75, (done.code, done.stderr)
+    assert "refused after 1 s" in done.stderr, done.stderr
+    assert "cpu 1/1" in done.stderr, done.stderr
+
+
+def test_a_personal_env_rung_reaches_admission_from_one_env_var(tmp_path: Path) -> None:
+    """`MEMGUARD_CPU_BUDGET`: one personal env var, no committed file, same admission."""
+    runs = tmp_path / "runs"
+    holder = _hold_one_slot(runs)
+    try:
+        done = _guard(
+            runs,
+            {"MEMGUARD_CPU_BUDGET": "1", "MEMGUARD_WAIT_S": "1", "MEMGUARD_WEIGHT": "2"},
+        )
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        holder.close()
+    assert done.code == 75, (done.code, done.stderr)
+    assert "refused after 1 s" in done.stderr, done.stderr
+
+
+def test_load_profile_reads_the_policy_file_once(
+    policy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opens: list[Path] = []
+    original = Path.open
+
+    def counting(self: Path, mode: str = "r"):
+        if self.resolve() == policy.resolve():
+            opens.append(self)
+        return original(self, mode)
+
+    monkeypatch.setattr(Path, "open", counting)
+    load_profile("laptop-shared", policy, environ={})
+    assert len(opens) == 1, opens
+
+
+def test_admission_and_conftest_agree_on_the_same_number_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from harness.core.capacity import clamp_weight, rewrite_njobs
+
+    conftest = _root_conftest()
+
+    monkeypatch.delenv("MEMGUARD_CAPACITY_POLICY", raising=False)
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    monkeypatch.setenv("MEMGUARD_CPU_BUDGET", "5")
+    monkeypatch.setenv("MEMGUARD_MAX_NJOBS", "1")
+    loaded = load_profile()
+    assert loaded.policy.cpu_budget == 5
+    assert conftest.pytest_xdist_auto_num_workers(cast(pytest.Config, None)) == 1
+    argv, jobs, capped = rewrite_njobs(["pytest", "-n", "4", "x.py"], loaded.policy)
+    assert jobs == 1 and capped and "-n" in argv and "1" in argv
+    assert clamp_weight(4, loaded.policy) == 4
+
+
 def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -196,7 +413,7 @@ def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
     printed, no collection, no workers. The alternative -- `None` from the hook -- is the 18-worker
     run nobody notices.
     """
-    import conftest
+    conftest = _root_conftest()
 
     target = tmp_path / "harness.toml"
     target.write_text(MALFORMED, encoding="utf-8")

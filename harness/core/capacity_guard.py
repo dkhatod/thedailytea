@@ -35,12 +35,12 @@ from harness.core.capacity import (  # pyrefly: ignore[missing-import]
     clamp_weight,
     is_gate,
     load1,
-    load_policy,
     njobs_of,
     nproc,
     reserve,
     rewrite_njobs,
 )
+from harness.core.capacity_profile import load_profile  # pyrefly: ignore[missing-import]
 from harness.core.guard_env import (  # pyrefly: ignore[missing-import]
     popped_tdt_names,
     scrub_environ,
@@ -133,8 +133,8 @@ def guard(
         # explanation (`capped`), stdout is the run's log, where a person looks for the command
         # that actually ran. max_njobs is data, so the line names where the number came from.
         print(
-            f"capacity: capped -n {njobs_of(argv)} to -n {jobs} (max_njobs in "
-            f"{policy.source or 'the policy'}); raise [capacity] max_njobs to run more workers",
+            f"capacity: capped -n {njobs_of(argv)} to -n {jobs} (max_njobs {jobs} "
+            f"({policy.origin('max_njobs')})); raise [capacity] max_njobs to run more workers",
             file=sys.stderr,
         )
         print(f"capacity: running: {' '.join(command)}")
@@ -278,15 +278,23 @@ def main(argv: Sequence[str]) -> int:
     if not command:
         print("capacity: guard needs a command after --", file=sys.stderr)
         return 2
-    path = options.get("policy") or os.environ.get("MEMGUARD_CAPACITY_POLICY") or None
-    policy = load_policy(path)
+    plan = Path(options["plan"]) if "plan" in options else None
+    environ = dict(os.environ)
+    if options.get("policy"):
+        environ["MEMGUARD_CAPACITY_POLICY"] = str(options["policy"])
+    try:
+        policy = load_profile(environ=environ).policy
+    except (TypeError, ValueError) as malformed:
+        print(f"capacity: policy: {malformed}", file=sys.stderr)
+        if plan is not None:
+            write_plan(plan, {"capacity": "refused", "bypass": "false"})
+        return EXIT_UNKNOWN
     root = Path(options.get("root") or run_root())
     try:
         weight = int(options.get("weight") or os.environ.get("MEMGUARD_WEIGHT") or DEFAULT_WEIGHT)
     except ValueError:
         weight = DEFAULT_WEIGHT
     label = options.get("label") or os.environ.get("MEMGUARD_LABEL") or ""
-    plan = Path(options["plan"]) if "plan" in options else None
     stats = Path(options["stats"]) if "stats" in options else None
     nowait = "--nowait" in flags or os.environ.get("MEMGUARD_CAPACITY_NOWAIT", "").strip() == "1"
     try:

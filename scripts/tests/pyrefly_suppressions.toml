@@ -55,12 +55,6 @@ count = 1
 reason = "the fixture definition holds a list under `plate`; pyrefly types the raw JSON as object"
 
 [[suppression]]
-file = "harness/core/capacity.py"
-kind = "bad-argument-type"
-count = 1
-reason = "`int()` is the check: a value that is not an integer raising is the behaviour under test"
-
-[[suppression]]
 file = "harness/tests/test_capacity_profile.py"
 kind = "bad-argument-type"
 count = 4

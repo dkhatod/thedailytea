@@ -180,7 +180,7 @@ named patterns.
 |---|---:|---|---|---|---|
 | `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |
 | `harness/bin/harness.py` | 51 | printer | friction, verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
-| `harness/core/capacity.py` | 697 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
+| `harness/core/capacity.py` | 608 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
 | `scripts/check_comments.py` | 623 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |

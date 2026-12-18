@@ -38,7 +38,9 @@ fleet you run is the load you see. The suggested number is printed beside the po
 `[capacity]`: `cpu_budget`, `wait_s`, `max_njobs`, `nice`, `load_ceiling`, `gate_slots`,
 `gate_priority`, `tier_overrides`. `load_policy` names the file it read, defaults every key the file
 does not mention (one rung, not a schema), and `MEMGUARD_CAPACITY_POLICY` names another file for a
-one-off measurement.
+one-off measurement. A person overrides any scalar rung from the shell with one readable
+`MEMGUARD_<RUNG>` env var (`MEMGUARD_CPU_BUDGET=5`, `ENV_RUNG_KEYS`), and admission plus
+`conftest.py` read the active profile through `capacity_profile.load_profile(...).policy`.
 
 **What this cannot do, said here so nobody assumes it:** it cannot stop a lane that bypasses
 `scripts/memguard.sh` (only the guard is admission-controlled), it cannot see another user's
@@ -60,10 +62,21 @@ import sys
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
+from harness.core.capacity_profile import (  # pyrefly: ignore[missing-import]
+    ENV_RUNG_KEYS,
+    Policy,
+    apply_env_rungs,
+    env_rungs,
+    load_policy,
+    nproc,
+    policy_from_table,
+    policy_target,
+    read_tables,
+)
 from harness.core.capacity_report import (  # pyrefly: ignore[missing-import]
     CLASS_NAMES,
     Report,
@@ -80,19 +93,25 @@ from harness.core.home import run_root  # pyrefly: ignore[missing-import]
 __all__ = [
     "CLASS_NAMES",
     "DEFAULT_WEIGHT",
+    "ENV_RUNG_KEYS",
     "EXIT_UNKNOWN",
     "CapacityRefused",
     "Policy",
     "Report",
     "Reservation",
+    "apply_env_rungs",
     "clamp_weight",
     "command_class",
+    "env_rungs",
     "is_gate",
     "kill_rule",
     "load1",
     "load_policy",
     "njobs_of",
     "nproc",
+    "policy_from_table",
+    "policy_target",
+    "read_tables",
     "report",
     "reserve",
     "rewrite_njobs",
@@ -107,37 +126,9 @@ EXIT_UNKNOWN = 75
 #: that just ended is picked up before a person notices, without a spin.
 POLL_S = 0.5
 
-#: The ceiling the design suggests (`0.35 x nproc`), printed beside the policy so the number the
-#: owner would set is visible rather than folklore. It is NOT the default: see the docstring.
-LOAD_FRACTION = 0.35
-
-#: Where a policy comes from when nobody names a file.
-POLICY_PATH = Path(__file__).resolve().parents[1] / "harness.toml"
-
 #: The guard's own default when `MEMGUARD_WEIGHT` is unset: two cores of four, a suite that is
 #: neither free nor the whole machine. Data, and printed by `reserve` when it decides.
 DEFAULT_WEIGHT = 2
-
-#: The keys `[capacity]` may set. Anything else in the table is ignored rather than fatal: a rung
-#: another lane adds should not stop this one from reading the file.
-POLICY_KEYS = (
-    "cpu_budget",
-    "ram_mb",
-    "reserve_mb",
-    "wait_s",
-    "load_ceiling",
-    "max_njobs",
-    "nice",
-    "gate_slots",
-    "gate_priority",
-    "wait_refresh_s",
-    "tier_overrides",
-)
-
-
-def nproc() -> int:
-    """Cores this machine has; the denominator of every rung here."""
-    return os.cpu_count() or 1
 
 
 def load1() -> float:
@@ -149,92 +140,6 @@ def load1() -> float:
 
 
 # --- the rung, as data ------------------------------------------------------------------------
-
-
-def whole(key: str, value: object) -> int:
-    """`value` as a positive whole number, or a refusal that **names the key**.
-
-    The name is the fix: `int("two")` raised `invalid literal for int() ...` from a line inside
-    `__post_init__`, which never says *which* rung is wrong. `max_njobs = "two"` then turned the
-    clamp off with no line printed (§64). One spelling, three rungs.
-    """
-    try:
-        return max(1, int(value))  # pyrefly: ignore[bad-argument-type] - int() is the check
-    except (TypeError, ValueError):
-        raise ValueError(f"{key} must be a whole number, not {value!r}") from None
-
-
-@dataclass
-class Policy:
-    """Admission and reporting rungs, defaulted so `Policy()` is a working queue.
-
-    Every field is a number or a name the owner can turn; none of them is read from a constant
-    somewhere else. `source` is the file they came from (empty for a hand-built policy) and exists
-    so a printed decision can say *which* file it obeyed.
-    """
-
-    cpu_budget: int = 4
-    ram_mb: int = 6000
-    reserve_mb: int = 2000
-    wait_s: float = 900.0
-    load_ceiling: float = 0.0  # 0 = off (module docstring: 31.13 measured at 18 cores)
-    max_njobs: int = 2
-    nice: int = 10
-    gate_slots: int = 1
-    gate_priority: tuple[str, ...] = ("verdict", "static_delta", "verify-docs")
-    wait_refresh_s: float = 2.0
-    tier_overrides: dict[str, int] = field(default_factory=dict)
-    source: str = ""
-
-    def __post_init__(self) -> None:
-        self.cpu_budget = whole("cpu_budget", self.cpu_budget)
-        self.gate_slots = whole("gate_slots", self.gate_slots)
-        self.max_njobs = whole("max_njobs", self.max_njobs)
-        self.wait_refresh_s = max(0.05, float(self.wait_refresh_s))
-        self.gate_priority = tuple(str(name) for name in self.gate_priority)
-
-    def note(self) -> str:
-        """One line saying which file this rung came from, and the numbers it chose."""
-        ceiling = (
-            f"off ({LOAD_FRACTION:g} x {nproc()} cores = {round(LOAD_FRACTION * nproc(), 1)} "
-            "is the suggested rung)"
-            if self.load_ceiling <= 0
-            else f"{self.load_ceiling:g}"
-        )
-        came_from = self.source or "(defaults, no file)"
-        return (
-            f"capacity: policy from {came_from} · cpu_budget {self.cpu_budget} · "
-            f"wait_s {self.wait_s:g} · max_njobs {self.max_njobs} · nice {self.nice} · "
-            f"gate_slots {self.gate_slots} · load_ceiling {ceiling}"
-        )
-
-
-def load_policy(path: Path | str | None = None) -> Policy:
-    """The rung from `path` (default `harness/harness.toml`), with every unmentioned key defaulted.
-
-    A missing file, a missing `[capacity]` table or an unparseable file all yield the defaults with
-    `source` still naming the file that was looked at: a reader must be able to tell "the file says
-    4" from "nothing said anything and the default is 4", and the printed `source` is that
-    distinction. A malformed value is a `TypeError`/`ValueError` from `Policy`, which is the honest
-    failure -- quietly using a default where the owner wrote `cpu_budget = "four"` hides a typo.
-    """
-    target = Path(path) if path is not None else POLICY_PATH
-    table: dict[str, Any] = {}
-    try:
-        import tomllib
-
-        with target.open("rb") as handle:
-            read = tomllib.load(handle)
-        section = read.get("capacity")
-        if isinstance(section, dict):
-            table = {key: value for key, value in section.items() if key in POLICY_KEYS}
-    except (OSError, ValueError):
-        table = {}
-    if "gate_priority" in table:
-        table["gate_priority"] = tuple(table["gate_priority"])
-    if "tier_overrides" in table:
-        table["tier_overrides"] = dict(table["tier_overrides"])
-    return Policy(**table, source=str(target))
 
 
 def is_gate(label: str, policy: Policy) -> bool:
@@ -547,7 +452,12 @@ def reserve(
     `--nowait` makes it a recorded **bypass**; only a `wait_s` that expires refuses -- with the
     holders named, the reason printed, and `EXIT_UNKNOWN`.
     """
-    chosen = policy or load_policy()
+    if policy is None:
+        from harness.core.capacity_profile import load_profile  # pyrefly: ignore[missing-import]
+
+        chosen = load_profile().policy
+    else:
+        chosen = policy
     name = str(label or "")
     out = stream if stream is not None else sys.stderr
     wanted = clamp_weight(weight, chosen)
@@ -683,8 +593,9 @@ def _main(argv: Sequence[str]) -> int:
     verb, rest = words[0], words[1:]
     if verb == "report":
         from harness.core import capacity_report  # pyrefly: ignore[missing-import]
+        from harness.core.capacity_profile import load_profile  # pyrefly: ignore[missing-import]
 
-        return capacity_report.render(rest, policy=load_policy())
+        return capacity_report.render(rest, policy=load_profile().policy)
     if verb == "guard":
         from harness.core import capacity_guard  # pyrefly: ignore[missing-import]
 
