@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1203,
-  "inline": 1556,
+  "shared": 1204,
+  "inline": 1555,
   "total": 2759
  },
  "concepts": [
@@ -12036,6 +12036,16 @@
    "purpose": "Every test module under a `tests/` directory that could hold an edge into the universe.",
    "consumers": 2,
    "lines": 19
+  },
+  {
+   "name": "tool_env",
+   "kind": "function",
+   "path": "scripts/static_delta_env.py",
+   "symbol": "tool_env",
+   "area": "scripts",
+   "purpose": "The environment a tool runs in for `cwd`, with the venv pinned when the tree owns one.",
+   "consumers": 2,
+   "lines": 11
   }
  ]
 }

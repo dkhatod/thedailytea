@@ -1237,7 +1237,7 @@
     "escalation",
     "explain_tables"
    ],
-   "lines": 697,
+   "lines": 696,
    "tool": "",
    "cls": "different",
    "why": "driver of the quick page; the page is quick_page.py"
@@ -1447,7 +1447,9 @@
    "targets": [
     "verify-static-changed"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/import_contracts.py"
+   ],
    "ir": [],
    "lines": 130,
    "tool": "",
@@ -3119,14 +3121,14 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20179,
+  "explain map": 20646,
   "explain one gate": 1337,
   "tip-audit checks": 87
  },
  "explain_catalogue": {
-  "gates": 49,
-  "targets": 112,
-  "with_entry": 36,
+  "gates": 50,
+  "targets": 113,
+  "with_entry": 37,
   "aliases": 3,
   "non_gate": 73,
   "unclassified": 0
@@ -3145,7 +3147,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41631,
+  "orphan_lines": 41630,
   "views_without_ir": 0
  }
 }
