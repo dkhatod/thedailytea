@@ -17,6 +17,7 @@ from sabotage_catalogue_edges import (  # pyrefly: ignore[missing-import]
     IMPACT,
     IMPACT_TESTS,
     PLUGIN_EDGE_ENTRIES,
+    RENAME_ENTRIES,
 )
 from sabotage_catalogue_perf import PERF_ENTRIES  # pyrefly: ignore[missing-import]
 
@@ -677,4 +678,5 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "changed form is the half that names the line a lane added, and it must red on that line.",
     ),
     *PLUGIN_EDGE_ENTRIES,
+    *RENAME_ENTRIES,
 )

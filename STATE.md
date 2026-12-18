@@ -18,6 +18,9 @@ Brief: harness-local/agent-workflow/briefs/ci-owner-tests-timeout-1.md.
   answering for a true deletion.
 - `docs/testing-visibility.md`: the ladder paragraph says a rename is mapped old -> new, not
   "not inferred".
+- `scripts/sabotage_catalogue_edges.py`: five RENAME_ENTRIES mutation rows (one per new guard in
+  test_impact_base.py; unproved pin stays 6); `pyproject.toml`: dropped deleted app.composition /
+  app.rankers from the telemetry contract (pre-existing floor red at 3b048f13b, 1 BASELINE RED).
 
 ## Numbers (evidenced)
 - Pure rename scratch commit (`9cbc70195` on floor: `git mv flow/cuts.py cut_tables.py` +

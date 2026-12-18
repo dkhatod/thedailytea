@@ -1,4 +1,4 @@
-"""The plugin-edge gates' sabotage rows: declared load sites and the vulture edge.
+"""The impact-family overflow rows: plugin-edge gates, declared edges and rename mapping.
 
 Split from `sabotage_catalogue_gates.py` when that file (ceiling 700) took these rows from
 lane/verify-changed-plugin-edges-1; data only: one `Entry` per guard, plus the shared path
@@ -105,5 +105,77 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
         expect="no [visibility] data edge claims",
         note="a dropped or drifted row does not error -- it returns the branch to a selection"
         " of zero for a census change, so this checkout's own row is pinned by a test.",
+    ),
+)
+
+RENAME_ENTRIES: tuple[Entry, ...] = (
+    # --- renames old -> new (lane ci-owner-tests-timeout-1, 18 Dec) ----------------------------
+    Entry(
+        name="impact-rename-ignored",
+        guard=f"{IMPACT_TESTS}::test_a_pure_rename_is_mapped_old_to_new_and_not_a_deletion",
+        target="scripts/impact_deletion.py",
+        find="            found.append((parts[1], parts[2]))",
+        replace="            continue  # sabotaged: rename ignored",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_pure_rename_is_mapped_old_to_new_and_not_a_deletion -q",
+        expect="scripts/mod2.py",
+        note="git reports a move as R, not D: drop the map and the old path's importers are never "
+        "searched.",
+    ),
+    Entry(
+        name="impact-rename-rule-dropped",
+        guard=f"{IMPACT_TESTS}::test_a_pure_rename_selects_the_new_path_and_falls_back_to_no_one",
+        target=IMPACT,
+        find='    clauses = [f"rename ({len(renamed)} moved path(s))"] if renamed else []',
+        replace="    clauses = []  # sabotaged: the move is not named on the rule",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_pure_rename_selects_the_new_path_and_falls_back_to_no_one -q",
+        expect="rename (1 moved path(s))",
+        note="the verdict line names every rung; drop the rename clause and the receipt hides why "
+        "the move was attributed.",
+    ),
+    Entry(
+        name="impact-rename-stale-importer-ignored",
+        guard=f"{IMPACT_TESTS}::test_a_renamed_module_still_selects_a_test_that_names_its_old_path",
+        target="scripts/impact_deletion.py",
+        find="    moved = {hit for old, _new in renamed for hit in graph.importers_naming(old)}",
+        replace="    moved = set()  # sabotaged: stale old-path importers ignored",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_renamed_module_still_selects_a_test_that_names_its_old_path -q",
+        expect="scripts/tests/test_mod.py",
+        note="a test still importing the old path is broken by the move; keep only the new path's "
+        "closure and it is missed.",
+    ),
+    Entry(
+        name="impact-rename-true-deletion-masked",
+        guard=f"{IMPACT_TESTS}::test_a_rename_does_not_mask_a_true_deletion_with_no_namer",
+        target=IMPACT,
+        find="    if deletion:\n        return replace(selection, fallback=deletion)",
+        replace="    if False:  # sabotaged: the deletion fallback is dropped\n"
+        "        return replace(selection, fallback=deletion)",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_rename_does_not_mask_a_true_deletion_with_no_namer -q",
+        expect='found.fallback.startswith("deletion:")',
+        note="a true removal with no namer is unattributable even beside a rename; drop its "
+        "fallback and the gate runs a short selection.",
+    ),
+    Entry(
+        name="impact-rename-importer-answers-for-deletion",
+        guard=f"{IMPACT_TESTS}::test_a_rename_importer_does_not_answer_for_a_true_deletion",
+        target=IMPACT,
+        find='    deletion = ""\n'
+        "    if removed and not naming and not base_naming:\n"
+        "        deletion = impact_deletion.deletion_sentence(removed, MAX_LIST)\n"
+        "    naming = impact_deletion.with_moved_naming(naming, graph, renamed)",
+        replace="    naming = impact_deletion.with_moved_naming(naming, graph, renamed)  "
+        "# sabotaged: moved namers answer first\n"
+        '    deletion = ""\n'
+        "    if removed and not naming and not base_naming:\n"
+        "        deletion = impact_deletion.deletion_sentence(removed, MAX_LIST)",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_rename_importer_does_not_answer_for_a_true_deletion -q",
+        expect='found.fallback.startswith("deletion:")',
+        note="a stale namer of the moved path is not a namer of a truly deleted module: merge "
+        "the moved namers into the condition and the deletion fallback is suppressed.",
     ),
 )

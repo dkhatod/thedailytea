@@ -486,7 +486,7 @@ def select(root: Path, base: str) -> Selection:
     base_naming = impact_deletion.base_importers(root, base, removed, graph, naming, touched)
     deletion = ""
     if removed and not naming and not base_naming:
-        deletion = impact_deletion.deletion_sentence(removed, naming, base_naming, MAX_LIST)
+        deletion = impact_deletion.deletion_sentence(removed, MAX_LIST)
     naming = impact_deletion.with_moved_naming(naming, graph, renamed)
     seeds = tuple(touched) + naming + base_naming
     closure = graph.reverse_closure(seeds)

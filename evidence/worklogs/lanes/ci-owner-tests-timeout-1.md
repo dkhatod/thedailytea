@@ -14,6 +14,7 @@
 {"t": "2026-12-18T10:53:37-05:00", "stamp": "observed", "cmd": "TDTOBS_PROFILE=ci uv run pytest backend/tests harness/tests scripts/edition_reel/tests scripts/tests -q -m 'not slow' -n 4 --dist loadfile -p no:randomly", "exit": 1, "why": "measure"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 3b048f13b", "exit": 0, "why": "gate"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 3b048f13b", "exit": 0, "why": "gate"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/sabotage.py --only impact-rename-ignored (and the other four)", "exit": 0, "why": "mutation"}
 ```
 
 **Wall clock:** 10:00 → end   **Commands:** ~40   **Guarded seconds:** 141 (selection, fresh clone)
@@ -78,6 +79,16 @@ both:
   was implemented and red-first tested, then reverted: the fresh-clone 2-worker selection is
   141 s (four times under 600 s), and a `Makefile` edit invalidates all four wall certificates
   (Makefile is a derived input to every wall).
+- **Fix the floor red the wall met, cheaply.** Sabotage's first refresh read 65/68: 1 BASELINE RED
+  (backend/tests/test_architecture.py::test_contract_source_modules_exist[Product code never
+  imports telemetry] — pyproject's contract named deleted app.composition/app.rankers), 2 SILENT
+  GUARD (our deletion_sentence re-checked naming/base_naming after the mutated caller condition, so
+  two catalogue mutations could not fire), and 1 UNCOVERED (5 new guards in test_impact_base.py
+  against a pin of 6). Fixes: deletion_sentence takes only (removed, limit) and the caller's
+  condition owns the gate; the two dead modules dropped from the telemetry contract (pre-existing
+  at 3b048f13b, reproduced there, owned by land76/lint-imports lanes too); five mutation rows added
+  in scripts/sabotage_catalogue_edges.py (RENAME_ENTRIES) — each verified individually with
+  sabotage.py --only — so the unproved pin stays at 6.
 - **Module split to keep ceilings.** `impact.py` hit 719/700 lines; moved rename/deletion
   attribution into `impact_deletion.py` (697 lines now); `test_tests_cmd.py` was at its 305
   budget so its CI-clock test was split into `test_tests_cmd_clock.py` — and removed with the

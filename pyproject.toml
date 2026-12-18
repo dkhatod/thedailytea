@@ -640,11 +640,9 @@ type = "forbidden"
 allow_indirect_imports = false
 source_modules = [
   "app.api",
-  "app.composition",
   "app.core",
   "app.curated",
   "app.features",
-  "app.rankers",
   "app.repositories",
   "app.services",
 ]

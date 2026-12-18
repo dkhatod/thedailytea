@@ -94,12 +94,8 @@ def with_moved_naming(
     return tuple(sorted({*naming, *moved}))
 
 
-def deletion_sentence(
-    removed: list[str], naming: tuple[str, ...], base_naming: tuple[str, ...], limit: int
-) -> str:
-    """The unattributable-deletion sentence, or `""` when a namer answers for the removal."""
-    if not removed or naming or base_naming:
-        return ""
+def deletion_sentence(removed: list[str], limit: int) -> str:
+    """The deletion fallback sentence; the caller's own namer condition decides if it applies."""
     return (
         f"deletion: {', '.join(removed[:limit])} is gone and no import statement names it, so"
         " nothing here reaches it"
