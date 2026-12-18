@@ -18,14 +18,18 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No push; the wide gates named
   the file budgets.
 - Settings e2e aligned to the current arrival/sections UI; the save bar is reachable with
   scripting disabled and the fake API accepts the desks write.
+- Pre-existing base red surfaced by verify-changed: scheduled `ingest` jobs without a payload
+  trigger defaulted to `manual`, skipping the `now - lead` freshness window; the worker now
+  defaults an ingest job's missing trigger to `schedule`.
 
 ## Open question
 - Owner: should the live day's back/reading pages count as casts of equals, or should the crown
   reach them? Reversal: remove the two skip guards when a desk cast / crown is measured again.
 
 ## Last thing that worked
-- Migration teardown stress (6 concurrent runs, 10 passed each, 0 errors); refactored plugin,
-  cast and crown tests (7 passed); settings e2e 6 passed.
+- Merged floor 9c079cb3b (`a889c2a00`); migration teardown stress 4 concurrent runs (10 passed
+  each, 0 errors); settings e2e 6 passed; cast/crown live tests green or skipped with reasons;
+  scheduler/worker tests 30 passed after the ingest-trigger fix.
 
 ## Next command
 - `make verify-changed BASE=9c079cb3b` then `uv run python scripts/rederive.py` on the final commit;
