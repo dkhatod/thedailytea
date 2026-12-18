@@ -1,9 +1,16 @@
 # lane/scoped-static-citations-1-pass2 — the trial-merge blocker clear on final5
 
-**Next command:** nothing owed on the code. The tip is `merge origin/land/final5` on
-`lane/scoped-static-citations-1`; `check_doc_citations.py` exits 0, both `verify-static-changed`
-arms are green, the four walls were re-read at the tip, and `tip-audit --require-tip` leaves only
-the lander's suite receipt red.
+**Next command:** nothing owed on the code. The tip is `merge origin/land/final5 @ 682f0295c`
+on `lane/scoped-static-citations-1`; `check_doc_citations.py` exits 0, both `verify-static-changed`
+arms are green, the four walls were re-read at the tip (0 of 4 STALE), and `tip-audit --require-tip`
+leaves only the lander's suite receipt red (78/79).
+
+**The integration branch moved while this lane ran.** `origin/land/final5` was `682f0295c` when the
+merge was made and the brief/review measured there; it is `d07086b32` now (191 commits on, 4 lanes
+landed by hand + a 2104-passed land-suite receipt at 19:06). The lane merges `682f0295c` as the brief
+names; the citation stays valid at the newer tip (the `trial-report` row is at 558 and the note at
+565 in `scripts/explain_provenance_rows.py` on both). `BASE=origin/land/final5` now compares against
+other lanes' work (52 python files), so the floor sha is spelled out in every receipt below.
 
 ## Where I started
 
@@ -53,8 +60,10 @@ was past the file. Then `check_doc_citations.py`: **exit 0** —
    `scripts/view.py` in `harness/harness.toml` naming both, with the why; `impact.py
    scripts/view.py` now prints the declared edge and `declared_edge_problems` is empty. Selection
    measured: lane-diff (`BASE=ab6df69e9`, row ported into `/tmp/wt-ssc1`) **31 → 33** files, both
-   now in the `run:` line; merged tree `BASE=origin/land/final5` **34** files, both selected
-   (`scripts/tests/test_land_train_derived_docs.py`, `scripts/tests/test_projection_quotes.py`).
+   now in the `run:` line; merged tree `BASE=682f0295c` **35** files (`verify-changed` green:
+   575 passed / 1 skipped), both selected (`scripts/tests/test_land_train_derived_docs.py`,
+   `scripts/tests/test_projection_quotes.py`) and printed as `declared (2 changed file(s), 4
+   declared test(s))`.
    Pinned by three assertions in `test_blind_inventory.py::test_the_checkout_declares_valid_edges...`.
    Note (pre-existing, not fixed): `impact.py` still lists a declared test on its "cap hit — NOT
    selected" line when it also reaches the change through >4 import edges (`test_land_train_derived_docs.py`
@@ -102,9 +111,11 @@ The opening row is the clock of the first move (the worktree was made at 18:41);
 {"t": "~19:02", "stamp": "derived", "cmd": "make verify-static-delta BASE=origin/land/final5", "exit": 0, "why": "static_delta: PASS — 0 introduced ruff/format/pyrefly/sizes"}
 {"t": "~19:03", "stamp": "derived", "cmd": "make check-sizes", "exit": 0, "why": "2156 files, 1672 budgets, 0 over budget, 31 over ceiling (recorded debt)"}
 {"t": "~19:04", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base origin/land/final5", "exit": 0, "why": "no seam touches detected"}
-{"t": "~19:06", "stamp": "derived", "cmd": "make verify-changed BASE=origin/land/final5", "exit": 0, "why": "34 selected files incl. both declared tests; BASE=ab6df69e9 on the merged tree falls back (12 landed lanes' plugins load sites)"}
-{"t": "~19:12", "stamp": "derived", "cmd": "make sabotage", "exit": 0, "why": "the full wall at the final tree"}
-{"t": "~19:15", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree; the 4/4 wall stamps re-read at the tip"}
-{"t": "~19:17", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "the one red left is the lander's suite receipt"}
-{"t": "~19:18", "stamp": "derived", "cmd": "make log-lint", "exit": 1, "why": "pre-existing tracked logs red; this lane's own log is not named"}
+{"t": "~19:06", "stamp": "derived", "cmd": "uv run python scripts/rederive.py (after the work-log record commit)", "exit": 0, "why": "census moved only by the record (122->123 total, records 71->72); view.py budget stayed 19840"}
+{"t": "~19:12", "stamp": "derived", "cmd": "make sabotage (via rederive walls-refresh at a82d2e9de)", "exit": 0, "why": "56/56 guards bit (56 BITE), 135.8 s, green"}
+{"t": "~19:12", "stamp": "derived", "cmd": "make parameter-proofs / make scenarios / parity trio (via rederive)", "exit": 0, "why": "17/17 proofs 47.3 s · 49 cases 5.2 s · 76 passed 8.5 s · all recorded at a82d2e9de"}
+{"t": "~19:13", "stamp": "derived", "cmd": "git commit scripts/tip_stamps.json", "exit": 0, "why": "the four stamps read at a82d2e9de; rederive: every pin matches this tree"}
+{"t": "~19:20", "stamp": "derived", "cmd": "make verify-changed BASE=682f0295c", "exit": 0, "why": "selected 35 of 868 test file(s) (2 declared edges, 4 declared tests), 575 passed / 1 skipped, static 17.1 s + tests 223.6 s"}
+{"t": "~19:22", "stamp": "derived", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "78/79, 0 of 4 walls STALE at 96f3fdcfd; the one red is the lander's suite receipt"}
+{"t": "~19:24", "stamp": "derived", "cmd": "make log-lint", "exit": 1, "why": "113 tracked logs, 21 red pre-existing; this lane's own log is not named (§10 rows and ## LOG both pass)"}
 ```
