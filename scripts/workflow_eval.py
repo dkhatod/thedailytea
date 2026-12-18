@@ -63,6 +63,8 @@ from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[m
 LOCAL = Path("harness-local/agent-workflow")
 DEFAULT_REF = "origin/land/final5"
 DEFAULT_RULES = SCRIPTS / "workflow_eval_rules.json"
+#: Tracked supersession ledger: blocked review lane -> the lane whose merge replaced its work.
+SUPERSEDED_REL = Path("evidence/workflow/superseded_lanes.json")
 LANDABLE = ("trustworthy", "trustworthy with the stated gap")
 LANE_RE = re.compile(r"^Merge (?:branch ')?lane/([^ ']+)")
 RECEIPT_RE = re.compile(r"^chore\(receipt\)")
@@ -128,6 +130,65 @@ def inputs_root(root: Path, explicit: Path | None) -> tuple[Path, str]:
     return chosen, "explicit --inputs"
 
 
+def _replacement_merge(root: Path, inputs: Path, by: str, ref: str) -> str:
+    """The merge sha proving `by` landed in `ref`, or "" when git cannot prove it.
+
+    Reads the lane branch tip first (a merged `lane/<by>` ref is an ancestor of the floor), then
+    the replacement's reviewed sha in `reviews/<by>.json`. No proof -> the claim stays counted.
+    """
+    for name in (f"refs/heads/lane/{by}", f"refs/remotes/origin/lane/{by}"):
+        tip = _git(root, "rev-parse", "--verify", name)
+        if tip and _ancestor(root, tip, ref):
+            return tip
+    review = _json(inputs / "reviews" / f"{by}.json")
+    sha = str(review.get("sha", "")) if isinstance(review, dict) else ""
+    full = _git(root, "rev-parse", f"{sha}^{{commit}}") if sha else ""
+    if full and _ancestor(root, full, ref):
+        return full
+    return ""
+
+
+def load_superseded(root: Path, inputs: Path, ref: str) -> dict[str, Any]:
+    """Read `evidence/workflow/superseded_lanes.json` and verify every claim with git.
+
+    A claim (`lane` -> `by`) excludes a waiting review only when `by`'s merge is an ancestor of
+    `ref`; an unverifiable claim is named and stays counted. The file is tracked data, one owner.
+    """
+    data = _json(root / SUPERSEDED_REL)
+    if not isinstance(data, dict) or not isinstance(data.get("superseded"), list):
+        return {
+            "state": "not measured",
+            "why": f"{SUPERSEDED_REL} is absent or unreadable",
+            "rows": 0,
+            "verified": {},
+            "unverified": [],
+        }
+    verified: dict[str, dict[str, str]] = {}
+    unverified: list[str] = []
+    for claim in data["superseded"]:
+        if not isinstance(claim, dict):
+            continue
+        lane = str(claim.get("lane", "")).strip().removeprefix("lane/")
+        by = str(claim.get("by", "")).strip().removeprefix("lane/")
+        if not lane or not by:
+            continue
+        merge = _replacement_merge(root, inputs, by, ref)
+        if merge:
+            verified[lane] = {
+                "by": by,
+                "merge": merge,
+                "evidence": " ".join(str(claim.get("evidence", "")).split()),
+            }
+        else:
+            unverified.append(lane)
+    return {
+        "state": "read",
+        "rows": len(data["superseded"]),
+        "verified": verified,
+        "unverified": sorted(unverified),
+    }
+
+
 def derive_reviews(
     root: Path, inputs: Path, ref: str, as_of: datetime
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -178,6 +239,10 @@ def derive_reviews(
         )
     ]
     awaiting = [r for r in rows if r["full"] and not r["ancestor"] and r not in landable]
+    ledger = load_superseded(root, inputs, ref)
+    claims = ledger["verified"]
+    awaiting_superseded = [r["file"] for r in awaiting if r["file"] in claims]
+    awaiting_kept = [r for r in awaiting if r["file"] not in claims]
     ages: list[tuple[float, str]] = []
     for row in kept:
         out = _git(root, "show", "-s", "--format=%ct", row["full"])
@@ -211,7 +276,11 @@ def derive_reviews(
         "waiting_clean_raw": len(waiting_raw),
         "waiting_clean_kept": len(kept),
         "superseded_waiting": len(waiting_raw) - len(kept),
-        "awaiting_rereview": len(awaiting),
+        "awaiting_rereview": len(awaiting_kept),
+        "awaiting_superseded": len(awaiting_superseded),
+        "awaiting_superseded_lanes": awaiting_superseded,
+        "awaiting_unverified_claims": list(ledger["unverified"]),
+        "superseded_claims": int(ledger.get("rows", 0)),
         "oldest_waiting_lane": ages[0][1] if ages else "",
         "oldest_waiting_days": _r(ages[0][0], 2) if ages else 0.0,
     }
@@ -409,6 +478,7 @@ def derive(
     docs = evidence.derive_docs(root, as_of.date())
     worklogs = evidence.derive_worklogs(root, git_info["landed_lanes"])
     conflicts = evidence.derive_conflicts(inputs)
+    rot = evidence.derive_rot(inputs, rules, root, ref)
     metrics = {
         "lanes": {
             "landed_git": git_info["landed_unique"],
@@ -423,13 +493,18 @@ def derive(
         "gate_health": {
             "verify_changed_fallback": {
                 "state": "not measured",
-                "why": "land_check prints its stage lines to stdout and persists no receipt",
+                "why": (
+                    "land_check prints its stage lines to stdout and persists no receipt (the "
+                    "observer runs row has no argv column) — follow-up brief: land_check writes a "
+                    "per-stage gate row naming selected vs whole-suite"
+                ),
             },
             "cap_hits": {
                 "state": "not measured",
                 "why": (
-                    "no done artefact records an observer cap exit (124); "
-                    "SELF-IMPROVE #5 asks this instrument to start the record"
+                    "no done artefact records an observer cap exit (124 / memguard); the observer "
+                    "wraps land-suite only and its runs row records counts, not argv or a kill "
+                    "reason — follow-up brief: land_check writes a per-stage gate row"
                 ),
             },
         },
@@ -439,6 +514,10 @@ def derive(
         "worklogs": worklogs,
         "conflicts": conflicts,
         "hygiene": evidence.derive_hygiene(root),
+        "register": {
+            "landed_drift": rot.get("landed_drift"),
+            "landed_drift_rows": [row["n"] for row in rot.get("landed_drift_rows", [])],
+        },
     }
     sources = {
         "inputs": {"agent_workflow": str(inputs), "resolved": how},
@@ -450,6 +529,12 @@ def derive(
         "reds": {"path": "evidence/reds.jsonl"},
         "worklogs": {"path": "evidence/worklogs/lanes", "files": worklogs.get("files", 0)},
         "recon": {"path": str(LOCAL / "records/data/land-76-recon.json")},
+        "superseded": {
+            "path": str(SUPERSEDED_REL),
+            "rows": lane_reviews.get("superseded_claims", 0),
+            "verified": lane_reviews.get("awaiting_superseded", 0),
+            "unverified": len(lane_reviews.get("awaiting_unverified_claims", [])),
+        },
         "rules": {
             "path": "scripts/workflow_eval_rules.json",
             "thresholds": len(rules.get("thresholds", [])),
@@ -465,7 +550,7 @@ def derive(
         "sources": sources,
         "metrics": metrics,
         "alerts": derive_alerts(metrics, rules),
-        "rot": evidence.derive_rot(inputs, rules),
+        "rot": rot,
     }
 
 
@@ -504,6 +589,7 @@ def check_snapshot(
     ref: str,
     rules: dict[str, Any],
     how: str = "shared checkout",
+    allow_behind: bool = False,
 ) -> int:
     stored = _json(records / "latest.json")
     if not isinstance(stored, dict):
@@ -512,12 +598,34 @@ def check_snapshot(
             file=sys.stderr,
         )
         return 2
+    floor = _git(root, "rev-parse", f"{ref}^{{commit}}")
+    if not floor:
+        print(f"NOT MEASURED: cannot resolve the floor ref {ref}", file=sys.stderr)
+        return 2
+    stored_tip = str(stored.get("tip", ""))
+    behind = not stored_tip or (stored_tip != floor and _ancestor(root, stored_tip, ref))
+    if behind and not allow_behind:
+        print(
+            f"workflow_eval: STALE — snapshot at {stored_tip[:9] or 'unknown'}, "
+            f"floor {floor[:9]} — run workflow_eval",
+            file=sys.stderr,
+        )
+        return 1
     try:
         as_of = datetime.fromisoformat(str(stored["as_of"]).replace("Z", "+00:00"))
     except (KeyError, ValueError):
         print("NOT MEASURED: snapshot has no usable as_of", file=sys.stderr)
         return 2
     fresh = derive(root, inputs, ref, as_of, rules, how)
+    drift_rows = fresh.get("rot", {}).get("landed_drift_rows", [])
+    if drift_rows:
+        print(
+            f"workflow_eval: SELF-IMPROVE landed-row drift — {len(drift_rows)} row(s) name "
+            "landed work but the fix cell says neither landed, in review nor superseded "
+            "(reported, never rewritten):"
+        )
+        for row in drift_rows:
+            print(f"  row {row['n']}: {', '.join(row['named'])} — {row['fix']}")
     problems = page.diff(page.checked(stored), page.checked(fresh))
     previous = page.previous_snapshot(records, str(stored.get("as_of", "")))
     rendered = page.scoreboard(
@@ -606,6 +714,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--ref", default=DEFAULT_REF, help=f"release-train ref (default: {DEFAULT_REF})"
     )
+    parser.add_argument(
+        "--allow-behind",
+        action="store_true",
+        help="with --check: compare even when the snapshot tip is behind the floor (intentional)",
+    )
     parser.add_argument("--now", default=None, help="as_of ISO timestamp (default: now UTC)")
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -624,7 +737,9 @@ def main(argv: list[str] | None = None) -> int:
         return delta_view(records)
     if args.check:
         try:
-            return check_snapshot(root, inputs, records, args.ref, rules, how)
+            return check_snapshot(
+                root, inputs, records, args.ref, rules, how, allow_behind=args.allow_behind
+            )
         except Unmeasured as exc:
             print(str(exc), file=sys.stderr)
             return 2

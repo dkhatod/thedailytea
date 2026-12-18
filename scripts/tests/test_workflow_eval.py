@@ -223,6 +223,9 @@ def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
         when="2026-12-16T14:00:00+00:00",
     )
     _git(tree["root"], "update-ref", f"refs/remotes/{REF}", "HEAD")
+    # the branch hops re-checked the untracked reviews; keep them before the fixture as_of
+    for review in (tree["root"] / "harness-local/agent-workflow/reviews").glob("*.json"):
+        _age(review)
     a1 = tree["a1"][:9]
     b1 = tree["b1"][:9]
     rows = [

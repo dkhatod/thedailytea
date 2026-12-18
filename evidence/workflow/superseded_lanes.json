@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "note": "Blocked review lanes superseded by a lane whose merge landed. Keys are review file stems (reviews/<lane>.json). Read by scripts/workflow_eval.py: a lane leaves awaiting_rereview only when the replacement lane's branch tip or reviewed sha is an ancestor of the floor (git); an unverifiable claim stays counted and is named. Populate only claims provable from git or artefacts; leave the rest out.",
+  "measured_at": "8b4a44baa",
+  "superseded": [
+    {
+      "lane": "docs-truth",
+      "by": "docs-truth-pass3",
+      "evidence": "docs-truth-pass3 worklog: git cherry-pick 7d95332c6..lane/docs-truth-pass2 onto pdd-pass2; pass3 review sha 9436a19a0 is an ancestor of 8b4a44baa"
+    },
+    {
+      "lane": "docs-truth-pass2",
+      "by": "docs-truth-pass3",
+      "evidence": "docs-truth-pass3 worklog line 12 cherry-picked lane/docs-truth-pass2's commits; pass3 review sha 9436a19a0 is an ancestor of 8b4a44baa"
+    },
+    {
+      "lane": "lint-imports-gate",
+      "by": "lint-imports-gate-redo-1",
+      "evidence": "lint-imports-gate-redo-1 worklog reads the blocked pass2b review and redos it; redo-1 review sha 8df09e31c is an ancestor of 8b4a44baa"
+    },
+    {
+      "lane": "lint-imports-gate-pass2b",
+      "by": "lint-imports-gate-redo-1",
+      "evidence": "lint-imports-gate-redo-1 worklog: brief from the pass2b review (4 blockers, REDO-FRESH gap); redo-1 sha 8df09e31c is an ancestor of 8b4a44baa"
+    },
+    {
+      "lane": "telemetry-chain",
+      "by": "telemetry-chain-pass2",
+      "evidence": "telemetry-chain-pass2 review sha d2f6fc44d is an ancestor of 8b4a44baa (branch tip merged; pass2 is the next pass of the same lane)"
+    },
+    {
+      "lane": "legacy-composer-s2-backend",
+      "by": "legacy-composer-s2-backend-pass2",
+      "evidence": "legacy-composer-s2-backend-pass2 review sha 0b9c59888 is an ancestor of 8b4a44baa; S3 cutover worklog follows"
+    },
+    {
+      "lane": "ci-calls-floor",
+      "by": "ci-calls-floor-pass2",
+      "evidence": "ci-calls-floor-pass2 review sha 102cb490f is an ancestor of 8b4a44baa (merge 8ed86c438)"
+    },
+    {
+      "lane": "demo-name-removal",
+      "by": "demo-name-removal-pass2",
+      "evidence": "demo-name-removal-pass2 review sha 624f7ed18 is an ancestor of 8b4a44baa (merge 9a4d79121)"
+    },
+    {
+      "lane": "demo-sample-removal",
+      "by": "demo-sample-removal-pass2",
+      "evidence": "demo-sample-removal-pass2 review sha 945a819b9 is an ancestor of 8b4a44baa (merge d40c03c0e)"
+    },
+    {
+      "lane": "p7-night-dispatch",
+      "by": "p7-night-dispatch-pass2",
+      "evidence": "p7-night-dispatch-pass2 review sha 694a07d8c is an ancestor of 8b4a44baa (merge b85809462)"
+    },
+    {
+      "lane": "quick-clean-tree-sizes",
+      "by": "quick-clean-tree-sizes-pass2",
+      "evidence": "quick-clean-tree-sizes-pass2 review sha 5b7a9682e is an ancestor of 8b4a44baa (merge 610eae54f)"
+    },
+    {
+      "lane": "selection-cost",
+      "by": "selection-cost-pass2",
+      "evidence": "selection-cost-pass2 review sha d738f8433 is an ancestor of 8b4a44baa (merge 480625e49)"
+    }
+  ]
+}

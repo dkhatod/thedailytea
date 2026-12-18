@@ -261,16 +261,54 @@ def derive_conflicts(inputs: Path) -> dict[str, Any]:
     }
 
 
-def derive_rot(inputs: Path, rules: dict[str, Any]) -> dict[str, Any]:
+#: A backticked token that names a lane or brief: a kebab name ending in a number or passN.
+LANE_TOKEN_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:[0-9]+|pass[0-9]+)$")
+#: A backticked abbreviated commit sha (7-40 hex).
+SHA_TOKEN_RE = re.compile(r"^[0-9a-f]{7,40}$")
+BACKTICK_RE = re.compile(r"`([^`]+)`")
+#: A fix cell that names landed work must say one of these; anything else is reported drift.
+STATUS_WORDS = ("landed", "in review", "superseded")
+
+
+def _landed_named(fix: str, subjects: list[str], root: Path, ref: str) -> list[str]:
+    """The backticked lanes/shas in a fix cell whose work is an ancestor of `ref`.
+
+    Read-only: the register is reported, never rewritten. A lane counts as landed when an ancestor
+    commit's subject names it as a whole token (a merge subject or the lane's own worklog commit);
+    a sha counts as landed when `git merge-base --is-ancestor` says so.
+    """
+    if any(word in fix.lower() for word in STATUS_WORDS):
+        return []
+    named: list[str] = []
+    for token in BACKTICK_RE.findall(fix):
+        token = token.strip()
+        if LANE_TOKEN_RE.match(token):
+            pattern = re.compile(rf"(?<![a-z0-9-]){re.escape(token)}(?![a-z0-9-])")
+            if any(pattern.search(subject) for subject in subjects) and token not in named:
+                named.append(token)
+        elif SHA_TOKEN_RE.match(token) and token not in named:
+            done = proc.run(
+                ["git", "merge-base", "--is-ancestor", token, ref], cwd=root, timeout=60
+            )
+            if done.code == 0:
+                named.append(token)
+    return named
+
+
+def derive_rot(inputs: Path, rules: dict[str, Any], root: Path, ref: str) -> dict[str, Any]:
     path = inputs / "SELF-IMPROVE.md"
     if not path.is_file():
         return {
             "state": "not measured",
             "why": "SELF-IMPROVE.md is absent",
             "self_improve_rows": [],
+            "landed_drift": None,
+            "landed_drift_rows": [],
         }
     mapping = rules.get("rot_metrics", {})
+    subjects = _git(root, "log", "--format=%s", ref).splitlines()
     rows: list[dict[str, Any]] = []
+    drift: list[dict[str, Any]] = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.startswith("|"):
             continue
@@ -289,6 +327,7 @@ def derive_rot(inputs: Path, rules: dict[str, Any]) -> dict[str, Any]:
             if "tracks" in fix
             else "unstated"
         )
+        named = _landed_named(fix, subjects, root, ref) if subjects else []
         rows.append(
             {
                 "n": int(cells[0]),
@@ -298,12 +337,16 @@ def derive_rot(inputs: Path, rules: dict[str, Any]) -> dict[str, Any]:
                 "how_we_know": " ".join(cells[5].split())[:110],
             }
         )
+        if named:
+            drift.append({"n": int(cells[0]), "named": named, "fix": fix[:110]})
     states = Counter(row["fix_state"] for row in rows)
     return {
         "read_from": "harness-local/agent-workflow/SELF-IMPROVE.md",
         "self_improve_rows": rows,
         "fix_states": dict(sorted(states.items())),
         "open_rows": sum(count for state, count in states.items() if state != "landed"),
+        "landed_drift": len(drift),
+        "landed_drift_rows": drift,
     }
 
 
