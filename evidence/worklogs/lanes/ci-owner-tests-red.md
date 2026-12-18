@@ -36,7 +36,7 @@ Two things were unknown: which test was red on Linux, and whether the red was le
 
 ## 2. The recon that paid, and the recon that did not
 - **Paid (the whole answer, 6 minutes):** Docker was not running under default context but **OrbStack
-  was installed** (`orb start` → `DOCKER_HOST=unix:///Users/dkat/.orbstack/run/docker.sock`). An
+  was installed** (`orb start` → `DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock`). An
   `ubuntu:24.04` container with `make git ripgrep tzdata uv` reproduces the CI runner (GNU Make 4.3,
   detached checkout, `CI=true`, `MAKEFLAGS=--no-print-directory`). The 34-file selection at 3ba49ad90
   red on **one** test, and it is in both CI selections (34 and 20). **~5 minutes of container time.**

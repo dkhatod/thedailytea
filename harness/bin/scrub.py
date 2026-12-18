@@ -34,9 +34,9 @@ CORPUS_STEM = re.compile(r"@[0-9a-f]{6,}\.(?:json|md)\b")
 DECORATOR = re.compile(r"pytest\.mark\.")
 
 # Two home-path exemptions: a web route segment, and a match inside a URL path
-# (scheme:// or bare host.tld/ ahead of it, with no whitespace in between).
+# (scheme://host or bare host.tld/ ahead of it, no whitespace; scheme:// with no host is a path).
 POST_ROUTE = "/home" + "/post/"
-URL_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9+.-]*://|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/)")
+URL_PREFIX = re.compile(r"(?:[A-Za-z][\w+.-]*://[\w.-]+|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/)")
 
 
 def _in_url_path(line: str, start: int) -> bool:
