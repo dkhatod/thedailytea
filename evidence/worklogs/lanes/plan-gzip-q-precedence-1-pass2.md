@@ -3,6 +3,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T23:59:35-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "read pass2 brief, review, prior brief/worklog/STATE, http_compression.py, http_caching.py, httpCache.ts, tests, docs/auth-and-api.md", "exit": 0, "why": "recon"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/plan-gzip-q-precedence-1-pass2 /tmp/wt-pgq1p2 lane/plan-gzip-q-precedence-1; merge origin/land/final5 (already ancestor 9c079cb3b)", "exit": 0, "why": "lane worktree"}
 {"t": "2026-12-18T00:04:30-05:00", "stamp": "observed", "cmd": "pytest targeted middleware/wildcard/q-value nodes + npx vitest run src/lib/server/httpCache.test.ts before fix", "exit": 1, "why": "red: 3 backend failed in 1.21 s; frontend grammar test failed"}
