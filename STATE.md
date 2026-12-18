@@ -18,6 +18,9 @@ verify-fast / verify-full never run.
 - **The loader is not a load site.** `load_site_files` no longer adds `site.loader`: `host.py`
   is imported (81 tests by closure), and the old line printed a false `load site:` sentence.
 - **vulture_whitelist leaves blind pins** (15 -> 14) once declared.
+- **Sabotage:** `blind-inventory-pin-ratchet` re-anchored to 14 -> 15, and four rows added for the
+  new guards (`declared-plugin-load-site-ignored`, `plugin-loader-called-a-load-site`,
+  `plugin-edge-pin-row-missing`, `declared-submodule-tests-dropped`) — each BITE.
 
 ## Proof at the final commit
 - Fallback sites enumerated by touching each file and reading `verify_changed --base HEAD --plan`:
@@ -31,14 +34,18 @@ verify-fast / verify-full never run.
   new undeclared plugin `plugins/newplug/newplug/__init__.py` -> still `load site:` -> suite.
 - `make verify-changed BASE=HEAD` on a comment probe in `plugins/youtube/youtube/shorts.py`:
   `selected 8 of 889 ... by declared (1 changed file(s), 8 declared test(s))`, static 5.5 s +
-  tests 20.4 s = 30.0 s, **green** (62 passed, 2 skipped DB); the 8 selected files run green.
-- Owning tests: `scripts/tests/test_impact_base.py` + `test_blind_inventory.py` +
-  `test_verify_changed.py` + `test_verify_changed_selection.py` + `test_impact_frontend.py` +
-  `harness/tests/test_visibility_load_sites.py` + `test_visibility_impact.py` +
-  `test_scenarios.py`: **102 passed**.
-- Checks at the final commit: `make check-sizes`, `make verify-static`, seam
-  (`harness.py check --fail-on-seam`), `scripts/rederive.py`, `make tip-audit`,
-  `make log-lint` — see worklog/report for each exit.
+  tests 20.4 s = 30.0 s, **green** (62 passed, 2 skipped DB).
+- Owning tests: impact/blind/verify_changed/frontend/visibility/scenarios: **102 passed**.
+- Sizes: `check_sizes.py --changed dc03238a2` 0 over budget (`impact.py` 698/700,
+  `sabotage_catalogue_gates.py` 697/700).
+- Static: `make verify-static-changed BASE=dc03238a2` green; seam:
+  `harness.py check --fail-on-seam --base dc03238a2` no seam touches.
+- `make verify-changed BASE=dc03238a2` at the lane tip: selected 13 of 889 (imports + 2 changed
+  test files + 1 declared census file -> 2 declared tests); the 2 reds at the pre-refresh tree were
+  `test_tip_audit.py` wall stamps, cleared by `scripts/rederive.py` at the final commit.
+- `scripts/rederive.py` at the final commit: census/projection quotes/walls refreshed;
+  `make tip-audit ARGS=--require-tip`: walls ok, only `suite_green.json` stale (no land-suite in a
+  lane); `make log-lint`: green.
 
 ## Next command
 Nothing owed on the code; a review of this lane's diff against `dc03238a2`.
