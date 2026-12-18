@@ -19,9 +19,9 @@
       "state": "green"
     },
     "scenarios": {
-      "inputs": "583a9136a78f7420",
-      "seconds": 5.7,
-      "sha": "731496a6d",
+      "inputs": "7425cadc09ca52ea",
+      "seconds": 5.2,
+      "sha": "4ec7494a6",
       "state": "green"
     }
   }
