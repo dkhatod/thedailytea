@@ -13,7 +13,6 @@
         "docs/postgres-architecture.md",
         "docs/postgres-design.md",
         "docs/postgres-implementation-brief.md",
-        "docs/projection-layer-design.md",
         "docs/user-flows.md",
         "frontend/scripts/README-reader-gap.md",
         "frontend/src/lib/studies/notebook/README.md"
@@ -69,7 +68,6 @@
         "docs/auth-and-api.md",
         "docs/composition-engine-gaps.md",
         "docs/composition-engine.md",
-        "docs/composition.md",
         "docs/curated-edition-design.md",
         "docs/development-setup.md",
         "docs/harness/TOOLBELT.md",

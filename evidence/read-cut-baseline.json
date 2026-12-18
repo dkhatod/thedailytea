@@ -1,6 +1,6 @@
 {
   "pages": {
-    "docs/ARCHITECTURE.md": 12637,
+    "docs/ARCHITECTURE.md": 12635,
     "docs/KNOWN-ISSUES.md": 10420,
     "docs/adr/0010-full-text-articles-body-blocks.md": 8751,
     "docs/adr/0012-pagination-and-pointer-resolution-are-composer-stages.md": 8857,
@@ -61,7 +61,7 @@
     "docs/archive/paper-stance-build.md": 14035,
     "docs/connect-spotify.md": 14150,
     "docs/curated-edition-page-kit.md": 34574,
-    "docs/lanes.md": 27547,
+    "docs/lanes.md": 27328,
     "docs/mockups/curated-edition/README.md": 20346,
     "docs/notebook-source-discovery-design.md": 17226,
     "docs/onboarding/db-overview.md": 14201,
