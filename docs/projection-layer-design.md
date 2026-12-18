@@ -127,7 +127,7 @@ named patterns.
 | `scripts/denominator.py` | 619 | renderer | denominator | claims, receipts, report_sources, reviews | instrument registry -> rate/population census |
 | `scripts/escapes.py` | 700 | renderer | escapes, view | explain_tables, reds, reviews | reds + reviews ledgers and git -> the escapes-per-landed-gate reading |
 | `scripts/facts.py` | 367 | renderer | fact, facts | facts, report_sources | evidence/facts.jsonl -> one row per fact |
-| `scripts/lanes.py` | 140 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
+| `scripts/lanes.py` | 146 | printer | lanes | lanes_ledger | the shared lane ledger (tea-lanes) -> lanes page (0 print calls) |
 | `scripts/life.py` | 444 | renderer | life | events | claims + receipts + events.jsonl -> lifecycle numbers |
 | `scripts/parameter_proofs.py` | 481 | renderer | parameter-proofs, tip-audit | parameter_proofs, registry | proofs registry + selftest -> per-number proof |
 | `scripts/reachable.py` | 329 | printer | reachable, tip-audit, verify-static | pins | module graph + reachable_pins.json -> reachability table (rows via report_lines) |
@@ -375,7 +375,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 41,
-parameter-proofs 73, scenarios 128, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 73, scenarios 130, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
