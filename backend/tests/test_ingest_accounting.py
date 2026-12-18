@@ -96,6 +96,25 @@ async def test_a_budget_skip_is_stated_in_the_result_and_the_state_is_closed(
     assert (ok_state, ok_reason) == (source_state.OK, None)
 
 
+def test_owed_pictures_are_an_unmeasured_reason_not_a_silent_ok() -> None:
+    """Owed pictures name the debt: `unmeasured` with the count, never a bare `ok`."""
+    import datetime as dt
+
+    from app.services import source_state
+
+    now = dt.datetime(2026, 12, 17, 12, 0, tzinfo=dt.UTC)
+    state, reason = source_state.persisted_state(
+        last_status="ok",
+        last_error=None,
+        next_fetch_at=None,
+        pending=0,
+        owed_pictures=2,
+        now=now,
+    )
+    assert state == source_state.OWED
+    assert reason == {"kind": "picture", "code": "unmeasured", "params": {"count": 2}}
+
+
 def test_a_deferred_source_is_named_not_silent() -> None:
     import datetime as dt
 

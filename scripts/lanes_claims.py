@@ -379,11 +379,13 @@ def shared_dirs() -> list[str]:
     this is the line that makes the choice visible before it costs anybody ten minutes.
     """
     try:
-        import evidence  # pyrefly: ignore[missing-import] - a sibling script
+        # `from scripts import evidence`, never a bare `import evidence`: the repo's tracked
+        # `evidence/` directory is a namespace package, and once any consumer caches it in
+        # sys.modules a bare import returns that namespace (no `shared_checkout`) — the listing
+        # printed NOT MEASURED instead of the dirs (PR #129's land-suite reds).
+        from scripts import evidence
 
-        checkout = evidence.shared_checkout(  # pyrefly: ignore[missing-attribute] - a sibling script
-            ledger.ROOT
-        )
+        checkout = evidence.shared_checkout(ledger.ROOT)
     except Exception as error:  # a wrong line must never hide the ledger
         return [f"shared  NOT MEASURED (evidence root: {type(error).__name__}: {error})"]
     lines: list[str] = []

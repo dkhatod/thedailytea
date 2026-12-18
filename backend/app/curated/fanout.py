@@ -168,31 +168,18 @@ def _run_slice(child: Any, chunk: Sequence[Callable[[], Any]]) -> None:
 
 
 def resolve_width(configured: int | None = None) -> int:
-    """The fan-out width for this process: explicit > env > Settings > the capacity rung."""
+    """The fan-out width for this process: explicit > env > the capacity rung.
+
+    A `.env`/`Settings` width is the app layer's to supply (`app.compose_families.compose_workers`)
+    and reaches here as `configured`: the curated engine imports no app layer, so no
+    `app.config` import lives below this contract.
+    """
     if configured is not None and configured > 0:
         return min(MAX_WORKERS, int(configured))
     raw = os.environ.get(ENV, "").strip()
     if raw.isdigit() and int(raw) > 0:
         return min(MAX_WORKERS, int(raw))
-    from_settings = _settings_width()
-    if from_settings > 0:
-        return from_settings
     return _capacity_width()
-
-
-def _settings_width() -> int:
-    """`Settings.compose_workers` (0 when unset, or when configuration cannot load).
-
-    The setting is declared with `TDT_COMPOSE_WORKERS` as its alias and reads `.env`; the
-    environment check above already covers a live variable, so this is how a value in `.env`
-    or an injected `Settings` reaches the executor.
-    """
-    try:
-        from app.config import load_settings
-
-        return min(MAX_WORKERS, max(0, int(load_settings().compose_workers)))
-    except Exception:
-        return 0
 
 
 def _capacity_width() -> int:

@@ -398,9 +398,12 @@ def events_path(root: Path = ROOT) -> Path:
     override = os.environ.get("TDT_LIFE_EVENTS", "").strip()
     if override:
         return Path(override).expanduser().resolve()
-    from evidence import shared_checkout  # pyrefly: ignore[missing-module-attribute]
+    # `from scripts import evidence`, never a bare `from evidence import …`: the tracked
+    # `evidence/` directory is a namespace package once cached in sys.modules (see
+    # `lanes_claims.shared_dirs` for the PR #129 failure).
+    from scripts import evidence
 
-    return shared_checkout(root) / ".cache" / "tdt-visibility" / EVENT_NAME
+    return evidence.shared_checkout(root) / ".cache" / "tdt-visibility" / EVENT_NAME
 
 
 def read_events(path: Path) -> list[dict[str, Any]]:

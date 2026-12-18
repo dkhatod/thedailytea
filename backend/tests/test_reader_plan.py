@@ -111,6 +111,16 @@ def load_lead() -> dict[str, Any]:
     return json.loads(LEAD.read_text())
 
 
+def test_the_projection_keeps_the_refs_and_blocks_the_reader_reads() -> None:
+    """`seenItemIds` reads page.refs and `mapFramePage` reads page.blocks; keep both projected."""
+    lead = load_lead()
+    page = lead["pages"][0]
+    page["refs"] = {"d-reading-r1": page["n"]}
+    projected = reader_plan.reader_plan(lead)
+    assert projected["pages"][0]["refs"] == {"d-reading-r1": page["n"]}
+    assert projected["pages"][0].get("blocks") == page.get("blocks")
+
+
 def test_the_projection_is_pinned_to_the_page_plan_read_keys() -> None:
     """The wire keeps exactly what page-plan.ts declares, and nothing it does not."""
     plan_keys = set(interface_fields("PagePlan"))

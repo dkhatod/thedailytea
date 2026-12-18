@@ -31,22 +31,10 @@ count = 3
 reason = "the parameter-inputs reader reaches a parser's attributes through a dict it builds at run time; the three sites are the reader's own fields on that dict, and narrowing the dict instead would make every parameter proof a typed literal it is not."
 
 [[suppression]]
-file = "scripts/lanes_claims.py"
-kind = "missing-attribute"
-count = 1
-reason = "`evidence` arrives on the runtime path, so its module attributes exist at import and pyrefly cannot see them"
-
-[[suppression]]
 file = "scripts/test_value.py"
 kind = "unsupported-operation"
 count = 1
 reason = "the filter one line up drops the None rows, so the negation pyrefly flags is never reached with None"
-
-[[suppression]]
-file = "scripts/life_sources.py"
-kind = "missing-module-attribute"
-count = 1
-reason = "`shared_checkout` is added to the sibling `evidence` module at run time, after the stub pyrefly reads"
 
 [[suppression]]
 file = "scripts/explain.py"

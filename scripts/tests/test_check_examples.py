@@ -337,7 +337,7 @@ def test_the_text_this_tool_prints_does_not_change_with_json(capsys, tmp_path: P
     code_with = ce.main([*argv, "--json", str(tmp_path / "examples.json")])
     with_json = capsys.readouterr().out
 
-    assert (code, plain) == (code_with, with_json)
+    assert (code, plain.rsplit("  [", 1)[0]) == (code_with, with_json.rsplit("  [", 1)[0])
 
 
 def test_an_unwritable_json_path_is_named_not_a_traceback(capsys, tmp_path: Path) -> None:

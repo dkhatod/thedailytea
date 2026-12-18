@@ -13,7 +13,6 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, cast
 
-from app.compose_families import OnStage
 from app.curated.contracts.absence import withdraw
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -66,7 +65,7 @@ from .plan import page_plan
 from .pour import pour
 from .sections import build, lead_on_cover
 from .settlement import settled_plan
-from .stage_timer import timed
+from .stage_timer import OnStage, timed
 from .versions import require_current_inputs
 
 

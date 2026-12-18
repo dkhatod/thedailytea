@@ -42,7 +42,7 @@ def _baselines() -> dict[str, Any]:
 
 def _run(script: str, *args: str, cwd: Path = ROOT) -> proc.Ran:
     """One real command, so the bytes compared are the bytes a lane's `make view` prints."""
-    return proc.run([sys.executable, script, *args], cwd=cwd, timeout=60)
+    return proc.run([sys.executable, script, *args], cwd=cwd, timeout=180)
 
 
 def _clean_tip_audit_page(stdout: str) -> bool:

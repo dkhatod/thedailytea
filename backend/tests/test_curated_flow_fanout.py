@@ -199,16 +199,23 @@ def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> N
 
 
 def test_a_settings_value_reaches_the_executor_and_env_overrides_it(monkeypatch) -> None:
-    """A `.env`/`Settings` value reaches the executor when the env is unset; env wins."""
+    """A `.env`/`Settings` value reaches the executor through the app layer; env wins.
+
+    The curated engine imports no app layer, so `app.compose_families.compose_workers()` reads
+    Settings and hands the width in; the engine's own env rung still overrides it.
+    """
+    from app.compose_families import compose_workers
+
     monkeypatch.delenv(fanout.ENV, raising=False)
     monkeypatch.setattr("app.config.load_settings", lambda: _settings(compose_workers=3))
-    assert fanout.resolve_width() == 3
-    executor = fanout.executor()
+    assert compose_workers() == 3
+    executor = fanout.executor(compose_workers())
     assert isinstance(executor, fanout.ProcessExecutor)
     assert executor.width == 3
     monkeypatch.setenv(fanout.ENV, "1")
-    assert fanout.resolve_width() == 1
-    assert isinstance(fanout.executor(), fanout.SerialExecutor)
+    assert compose_workers() == 0
+    assert fanout.resolve_width(compose_workers()) == 1
+    assert isinstance(fanout.executor(compose_workers()), fanout.SerialExecutor)
 
 
 def test_the_walk_serial_fallback_gives_the_same_paper_as_the_batch() -> None:
