@@ -216,8 +216,10 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B,
-#: 87 checks) is exact where the tree is clean; **four** entries below are **observed ranges
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B) is exact
+#: where the tree is clean and its `tip-audit checks` denominator is derived live from
+#: `tip_audit.checked_count()` (the same six checks the walls page grades), never a recorded
+#: integer another lane must hand-bump; **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes a coworktree
 #: clean worktree that carries `harness-local/`; a bare `git worktree add` gives 7 904 B, below
@@ -233,7 +235,6 @@ RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 413,
-    "tip-audit checks": 87,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
     "quick": {"min": 35900, "max": 36400},
@@ -461,7 +462,9 @@ def flag_count(flag: str) -> int:
 
 
 def measure_pages() -> dict[str, object]:
-    """Re-measure the cheap deterministic page baselines (`explain`) and its catalogue header."""
+    """Re-measure the cheap deterministic baselines (`explain`, its catalogue, the walls count)."""
+    from scripts import tip_audit  # after ROOT is on sys.path; the walls page owns its own checks
+
     bytes_out: dict[str, int] = {}
     brief = ""
     for key, args in (
@@ -484,6 +487,9 @@ def measure_pages() -> dict[str, object]:
     if found:
         keys = ("gates", "targets", "with_entry", "aliases", "non_gate", "unclassified")
         catalogue = dict(zip(keys, (int(g) for g in found.groups()), strict=True))
+    # The walls page's clean-tree denominator, derived from the six checks it grades: a new
+    # sabotage catalogue or parameter-proofs row moves this pin through `rederive.py`.
+    bytes_out["tip-audit checks"] = tip_audit.checked_count(ROOT)
     return {"bytes": bytes_out, "explain_catalogue": catalogue}
 
 
@@ -594,11 +600,12 @@ def consumers(needle: str) -> dict[str, object]:
     files = str(ran.stdout).split()
     buckets: dict[str, list[str]] = {"code": [], "docs": [], "tests": [], "records": []}
     for f in files:
-        skip = ("docs/projection-layer-design.md", "scripts/tests/test_projection_census.py")
-        # STATE.md is not a consumer: every lane rewrites it and the land train rewrites it after
-        # re-derive, so counting it made the census depend on one lane's prose.
-        if f == "STATE.md" or f in skip or f.startswith("evidence/projection/"):
-            continue
+        if f in (
+            "docs/projection-layer-design.md",
+            "STATE.md",
+            "scripts/tests/test_projection_census.py",
+        ) or f.startswith("evidence/projection/"):
+            continue  # the census, its pinning test, doc and mutable STATE are not consumers
         if f.startswith("docs/") or (f.endswith(".md") and not f.startswith("evidence/")):
             buckets["docs"].append(f)
         elif "/tests/" in f or f.startswith("scripts/tests") or "test_" in Path(f).name:
