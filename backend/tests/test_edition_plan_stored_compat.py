@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -69,15 +70,14 @@ STORED_PLAN: dict[str, object] = {
 async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
-    """A frozen plan is served as it was stored, not re-validated into a 500.
+    """A frozen plan still answers 200, and the wire drops fields the reader never draws.
 
     The contract drops a field when nothing draws it any more, and `SCHEMA_VERSION` stays
     because a plan stored before that removal "validates and draws exactly as it did"
-    (`contracts/page_plan.py`). The read must keep that promise: the stored plan is the
-    immutable artifact the reader draws (ADR-0089 §6), so a field the current contract no
-    longer names is still the reader's to ignore, never a failure. Measured on the dev
-    paper's edition No. 5: 477 primitives carried the removed `hard_edge` and 30 pages the
-    removed `continued_on`, so the plan read answered 500 and the reader drew nothing.
+    (`contracts/page_plan.py`). The read must not re-validate the stored row into a 500
+    (measured on the dev paper's edition No. 5: 477 primitives carried the removed
+    `hard_edge` and 30 pages the removed `continued_on`). The reader wire projects both
+    away (ADR-0197); the stored row keeps them as the judge/critic view.
     """
     user = await make_user(session)
     profile_id = await seed_profile(session, user_id=user)
@@ -114,5 +114,13 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
     assert response.headers["ETag"]
     assert "private" in response.headers["cache-control"]
     page = body["page_plan"]["pages"][0]
-    assert page["continued_on"] == "P9", "the stored page field survives the read"
-    assert page["primitives"][0]["hard_edge"] is True, "and so does the primitive's"
+    assert page["n"] == 1 and page["role"] == "contents"
+    assert "continued_on" not in page, "a field the reader never reads is off the wire"
+    assert "hard_edge" not in page["primitives"][0]
+    stored = await EditionPagePlanRepo(session, user_id=user).read(
+        edition_id=edition_id, frame_id="a4"
+    )
+    assert stored is not None
+    judge = cast("dict[str, Any]", stored)
+    assert judge["pages"][0]["continued_on"] == "P9", "the judge view keeps the stored field"
+    assert judge["pages"][0]["primitives"][0]["hard_edge"] is True

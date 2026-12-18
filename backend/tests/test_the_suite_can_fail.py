@@ -151,7 +151,7 @@ def test_no_conftest_shadows_a_shared_fixture() -> None:
 
 def test_the_conftest_owner_set_includes_a_fixture_brought_by_import() -> None:
     """`stack` is a conftest fixture through an import, not through `__all__`."""
-    assert {"stack", "database", "client", "page_ceiling"} <= conftest_owned_fixtures()
+    assert {"stack", "database", "client", "migration_database"} <= conftest_owned_fixtures()
 
 
 def test_the_conftest_guard_fires_on_a_nested_copy(tmp_path: Path) -> None:

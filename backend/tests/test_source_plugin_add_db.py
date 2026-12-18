@@ -23,7 +23,7 @@ from app.plugins.sdk import RenderedPage
 from app.services.plugins import record_loaded_plugins
 from app.worker import work_tick
 from tests.feeds import FakeWeb, sign_up
-from tests.source_plugin_support import _listed, _post_with_worker, pin_legacy_composer
+from tests.source_plugin_support import _cover_png, _listed, _post_with_worker
 
 pytestmark = pytest.mark.slow
 
@@ -461,11 +461,12 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
 ) -> None:
     """ADR-0045 end to end: add by username, check it, generate, read the paper.
 
-    The default layout prints all three parts: a new episode, the day's
-    "coming up" box and a trending title.
+    The layout prints the episode, the "coming up" box and the trend; covers are
+    served because the curated engine measures a picture before a first edition.
     """
     await sign_up(api, users)
     web.bodies["graphql.anilist.co"] = _anilist_answer()
+    web.bodies["s4.anilist.co"] = _cover_png()
 
     r = await _post_with_worker(
         api,
@@ -488,7 +489,6 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
     assert settings["config"]["trending_manga"] is False
 
     paper = (await api.get("/v1/profiles/default")).json()["id"]
-    await pin_legacy_composer(database, paper)
     r = await api.post(f"/v1/profiles/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:

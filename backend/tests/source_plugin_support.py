@@ -1,8 +1,7 @@
-"""The harness shared by the source-plugin add DB tests (fixtures, worker tick, composer pin).
+"""The harness shared by the source-plugin add DB tests (fixtures and the worker tick).
 
 Split from the two test modules so both keep one copy of the worker fixture and the add round
-trip, and so the legacy-composer pin (migration 0042 made curated the default; its edition detail
-deliberately carries no item text, ADR-0090/0089 §7) has one home.
+trip; the paper is composed by the one curated engine (ADR-0088 am.38).
 """
 
 from __future__ import annotations
@@ -11,7 +10,6 @@ import asyncio
 from typing import Any
 
 import httpx
-from sqlalchemy import text
 
 from app.db import Database
 from app.plugins.host import LoadedPlugin
@@ -45,10 +43,16 @@ async def _listed(api: httpx.AsyncClient) -> list[dict]:
     return (await api.get(f"/v1/profiles/{paper}/sources")).json()
 
 
-async def pin_legacy_composer(database: Database, profile_id: str) -> None:
-    """Pin one paper to the legacy composer for the cases that assert its printed output."""
-    async with database.session_factory() as session:
-        await session.execute(
-            text("UPDATE profiles SET composer = 'legacy' WHERE id = :p"), {"p": profile_id}
-        )
-        await session.commit()
+def _cover_png() -> bytes:
+    """A textured cover the curated picture facts accept: a flat fill refuses as void."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (1200, 800), (245, 245, 245))
+    draw = ImageDraw.Draw(image)
+    for x in range(0, 1200, 80):
+        draw.rectangle([x, 0, x + 39, 800], fill=(20, 30, 40))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()

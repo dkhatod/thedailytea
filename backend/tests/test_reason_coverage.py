@@ -344,6 +344,7 @@ def by_area(sites: dict[str, list[Site]]) -> dict[str, list[str]]:
 #: fails `test_the_allowlist_is_live`, so this list can only shrink. Each reason names the test
 #: that would remove the line, because "uncovered" alone is not a plan.
 ALLOWLIST: dict[str, str] = {
+    # -- composition: the contract that refuses to publish an unprintable plan ----------
     # -- curated.contracts ------------------------------------------------------------------
     "no_address": "a PictureRefusal member a form states through a variable",
     "style.furniture_role_in_a_block": "a furniture role inside a block; needs a block-rows case",

@@ -18,16 +18,14 @@ used everywhere.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from app.compose_families import OnStage
 from datetime import date, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compose_families import OnStage
 from app.repositories.editions import (
     EditionReadRepo,
     EditionWriteRepo,
@@ -35,6 +33,7 @@ from app.repositories.editions import (
 )
 from app.repositories.page_plans import EditionPagePlanRepo
 from app.services import curated_compose
+from app.services.compose_key import evaluation_key as evaluation_key
 from app.services.edition_writer import write_edition
 
 
@@ -100,31 +99,6 @@ class Composed:
         )
 
 
-def evaluation_key(
-    frozen_layout: Mapping[str, object], frozen_sources: Mapping[str, object]
-) -> str:
-    """Fingerprint of the inputs this decision was made under (slice B3).
-
-    Layout plus each source's identity and priority — the per-paper choices
-    a reader can change between editions. Volatile snapshot fields (pool
-    freshness, paywall counts) are excluded: they describe the material,
-    not the instructions, and including them would mint a new key for
-    unchanged instructions every day.
-    """
-    sources = {
-        alias: {"source_id": entry.get("source_id"), "priority": entry.get("priority")}
-        for alias, entry in sorted(frozen_sources.items())
-        if isinstance(entry, Mapping)
-    }
-    payload = json.dumps(
-        {"layout": frozen_layout, "sources": sources},
-        sort_keys=True,
-        separators=(",", ":"),
-        default=str,
-    )
-    return hashlib.sha256(payload.encode()).hexdigest()
-
-
 class ComposeService:
     """Composes one edition for one paper. The session's transaction is the
     caller's; `compose()` writes everything and returns the edition id."""
@@ -156,6 +130,13 @@ class ComposeService:
         printing a second issue (slice C). Without a key, every call is its
         own act, as before.
         """
+        if request_key is not None:
+            profile = await self._reads.lock_profile(profile_id)
+            prior = await self._writes.find_publication(
+                user_id=profile.user_id, profile_id=profile_id, request_key=request_key
+            )
+            if prior is not None:
+                return prior
         composed = await self.plan(profile_id, now=now, trigger=trigger)
         if after_plan is not None:
             await after_plan(composed)

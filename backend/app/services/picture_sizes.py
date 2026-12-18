@@ -36,8 +36,6 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
-import httpx
-
 from app.core.picture_quality import Quality
 from app.curated.contracts.picture_facts import (
     PictureCapacity,
@@ -70,6 +68,7 @@ from app.services.picture_passes import (  # noqa: F401 - the budgets are re-exp
     _state_enlargement,
     _state_subject,
 )
+from app.services.picture_whole import _whole_from as _whole_from
 
 #: The largest file a decode will spend bytes on. A picture past this states its header size
 #: and no sharpness, and the facts record `unmeasured_reason: refused` rather than `missing`.
@@ -334,31 +333,3 @@ def _state_size(picture: dict[str, Any], quality: Quality, url: str) -> None:
         }
     picture["width"], picture["height"] = quality.px_w, quality.px_h
     picture["px_source"] = "decoded"
-
-
-def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:
-    """A whole-file fetch over the run's client, for a decode. Failure is empty, never a raise.
-
-    The body is read in chunks and abandoned past `MAX_DECODE_BYTES`, so a 12 MB original
-    costs the first 8 MB and then answers `refused` instead of filling the run's memory —
-    or, worse, growing a `missing` fact out of a cost decision.
-    """
-
-    async def fetch(url: str) -> Decoded:
-        try:
-            async with http.stream("GET", url, headers={"Accept": "image/*"}) as response:
-                if response.status_code >= 400:
-                    return Decoded(empty=True)
-                stated = response.headers.get("content-length", "")
-                if stated.isdigit() and int(stated) > MAX_DECODE_BYTES:
-                    return Decoded(refused=True)
-                chunks = bytearray()
-                async for chunk in response.aiter_bytes():
-                    chunks += chunk
-                    if len(chunks) > MAX_DECODE_BYTES:
-                        return Decoded(refused=True)
-                return Decoded(body=bytes(chunks))
-        except (httpx.HTTPError, TimeoutError):
-            return Decoded()
-
-    return fetch

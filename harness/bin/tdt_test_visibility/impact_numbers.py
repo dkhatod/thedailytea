@@ -112,7 +112,7 @@ def escape_scores(
 ) -> list[dict]:
     """The last ``limit`` recorded shadow selections, each scored by ``compute_escapes``.
 
-    One query, one scorer: ``escape_report`` sums these and ``scripts/escape_rate.py`` prints
+    One query, one scorer: ``escape_report`` sums these and the escape-rate line prints
     them per landing, so the set of selections scored and the rule that scores each cannot
     drift between the line and the page. The shadow selector's nodeid-level modes only:
     `verify-changed` logs file-level selections (`verify-changed:*`), and scoring a file path
