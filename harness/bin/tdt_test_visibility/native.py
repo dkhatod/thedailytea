@@ -34,9 +34,9 @@ def junit_key(nodeid: str) -> str:
     """Mirror pytest's mangle_test_address for JUnit classname/name matching."""
     path, bracket, params = nodeid.partition("[")
     names = path.split("::")
-    names[0] = re.sub(r"\.py$", "", names[0].replace("/", "."))
-    names[-1] += bracket + params
-    return "::".join(names)
+    file_part = re.sub(r"\.py$", "", names[0].replace("/", "."))
+    dotted = ".".join([file_part, *names[1:-1]])
+    return f"{dotted}::{names[-1]}{bracket}{params}"
 
 
 def parse_junit(path: Path) -> NativeReport:
