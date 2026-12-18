@@ -28,9 +28,9 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   its fixtures and an explicit `xfail(strict=False)` fail the gate, in
   `backend/tests/test_the_suite_can_fail.py`.
 - **CI gates:** the **landing floor verb** first. On every pull request and push the
-  `backend` job runs `make land-check BASE="$COMPARE_BASE"` — the seven floor stages (the
-  HEAD-stamp signal, owner tests by the diff, parity trio, `check_sizes --changed`, static
-  delta, pins re-derived, `tip-audit --require-tip`), one line each. `COMPARE_BASE` is the seam gate's own
+  `backend` job runs `make land-check BASE="$COMPARE_BASE"` — the six floor stages (owner
+  tests by the diff, parity trio, `check_sizes --changed`, static delta, pins re-derived,
+  `tip-audit --require-tip`), one line each. `COMPARE_BASE` is the seam gate's own
   expression: the PR base sha for `pull_request`, the push's `before` sha for pushes (a
   new-branch push has `before` = `0000…`, which the floor refuses exit 2 NOT MEASURED,
   never guesses; a force-push's old `before` sha may be absent from a fetch-depth: 0
@@ -57,8 +57,8 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   and the `backend` job installs the frontend tree and Chromium before the floor because the
   floor's `verify-changed` fallback runs `make tests-fe`, which launches the `@smoke` Playwright
   subset (and any selected `.e2e.ts`); without the browser PR #129's owner-tests exited 2 on
-  `Executable doesn't exist`. `harness/tests/test_verify_jobs.py` holds both installs before the
-  floor. verify.yml sets workflow-level
+  `Executable doesn't exist`. `harness/tests/test_verify_jobs_browser.py` holds the browser
+  install before the floor. verify.yml sets workflow-level
   `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's sub-make directory banner is off in every
   child (it broke `test_first_minute`'s 18-line `make help` cap and `test_ops_verdicts`), and
   `scripts/verify_stages.py::stage_env` sets the same flag after its jobserver scrub;
@@ -90,15 +90,6 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `make verify-static-changed` when the diff touches `backend/app`) call the same script. The
   baseline is data; triage deletes dead code or whitelists a proven false positive
   (`make explain ARGS=ci-vulture-triage`).
-- **The tracked context map is compared with the tree by the stage, not by memory.**
-  `evidence/context-map.json` is written by `uv run python scripts/context_map.py --write` and
-  compared with the tree by `MAP_CHECK` (`context_map.py --check`, 0.21 s warm) in
-  `verify-static`, in the shared `SCOPED_STATIC` chain and in `verify-static-changed`'s
-  0-changed arm, so a stale map reds the lane's gate before a merge. Measured 18 Dec at
-  `08386e4eb`: 25 of 35 `visibility.data_edges` rows were stale and no gate read the file
-  (review `worklog-census-decouple-1`). The fix is `--write`, never a hand edit. A new lane
-  worklog is a markdown doc the link graph counts, so the commit that adds one also refreshes
-  the map (measured 18 Dec: +1 546 B of `orphan_bytes`, the gate reds until `--write`).
 - **The frontend gate runs `svelte-kit sync` first.** A direct `npx svelte-check` in a worktree that has never run sync reports every route's `./$types` import as missing (230 errors on 1 Dec), because `frontend/.svelte-kit/types/` is generated and untracked. `npm run check` does both (`svelte-kit sync && svelte-check`), and so does `make verify-fast`; a landing script that calls `npx svelte-check` directly must run `npx svelte-kit sync` (or `npm run check`) before it.
 - **A red set is compared by name, not by count.** `uv run python scripts/verify_tally.py
   --diff --changed lane/integration` runs only the test files that reach the modules a branch
