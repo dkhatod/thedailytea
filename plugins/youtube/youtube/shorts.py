@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 
-#: Shorts checks in flight at once. Each is one small HEAD; 8 covers a 15-video feed in two
-#: rounds while staying polite (the fetch layer paces and caps the host too).
-SHORTS_CONCURRENCY = 8
+#: Shorts checks in flight at once. Each is one small HEAD; 16 covers a 15-video feed in one
+#: wave (live 2026-12-17: 15 HEADs 2.65-3.19 s at 8, 1.61 s at 16) while the fetch layer's token
+#: bucket still paces the burst and caps the host.
+SHORTS_CONCURRENCY = 16
 
 
 async def _mark_shorts(ctx, videos: list[dict]) -> None:

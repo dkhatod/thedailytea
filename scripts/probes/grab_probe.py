@@ -22,7 +22,7 @@ What one issue records (`<out>/results.jsonl`, one row per issue):
 
 Usage (scratch DB seeded from the dev pool, never the dev DB):
 
-    DATABASE_URL=.../dailytea_rf1_1217 TDT_PERFORMANCE_DIR=/tmp/rf1/perf \\
+    DATABASE_URL=.../dailytea_rf1_1217 TDT_TELEMETRY_DIR=/tmp/rf1/perf \\
         uv run python scripts/probes/grab_probe.py --profile <uuid> --issue 1 --out /tmp/rf1
 """
 
@@ -410,9 +410,9 @@ async def main(args: argparse.Namespace) -> None:
         ComposeService.compose = stub_compose
 
     settings = load_settings()
-    perf_dir = settings.performance_dir
+    perf_dir = settings.telemetry_dir
     if not perf_dir:
-        raise SystemExit("TDT_PERFORMANCE_DIR is not set")
+        raise SystemExit("TDT_TELEMETRY_DIR is not set")
     loaded, failed = register_plugins(PLUGINS, settings.plugins_dir)
     plugins = {p.manifest.id: p for p in loaded}
     engine = db.create_async_engine_from_settings(settings)

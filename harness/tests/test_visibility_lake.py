@@ -369,8 +369,8 @@ def test_prune_respects_keep_age_and_never_zero(tmp_path: Path, home: Path) -> N
         conn.executemany(
             "INSERT INTO spans VALUES (?, ?, ?, ?, ?, ?)",
             [
-                ("1", "compose", 10, "ok", None, now_ms),
-                ("2", "compose", 10, "ok", None, now_ms - 200 * 86400_000),
+                ("1", "compose", 10, "ok", "", now_ms),
+                ("2", "compose", 10, "ok", "", now_ms - 200 * 86400_000),
             ],
         )
         pruned = lake.prune_lake(conn, keep_runs=2, max_age_days=90)

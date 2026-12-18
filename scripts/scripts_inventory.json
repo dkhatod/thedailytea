@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 186,
+  "count": 192,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -8,7 +8,9 @@
       "lines": 4,
       "callers": {
         "make": [],
-        "scripts": [],
+        "scripts": [
+          "scripts/probes/compose_bench.py"
+        ],
         "tests": [
           "backend/tests/test_migrate.py",
           "scripts/edition_reel/tests/test_page_shots.py",
@@ -22,7 +24,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "package of scripts/tests/test_vocab.py"
+        "via": "package of scripts/tests/test_vulture_ratchet.py"
       },
       "last_change": "2026-12-13"
     },
@@ -300,6 +302,59 @@
       },
       "last_change": "2026-12-15"
     },
+    "check_perf": {
+      "role": "gate",
+      "owner": "composition",
+      "lines": 389,
+      "callers": {
+        "make": [
+          "check-perf",
+          "verify-static"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_check_perf.py",
+          "scripts/tests/test_check_perf_bytes.py"
+        ],
+        "docs": [
+          "docs/harness/PERF.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_perf*.py"
+      ],
+      "test": "scripts/tests/test_check_perf.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static"
+      },
+      "last_change": null
+    },
+    "check_perf_rules": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 108,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_perf.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_perf*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_perf.py"
+      },
+      "last_change": null
+    },
     "check_read_cut": {
       "role": "gate",
       "owner": "docs",
@@ -512,7 +567,7 @@
     "check_sizes_write": {
       "role": "library",
       "owner": "sizes",
-      "lines": 43,
+      "lines": 46,
       "callers": {
         "make": [],
         "scripts": [
@@ -1154,7 +1209,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 263,
+      "lines": 293,
       "callers": {
         "make": [],
         "scripts": [
@@ -1261,7 +1316,7 @@
     "explain_non_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 671,
+      "lines": 663,
       "callers": {
         "make": [],
         "scripts": [
@@ -1304,10 +1359,31 @@
       },
       "last_change": "2026-12-17"
     },
+    "explain_non_gates_probes": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 56,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_non_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_non_gates.py"
+      },
+      "last_change": null
+    },
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 15,
+      "lines": 18,
       "callers": {
         "make": [],
         "scripts": [
@@ -1327,6 +1403,27 @@
       },
       "last_change": "2026-12-17"
     },
+    "explain_provenance_perf": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 16,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_provenance.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_provenance.py"
+      },
+      "last_change": null
+    },
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
@@ -1334,7 +1431,8 @@
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/explain_provenance.py"
+          "scripts/explain_provenance.py",
+          "scripts/explain_provenance_perf.py"
         ],
         "tests": [],
         "docs": [
@@ -2469,6 +2567,7 @@
           "scripts/explain_discovery_pages.py",
           "scripts/explain_non_gates.py",
           "scripts/explain_non_gates_lane.py",
+          "scripts/explain_non_gates_probes.py",
           "scripts/explain_targets.py",
           "scripts/reachable_graph.py"
         ],
@@ -2585,6 +2684,7 @@
         "scripts": [],
         "tests": [],
         "docs": [
+          "docs/composition-engine-operating.md",
           "docs/development-setup.md"
         ],
         "ci": [
@@ -3757,6 +3857,7 @@
         "scripts": [
           "scripts/sabotage_catalogue.py",
           "scripts/sabotage_catalogue_gates.py",
+          "scripts/sabotage_catalogue_perf.py",
           "scripts/sabotage_selftest.py",
           "scripts/tip_audit.py",
           "scripts/tip_stamps.py"
@@ -3806,7 +3907,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 639,
+      "lines": 641,
       "callers": {
         "make": [],
         "scripts": [
@@ -3823,6 +3924,27 @@
         "via": "import from scripts/sabotage_catalogue.py"
       },
       "last_change": "2026-12-17"
+    },
+    "sabotage_catalogue_perf": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 78,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage_catalogue_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage_catalogue_gates.py"
+      },
+      "last_change": null
     },
     "sabotage_discovery": {
       "role": "library",
@@ -4500,7 +4622,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 691,
+      "lines": 694,
       "callers": {
         "make": [
           "trial-report"
@@ -4878,7 +5000,8 @@
         ],
         "tests": [
           "scripts/tests/test_stage_env.py",
-          "scripts/tests/test_verify_stages.py"
+          "scripts/tests/test_verify_stages.py",
+          "scripts/tests/test_verify_stages_env.py"
         ],
         "docs": [
           "docs/projection-layer-design.md",
@@ -4998,6 +5121,37 @@
         "via": "make vocabulary"
       },
       "last_change": "2026-12-15"
+    },
+    "vulture_ratchet": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 173,
+      "callers": {
+        "make": [
+          "verify-static"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_vulture_ratchet.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-and-deployment.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml"
+        ]
+      },
+      "selftest": [
+        "excluded:scripts/vulture_ratchet.py"
+      ],
+      "test": "scripts/tests/test_vulture_ratchet.py",
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/nightly.yml"
+      },
+      "last_change": null
     },
     "worktree_provision": {
       "role": "library",

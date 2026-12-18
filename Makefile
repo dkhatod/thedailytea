@@ -35,17 +35,16 @@ setup-check:
 # Ports come from .env (API_PORT, WEB_PORT); defaults 8000/5173.
 API_PORT := $(or $(shell sed -n 's/^API_PORT=//p' .env 2>/dev/null),8000)
 WEB_PORT := $(or $(shell sed -n 's/^WEB_PORT=//p' .env 2>/dev/null),5173)
-TDT_PERFORMANCE_DIR ?= $(CURDIR)/harness-local/performance
 
 .PHONY: dev-api dev-web dev-worker
 dev-api:
-	TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
+	uv run uvicorn app.main:create_app --factory --reload --port $(API_PORT)
 
 dev-web:
 	cd frontend && npm run dev
 
 dev-worker:
-	RUN_WORKER=1 TDT_PERFORMANCE_DIR="$(TDT_PERFORMANCE_DIR)" uv run python -m app.worker
+	RUN_WORKER=1 uv run python -m app.worker
 
 # --- The faces (§8: every face is a style row) ---
 # A build step, not a hand run: the cuts and their width tables, then the reader's sheet.
@@ -74,6 +73,16 @@ setup-browsers:
 # scripts/check_sizes.py.
 check-sizes:
 	uv run python scripts/check_sizes.py
+
+# The perf gate: the measured eval snapshot (harness/perf/eval.json) against the committed
+# baseline pin (scripts/perf_baseline.json), JSON vs JSON, ~0.05 s, CI-safe (no database). Red
+# names the family share or the journey numbers; exit 2 is NOT MEASURED / NOT COMPARABLE (a
+# re-frozen pool is a new baseline, never a green comparison). `--write` records lower values
+# only; a raise needs {reason, owner, expiry} in scripts/perf_raise_reasons.json. The loop and
+# its limits are docs/harness/PERF.md; `make explain ARGS=check-perf` says the same to a stranger.
+.PHONY: check-perf
+check-perf:
+	uv run python scripts/check_perf.py $(ARGS)
 
 # A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
 # files this change grew (its verdict), then the branch's counts as debt that never enters the exit
@@ -236,20 +245,38 @@ ifeq ($(strip $(FILES)),)
 # Vulture at 100% only: 100% means statically provable dead code (unused
 # parameters/variables — the class the spike census actually found).
 # Unused functions rate 60% (they could be called dynamically) and @60
-# measured ~30% precision on backend/app (530 findings, spike verdict) —
-# nightly-triage material, never a gate. False positives are suppressed
-# by name in backend/vulture_whitelist.py, one entry per mechanism.
+# measured ~30% precision on backend/app (530 findings, spike verdict), too
+# noisy to fail on the known-dead set. False positives are suppressed by name
+# in backend/vulture_whitelist.py, one entry per mechanism.
+#
+# Then the @60 ratchet (scripts/vulture_ratchet.py — one owner shared with the
+# nightly vulture-triage job and verify-static-changed): fails ONLY on findings
+# NEW vs backend/vulture_baseline.txt (497 lines, 482 findings; data, shrinkable
+# by deleting code). 1.4 s warm, measured 16 Dec: a new unused def reds at
+# commit time, not the next night.
 	uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 100
+	uv run python scripts/vulture_ratchet.py
 # On failure, name the checker. On 15 Dec a laptop printed 60 errors from this line and CI printed
 # 57 from the same tree, and neither log said which pyrefly produced the count, so "the tree got
 # worse" and "the checker changed" looked the same. The specifier is exact in pyproject.toml now;
 # this makes the version visible in the one place a reader of a red gate actually looks.
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
+	uv run python scripts/check_perf.py
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
 	@$(CARD_CHECK)
 	$(call SCOPED_STATIC,$(FILES))
+# The @60 ratchet is a whole-tree check (1.4 s warm, measured 16 Dec), so the scoped form runs it
+# only when a changed file is under backend/app; a docs/scripts-only lane is told it was skipped,
+# never handed a bare green. Kept out of SCOPED_STATIC so sabotage discovery reads the linters
+# there unchanged.
+	@if [ -n "$(filter backend/app/%,$(FILES))" ]; then \
+		echo "verify-static (scoped): vulture @60 ratchet (FILES touches backend/app)"; \
+		uv run python scripts/vulture_ratchet.py; \
+	else \
+		echo "verify-static (scoped): vulture @60 ratchet skipped — no file in FILES is under backend/app"; \
+	fi
 endif
 
 # The lane's own gate: the scoped form above over the python files this branch
@@ -301,6 +328,12 @@ verify-static-delta:
 # guard, not `$(BASE)`. Shared by `verify-static-changed` and `verify-changed`: one answer to "did a
 # human name a base?", because the composed gate and its static stage must not resolve it twice.
 CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+# The scoped gate's @60 ratchet rule, in one place for both arms of verify-static-changed: the
+# ratchet is a whole-tree check (scripts/vulture_ratchet.py, 1.4 s warm, measured 16 Dec), so it
+# runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the
+# file list selected, and `git diff` catches a deletion, which the file list (existing files
+# only) cannot. Outside SCOPED_STATIC so sabotage discovery reads the linters there unchanged.
+VULTURE_RATCHET_SCOPED = touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
@@ -312,6 +345,7 @@ verify-static-changed:
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
+		$(VULTURE_RATCHET_SCOPED); \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
@@ -319,6 +353,7 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
+	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
@@ -394,6 +429,37 @@ GRAB_OUT ?= /tmp/grab-probe
 .PHONY: grab-probe
 grab-probe:
 	uv run python scripts/probes/grab_probe.py --profile $(GRAB_PROFILE) --out $(GRAB_OUT) $(ARGS)
+# The compose bench (docs/composition-engine-operating.md; perf-loop design §1b). One warm-up
+# plus N issues on a throwaway DB seeded from the frozen pool, median compose span, family rows
+# the tree records, page-side identity. The pool is gitignored scratch:
+#
+#   make bench ARGS=--freeze-pool                    # once: copy the 16-source dev paper's pool
+#   make bench                                       # 1 warm-up + 5 issues, JSON to
+#                                                    # harness-local/performance/bench/run.json
+#   make bench ARGS="--record --label baseline"      # also write harness/perf/bench.json
+#   make bench ARGS="--dry-run"                      # validate the pool, create no database
+#
+# Not a gate: the answer is the JSON and the table, and exit 2 says NOT MEASURED (no pool, no
+# snapshot, n < 5 with --record). `make explain ARGS=bench` says so.
+.PHONY: bench
+bench:
+	uv run python scripts/probes/compose_bench.py $(ARGS)
+
+# The visible evaluation loop (docs/harness/PERF.md; perf-loop-design + ecosystem-scout §(b)):
+# scorecard (journeys x stages), bottleneck leaderboard and the 10x ladder. One command answers
+# "where does the reader's wait go, and how far are we from 10x?".
+#
+#   make eval                    # compose bench (1 warm-up + 5 issues, ~4-5 min) + span reads
+#   make eval ARGS=--fast        # 1 warm-up + 1 issue (~1.5-2 min) for the inner loop; no --record
+#   make eval ARGS=--record      # also write harness/perf/eval.json (the measured snapshot)
+#   make eval ARGS=--json        # raw samples first, table derived (tools re-grade from it)
+#   make eval ARGS="--bench-json PATH --perf-dir DIR"   # reuse a bench run / read a capture dir
+#
+# The table is the product, raw samples the evidence; `share %` is of the measured parent wall
+# (never a sum of p50s). A row with no measurement prints NOT MEASURED and why.
+.PHONY: eval
+eval:
+	uv run python scripts/probes/eval.py $(ARGS)
 
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already

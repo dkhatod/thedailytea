@@ -146,6 +146,22 @@ identical, pages identical apart from `edition_id`-derived hashes
 cross-day and cross-profile template wins are unmeasured; a template that changes a printed page on a
 second day or profile re-opens the family behind a measured gate.
 
+**Provisional — the walk reuses the crown's composed step and declines tie arrangements (16 December
+2026).** Re-measured on the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s):
+`search.crowns` recomposed the winning candidate's whole scale walk (20/20 exact `(frame, candidate,
+step)` duplicates, 439 ms/issue), and `news:brief_columns` never won (0/10 warm candidates, 0/12
+with the cold issue 0, 10/10 rank ties with `default`, 50/50 identical papers - `Built.arrangements`
+has no reader). `crowns` now reads `composed.scale_step`; `search.candidates` walks the default map
+only and `arrangement_offer.arrangement_offers` keeps the declared options, whose composes still
+count in the allowance denominator, so `layout.candidate_budget` keeps its bound and the trials stay
+at 10/issue. Paired
+before/after (same DB state, back-to-back): compose **p50 12.61 → 10.49 s** (−2.12 s, −16.8 %),
+composes 72 → 57/issue, `edition_items` identical, pages identical apart from `edition_id`-derived
+hashes, the only non-derived diff is `layout.arrangement.chosen`'s `params.tried` (one declined name)
+([ADR-0088 amendment 39](adr/0088-amendment-39-the-walk-reuses-the-crown-and-declines-tie-arrangements.md)).
+*Provisional:* non-default arrangement options are unmeasured beyond the news desk; a third option
+that changes a paper re-opens the decline. The `+0.5`/`+1.0` scale-step prune (1 010 ms/issue) waits
+on the budget-as-input design, because pruning the ladder drops the allowance denominator.
 **Confirmed — the merge bar is evidence about this change, not a green suite (owner's ruling,
 14 December 2026).** `make verdict` is the merge gate: for every module a change touches, an owner
 test executed at this sha must appear in the lake, and no failing nodeid may be absent from the
@@ -219,6 +235,25 @@ first finds the land merge whose parents include the lane tip (P2, or P1 when pa
 and only when none does, the newest merge whose subject names the lane at a word boundary; it takes
 `merge-base(tip, the other parent)`. If land's history has merges but none is this lane's the test
 reds; only a history with no merge commits at all (squashed) falls back to an ancestor of `HEAD`.
+
+**Confirmed — local telemetry is ON by default, one master switch and a kinds selector (16 December
+2026).** Owner ruling: "telemetry should be default on. We want data, we want visibility into our
+product." `Settings.telemetry` (`TDT_TELEMETRY`, default true) is the master switch;
+`Settings.telemetry_dir` (`TDT_TELEMETRY_DIR`; the legacy `TDT_PERFORMANCE_DIR`/`PERFORMANCE_DIR`
+aliases first shipped here were dropped the same day, see the ruling below) defaults to `<repo>/harness-local/performance`, the path `lake._performance_dir`
+already reads and both the API and worker write; `Settings.telemetry_kinds`
+(`TDT_TELEMETRY_KINDS`, default empty = all) selects `jobs`/`http`/`resources` through the single
+kind→table map in `backend/app/telemetry_kinds.py`. `TDT_TELEMETRY=false` or an empty directory
+leaves no directory, thread, middleware or SQL listener. Scheduled ingest now passes
+`on_source`/`on_stage`, and the lake `spans` primary key carries `source_id` (SCHEMA_VERSION 4,
+rebuilt in place with NULL → '') so concurrent sources in one millisecond stop colliding under
+`ON CONFLICT DO NOTHING`; `compose-stages` gains an `EMPTY_NOTES` sentence. Cost and limits are
+measured in [the design page](first-edition-performance-telemetry-design.md). **Provisional** on
+HTTP sampling: every request is recorded today; add sampling if real traffic fills the 64 MiB
+budget and `dropped` climbs.
+
+**Confirmed — one env name for the telemetry directory, no backward compat (16 December 2026).**
+Owner ruling: "no need for backward compat, legacy is deleted, we high velocity and lean." `TDT_TELEMETRY_DIR` is the only env name for `Settings.telemetry_dir`: `TDT_PERFORMANCE_DIR` and `PERFORMANCE_DIR` left `AliasChoices` in `backend/app/config_telemetry.py` and the lake's env fallback (`harness/bin/tdt_test_visibility/lake.py`), so `TDT_PERFORMANCE_DIR` is now refused like any unknown `TDT_*` name and the bare `PERFORMANCE_DIR` is ignored (it never carried the `TDT_` prefix). `make config --key telemetry_dir` lists only `TDT_TELEMETRY_DIR` and `TELEMETRY_DIR`.
 
 **Accepted — a context file states only what a gate pins or points at the owner (17 December 2026).**
 [ADR-0196](adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md): a `CONTEXT.md`

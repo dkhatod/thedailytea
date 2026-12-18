@@ -69,7 +69,7 @@ Three consequences hold everywhere below:
 | 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
 | 13 | Page end | `flow.page_end_mark.mark_cut_stories` (`flow/page_end_mark.py::mark_cut_stories`), `flow.page_end.fill_last_page` (`flow/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
-| 15 | Colophon | `flow.book._with_colophon` (`flow/book.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
+| 15 | Colophon | `flow.book_furniture._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
 | 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.page_names.align_folios` (`flow/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
@@ -137,6 +137,20 @@ carries (for example the poster-cover margin) are still code constants in `edito
   counts in the candidate-budget denominator so `layout.candidate_budget` keeps its bound and the
   editorial axis trials stay at 10/issue (**ADR-0088 amendment 38**). A department still prints the
   first-fit template its material opens on (`flow/deskflow.py::_composer`) and states `page.template`.
+- **Crowns reuse the composed incumbent step, and the tie arrangements are declined.** Re-measured on
+  the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s): `search.crowns` walked
+  the winning candidate's scale again through `best_at` (4/5 issues, 20/20 exact `(frame, candidate,
+  step)` duplicates, 439 ms/issue) and now reads `composed.scale_step` (`flow/book.py:567`);
+  `search.candidates` composes each printed desk's first `score.desk_options` name only, because
+  `Built.arrangements` has no reader - `news:brief_columns` won 0/10 warm candidates (0/12 with
+  the cold issue 0), tied `default`'s rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
+  template family) and the crown's reused step still count in the candidate-budget denominator, so
+  `layout.candidate_budget` keeps its bound and the trials stay at 10/issue (**ADR-0088 amendment
+  39**). Paired before/after: compose p50 12.61 → 10.49 s, composes 72 → 57 per issue,
+  `edition_items` identical, the only non-derived finding diff is `arrangement.chosen`'s `tried`.
+  The `+0.5`/`+1.0` scale steps were never chosen (0/30 unpinned `best_at`, 1 010 ms/issue) but
+  pruning them drops the ladder 5 → 3 and the allowance denominator with it (bound 5 → 3, trials
+  10 → 6/issue), so the prune waits on the budget-as-input design.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.
@@ -165,7 +179,7 @@ order, every day. A busy day gives a desk more room; it never moves the desk. A 
 prints one line in the contents and no page.
 
 `desk_page` (`flow/desks.py:98`) answers the page a desk starts on — the first page any of its items
-prints on — and `flow/book.desk_pages` (`flow/book.py:610`) reads it, so the contents, the cover's
+prints on — and `flow/book_navigation.desk_pages` (`flow/book_navigation.py::desk_pages`) reads it, so the contents, the cover's
 digest and the desk's own front cannot disagree.
 
 No module names a desk. A desk's format is data: the block that prints its row, the block that prints
@@ -260,7 +274,7 @@ source, grouped by desk in edition order. Nothing disappears without a reason: a
 `more_pages` draws that set. When the back page exists, the ending (the mark and the goodbye) travels
 to its last page (`furniture.more.move_close`, `:641`); otherwise `furniture.closing.close` closes the
 last body page. The colophon is appended once, after the arrangement search has chosen its paper
-(`flow/book.py::_with_colophon`).
+(`flow/book_furniture.py::_with_colophon`).
 
 One row is one list line, so its title takes at most `more.row.title_max_lines` (4) lines. A title
 that needs more prints the most words that keep the cap, then an ellipsis, which the critic reports

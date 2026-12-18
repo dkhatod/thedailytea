@@ -24,6 +24,7 @@ comes back, or if a page that ships still cites the old path.
 - How long does a lane take, and did a landing stay green? → `LIFECYCLE.md` (`make life`)
 - How is a brief shaped, and how is an owner answered? → `TEMPLATE.md`, `ANSWERING.md`
 - What are the framework and the capacity limits? → `FRAMEWORK.md`, `CAPACITY.md`
+- Where does the reader's wait go, and how far are we from 10x? → `PERF.md` (`make eval`, `make check-perf`)
 
 **When something is red**
 
