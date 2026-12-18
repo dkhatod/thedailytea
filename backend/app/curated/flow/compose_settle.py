@@ -56,7 +56,7 @@ def settle_winner(
     compose: Compose,
     pinned: Pinned,
     cut_ends: Mapping[str, int] | None = None,
-    badness: Callable[[PagePlan], float] | None = None,
+    badness: Callable[[PagePlan], float | None] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 

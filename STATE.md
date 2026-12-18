@@ -1,60 +1,53 @@
-# STATE — lane grab-completeness-2-pass2
+# STATE — lane `critic-axes-1-pass2`
 
-**Status: complete on branch `lane/grab-completeness-2-pass2` (no merge, no push).**
-Base: origin/land/final5 @ 0d0687fbb; stack merges lane/refresh-decisions-1-pass2 @ 409fb8a28
-(the lane tip; brief named ee407d52b, three derived/sabotage commits landed after it) and
-lane/grab-completeness-2 @ 5c1748eef. Worktree: /tmp/wt-gc2b.
-Brief: harness-local/agent-workflow/briefs/grab-completeness-2-pass2.md.
-Spec: harness-local/agent-workflow/reviews/grab-completeness-2.json.
+**Status:** complete on `lane/critic-axes-1-pass2` (worktree `/tmp/wt-cqa1p2`; no merge, no push).
+**Base:** `lane/critic-axes-1` @ `0078528f6`; merged `origin/land/final5` @ `d07086b32` (merge commit `ce8538a0c`).
 
 ## Blockers closed (red -> green)
-1. **Stale census**: worklog + STATE written first, then `rederive.py` on the clean FINAL commit,
-   then the derived commit; `test_the_committed_census_is_what_the_script_prints_now` passes
-   (live 97 universe / 89 orphans; the census matches the committed file at HEAD).
-2. **Broken doc citations**: `docs/concepts.md` regenerated (`PoolCandidate` -> `edition_pool.py`,
-   `IngestResult` -> `ingest_result.py`); `docs/projection-layer-design.md` restored from pass2 and
-   re-quoted (`explain_provenance_rows.py:606`); `check_doc_citations.py` exit 0; sabotage wall
-   re-read 47/47 BITE.
-3. **Probe deferral fields**: `completeness.source_completeness` takes `next_fetch_at`;
-   `probe_debt` returns `next_fetch_of` from `source_state.next_fetch_at`; `probe_scorecard` feeds
-   it and falls back to the plugin's next_check_at. Unit test red (`state ok` vs `deferred`) then
-   green; DB proof in `test_grab_completeness_db.py` (cut source -> deferred, deferred_s 299).
-4. **Telemetry test**: patches `app.services.refresh_batch.run_ingest`; the fake repository answers
-   `next_fetch_at_map` + `recent_published`; file stays 70 lines == budget; 1 passed.
 
-## Followups closed
-- **M3b**: no-cursor archive makes exactly one archive request (verified red under a guessed
-  `&offset=25` mutation); `next_offset` and string `next` cursor forms covered (5 passed).
-- **Story cap**: two-run oldest-expiring test with distinct `expires_at` (verified red under
-  idx-order mutation); bounded re-cut delay `min(300, window/2)` = 60 s for 120 s and the 5 s floor
-  pinned in `test_refresh_defer_window.py`.
-- **Ratchet**: `FROZEN_OUT_OF_SCOPE_TYPE_IGNORES` 385 -> 380 (pass2 removed the 5 ignores);
-  parity 22 passed; docstrings follow.
-- **Merge hygiene**: `test_refresh_defer_db.py` patch also repointed to `refresh_batch.run_ingest`;
-  `size_budgets.json` reconciled to merged actual sizes (fullstory 556, substack 385, lowered split
-  rows, `edition_header` dropped under 50) and both >=50 pins re-derived;
-  `test_projection_quotes` and `test_land_train_derived_docs` read the explain-map baseline from
-  the census instead of a hardcoded number; `docs/data-model.md`, `docs/postgres-architecture.md`,
-  `docs/user-flows.md` re-read and verified 2026-12-17 after `repositories/` and `worker.py` moved.
+1. **Doc citations (was check_doc_citations exit 1, sabotage 46/47):** `docs/art-direction.md:356,368`
+   now point at `critic/rules/measure.py::measure_off` (the symbol owner; `text.py` only re-exports it).
+   `uv run python scripts/check_doc_citations.py` -> exit 0 (`docs/adr/ 283, docs/harness/ 0 whole paths`).
+   `scripts/tests/test_check_doc_citations.py` -> 14 passed in 4.50 s. Mutation (one pointer back to `text.py`) -> exit 1.
+   Sabotage wall re-read at the final clean commit (see `scripts/tip_stamps.json` + worklog).
 
-## Checks at the final tree
-- Owning fast tests: 185 passed (21.4 s, 29 files); slow Postgres proofs: 11 passed (7.8 s,
-  5 files, fresh scratch DB `dailytea_gc2b_test` with `alembic upgrade head`); doc freshness green.
-- `scripts/tests/test_projection_census.py`, `test_concepts.py`, `test_projection_quotes.py`,
-  `test_grab_probe.py`, `test_check_sizes_write_tree.py`, `test_static_argv_parity.py`: 70 passed.
-- `check_doc_citations.py`: exit 0 (0 bad citations); `sabotage --strict-coverage`: 47/47 BITE
-  (read by rederive at 36ff04791); parameter-proofs 17/17; scenarios 49; parity 76.
-- `check_sizes --changed --base 0d0687fbb`: 74 changed, 0 over budget, 0 over ceiling.
-- `static_delta --base 0d0687fbb`: PASS (ruff 0, format 0, pyrefly 0 introduced).
-- Seam gate `harness.py check --fail-on-seam --base origin/land/final5`: passed, 3 checks
-  (plugins, schema).
-- `tip-audit --require-tip`: 69/70 · 1 red · 0/4 walls STALE — only RED is the lander's suite
-  receipt at `evidence/suite_green.json`.
-- `log-lint`: `grab-completeness-2-pass2.md` clean.
-- `make verify-changed BASE=0d0687fbb`: NOT run — plugin paths fall back to whole-suite
-  `verify-fast` (forbidden in a lane); owning tests + static + sizes + seam run instead.
-- `rederive.py`: run clean at the final code commit; every pin matches this tree.
+## Followups
+
+1. **Rubric rows guarded:** new `test_every_reading_axis_has_a_rubric_row_in_art_direction` in
+   `backend/tests/test_curated_critic_axes.py` asserts the §13 rubric table keys equal `readings.AXES` in order.
+   Mutation dropping `surprise_picture_fit` -> 1 failed in 0.14 s.
+2. **FloorGuard None-cost inertness:** `flow/settle_guard.py::FloorGuard.__call__` reads `measured = self.badness(candidate)`
+   and treats `None` as inert (candidate kept, no `critic.badness_floor`); `compose_settle.settle_winner` hint widened to
+   `Callable[[PagePlan], float | None] | None`. New `test_a_judge_without_documents_leaves_a_stated_floor_inert`
+   (axes-only `Judge` + `badness_floor=100`) -> 1 passed; mutation restoring `float(...)` -> 1 failed in 0.19 s (TypeError).
+3. **Owning test command/count recorded** in `evidence/worklogs/lanes/critic-axes-1-pass2.md`:
+   `uv run pytest backend/tests/test_curated_critic_axes.py backend/tests/test_curated_pairwise.py backend/tests/test_curated_compose_settle.py backend/tests/test_curated_critic_readings.py backend/tests/test_curated_critic_text.py backend/tests/test_curated_critic_badness.py backend/tests/test_curated_book.py backend/tests/test_curated_critic_counts.py backend/tests/test_curated_settle_cost.py backend/tests/test_curated_tokens.py scripts/tests/test_check_doc_citations.py -q`
+   -> **126 passed, 1 xfailed in 50.76 s** (harness-local linked, cache warm; first cold-plan `compose_settle` run ~30 s extra;
+   `test_curated_variety.py` excluded because its real-day setup stalls >60 s with corpus linked).
+
+## Merge resolution
+
+Six conflicts resolved: `backend/app/curated/flow/book.py` keeps final5's
+`with timed(on_stage, "compose.settle_pinned"):` wrapper **plus** the lane's
+`badness=getattr(judge, "badness", None)`; `STATE.md`, `docs/concepts.md`,
+`docs/projection-layer-design.md`, `evidence/projection/census.json`, `scripts/tip_stamps.json`
+resolved to final5 then re-derived. Also triaged base-level static reds uncovered by the
+whole-tree vulture @60 ratchet and seam gate: deleted dead `Pair.pair_id` and `source_state.STATES`,
+whitelisted 12 proven framework/loader/test-facing false positives, removed stale
+`app.curated.fanout` ignore rules so `uv run lint-imports` keeps 15 contracts / 0 broken.
+
+## Checks
+
+- Owning selection: 126 passed, 1 xfailed in 50.76 s (command above). New tests + mutations: see worklog.
+- `make verify-static-changed BASE=d07086b32`: green for 26 files; sizes 25 changed, 0 over budget/ceiling; vulture @60 0 new.
+- `uv run harness/bin/harness.py check --fail-on-seam --base d07086b32`: passed (2 curated seam checks: lint-imports; book/compose_plans tests).
+- `make verify-changed BASE=d07086b32`: NOT run — `verify_changed.py --base d07086b32 --plan` says no importer for
+  `backend/vulture_whitelist.py` => whole-suite `verify-fast` fallback (forbidden in a lane); owning + static stand in.
+- `uv run python scripts/rederive.py`: run clean at the final clean commit; size pins, census 100 in universe,
+  EXPECTED 190, reachable {live 338, manual 9, one-shot 1, orphan 0}, projection quotes consistent; report/stamps at that commit.
+- `make tip-audit ARGS=--require-tip`: receipt = lander's (see worklog/final stamps).
+- `log-lint`: `critic-axes-1-pass2.md` clean (pre-existing reds unchanged).
 
 ## Next command
-Lander: review (gated: ADR-0091 am.04, refresh_defer window bound), merge, `make land-suite` at the
-merge tree for the suite receipt, then `make rederive` for the stamps at that tree.
+
+Lander: re-review `critic-axes-1-pass2`, merge, then `make land-suite` + `make rederive` at the merge tree.

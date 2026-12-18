@@ -9,6 +9,7 @@ can veto a settling pass; the rank stays what it was.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.page_plan import TextLine
 from app.curated.critic import readings, report, rhythm
+from app.curated.critic.checks import Judge
 from app.curated.critic.rules import check as check_rows
 from app.curated.critic.rules import text as text_rules
 from app.curated.flow import compose_settle, search
@@ -34,6 +36,7 @@ from tests.test_curated_critic_fixture import (
 )
 
 FRAME = next(frame for frame in STYLE.frames if frame.frame_id == "a4")
+ART_DIRECTION = Path(__file__).resolve().parents[2] / "docs" / "art-direction.md"
 
 
 def _body(chars: int, *, w: int = 306) -> Any:
@@ -106,6 +109,23 @@ def test_axis_score_is_a_structured_reason_with_a_bounded_score() -> None:
         with pytest.raises(ValueError):
             bad()
     assert len(readings.AXES) == 8
+
+
+def test_every_reading_axis_has_a_rubric_row_in_art_direction() -> None:
+    """The §13 rubric table documents every axis the readings accept, in the same order."""
+    text = ART_DIRECTION.read_text(encoding="utf-8")
+    section = text.split("## 13. ", 1)[1].split("\n## ", 1)[0]
+    rows = [
+        line
+        for line in section.splitlines()
+        if line.startswith("| ") and line.split("|")[1].strip().isdigit()
+    ]
+    keys: list[str] = []
+    for row in rows:
+        marker = row.split("(`", 1)
+        assert len(marker) == 2, f"rubric row names no axis key: {row[:60]}"
+        keys.append(marker[1].split("`)", 1)[0])
+    assert keys == list(readings.AXES)
 
 
 def test_the_report_carries_axis_scores_and_variety_distance() -> None:
@@ -241,6 +261,33 @@ def test_a_settled_candidate_above_the_floor_is_refused() -> None:
     )
     codes_ok = [one.code for one in kept_ok.findings if one.code != "layout.settle_cycle"]
     assert codes_ok == []
+
+
+def test_a_judge_without_documents_leaves_a_stated_floor_inert() -> None:
+    """An axes-only judge has no badness: the floor cannot price, so the guard is inert."""
+    world = world_of(PLENTY)
+    style = STYLE.model_copy(update={"fit": STYLE.fit.model_copy(update={"badness_floor": 100.0})})
+    judge = Judge(style.judge_axes)
+    assert judge.badness(world.plan) is None
+    incumbent = world.plan.model_copy(
+        update={"findings": [Reason(kind="layout", code="layout.test_incumbent", params={})]}
+    )
+    candidate = world.plan.model_copy(update={"findings": []})
+    plan = editorial_of().model_copy(update={"ledger": _ledger()})
+    winner = Composed(paper=incumbent, candidate=Candidate({}, {}, {}, plan), step=0.0)
+    kept = compose_settle.settle_winner(
+        plan=plan,
+        variants=(),
+        facts={},
+        style=style,
+        winner=winner,
+        compose=lambda *_a, **_k: winner,
+        pinned=lambda _plan, _winner, _caps: candidate,
+        badness=judge.badness,
+    )
+    codes = [one.code for one in kept.findings if one.code != "layout.settle_cycle"]
+    assert "critic.badness_floor" not in codes
+    assert "layout.test_incumbent" not in codes
 
 
 def test_the_guard_is_inert_without_a_floor() -> None:

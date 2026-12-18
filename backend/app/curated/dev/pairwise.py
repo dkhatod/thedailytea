@@ -51,7 +51,6 @@ CHOICES = ("left", "right", "tie")
 class Pair:
     """One presentation: which page stood on the left and which on the right."""
 
-    pair_id: str
     left: str
     right: str
 
@@ -115,8 +114,8 @@ def blind_pairs(items: Sequence[str], *, seed: int = 0) -> list[Pair]:
                 left, right = second, first
             else:
                 left, right = first, second
-            pairs.append(Pair(f"{left}|{right}:a", left, right))
-            pairs.append(Pair(f"{left}|{right}:b", right, left))
+            pairs.append(Pair(left, right))
+            pairs.append(Pair(right, left))
     random.Random(seed).shuffle(pairs)  # noqa: S311 - a seeded draw, never a secret
     return pairs
 

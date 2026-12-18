@@ -25,7 +25,7 @@ class FloorGuard:
         self,
         style: Style,
         incumbent: PagePlan,
-        badness: Callable[[PagePlan], float] | None,
+        badness: Callable[[PagePlan], float | None] | None,
     ) -> None:
         self.floor = style.fit.badness_floor
         self.incumbent = incumbent
@@ -36,7 +36,11 @@ class FloorGuard:
         if self.floor is None or self.badness is None:
             self.incumbent = candidate
             return candidate
-        cost = float(self.badness(candidate))
+        measured = self.badness(candidate)
+        if measured is None:
+            self.incumbent = candidate
+            return candidate
+        cost = float(measured)
         if cost <= self.floor:
             self.incumbent = candidate
             return candidate

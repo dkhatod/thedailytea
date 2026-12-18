@@ -31,3 +31,51 @@ law_share = None
 _ = law_share  # unused function (backend/app/curated/flow/page_air.py:64)
 unstated_air = None
 _ = unstated_air  # unused function (backend/app/curated/flow/page_air.py:112)
+
+# Framework callbacks: pydantic's `@model_validator(mode="after")` and `@field_validator`
+# register these methods and call them on model construction/validation; nothing in the module
+# body names them. Same mechanism as `_every_quote_stands_once`.
+_reject_typoed_env_vars = None
+_ = _reject_typoed_env_vars  # unused method (backend/app/config_env.py:55)
+_kinds_are_known = None
+_ = _kinds_are_known  # unused method (backend/app/config_telemetry.py:58)
+_measure_opens_upward = None
+_ = _measure_opens_upward  # unused method (backend/app/curated/contracts/tokens_space.py:46)
+_the_hierarchy_is_a_hierarchy = None
+_ = _the_hierarchy_is_a_hierarchy  # unused method (contracts/tokens_space.py:22)
+
+# `get_edition_by_number` — FastAPI's `@router.get` registers the handler on the edition
+# lookup router (included from `editions.py`); CPython never names the function again.
+# Framework-route false positive (same mechanism as `signum`).
+get_edition_by_number = None
+_ = get_edition_by_number  # unused function (backend/app/api/v1/edition_lookup.py:57)
+
+# `has_more` — a pydantic response field serialized by FastAPI; the field is set by the route
+# keyword and read by the response encoder, never by Python in this module. Serializer false
+# positive.
+has_more = None
+_ = has_more  # unused variable (backend/app/schemas/edition_lookup.py:17)
+
+# `next_page_url` — shared by the feed plugins (loaded by the plugin host) and called by
+# `test_plugin_rss_paging.py`; vulture cannot see plugin loading. Plugin/test-facing API false
+# positive.
+next_page_url = None
+_ = next_page_url  # unused function (backend/app/plugins/feedpages.py:14)
+
+# `blind_pairs` — the pairwise harness's public design function; `test_curated_pairwise.py`
+# calls it and the calibration lane runs it, while vulture scans `backend/app` only.
+# Test/consumer-facing API false positive (same mechanism as `law_share`).
+blind_pairs = None
+_ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
+
+# `paper_summary` / `probe_debt` / `probe_scorecard` / `result_record` — the completeness
+# service's public readings; `scripts/probes/grab_probe.py` and the DB tests call them from
+# outside vulture's `backend/app` scan set. Script/test-facing API false positive.
+paper_summary = None
+_ = paper_summary  # unused function (backend/app/services/completeness.py:278)
+probe_debt = None
+_ = probe_debt  # unused function (backend/app/services/completeness.py:240)
+probe_scorecard = None
+_ = probe_scorecard  # unused function (backend/app/services/completeness.py:182)
+result_record = None
+_ = result_record  # unused function (backend/app/services/completeness.py:51)
