@@ -48,7 +48,7 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
 
 45. **Card rows carry cost, and `make view` is on the card.** Costs come from the explain registry where it carries
     one; `make reds` is `~10–30 min` and points at the cheap read `make view ARGS=failures` (~2 s measured at
-    `7d95332c6`, uv startup included). `make card`'s stdout == `HEAD.md`'s block (15 lines) == `toolbelt_card.py`'s
+    `7d95332c6`, uv startup included). ~~`make card`~~'s stdout == `HEAD.md`'s block (15 lines) == ~~`toolbelt_card.py`~~'s
     output; `make help` prints that block plus its one inventory pointer line.
 
 46. **Two instructions that were wrong (moved from `HEAD.md`, measured 16 Dec).** `make evidence PATH=…` cannot work —
@@ -89,7 +89,7 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
 
 34. **Run both judges, never one.** `reviews` had every scoped gate green — `explain`, `check_sizes`, `static_delta`, its own 20 tests —
     and **two real gates were red on its commit**: `test_no_file_under_scripts_gained_a_raw_runner` (its new script used raw
-    `subprocess`) and `test_the_scan_reads_this_tree` (its ~~`STATE.md`~~ lost every committed heading). Both are **cheap tree-shape
+    `subprocess`) and `test_the_scan_reads_this_tree` (its `STATE.md` lost every committed heading). Both are **cheap tree-shape
     tests**, both were found only by running the wide pair (1 648 passed, 5 failed, 719 s). **The fix is not the 12-minute run**: it is
     that ~~`make gate`~~ has a *missing half* — the tree-shape tests belong in the 20 s path, not in the suite. (The target is not
     in the tree at HEAD; it lives on `lane/impact-gate`, so `make law-check` prints the struck name rather than reading this entry as
@@ -118,7 +118,7 @@ page holds only the newest block; when that does not fit, it moves to a dated pa
     live worktree holds (`/private/tmp/wt-sync` held `lane/standard-sync` here) — report it and leave the checkout alone.
 40. **Re-derive the queue per merge; it was wrong in four ways at once.** (a) `lane/prove-sync` and `lane/standard-sync` are the
     **same sha** (`1bdb09f03`), so landing the second is an empty merge. (b) Three of the 13 "one-file conflicts" (`beta`,
-    `tables-shape-b`, `capacity-profiles`) differ from the new head by ~~`STATE.md`~~ **alone** — content already landed under other
+    `tables-shape-b`, `capacity-profiles`) differ from the new head by `STATE.md` **alone** — content already landed under other
     patches, so landing them adds a page and nothing a reader can use. (c) Two (`dead-slack-owner`, `lake-verdict`) write the size
     their own change grew into `size_budgets.json`: changelog 30, refused. (d) One proven-green branch (`wire-or-retire`)
     introduced **3** static failures — a 400-character `declared=` string, E501 plus format — and only `static_delta` saw it.

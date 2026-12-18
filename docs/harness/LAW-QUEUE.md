@@ -101,7 +101,7 @@ It refused **12 of 12** superseded branches ("not fully merged") because their p
 ## 40 · The "stale" mass is four append-only registries
 **PROSE**
 
-`size_budgets.json` 28 conflicts · ~~`STATE.md`~~ 27 · `Makefile` 20 · `scripts/explain_targets.py` 14 → 95 "stale" branches are mostly
+`size_budgets.json` 28 conflicts · `STATE.md` 27 · `Makefile` 20 · `scripts/explain_targets.py` 14 → 95 "stale" branches are mostly
 **one-line conflicts in shared registries**. A registry every branch edits is a merge tax: generate the rows, don't resolve by hand.
 
 ## 41 · A correct refusal can hide a crash

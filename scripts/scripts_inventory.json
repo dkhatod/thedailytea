@@ -1293,7 +1293,7 @@
         "state": "live",
         "via": "import from scripts/explain_gates.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "explain_gate_selfaudit": {
       "role": "library",
@@ -1565,7 +1565,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_explain_setup_steps.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "explain_shape_ci": {
       "role": "library",
@@ -4521,7 +4521,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_taxonomy.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "test_taxonomy_report": {
       "role": "library",
