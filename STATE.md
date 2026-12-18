@@ -21,8 +21,12 @@ land-suite/verify-fast/verify-full.
   bare-share and wrong-unit mutations red (exit 1), restored green (exit 0).
 
 ## Next command
-- `make verify-changed BASE=08386e4eb`; seam; rederive at FINAL commit; tip-audit --require-tip;
-  log-lint; commit worklog + final STATE.
+- Commit worklog + STATE, run `uv run python scripts/rederive.py` detached to fold census/projection
+  quotes for the worklog, commit derived, then verify-changed BASE=08386e4eb, seam, tip-audit,
+  log-lint, rederive at FINAL commit.
 
 ## Last thing that worked
 - Owning tests 42 passed; make check-perf green; check_sizes 0 over; static_delta PASS.
+- Commit 164b822c6 (eval.json explicit journey-json + rewritten leaderboard test + PERF.md).
+- First verify-changed red: stale census (worklog record 174->175) + E501 wrapped; census reverted
+  for rederive.
