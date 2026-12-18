@@ -22,6 +22,7 @@ sys.path.insert(0, str(SCRIPTS.parent))
 sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
 
 import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from lanes_harness import (  # noqa: E402  # pyrefly: ignore[missing-import]
     X,
     Y,
@@ -29,7 +30,6 @@ from lanes_harness import (  # noqa: E402  # pyrefly: ignore[missing-import]
     repo,
     run,
 )
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BASE = "origin/land/final5"
 UNTOUCHED = "scripts/untouched.py"
@@ -76,9 +76,7 @@ def dated_commit(root: Path, when: str, message: str) -> str:
     return git(root, "rev-parse", "HEAD").strip()
 
 
-def commit_at(
-    root: Path, branch: str, path: str, when: str, text: str = "branch change"
-) -> str:
+def commit_at(root: Path, branch: str, path: str, when: str, text: str = "branch change") -> str:
     """A dated commit on a new branch from the current one, then back to where we started."""
     start = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
     git(root, "checkout", "-q", "-b", branch)
@@ -261,7 +259,9 @@ def test_landed_abbreviated_reviews_do_not_fill_the_cap(
     assert len(rows) == 1, f"only the unlanded touching branch may be listed: {rows!r}"
     assert "lane/touch" in rows[0] and touch[:12] in rows[0]
     assert "no unlanded lane branch touches it" not in out
-    assert "scanned 1 of 1 unlanded candidate(s)" in out, "landed reviews are excluded before the cap"
+    assert "scanned 1 of 1 unlanded candidate(s)" in out, (
+        "landed reviews are excluded before the cap"
+    )
     assert "0 review(s), 1 lane ref(s)" in out
     assert "CAPPED" not in out
 

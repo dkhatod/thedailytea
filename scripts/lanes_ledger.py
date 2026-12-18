@@ -384,9 +384,10 @@ def _resolve_reviews(raw: list[Candidate]) -> list[Candidate]:
     commits: list[str] = []
     for _, sha, _, _ in raw:
         if sha not in cache:
-            cache[sha] = _resolve_commit(sha)
-            if cache[sha]:
-                commits.append(cache[sha])
+            commit = _resolve_commit(sha)
+            cache[sha] = commit
+            if commit is not None:
+                commits.append(commit)
     times = _commit_times(commits)
     resolved: list[Candidate] = []
     for lane, sha, source, fallback in raw:
@@ -408,9 +409,7 @@ def _ref_candidates() -> tuple[list[Candidate], str]:
     )
     warnings = [line.strip() for line in err.splitlines() if line.strip()]
     if code != 0:
-        detail = (
-            f"{len(warnings)} warning(s): {'; '.join(warnings)}" if warnings else "git failed"
-        )
+        detail = f"{len(warnings)} warning(s): {'; '.join(warnings)}" if warnings else "git failed"
         return [], f"lane refs NOT MEASURED ({detail})"
     found: list[Candidate] = []
     for line in out.splitlines():
@@ -426,9 +425,7 @@ def _ref_candidates() -> tuple[list[Candidate], str]:
             lane = ref
         when = float(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0.0
         found.append((lane, sha, "ref", when))
-    note = (
-        f"lane refs: {len(warnings)} warning(s): {'; '.join(warnings)}" if warnings else ""
-    )
+    note = f"lane refs: {len(warnings)} warning(s): {'; '.join(warnings)}" if warnings else ""
     return found, note
 
 
