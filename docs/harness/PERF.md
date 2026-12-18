@@ -6,8 +6,9 @@ gates journeys, family shares and byte rows against `scripts/perf_baseline.json`
 MEASURED or NOT COMPARABLE, never a silent pass; a raise needs an unexpired reason row).
 
 One command, `make eval`, answers *where does the reader's wait go, and how far are we from 10x?*
-It prints a scorecard (journeys × stages), a bottleneck leaderboard (worst measured rows first), and
-the 10x ladder (baseline → 2x → 5x → 10x, ticked at the current reading). Rows live in data
+It prints a scorecard (journeys × stages), a bottleneck leaderboard (ranked per unit, worst first,
+share printed only under a parent), and the 10x ladder (baseline → 2x → 5x → 10x, ticked at the
+current reading). Rows live in data
 (`harness/perf/journeys.toml`); the readers live in `scripts/probes/eval_sources.py`, the CLI in
 `scripts/probes/eval.py` (probe, beside `scripts/probes/engine_ab.py`), and the gate in
 `scripts/check_perf.py` (`make check-perf`, inside `make verify-static`).
@@ -50,10 +51,14 @@ It refuses a missing plan request or a non-200 open. Manual command:
       --cookie tdt_session=<session> --kind both --runs 10 \
       --perf-dir harness-local/performance
 
-`make eval` reads `--journey-json` (default the shared records path above). The default is a warm
-open (`--kind warm`); `--kind cold` and `--kind both` add cold opens (fresh browser context) beside
-the warm reloads. `frontend/src/hooks.server.ts` writes one `web_spans.jsonl` line per request
-(route template, method, ms, outcome, status; never content or URL parameters) into
+`make eval` reads `--journey-json` (default the shared records path above). Re-recording the
+browser rows needs that shared records file present: it lives under gitignored `harness-local/`, so
+a fresh checkout has none and records them NOT MEASURED n=0; pass the path explicitly, e.g.
+`--journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json`.
+The default is a warm open (`--kind warm`); `--kind cold` and `--kind both` add cold opens (fresh
+browser context) beside the warm reloads. `frontend/src/hooks.server.ts` writes one
+`web_spans.jsonl` line per request (route template, method, ms, outcome, status; never content or
+URL parameters) into
 `TDT_TELEMETRY_DIR` (default `harness-local/performance`; the web container mounts the same
 `performance-data` volume in `compose.yaml`).
 

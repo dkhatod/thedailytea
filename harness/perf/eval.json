@@ -17,8 +17,8 @@
   "bytes": {
     "open_edition_plan_gzip_bytes": 13301.0
   },
-  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --record\"",
-  "commit": "9eec1ee0d72332b05ec0cfb6c480b7bad3726d7a",
+  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --record\"",
+  "commit": "7a8a60f63b490c67f5d7f9f1fac90993065dbd65",
   "cores": 18,
   "families": {
     "compose.arrangements": {
