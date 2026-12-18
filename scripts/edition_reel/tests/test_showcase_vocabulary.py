@@ -27,19 +27,18 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(REPO / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the shared ink and material helpers
 
 import showcase_png  # noqa: E402  # pyrefly: ignore[missing-import]
+from private_material import missing_showcase  # noqa: E402  # pyrefly: ignore[missing-import]
+from shot_ink import rgb  # noqa: E402  # pyrefly: ignore[missing-import]
+
+MISSING_MATERIAL = missing_showcase(showcase_png.SHOWCASES, showcase_png.CORPUS)
+pytestmark = pytest.mark.skipif(MISSING_MATERIAL is not None, reason=MISSING_MATERIAL or "")
 
 #: The cover's own inks, as the specimen's plan states them.
 INK = (0x1B, 0x22, 0x1F)
 ACCENT = (0x87, 0x42, 0x0A)
-
-
-def _rgb(colour: object) -> tuple[int, int, int]:
-    if isinstance(colour, tuple):
-        return (int(colour[0]), int(colour[1]), int(colour[2]))
-    level = int(colour) if isinstance(colour, (int, float)) else 0
-    return (level, level, level)
 
 
 def _luminance(one: tuple[int, int, int]) -> float:
@@ -83,7 +82,7 @@ def _inside(image: Image.Image, box: tuple[int, int, int, int]) -> list[tuple[in
     pixels = image.load()
     assert pixels is not None
     return [
-        _rgb(pixels[px, py])
+        rgb(pixels[px, py])
         for py in range(max(0, y), min(image.height, y + h))
         for px in range(max(0, x), min(image.width, x + w))
     ]
@@ -278,15 +277,15 @@ def test_the_art_has_no_smeared_rows(tmp_path: Path) -> None:
     for y in range(art[1] + 700, min(image.height, art[1] + art[3]) - 8):
         run = 1
         start = left
-        previous = _rgb(pixels[left, y])
+        previous = rgb(pixels[left, y])
         for x in range(left + 1, right):
-            here = _rgb(pixels[x, y])
+            here = rgb(pixels[x, y])
             if here == previous:
                 run += 1
             else:
                 run, start, previous = 1, x, here
             if run > longest:
-                above = _rgb(pixels[start, y - 6])
+                above = rgb(pixels[start, y - 6])
                 streak = max(abs(previous[at] - above[at]) for at in range(3)) > 12
                 longest, where = (run, (x, y)) if streak else (longest, where)
     assert longest < 160, f"a {longest} px streak at {where}: the art is smeared"
