@@ -1740,7 +1740,7 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [],
-   "lines": 486,
+   "lines": 501,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -3195,7 +3195,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41725,
+  "orphan_lines": 41740,
   "views_without_ir": 0
  }
 }

@@ -200,9 +200,7 @@ def test_the_whole_suite_fallback_applies_the_whole_file_rule(
     }
     monkeypatch.setattr(verify_changed, "_run_rows", lambda _run_file: rows)
     run = Recorder(0, 0)
-    fallback = _selection(
-        tests=(), fallback="no importer: nothing static reaches scripts/mod.py"
-    )
+    fallback = _selection(tests=(), fallback="no importer: nothing static reaches scripts/mod.py")
     code = verify_changed.main(
         ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: fallback
     )

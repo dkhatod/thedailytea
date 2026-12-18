@@ -277,7 +277,8 @@ def test_junit_module_level_skip_reads_the_reason_from_the_child_text() -> None:
         '<testsuite tests="1" failures="0" errors="0" skipped="1">'
         '<testcase classname="scripts.tests.test_briefs_lint" name="test_x">'
         '<skipped type="pytest.skip" message="collection skipped">'
-        "('scripts/tests/test_briefs_lint.py', 29, 'Skipped: no TEST_DATABASE_URL in the environment')"
+        "('scripts/tests/test_briefs_lint.py', 29,"
+        " 'Skipped: no TEST_DATABASE_URL in the environment')"
         "</skipped></testcase></testsuite>"
     )
     refusal = skip_guard.junit_refusal(suite)
