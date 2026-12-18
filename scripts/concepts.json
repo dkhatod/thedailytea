@@ -464,7 +464,7 @@
    "symbol": "ItemRef",
    "area": "backend/core",
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
-   "consumers": 8,
+   "consumers": 7,
    "lines": 23
   },
   {
@@ -868,16 +868,6 @@
    "lines": 13
   },
   {
-   "name": "parse_timezone",
-   "kind": "function",
-   "path": "backend/app/core/schedule.py",
-   "symbol": "parse_timezone",
-   "area": "backend/core",
-   "purpose": "",
-   "consumers": 3,
-   "lines": 7
-  },
-  {
    "name": "resolve_timezone",
    "kind": "function",
    "path": "backend/app/core/auth/signup_rules.py",
@@ -1236,6 +1226,16 @@
    "purpose": "A stored schedule, validated.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "parse_timezone",
+   "kind": "function",
+   "path": "backend/app/core/schedule.py",
+   "symbol": "parse_timezone",
+   "area": "backend/core",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "printable",
@@ -8474,7 +8474,7 @@
    "symbol": "EditionPagePlanRepo",
    "area": "backend/repositories",
    "purpose": "The page plans of one reader's curated editions.",
-   "consumers": 10,
+   "consumers": 9,
    "lines": 33
   },
   {
