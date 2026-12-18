@@ -352,7 +352,8 @@
    ],
    "importers": [
     "scripts/context_budget.py",
-    "scripts/context_map.py"
+    "scripts/context_map.py",
+    "scripts/workflow_eval_evidence.py"
    ],
    "ir": [
     "concepts"
@@ -451,7 +452,8 @@
     "scripts/check_sizes_write.py",
     "scripts/size_pins.py",
     "scripts/upkeep.py",
-    "scripts/verdict.py"
+    "scripts/verdict.py",
+    "scripts/workflow_eval_evidence.py"
    ],
    "ir": [
     "budgets",
@@ -2019,11 +2021,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 118,
+   "total": 119,
    "code": 48,
    "docs": 13,
    "tests": 21,
-   "records": 36,
+   "records": 37,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2167,11 +2169,11 @@
    ]
   },
   "tip-audit": {
-   "total": 174,
-   "code": 31,
-   "docs": 4,
-   "tests": 18,
-   "records": 121,
+   "total": 179,
+   "code": 33,
+   "docs": 5,
+   "tests": 19,
+   "records": 122,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2203,7 +2205,9 @@
     "scripts/tip_inputs.py",
     "scripts/tip_stamps.py",
     "scripts/trial_report.py",
-    "scripts/view.py"
+    "scripts/view.py",
+    "scripts/workflow_eval.py",
+    "scripts/workflow_eval_page.py"
    ],
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
@@ -2223,7 +2227,8 @@
     "scripts/tests/test_tip_inputs.py",
     "scripts/tests/test_tip_stamps.py",
     "scripts/tests/test_trial_report.py",
-    "scripts/tests/test_view.py"
+    "scripts/tests/test_view.py",
+    "scripts/tests/test_workflow_eval.py"
    ]
   },
   "scorecard": {
