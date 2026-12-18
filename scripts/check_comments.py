@@ -102,9 +102,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+for _path in (str(ROOT), str(ROOT / "scripts")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+import comment_git  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PINS = ROOT / "scripts" / "comment_pins.json"
 
@@ -496,61 +497,6 @@ def write_pins(
     return f"comments: --write lowered pin row(s): {detail}"
 
 
-PATH_REF = re.compile(r"\b\w[\w.-]*(?:/[\w.-]*)+|\b\w+(?:\.\w+)+\b")
-
-
-def _pathless(text: str) -> str:
-    """A comment's prose with path and module references masked, so re-pointed lines match."""
-    return " ".join(PATH_REF.sub(" ", text).split())
-
-
-def added_lines(root: Path, base: str) -> tuple[dict[str, set[int]], dict[str, str]]:
-    """Line numbers this change added per path, untracked files whole, and renames by new path.
-
-    `git diff -M` finds renames, so a pure move adds no line: a new comment line in a moved
-    file is still an added line, and a brand-new file arrives as one whole hunk.
-    """
-    diff = proc.run(
-        ["git", "-C", str(root), "diff", "--unified=0", "--no-color", "-M", base],
-        cwd=root,
-    )
-    if diff.code != 0:
-        raise refuse(
-            f"comments: cannot diff against {base!r}: {diff.stderr.strip() or 'git refused'}"
-        )
-    added: dict[str, set[int]] = {}
-    renames: dict[str, str] = {}
-    current: str | None = None
-    renamed_from: str | None = None
-    for line in diff.stdout.splitlines():
-        if line.startswith("rename from "):
-            renamed_from = line[len("rename from ") :]
-        elif line.startswith("rename to ") and renamed_from is not None:
-            renames[line[len("rename to ") :]] = renamed_from
-            renamed_from = None
-        elif line.startswith("+++ b/"):
-            current = line[6:]
-        elif line.startswith("@@") and current is not None:
-            match = re.search(r"\+(\d+)(?:,(\d+))?", line)
-            if match:
-                start = int(match.group(1))
-                span = int(match.group(2) or 1)
-                added.setdefault(current, set()).update(range(start, start + span))
-    untracked = proc.run(
-        ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"], cwd=root
-    )
-    if untracked.code != 0:
-        raise refuse(f"comments: cannot list untracked files: {untracked.stderr.strip()}")
-    for rel in untracked.stdout.splitlines():
-        if rel.endswith(PY_SUFFIXES + JS_SUFFIXES):
-            path = root / rel
-            try:
-                added[rel] = set(range(1, len(path.read_text(encoding="utf-8").splitlines()) + 1))
-            except OSError as exc:
-                raise refuse(f"comments: cannot read {rel}: {exc}") from exc
-    return added, renames
-
-
 def _prose(raw: str) -> str:
     """A comment line without delimiters, so `#:`, `#`, `//` and `/* */` blocks compare alike."""
     return _body(raw.strip()).lstrip(": ").strip()
@@ -576,10 +522,8 @@ def _base_blocks(
     source = renames.get(rel, rel)
     if source in cache:
         return cache[source]
-    shown = proc.run(["git", "-C", str(root), "show", f"{base}:{source}"], cwd=root)
-    cache[source] = (
-        _blocks(scan_text(source, shown.stdout)) if shown.code == 0 and shown.stdout else []
-    )
+    text = comment_git.base_text(root, base, source)
+    cache[source] = _blocks(scan_text(source, text)) if text else []
     return cache[source]
 
 
@@ -588,7 +532,9 @@ def repointed_blocks(
 ) -> tuple[dict[int, str], set[str]]:
     """Each comment line's masked block text, and the masked blocks the base file carried."""
     cache: dict[str, list[str]] = {}
-    existing = {_pathless(block) for block in _base_blocks(root, base, rel, renames, cache)}
+    existing: set[str] = set()
+    for block in _base_blocks(root, base, rel, renames, cache):
+        existing.add(comment_git.pathless(block))
     by_line: dict[int, str] = {}
     ordered = sorted(comments, key=lambda one: one.line)
     group: list[Comment] = []
@@ -597,7 +543,7 @@ def repointed_blocks(
             group.append(comment)
             continue
         if group:
-            masked = _pathless(" ".join(_prose(one.text) for one in group))
+            masked = comment_git.pathless(" ".join(_prose(one.text) for one in group))
             for one in group:
                 by_line[one.line] = masked
         group = [comment] if comment is not None else []
@@ -643,7 +589,12 @@ def main(argv: list[str], root: Path | None = None) -> int:
     args = parse_args(argv)
 
     if args.changed is not None:
-        added, renames = added_lines(base_root, args.changed)
+        try:
+            added, renames = comment_git.added_lines(
+                base_root, args.changed, PY_SUFFIXES + JS_SUFFIXES
+            )
+        except comment_git.DiffRefused as exc:
+            raise refuse(str(exc)) from exc
         paths = [
             base_root / rel
             for rel in sorted(added)
