@@ -150,7 +150,16 @@ async def test_the_plan_honours_accept_encoding_q_values(
     packed_bytes = gzip.compress(identity.content, compresslevel=9, mtime=0)
     packed_etag = '"' + hashlib.sha256(packed_bytes).hexdigest() + '"'
 
-    for header in ("gzip;q=0, identity", "gzip;q=0, *"):
+    refused_headers = (
+        "gzip;q=0, identity",
+        "gzip;q=0, *",
+        "gzip;q=0x1",
+        "gzip;q=.5",
+        "gzip;q=0.1234",
+        "gzip;q=1.001",
+        "gzip;q=2",
+    )
+    for header in refused_headers:
         answer = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": header})
         assert answer.status_code == 200, header
         assert answer.headers.get("content-encoding") is None, header
@@ -158,7 +167,16 @@ async def test_the_plan_honours_accept_encoding_q_values(
         assert answer.content == identity.content, header
         assert "accept-encoding" in answer.headers.get("vary", "").lower(), header
 
-    for header in ("*", "gzip;q=0.5"):
+    accepted_headers = (
+        "*",
+        "GZIP",
+        "*;q=0, gzip;q=0.5",
+        "gzip;q=0.5",
+        "gzip;q=0.123",
+        "gzip;q=1",
+        "gzip;q=1.000",
+    )
+    for header in accepted_headers:
         answer = await client.get(url, params={"frame": "a4"}, headers={"accept-encoding": header})
         assert answer.status_code == 200, header
         assert answer.headers.get("content-encoding") == "gzip", header
