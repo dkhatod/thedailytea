@@ -2,7 +2,7 @@
 
 Rendering is separated from derivation so the figures (workflow_eval.py) and the page a manager
 reads can change without touching each other; neither holds a number the other derives.
-`render_md` is a pure function of the snapshot and the previous snapshot, so `--check` re-renders
+`scoreboard` is a pure function of the snapshot and the previous snapshot, so `--check` re-renders
 the committed page from the committed JSON and refuses byte drift.
 """
 
@@ -374,7 +374,9 @@ def _sections(m: dict[str, Any]) -> list[tuple[str, list[tuple[str, str, str]]]]
     ]
 
 
-def render_md(snapshot: dict[str, Any], previous: dict[str, Any] | None, previous_date: str) -> str:
+def scoreboard(
+    snapshot: dict[str, Any], previous: dict[str, Any] | None, previous_date: str
+) -> str:
     m = snapshot["metrics"]
     risks = top_risks(snapshot)
     lines = [

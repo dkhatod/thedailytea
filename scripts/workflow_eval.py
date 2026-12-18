@@ -427,7 +427,7 @@ def write_snapshot(
 ) -> dict[str, Any]:
     snapshot = derive(root, ref, as_of, rules)
     previous = page.previous_snapshot(records, snapshot["as_of_date"])
-    text = page.render_md(
+    text = page.scoreboard(
         snapshot, previous[1] if previous else None, previous[0] if previous else ""
     )
     records.mkdir(parents=True, exist_ok=True)
@@ -455,7 +455,7 @@ def check_snapshot(root: Path, records: Path, ref: str, rules: dict[str, Any]) -
     fresh = derive(root, ref, as_of, rules)
     problems = page.diff(page.checked(stored), page.checked(fresh))
     previous = page.previous_snapshot(records, stored.get("as_of_date", ""))
-    rendered = page.render_md(
+    rendered = page.scoreboard(
         stored, previous[1] if previous else None, previous[0] if previous else ""
     )
     md = records / "latest.md"

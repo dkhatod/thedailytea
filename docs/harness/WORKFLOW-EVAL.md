@@ -64,5 +64,5 @@ post-receipt `fix(...)` commit is work that reopened a tree the land-suite had c
 
 The page has two consumers today: the manager reads `latest.md` after a landing batch, and
 `--delta` is the one command for "what changed since yesterday". A second caller can reuse
-`derive()` (data) or `render_md()` (page) without re-deriving a number; a new metric is one
+`derive()` (data) or `scoreboard()` (page) without re-deriving a number; a new metric is one
 function in `scripts/workflow_eval.py` plus one threshold row in the rules file.

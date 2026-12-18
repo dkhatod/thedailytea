@@ -5256,7 +5256,7 @@
         "state": "live",
         "via": "argv from scripts/tests/test_workflow_eval.py"
       },
-      "last_change": null
+      "last_change": "2026-12-18"
     },
     "workflow_eval_evidence": {
       "role": "library",
@@ -5277,7 +5277,7 @@
         "state": "live",
         "via": "import from scripts/workflow_eval.py"
       },
-      "last_change": null
+      "last_change": "2026-12-18"
     },
     "workflow_eval_page": {
       "role": "library",
@@ -5300,7 +5300,7 @@
         "state": "live",
         "via": "import from scripts/workflow_eval.py"
       },
-      "last_change": null
+      "last_change": "2026-12-18"
     },
     "worktree_provision": {
       "role": "library",
