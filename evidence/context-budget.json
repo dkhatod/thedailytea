@@ -147,7 +147,7 @@
       "budget_bytes": 0,
       "files": 433,
       "id": "L4",
-      "measured_bytes": 3636231,
+      "measured_bytes": 3636228,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -174,7 +174,7 @@
     "always_read_bytes": 13441,
     "always_read_over_by": 5249,
     "duplicate_rules": {
-      "avg": 9.6,
+      "avg": 9.5,
       "in_scope_docs": 163,
       "per_rule": {
         "404_not_403": 15,
@@ -184,9 +184,9 @@
         "plugins_sdk": 1,
         "reasons_shape": 10,
         "user_id": 10,
-        "verify_fast": 19
+        "verify_fast": 18
       },
-      "restatements": 77,
+      "restatements": 76,
       "rules": 8
     },
     "orphans": {
@@ -194,7 +194,7 @@
       "adr_readme_links": 0,
       "adr_total": 239,
       "documents": 593,
-      "orphan_bytes": 3651905,
+      "orphan_bytes": 3651902,
       "orphan_docs": 440,
       "reachable_from_entries": 120
     },
@@ -218,7 +218,7 @@
       "T2": 45026,
       "T3": 47397
     },
-    "tracked_doc_bytes": 5555639,
+    "tracked_doc_bytes": 5555636,
     "tracked_doc_files": 593,
     "unverified_pages": 578,
     "verified_pages": 15
@@ -413,7 +413,7 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5555639,
+    "bytes": 5555636,
     "files": 593,
     "lines": 80433,
     "present_files": 593

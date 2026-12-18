@@ -25,7 +25,7 @@ Brief: harness-local/agent-workflow/briefs/floor-reds-2.md.
   budgets / 0 over budget; `static_delta --base 9c079cb3b` PASS; seam check exit 0 (no seam
   touches); `rederive.py` clean at the final commit (0 of 4 walls to re-read).
 - `tip-audit --require-tip` red only on the lander's stale `evidence/suite_green.json` receipt;
-  `make log-lint` own worklog green. No verify-fast/verify-full/land-suite run.
+  `make log-lint` own worklog green. No wide suite gate run (lane standard).
 
 ## Next command
 - Lander: merge `lane/floor-reds-2`; optionally run `context_budget.py --write-baseline` to
