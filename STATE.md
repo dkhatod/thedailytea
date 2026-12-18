@@ -1,7 +1,7 @@
 # STATE — lane/land-precheck-merged-1-pass2 (close the 5 review followups)
 
-**State: done — code and checks at `499990ae1`; the work log, the re-derived census/projection
-quotes and this STATE are in the final commits (tree clean, nothing left running). Lane `lane/land-precheck-merged-1-pass2` off
+**State: done at `c1313e0f8` (tree clean, walls fresh: sabotage re-read 64/64 at `dbc000e4d`,
+every pin derived); this commit adds STATE text only and nothing is left running. Lane `lane/land-precheck-merged-1-pass2` off
 `lane/land-precheck-merged-1` @ `84aaa43c9`, floor `origin/land/final5` @ `08386e4eb` (ancestor,
 merge was a no-op). Worktree `/tmp/wt-lpm1p2`.**
 
@@ -31,9 +31,12 @@ merge was a no-op). Worktree `/tmp/wt-lpm1p2`.**
 - `check_sizes.py --changed 08386e4eb`: 5 changed, 0 over budget, 0 over ceiling.
 - `static_delta.py --base 08386e4eb`: PASS (pre-existing 0).
 - `harness.py check --fail-on-seam --base 08386e4eb`: 0, no seam touches.
-- `rederive.py`: every pin matches this tree; report page unchanged; 0 of 4 walls to re-read.
-- `tip_audit.py --require-tip`: 86/87, 0 of 4 walls STALE; the one red is the stale land-suite
-  receipt (the lander's).
+- `rederive.py`: every pin matches this tree; report page unchanged; at `dbc000e4d` the census
+  commit moved the sabotage wall's inputs, so it was re-read **green, 64/64 guards bit, 336.4 s,
+  tree unchanged 0 → 0** and recorded in `scripts/tip_stamps.json`; the clean re-run on the final
+  tree reports 0 of 4 walls to re-read.
+- `tip_audit.py --require-tip` at `c1313e0f8`: see the final report — 86/87, 0 of 4 walls STALE,
+  the one red is the stale `make land-suite` receipt (the lander's).
 - `worklog_lint.py`: 1 red, the pre-existing `verify-changed-plugin-edges-1.md` (base 08386e4eb
   also 1 red); both this lane's logs green.
 - Own-diff precheck `--base 08386e4eb`: owning-tests **exit 0 · skipped — killed at the 240 s
