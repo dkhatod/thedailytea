@@ -2021,7 +2021,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 698,
+      "lines": 697,
       "callers": {
         "make": [
           "impact",
@@ -2056,28 +2056,32 @@
         "state": "live",
         "via": "make impact-base"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "impact_deletion": {
       "role": "library",
       "owner": "lake",
-      "lines": 132,
+      "lines": 184,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/impact.py"
         ],
-        "tests": [],
-        "docs": [],
+        "tests": [
+          "scripts/tests/test_impact_base.py"
+        ],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
         "ci": []
       },
       "selftest": [],
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/impact.py"
+        "via": "import from scripts/tests/test_impact_base.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "impact_frontend": {
       "role": "library",
@@ -2257,7 +2261,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 679,
+      "lines": 689,
       "callers": {
         "make": [
           "land-check",
@@ -2282,6 +2286,7 @@
           "scripts/tests/test_land_train.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/harness/REVIEW.md",
           "docs/projection-layer-design.md",
@@ -2330,7 +2335,7 @@
     "land_precheck": {
       "role": "gate",
       "owner": "landing",
-      "lines": 374,
+      "lines": 375,
       "callers": {
         "make": [],
         "scripts": [
@@ -4179,7 +4184,7 @@
     "sabotage_catalogue_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 109,
+      "lines": 181,
       "callers": {
         "make": [],
         "scripts": [
@@ -4200,7 +4205,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 694,
+      "lines": 696,
       "callers": {
         "make": [],
         "scripts": [
@@ -5303,6 +5308,7 @@
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/projection-layer-design.md"
         ],

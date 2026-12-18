@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1142,
-  "inline": 1500,
-  "total": 2642
+  "shared": 1143,
+  "inline": 1501,
+  "total": 2644
  },
  "concepts": [
   {
@@ -236,6 +236,16 @@
    "purpose": "Attach the request instrumentation when telemetry is on and has a directory.",
    "consumers": 2,
    "lines": 23
+  },
+  {
+   "name": "etag_body",
+   "kind": "function",
+   "path": "backend/app/http_caching.py",
+   "symbol": "etag_body",
+   "area": "backend",
+   "purpose": "The JSON answer with weak `ETag`/`Cache-Control`/`Vary`, or a bodiless 304.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "event_loop_factory",
@@ -8118,6 +8128,16 @@
    "lines": 7
   },
   {
+   "name": "ResponseTooLargeError",
+   "kind": "class",
+   "path": "backend/app/fetch/__init__.py",
+   "symbol": "ResponseTooLargeError",
+   "area": "backend/fetch",
+   "purpose": "The response body exceeded the size cap.",
+   "consumers": 4,
+   "lines": 2
+  },
+  {
    "name": "ScrapeError",
    "kind": "class",
    "path": "backend/app/fetch/scrape.py",
@@ -8126,16 +8146,6 @@
    "purpose": "A recipe that could not be fetched or resolved.",
    "consumers": 4,
    "lines": 10
-  },
-  {
-   "name": "ResponseTooLargeError",
-   "kind": "class",
-   "path": "backend/app/fetch/__init__.py",
-   "symbol": "ResponseTooLargeError",
-   "area": "backend/fetch",
-   "purpose": "The response body exceeded the size cap.",
-   "consumers": 3,
-   "lines": 2
   },
   {
    "name": "ScrapeService",
@@ -8825,7 +8835,7 @@
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
    "consumers": 18,
-   "lines": 137
+   "lines": 144
   },
   {
    "name": "run_ingest",
@@ -8864,7 +8874,7 @@
    "symbol": "Decoded",
    "area": "backend/services",
    "purpose": "What one whole-file read came to: its bytes, or why there are none.",
-   "consumers": 10,
+   "consumers": 11,
    "lines": 21
   },
   {
@@ -8956,16 +8966,6 @@
    "purpose": "A directory of one JSON record per address+params key.",
    "consumers": 4,
    "lines": 124
-  },
-  {
-   "name": "_whole_from",
-   "kind": "function",
-   "path": "backend/app/services/picture_sizes.py",
-   "symbol": "_whole_from",
-   "area": "backend/services",
-   "purpose": "A whole-file fetch over the run's client, for a decode.",
-   "consumers": 4,
-   "lines": 26
   },
   {
    "name": "active_state_literals",
@@ -9166,6 +9166,16 @@
    "purpose": "One picture's stated facts from its own bytes, and whether it stated any.",
    "consumers": 3,
    "lines": 68
+  },
+  {
+   "name": "owed_addresses",
+   "kind": "function",
+   "path": "backend/app/services/picture_owed_walk.py",
+   "symbol": "owed_addresses",
+   "area": "backend/services",
+   "purpose": "Every address this payload owes a measurement for, in payload order, once each.",
+   "consumers": 3,
+   "lines": 27
   },
   {
    "name": "picture_urls",
@@ -9578,16 +9588,6 @@
    "lines": 12
   },
   {
-   "name": "owed_addresses",
-   "kind": "function",
-   "path": "backend/app/services/picture_owed_walk.py",
-   "symbol": "owed_addresses",
-   "area": "backend/services",
-   "purpose": "Every address this payload owes a measurement for, in payload order, once each.",
-   "consumers": 2,
-   "lines": 27
-  },
-  {
    "name": "owed_lead",
    "kind": "function",
    "path": "backend/app/services/picture_slice.py",
@@ -9605,7 +9605,7 @@
    "area": "backend/services",
    "purpose": "The paper's latest versions whose picture states no facts, **oldest owed first**.",
    "consumers": 2,
-   "lines": 68
+   "lines": 66
   },
   {
    "name": "page_need_hook",
@@ -9706,6 +9706,16 @@
    "purpose": "Answer a recipe against the page the reader already has open.",
    "consumers": 2,
    "lines": 60
+  },
+  {
+   "name": "readable_edition",
+   "kind": "function",
+   "path": "backend/app/services/edition_readable.py",
+   "symbol": "readable_edition",
+   "area": "backend/services",
+   "purpose": "Whether this reader owns an edition the current composer can render.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "reap_stale_running",

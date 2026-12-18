@@ -832,7 +832,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 698,
+   "lines": 697,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -910,7 +910,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 679,
+   "lines": 689,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2004,13 +2004,12 @@
    ],
    "importers": [
     "harness/core/capacity_guard.py",
-    "harness/core/capacity_profile.py",
     "scripts/probes/compose_bench.py"
    ],
    "ir": [
     "receipts"
    ],
-   "lines": 697,
+   "lines": 608,
    "tool": "",
    "cls": "different",
    "why": "capacity mechanism; the page is capacity_report.py"
@@ -2254,10 +2253,10 @@
    ]
   },
   "tip-audit": {
-   "total": 68,
-   "code": 37,
-   "docs": 6,
-   "tests": 24,
+   "total": 71,
+   "code": 38,
+   "docs": 7,
+   "tests": 25,
    "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2279,6 +2278,7 @@
     "scripts/land_suite_config.py",
     "scripts/land_train.py",
     "scripts/measure.py",
+    "scripts/merge_audit.py",
     "scripts/parameter_proofs.py",
     "scripts/projection_doc.py",
     "scripts/projection_quotes.py",
@@ -2305,6 +2305,7 @@
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
+    "scripts/tests/test_land_check_workers.py",
     "scripts/tests/test_land_suite_scope.py",
     "scripts/tests/test_land_train.py",
     "scripts/tests/test_land_train_derived_docs.py",
@@ -3285,7 +3286,7 @@
   "explain brief": 378,
   "explain map": 21388,
   "explain one gate": 1337,
-  "tip-audit checks": 92
+  "tip-audit checks": 97
  },
  "explain_catalogue": {
   "gates": 51,
@@ -3309,7 +3310,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44164,
+  "orphan_lines": 44084,
   "views_without_ir": 0
  }
 }
