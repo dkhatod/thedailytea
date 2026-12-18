@@ -305,7 +305,7 @@ VIEWS: tuple[View, ...] = (
         verdict=_census_verdict,
         brief=_census_brief,
         full=_census_full,
-        full_budget_bytes=19795,
+        full_budget_bytes=20175,
     ),
     View(
         name="walls",

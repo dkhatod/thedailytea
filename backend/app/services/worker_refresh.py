@@ -6,7 +6,9 @@ pool-as-it-stands rule (ADR-0009 am. 01) and the deadline became a deferral.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -97,15 +99,19 @@ async def _fetch_one(
     render: RenderService | None = None,
     provider_apps: Mapping[str, ProviderApp] | None = None,
     fence: tuple[int, str, int] | None = None,
+    on_source: Callable[[uuid.UUID, int, str], None] | None = None,
+    on_stage: Callable[[uuid.UUID, str, int, str], None] | None = None,
 ) -> None:
     """Fetch one source now ("Fetch now"). It writes a run row and health; no edition."""
     from app.services.ingest import run_ingest
 
     if plugins is None:
         return
+    started = time.monotonic() if on_source is not None else 0.0
+    outcome = "failed"
     async with _fetch_client(http) as client, session_factory() as session:
         try:
-            await run_ingest(
+            result = await run_ingest(
                 session,
                 user_id=user_id,
                 source_id=source_id,
@@ -114,12 +120,27 @@ async def _fetch_one(
                 secrets_key=secrets_key,
                 render=render.render if render else None,
                 provider_apps=provider_apps,
+                on_stage=(
+                    (lambda stage, duration, status: on_stage(source_id, stage, duration, status))
+                    if on_stage is not None
+                    else None
+                ),
                 fence=fence,
             )
             await session.commit()
+            outcome = result.status
+        except asyncio.CancelledError:
+            outcome = "cancelled"
+            raise
         except Exception as exc:  # a database error on this source stays here
             await session.rollback()
             logger.warning("fetch source=%s error=%s", source_id, type(exc).__name__)
+        finally:
+            if on_source is not None:
+                try:
+                    on_source(source_id, round((time.monotonic() - started) * 1000), outcome)
+                except Exception as exc:
+                    logger.warning("source telemetry failed: %s", type(exc).__name__)
 
 
 @asynccontextmanager

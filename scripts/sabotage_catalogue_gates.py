@@ -13,6 +13,7 @@ Split from `scripts/sabotage_catalogue.py` because that file reached its size bu
 from __future__ import annotations
 
 from sabotage import Entry  # pyrefly: ignore[missing-import]
+from sabotage_catalogue_perf import PERF_ENTRIES  # pyrefly: ignore[missing-import]
 
 #: The guard files whose *every* test must have a mutation here. A new `def test_` in one of
 #: these arrives as `UNCOVERED` on the next run. Lives beside the 16 Dec blind-inventory rows
@@ -90,6 +91,7 @@ VOCAB_ROW = (
 
 
 GATE_ENTRIES: tuple[Entry, ...] = (
+    *PERF_ENTRIES,
     # --- the gates tonight's catalogue did not know -----------------------------
     Entry(
         name="arch-guard-header-rename",

@@ -137,6 +137,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
 NOT_A_TOOL: frozenset[str] = frozenset(
     {
         # Gates: the exit code is the answer, already the coarse set or a verifier.
+        "check-perf",
         "check-sizes",
         "docs-validate",
         "drills",
@@ -155,8 +156,10 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "test-visible",
         "walls-refresh",
         # Setup, rendering and experiment harnesses.
+        "bench",
         "cover",
         "engine-ab",
+        "eval",
         "grab-probe",
         "faces-check",
         "judge",

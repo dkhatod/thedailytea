@@ -1,60 +1,29 @@
-#!/usr/bin/env python3
-"""The census's hand adjudication table: every page-orphan's class and the reason it got it.
+"""The hand adjudication of the view, one-off and different page-orphans: class and reason.
 
-Split out of `evidence/projection/census.py` (at its 929-line recorded budget, whose debt reason
-says "split it if it grows") when `make land-train` added a row: data, not an algorithm, and the
-census docstring already treats the table as the auditable half. The `different` rows live in
-`census_classes_different.py` (split at this file's 167-line recorded budget when the land-train and
-grab-probe rows landed together); `CLASSES` merges both, and the criterion the classes refer to
-(view / one-off / different) is `census.CRITERION`.
+Split out of `evidence/projection/census.py` (recorded at its 929-line budget) and split again
+when the line budget met the perf/probe rows: the views live in `census_classes_views.py`, the
+different rows in `census_classes_different.py` and their perf/probe part in
+`census_classes_perf.py`; this module merges them with the one-off rows. Data, not an
+algorithm: the census module owns the derivation and the page; this module is only the table it
+reads (`census.CRITERION` names the classes).
 """
 
 from __future__ import annotations
 
 try:
     from evidence.projection.census_classes_different import DIFFERENT
+    from evidence.projection.census_classes_perf import PERF_CLASSES
+    from evidence.projection.census_classes_views import VIEW_CLASSES
 except ModuleNotFoundError:  # imported bare with evidence/projection on sys.path
     from census_classes_different import DIFFERENT  # pyrefly: ignore[missing-import]
+    from census_classes_perf import PERF_CLASSES  # pyrefly: ignore[missing-import]
+    from census_classes_views import VIEW_CLASSES  # pyrefly: ignore[missing-import]
 
 #: Hand adjudication of every orphan: class + reason (see CRITERION in the module docstring).
 CLASSES: dict[str, tuple[str, str]] = {
-    # --- view: whole-store projection, bare `make <x>` --------------------------------------
-    "scripts/adoption.py": ("view", "receipts lake -> per-session adoption rate"),
-    "scripts/concepts.py": ("view", "scripts/concepts.json ledger -> one row per concept"),
-    "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
-    "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
-    "scripts/escapes.py": (
-        "view",
-        "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
-    ),
-    "scripts/facts.py": ("view", "evidence/facts.jsonl -> one row per fact"),
-    "scripts/parameter_proofs.py": ("view", "proofs registry + selftest -> per-number proof"),
-    "scripts/life.py": ("view", "claims + receipts + events.jsonl -> lifecycle numbers"),
-    "scripts/report.py": ("view", "seven facts from harness/report/sources -> the report page"),
-    "scripts/test_health.py": ("view", "taxonomy queue + collected.json -> test health"),
-    "scripts/test_taxonomy_report.py": ("view", "taxonomy queue -> the deletion-queue page"),
-    "scripts/trial_report.py": ("view", "receipts lake -> per-session trial rows"),
-    "scripts/upkeep.py": ("view", "git log + import graph + budgets -> maintainability ranking"),
-    "scripts/verdict_answer.py": ("view", "verdict rows -> the verdict page (split page module)"),
-    "harness/core/capacity_report.py": ("view", "receipts lake -> per-command-class p50/p95"),
-    "harness/session/report.py": ("view", "session lake -> aggregate"),
-    "harness/bin/claims.py": ("view", "claims.jsonl -> the claims page"),
-    "scripts/lanes.py": (
-        "view",
-        "the shared lane ledger (tea-lanes) -> lanes page (0 print calls)",
-    ),
-    "scripts/reachable.py": (
-        "view",
-        "module graph + reachable_pins.json -> reachability table (rows via report_lines)",
-    ),
-    "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
-    "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
-    "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
-    "scripts/view.py": (
-        "view",
-        "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "
-        "tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)",
-    ),
+    **VIEW_CLASSES,
+    **DIFFERENT,
+    **PERF_CLASSES,
     # --- one-off: argument query or one run's report ----------------------------------------
     "scripts/arm_trace.py": (
         "one-off",
@@ -98,5 +67,4 @@ CLASSES: dict[str, tuple[str, str]] = {
     "scripts/value_report.py": ("one-off", "one test-value run's rows (page half)"),
     "scripts/verify_commit.py": ("one-off", "argument (commit): one line per proof for one commit"),
     "scripts/verify_tally.py": ("one-off", "one fast-suite run: one line per test file"),
-    **DIFFERENT,
 }

@@ -159,7 +159,7 @@ than felt.
 | stage | promise | what it runs |
 |---|---|---|
 | `shape` | 20 s | eight whole-tree scans: raw-runner ban, the `STATE.md`/doc scan, headings vs base, page currency, the concept ledger, doc citations, census drift, `UNREGISTERED` instruments |
-| `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only |
+| `static` | 15 s | `make verify-static FILES=<changed>` - ruff, format and pyrefly on your files only, plus the vulture @60 ratchet (`scripts/vulture_ratchet.py`) when FILES touches `backend/app` |
 | `sizes` | 8 s | `check_sizes --changed <your claim's sha>` |
 | `affected` | 15 s | the tests the lake says your change can reach |
 
@@ -373,3 +373,16 @@ whole-tree form, which would drop the 247 recorded sub-50 rows), and a merged ac
 budget refuses (exit 2 naming the file) so the train stops for a single lander or pass-2 lane. The edge:
 because `test_check_sizes_write_tree.py` is derived, `--ours` discards hand edits a lane made inside it
 (new test functions, comments) and only its two pin hashes are re-derived.
+
+## `make eval` / `make check-perf` — the reader's waits, measured and gated
+
+One command answers *where does the reader's wait go, and how far are we from 10x?*: `make eval`
+prints the scorecard, bottleneck leaderboard and 10x ladder (`ARGS=--json` raw samples,
+`ARGS=--record` writes `harness/perf/eval.json`, `ARGS=--fast` 1 warm-up + 1 issue);
+`make check-perf` gates the snapshot against `scripts/perf_baseline.json` inside `verify-static`
+(exit 2 NOT MEASURED / NOT COMPARABLE, only-falls `--write`, raise door
+`scripts/perf_raise_reasons.json`). The journeys, their entry points, the loop and the limits are
+`docs/harness/PERF.md`; the rows are data in `harness/perf/journeys.toml`.
+Open-edition browser samples come from `scripts/probes/open_edition_probe.py` into the shared records data dir
+(`make eval ARGS="--journey-json PATH"` to point elsewhere); the SvelteKit web span is
+`frontend/src/hooks.server.ts` -> `TDT_TELEMETRY_DIR/web_spans.jsonl`.
