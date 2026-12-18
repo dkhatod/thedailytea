@@ -78,7 +78,11 @@ class _AcceptEncodingPreference:
                     if name.lower() != b"accept-encoding"
                 ]
                 headers.append((b"accept-encoding", coding))
-                scope = {**scope, "headers": headers}
+                # In place, never a {**scope} copy: the Router records the matched template in
+                # `scope["route"]` on the scope it was handed, so an outer ASGI middleware that
+                # kept the original scope saw no route and recorded `/{unmatched}` for every
+                # request (HttpSpanMiddleware; PR #129's `test_telemetry_defaults` CI red).
+                scope["headers"] = headers
         await self.app(scope, receive, send)
 
 

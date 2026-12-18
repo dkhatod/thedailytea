@@ -358,6 +358,7 @@ def test_census_consumer_counts_never_count_mutable_state(
     lt._git(repo, "commit", "-q", "-m", "fixture")
     # scripts/ on sys.path shadows the evidence/ namespace package with scripts/evidence.py,
     # so load census.py the way its writer runs: repo root only, no scripts/.
+    evidence_before = {k for k in sys.modules if k == "evidence" or k.startswith("evidence.")}
     shadowed = [p for p in sys.path if Path(p).resolve() != SCRIPTS]
     old_path, sys.path = sys.path[:], shadowed
     old_modules = {
@@ -376,7 +377,20 @@ def test_census_consumer_counts_never_count_mutable_state(
     finally:
         sys.path = old_path
         sys.modules.pop("census_state_guard", None)
+        # The load created `evidence`, `evidence.projection`, … namespace entries while scripts/
+        # was off sys.path. Restoring only the keys that existed before left those behind, and a
+        # later bare `import evidence` found the namespace package instead of scripts/evidence.py
+        # (PR #129: two land-suite reds printed NOT MEASURED). Remove what the load added, then
+        # put back what was there.
+        for name in [k for k in sys.modules if k == "evidence" or k.startswith("evidence.")]:
+            sys.modules.pop(name, None)
         sys.modules.update(old_modules)
+    assert {
+        k for k in sys.modules if k == "evidence" or k.startswith("evidence.")
+    } == evidence_before, (
+        "loading census.py leaked its `evidence` namespace modules into sys.modules; a later "
+        "bare `import evidence` resolves to them and `make lanes` prints NOT MEASURED"
+    )
     monkeypatch.setattr(census, "ROOT", repo)
     assert census.consumers("tip-audit")["total"] == 1
     assert census.consumers("tip-audit")["docs"] == 1

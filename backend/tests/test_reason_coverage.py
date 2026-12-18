@@ -344,8 +344,6 @@ def by_area(sites: dict[str, list[Site]]) -> dict[str, list[str]]:
 #: fails `test_the_allowlist_is_live`, so this list can only shrink. Each reason names the test
 #: that would remove the line, because "uncovered" alone is not a plan.
 ALLOWLIST: dict[str, str] = {
-    # -- composition: the contract that refuses to publish an unprintable plan ----------
-    "page_rows": "a snapshot below the contract's own minimum of rows per page",
     # -- curated.contracts ------------------------------------------------------------------
     "no_address": "a PictureRefusal member a form states through a variable",
     "style.furniture_role_in_a_block": "a furniture role inside a block; needs a block-rows case",
@@ -358,7 +356,6 @@ ALLOWLIST: dict[str, str] = {
     "route.desk": "the route the plan assigned a desk; needs an editor plan test",
     "story_coverage": "selection's coverage measure; needs a select test that measures coverage",
     # -- curated.flow: the composer's own fit notes -------------------------------------------
-    "arrangement.chosen": "the composition a desk chose; no test reads the choice",
     "article.cut": (
         "2026-12-14 — fed as a More row's continuation input by test_curated_critic_membership; "
         "needs a cut-trace test asserting the plan states it"
@@ -419,7 +416,6 @@ ALLOWLIST: dict[str, str] = {
     "layout.score_loudness": "the loudness term; same score gap",
     "layout.score_order": "the order term; same score gap",
     "layout.score_turn": "the turn term; same score gap",
-    "layout.settle_cycle": "a settle cycle; needs a compose-settle test",
     "main.ending.fit": "the main's ending fit; needs a main-article test",
     "main.opener": "the opener row chosen; needs a main-article test",
     "more.fact_missing": "a More row missing its fact; needs a more-entries test",
@@ -452,7 +448,6 @@ ALLOWLIST: dict[str, str] = {
     "yt.letterbox_trimmed": "a letterboxed still trimmed; needs a banded-frame sheet",
     # -- services: what the API and the composer state to a caller ---------------------------
     "invalid": "an API config error's field code; needs a connections test reading the detail",
-    "placed_by_block": "the composer's 'placed by block' reason; needs a compose test reading it",
 }
 
 

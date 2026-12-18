@@ -23,6 +23,7 @@ async def test_source_read_returns_desk_and_scopes_paper_and_user() -> None:
             "tags": [],
             "desk": "local",
             "treatment": "list_only",
+            "next_fetch_at": None,
         }
     ]
     session.execute.return_value = result

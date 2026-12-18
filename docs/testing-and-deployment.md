@@ -54,8 +54,11 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   starts the stack, asserts `/readyz`); `env-matrix` runs `make test-env-stripped`. Both jobs
   that run `scripts/tests` (`backend`'s owner tests and whole-suite fallback, and `land-suite`)
   install ripgrep (`ubuntu-latest` ships none and `scripts/check_search_truth.py` shells `rg`),
-  and the `backend` job installs the frontend tree before the floor because the floor's
-  `verify-changed` fallback runs `make tests-fe`. verify.yml sets workflow-level
+  and the `backend` job installs the frontend tree and Chromium before the floor because the
+  floor's `verify-changed` fallback runs `make tests-fe`, which launches the `@smoke` Playwright
+  subset (and any selected `.e2e.ts`); without the browser PR #129's owner-tests exited 2 on
+  `Executable doesn't exist`. `harness/tests/test_verify_jobs_browser.py` holds the browser
+  install before the floor. verify.yml sets workflow-level
   `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's sub-make directory banner is off in every
   child (it broke `test_first_minute`'s 18-line `make help` cap and `test_ops_verdicts`), and
   `scripts/verify_stages.py::stage_env` sets the same flag after its jobserver scrub;

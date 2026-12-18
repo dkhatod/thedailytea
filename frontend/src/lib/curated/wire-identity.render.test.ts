@@ -91,12 +91,18 @@ describe('the projected + split page plan draws the stored plan', () => {
 			expect(seenItemIds(geom, index, reader.full)).toEqual(seenItemIds(geom, index, stored));
 			expect(seenItemIds(sliceGeom, 0, slice)).toEqual(seenItemIds(geom, index, stored));
 		}
-		// The fixture must exercise both reader-read page fields: `refs` (seen items) and
-		// `blocks` (frame continuity), with a story only one page carries so the map is real.
-		const refPage = stored.pages.findIndex((page) => Object.keys(page.refs ?? {}).length > 0);
-		expect(refPage).toBeGreaterThanOrEqual(0);
-		expect(seenItemIds(geom, refPage, stored)).toContain('d-reading-r2');
-		expect(mapFramePage(stored, refPage, stored)).not.toBeNull();
+		// The fixture exercises `blocks`; `refs` (seen items) and a page that names exactly one
+		// story are stated by a full edition's pages, not the lead-only fixture. State both on a
+		// copy so the reader helpers are exercised without asking the engine for a page it does
+		// not compose (the projection keeps refs and blocks: test_reader_plan.py).
+		const blockPage = stored.pages.findIndex((page) => (page.blocks ?? []).length > 0);
+		expect(blockPage).toBeGreaterThanOrEqual(0);
+		const synthetic = structuredClone(stored);
+		synthetic.pages[0].refs = { 'd-reading-r0': synthetic.pages[0].n };
+		for (const primitive of synthetic.pages[0].primitives) primitive.item_id = 'd-reading-r0';
+		for (const block of synthetic.pages[0].blocks ?? []) block.item_id = 'd-reading-r0';
+		expect(seenItemIds(geom, 0, synthetic)).toContain('d-reading-r0');
+		expect(mapFramePage(synthetic, 0, synthetic)).toBe(0);
 		expect(reader.pages.flatMap((slice) => textLines(slice))).toEqual(textLines(stored));
 	});
 });

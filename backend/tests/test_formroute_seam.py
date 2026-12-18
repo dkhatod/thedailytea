@@ -20,8 +20,8 @@ def test_direction_stamps_a_route_and_never_picks_one() -> None:
 
 def test_the_plan_maker_seeds_the_incumbent_from_style_order() -> None:
     source = PLAN.read_text()
-    assert "seed_decision(" in source
-    assert "route_override=decision" in source
+    assert "route_override = seed_decision(" in source
+    assert "route_override=route_override" in source
 
 
 def test_every_route_reason_code_has_a_style_sentence() -> None:

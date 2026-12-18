@@ -159,29 +159,53 @@ def test_unknown_tdt_env_var_is_still_rejected(monkeypatch: pytest.MonkeyPatch) 
         make_settings()
 
 
+def _api_database(directory: Path) -> Path:
+    """The default telemetry database this process's API recorder writes (`api:<pid>`)."""
+    stem = hashlib.sha256(f"api:{os.getpid()}".encode()).hexdigest()[:16]
+    return directory / f"{stem}.duckdb"
+
+
+def _healthz_rows(path: Path) -> int:
+    """How many /healthz 200 product spans `path` already holds; 0 when it holds none yet."""
+    if not path.exists():
+        return 0
+    conn = duckdb.connect(str(path), read_only=True)
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM product_spans WHERE route = '/healthz' AND status = 200"
+        ).fetchone()
+        return int(row[0]) if row else 0
+    except duckdb.Error:
+        return 0
+    finally:
+        conn.close()
+
+
 def test_default_app_writes_a_product_span_to_the_default_directory() -> None:
+    """The default-on app writes to the default dir: this process's own file, not a snapshot.
+
+    The default dir is shared across xdist workers (each writes `sha256("api:<pid>")[:16].duckdb`),
+    so snapshotting file names read another worker's spans and called them ours (CI run
+    20261218T070814: `('/healthz', 200)` missing from `[('/{unmatched}', 200)]`). Count our own
+    process file before and after instead: the file may predate this test in the same worker.
+    """
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
     settings = make_settings()
     directory = Path(settings.telemetry_dir)
-    before = {p.name for p in directory.glob("*.duckdb")} if directory.exists() else set()
+    path = _api_database(directory)
+    existed = path.exists()
+    before = _healthz_rows(path)
     with TestClient(create_app(settings)) as client:
         assert client.get("/healthz").status_code == 200
-    created = [p for p in directory.glob("*.duckdb") if p.name not in before]
     try:
-        assert created, "default-on API wrote no product span"
-        rows = []
-        for path in created:
-            conn = duckdb.connect(str(path), read_only=True)
-            try:
-                rows += conn.execute("SELECT route, status FROM product_spans").fetchall()
-            finally:
-                conn.close()
-        assert ("/healthz", 200) in rows
+        assert _healthz_rows(path) > before, (
+            "default-on API wrote no /healthz product span to the default directory"
+        )
     finally:
-        for path in created:
+        if not existed:
             path.unlink(missing_ok=True)
             Path(str(path) + ".wal").unlink(missing_ok=True)
             path.with_suffix(".lease").unlink(missing_ok=True)
@@ -264,7 +288,7 @@ async def test_scheduled_ingest_writes_real_source_and_stage_spans(tmp_path: Pat
 
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr("app.worker._refresh", refresh)
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", AsyncMock())
+    monkeypatch.setattr("app.worker.pay_background", AsyncMock())
     monkeypatch.setattr("app.services.jobs.finish_job", AsyncMock(return_value=True))
     job = _Job(55, "ingest", uuid.uuid4(), "schedule", None)
     try:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import importlib.util
 import json
 import os
 import sys
@@ -79,6 +80,30 @@ def test_the_listing_names_the_evidence_and_runs_dirs(
     assert f"shared  evidence: {root}/harness-local/agent-workflow/scratch" in out
     assert f"shared  runs:     {root}/.cache/tdt-visibility/runs" in out
     assert "this worktree reads and writes" not in out, "a main checkout is not a worktree"
+
+
+def test_the_listing_survives_a_poisoned_evidence_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`import evidence` must name the sibling script, not the repo's `evidence/` namespace.
+
+    Loading `evidence/projection/census.py` with `scripts/` off sys.path caches the repo's
+    `evidence/` namespace package in sys.modules; a later bare `import evidence` in
+    `lanes_claims.shared_dirs()` then finds that namespace (no `shared_checkout`) and the
+    listing prints `NOT MEASURED` instead of the shared dirs (PR #129's two CI reds).
+    """
+    root = repo(tmp_path, monkeypatch)
+    spec = importlib.util.spec_from_loader("evidence", loader=None, is_package=True)
+    assert spec is not None
+    namespace = importlib.util.module_from_spec(spec)
+    namespace.__path__ = [str(SCRIPTS.parent / "evidence")]
+    monkeypatch.setitem(sys.modules, "evidence", namespace)
+    monkeypatch.delitem(sys.modules, "scripts.evidence", raising=False)
+
+    code, out, _ = run(capsys)
+
+    assert code == 0
+    assert f"shared  evidence: {root}/harness-local/agent-workflow/scratch" in out
 
 
 def test_an_empty_ledger_is_the_same_answer(
