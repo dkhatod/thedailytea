@@ -1,7 +1,7 @@
 # STATE — lane/land-precheck-merged-1-pass2 (close the 5 review followups)
 
-**State: done — code, pins and every check at `499990ae1`; this commit adds the work log and
-STATE text only (tree clean, nothing left running). Lane `lane/land-precheck-merged-1-pass2` off
+**State: done — code and checks at `499990ae1`; the work log, the re-derived census/projection
+quotes and this STATE are in the final commits (tree clean, nothing left running). Lane `lane/land-precheck-merged-1-pass2` off
 `lane/land-precheck-merged-1` @ `84aaa43c9`, floor `origin/land/final5` @ `08386e4eb` (ancestor,
 merge was a no-op). Worktree `/tmp/wt-lpm1p2`.**
 
