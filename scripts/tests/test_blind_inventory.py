@@ -187,6 +187,7 @@ def test_the_plugin_load_sites_and_vulture_whitelist_are_declared_edges() -> Non
     ), rows["backend/tests/fixtures/plugins/secretdemo/**"]
     assert rows["backend/vulture_whitelist.py"] == (
         "scripts/tests/test_vulture_ratchet.py",
+        "scripts/tests/test_static_argv_parity.py",
         "harness/tests/test_primitive_duplication.py",
     ), rows["backend/vulture_whitelist.py"]
     assert "backend/vulture_whitelist.py" not in impact.blind_files(ROOT)

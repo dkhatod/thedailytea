@@ -30,6 +30,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import OperationalError
 
 from app.db import to_sync_url
+from tests.db_lifecycle import create_database, drop_database
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = REPO_ROOT / ".env"
@@ -114,35 +115,6 @@ def worker_database_name(base: str | None, worker: str) -> str:
 def worker_url(server: URL, name: str) -> str:
     """The URL a test connects to: the database `name` on `server`."""
     return server.set(database=name).render_as_string(hide_password=False)
-
-
-def create_database(server: URL, name: str, template: str | None = None) -> None:
-    """Create database `name` on `server`, empty or as a copy of `template`.
-
-    Any leftover is from a previous run that died before teardown, so replacing
-    it is the point. `name` is quoted because it is never user input: it is built
-    from a uuid, a pid and a worker id.
-    """
-    engine = create_engine(server, isolation_level="AUTOCOMMIT")
-    create = f'CREATE DATABASE "{name}"'
-    if template:
-        create += f' TEMPLATE "{template}"'
-    try:
-        with engine.connect() as connection:
-            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-            connection.execute(text(create))
-    finally:
-        engine.dispose()
-
-
-def drop_database(server: URL, name: str) -> None:
-    """Drop `name` on `server`, disconnecting whoever is left on it."""
-    engine = create_engine(server, isolation_level="AUTOCOMMIT")
-    try:
-        with engine.connect() as connection:
-            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-    finally:
-        engine.dispose()
 
 
 def database_exists(server: URL, name: str) -> bool:
