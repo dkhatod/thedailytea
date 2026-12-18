@@ -44,7 +44,6 @@ import json
 import re
 import statistics
 import sys
-from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -74,8 +73,6 @@ WALL_RE = re.compile(r"^chore\(walls\)")
 SUITE_RE = re.compile(r"(\d+) passed, (\d+) skipped, (\d+) failed, ([\d.]+) s")
 PASS_RE = re.compile(r"-pass\d+$")
 EXPECTED_RE = re.compile(r"^EXPECTED\s*=\s*(\d+)", re.MULTILINE)
-
-
 
 
 def _git(root: Path, *args: str) -> str:

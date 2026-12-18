@@ -239,7 +239,8 @@ def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
     path = tree["root"] / "harness-local/agent-workflow/SELF-IMPROVE.md"
     path.write_text(
         "# SELF-IMPROVE\n\n"
-        "| # | evidence | problem shape (reframe term) | the rot | fix (brief / landed) | how we know |\n"
+        "| # | evidence | problem shape (reframe term) | the rot | fix (brief / landed) "
+        "| how we know |\n"
         "|---:|---|---|---|---|---|\n" + "\n".join(rows) + "\n",
         encoding="utf-8",
     )
