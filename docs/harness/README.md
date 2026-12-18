@@ -32,6 +32,7 @@ comes back, or if a page that ships still cites the old path.
 - What are the framework and the capacity limits? → `FRAMEWORK.md`, `CAPACITY.md`
 - Where does the reader's wait go, and how far are we from 10x? → `PERF.md` (`make eval`, `make check-perf`)
 - What is the agent-facing gate, and why is a rule with no witness refused? → `OBLIGATIONS.md`
+- How well is the machine running, what moved, and which rot is next? → `WORKFLOW-EVAL.md` (`uv run python scripts/workflow_eval.py`)
 
 **When something is red**
 

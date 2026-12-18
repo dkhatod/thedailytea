@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 200
+ceiling = 205
 measured = "2026-12-18"
 
 [scripts]
@@ -239,6 +239,10 @@ verify_tally = { role = "gate", owner = "landing" }
 view = { role = "view", owner = "harness" }
 vocab = { role = "gate", owner = "docs" }
 vulture_ratchet = { role = "gate", owner = "product" }
+wall_process = { role = "library", owner = "landing" }
+workflow_eval = { role = "view", owner = "harness" }
+workflow_eval_evidence = { role = "library", owner = "harness" }
+workflow_eval_page = { role = "library", owner = "harness" }
 worktree_provision = { role = "library", owner = "landing" }
 
 # Raised by the floor merge at 18fa51fe7, which landed six top-level scripts while this register
@@ -303,3 +307,19 @@ why = "scripts/obligations_check.py frozen obligations runner (obligations-spike
 [[raise]]
 date = "2026-12-18"
 why = "the merged-tree precheck before the 430 s land-suite split out of land_check.py (rot #4, land-precheck-merged-1 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the process eval instrument (workflow-eval lane): reviews/git/stamps/census/reds/worklogs -> scoreboard + delta + rot"
+
+[[raise]]
+date = "2026-12-18"
+why = "the render page split out of workflow_eval.py for the 700-line budget (workflow-eval lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the evidence-file derivations split out of workflow_eval.py for the 700-line ceiling (workflow-eval lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/wall_process.py process groups shared by sabotage gates and the wall refresh (walls-refresh-orphan-safe-1 lane)"
