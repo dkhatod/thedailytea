@@ -1,0 +1,321 @@
+"""Red-first proofs for `scripts/merge_audit.py` — merge resolutions are audited, not trusted.
+
+SELF-IMPROVE rot #13: at land-77 a conflict resolution took `--ours` on a whole file and dropped
+the incoming lane's *non-conflicting* hunk too (the `test_receipt_lane.py` 30 s holder reverted to
+6 s), and `backend-reds-at-land77-1` found the same shape twice more. Nothing compared each
+incoming branch's hunks to the merged tree.
+
+Every case builds a real git repository in `tmp_path` (no worktree of this repo, no venv), merges
+a lane branch, and asks the audit what that merge lost. Each red case fails on the audit's exit
+code before the tool exists and on the finding's branch/path/hunk after.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPTS = REPO / "scripts"
+for _path in (str(REPO), str(SCRIPTS)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import land_precheck  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import merge_audit  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from harness.core import proc  # noqa: E402
+
+#: The base file every merge case starts from: seven lines so a lane and mainline can touch
+#: different lines (a clean merge) or the same line (a real conflict) in one file.
+BASE_F = "a\nb\nc\nd\ne\nf\ng\n"
+
+
+def _git(cwd: Path, *args: str) -> str:
+    ran = proc.run(("git", *args), cwd=cwd, timeout=60)
+    assert ran.code == 0, f"git {' '.join(args)}: {ran.stderr}"
+    return str(ran.stdout)
+
+
+def _commit(tree: Path, message: str) -> None:
+    _git(tree, "add", "-A")
+    _git(tree, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message)
+
+
+def _write(tree: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        path = tree / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """A fresh git repository on `main` with one tracked file and one commit."""
+    tree = tmp_path / "repo"
+    tree.mkdir()
+    _git(tree, "init", "-q", "-b", "main", ".")
+    _git(tree, "config", "user.email", "t@t")
+    _git(tree, "config", "user.name", "t")
+    _write(tree, {"f.txt": BASE_F})
+    _commit(tree, "base")
+    return tree
+
+
+def _base(tree: Path) -> str:
+    return _git(tree, "rev-parse", "HEAD").strip()
+
+
+def _lane(tree: Path, name: str, files: dict[str, str]) -> None:
+    """Commit `files` on a lane branch off `main`, then return to `main`."""
+    _git(tree, "checkout", "-qb", name, "main")
+    _write(tree, files)
+    _commit(tree, f"{name}: its work")
+    _git(tree, "checkout", "-q", "main")
+
+
+def _merge_conflict_taking_ours(tree: Path, lane: str) -> None:
+    """A real conflict on line 2 of `f.txt`, resolved by taking the whole file from `ours`.
+
+    This is the land-77 shape: the file is taken from one side, so the *non-conflicting* hunk
+    further down the file goes with it. (`-X ours` would keep that hunk — measured 18 Dec.)
+    """
+    merged = proc.run(("git", "merge", "--no-commit", lane), cwd=tree, timeout=60)
+    assert merged.code == 1, "the case needs a real conflict"
+    _git(tree, "checkout", "--ours", "f.txt")
+    _git(tree, "add", "f.txt")
+    _git(tree, "commit", "-qm", f"merge {lane}, ours on f.txt")
+
+
+def _dropped_conflict(tree: Path) -> tuple[str, str]:
+    """base + a lane whose 2 hunks (1 conflicting, 1 not) were both dropped by the resolution."""
+    base = _base(tree)
+    _lane(tree, "lane/x", {"f.txt": "a\nB2\nc\nd\ne\nF2\ng\n"})
+    _write(tree, {"f.txt": "a\nB3\nc\nd\ne\nf\ng\n"})
+    _commit(tree, "main: a conflicting edit on line 2")
+    _merge_conflict_taking_ours(tree, "lane/x")
+    return base, _base(tree)
+
+
+def _report(
+    tree: Path, base: str, tip: str | None = None, lanes: tuple[str, ...] = ()
+) -> Any:
+    return merge_audit.report(base, tip=tip or _base(tree), root=tree, lanes=lanes)
+
+
+def _overrides(tree: Path, entries: list[dict[str, object]]) -> Path:
+    path = tree / "harness" / "merge_audit.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"overrides": entries}, indent=2), encoding="utf-8")
+    return path
+
+
+# --- (a) a dropped incoming hunk is a finding, named branch/path/hunk ---------------------------
+
+
+def test_a_whole_file_ours_resolution_drops_both_hunks(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, tip = _dropped_conflict(repo)
+    code = merge_audit.main(["--base", base, "--tip", tip], root=repo)
+    out = capsys.readouterr().out
+    assert code == 1, out
+    dropped = [one for one in out.splitlines() if "DROPPED" in one]
+    assert len(dropped) == 2, out
+    assert all("lane/x" in one and "f.txt" in one for one in dropped), out
+    assert any("hunk 2" in one for one in dropped), "the non-conflicting hunk was not named"
+    assert any("F2" in one for one in dropped), "the dropped line's own text is the evidence"
+
+
+def test_the_report_names_the_lane_the_path_and_the_hunk(repo: Path) -> None:
+    base, tip = _dropped_conflict(repo)
+    got = _report(repo, base, tip)
+    assert [lane.label for lane in got.lanes] == ["lane/x"]
+    assert [(one.path, one.hunk) for one in got.findings] == [("f.txt", 1), ("f.txt", 2)]
+    assert got.findings[1].branch == "lane/x"
+    assert got.overridden == () and got.derived == ()
+
+
+# --- (b) a deliberate conflict choice is recorded with a why, never silently green --------------
+
+
+def test_an_override_makes_a_deliberate_resolution_green_only_with_a_why(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, tip = _dropped_conflict(repo)
+    _overrides(
+        repo,
+        [
+            {
+                "branch": "lane/x",
+                "path": "f.txt",
+                "hunk": 1,
+                "why": "kept mainline B3: this lane's line-2 edit was the superseded copy",
+                "date": "2026-12-18",
+            }
+        ],
+    )
+    assert merge_audit.main(["--base", base, "--tip", tip], root=repo) == 1
+    out = capsys.readouterr().out
+    assert [one for one in out.splitlines() if "DROPPED" in one] == [
+        one for one in out.splitlines() if "DROPPED" in one and "hunk 2" in one
+    ], out
+    _overrides(
+        repo,
+        [
+            {
+                "branch": "lane/x",
+                "path": "f.txt",
+                "hunk": 1,
+                "why": "kept mainline B3: this lane's line-2 edit was the superseded copy",
+                "date": "2026-12-18",
+            },
+            {
+                "branch": "lane/x",
+                "path": "f.txt",
+                "hunk": 2,
+                "why": "the 30 s holder is incompatible with the merged fixture; restored in ci76",
+                "date": "2026-12-18",
+            },
+        ],
+    )
+    assert merge_audit.main(["--base", base, "--tip", tip], root=repo) == 0
+    out = capsys.readouterr().out
+    assert "DROPPED" not in out
+    assert "the 30 s holder is incompatible" in out, "the override's reason is printed, not hidden"
+    got = _report(repo, base, tip)
+    assert got.findings == ()
+    assert [one.hunk for one in got.overridden] == [1, 2]
+
+
+def test_an_override_without_a_why_refuses_rather_than_blessing_the_drop(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base, tip = _dropped_conflict(repo)
+    _overrides(repo, [{"branch": "lane/x", "path": "f.txt", "why": "   "}])
+    code = merge_audit.main(["--base", base, "--tip", tip], root=repo)
+    out = capsys.readouterr().out
+    assert code == 2, out
+    assert "NOT MEASURED" in out and "why" in out
+
+
+# --- (c) a derived/pin reconciliation is reported separately, never a finding -------------------
+
+
+def test_a_derived_file_dropped_by_the_merge_is_reported_not_a_finding(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base = _base(repo)
+    _lane(
+        repo,
+        "lane/y",
+        {
+            "STATE.md": "next: nothing\n",
+            "evidence/worklogs/lanes/lane-y.md": "# lane/y work log\n",
+            "scripts/size_budgets.json": '{"f.txt": 7}\n',
+        },
+    )
+    _write(repo, {"f.txt": "a\nb\nc\nd\ne\nf\nG2\n"})
+    _commit(repo, "main: work on an untouched file")
+    _git(repo, "merge", "-s", "ours", "lane/y", "-m", "merge lane/y, reconciled by hand")
+    assert merge_audit.main(["--base", base], root=repo) == 0
+    out = capsys.readouterr().out
+    assert "DROPPED" not in out
+    assert "3 derived hunk(s) ignored" in out, out
+    got = _report(repo, base)
+    assert got.findings == ()
+    assert sorted(one.path for one in got.derived) == [
+        "STATE.md",
+        "evidence/worklogs/lanes/lane-y.md",
+        "scripts/size_budgets.json",
+    ]
+
+
+# --- (d) a clean merge, and a dropped new file ------------------------------------------------
+
+
+def test_a_clean_merge_has_no_finding(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    base = _base(repo)
+    _lane(repo, "lane/z", {"f.txt": "a\nb\nc\nd\ne\nF2\ng\n", "notes.txt": "a new file\n"})
+    _write(repo, {"f.txt": "a\nb\nc\nd\ne\nf\nG2\n"})
+    _commit(repo, "main: a change the lane did not touch")
+    _git(repo, "merge", "--no-edit", "lane/z")
+    assert merge_audit.main(["--base", base], root=repo) == 0
+    out = capsys.readouterr().out
+    assert "DROPPED" not in out and "0 dropped" in out, out
+    got = _report(repo, base)
+    assert got.findings == () and got.overridden == ()
+    assert [lane.label for lane in got.lanes] == ["lane/z"]
+    assert got.hunks == 2, "the modified line and the new file are the two hunks inspected"
+
+
+def test_a_new_file_dropped_by_an_ours_merge_is_a_finding(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base = _base(repo)
+    _lane(repo, "lane/w", {"scripts/new_tool.py": "print('a lane file')\n"})
+    _write(repo, {"f.txt": "a\nb\nc\nd\ne\nf\nG2\n"})
+    _commit(repo, "main: work on an untouched file")
+    _git(repo, "merge", "-s", "ours", "lane/w", "-m", "merge lane/w, resolving to main")
+    code = merge_audit.main(["--base", base], root=repo)
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert "lane/w scripts/new_tool.py hunk 1" in out, out
+
+
+def test_a_squashed_landing_is_audited_only_when_its_lane_is_named(repo: Path) -> None:
+    """A squash merge leaves no merge commit, so auto-discovery sees nothing and `--lane` says it."""
+    base = _base(repo)
+    _lane(repo, "lane/s", {"f.txt": "a\nB2\nc\nd\ne\nF2\ng\n"})
+    _write(repo, {"f.txt": "a\nb\nc\nd\ne\nf\nG2\n"})
+    _commit(repo, "main: a squashed landing that took main's f.txt")
+    assert _report(repo, base).findings == ()
+    got = _report(repo, base, lanes=("lane/s",))
+    assert [(one.path, one.hunk) for one in got.findings] == [("f.txt", 1), ("f.txt", 2)]
+
+
+# --- the gate: the lander meets a dropped hunk in `land-check --precheck` ----------------------
+
+
+def test_the_precheck_has_a_merge_audit_stage_and_it_reds_on_a_dropped_hunk(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    names = [name for name, _action in land_precheck.stages("0" * 40, repo)]
+    assert names[0] == "merge-audit", (
+        f"a dropped hunk must be the first thing a lander pays for: {names}"
+    )
+    base, tip = _dropped_conflict(repo)
+    code, detail = land_precheck.stage_merge_audit(base, root=repo)
+    assert code == 1, detail
+    assert "2 dropped hunk(s)" in detail and "lane/x f.txt hunk 2" in detail, detail
+    clean = _clean_repo(repo)
+    code, detail = land_precheck.stage_merge_audit(*clean)
+    assert code == 0, detail
+
+
+def test_a_clean_tree_with_no_merge_commit_is_a_green_merge_audit_stage(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    base = _base(repo)
+    _write(repo, {"f.txt": "a\nb\nc\nd\ne\nf\nG2\n"})
+    _commit(repo, "a plain commit, no merge in the range")
+    code, detail = land_precheck.stage_merge_audit(base, root=repo)
+    assert code == 0, detail
+    assert "0 lane(s)" in detail, detail
+    assert "DROPPED" not in capsys.readouterr().out
+
+
+def _clean_repo(tree: Path) -> tuple[str, Path]:
+    """A second branch off this scratch repo with a clean merge in it; returns (base, tree)."""
+    _git(tree, "checkout", "-qb", "clean-case", "main")
+    _write(tree, {"other.txt": "a clean lane file\n"})
+    _commit(tree, "clean-case: an added file")
+    _git(tree, "checkout", "-q", "main")
+    base = _base(tree)
+    _write(tree, {"third.txt": "mainline work\n"})
+    _commit(tree, "main: an untouched file")
+    _git(tree, "merge", "--no-edit", "clean-case")
+    return base, tree
