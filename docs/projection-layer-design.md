@@ -167,7 +167,7 @@ named patterns.
 | `scripts/piped.py` | 699 | renderer | — | receipts | argument (--since/--until/--path) query over the receipts lake -> the piped fraction; no make target |
 | `scripts/quick_page.py` | 85 | renderer | quick | — | one row per stage of one `make quick` run (page half) |
 | `scripts/reap.py` | 449 | printer | reap | lanes_ledger | live query of the process table; kills only on request |
-| `scripts/sabotage.py` | 704 | printer | sabotage, tip-audit, verify-static-changed, walls-refresh | parameter_proofs, registry | one mutation wall run's guard table |
+| `scripts/sabotage.py` | 704 | printer | sabotage, tip-audit, verify-changed, walls-refresh | parameter_proofs, registry | one mutation wall run's guard table |
 | `scripts/static_changed.py` | 130 | printer | verify-static-changed | — | argument (base) -> the changed-file query |
 | `scripts/static_delta_page.py` | 75 | renderer | verify-static-delta | — | one static-delta run's per-check rows (page half) |
 | `scripts/value_report.py` | 320 | renderer | test-value | taxonomy | one test-value run's rows (page half) |

@@ -128,7 +128,7 @@
    "prints": 2,
    "targets": [
     "tip-audit",
-    "verify-static-changed",
+    "verify-changed",
     "view",
     "walls-refresh"
    ],
@@ -160,7 +160,7 @@
    "targets": [
     "land-train",
     "tip-audit",
-    "verify-static-changed",
+    "verify-changed",
     "walls-refresh"
    ],
    "importers": [
@@ -171,7 +171,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 520,
+   "lines": 504,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -1404,7 +1404,7 @@
    "targets": [
     "sabotage",
     "tip-audit",
-    "verify-static-changed",
+    "verify-changed",
     "walls-refresh"
    ],
    "importers": [
