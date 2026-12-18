@@ -1,7 +1,7 @@
 # recon-verbs-debloat-1 — work log
 
 **Wall clock:** 2026-12-18 session   **Tip at start:** `8b4a44baa`   **Tip at end:** `git log -1`
-**Files touched:** 72 tracked files (`git diff --stat 8b4a44baa`: +550 / −2847; 6 deleted whole)
+**Files touched:** 73 tracked files (`git diff --stat 8b4a44baa`: +516 / −2860; 6 deleted whole)
 
 ## LOG
 
@@ -104,7 +104,7 @@ left as history, admitted as retired where `vocab.py` enforces them.
 
 ## 9. Honest numbers
 
-**−2297 net** tracked lines (72 changed, +550 / −2847). Targets **117 → 113**; queue **32 → 31**;
+**−2344 net** tracked lines (73 changed, +516 / −2860). Targets **117 → 113**; queue **32 → 31**;
 aliases **3 → 2**; non-gates **76 → 73**; scripts/ceiling **209 → 205**; §10 rows per log **5 → 0–n**.
 Unevidenced: minutes saved per lane from removing the verbs.
 
