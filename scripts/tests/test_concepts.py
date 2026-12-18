@@ -520,9 +520,7 @@ SEARCH = {
 }
 
 
-def test_rank_orders_exact_then_prefix_then_inside_the_name_then_the_purpose(
-    tmp_path, monkeypatch
-):
+def test_rank_orders_exact_then_prefix_then_inside_the_name_then_the_purpose(tmp_path, monkeypatch):
     scratch(tmp_path, monkeypatch, SEARCH)
     hits = concepts.rank("card", concepts.cached_index())
 
