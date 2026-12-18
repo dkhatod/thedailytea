@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 196
+ceiling = 197
 measured = "2026-12-17"
 
 [scripts]
@@ -121,6 +121,7 @@ harness_docs = { role = "gate", owner = "harness" }
 impact = { role = "view", owner = "lake" }
 impact_deletion = { role = "library", owner = "lake" }
 impact_frontend = { role = "library", owner = "lake" }
+import_contracts = { role = "gate", owner = "landing" }
 instance_curated_fonts = { role = "gate", owner = "product" }
 instruments = { role = "gate", owner = "harness" }
 judge = { role = "view", owner = "composition" }
@@ -282,3 +283,7 @@ why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for it
 [[raise]]
 date = "2026-12-18"
 why = "the empty-run guard split out of static_delta.py (static-delta-current-side lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the static stage's attributed import-contract row (scripts/import_contracts.py, lint-imports gate redo lane)"

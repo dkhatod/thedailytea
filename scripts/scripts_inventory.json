@@ -2046,8 +2046,8 @@
       "last_change": "2026-12-16"
     },
     "import_contracts": {
-      "role": null,
-      "owner": null,
+      "role": "gate",
+      "owner": "landing",
       "lines": 372,
       "callers": {
         "make": [],
