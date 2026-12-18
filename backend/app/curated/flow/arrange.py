@@ -41,6 +41,7 @@ from .arrange_compat import (
 from .arrangement_offer import declined_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
+from .paper_shape import prints_alike
 from .stage_timer import timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
@@ -173,6 +174,9 @@ def walked(
             variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
         )
         for trial, axis in budgeted:
+            tried.append(trial.name())
+            if prints_alike(candidate, trial, style, facts):
+                continue
             paper, trial_rank = search.rank(
                 style,
                 seed,
@@ -186,7 +190,6 @@ def walked(
                 trial,
                 pinned_step=pinned,
             )
-            tried.append(trial.name())
             if not search.accepts(rank, trial_rank, slot=axis.slot):
                 continue
             comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
