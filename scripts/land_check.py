@@ -30,6 +30,14 @@ shape). A workflow YAML under `.github/workflows/` is code too: a change there m
 itself, so it owes a verdict like a script. The file is untracked and local, so a missing one is
 exit 2 NOT MEASURED; the default path (no `--lane`) never asks for it and CI never passes it.
 
+**A skipped test is not automatically a pass.** Rot #9 (review-edition-api-leak-1) found
+`make verify-changed` exit 0 green with 19 selected DB tests skipped because `TEST_DATABASE_URL`
+was unset. Both stages here inherit the same rule (`scripts/skip_guard.py`): `owner-tests` runs
+`verify_changed.py`, which now exits 2 NOT MEASURED naming the skipped file, reason and missing
+env (and `_summary` prints that refusal line rather than a green counts line); `land-suite`
+refuses (exit 2, no receipt) when a junit `<skipped>` message names a required environment
+variable, while whole-file private-material guards stay green-allowed.
+
 `worker_flags` and `clamped_workers` are the one owner of the xdist flags and that clamp:
 `suite_argv` passes the knob text through, and `scripts/tests_cmd.py`'s selected run states the
 clamped width in its argv (`-n 2` laptop-shared, `-n 4` laptop-solo, `-n auto` on `ci`).
@@ -55,6 +63,7 @@ for _path in (str(ROOT),):
         sys.path.insert(0, _path)
 
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+import skip_guard  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -265,6 +274,7 @@ def _summary(kind: str, ran: Ran) -> str:
         "owner-tests": (
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
             r"|no python changed|whole suite|verify-changed: base"
+            r"|^verify-changed: exit 2 — NOT MEASURED"
         ),
         "parity": r"\d+ (?:passed|failed)",
         "sizes": r"changed file\(s\) checked|over budget|green",
@@ -536,6 +546,10 @@ def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = No
         return ran.code
     if counts is None:
         print("land-suite: exit 2 — NOT MEASURED: pytest exited 0 but wrote no junit report")
+        return NOT_MEASURED
+    refusal = skip_guard.junit_refusal(ET.parse(junit).getroot())  # noqa: S314 - our own junit
+    if refusal:
+        print(f"land-suite: exit 2 — NOT MEASURED: {refusal}")
         return NOT_MEASURED
     passed, failed, skipped = counts
     receipt = {

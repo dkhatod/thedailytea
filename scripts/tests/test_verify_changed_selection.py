@@ -112,7 +112,7 @@ class RealSelectedRun:
         try:
             os.environ.clear()
             os.environ.update(kwargs.get("env") or old)
-            code = tests_cmd.main(["--files", *files, "--mem", "1500", "--timeout", "120"])
+            code = tests_cmd.main(["--files", " ".join(files), "--mem", "1500", "--timeout", "120"])
         finally:
             os.environ.clear()
             os.environ.update(old)
@@ -264,6 +264,124 @@ def test_a_selection_without_an_observed_run_records_a_selection_id_not_a_run(
     row = _report_row(md, run_id)
     assert row["status"] == "not measured"
     assert row["selected_ms"] == "" and row["suite_ms"] == ""
+
+
+def _skip_probe(source: str) -> tuple[str, Path]:
+    """A tiny probe test file with chosen source at a repo-relative path."""
+    folder = REPO / ".cache" / f"selc-probe-{uuid.uuid4().hex}"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "test_probe.py"
+    path.write_text(source, encoding="utf-8")
+    return path.relative_to(REPO).as_posix(), folder
+
+
+DB_SKIP_PROBE = (
+    "import os\nimport pytest\n"
+    "pytestmark = pytest.mark.skipif(not os.environ.get('TEST_DATABASE_URL'),"
+    " reason='no TEST_DATABASE_URL (set it to a disposable Postgres)')\n"
+    "def test_one():\n    assert True\n"
+)
+PRIVATE_PROBE = (
+    "import pytest\n"
+    "pytestmark = pytest.mark.skipif(True,"
+    " reason='the private material is not here (harness-local/corpus/measured)')\n"
+    "def test_one():\n    assert True\n"
+)
+DEPENDENCY_PROBE = (
+    "import pytest\n"
+    "pytestmark = pytest.mark.skipif(True,"
+    " reason='the subject model or its runtime is not installed')\n"
+    "def test_one():\n    assert True\n"
+)
+PASS_PROBE = "def test_one():\n    assert True\n"
+
+
+@pytest.mark.parametrize(
+    ("source", "expected_code", "named", "counts"),
+    [
+        (DB_SKIP_PROBE, 2, ("NOT MEASURED", "TEST_DATABASE_URL"), "1 passed, 0 failed, 1 skipped"),
+        (DEPENDENCY_PROBE, 2, ("NOT MEASURED", "subject model"), "1 passed, 0 failed, 1 skipped"),
+        (PRIVATE_PROBE, 0, ("green",), "1 passed, 0 failed, 1 skipped"),
+        (PASS_PROBE, 0, ("green",), "1 passed, 0 failed, 0 skipped"),
+    ],
+    ids=("db-skip", "dependency-skip", "private-material", "pass"),
+)
+def test_a_skipped_selected_file_is_in_the_receipt_and_missing_env_is_not_green(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    source: str,
+    expected_code: int,
+    named: tuple[str, ...],
+    counts: str,
+) -> None:
+    """Red-first for rot #9: a selected file whose tests all skipped for missing TEST_DATABASE_URL
+    exited 0 green beside a passing selected test; after the fix it is exit 2 NOT MEASURED naming
+    the file, reason and env. The private-material guard (fresh-clone-corpus-red-1 reasons) stays
+    green-allowed, and a real pass reports its counts and stays green."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
+    rel, folder = _skip_probe(source)
+    ok_rel, ok_folder = ("", folder)
+    if source != PASS_PROBE:
+        # The real finding was 44 passed / 20 skipped: a selected DB file's tests all skipped while
+        # other selected tests passed, so the run itself was green. Select one passing probe beside
+        # the guarded file so today's gate is green (the observer calls an all-skipped run
+        # indeterminate on its own).
+        ok_rel, ok_folder = _repo_probe()
+    tests = (rel,) if source == PASS_PROBE else (rel, ok_rel)
+    try:
+        run = RealSelectedRun()
+        code = verify_changed.main(
+            ["--base", "HEAD"],
+            run=run,
+            select_fe=_no_fe,
+            select=lambda _root, _base, s=tests: _selection(tests=s),
+        )
+        out = capsys.readouterr().out
+        assert code == expected_code, (code, out, run.calls)
+        for text in named:
+            assert text in out, (text, out)
+        assert counts in out, (counts, out)
+        if expected_code == 2:
+            assert rel in out, out
+            assert "green" not in out, out
+            assert "verify-changed: exit 2 — NOT MEASURED:" in out, out
+        else:
+            assert "verify-changed: green" in out, out
+            assert "NOT MEASURED" not in out, out
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+        if ok_folder != folder:
+            shutil.rmtree(ok_folder, ignore_errors=True)
+
+
+def test_a_partial_env_skip_with_a_passing_test_is_still_not_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
+    rel, folder = _skip_probe(
+        "import os\nimport pytest\n"
+        "def test_runs():\n    assert True\n"
+        "@pytest.mark.skipif(not os.environ.get('TEST_DATABASE_URL'),"
+        " reason='no TEST_DATABASE_URL in .env or the environment')\n"
+        "def test_needs_db():\n    assert True\n"
+    )
+    try:
+        code = verify_changed.main(
+            ["--base", "HEAD"],
+            run=RealSelectedRun(),
+            select_fe=_no_fe,
+            select=lambda _root, _base: _selection(tests=(rel,)),
+        )
+        out = capsys.readouterr().out
+        assert code == 2, out
+        assert "1 passed, 0 failed, 1 skipped" in out, out
+        assert "TEST_DATABASE_URL" in out, out
+        assert "green" not in out, out
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:

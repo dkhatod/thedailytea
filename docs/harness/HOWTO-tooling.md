@@ -22,6 +22,22 @@ at HEAD is a named base and stays a vacuous green. The meaningful form is
 vacuous green too, and the line says so. The same trap in other tools: any check whose base
 defaults to `HEAD`.
 
+## A skipped owning test is not a pass — `verify-changed` / `land-check` exit 2 NOT MEASURED
+
+Rot #9 (18 Dec): without `TEST_DATABASE_URL`, `make verify-changed` exited 0 and printed green —
+44 passed, 20 skipped — while all 19 selected `test_edition_api.py` tests skipped invisibly. The
+receipt now carries `passed, failed, skipped` from the observed run's `test_results` rows, and the
+gate exits 2 NOT MEASURED naming the file(s), the skip reason and the env var when a selected test
+skipped for a required environment (`TEST_DATABASE_URL`, `DATABASE_URL`, …) or when every test in
+a selected file skipped for anything other than absent private material. Whole-file
+private-material guards — the `requires_private_material` reasons from `fresh-clone-corpus-red-1`
+(absent `harness-local/` corpus/showcase/reel) — stay green-allowed. `land-check`'s
+`owner-tests` inherits the refusal and prints it, and `land-suite` refuses (exit 2, no receipt)
+when a junit `<skipped>` message names a required env var. One owner: `scripts/skip_guard.py`.
+Fix a red by setting the named env var (e.g. `TEST_DATABASE_URL` for a disposable Postgres); a
+run with no observed run (the frontend target, a fake runner in a test) prints
+`skips not measured`, never an invented zero.
+
 ## `make quick` - the four stages a lane may run before a commit
 
 `make verify-fast` is ~700 s and `make test-visible` ~284 s, so a lane that wanted to know "did *I*

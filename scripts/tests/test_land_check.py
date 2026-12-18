@@ -570,3 +570,73 @@ def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
     assert ran.code == 1
     assert detail.startswith("tests: 245 passed, 2 failed"), detail
     assert "red: scripts.tests.test_x::test_y" in detail, detail
+
+
+def test_the_owner_tests_summary_names_the_skip_refusal_not_a_green_line(
+    tmp_path: Path,
+) -> None:
+    """Rot #9 in land-check's summary: a verify-changed exit 2 NOT MEASURED is the line shown."""
+    output = (
+        "tests: 10 passed, 0 failed, 0 error, 0 deselected, 19 skipped · 5 s · peak 240 MB"
+        " · exit 0\n"
+        "verify-changed: NOT MEASURED (skips) · 10 passed, 0 failed, 19 skipped · static 0.0 s\n"
+        "verify-changed: exit 2 — NOT MEASURED: skipped tests name a missing required environment:"
+        ' backend/tests/test_edition_api.py — "no TEST_DATABASE_URL (set it to a disposable'
+        ' Postgres)" — set TEST_DATABASE_URL\n'
+    )
+
+    def refused(argv, *, cwd=None, timeout=None):
+        return Ran(2, output, "", tuple(str(a) for a in argv))
+
+    ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, refused)
+    assert ran.code == 2
+    assert detail.startswith("verify-changed: exit 2 — NOT MEASURED"), detail
+    assert "missing required environment" in detail, detail
+
+
+def _fake_pytest_junit(body: str):
+    def fake(argv, *, cwd=None, timeout=None):
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        target = Path(cwd or ".") / land_check.JUNIT
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+        return Ran(0, "1 passed\n", "", tuple(str(a) for a in argv))
+
+    return fake
+
+
+def test_land_suite_refuses_a_junit_skip_that_names_a_missing_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The same false-green shape at the land floor: 19 DB tests skipped is not a green receipt."""
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    body = (
+        '<testsuite tests="20" failures="0" errors="0" skipped="19">'
+        '<testcase classname="backend.tests.test_edition_api"'
+        ' file="backend/tests/test_edition_api.py" name="test_a">'
+        '<skipped type="pytest.skip" message="no TEST_DATABASE_URL (set it to a disposable'
+        ' Postgres)">skipped</skipped></testcase></testsuite>\n'
+    )
+    root = _repo(tmp_path)
+    assert land_check.run_suite(root=root, run=_fake_pytest_junit(body), python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "TEST_DATABASE_URL" in out, out
+    assert "test_edition_api" in out, out
+    assert not (root / land_check.RECEIPT).exists()
+
+
+def test_land_suite_keeps_a_private_material_skip_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    body = (
+        '<testsuite tests="2" failures="0" errors="0" skipped="1">'
+        '<testcase classname="backend.tests.test_x" name="test_a">'
+        '<skipped type="pytest.skip" message="the private corpus is absent">skipped</skipped>'
+        "</testcase></testsuite>\n"
+    )
+    root = _repo(tmp_path)
+    assert land_check.run_suite(root=root, run=_fake_pytest_junit(body), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 1
