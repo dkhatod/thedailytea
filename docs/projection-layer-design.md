@@ -295,7 +295,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 118 | 48 | 13 | 21 | 36 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 91 | 33 | 9 | 24 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 177 | 32 | 4 | 19 | 122 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:592`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 19 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
+| tip-audit | 178 | 32 | 4 | 20 | 122 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:592`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 20 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
 | scorecard | 47 | 21 | 11 | 2 | 13 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -303,7 +303,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-118 + 91 + 177 + 47 = 433 file mentions.
+118 + 91 + 178 + 47 = 434 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 
@@ -375,7 +375,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 42,
-parameter-proofs 73, scenarios 128, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 73, scenarios 130, parity 42 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
@@ -390,7 +390,8 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `scripts/parameter_proofs.py` | | ● | | |
 | `harness/parameter_proofs.toml` | ● | ● | | |
 | `scripts/explain.py`, `explain_brief.py`, `explain_shapes.py` | | | | |
-| `scripts/tip_audit.py`, `tip_inputs.py`, `tip_stamps.py`, `tip_stamps.json` | | | | |
+| `scripts/tip_audit.py`, `tip_inputs.py`, `tip_stamps.json` | | | | |
+| `scripts/tip_stamps.py` | | | ● | ● |
 | `harness/scorecard/*`, `scripts/report_facts.py`, `scripts/report.py` | | | | |
 | `scripts/reds.py`, `reviews.py`, `reachable.py`, `harness/session/report.py` | | | | |
 | `harness/bin/claims.py`, `scripts/toolbelt_card.py` | | ● | | |
@@ -399,7 +400,7 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/denominator.py`,
 `scripts/owns.py`, `scripts/trial_report.py`, `harness/core/capacity_report.py` → parameter-proofs;
 `scripts/ops.py` → scenarios + parity; `harness/scenarios/run.py` → scenarios;
-`scripts/edition_reel/loop.py` → scenarios + parity.
+`scripts/edition_reel/loop.py` → scenarios + parity; `scripts/wall_process.py` → sabotage + scenarios + parity.
 
 **The trap, corrected against the live tree:** `tip-audit`'s *page definition* that the walls
 watch is its `harness/selftest.toml` row (lines 115, 662; all four walls) and its catalogue rows in
@@ -429,7 +430,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   classes 23 view / 27 one-off / 42 different, `unclassified: 0`, `views_without_ir: 0`;
   the 13-view grouping; four tools' shapes and measured page bytes; 26 `--json` flags, no
   `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 797 foldable lines before byte-identity; live wall-input
-  membership (35 of the 100 universe modules are in a wall input set; `Makefile` and
+  membership (36 of the 100 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
   the old 36 cross 50 %, and on 88 each flip is 1.1 points; no view's `--brief` was written or

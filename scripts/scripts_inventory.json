@@ -4616,7 +4616,7 @@
     "tip_stamps": {
       "role": "gate",
       "owner": "landing",
-      "lines": 596,
+      "lines": 605,
       "callers": {
         "make": [
           "walls-refresh"
@@ -4631,7 +4631,8 @@
           "scripts/tests/test_tip_stamps.py"
         ],
         "docs": [
-          "docs/harness/HOWTO-tooling.md"
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md"
         ],
         "ci": []
       },
@@ -5237,7 +5238,7 @@
     "wall_process": {
       "role": null,
       "owner": null,
-      "lines": 200,
+      "lines": 201,
       "callers": {
         "make": [],
         "scripts": [
@@ -5245,7 +5246,9 @@
           "scripts/tip_stamps.py"
         ],
         "tests": [],
-        "docs": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
         "ci": []
       },
       "selftest": [],

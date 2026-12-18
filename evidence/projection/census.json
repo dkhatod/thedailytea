@@ -169,7 +169,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 596,
+   "lines": 605,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -2167,10 +2167,10 @@
    ]
   },
   "tip-audit": {
-   "total": 177,
+   "total": 178,
    "code": 32,
    "docs": 4,
-   "tests": 19,
+   "tests": 20,
    "records": 122,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2208,6 +2208,7 @@
    ],
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
+    "harness/tests/test_primitive_duplication.py",
     "harness/tests/test_verify_jobs.py",
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
@@ -2895,7 +2896,7 @@
    ]
   },
   "scenarios": {
-   "paths": 128,
+   "paths": 130,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3013,7 +3014,6 @@
     "scripts/page_png.py",
     "scripts/reader_floor.py",
     "scripts/run_drills.py",
-    "scripts/sabotage.py",
     "scripts/seam_impact.py",
     "scripts/setup.py",
     "scripts/showcase_png.py",
@@ -3025,16 +3025,19 @@
     "scripts/tests/test_receipt_lane.py",
     "scripts/tests/test_reel_warm.py",
     "scripts/tests/test_sabotage.py",
+    "scripts/tests/test_wall_refresh_safety.py",
     "scripts/tests_cmd.py",
+    "scripts/tip_stamps.py",
     "scripts/verdict_base.py",
     "scripts/verify_changed.py",
     "scripts/verify_shard.py",
     "scripts/verify_tally.py",
-    "scripts/vocab.py"
+    "scripts/vocab.py",
+    "scripts/wall_process.py"
    ]
   },
   "parity": {
-   "paths": 40,
+   "paths": 42,
    "universe": 12,
    "command": "uv run pytest harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q",
    "declared": [
@@ -3072,7 +3075,6 @@
     "scripts/ops.py",
     "scripts/page_png.py",
     "scripts/run_drills.py",
-    "scripts/sabotage.py",
     "scripts/seam_impact.py",
     "scripts/setup.py",
     "scripts/showcase_png.py",
@@ -3084,12 +3086,15 @@
     "scripts/tests/test_receipt_lane.py",
     "scripts/tests/test_reel_warm.py",
     "scripts/tests/test_sabotage.py",
+    "scripts/tests/test_wall_refresh_safety.py",
     "scripts/tests_cmd.py",
+    "scripts/tip_stamps.py",
     "scripts/verify_shard.py",
-    "scripts/verify_tally.py"
+    "scripts/verify_tally.py",
+    "scripts/wall_process.py"
    ]
   },
-  "universe_in_any": 35
+  "universe_in_any": 36
  },
  "flags": {
   "json": 26,
