@@ -88,18 +88,6 @@ JSON
 # `scripts/tests/test_adoption.py`: one fixture cannot be two absences.
 invalid = { args = [], expect = "refuses" }
 
-[[instrument]]
-name = "concepts"
-entry = "scripts/concepts.py"
-command = "make concepts"
-timeout = 120
-invoker = "manual: the concept ledger's check (`make concepts`) and regenerator (`ARGS=--write`); a lane reads the ledger through the claim kit's `near` answer, and `scripts/tests/test_concepts.py` grades it"
-# The check measures this tree's HEAD, so the valid probe is the live ledger (it must match) and
-# the refusal is an unknown flag -- a stale ledger can only be graded on a fixture git repo,
-# which `scripts/tests/test_concepts.py` builds.
-valid = { args = [], expect = "text" }
-invalid = { args = ["ARGS=--nope"], expect = "refuses" }
-
 [[registered]]
 entry = "scripts/tip_audit.py"
 why = """`make tip-audit` — the four walls' certificates against this tree, and (since 16 Dec) the
@@ -792,3 +780,15 @@ why = """`make worktrees` - the worktree table and the merged-clean pruner. Regi
 judged: its input is this clone's real worktree set (ambient, machine-specific) and its `--apply`
 arm removes directories and branches, nothing a 90 s gate may do; its fixture tests are
 `scripts/tests/test_worktree_prune.py`."""
+
+[[instrument]]
+name = "concepts"
+entry = "scripts/concepts.py"
+command = "make concepts"
+timeout = 120
+invoker = "manual: the concept ledger's check (`make concepts`) and regenerator (`ARGS=--write`); a lane reads the ledger through the claim kit's `near` answer, and `scripts/tests/test_concepts.py` grades it"
+# why: the check measures HEAD, so the valid probe is the live ledger and the refusal an unknown
+# flag; a stale ledger needs a fixture git repo, which test_concepts.py builds · ADR-0190
+valid = { args = [], expect = "text" }
+invalid = { args = ["ARGS=--nope"], expect = "refuses" }
+

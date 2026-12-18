@@ -180,7 +180,6 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "flake-quarantine",
         "friction",
         "help",
-        "lake",
         "lane-start",
         "lanes",
         "law-check",

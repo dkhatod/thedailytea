@@ -116,7 +116,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "invoker and reader; a refusal (`--only no-such-row`) is the invalid probe. The reader "
         "that matters is a lane about to quote one of its numbers, which is not code",
     ),
-    Provenance("concepts", "docs/concepts.md", 2, "manual"),
+    Provenance("concepts", "docs/concepts.md", 2, "gate:selftest"),
     Provenance("config", "none", 1, "gate:selftest"),
     Provenance(
         "claims",

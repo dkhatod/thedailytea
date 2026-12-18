@@ -405,7 +405,7 @@ Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/de
 `scripts/edition_reel/loop.py` → scenarios + parity.
 
 **The trap, corrected against the live tree:** `tip-audit`'s *page definition* that the walls
-watch is its `harness/selftest.toml` row (lines 115, 666; all four walls) and its catalogue rows in
+watch is its `harness/selftest.toml` row (lines 92, 629; all four walls) and its catalogue rows in
 the `explain_*` tables (parity / parameter-proofs / scenarios) — **not** `scripts/tip_audit.py`,
 `tip_inputs.py`, `tip_stamps.py` or `tip_stamps.json`, which are in **none** of the four input
 sets today. `parity` is the wall that watches it because `parity`'s command includes

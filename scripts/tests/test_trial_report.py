@@ -111,7 +111,7 @@ def test_the_first_legal_command_is_the_first_one_that_ran_clean() -> None:
     session = session_of(rows)[0]
     assert session.first.cmd == "make no-such-target"
     assert session.first_legal is not None
-    assert session.first_legal.cmd == "make search TERM=card"  # type: ignore[attr-defined]
+    assert session.first_legal.cmd == "make search TERM=card"
 
 
 def test_ttc_is_measured_from_the_sessions_first_guarded_command() -> None:
