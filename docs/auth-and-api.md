@@ -152,7 +152,10 @@ URLs.
   explicitly, `/plan/wire` serves the publish-time stored bytes), as do SSR HTML's.
   JSON reads compressed by the API's gzip middleware (`app/http_compression.py`,
   answers above 1 KB) name a **weak** ETag (`W/"…"`) shared by both codings, because
-  the middleware picks the coding after the route returns. Brotli is not run per
+  the middleware picks the coding after the route returns. Both the plan route and that
+  middleware parse `Accept-Encoding` q-values with RFC 9110 explicit-vs-wildcard
+  precedence through one rule (`app/http_caching.accepts_gzip`): `gzip;q=0` and
+  `gzip;q=0, *` stay identity, `*` and `gzip;q=0.5` answer gzip. Brotli is not run per
   request. The edition list is `private, max-age=60`.
 - The reader's open path resolves an edition by number in one call:
   `GET /v1/profiles/{id}/editions/by-number/{number}` (edition, nearest older/newer

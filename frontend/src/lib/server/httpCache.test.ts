@@ -32,7 +32,11 @@ describe('HTTP validators and encoding (read-path-1)', () => {
 	it('accepts gzip only when the client allows it', () => {
 		expect(acceptsGzip('gzip, br')).toBe(true);
 		expect(acceptsGzip('br;q=1, gzip;q=0.5')).toBe(true);
+		expect(acceptsGzip('*')).toBe(true);
 		expect(acceptsGzip('gzip;q=0')).toBe(false);
+		expect(acceptsGzip('gzip;q=0, *')).toBe(false);
+		expect(acceptsGzip('*;q=0')).toBe(false);
+		expect(acceptsGzip('*;q=0, gzip;q=0.5')).toBe(true);
 		expect(acceptsGzip('identity')).toBe(false);
 		expect(acceptsGzip(null)).toBe(false);
 	});

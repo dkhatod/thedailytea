@@ -274,6 +274,26 @@ async def test_the_plan_is_gzipped_when_the_client_accepts_gzip(
     assert "accept-encoding" in conditional.headers.get("vary", "").lower()
 
 
+async def test_gzip_negotiation_honours_q_values_in_the_middleware(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The API's gzip middleware also refuses `gzip;q=0` instead of matching the substring."""
+    user = await make_user(session)
+    edition_id, _ = await compose_edition(session, user_id=user)
+    await auth(client, session, user)
+    url = f"/v1/editions/{edition_id}"
+
+    refused = await client.get(url, headers={"accept-encoding": "gzip;q=0, identity"})
+    assert refused.status_code == 200, refused.text
+    assert len(refused.content) >= 1024, "the body is above the middleware's compression floor"
+    assert refused.headers.get("content-encoding") is None
+    assert refused.headers["etag"].startswith('W/"')
+
+    accepted = await client.get(url, headers={"accept-encoding": "gzip;q=0.5"})
+    assert accepted.status_code == 200
+    assert accepted.headers.get("content-encoding") == "gzip"
+
+
 # --- By-number lookup: one route, scoped to the owner ------------------------------
 
 

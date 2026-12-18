@@ -36,17 +36,34 @@ export function ifNoneMatchMatches(header: string | null, etag: string): boolean
 	return false;
 }
 
-/** Whether the client accepts gzip (honours `gzip;q=0`). */
+/**
+ * Whether the client accepts gzip (RFC 9110 explicit-vs-wildcard precedence).
+ *
+ * An explicit `gzip` wins over `*`: `gzip;q=0, *` is identity, `*;q=0, gzip;q=0.5` and
+ * `gzip;q=0.5` and `*` are gzip, and an absent header or `identity` is identity.
+ */
 export function acceptsGzip(header: string | null): boolean {
 	if (!header) return false;
+	let explicit: number | undefined;
+	let wildcard: number | undefined;
 	for (const raw of header.split(',')) {
-		const [name, ...params] = raw.trim().toLowerCase().split(';');
+		const [coding, ...params] = raw.toLowerCase().split(';');
+		const name = coding.trim();
 		if (name !== 'gzip' && name !== '*') continue;
-		const q = params.map((part) => part.trim()).find((part) => part.startsWith('q='));
-		if (q && Number(q.slice(2)) === 0) continue;
-		return true;
+		const q = quality(params.map((part) => part.trim()));
+		if (name === 'gzip') explicit = q;
+		else wildcard = q;
 	}
+	if (explicit !== undefined) return explicit > 0;
+	if (wildcard !== undefined) return wildcard > 0;
 	return false;
+}
+
+function quality(params: string[]): number {
+	const raw = params.find((part) => part.startsWith('q='));
+	if (!raw) return 1;
+	const q = Number(raw.slice(2));
+	return Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0;
 }
 
 /** Append a token to Vary unless it is already there. */
