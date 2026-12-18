@@ -5,6 +5,8 @@ verified: 2026-12-17
 
 # Review rubric — performance, extensibility, reach, scaffolding
 
+**TL;DR:** the four questions a review asks beyond *did it break?* — performance, extensibility, reach and scaffolding — each pointing at its mechanical gate while the semantic call stays human.
+
 A lane's checks answer *did it break?*; this rubric answers *will the next change be cheaper?*
 Run it in the lane's own check and in review. The mechanical gates are pointers, never copies:
 `pyproject.toml` `[tool.importlinter]` (dependency contracts), `harness/harness.toml` (seam checks

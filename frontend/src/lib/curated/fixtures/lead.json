@@ -2513,6 +2513,333 @@
       "air": false,
       "finding": null,
       "reasons": []
+    },
+    {
+      "n": 4,
+      "role": "body",
+      "section": "lead",
+      "desk": "",
+      "stock": false,
+      "palette": null,
+      "shape": "reading|1|none|none",
+      "slack_px": 348,
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 107,
+          "w_px": 306,
+          "h_px": 81,
+          "role": "body",
+          "kind": "paragraph",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 18.0,
+          "line_px": 27.0,
+          "caps": false,
+          "tracking_px": null,
+          "initial_lines": null,
+          "initial_text": null,
+          "initial_w_px": null,
+          "initial_font_px": null,
+          "end_mark": null,
+          "lines": [
+            {
+              "text": "least once, for the ordinary reason that",
+              "width_px": 295,
+              "indent_px": 0
+            },
+            {
+              "text": "a mill with no engine can also have a",
+              "width_px": 277,
+              "indent_px": 0
+            },
+            {
+              "text": "week with no wind to dry the grain.",
+              "width_px": 273,
+              "indent_px": 0
+            }
+          ],
+          "item_id": "d-reading-r2",
+          "open_item_id": null,
+          "page_ref": null,
+          "franchise_id": null,
+          "slot": null,
+          "edges": [
+            "top",
+            "left",
+            "right",
+            "bottom"
+          ],
+          "block_index": 12,
+          "line_index": 5,
+          "note_n": null,
+          "tone": "ink",
+          "align": "left",
+          "group_id": "body:12",
+          "alt": null,
+          "credit": null,
+          "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
+          "picture_focal": null,
+          "picture_scale": null,
+          "picture_rendition": null,
+          "anchor": "fill",
+          "marks_filled": null,
+          "marks_of": null,
+          "numbers": [],
+          "form": null,
+          "shape": [],
+          "transform": null,
+          "clip": null,
+          "z": null,
+          "opacity": null,
+          "blend": null,
+          "filter": null,
+          "writing_mode": "horizontal",
+          "stroke_only": false,
+          "stroke_px": null,
+          "stroke_tone": "ink"
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 200,
+          "w_px": 306,
+          "h_px": 216,
+          "role": "body",
+          "kind": "paragraph",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 18.0,
+          "line_px": 27.0,
+          "caps": false,
+          "tracking_px": null,
+          "initial_lines": null,
+          "initial_text": null,
+          "initial_w_px": null,
+          "initial_font_px": null,
+          "end_mark": null,
+          "lines": [
+            {
+              "text": "Fenwick took the mill over from her",
+              "width_px": 277,
+              "indent_px": 0
+            },
+            {
+              "text": "uncle in 2011, when the last",
+              "width_px": 215,
+              "indent_px": 0
+            },
+            {
+              "text": "commercial miller on this coast retired.",
+              "width_px": 298,
+              "indent_px": 0
+            },
+            {
+              "text": "She had been a marine surveyor. She",
+              "width_px": 281,
+              "indent_px": 0
+            },
+            {
+              "text": "says the two jobs are the same job: you",
+              "width_px": 293,
+              "indent_px": 0
+            },
+            {
+              "text": "look at a thing that is mostly",
+              "width_px": 216,
+              "indent_px": 0
+            },
+            {
+              "text": "underwater and you decide what is",
+              "width_px": 266,
+              "indent_px": 0
+            },
+            {
+              "text": "holding it up.",
+              "width_px": 103,
+              "indent_px": 0
+            }
+          ],
+          "item_id": "d-reading-r2",
+          "open_item_id": null,
+          "page_ref": null,
+          "franchise_id": null,
+          "slot": null,
+          "edges": [
+            "top",
+            "left",
+            "right",
+            "bottom"
+          ],
+          "block_index": 13,
+          "line_index": 0,
+          "note_n": null,
+          "tone": "ink",
+          "align": "left",
+          "group_id": "body:13",
+          "alt": null,
+          "credit": null,
+          "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
+          "picture_focal": null,
+          "picture_scale": null,
+          "picture_rendition": null,
+          "anchor": "fill",
+          "marks_filled": null,
+          "marks_of": null,
+          "numbers": [],
+          "form": null,
+          "shape": [],
+          "transform": null,
+          "clip": null,
+          "z": null,
+          "opacity": null,
+          "blend": null,
+          "filter": null,
+          "writing_mode": "horizontal",
+          "stroke_only": false,
+          "stroke_px": null,
+          "stroke_tone": "ink"
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 428,
+          "w_px": 306,
+          "h_px": 243,
+          "role": "body",
+          "kind": "paragraph",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 18.0,
+          "line_px": 27.0,
+          "caps": false,
+          "tracking_px": null,
+          "initial_lines": null,
+          "initial_text": null,
+          "initial_w_px": null,
+          "initial_font_px": null,
+          "end_mark": null,
+          "lines": [
+            {
+              "text": "The wheel was rebuilt in 2018 by a firm",
+              "width_px": 305,
+              "indent_px": 0
+            },
+            {
+              "text": "from the other side of the country, and",
+              "width_px": 296,
+              "indent_px": 0
+            },
+            {
+              "text": "it has not been touched since. The next",
+              "width_px": 297,
+              "indent_px": 0
+            },
+            {
+              "text": "big job is the wall, and there is no",
+              "width_px": 253,
+              "indent_px": 0
+            },
+            {
+              "text": "money for the wall, and there is no plan",
+              "width_px": 303,
+              "indent_px": 0
+            },
+            {
+              "text": "for the wall that does not involve a",
+              "width_px": 264,
+              "indent_px": 0
+            },
+            {
+              "text": "grant. Meanwhile the tide comes twice",
+              "width_px": 294,
+              "indent_px": 0
+            },
+            {
+              "text": "a day and the stones turn for two hours,",
+              "width_px": 303,
+              "indent_px": 0
+            },
+            {
+              "text": "and the flour goes out on a bicycle.",
+              "width_px": 264,
+              "indent_px": 0
+            }
+          ],
+          "item_id": "d-reading-r2",
+          "open_item_id": null,
+          "page_ref": null,
+          "franchise_id": null,
+          "slot": null,
+          "edges": [
+            "top",
+            "left",
+            "right",
+            "bottom"
+          ],
+          "block_index": 14,
+          "line_index": 0,
+          "note_n": null,
+          "tone": "ink",
+          "align": "left",
+          "group_id": "body:14",
+          "alt": null,
+          "credit": null,
+          "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
+          "picture_focal": null,
+          "picture_scale": null,
+          "picture_rendition": null,
+          "anchor": "fill",
+          "marks_filled": null,
+          "marks_of": null,
+          "numbers": [],
+          "form": null,
+          "shape": [],
+          "transform": null,
+          "clip": null,
+          "z": null,
+          "opacity": null,
+          "blend": null,
+          "filter": null,
+          "writing_mode": "horizontal",
+          "stroke_only": false,
+          "stroke_px": null,
+          "stroke_tone": "ink"
+        }
+      ],
+      "fit": [],
+      "blocks": [
+        {
+          "group_id": "d-reading-r2:13",
+          "item_id": "d-reading-r2",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r2:14",
+          "item_id": "d-reading-r2",
+          "part": 1,
+          "of_parts": 1
+        }
+      ],
+      "feats": [
+        "d-reading-r2"
+      ],
+      "rids": [],
+      "refs": {
+        "d-reading-r2": 4,
+        "d-reading-r1": 9
+      },
+      "air": false,
+      "finding": null,
+      "reasons": []
     }
   ],
   "reading_order": [
@@ -2626,6 +2953,18 @@
     },
     {
       "page_n": 3,
+      "index": 2
+    },
+    {
+      "page_n": 4,
+      "index": 0
+    },
+    {
+      "page_n": 4,
+      "index": 1
+    },
+    {
+      "page_n": 4,
       "index": 2
     }
   ],

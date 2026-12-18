@@ -388,8 +388,9 @@ def violations(doc: dict[str, Any]) -> list[str]:
     row = layers["L3"]
     if row["over"]:
         found.append(
-            f"L3 {row['without_tldr']} one-owner page(s) over {READ_CUT} B have no TL;DR in the "
-            f"first {TLDR_LINES} lines (e.g. {', '.join(row['offender_paths'][:3])})"
+            f"L3 {row['without_tldr']} of {row['pages']} L3 page(s) are over {READ_CUT} B with "
+            f"no TL;DR in the first {TLDR_LINES} lines "
+            f"(e.g. {', '.join(row['offender_paths'][:3])})"
         )
     stack = doc["always_read"]
     if stack["over"]:

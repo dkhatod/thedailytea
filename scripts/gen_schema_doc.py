@@ -88,14 +88,14 @@ what that item said.""",
     ),
     (
         "3.4 Editions",
-        """An edition preserves the published result. Curated pages live in
-`edition_page_plans`; `edition_items` records membership. Legacy editions
-store placement on the membership rows. Cuts are subject to retention.""",
+        """An edition preserves the result: `edition_page_plans` curated pages, `edition_plan_wire`
+the reader's slices, `edition_items` membership and legacy placement; cuts retained.""",
         [
             "editions",
             "edition_items",
             "edition_cuts",
             "edition_page_plans",
+            "edition_plan_wire",
             "publication_requests",
             "qualifications",
             "qualification_matches",

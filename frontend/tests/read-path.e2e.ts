@@ -52,8 +52,18 @@ test('the curated open preloads its plan once and speculates for one neighbour (
 	await page.goto(CURATED, { waitUntil: 'networkidle' });
 	await expect(page.locator('.curated-sheet .curated-page[data-page="1"]').first()).toBeVisible();
 
-	expect(planRequests, 'the head preload is reused, not fetched twice').toHaveLength(1);
-	expect(await page.locator('link[rel="preload"][as="fetch"]').getAttribute('href')).toBe(PLAN);
+	// The reader draws one slice per page; the first request is the head preload's URL,
+	// reused rather than fetched a second time, and no slice is fetched twice.
+	const asked = planRequests.map((url) => new URL(url).searchParams.get('page'));
+	expect(asked[0], 'the first slice is the preloaded one').toBe('1');
+	const first = new URL(planRequests[0]);
+	expect(first.pathname + first.search).toBe(`${PLAN}?page=1`);
+	expect(
+		asked.filter((page) => page === '1'),
+		'the preload is reused, not fetched twice'
+	).toHaveLength(1);
+	expect(new Set(planRequests).size, 'each slice is fetched once').toBe(planRequests.length);
+	expect(await page.locator('link[rel="preload"][as="fetch"]').getAttribute('href')).toBe(`${PLAN}?page=1`);
 
 	const rules = JSON.parse(
 		(await page.locator('script[type="speculationrules"]').textContent()) ?? '{}'

@@ -59,6 +59,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "docs/adr/README.md",
         "docs/concepts.md",
         "docs/projection-layer-design.md",
+        "scripts/concepts.json",
         "scripts/view.py",
         "scripts/size_budgets.json",
         "scripts/tests/test_check_sizes_write_tree.py",

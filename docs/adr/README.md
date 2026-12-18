@@ -1,5 +1,7 @@
 # Architecture decisions — routed by the question you are asking
 
+**TL;DR:** 231 decision records routed by question — start at the question table; a status is the first word of the page's Status bullet; a proposal is not approval.
+
 231 ADRs, one page. Start at the question, not the number: a lane that needs to know whether a
 page may refuse to place a story should not grep 231 headings, and it should not have to know that
 the answer is called "the page negotiates with its material".
@@ -279,6 +281,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0193** — a shot must prove it rendered the plan that was measured — a shot must prove it rendered the plan that was measured *(proposed)*
 - **ADR-0195** — an instrument prints its denominator, and below the floor it prints UNKNOWN — an instrument prints its denominator, and below the floor it prints UNKNOWN *(proposed)*
 - **ADR-0196** — a `CONTEXT.md` states only what a gate pins or points at the owner — a `CONTEXT.md` states only what a gate pins or points at the owner
+- **ADR-0197** — the reader gets a projected, split, precompressed page plan — the reader gets a projected, split, precompressed page plan *(proposed)*
 <!-- END GENERATED -->
 
 ## Reading further

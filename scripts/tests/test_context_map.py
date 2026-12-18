@@ -154,6 +154,42 @@ def test_unmapped_page_says_unmapped_and_context_absent(tmp_path: Path) -> None:
     assert len(text.encode("utf-8")) <= 2048
 
 
+def test_output_over_the_cap_is_truncated_with_a_marker_and_the_cap_holds() -> None:
+    """The 2 KB cap is a contract, not an aside: a large record loses its tail and says so.
+
+    Mutating MAX_OUTPUT_BYTES breaks this fixture either way: raised past the record it stops
+    truncating at all, lowered below the cap it leaves the 2 KB band the test pins.
+    """
+    long = "x" * 300
+    record = {
+        "path": "backend/app/foo/" + "nested/" * 40 + "thing.py",
+        "kind": "file",
+        "layer": "L5",
+        "role": "executable spec",
+        "context_file": None,
+        "context_present": False,
+        "governing_docs": [
+            {"doc": f"docs/owner-{i}-{long}.md", "verified": "2026-12-16"} for i in range(4)
+        ],
+        "unmapped": False,
+        "tests": [f"backend/tests/test_{long}_{i}.py" for i in range(4)],
+        "commands": [f"uv run pytest backend/tests/test_{long}_{i}.py -q" for i in range(4)],
+        "triggers": [],
+        "inbound": [f"docs/page-{long}-{i}.md" for i in range(4)],
+        "inbound_count": 4,
+    }
+    text = cmap.format_record(record)
+    encoded = text.encode("utf-8")
+    assert text.endswith("\n… truncated\n"), "an over-cap record must end in the truncation marker"
+    assert len(encoded) <= 2048, "the human output stays within the 2 KB cap"
+    assert len(encoded) >= 2020, "the cap is the 2 KB contract, not a smaller accidental slice"
+    assert context_map_default_cap() == 2048
+
+
+def context_map_default_cap() -> int:
+    return cmap.MAX_OUTPUT_BYTES
+
+
 def test_directory_query_aggregates(tmp_path: Path) -> None:
     root = repo(tmp_path)
     record = cmap.describe(root, "backend/app/foo")

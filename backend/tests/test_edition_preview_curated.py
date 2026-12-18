@@ -31,6 +31,7 @@ from app.curated.editor.desks import open_desks
 from app.curated.styles import load_style
 from app.services.compose import ComposeService
 from app.services.curated_compose import CuratedQuestionRefused
+from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.paper_desks import followed_style
 from tests.preview_fixtures import LAYOUT, NOW, auth_cookie, curated_paper
 from tests.preview_fixtures import client as client
@@ -235,12 +236,10 @@ async def test_the_preview_draws_the_page_the_compose_prints(
     await session.commit()
     detail = await client.get(f"/v1/editions/{edition_id}")
     assert detail.status_code == 200, detail.text
-    stored = await client.get(f"/v1/editions/{edition_id}/plan?frame=a4")
-    assert stored.status_code == 200, stored.text
-
-    assert _without_edition(previewed["page_plans"]["a4"]) == _without_edition(
-        stored.json()["page_plan"]
-    ), "the preview must draw the plan the compose stores"
+    # The reader wire is projected (ADR-0197); the fidelity lock is against the stored row.
+    plan = await stored_page_plan(session, user_id=user, edition_id=edition_id, frame_id="a4")
+    assert plan is not None, "the compose stored the plan"
+    assert _without_edition(previewed["page_plans"]["a4"]) == _without_edition(plan)
     assert previewed["items"] == detail.json()["items"], "the same rows, field for field"
 
 

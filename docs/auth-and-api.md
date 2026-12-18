@@ -1,5 +1,7 @@
 # Auth, roles and API
 
+**TL;DR:** source of truth for auth flow, roles, API conventions, endpoints and instance configuration — stored instance secrets win over environment values except the encryption key itself.
+
 > Source of truth for: auth flow, roles, API conventions, endpoints, instance
 > configuration.
 
@@ -141,13 +143,17 @@ URLs.
   layer. Another user's resource returns **404, not 403** for a `user` role.
   The `admin` role may read any user's content, and the read is logged.
 - Cursor pagination on lists. Editions are immutable, so reads send long-lived
-  `private` cache headers (`max-age=3600, immutable`) and a **weak** ETag (`W/"…"`);
-  a matching `If-None-Match` (single tag, comma list or `*`) answers **304** with no
-  body (RFC 9110 §13.1.2), and every such read states `Vary: Accept-Encoding`. The tag
-  is weak because the same JSON travels gzip or identity (`app/http_compression.py`,
-  answers above 1 KB) and a strong validator must name the exact bytes sent (RFC 9110
-  §8.8.3.3);
-  brotli is not run per request. The edition list is `private, max-age=60`.
+  `private` cache headers (`max-age=3600, immutable`); a matching `If-None-Match`
+  (single tag, comma list or `*`, compared weakly) answers **304** with no body
+  (RFC 9110 §13.1.2), and every such read states `Vary: Accept-Encoding`. One
+  validator rule: a **strong** ETag names the exact bytes of the representation sent
+  (RFC 9110 §8.8.3.3), so a read that owns its coding has distinct strong tags per
+  coding — the plan's gzip and identity representations differ (`/plan` compresses
+  explicitly, `/plan/wire` serves the publish-time stored bytes), as do SSR HTML's.
+  JSON reads compressed by the API's gzip middleware (`app/http_compression.py`,
+  answers above 1 KB) name a **weak** ETag (`W/"…"`) shared by both codings, because
+  the middleware picks the coding after the route returns. Brotli is not run per
+  request. The edition list is `private, max-age=60`.
 - The reader's open path resolves an edition by number in one call:
   `GET /v1/profiles/{id}/editions/by-number/{number}` (edition, nearest older/newer
   neighbours, newest sidebar page — another reader's paper is 404). Its payload mixes
@@ -164,7 +170,7 @@ URLs.
 | Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save; `GET /profiles/{id}/status` (why the paper is late or missing: one status reason plus notes; ADR-0044, docs/composition.md §5) |
 | Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise; a failed job states `error` — the code — and `reason` — `{kind, code, params}`, e.g. the stage a curated paper could not be printed at) |
-| History | `GET .../editions`, `GET .../editions/by-number/{number}` (read-path-1: the edition summary, its nearest older/newer neighbours and the newest sidebar page in one call), `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
+| History | `GET .../editions`, `GET .../editions/by-number/{number}` (read-path-1: the edition summary, its nearest older/newer neighbours and the newest sidebar page in one call), `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>[&page=<n>]` (one frame's reader plan for a curated edition: the projection in `app.services.reader_plan` with its judge fields dropped, gzip or identity with a strong per-coding ETag, `Vary: Accept-Encoding` and a bodiless 304 on `If-None-Match`; `page` answers one page slice; another reader's edition, an uncomposed frame or an unknown page is 404 — ADR-0089 §6, ADR-0197), `GET /editions/{id}/plan/wire?frame=<id>[&page=<n>][&encoding=gzip\|identity]` (the internal hop's stored gzip bytes or identity page-plan document, each with its own strong ETag; the SvelteKit route requests `Accept-Encoding: identity` and sets `Content-Encoding` from `X-Plan-Encoding`) |
 | Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
 | Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads` (an open), `PUT /editions/{id}/reads/{item_id}` (every other act on one printed piece: seen unopened, a quick leave, a depth in basis points, a dismissal; one monotonic merge into one row, ADR-0096 amendment 1 §4.1), `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`, `DELETE /reads` (forget what I opened: clears reads, depth and passes; dismissals survive); `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |
@@ -190,13 +196,17 @@ comma list or `*` — with a bodiless 304, because SvelteKit's own 304 matches o
 tag. The edition page carries
 `Cache-Control: private, max-age=300, stale-while-revalidate=86400` and
 `Vary: Accept-Encoding`. The edition route preloads the curated plan
-(`as="fetch"`, `crossorigin="use-credentials"`, `media="(min-width: 700px)"`) and the
-two curated house faces of the first sheet, and emits one **moderate** `<script
-type="speculationrules">` prefetch for the neighbouring older edition only — never
-the archive. The plan route (`/api/editions/[id]/plan/[frame]`) names one weak ETag
-(`W/"…"`) for the plan's gzip and identity codings and answers a matching
-`If-None-Match` (tag, list or `*`) with 304, under
-`Cache-Control: private, max-age=31536000, immutable`. The
+(`as="fetch"`, `crossorigin="use-credentials"`, `media="(min-width: 700px)"`) at the
+reader's first request (`?page=1`) and the two curated house faces of the first sheet,
+and emits one **moderate** `<script type="speculationrules">` prefetch for the
+neighbouring older edition only — never the archive. The plan route
+(`/api/editions/[id]/plan/[frame]`) streams the API's publish-time gzip bytes with
+`Content-Encoding: gzip` (or canonical JSON for a browser without gzip), keeps the
+API's **strong per-coding ETag** over those exact bytes — so the gzip and identity
+tags differ — under `Cache-Control: private, max-age=31536000, immutable` and
+`Vary: Accept-Encoding`, and passes `If-None-Match` (tag, list or `*`) to the API's
+bodiless 304. The internal hop requests `Accept-Encoding: identity`, so nothing
+compresses the stored bytes on read. The
 server-rendered reading-order edition is not hidden from JavaScript readers: it is
 the first frame until the reader has a frame and a plan, so opening an edition shows
 paper before hydration. Off-screen curated sheets use `content-visibility: auto` with

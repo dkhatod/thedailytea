@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PLACED } from '../server/fixtures';
 import { ReaderState } from './state.svelte';
-import type { PagePlan, Palette } from '../curated/page-plan';
+import { editionHeadHints } from './readPathHints';
+import { orderedPrimitives, type PagePlan, type Palette } from '../curated/page-plan';
 import type { EditionPageData } from '../layout/types';
 
 const DATA: EditionPageData = {
@@ -44,6 +45,9 @@ const PLAN: PagePlan = {
 	]
 };
 const PLAN_URL = '/api/editions/placed/plan/a4';
+
+/** The pathname of a fetch url, without the page query the split reader adds. */
+const urlPath = (url: string) => new URL(url, 'https://paper.test').pathname;
 
 /** A reader for a curated edition: the payload names the plan's url and no plan. */
 function curated() {
@@ -115,15 +119,24 @@ describe('the reader model', () => {
 		// model exists, so the derived pages must see it. They did not, twice, and the paper
 		// drew its reading-order fallback forever.
 		const asked: string[] = [];
-		vi.stubGlobal('fetch', async (url: string) => {
+		const inits: RequestInit[] = [];
+		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 			asked.push(url);
+			inits.push(init ?? {});
 			return new Response(JSON.stringify(PLAN), { status: 200 });
 		});
 		const r = curated();
 		// Before the read lands, the reader draws what its payload names, as a legacy one does.
 		expect(r.pages.map((page) => page.key)).toEqual(['A1', 'A2', 'B1', 'C1', 'D1']);
 		await r.planRead;
-		expect(asked).toEqual([PLAN_URL]);
+		expect(asked).toEqual([`${PLAN_URL}?page=1`]);
+		// The request is the one the edition head preloaded: same URL, same credentials mode.
+		const preload = editionHeadHints({ slug: 'placed', planUrl: PLAN_URL, previous: null }).preloads.find(
+			(hint) => hint.as === 'fetch'
+		);
+		expect(asked[0]).toBe(preload?.href);
+		expect(preload?.crossorigin).toBe('use-credentials');
+		expect(inits[0]).toMatchObject({ credentials: 'include' });
 		expect(r.pages.map((page) => page.key)).toEqual(['P1', 'P2']);
 		expect(r.pageSize).toEqual({ w: 794, h: 1123 });
 		vi.unstubAllGlobals();
@@ -170,18 +183,18 @@ describe('responsive plans', () => {
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
    asked.push(url);
-   return new Response(JSON.stringify({ ...PLAN, frame_id: url.endsWith('/phone') ? 'phone' : 'a4' }));
+   return new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).endsWith('/phone') ? 'phone' : 'a4' }));
   });
   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
   expect(r.plan?.frame_id).toBe('phone');
-  expect(asked).toContain(PLAN_URL.replace('/a4', '/phone'));
+  expect(asked).toContain(`${PLAN_URL.replace('/a4', '/phone')}?page=1`);
   expect(asked).toContain(PLAN_URL);
   vi.unstubAllGlobals();
  });
  it('does not replace an unanchored page on resize without consent', async () => {
-  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify({ ...PLAN, frame_id: url.endsWith('/phone') ? 'phone' : 'a4' })));
+  vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify({ ...PLAN, frame_id: urlPath(url).endsWith('/phone') ? 'phone' : 'a4' })));
   const r = curated();
   await r.planRead;
   await r.selectFrame(390);
@@ -195,7 +208,7 @@ describe('responsive plans', () => {
 
 describe('frame request recovery', () => {
  it('falls back only when the phone frame is missing', async () => {
-  vi.stubGlobal('fetch', async (url: string) => url.endsWith('/phone')
+  vi.stubGlobal('fetch', async (url: string) => urlPath(url).endsWith('/phone')
    ? new Response('', { status: 404 }) : new Response(JSON.stringify(PLAN)));
   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
   r.load({ matches: false }, 390);
@@ -210,13 +223,13 @@ describe('frame request recovery', () => {
   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
   r.load({ matches: false }, 390);
   await r.planRead;
-  expect(calls).toEqual([PLAN_URL.replace('/a4', '/phone')]);
+  expect(calls).toEqual([`${PLAN_URL.replace('/a4', '/phone')}?page=1`]);
   expect(r.frameNotice).toContain('Try again');
   vi.unstubAllGlobals();
  });
  it('ignores a late response from the previous width', async () => {
   let resolvePhone!: (response: Response) => void;
-  vi.stubGlobal('fetch', (url: string) => url.endsWith('/phone')
+  vi.stubGlobal('fetch', (url: string) => urlPath(url).endsWith('/phone')
    ? new Promise<Response>((resolve) => { resolvePhone = resolve; })
    : Promise.resolve(new Response(JSON.stringify(PLAN))));
   const r = new ReaderState({ ...DATA, edition: { ...PLACED, planUrl: PLAN_URL } } as EditionPageData, null);
@@ -244,7 +257,7 @@ describe('review regressions', () => {
   let failPrint!: (r: Response) => void;
   let count = 0;
   vi.stubGlobal('fetch', (url: string) => {
-   if (url.endsWith('/phone')) return Promise.resolve(new Response(JSON.stringify({ ...PLAN, frame_id: 'phone' })));
+   if (urlPath(url).endsWith('/phone')) return Promise.resolve(new Response(JSON.stringify({ ...PLAN, frame_id: 'phone' })));
    if (++count === 1) return Promise.resolve(new Response(JSON.stringify(PLAN)));
    return new Promise<Response>((resolve) => { failPrint = resolve; });
   });
@@ -310,4 +323,148 @@ it('asks before replacing the page if the reader interacts during the initial re
  r.switchFrameFromStart();
  expect(r.plan?.frame_id).toBe('a4');
  vi.unstubAllGlobals();
+});
+
+describe('the split page plan (ADR-0197)', () => {
+	const PAGES = [
+		{ n: 1, role: 'cover' as const, slack_px: 0, primitives: [] },
+		{ n: 2, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] },
+		{ n: 3, role: 'body' as const, section: 'read', slack_px: 0, primitives: [] }
+	];
+	const THREE: PagePlan = { ...PLAN, page_count: 3, pages: PAGES };
+	const slice = (n: number) => ({ ...THREE, pages: [PAGES[n - 1]] });
+	const pageOf = (url: string) => {
+		const parsed = new URL(url, 'https://paper.test');
+		return { value: parsed.searchParams.get('page'), path: parsed.pathname };
+	};
+
+	it('asks for the first page, then each remaining page one at a time', async () => {
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			const n = Number(pageOf(url).value);
+			return new Response(JSON.stringify(slice(n)));
+		});
+		const r = curated();
+		await r.planRead;
+		expect(asked).toEqual([
+			`${PLAN_URL}?page=1`,
+			`${PLAN_URL}?page=2`,
+			`${PLAN_URL}?page=3`
+		]);
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3]);
+		expect(r.pages.map((page) => page.key)).toEqual(['P1', 'P2', 'P3']);
+		vi.unstubAllGlobals();
+	});
+
+	it('draws the first sheet before the rest of the pages arrive', async () => {
+		let release!: (response: Response) => void;
+		vi.stubGlobal('fetch', (url: string) => {
+			if (pageOf(url).value === '1') {
+				return Promise.resolve(new Response(JSON.stringify({ ...THREE, page_count: 2, pages: [PAGES[0]] })));
+			}
+			return new Promise<Response>((resolve) => {
+				release = resolve;
+			});
+		});
+		const r = curated();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		expect(r.pages.map((page) => page.key)).toEqual(['P1']);
+		release(new Response(JSON.stringify({ ...THREE, page_count: 2, pages: [PAGES[1]] })));
+		await r.planRead;
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2]);
+		vi.unstubAllGlobals();
+	});
+
+	it("merges each slice's reading_order so a reordered page draws as the whole plan", async () => {
+		const text = (x: number) => ({
+			type: 'text' as const,
+			role: 'body' as const,
+			x_px: x,
+			y_px: 0,
+			w_px: 10,
+			h_px: 5
+		});
+		const page2 = {
+			n: 2,
+			role: 'body' as const,
+			section: 'read',
+			slack_px: 0,
+			primitives: [text(1), text(2)]
+		};
+		const reordered: PagePlan = {
+			...THREE,
+			pages: [PAGES[0], page2, PAGES[2]],
+			reading_order: [
+				{ page_n: 2, index: 1 },
+				{ page_n: 2, index: 0 }
+			]
+		};
+		// What the server's slice_plan sends: only that page's reading-order refs.
+		const sliced = (n: number): PagePlan => ({
+			...reordered,
+			pages: [reordered.pages[n - 1]],
+			reading_order: (reordered.reading_order ?? []).filter((ref) => ref.page_n === n)
+		});
+		vi.stubGlobal('fetch', async (url: string) =>
+			new Response(JSON.stringify(sliced(Number(pageOf(url).value))))
+		);
+		const r = curated();
+		await r.planRead;
+		if (!r.plan) throw new Error('the plan did not load');
+		const assembled = r.plan.pages[1];
+		expect(assembled).toBeDefined();
+		if (!assembled) return;
+		expect(orderedPrimitives(reordered, reordered.pages[1]).map((p) => p.x_px)).toEqual([2, 1]);
+		expect(orderedPrimitives(r.plan, assembled).map((p) => p.x_px)).toEqual([2, 1]);
+		expect(r.plan.reading_order).toEqual(reordered.reading_order);
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the pages already drawn when a later page fails, and lets a retry reload', async () => {
+		const asked: string[] = [];
+		let failed = false;
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+			const raw = pageOf(url).value;
+			if (raw === null) return new Response(JSON.stringify(THREE));
+			const n = Number(raw);
+			if (n === 2 && !failed) {
+				failed = true;
+				return new Response('', { status: 503 });
+			}
+			return new Response(JSON.stringify(slice(n)));
+		});
+		const r = curated();
+		await r.planRead;
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		expect(r.frameNotice).toContain('Try again');
+		asked.length = 0;
+		await r.selectFrame(1440, true);
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1, 2, 3]);
+		vi.unstubAllGlobals();
+	});
+
+	it('reads the whole A4 plan for print while the phone plan is split', async () => {
+		const phone: PagePlan = { ...THREE, frame_id: 'phone', page_count: 1, pages: [PAGES[0]] };
+		vi.stubGlobal('fetch', async (url: string) => {
+			const { value, path } = pageOf(url);
+			if (path.endsWith('/phone')) return new Response(JSON.stringify(phone));
+			if (value === null) return new Response(JSON.stringify(THREE));
+			return new Response(JSON.stringify(slice(Number(value))));
+		});
+		const r = new ReaderState(
+			{ ...DATA, edition: { ...PLACED, composerVersion: 'curated/1', planUrl: PLAN_URL } } as EditionPageData,
+			null
+		);
+		r.load({ matches: false }, 390);
+		await r.planRead;
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(r.plan?.frame_id).toBe('phone');
+		expect(r.plan?.pages.map((page) => page.n)).toEqual([1]);
+		expect(r.printPlan?.frame_id).toBe('a4');
+		expect(r.printPlan?.pages.map((page) => page.n)).toEqual([1, 2, 3]);
+		vi.unstubAllGlobals();
+	});
 });

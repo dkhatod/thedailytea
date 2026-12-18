@@ -12,7 +12,7 @@ describe('the edition head hints (read-path-1)', () => {
 		const fetchPreload = hints.preloads.find((hint) => hint.as === 'fetch');
 		expect(fetchPreload).toMatchObject({
 			rel: 'preload',
-			href: '/api/editions/ed-1/plan/a4',
+			href: '/api/editions/ed-1/plan/a4?page=1',
 			as: 'fetch',
 			crossorigin: 'use-credentials',
 			media: '(min-width: 700px)'

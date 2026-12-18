@@ -5,8 +5,7 @@ import {
 	EDITION_HTML_CACHE_CONTROL,
 	etagFor,
 	ifNoneMatchMatches,
-	PLAN_CACHE_CONTROL,
-	weakEtagFor
+	PLAN_CACHE_CONTROL
 } from './httpCache';
 
 describe('HTTP validators and encoding (read-path-1)', () => {
@@ -17,21 +16,12 @@ describe('HTTP validators and encoding (read-path-1)', () => {
 		expect(etagFor('hello!')).not.toBe(etag);
 	});
 
-	it('builds a weak ETag shared across content-codings, from the JSON bytes', () => {
-		const etag = weakEtagFor('{"pages":[]}');
-		expect(etag.startsWith('W/"') && etag.endsWith('"')).toBe(true);
-		expect(weakEtagFor('{"pages":[]}')).toBe(etag);
-		expect(weakEtagFor('{"pages":[1]}')).not.toBe(etag);
-	});
-
 	it('matches If-None-Match weakly, over lists, and for *', () => {
 		const etag = etagFor('body');
 		expect(ifNoneMatchMatches(etag, etag)).toBe(true);
+		// If-None-Match compares weakly (RFC 9110 §13.1.2): both sides drop `W/`.
 		expect(ifNoneMatchMatches(`W/${etag}`, etag)).toBe(true);
-		// A stored strong tag still matches a weak validator (both drop W/).
-		const weak = weakEtagFor('body');
-		expect(ifNoneMatchMatches(etag, weak)).toBe(true);
-		expect(ifNoneMatchMatches(weak, weak)).toBe(true);
+		expect(ifNoneMatchMatches(etag, `W/${etag}`)).toBe(true);
 		expect(ifNoneMatchMatches(`"other", ${etag}`, etag)).toBe(true);
 		expect(ifNoneMatchMatches('*', etag)).toBe(true);
 		expect(ifNoneMatchMatches('"other"', etag)).toBe(false);

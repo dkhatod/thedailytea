@@ -15,6 +15,7 @@
  */
 import http from 'node:http';
 import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1861,22 +1862,56 @@ const server = http.createServer(async (req, res) => {
 		res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private' });
 		return res.end(PIXEL);
 	}
+	const planWire = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan\/wire$/);
 	const plan = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan$/);
-	if (plan && req.method === 'GET') {
+	if ((plan || planWire) && req.method === 'GET') {
 		// Only the curated edition has a plan, and only one frame was composed: the API
-		// answers 404 for the other reader and for a frame that never existed.
-		const found = DETAILS[plan[1]];
+		// answers 404 for the other reader and for a frame that never existed. The wire
+		// is projected and split by page (ADR-0197); this stand-in serves its own fixture.
+		const editionId = (plan ?? planWire)[1];
+		const found = DETAILS[editionId];
 		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {
 			return send(res, 404, { code: 'not_found' });
 		}
 		if ((url.searchParams.get('frame') ?? 'a4') !== 'a4') {
 			return send(res, 404, { code: 'not_found' });
 		}
+		const full = CURATED_PLAN;
+		const rawPage = url.searchParams.get('page');
+		let document = { ...full, edition_id: editionId, page_count: full.pages.length };
+		if (rawPage !== null) {
+			const pageN = Number(rawPage);
+			const chosen = full.pages.filter((candidate) => candidate.n === pageN);
+			if (!chosen.length) return send(res, 404, { code: 'not_found' });
+			document = {
+				...document,
+				pages: chosen,
+				reading_order: (full.reading_order ?? []).filter((ref) => ref.page_n === pageN)
+			};
+		}
+		if (planWire) {
+			const encoding = url.searchParams.get('encoding') === 'identity' ? 'identity' : 'gzip';
+			const bytes =
+				encoding === 'gzip' ? gzipSync(Buffer.from(JSON.stringify(document))) : Buffer.from(JSON.stringify(document));
+			const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`;
+			const headers = {
+				'content-type': encoding === 'gzip' ? 'application/octet-stream' : 'application/json; charset=utf-8',
+				'cache-control': 'private, max-age=31536000, immutable',
+				'x-plan-encoding': encoding,
+				etag
+			};
+			if (req.headers['if-none-match'] === etag) {
+				res.writeHead(304, headers);
+				return res.end();
+			}
+			res.writeHead(200, headers);
+			return res.end(bytes);
+		}
 		return send(res, 200, {
-			edition_id: plan[1],
+			edition_id: editionId,
 			frame_id: 'a4',
 			schema_version: CURATED_PLAN.schema_version,
-			page_plan: { ...CURATED_PLAN, edition_id: plan[1] }
+			page_plan: document
 		});
 	}
 	const readsRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads$/);

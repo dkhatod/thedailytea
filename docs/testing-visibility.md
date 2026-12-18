@@ -5,6 +5,8 @@ verified: 2026-12-17
 
 # Test visibility — query the lake before rerunning suites
 
+**TL;DR:** query the lake before rerunning a suite — [I need X → run Y](#i-need-x--run-y), the merge gate [§2b](#2b-one-block-that-answers-should-i-merge-this-change-make-verdict), the schema and retention [§11](#11-where-data-lives--retention). Values are owned by the live report output (`report --list`); this page owns tasks and rationale.
+
 Task-first reference for the observer (`harness/bin/observe`): get the answer from the recorded lake before paying for another suite run. Every command was verified against the live CLI on an empty `VISIBILITY_HOME` (spellings, exit codes, empty-lake behaviour); gaps are flagged inline and in [Known gaps](#known-gaps-verified-live-not-guessed). Descriptions and budgets are owned by the live report output (`report --list` prints both); this page owns tasks and rationale, not copies of values.
 
 ```sh

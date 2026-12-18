@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_entries import item_entry, preview_entries
 from app.api.v1.edition_lookup import router as edition_lookup_router
+from app.api.v1.edition_plan import router as edition_plan_router
 from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import edition_pages_max
 from app.core.auth import service as auth_service
@@ -47,11 +48,9 @@ from app.schemas.jobs import (
     JobFailureReason,
     JobStatusResponse,
 )
-from app.schemas.page_plans import EditionPagePlanResponse
 from app.services import curated_preview
 from app.services.compose import ComposeService
 from app.services.composer_record import plan_index_rows
-from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
@@ -86,6 +85,7 @@ router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(requir
 # application's router list does not grow for one route.
 router.include_router(pictures_router)
 router.include_router(edition_lookup_router)
+router.include_router(edition_plan_router)
 
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"
@@ -431,42 +431,6 @@ async def get_edition(
     # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
     drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}} if curated else None
     return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
-
-
-@router.get(
-    "/editions/{edition_id}/plan",
-    response_model=EditionPagePlanResponse,
-)
-async def get_edition_plan(
-    edition_id: uuid.UUID,
-    request: Request,
-    frame: str = Query(default="a4"),
-    session: AsyncSession = Depends(get_session),
-    user: auth_service.AuthenticatedUser = Depends(require_user),
-) -> Response:
-    """One frame of a curated edition's page plan, for the reader to draw (ADR-0089 §6).
-
-    The plan row is the artifact, so the read is the scope: another reader's edition has no
-    plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
-    plan was frozen with its edition.
-    """
-    plan = await stored_page_plan(session, user_id=user.id, edition_id=edition_id, frame_id=frame)
-    if plan is None:
-        raise NotFoundError("page plan")
-    # The stored row is the artifact, served as it was written (ADR-0089 §6, §8): the
-    # contract gates the writer, not the reader. A plan stored before a field was removed
-    # still carries that field, and a frozen plan re-validated through today's contract
-    # turns a readable edition into a 500 (measured: the dev paper's No. 5 carries the
-    # removed `hard_edge` on 477 primitives and `continued_on` on 30 pages). The plan's own
-    # `schema_version` says which contract wrote it; the reader draws what it knows and
-    # ignores the rest. `response_model` still documents the current plan for openapi.json.
-    body = {
-        "edition_id": str(edition_id),
-        "frame_id": frame,
-        "schema_version": str(plan.get("schema_version", "")),
-        "page_plan": plan,
-    }
-    return await etag_body(request, body, _IMMUTABLE_CACHE)
 
 
 @router.get("/editions/{edition_id}/cuts")
