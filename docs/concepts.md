@@ -445,6 +445,7 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `FormIds` | `backend/app/curated/contracts/form_route.py::FormIds` | Typed form-token ids to their stated values, keyed by id. | 4 | 13 |
 | `FormRoute` | `backend/app/curated/contracts/form_route.py::FormRoute` | One style-owned route from a shape and typed facts to a form. | 4 | 31 |
 | `Frame` | `backend/app/curated/flow/beat/forms.py::Frame` | — | 4 | 10 |
+| `Judge` | `backend/app/curated/critic/checks.py::Judge` | The one judge, with the style's axes bound: rank plus its check findings. | 4 | 66 |
 | `LedgerNumber` | `backend/app/curated/contracts/minutes.py::LedgerNumber` | One printed number and the key that authorises it (ADR amendment 10 §1). | 4 | 19 |
 | `Metric` | `backend/app/curated/contracts/shapes.py::Metric` | One value a source states and the date it held (ADR-0097 Data). | 4 | 19 |
 | `Note` | `backend/app/curated/flow/leadhead.py::Note` | One reason, as the paper prints it: its number, its sentence, and its control. | 4 | 7 |
@@ -524,7 +525,6 @@ a consumer. Specs are looked up by their string name, so their consumers are fil
 | `FactsError` | `backend/app/curated/facts/types.py::FactsError` | A version cannot become facts: it names what is missing and refuses. | 3 | 2 |
 | `Ingredient` | `backend/app/curated/contracts/shapes.py::Ingredient` | One item of a stated ingredient panel, with its amount when the source states one. | 3 | 5 |
 | `Inputs` | `backend/app/curated/contracts/editorial.py::Inputs` | Everything the reader and the pool contributed, so an edition can be re-cut. | 3 | 9 |
-| `Judge` | `backend/app/curated/critic/checks.py::Judge` | The one judge, with the style's axes bound: rank plus its check findings. | 3 | 66 |
 | `Loudness` | `backend/app/curated/contracts/score.py::Loudness` | One reading of one block: a desk index before the pour, or a page after it. | 3 | 7 |
 | `MainOpener` | `backend/app/curated/contracts/main_opener.py::MainOpener` | One opener row: when it applies, and the geometry it prints. | 3 | 31 |
 | `Makes` | `backend/app/curated/contracts/shapes.py::Makes` | What a method makes: a stated count and its unit (the ADR's `makes`). | 3 | 5 |
