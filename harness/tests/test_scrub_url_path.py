@@ -5,9 +5,9 @@ exempted a home path behind them. `https://host/path` stays exempt, and a home p
 tracked worklog is still a finding (no worklog exemption).
 """
 
-import subprocess
 from pathlib import Path
 
+from harness.core.proc import run as proc_run  # pyrefly: ignore[missing-import]
 from harness.tests.scrub_support import run  # pyrefly: ignore[missing-import]
 
 # `+` pieces keep these fixture strings from tripping scrub's own patterns.
@@ -22,13 +22,12 @@ def _scan(git_repo: Path, rel: str, text: str) -> tuple[int, str]:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.write_text(text + "\n")
-        subprocess.run(["git", "add", rel], cwd=git_repo, check=True, capture_output=True)
+        added = proc_run(("git", "add", rel), cwd=git_repo)
+        assert added.code == 0, added.stderr
         r = run(git_repo, "scrub")
         return r.code, r.stdout
     finally:
-        subprocess.run(
-            ["git", "rm", "-q", "-f", rel], cwd=git_repo, check=False, capture_output=True
-        )
+        proc_run(("git", "rm", "-q", "-f", rel), cwd=git_repo)
         path.unlink(missing_ok=True)
 
 
