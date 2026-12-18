@@ -23,9 +23,16 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   -- a crash, a timeout, a usage error -- signs nothing and keeps its old certificate byte for
   byte. Signing happens after the loop and never inside it, so a partial refresh cannot sign for a
   wall it did not read.
-- `main` -- `--record` and `--refresh`, the two modes that write. The audit's own page stays in
-  `tip_audit.py`, which delegates these two here so that a documented `make tip-audit ARGS=--record`
-  keeps working.
+- `current` / `clause` -- whether one certificate is true at this tree and the sentence that
+  says why not: its inputs match `HEAD` *and* its `sha` names a commit whose tree has the recorded
+  digest. `tip_audit.walls` and `tip_audit.certs` read these, so a hand-edited `sha` is a red.
+- `signal` -- the cheap pre-push signal (`--signal`): it reads the certificate **at `HEAD`** and
+  reds when `HEAD`'s stamp is stale, a wall input moved in the working tree, or the refreshed stamp
+  was left uncommitted -- naming the wall, the moved input and `scripts/tip_stamps.json` to commit.
+  It only reads; a hand signature may not clear what it names.
+- `main` -- `--record`, `--refresh` and `--signal`. The audit's own page stays in
+  `tip_audit.py`, which delegates the two writing modes here so that a documented
+  `make tip-audit ARGS=--record` keeps working.
 
 **The import runs one way, and `tip_audit` is upstream.** A wall's command, its declared inputs,
 its digest and its staleness are the audit's vocabulary (`WALLS`, `wall_paths`, `inputs_digest`,
@@ -69,16 +76,98 @@ STAMPS = ROOT / "scripts" / "tip_stamps.json"
 RUN_CAP = 900.0
 
 
-def stamps() -> dict[str, dict[str, str]]:
-    """The recorded certificates, `{wall: {sha, inputs, seconds}}`; empty when unreadable."""
+def _parse(text: str) -> dict[str, dict[str, str]]:
+    """The certificate table in `text`, or `{}` when it is not one."""
     try:
-        raw = json.loads(STAMPS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        raw = json.loads(text)
+    except ValueError:
         return {}
     walls = raw.get("wall") if isinstance(raw, dict) else None
     return (
         {k: v for k, v in walls.items() if isinstance(v, dict)} if isinstance(walls, dict) else {}
     )
+
+
+def stamps() -> dict[str, dict[str, str]]:
+    """The recorded certificates, `{wall: {sha, inputs, seconds}}`; empty when unreadable."""
+    try:
+        return _parse(STAMPS.read_text(encoding="utf-8"))
+    except OSError:
+        return {}
+
+
+def at_ref(root: Path = ROOT, ref: str = "HEAD") -> dict[str, dict[str, str]]:
+    """The certificate as committed at `ref`: the stamp the pushed tip carries."""
+    import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
+
+    try:
+        rel = STAMPS.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return {}
+    return _parse(tip_audit.git("show", f"{ref}:{rel}", root=root))
+
+
+def current(stamp: Mapping[str, str], paths: tuple[str, ...], root: Path = ROOT) -> bool:
+    """Whether one certificate is true at this tree: inputs match `HEAD` and its sha names them.
+
+    Two questions, because the digest alone was blind to a hand-edited `sha`: `tip_audit` compared
+    the recorded `inputs` with `HEAD`'s tree, so swapping `sha` for any other value still printed
+    `ok` (the review's probe, 17 Dec). The second read asks `git ls-tree` at the stamp's own `sha`,
+    so a sha that names another tree, or no commit in this checkout, cannot keep the certificate.
+    """
+    import tip_audit
+
+    recorded = str(stamp.get("inputs") or "")
+    if not recorded or tip_audit.inputs_digest(paths, root) != recorded:
+        return False
+    return tip_audit.inputs_digest(paths, root, str(stamp.get("sha") or "")) == recorded
+
+
+def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | None:
+    """Which of a wall's inputs differ between the stamped tree and `HEAD`, or `None` if unknown.
+
+    `git diff` and not a second digest: the refusal has to say *how many* and *which*, because
+    "the files that make its number have moved" cannot tell a reader whether to re-read one wall or
+    all four. A stamp whose sha this checkout does not have returns `None` -- the sentence then
+    reports the input count it does know rather than a count of zero it does not.
+    """
+    import tip_audit
+
+    if not paths or not tip_audit.git(
+        "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root
+    ):
+        return None
+    listing = tip_audit.git("diff", "--name-only", sha, "HEAD", "--", *paths, root=root)
+    return [one for one in listing.split("\n") if one]
+
+
+def clause(stamp: Mapping[str, str], sha: str, paths: tuple[str, ...], root: Path = ROOT) -> str:
+    """The accusation against a certificate that did not hold: moved inputs, or a lying sha.
+
+    `tip_audit.certs` prints this after the wall's stamp sha and `HEAD`. Order is the point: a
+    recorded input set that still matches `HEAD` can only mean the `sha` names no commit whose tree
+    carries it, which is the hand-edited provenance the audit could not see; otherwise the inputs
+    themselves moved and the sentence quantifies how many of how many, naming the first few.
+    """
+    import tip_audit
+
+    recorded = str(stamp.get("inputs") or "")
+    if tip_audit.inputs_digest(paths, root) == recorded:
+        named = tip_audit.git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root)
+        if not named:
+            return (
+                f"its sha {sha or '(none)'} names no commit in this checkout, so the recorded "
+                f"inputs {recorded or '(none)'} were not read at it"
+            )
+        got = tip_audit.inputs_digest(paths, root, sha) or "(none)"
+        return (
+            f"its sha {sha} names a tree whose input digest is {got}, not the recorded {recorded}"
+        )
+    moved = _moved(paths, sha, root)
+    if not moved:
+        return f"its input set is not the one recorded ({len(paths)} input(s) at this tree)"
+    shown = ", ".join(moved[:3]) + (f", +{len(moved) - 3} more" if len(moved) > 3 else "")
+    return f"{len(moved)} of {len(paths)} input(s) have changed since ({shown})"
 
 
 def _refuse_dirty() -> int:
@@ -324,6 +413,75 @@ def refresh(root: Path = ROOT) -> int:
     return record(root, only=frozenset(read), seconds=read, states=states)
 
 
+def _dirty(paths: tuple[str, ...], root: Path = ROOT) -> list[str]:
+    """The wall's inputs the working tree has changed, added or deleted (tracked or untracked).
+
+    `proc` directly, not `tip_audit.git`: that helper strips its output, and porcelain's leading
+    space is the index column -- stripping it turned `Makefile` into `akefile`.
+    """
+    if not paths:
+        return []
+    done = sabotage.proc.run(("git", "status", "--porcelain", "--", *paths), cwd=root)
+    if done.code != 0:
+        return []
+    return [line[3:].split(" -> ")[-1].strip() for line in str(done.stdout).splitlines() if line]
+
+
+def signal(root: Path = ROOT) -> int:
+    """The cheap pre-push signal: name a stale wall stamp, the moved input and the file to commit.
+
+    Wired into `make verify-static-changed` (inside `make verify-changed`), so a lane meets it
+    before a push instead of in `land-check`/CI after one. It reads the certificate **at `HEAD`**,
+    not the working-tree copy: `uv run python scripts/rederive.py` refreshes
+    `scripts/tip_stamps.json` in the checkout, and a lane that pushes without adding it leaves
+    `HEAD`'s certificate stale -- passing `make tip-audit` here and failing `test_tip_audit` and
+    the land-check pins on the pushed tip. It also reds when the working tree has moved a wall's
+    input, because the commit that follows will make the stamp stale. It never writes: signing is
+    `refresh`'s job, and only a wall's own read signs one.
+    """
+    import tip_audit
+
+    head = tip_audit.git("rev-parse", "--short=9", "HEAD", root=root) or "?"
+    committed = at_ref(root)
+    working = stamps()
+    redo = "run `uv run python scripts/rederive.py` (`make walls-refresh`), then commit"
+    red: list[str] = []
+    for wall in tip_audit.WALLS:
+        name = wall.name
+        paths = tip_audit.wall_paths(wall, root)
+        stamp = committed.get(name, {})
+        if not current(stamp, paths, root):
+            where = (
+                clause(stamp, str(stamp.get("sha") or ""), paths, root)
+                if stamp
+                else f"no certificate is recorded at HEAD for its {len(paths)} input(s)"
+            )
+            remedy = (
+                "the working tree already has the refreshed certificate — commit"
+                if current(working.get(name, {}), paths, root)
+                else redo
+            )
+            red.append(f"{name}: HEAD's stamp is stale — {where}; {remedy} scripts/tip_stamps.json")
+            continue
+        dirty = _dirty(paths, root)
+        if dirty:
+            shown = ", ".join(dirty[:3]) + (f", +{len(dirty) - 3} more" if len(dirty) > 3 else "")
+            red.append(
+                f"{name}: {len(dirty)} wall input(s) moved in the working tree ({shown}); "
+                f"commit them, {redo} scripts/tip_stamps.json"
+            )
+    if red:
+        print(f"wall-signal: RED at {head} — {len(red)} wall(s) need a fresh certificate")
+        for line in red:
+            print(f"wall-signal: {line}")
+        return 1
+    print(
+        f"wall-signal: {len(tip_audit.WALLS)} wall(s) current at {head} — "
+        "scripts/tip_stamps.json matches every wall's input digest"
+    )
+    return 0
+
+
 USAGE = (
     "usage: tip_stamps.py --record   (hand-sign this tree for every wall whose inputs moved: no "
     "verdict, so the audit grades them UNSIGNED -- red -- and this exits 2 until a run signs "
@@ -331,10 +489,13 @@ USAGE = (
     "       tip_stamps.py --refresh  (re-read every stale wall with its own command, sign the "
     "walls that printed their verdict -- red or green -- and record nothing else; clean tree "
     "only)\n"
+    "       tip_stamps.py --signal   (the cheap pre-push signal: red when HEAD's stamp is stale "
+    "or a wall input moved in the working tree, naming the wall, the moved input and the "
+    "scripts/tip_stamps.json to commit; reads, never writes)\n"
     "       (the audit itself is `scripts/tip_audit.py`, and `make tip-audit` runs it)"
 )
 
-MODES = frozenset({"--record", "--refresh"})
+MODES = frozenset({"--record", "--refresh", "--signal"})
 
 
 def main(argv: list[str]) -> int:
@@ -350,6 +511,8 @@ def main(argv: list[str]) -> int:
     if not argv:
         print(f"tip-stamps: no mode given - nothing recorded\n{USAGE}", file=sys.stderr)
         return 2
+    if argv[0] == "--signal":
+        return signal()
     return refresh() if argv[0] == "--refresh" else record()
 
 

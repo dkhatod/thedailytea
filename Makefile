@@ -341,6 +341,11 @@ CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
 # file list selected, and `git diff` catches a deletion, which the file list (existing files
 # only) cannot. Outside SCOPED_STATIC so sabotage discovery reads the linters there unchanged.
 VULTURE_RATCHET_SCOPED = touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi
+# The stale-stamp signal, in both arms below because a wall input is often a data file
+# (`evidence/projection/census.json`) that selects no python and so arrives in the 0-changed arm.
+# `scripts/tip_stamps.py --signal` reads the certificate at HEAD in ~0.6 s, runs no wall and never
+# writes; it reds naming the wall, the moved input and `scripts/tip_stamps.json` to commit, so a
+# refresh left uncommitted stops being a `land-check`/`test_tip_audit` red after the push.
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
@@ -350,6 +355,7 @@ verify-static-changed:
 		$(CARD_CHECK); \
 		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
+		uv run python scripts/tip_stamps.py --signal || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
@@ -361,6 +367,7 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
+	uv run python scripts/tip_stamps.py --signal && \
 	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
