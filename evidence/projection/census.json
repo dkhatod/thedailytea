@@ -1458,7 +1458,7 @@
    "module": "scripts/static_delta.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 10,
+   "prints": 9,
    "targets": [
     "explain",
     "verify-static-delta"
@@ -1467,7 +1467,7 @@
     "scripts/explain.py"
    ],
    "ir": [],
-   "lines": 341,
+   "lines": 332,
    "tool": "",
    "cls": "different",
    "why": "runs the four checks; the page is static_delta_page.py"
@@ -2167,11 +2167,11 @@
    ]
   },
   "tip-audit": {
-   "total": 166,
+   "total": 167,
    "code": 31,
    "docs": 4,
    "tests": 17,
-   "records": 114,
+   "records": 115,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3144,7 +3144,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41646,
+  "orphan_lines": 41637,
   "views_without_ir": 0
  }
 }
