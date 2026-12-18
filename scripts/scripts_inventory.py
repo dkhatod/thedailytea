@@ -3,23 +3,21 @@
 Two facts about the top level of `scripts/`, each with one owner:
 
 * **`harness/scripts.toml`** is the register: one row per top-level `scripts/*.py` stating its
-  `role` (a role from `docs/harness/MAP.md`: gate · view · probe · library · registry ·
-  generated) and its `owner` (the subsystem that answers for it when it reds), plus the count
-  `ceiling` and every dated `[[raise]]` row that bought a slot above `base_ceiling`.
+  `role` (from `docs/harness/MAP.md`: gate · view · probe · library · registry · generated) and
+  `owner` (the subsystem that answers when it reds), plus `ceiling` and dated `[[raise]]` rows.
 * **`scripts/scripts_inventory.json`** is the derived census this script writes: role, owner, make
-  verb/targets, `harness/selftest.toml` rows, callers (Makefile, scripts, tests, docs, CI), the
-  test file, the reachability verdict and the last-change date of every top-level script.
+  verb/targets, selftest rows, callers (Makefile/scripts/tests/docs/CI), test, reachability, date.
 
 **Registration (the gate is `scripts/tests/test_scripts_inventory.py`).** A top-level script is
-registered when a real recipe line in the root `Makefile` runs it
-(`harness.core.registry.script_commands`, the one owner of that scan) **or** `harness/scripts.toml`
-has a row for it with a role in `ROLES` and an `owner` in `OWNERS`. Anything else is unregistered:
-exit 1, naming the script and the two ways out (a make verb, or a row).
+registered when a real root `Makefile` recipe line runs it (`harness.core.registry.script_commands`
+owns that scan) **or** `harness/scripts.toml` has a row with a role in `ROLES` and an `owner` in
+`OWNERS`; anything else is unregistered: exit 1 naming the script and the two ways out.
 
 **The ratchet.** `ceiling` caps the number of top-level `scripts/*.py` files (the package marker
 counted). A merge that adds one retires one, or records a `[[raise]]` row (`date` + `why`) and
-raises `ceiling`: `ceiling <= base_ceiling + len(raises)`, so a silent bump is red and every
-granted slot carries a reason a reviewer can argue with. `--write` never touches the ceiling.
+raises `ceiling`: `ceiling <= base_ceiling + len(raises)`, and `base_ceiling` may not exceed the
+pinned `OPENING_CEILING` — a re-based cap is red like a silent bump. Every granted slot carries a
+reason a reviewer can argue with. `--write` never touches the ceiling.
 
 Exit: 0 measured and passing · 1 a red (unregistered, bad row, ratchet, stale inventory) ·
 2 NOT MEASURED (no `scripts/` directory).
@@ -30,11 +28,9 @@ Exit: 0 measured and passing · 1 a red (unregistered, bad row, ratchet, stale i
     uv run python scripts/scripts_inventory.py --gate      # register + ratchet + drift (the gate)
     uv run python scripts/scripts_inventory.py --write     # regenerate the inventory JSON
 
-**What this cannot see.** Whether the role or owner a row states is the right one (a row is a
-review decision, not a measurement); whether a make verb is a good verb
-(`scripts/explain_targets.py` owns that classification); whether anything invokes a script
-(`scripts/reachable.py` owns the edges and this file only quotes them); and a `selftest.toml` that
-does not parse (`make selftest` owns it).
+**What this cannot see.** Whether a row's role or owner is the right one (a review decision, not a
+measurement); whether a make verb is a good verb (`scripts/explain_targets.py` owns that); whether
+anything invokes a script (`scripts/reachable.py` owns the edges); an unparsable `selftest.toml`.
 """
 
 from __future__ import annotations
@@ -58,6 +54,8 @@ from harness.core.registry import script_commands  # noqa: E402  # pyrefly: igno
 
 REGISTRY = "harness/scripts.toml"
 INVENTORY = "scripts/scripts_inventory.json"
+#: `base_ceiling` at the register's opening; a granted slot is a dated `[[raise]]` row above it.
+OPENING_CEILING = 186
 #: `docs/harness/MAP.md`'s role set. A row outside it is not a decision anyone agreed to.
 ROLES = ("gate", "view", "probe", "library", "registry", "generated")
 #: The subsystems that answer for a script; each is named with its governing doc in the register.
@@ -176,6 +174,8 @@ def ratchet_problems(root: Path = ROOT) -> tuple[str, ...]:
             problems.append(f"{REGISTRY}: [[raise]] #{index} needs a non-empty `why`")
         elif not DATE.match(str(row.get("date", ""))):
             problems.append(f'{REGISTRY}: [[raise]] #{index} needs `date = "YYYY-MM-DD"`')
+    if base > OPENING_CEILING:
+        problems.append(f"{REGISTRY}: base_ceiling {base} exceeds pinned cap {OPENING_CEILING}")
     if ceiling > base + len(raises):
         problems.append(
             f"{REGISTRY}: ceiling {ceiling} exceeds base_ceiling {base} + {len(raises)} named"

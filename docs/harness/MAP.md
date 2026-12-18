@@ -82,8 +82,9 @@ Where a script's life goes; each step is a row in an owner, never a memory:
 - **registered probe** — `role = "probe"` + `owner` in `harness/scripts.toml`; a
   `harness/selftest.toml` row, if it has one, is `[[registered]]` — never `[[instrument]]`.
 - **gate** — when it proves an invariant: its exit code is the answer (Roles above), its refusal
-  test is `scripts/tests/test_<name>.py`, its row's role is `gate`, and it is declared in
-  `scripts/explain_gates.py` or named by an `[[instrument]]` row.
+  test is `scripts/tests/test_<name>.py`, and its row's role is `gate`. `scripts/explain_gates.py`
+  catalogues the gates a person types, by make target or CI step (never by script file); a gate
+  with no verb of its own, like `scripts/scripts_inventory.py`, is reached through its test and row.
 - **retire** — delete the file, its `harness/scripts.toml` row and its test together:
   `scripts/tests/test_scripts_inventory.py` reds on a row whose file is gone, and the freed slot is
   the next script's ceiling room.

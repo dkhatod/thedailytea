@@ -20,7 +20,8 @@
 # Graduation (`docs/harness/MAP.md` "Graduation"): a new top-level script spends one slot of
 # `ceiling`. A merge that adds one retires one (delete file + row + test), or records a
 # `[[raise]]` row below with its date and a why a reviewer can argue with; the ratchet refuses a
-# silent raise. `base_ceiling` is the cap this ratchet opened at.
+# silent raise. `base_ceiling` is the cap this ratchet opened at; it is pinned in
+# `scripts_inventory.OPENING_CEILING`, so re-basing it is a code change, never a register edit.
 #
 # owners:
 #   harness      docs/harness/README.md            the lane's law, catalogue, registers and reports

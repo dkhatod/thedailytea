@@ -1,15 +1,10 @@
 """The scripts/ register gate: every top-level `scripts/*.py` registered, the count ratcheted.
 
-`harness/scripts.toml` owns each top-level script's role and owner plus the count ceiling;
-`scripts/scripts_inventory.py` owns the registration rule, the ratchet and the derived census. This
-file is the gate: the real tree must be green on all four, and a scratch tree proves each red and
-the two ways out, because proving a red on the real tree would mean committing the defect.
-
-What a red looks like here. A new top-level script with no `Makefile` recipe and no register row is
-**unregistered** (exit 1, naming it); the same script behind a recipe line, or with a row stating
-`role` + `owner`, is registered. One script past `ceiling` is **over the ratchet** (naming the
-retirement rule and the dated raise door); deleting another script puts it back under. A ceiling
-raised without a `[[raise]]` row is a silent raise and red; `--write` never touches the register.
+`harness/scripts.toml` owns each row's role and owner plus `ceiling`; `scripts_inventory.py` owns
+the rule, the ratchet and the census. The real tree is green on all four; a scratch tree proves
+each red — unregistered (exit 1) or no row behind a recipe line, bad role/owner, phantom row, over
+`ceiling`, and a `ceiling` or `base_ceiling` bumped with no dated `[[raise]]` row — and the two
+ways out, since a red on the real tree would mean committing the defect. `--write` never edits it.
 """
 
 from __future__ import annotations
@@ -123,10 +118,7 @@ def test_a_row_without_role_or_owner_is_not_a_registration(tmp_path: Path) -> No
 
 
 def test_a_row_for_a_file_not_on_the_tree_is_a_phantom(tmp_path: Path) -> None:
-    rows = {
-        "one": '{ role = "gate", owner = "harness" }',
-        "gone": '{ role = "gate", owner = "harness" }',
-    }
+    rows = dict.fromkeys(("one", "gone"), '{ role = "gate", owner = "harness" }')
     root = _tree(tmp_path, scripts=("one",), rows=rows, ceiling=2)
     problems = inv.registry_problems(root)
     assert any("gone" in line and "not on this tree" in line for line in problems)
@@ -189,6 +181,14 @@ def test_more_than_one_slot_past_the_base_needs_that_many_raises(tmp_path: Path)
 # --- the census: written by the owner, never the rule --------------------------------------------
 
 
+def test_a_rebased_opening_ceiling_is_red_even_when_ceiling_moves_with_it(tmp_path: Path) -> None:
+    """The opening cap is pinned: raising `base_ceiling` and `ceiling` together buys no slot."""
+    assert inv.OPENING_CEILING == 186
+    raises = '[[raise]]\ndate = "2026-12-17"\nwhy = "one slot"\n'
+    root = _tree(tmp_path, scripts=("one", "two"), ceiling=188, base=187, raises=raises)
+    assert any("exceeds pinned cap 186" in line for line in inv.ratchet_problems(root))
+
+
 def test_write_regenerates_the_inventory_and_never_touches_the_register(tmp_path: Path) -> None:
     root = _tree(tmp_path, scripts=("one",), ceiling=1)
     before = (root / "harness" / "scripts.toml").read_text(encoding="utf-8")
@@ -221,5 +221,5 @@ def test_gate_without_a_scripts_directory_is_not_measured(tmp_path: Path) -> Non
 def test_the_census_counts_every_top_level_script_including_the_package_marker() -> None:
     data = json.loads((REPO / inv.INVENTORY).read_text(encoding="utf-8"))
     assert sorted(data["scripts"]) == list(inv.top_level(REPO))
-    assert data["count"] == len(inv.top_level(REPO))
+    assert data["count"] == len(data["scripts"])
     assert "__init__" in data["scripts"]
