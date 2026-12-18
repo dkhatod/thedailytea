@@ -2257,7 +2257,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 700,
+      "lines": 679,
       "callers": {
         "make": [
           "land-check",
@@ -2355,13 +2355,15 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 154,
+      "lines": 192,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/land_check.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_land_check_red.py"
+        ],
         "docs": [],
         "ci": []
       },
