@@ -478,7 +478,7 @@
         "scripts/check_doc_citations.py",
         "scripts/check_doc_freshness.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/art-direction.md": {
       "governs": [
