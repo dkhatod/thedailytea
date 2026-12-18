@@ -1,158 +1,115 @@
 # recon-verbs-debloat-1 — work log
 
-**Wall clock:** 2026-12-18, one session (worktree from `origin/land/final5` = `8b4a44baa`; clock
-reading 21:00:30Z at the triage step)   **Commands:** the LOG below
-**Tip at start:** `8b4a44baa`   **Tip at end:** `git log -1`   **Files touched:** 54 before the
-derived pins (249 insertions, 2664 deletions → net −2415 lines)
+**Wall clock:** 2026-12-18 session   **Tip at start:** `8b4a44baa`   **Tip at end:** `git log -1`
+**Files touched:** 72 tracked files (`git diff --stat 8b4a44baa`: +550 / −2847; 6 deleted whole)
 
 ## LOG
 
 ```jsonl
 {"t": "~19:10Z", "stamp": "derived", "cmd": "git coworktree add -b lane/recon-verbs-debloat-1 /tmp/wt-rvd1 origin/land/final5", "exit": 0, "why": "lane start at 8b4a44baa"}
-{"t": "~19:20Z", "stamp": "derived", "cmd": "uv run pytest -q scripts/tests/test_owns.py test_measure.py test_concepts.py test_explain_targets.py test_tool_inventory.py harness/devx/tests/test_worklog_lint.py", "exit": 0, "why": "baseline green: 99 passed"}
-{"t": "~19:35Z", "stamp": "derived", "cmd": "make explain ARGS=--map", "exit": 0, "why": "floor census: 51 gates, 117 targets, 3 alias, 76 non-gate, deletion queue 32"}
-{"t": "~19:45Z", "stamp": "derived", "cmd": "python3 count of 229 lane logs: make find 219 mentions / 214 not_used|not_known|not_needed; owns 1; measure 1", "exit": 0, "why": "retirement evidence"}
-{"t": "~20:05Z", "stamp": "derived", "cmd": "git rm scripts/{owns,owns_index,measure,explain_discovery_pages}.py scripts/tests/test_{owns,measure}.py; Makefile find/owns/measure recipes deleted", "exit": 0, "why": "break-first: target + callers + docs + tests"}
-{"t": "~20:30Z", "stamp": "derived", "cmd": "harness/devx/worklog_lint.py: mandatory 5-verb rows removed, none-needed line accepted, KIT → 4", "exit": 0, "why": "§10 stops forcing 5 rows nobody reads"}
-{"t": "~20:45Z", "stamp": "derived", "cmd": "make concepts ARGS=--write; scripts_inventory.py --write; ceiling 209 → 205", "exit": 0, "why": "derived pins follow the deletion"}
-{"t": "2026-12-18T16:00:30-0500", "stamp": "observed", "cmd": "make explain ARGS=--map", "exit": 0, "why": "after: 113 targets, 2 alias, 73 non-gate, deletion queue 31"}
-{"t": "~21:05Z", "stamp": "derived", "cmd": "worklog_lint.py direct", "exit": 0, "why": "§10: 217 of 218 blocks name all 4 · enforced 217, 0 red; LOG: 219 enforced, 0 red"}
+{"t": "~19:20Z", "stamp": "derived", "cmd": "uv run pytest -q <owning tests, log-lint>", "exit": 0, "why": "baseline 99 passed"}
+{"t": "~19:35Z", "stamp": "derived", "cmd": "make explain ARGS=--map", "exit": 0, "why": "floor: 51 gates, 117 targets, 3 alias, 76 non-gate, queue 32"}
+{"t": "~19:45Z", "stamp": "derived", "cmd": "python count over 229 lane logs: find 219 (not_used 110, not_known 73, not_needed 31, wrong_shape 5); owns 1; measure 1", "exit": 0, "why": "retirement evidence"}
+{"t": "2026-12-18T16:00:30-0500", "stamp": "observed", "cmd": "make explain ARGS=--map", "exit": 0, "why": "after: 113 targets, 2 alias, 73 non-gate, queue 31"}
+{"t": "~21:30Z", "stamp": "derived", "cmd": "scripts/vocab.py; context_map.py --write; rederive.py; worklog_lint.py", "exit": 0, "why": "vocab 0 red; context-map re-written; pins match; lint 0 red"}
 ```
 
 ## 1. Where I started, and why there
 
-The brief is a retirement brief: the belt's own page (`docs/harness/TOOLBELT.md`) says a zero is a
-question and a target retires only on B/D with ≥3 lanes of evidence, or on a superseding verb used by
-≥2 lanes. So the first hour was measuring the floor rather than reading the design docs: `make
-explain ARGS=--map` at `8b4a44baa` printed **51 gates, 117 make targets, 3 alias, 76 declared
-non-gate, deletion queue (32)** and the 229 tracked lane logs gave the §10 counts below.
+`docs/harness/TOOLBELT.md` sets the rule: retire only on B/D with ≥3 lanes of evidence or a
+superseding verb used by ≥2 lanes. Floor measured first: `make explain ARGS=--map` at `8b4a44baa` =
+**51 gates, 117 targets, 3 alias, 76 non-gate, DELETION QUEUE (32)**; 229 tracked lane logs gave the
+§10 rows; the scorecard gave `find 2 of 92 runs (2 %)`.
 
 ## 2. The recon that paid, and the recon that did not
 
-Paid: counting `make find|owns|measure` over the 229 tagged worklogs and the receipt codes in the
-scorecard (`harness/scorecard/scorecard.md` line 15: `find 2 of 92 runs (2 %)`) — the rule is
-arithmetic, not a taste. Paid: grepping the callers before editing (the deletion touched 54 files:
-`scripts/claim_kit.py` printed `make find` advice, `scripts/verify_changed.py` printed `make owns
-TERM=`, `scripts/trial_report.py` counted the three verbs, `scripts/parameter_inputs.py` ran
-`scripts/owns.py` for a proof, `harness/selftest.toml` had three instrument rows, `scripts/blind_pins.json`
-named `scripts/measure.py`). Did not pay: `make lane-start` and `make log-lint` blocked on
-memguard capacity (other lanes held 4/4 CPU for minutes) — ran the lint directly instead, same rule,
-same exit.
+Paid: counting the verbs over the lane corpus and reading callers before editing — 72 files
+touched (`claim_kit` printed `make find TERM=`; `verify_changed` printed `make owns TERM=`;
+`trial_report` counted them; `parameter_inputs` ran `owns.py`; `selftest.toml` held three rows;
+`vocab.py` failed 11 pages naming `make find`). Did not pay: memguard queue on `make lane-start` /
+`make log-lint` — the python lint direct answers same.
 
 ## 3. Decisions, and what decided them
 
-**Retired (break-first: target + callers + docs + tests, no aliases):**
+**Retired (target + callers + docs + tests, no aliases):** `make find` (219/229 lane logs name it;
+214 rows read `not_used` 110 / `not_known` 73 / `not_needed` 31, 5 `wrong_shape`; scorecard 2 of 92
+runs; 0 guarded receipts → B/D ≥3 lanes); `make owns` and `make measure` (1/229 log each,
+`not_used`, never in the §10 template, only invoker their selftest row → superseded by `make search`
++ the concept ledger); `make lake` (duplicate alias: `adoption`'s recipe verbatim, and `adoption`
+runs in every `make selftest` — 15 lane logs — and in `followups-1` → superseded, used ≥2 lanes).
+`concepts.py` stays for `make concepts` (`--find`, `find()`, `_who_text()`, `--limit` go; `rank()`
+stays for the claim kit). Untouched: `make search`, `make lanes`, `make explain ARGS=--map`, planned
+`make where`. `selftest.toml` got a `concepts` row in the retired `find` slot (`make concepts` runs
+`concepts.py`); `parameter_proofs.toml` lost the `owns` instrument with its proof and witness row.
 
-| target | evidence | rule |
-|---|---|---|
-| `make find` (`concepts.py --find`) | 219 of 229 lane logs name it; **214** read `not_used` (110) / `not_known` (73) / `not_needed` (31), 5 `wrong_shape`; scorecard `find 2 of 92 runs (2 %)`; 0 guarded receipts; it was the row the §10 template forced | B/D with ≥3 lanes → deleted |
-| `make owns` (`owns.py` + `owns_index.py`) | 1 of 229 logs mentions it (`not_used`); not in the §10 template; its only invoker was its selftest instrument row | superseded by `make search` (below) + the concept ledger, which lanes use ≥2 lanes |
-| `make measure` (`measure.py`) | 1 of 229 logs mentions it (`not_used`); not in the §10 template; only invoker its selftest row | same |
-| `make lake` (alias) | one printer, two names: the recipe was `adoption`'s verbatim; `adoption` is run by `make selftest` (15 lane logs) and by `followups-1` | superseded by `adoption` (used ≥2 lanes) |
+**§10 relaxed** (`harness/devx/worklog_lint.py`): a block needs ≥1 row (tool considered + why not)
+**or** one line `none needed: <why>`; the mandatory per-verb row check is deleted and `KIT` is the
+four verbs. Existing logs stay valid (`log-lint`: 217 blocks, 0 red). `WORKLOG.md` §10 and
+`HOWTO-report.md` updated.
 
-`scripts/concepts.py` stays (the `make concepts` check/ledger); only its `--find` CLI, `find()`,
-`_who_text()` and the `--limit` flag went. `rank()` stays (the claim kit's `near` answer).
-`scripts/repo_search.py` (`make search`), `scripts/lanes.py`, `make explain ARGS=--map` and the planned
-`make where` wrapper were not touched.
+**Fresh-clone recipe** (doc only, no new target, nothing in `scripts/`): `docs/harness/HOWTO-tooling.md`
+§"A fresh clone, CI-like — five commands, no new target": `git clone` → `fetch_core_models.py` →
+`make setup ARGS='--no-input --db local --test-db docker'` (or `--db none --test-db skip`) →
+`make verify-changed BASE=origin/main` → `make land-check BASE=origin/main`.
 
-**§10 relaxation** (`harness/devx/worklog_lint.py`): a §10 block now needs at least one row (a tool
-the lane considered + why not) **or** one line `none needed: <why>`; the mandatory per-kit-verb row
-check is gone and `KIT` is the four HEAD.md verbs (no `make find`). Existing logs stay valid — the rule
-only stopped requiring rows, no accepted value changed (`make log-lint`: 0 red on 217 enforced logs).
-The old §10 text in every log named five verbs because the standard did; the new template in
-`docs/harness/WORKLOG.md` says "one line per tool you considered, or `none needed: <why>`".
-
-**Fresh-clone recipe**: documented once in `docs/harness/HOWTO-tooling.md` ("A fresh clone, CI-like —
-five commands, no new target"): `git clone` → `fetch_core_models.py` → `make setup ARGS='--no-input
---db local --test-db docker'` → `make verify-changed BASE=origin/main` → `make land-check BASE=origin/main`.
-No new make target and nothing new in `scripts/`.
-
-**Inventory honesty**: 4 top-level scripts deleted (209 → 205: `owns.py` 389, `owns_index.py` 592,
-`measure.py` 653, `explain_discovery_pages.py` 31), `harness/scripts.toml` `ceiling` 209 → 205 (never
-raised), `scripts/scripts_inventory.json` re-written, `docs/concepts.md` + `scripts/concepts.json`
+**Inventory honesty:** 4 scripts deleted (209 → 205: `owns.py` 389, `owns_index.py` 592, `measure.py`
+653, `explain_discovery_pages.py` 31) + `test_owns.py` 237, `test_measure.py` 160; `scripts.toml`
+`ceiling` 209 → 205 (never raised), `base_ceiling` 186; `scripts_inventory.json` rewritten; ledger
 re-derived (1142 shared of 2627).
 
 ## 4. Verification
 
-- `uv run pytest -q` on the owning files: `test_concepts`, `test_check_examples`,
-  `test_lanes_claim_verbs`, `test_claim_kit`, `test_trial_report`, `test_verify_changed`,
-  `test_explain_provenance`, `test_explain_targets`, `test_tool_inventory`, `test_adoption`,
-  `test_parameter_proofs`, `test_scripts_inventory`, `harness/devx/tests/test_worklog_lint.py` — see
-  the report's counts.
-- `make explain ARGS=--map`: **117 → 113 make targets** · alias 3 → 2 · declared non-gates 76 → 73 ·
-  deletion queue 32 → 31 · 0 unclassified.
-- Rows deleted from the explain catalogue: `find`/`measure` (lane non-gates), `owns` (its
-  `explain_discovery_pages.py` module, whole), the `lake` alias, and their provenance rows.
-- `harness/selftest.toml` instrument rows `find`/`owns`/`measure` deleted; `harness/parameter_proofs.toml`
-  instrument `owns` deleted with its proof and witness row.
+Owning tests green (counts in the report): `test_concepts`, `test_check_examples`,
+`test_lanes_claim_verbs`, `test_claim_kit`, `test_trial_report`, `test_verify_changed`,
+`test_explain*`, `test_tool_inventory`, `test_adoption`, `test_parameter_proofs`,
+`test_blind_inventory`, `test_scripts_inventory`, `test_worklog_lint`. `explain ARGS=--map`:
+**117 → 113 targets**, alias 3 → 2, non-gates 76 → 73, queue 32 → 31, 0 unclassified. `vocab.py`:
+11 red → **0** (47 admitted absent); `check_doc_citations`: 0. `rederive.py`: every pin matches
+(census 102, sizes, inventory, EXPECTED 204, reachable 354/8/1/0, quotes, report, stamps). Walls:
+sabotage **69/69 BITE**, parameter-proofs 16/16, scenarios 49, parity 77 passed. `log-lint`: §10 0
+red, LOG 0 red (219 enforced).
 
 ## 5. Deletion-queue triage (31 rows, evidence only)
 
-Rule applied: retire only on B/D with ≥3 lanes of evidence or on a superseding verb used by ≥2
-lanes. Cause key: **A** the strict `manual + readers 0` census cannot see a human reader or a doc
-invoker; **B** not worth it; **C** blocked (private tree / environment); **D** wrong shape.
+Retired only what the rule admits: **`lake`** (duplicate alias above). The other 31 kept:
 
-- **Retired: `lake`** — duplicate alias (above). Everything else **kept**:
-- **A — human reader / doc names it at the moment of use** (the queue counts code readers only):
-  `help` (the door, 6 lines), `log-lint` (54 lane logs ran it; the §10/LOG gate), `walls-refresh`
-  (46 lane logs; `scripts/land_check.py` refuses when wall stamps are stale), `brief-check` (9 lane
-  logs), `evidence` (8), `ops` (4), `grab-probe` (4), `pictures-probe` (2), `test-taxonomy` (2),
-  `obligations` (2), `bench` (7), `worktrees` (pruner landers call by hand; 1 lane), `fact` (7 code
-  refs + `claim_kit`'s verb table), `fact`/`friction` (`AGENTS.md` instructs agents to file),
-  `reel`/`reel-loop` (designer loop, `docs` + `scripts/edition_reel/README.md`), `showcase-png`
-  (`docs/drawing-vocabulary.md` step 3), `schema-doc` (three docs claim it), `session-report`
-  (`harness/session/README.md`), `upkeep`, `test-health`, `mutation-score` (registered in
-  `selftest.toml`; `scripts/report_facts.py` tells a reader to run it), `defect-replay`
-  (`report_facts`/`trial_report` + `selftest.toml`), `page-end`, `pr-stack`, `visibility-report` —
-  each has a live doc/selftest/report reader, so "readers 0" is a **cause A** blindness of the rule,
-  not a dead tool.
-- **A — dev servers / human-only**: `dev-api`, `dev-web`, `dev-worker` (README + development-setup),
-  `setup-browsers` (E2E install, docs/development-setup.md).
-- **C — private tree**: `briefs-lint` (recipe runs `harness-local/agent-workflow/…`, gitignored; absent
-  from a clean checkout).
-- **B/D with fewer than 3 lanes**: `friction` (0 lane logs; docs+hooks name it, so not dead),
-  `reel-loop`, `test-health`, `page-end`, `pr-stack`, `visibility-report`, `defect-replay`,
-  `schema-doc`, `upkeep`, `mutation-score`: 0–1 lanes mention them, which is a question, never a
-  verdict. None of the 31 has the ≥3-lane evidence the rule asks for, so none was deleted.
+| cause | rows and the concrete evidence |
+|---|---|
+| **A** human reader / doc / manifest (the census counts code readers) | `help` door; `log-lint` gate (54 logs); `walls-refresh` (46; `land_check` refuses stale); `brief-check` (9); `evidence` (8); `bench` (7); `ops` (4); `grab-probe` (4); `pictures-probe`/`test-taxonomy`/`obligations` (2); `worktrees` pruner (1); `fact` (`claim_kit` table); `friction` (`AGENTS.md`); `reel`/`reel-loop`; `showcase-png` (drawing-vocabulary step 3); `schema-doc` (3 docs); `session-report` (session README); `upkeep`; `test-health`; `mutation-score` (selftest + `report_facts`); `defect-replay`; `page-end`; `pr-stack`; `visibility-report` |
+| **A** dev servers / human-only | `dev-api`, `dev-web`, `dev-worker` (README, development-setup); `setup-browsers` (E2E install) |
+| **C** private tree | `briefs-lint` (runs `harness-local/agent-workflow/…`, gitignored) |
+| **B/D**, 0–1 lanes | `reel-loop`, `test-health`, `page-end`, `pr-stack`, `visibility-report`, `mutation-score`: a zero is a question, never a verdict — no ≥3-lane evidence |
 
 ## 6. Kept — the manual tools, one line each
 
-`help` the door; `log-lint` the §10/LOG gate; `walls-refresh` wall stamps landers refresh (46 lanes);
-`brief-check` premise check (9 lanes); `evidence` evidence path (8); `ops` ops verdict page (4);
-`grab-probe`/`pictures-probe` evidence probes (4/2); `test-taxonomy`/`test-health` reports;
-`obligations` obligation check; `bench`/`engine-ab` composer evidence; `worktrees` pruner; `fact`/
-`friction` ruled-fact and feedback rows; `reel`/`reel-loop` designer loop; `showcase-png` human
-showcase; `schema-doc` schema docs; `session-report` session telemetry; `upkeep` upkeep page;
-`mutation-score` mutation probe; `defect-replay` defect replay; `page-end` page plan; `pr-stack`
-stack view; `visibility-report` receipts report; `dev-api`/`dev-web`/`dev-worker` dev servers;
-`setup-browsers` Playwright install; `briefs-lint` private briefs lint.
+`help` door · `log-lint` gate · `walls-refresh` stamps · `brief-check` premises · `evidence` path ·
+`ops` page · `grab-probe`/`pictures-probe` probes · `test-taxonomy`/`test-health` reports ·
+`obligations` checker · `bench`/`engine-ab` evidence · `worktrees` pruner · `fact`/`friction` rows ·
+`reel`/`reel-loop` loop · `showcase-png` showcase · `schema-doc` docs · `session-report` telemetry ·
+`upkeep` page · `mutation-score` probe · `defect-replay` replay · `page-end` plan · `pr-stack` stack ·
+`visibility-report` report · `dev-api`/`dev-web`/`dev-worker` servers · `setup-browsers` Playwright ·
+`briefs-lint` private lint.
 
 ## 7. What I would delete next
 
-The 0-lane, 0-doc-lane rows above (`reel-loop`, `test-health`, `page-end`, `pr-stack`,
-`visibility-report`) are the next audit's candidates — each needs a probe (does any human run it in a
-month?) before deletion, which is what the retirement rule already asks. `docs/harness/{BETA,CONTEXT-PLAN,
-DEVX-PLAN,STUDIES,ADOPTION}.md` still quote `make find` in dated measurement prose; left as history.
+The 0-lane rows need a probe (does a human run it in a month?) before death.
+`docs/harness/{ADOPTION,BETA,CONTEXT-PLAN,DEVX-PLAN,STUDIES}.md` quote `make find` in dated prose;
+left as history, admitted as retired where `vocab.py` enforces them.
 
 ## 8. Handoff
 
-The next lane should know: `make find`, `make owns`, `make measure` and `make lake` are gone — use
-`make search TERM=<pattern>` for a string, `make concepts ARGS=--families` for the UNHOMED signal,
-`make adoption` for the lake rate; a §10 block is one row per tool considered or `none needed: <why>`;
-the fresh-clone recipe is in `docs/harness/HOWTO-tooling.md`.
+`make find`, `make owns`, `make measure`, `make lake` are gone — use `make search TERM=<pattern>`,
+`make concepts ARGS=--families`, `make adoption`; §10 is one row per tool considered or `none needed:
+<why>`; fresh-clone recipe in `docs/harness/HOWTO-tooling.md`.
 
 ## 9. Honest numbers
 
-Lines removed: **−2415 net** across 62 tracked files (54 before the derived pins; 6 files deleted
-whole: 2 062 lines of script + tests). Make targets **117 → 111? no: 113** (4 retired). Scripts
-**209 → 205**, ceiling **209 → 205**. §10 template rows per log **5 → 0–n** (0 if `none needed`).
-Unevidenced: minutes saved per lane from removing the 4 verbs (cannot be measured on one lane).
+**−2297 net** tracked lines (72 changed, +550 / −2847). Targets **117 → 113**; queue **32 → 31**;
+aliases **3 → 2**; non-gates **76 → 73**; scripts/ceiling **209 → 205**; §10 rows per log **5 → 0–n**.
+Unevidenced: minutes saved per lane from removing the verbs.
 
 ## 10. Tools I did not use, and why
 
-- `make lane-start` — `blocked`: queued on memguard capacity behind other lanes (4/4 CPU, position 3
-  at 118 s); wrote the LOG block by hand in the same shape.
-- `make log-lint` — ran `harness/devx/worklog_lint.py` directly for the same reason (same rule, same
-  exit, 0 red on 217 enforced logs).
-- `make verify-changed BASE=8b4a44baa` — run in the checks step (see the report).
-- `make tip-audit ARGS=--require-tip` — the lander's receipt, not this lane's.
+- `make lane-start` — `blocked`: queued on memguard behind other lanes; wrote the LOG block by hand.
+- `make log-lint` — ran `harness/devx/worklog_lint.py` directly for the same reason (0 red, 217).
+- `make find`/`make owns`/`make measure` — `not_present`: retired on this lane, which is the work.

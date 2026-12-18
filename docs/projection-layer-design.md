@@ -137,7 +137,7 @@ named patterns.
 | `scripts/test_health.py` | 342 | renderer | test-health, test-taxonomy | collected | taxonomy queue + collected.json -> test health |
 | `scripts/test_taxonomy_report.py` | 568 | renderer | test-taxonomy | collected, taxonomy | taxonomy queue -> the deletion-queue page |
 | `scripts/trial_report.py` | 695 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
-| `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
+| `scripts/upkeep.py` | 580 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 502 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
 | `scripts/view.py` | 400 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
 | `scripts/worktree_prune.py` | 531 | renderer | worktrees | worktrees | git worktree list + refs -> one row per worktree and its prune decision |
@@ -179,7 +179,7 @@ named patterns.
 | `evidence/tier/counts.py` | 85 | printer | tier-census | registry | gate: re-derives the tier counts and refuses a mismatch |
 | `harness/bin/harness.py` | 51 | printer | friction, verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
 | `harness/core/capacity.py` | 697 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
-| `harness/devx/worklog_lint.py` | 638 | printer | log-lint | — | gate: worklog §10 block rules |
+| `harness/devx/worklog_lint.py` | 640 | printer | log-lint | — | gate: worklog §10 block rules |
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
 | `scripts/check_comments.py` | 623 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
 | `scripts/check_doc_citations.py` | 412 | printer | verify-docs, verify-static-changed | concepts, explain_tables | gate: dead citations; exit is verdict |
@@ -217,7 +217,7 @@ named patterns.
 | `scripts/test_value.py` | 674 | printer | test-health, test-taxonomy, test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 276 | printer | tests | — | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 517 | printer | verdict | escalation, explain_tables | driver of the verdict page; page is verdict_answer.py |
-| `scripts/verify_changed.py` | 549 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
+| `scripts/verify_changed.py` | 550 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 147 | printer | verify-commit, verify-fast | — | gate runner: runs a gate's stages |
 | `scripts/vocab.py` | 524 | printer | verify-docs, verify-static, vocabulary | — | gate: make targets named by pages exist |
 | `scripts/vulture_ratchet.py` | 173 | printer | verify-static | — | gate: vulture @60 dead-code ratchet vs baseline; exit is the verdict |

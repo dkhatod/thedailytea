@@ -1,10 +1,14 @@
 # STATE.md — lane/recon-verbs-debloat-1
 
-Next command: `git add -A && git commit` the debloat, then `uv run python scripts/rederive.py`
-at the final tip, then `make verify-changed BASE=8b4a44baa` and `make log-lint`.
+Final state (awaiting the last rederive + verify-changed + report):
 
-Open question: none blocking. Derived pins (census.json, scripts_inventory.json, concepts) still
-need one rederive pass after the worklog lands.
-
-Last thing that worked: worktree at 8b4a44baa; find/owns/measure/lake targets deleted;
-§10 relaxed; 113 targets; scripts 205 / ceiling 205; owning tests green.
+- Retired: `make find`, `make owns`, `make measure` (targets, scripts, tests, docs, explain rows,
+  selftest rows), and the `make lake` alias. Targets 117 → 113; scripts 209 → 205; ceiling 205.
+- `harness/devx/worklog_lint.py`: §10 needs one row per tool considered or `none needed: <why>`
+  (no mandatory kit rows; KIT is the four verbs).
+- Fresh-clone recipe: `docs/harness/HOWTO-tooling.md` (doc only).
+- Triage of the 31-row deletion queue is in the worklog (§5, §6).
+- Next: `uv run python scripts/rederive.py` at this tip, commit the derived pins, then
+  `make verify-changed BASE=8b4a44baa` and `make log-lint`.
+- Last thing that worked: rederive green (sabotage 69/69, parameter-proofs 16/16, scenarios 49,
+  parity 77 passed), worklog_lint 0 red, vocab 0 red.
