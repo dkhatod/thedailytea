@@ -242,14 +242,6 @@ RECORDED_BASELINES: dict[str, object] = {
 }
 
 
-class PageMeasures(TypedDict):
-    """What `measure_pages` derives live: page bytes, the explain catalogue and the walls count."""
-
-    bytes: dict[str, int]
-    explain_catalogue: dict[str, int]
-    tip_audit_checks: int
-
-
 class SplitRow(TypedDict):
     """One §6 page-half module's AST line split: totals, spans and the function names."""
 
@@ -469,24 +461,10 @@ def flag_count(flag: str) -> int:
     return len(ran.stdout.split())
 
 
-def tip_audit_checks() -> int:
-    """The walls page's clean-tree denominator, from the page's own six checks.
+def measure_pages() -> dict[str, object]:
+    """Re-measure the cheap deterministic baselines (`explain`, its catalogue, the walls count)."""
+    from scripts import tip_audit  # after ROOT is on sys.path; the walls page owns its own checks
 
-    `tip_audit.checked_count` runs the same checks the page grades (catalogue anchors, census
-    witnesses, agree, shared, reachability pin and suite). A lane that adds a sabotage catalogue
-    or parameter-proofs row therefore moves this pin through `rederive.py`; the census writer
-    owns the number and `projection_quotes.py` re-quotes the doc from `census.json`.
-    """
-    scripts = str(ROOT / "scripts")
-    if scripts not in sys.path:
-        sys.path.insert(0, scripts)
-    import tip_audit  # pyrefly: ignore[missing-import]  # sibling scripts at this tree
-
-    return tip_audit.checked_count(ROOT)
-
-
-def measure_pages() -> PageMeasures:
-    """Re-measure the cheap deterministic page baselines (`explain`) and its catalogue header."""
     bytes_out: dict[str, int] = {}
     brief = ""
     for key, args in (
@@ -509,11 +487,10 @@ def measure_pages() -> PageMeasures:
     if found:
         keys = ("gates", "targets", "with_entry", "aliases", "non_gate", "unclassified")
         catalogue = dict(zip(keys, (int(g) for g in found.groups()), strict=True))
-    return {
-        "bytes": bytes_out,
-        "explain_catalogue": catalogue,
-        "tip_audit_checks": tip_audit_checks(),
-    }
+    # The walls page's clean-tree denominator, derived from the six checks it grades: a new
+    # sabotage catalogue or parameter-proofs row moves this pin through `rederive.py`.
+    bytes_out["tip-audit checks"] = tip_audit.checked_count(ROOT)
+    return {"bytes": bytes_out, "explain_catalogue": catalogue}
 
 
 @dataclass
@@ -765,11 +742,7 @@ def main() -> int:
         "view_groups": view_groups(orphans),
         "wall_inputs": wall_input_counts(in_universe),
         "flags": {"json": flag_count("--json"), "brief": flag_count("--brief")},
-        "byte_baselines": {
-            **RECORDED_BASELINES,
-            **pages["bytes"],
-            "tip-audit checks": pages["tip_audit_checks"],
-        },
+        "byte_baselines": {**RECORDED_BASELINES, **pages["bytes"]},  # type: ignore[dict-item]
         "explain_catalogue": pages["explain_catalogue"],
         "counts": {
             "universe": len(found),

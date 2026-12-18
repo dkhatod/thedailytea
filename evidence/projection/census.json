@@ -2160,11 +2160,11 @@
    ]
   },
   "tip-audit": {
-   "total": 151,
+   "total": 153,
    "code": 29,
    "docs": 4,
-   "tests": 17,
-   "records": 101,
+   "tests": 18,
+   "records": 102,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2207,6 +2207,7 @@
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_projection_quotes.py",
+    "scripts/tests/test_rederive_docs.py",
     "scripts/tests/test_script_cli_imports.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_tip_audit.py",
