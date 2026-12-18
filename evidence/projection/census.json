@@ -2736,8 +2736,8 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 36,
-   "universe": 5,
+   "paths": 40,
+   "universe": 6,
    "command": "make sabotage",
    "declared": [
     "harness/selftest.toml",
@@ -2772,11 +2772,15 @@
     "scripts/__init__.py",
     "scripts/blind_pins.json",
     "scripts/check_doc_citations.py",
+    "scripts/check_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
     "scripts/sabotage_catalogue.py",
     "scripts/sabotage_catalogue_gates.py",
+    "scripts/sabotage_catalogue_perf.py",
     "scripts/sabotage_discovery.py",
     "scripts/sabotage_selftest.py",
     "scripts/tests/test_blind_inventory.py",
@@ -2787,7 +2791,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 70,
+   "paths": 73,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2830,6 +2834,7 @@
     "harness/harness.toml",
     "harness/parameter_proofs.toml",
     "harness/perf/bench.json",
+    "harness/perf/eval.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
@@ -2851,6 +2856,8 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
@@ -2870,7 +2877,7 @@
    ]
   },
   "scenarios": {
-   "paths": 122,
+   "paths": 128,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2915,6 +2922,7 @@
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
+    "harness/bin/tdt_test_visibility/escape_scoring.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
@@ -2930,6 +2938,7 @@
     "harness/bin/tdt_test_visibility/schema_migrate.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
+    "harness/bin/tdt_test_visibility/selector_common.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
@@ -2941,6 +2950,7 @@
     "harness/core/ran.py",
     "harness/harness.toml",
     "harness/perf/bench.json",
+    "harness/perf/eval.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/",
@@ -2971,10 +2981,13 @@
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/impact_frontend.py",
     "scripts/lanes_ledger.py",
     "scripts/makefile_census.py",
@@ -3058,7 +3071,7 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 34
+  "universe_in_any": 35
  },
  "flags": {
   "json": 25,
