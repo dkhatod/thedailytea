@@ -462,7 +462,7 @@
   "backend/app/curated/flow/score.py": 275,
   "backend/app/curated/flow/screen_furniture.py": 202,
   "backend/app/curated/flow/screen_picture.py": 194,
-  "backend/app/curated/flow/search.py": 369,
+  "backend/app/curated/flow/search.py": 359,
   "backend/app/curated/flow/section_exhibits.py": 371,
   "backend/app/curated/flow/section_types.py": 205,
   "backend/app/curated/flow/sections.py": 340,

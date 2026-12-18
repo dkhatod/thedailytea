@@ -97,14 +97,14 @@ async def test_a_handle_channel_id_is_remembered_in_state_between_fetches(youtub
     assert CHANNEL in str(ctx.state), "the channel id is not kept in ctx.state"
 
 
-async def test_shorts_checks_fan_out_to_eight_and_cover_every_video(youtube) -> None:
-    """Every video gets its Shorts check, at the higher concurrency (8, not 4)."""
-    web = Web(videos=15, head_delay=0.02)
+async def test_shorts_checks_fan_out_to_fifteen_in_one_wave(youtube) -> None:
+    """Every video gets its Shorts check in one wave: all 15 in flight at once, not two rounds."""
+    web = Web(videos=15, head_delay=0.05)
     items = await youtube.fetch(web.ctx(), {"url": "https://www.youtube.com/channel/" + CHANNEL})
     assert isinstance(items, list) and len(items) == 15
     assert web.short_heads == 15, "every video was checked"
-    assert web.peak == youtube.SHORTS_CONCURRENCY
-    assert youtube.SHORTS_CONCURRENCY >= 8, f"shorts concurrency is {youtube.SHORTS_CONCURRENCY}"
+    assert web.peak == 15, f"the 15 Shorts checks ran {web.peak} at a time, not one wave"
+    assert youtube.SHORTS_CONCURRENCY >= 15, f"shorts concurrency is {youtube.SHORTS_CONCURRENCY}"
     assert {item["payload"]["video"]["is_short"] for item in items} == {True}
 
 

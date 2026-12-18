@@ -379,7 +379,7 @@ following:
 
 - Sets timeouts, response size caps, and a **per-host budget** (ADR-0091 am. 03):
   a token bucket (`HOST_BURST = 8`, `HOST_RATE_PER_S = 32`), a concurrency cap
-  (`HOST_CONCURRENCY = 8`), and a deferral window from `Retry-After`
+  (`HOST_CONCURRENCY = 16`), and a deferral window from `Retry-After`
   (seconds or HTTP-date) or `Cache-Control: max-age`. A deferred request is
   answered `429` with `Retry-After` and `X-Tea-Host-Budget: deferred` — a return
   flag, never an exception; the plugin queues the work, nothing is dropped.

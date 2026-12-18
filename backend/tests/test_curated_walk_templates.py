@@ -1,8 +1,8 @@
 """The curated walk spends no template candidate, and pruning the family keeps its budget.
 
-Study curated-prune-2026-12-16: 80 template candidates per issue over five warm issues, 0 wins,
-every compose printing the incumbent arrangement paper byte-for-byte, 22.9 s/issue (48.2 % of
-compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). ADR-0088 amendment 38.
+Study curated-prune-2026-12-16: 16 template candidates / 80 composes per issue over five warm
+issues, 0 wins, every compose printing the incumbent arrangement paper byte-for-byte, 22.9 s/issue
+(48.2 % of compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). ADR-0088 amendment 38.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.flow import arrange, axes, search
+from app.curated.flow import arrange, arrangement_offer, axes, search
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
@@ -77,7 +77,8 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
     )
     family = sum(len(names) for names in search.templates_for(plan).values())
     arrangements = len(search.candidates(plan, style))
-    expected = int((arrangements + family) * len(steps) * 0.10)
+    declined = len(arrangement_offer.arrangement_offers(plan, style)) - arrangements
+    expected = int((arrangements + declined + family) * len(steps) * 0.10)
     assert counts["template_calls"] == 0, "the walk spent a template candidate"
     assert counts["composes_before_axes"] == arrangements * len(steps), counts
     assert allowance == [expected], (allowance, expected)
