@@ -2256,7 +2256,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 695,
+      "lines": 694,
       "callers": {
         "make": [
           "land-check",
