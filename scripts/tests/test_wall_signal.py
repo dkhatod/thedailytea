@@ -258,3 +258,134 @@ def test_the_static_stage_does_not_carry_the_head_stale_signal() -> None:
     assert not [one for one in recipe if "scripts/tip_stamps.py" in one], (
         "verify-static-changed must not run the HEAD-stale wall signal:\n  " + "\n  ".join(recipe)
     )
+
+
+def _shallow_clone(root: Path, tmp_path: Path) -> Path:
+    """A `--depth 1` clone of `root`: HEAD's tree without its stamped ancestor commit."""
+    clone = tmp_path / "shallow"
+    tip_audit.git("clone", "--quiet", "--depth", "1", root.as_uri(), str(clone))
+    assert (clone / "wall_dep.py").exists(), "the clone did not materialise"
+    assert tip_audit.git("rev-parse", "--is-shallow-repository", root=clone) == "true"
+    return clone
+
+
+def _one_wall_on(clone: Path, monkeypatch) -> None:
+    """Point the audit and the stamp file at the shallow clone, one synthetic wall."""
+    monkeypatch.setattr(
+        tip_audit,
+        "WALLS",
+        (tip_audit.Wall("sabotage", "guards that bit", ("wall_dep.py",), "", "make sabotage"),),
+    )
+    monkeypatch.setattr(tip_stamps, "STAMPS", clone / "tip_stamps.json")
+
+
+def test_a_shallow_checkout_refuses_an_unverifiable_sha_and_names_the_deepen_remedy(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Followup 1: depth-1 has HEAD's tree, not the stamped ancestor commit.
+
+    The stamp is not stale -- its recorded inputs match HEAD's tree -- it cannot be verified in a
+    shallow checkout. The signal says NOT MEASURED with the remedy (`fetch-depth: 0` /
+    `--unshallow`) instead of calling a true stamp stale, and deepening clears it with no refresh.
+    """
+    source = _stamped(_repo(tmp_path, monkeypatch))
+    clone = _shallow_clone(source, tmp_path)
+    _one_wall_on(clone, monkeypatch)
+    stamp = json.loads((clone / "tip_stamps.json").read_text(encoding="utf-8"))["wall"]["sabotage"]
+
+    assert tip_stamps.signal(clone) == 2
+    page = capsys.readouterr().out
+    assert "NOT MEASURED" in page and "shallow" in page, page
+    assert "sabotage" in page and stamp["sha"] in page, page
+    assert "fetch-depth: 0" in page, f"the remedy names what CI must set: {page}"
+    assert "need a fresh certificate" not in page, f"not called stale: {page}"
+
+    tip_audit.git("fetch", "--quiet", "--unshallow", root=clone)
+    assert tip_audit.git("rev-parse", "--is-shallow-repository", root=clone) == "false"
+    assert tip_stamps.signal(clone) == 0
+    assert "1 wall(s) current" in capsys.readouterr().out
+
+
+def test_a_shallow_checkout_with_a_moved_input_still_reds_stale(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Shallow is not an excuse: inputs that differ from HEAD's recorded digest are stale."""
+    source = _stamped(_repo(tmp_path, monkeypatch))
+    clone = _shallow_clone(source, tmp_path)
+    _one_wall_on(clone, monkeypatch)
+    (clone / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
+    tip_audit.git(
+        "-c",
+        "user.email=a@b.c",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-qam",
+        "the input moved",
+        root=clone,
+    )
+
+    assert tip_stamps.signal(clone) == 1
+    page = capsys.readouterr().out
+    assert "wall-signal: RED" in page and "sabotage" in page, page
+    assert "scripts/rederive.py" in page, page
+
+
+def test_the_real_four_wall_table_and_stamps_are_current_at_head(capsys) -> None:
+    """Followup 3: the production table (40/73/128/40 inputs) and stamps, not a one-wall fixture.
+
+    A broken row in the real `WALLS` table or a stale real certificate fails here; the synthetic
+    `_repo` fixture could never see either.
+    """
+    assert len(tip_audit.WALLS) == 4, [wall.name for wall in tip_audit.WALLS]
+    recorded = tip_stamps.at_ref()
+    for wall in tip_audit.WALLS:
+        paths = tip_audit.wall_paths(wall)
+        assert paths, wall.name
+        assert tip_stamps.current(recorded.get(wall.name, {}), paths), (
+            f"{wall.name}: the real stamp at HEAD is not current over its {len(paths)} input(s)"
+        )
+    assert tip_stamps.signal() == 0
+    page = capsys.readouterr().out
+    assert "4 wall(s) current" in page, page
+
+
+def test_a_real_wall_with_a_moved_input_reds_naming_the_wall_and_the_input(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Followup 3: a real wall on a scratch stamps path, moved to a real older tree.
+
+    The stamp names an ancestor commit whose inputs are not HEAD's, so the moved input comes from
+    the real repo diff; the scratch stamp file never touches `scripts/tip_stamps.json`.
+    """
+    chosen = None
+    for wall in tip_audit.WALLS:
+        paths = tip_audit.wall_paths(wall)
+        touched = tip_audit.git("log", "-1", "--format=%H", "--", *paths)
+        older = tip_audit.git("rev-parse", "--verify", "--quiet", f"{touched}^")
+        diff = tip_audit.git("diff", "--name-only", older, "HEAD", "--", *paths)
+        moved = [one for one in diff.splitlines() if one]
+        if older and moved:
+            chosen = (wall, paths, older, moved)
+            break
+    assert chosen is not None, "no real wall's history has a moved input to test"
+    wall, paths, older, moved = chosen
+    table = {name: dict(row) for name, row in tip_stamps.at_ref().items()}
+    table[wall.name] = {
+        "sha": tip_audit.git("rev-parse", "--short=9", older),
+        "inputs": tip_audit.inputs_digest(paths, ref=older),
+        "state": "green",
+    }
+    scratch = tmp_path / "tip_stamps.json"
+    scratch.write_text(json.dumps({"wall": table}), encoding="utf-8")
+    monkeypatch.setattr(tip_stamps, "STAMPS", scratch)
+    monkeypatch.setattr(tip_stamps, "at_ref", lambda root=tip_stamps.ROOT, ref="HEAD": dict(table))
+
+    assert tip_stamps.current(table[wall.name], paths) is False
+    assert tip_stamps.signal() == 1
+    page = capsys.readouterr().out
+    assert "wall-signal: RED" in page and "1 wall(s) need a fresh certificate" in page, page
+    assert wall.name in page, page
+    assert moved[0] in page, f"the moved real input is named: {page}"
+    assert "input(s) have changed since" in page, page
+    assert "commit scripts/tip_stamps.json" in page, page

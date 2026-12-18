@@ -1,10 +1,11 @@
 """The landing floor: one command that runs the existing verbs in order, and a suite receipt.
 
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
-sequences the verbs the tree already owns -- `verify_changed.py` (the owner tests by the diff),
-the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta, the pins
-re-derived from this tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step
-with its exit code. Exit 0
+sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same HEAD-stamp signal
+`make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
+copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
+`check_sizes.py --changed <base> --base <base>`, the static delta, the pins re-derived from this
+tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code. Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
@@ -26,7 +27,7 @@ with exit 2 before pytest starts). `-n auto` still obeys the root `conftest.py` 
 clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not the resolved width.
 
 `--lane <lane>` (`make land-check BASE=<sha> LANE=<lane>`, or `ARGS='--lane <lane>'`) adds the
-review-verdict rule in front of the six stages: a diff that touches code (not docs/config only)
+review-verdict rule in front of the seven stages: a diff that touches code (not docs/config only)
 needs `harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and
 `blockers: []`, read through `scripts/review_verdict.py` (the validator that already owns the
 shape). A workflow YAML under `.github/workflows/` is code too: a change there moves the gate
@@ -285,6 +286,7 @@ def _summary(kind: str, ran: Ran) -> str:
             r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
             r"|no python changed|whole suite|verify-changed: base"
         ),
+        "wall-signal": r"^wall-signal: ",
         "parity": r"\d+ (?:passed|failed)",
         "sizes": r"changed file\(s\) checked|over budget|green",
         "static-delta": r"static-delta|failing|introduced",
@@ -389,15 +391,21 @@ def run_checks(
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
     if lane is not None:
-        # Cheap refusal first: the six stages cost minutes, and a missing or blocked verdict is
-        # answered in one git call. The six steps did not run, so say that rather than "0 of 6".
+        # Cheap refusal first: the seven stages cost minutes, and a missing or blocked verdict is
+        # answered in one git call. The seven steps did not run, so say that rather than "0 of 7".
         code, detail = review_gate(base, lane, root, run)
         print(f"land-check: {'review':<12} · exit {code} · {detail}", flush=True)
         if code != 0:
-            print(f"land-check: red — review refused against {base}; the six stages did not run")
+            print(f"land-check: red — review refused against {base}; the seven stages did not run")
             return code
     python = sys.executable
     steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
+        (
+            "wall-signal",
+            lambda: _code_summary(
+                _step("wall-signal", (python, "scripts/tip_stamps.py", "--signal"), root, run)
+            ),
+        ),
         (
             "owner-tests",
             lambda: _code_summary(

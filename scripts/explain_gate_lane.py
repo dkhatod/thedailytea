@@ -149,12 +149,12 @@ LANE_GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-land-check",
         kind="make",
-        decision="merge on the floor's six stages, or read the one that reds against your base",
+        decision="merge on the floor's seven stages, or read the one that reds against your base",
         proves=(
-            "six stages at one base, one line each with its exit code: the owner tests by the "
-            "diff (verify-changed), the parity trio, check_sizes --changed <base> --base <base>, the static delta, "
-            "the pins re-derived from this tree and tip-audit --require-tip; exit 0 only when "
-            "all six are green"
+            "seven stages at one base, one line each with its exit code: the HEAD-stamp signal "
+            "(tip_stamps --signal), the owner tests by the diff (verify-changed), the parity "
+            "trio, check_sizes --changed <base> --base <base>, the static delta, the pins re-derived from this tree "
+            "and tip-audit --require-tip; exit 0 only when all seven are green"
         ),
         cost=(
             "310 s locally at this lane's final tip (38 test file(s) selected: 275 s of tests; "
