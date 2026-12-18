@@ -34,12 +34,17 @@ No merge/push; land-suite/verify-fast/verify-full never run. Worklog:
 - `uv run python scripts/check_sizes.py --changed 9c079cb3b`: 0 over budget, 0 over ceiling.
 - `uv run python scripts/static_delta.py --base 9c079cb3b`: PASS, 0 introduced.
 - seam (`harness.py check --fail-on-seam --base 9c079cb3b`): no seam touches detected.
+- `make walls-refresh`: sabotage re-read green 60/60 (60 BITE) at 39423e7a1 in 182.1 s;
+  parameter-proofs 60.8 s and scenarios 5.6 s green at 2274b7344; parity 5e30d6b51.
+  (A first refresh recorded a false 59/60 WRONG REASON because an orphaned `make sabotage` from
+  a 120 s command-cap timeout was mutating zz_probe.py concurrently; the clean rerun above is the
+  reading.)
 - `make tip-audit ARGS=--require-tip`: 82/83, 1 red = lander-owned suite receipt stale
-  (`make land-suite` at this tree; never run in a lane), 0 of 4 walls STALE; parameter-proofs
-  60.8 s and scenarios 5.6 s re-read green at 2274b7344, sabotage a4f0b4206, parity 5e30d6b51.
+  (`make land-suite` at this tree; never run in a lane), 0 of 4 walls STALE.
 - `make log-lint`: exit 2 pre-existing — 31 tracked historical logs lack ## LOG, all unchanged
   from base 9c079cb3b; this lane's log is not in the red list.
-- `rederive.py` at final clean commit: every pin matches this tree, 0 of 4 walls stale.
+- `rederive.py` at clean commit 44f9cd711: every pin matches this tree, report page unchanged,
+  0 of 4 walls to re-read.
 
 ## Next command / handoff
 - After lane/eval-loop-followups-1 lands, rewrite its leaderboard test to build its doc from

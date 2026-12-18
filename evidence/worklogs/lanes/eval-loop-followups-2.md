@@ -23,6 +23,13 @@
 {"t": "2026-12-18T02:02:49-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 0, "why": "4 of 893 test files selected; 19 passed; static 10.3 s + tests 36.0 s = 49.5 s"}
 {"t": "2026-12-18T02:03:45-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/83, 0 of 4 walls STALE; 1 red = lander suite receipt stale (no lane land-suite)"}
 {"t": "2026-12-18T02:02:20-05:00", "stamp": "derived", "why": "between verify-static-changed 02:02:18 and sizes 02:02:35", "cmd": "make log-lint", "exit": 2, "why": "pre-existing: 31 tracked historical logs lack ## LOG (all unchanged from base); our log not listed"}
+{"t": "2026-12-18T02:05:28-05:00", "stamp": "observed", "why": "ps lstart of orphaned make sabotage; parent uv run python scripts/rederive.py hit the 120 s fabric cap", "cmd": "uv run python scripts/rederive.py", "exit": 124, "why": "timed out; orphaned make sabotage kept running in the worktree"}
+{"t": "2026-12-18T02:07:26-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches; report/stamps skipped on a dirty tree (transient zz_probe.py from the orphan sabotage run)"}
+{"t": "2026-12-18T02:08:48-05:00", "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "82/84, 1 of 4 walls STALE (sabotage: census.json input moved since a4f0b4206) + suite receipt red"}
+{"t": "2026-12-18T02:09:00-05:00", "stamp": "observed", "cmd": "make walls-refresh", "exit": 0, "why": "recorded sabotage red 59/60 (1 WRONG REASON, 210.1 s) — collided with the orphan sabotage run; clean rerun below"}
+{"t": "2026-12-18T02:13:55-05:00", "stamp": "observed", "cmd": "uv run python scripts/sabotage.py --strict-coverage", "exit": 0, "why": "clean rerun: 60/60 guards bit (60 BITE), tree unchanged, 199.7 s"}
+{"t": "2026-12-18T02:17:50-05:00", "stamp": "observed", "cmd": "make walls-refresh", "exit": 0, "why": "recorded sabotage green 60/60 (182.1 s) at 39423e7a1"}
+{"t": "2026-12-18T02:20:59-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at 44f9cd711: every pin matches, report unchanged, 0 of 4 walls to re-read"}
 ```
 
 ## 1. Where I started, and why there
@@ -58,6 +65,10 @@ eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and pe
 - Considered adding a production-snapshot leaderboard test to base; rejected because base's
   leaderboard mixes units and prints parent share for parentless rows, so the test would pin the
   old behavior and conflict with followups-1's renderer fix when both land.
+- The first rederive at 39423e7a1 hit the 120 s command cap after starting `make sabotage`; the
+  orphan kept mutating `evidence/projection/zz_probe.py` while a second `walls-refresh` ran, which
+  produced a false 59/60 WRONG REASON reading (210.1 s) and a transient dirty-tree skip. Clean
+  rerun: `make sabotage` 60/60 bit (199.7 s); `make walls-refresh` signed it green (182.1 s).
 
 ## 5. What I could not find
 
@@ -68,8 +79,9 @@ eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and pe
 
 ## 6. Where I waited
 
-- No long waits; `make eval` reused harness/perf/bench.json (no bench rerun); verify-changed 49.5 s,
-  rederive ~69 s (parameter-proofs 60.8 s + scenarios 5.6 s), everything else < 2 s.
+- `make eval` reused harness/perf/bench.json (no bench rerun); verify-changed 49.5 s, rederive
+  ~69 s (parameter-proofs 60.8 s + scenarios 5.6 s), sabotage clean 199.7 s / walls-refresh 182.1 s;
+  everything else < 2 s.
 
 ## 7. What I would delete, and what I would keep
 
@@ -98,18 +110,20 @@ eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and pe
 - seam: no seam touches detected.
 - `verify-changed BASE=9c079cb3b`: green, 4/893 test files, 19 passed, static 10.3 s + tests
   36.0 s = 49.5 s.
+- `make walls-refresh`: sabotage re-read green 60/60 at 39423e7a1 (182.1 s); parameter-proofs
+  and scenarios green 60.8 s / 5.6 s at 2274b7344; parity 5e30d6b51.
 - `tip-audit --require-tip`: 82/83, 1 red = lander suite receipt stale at this tree (no lane
-  land-suite), 0 of 4 walls STALE; parameter-proofs/scenarios re-read at 2274b7344 (green),
-  sabotage a4f0b4206, parity 5e30d6b51.
+  land-suite), 0 of 4 walls STALE; see the final audit in STATE.md for the final commit sha.
 - `log-lint`: exit 2 pre-existing — 31 tracked historical logs lack `## LOG`, all unchanged from
   base 9c079cb3b; this lane's log is not in the red list.
-- `rederive.py` at final commit: every pin matches, 0 of 4 walls stale.
+- `rederive.py` at final clean commit 44f9cd711: every pin matches, report page unchanged,
+  0 of 4 walls to re-read.
 
 ## Estimates
 
-- Time spent: ~6 min (evidenced by lane-start 01:57:13 and final clock ~02:06).
+- Time spent: ~25 min (evidenced by lane-start 01:57:13 and the 02:21 clock reading).
 - Re-record + docs/docstring: ~2 min (evidenced).
-- Checks + rederive + commits: ~4 min (evidenced by LOG stamps).
+- Checks + rederive + wall re-reads + commits: ~20 min (evidenced by LOG stamps).
 
 ## 10. Tools I did not use, and why
 
