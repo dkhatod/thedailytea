@@ -37,13 +37,8 @@ def _writer(root: Path, check: int, write: int, verify: int) -> str:
         "args = sys.argv[1:]\n"
         "with Path('calls.txt').open('a', encoding='utf-8') as log:\n"
         "    log.write(' '.join(args) + '\\n')\n"
-        "codes = "
-        + repr(check)
-        + " if args == ['--check'] else "
-        + repr(verify)
-        + " if '--check' in args else "
-        + repr(write)
-        + "\n"
+        f"codes = {check!r} if args == ['--check'] else "
+        f"{verify!r} if '--check' in args else {write!r}\n"
         "raise SystemExit(codes)\n",
         encoding="utf-8",
     )
@@ -63,6 +58,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "scripts/view.py",
         "scripts/size_budgets.json",
         "scripts/tests/test_check_sizes_write_tree.py",
+        "scripts/scripts_inventory.json",
     }
     assert owned == rederive_docs.PATHS
     assert rederive_docs.PATHS <= land_train.DERIVED, "the train must resolve each owned path"
@@ -116,7 +112,13 @@ def test_a_failed_writer_or_a_still_drifted_file_returns_refused(tmp_path: Path)
 
 def test_the_steps_are_size_pins_then_adr_then_concepts_then_projection_quotes() -> None:
     names = [step[0] for step in rederive_docs.STEPS]
-    assert names == ["size pins", "adr index", "concepts", "projection quotes"]
+    assert names == [
+        "size pins",
+        "adr index",
+        "concepts",
+        "scripts inventory",
+        "projection quotes",
+    ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
     assert concepts[3] == ("--worktree",), "concepts --check reads HEAD, the verify reads the copy"
     pins = next(step for step in rederive_docs.STEPS if step[0] == "size pins")

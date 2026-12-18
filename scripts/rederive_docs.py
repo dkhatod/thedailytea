@@ -1,18 +1,17 @@
-"""The generated pins `scripts/rederive.py` rewrites: size pins, ADR index, concepts, quote pins.
+"""The generated pins `scripts/rederive.py` rewrites: sizes, ADRs, concepts, quotes, inventory.
 
 Each writer owns one file (or pair) and answers `--check` first: exit 0 means the committed copy
-matches the tree and nothing is written; exit 1 means drift and `--write` rewrites it, followed by
-a second `--check` so a writer that cannot satisfy its own check is caught. Exit 2 or any other
-non-zero code is a refusal: the step is named and the run fails (2), never blanked.
+matches the tree and nothing is written; exit 1 means drift, so `--write` rewrites it and a
+second `--check` catches a writer that cannot satisfy its own check; any other exit names it, 2.
 
 **Order.** `size_pins` runs first: it compares the merged budget table with the tree and refuses a
 raise before anything else rewrites a file (`scripts/size_budgets.json` does not feed the census).
-`adr_index` and `concepts` rewrite docs the census reads as consumers, so `run` does them before
-calling `census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
+`adr_index` and `concepts` rewrite docs the census reads as consumers, and `scripts_inventory`
+writes a file naming page tools that the census counts, so `run` does all three before calling
+`census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
 
-`PATHS` is the set of files these writers own -- the budget table and its pin test included -- and
-is `rederive.DOC_PINS`, added to `land_train.DERIVED` so a train resolves a conflict on one of them
-to `--ours` and lets the writer re-derive it from the merged tree.
+`PATHS` is the files these writers own (budgets and their pin test), `rederive.DOC_PINS`:
+`land_train.DERIVED` merges it so a train resolves a conflict on one to `--ours` and re-derives.
 """
 
 from __future__ import annotations
@@ -29,6 +28,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 import projection_quotes  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from scripts_inventory import INVENTORY  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
 CONCEPTS_WRITER, CONCEPTS_MD = "scripts/concepts.py", "docs/concepts.md"
@@ -37,6 +37,7 @@ QUOTES_WRITER = "scripts/projection_quotes.py"
 SIZE_WRITER = "scripts/size_pins.py"
 SIZE_BUDGETS = "scripts/size_budgets.json"
 SIZE_PINS_TEST = "scripts/tests/test_check_sizes_write_tree.py"
+INVENTORY_WRITER = "scripts/scripts_inventory.py"
 
 #: Every path these writers own; the train treats a conflict on one as mechanical.
 PATHS = frozenset(
@@ -48,6 +49,7 @@ PATHS = frozenset(
         projection_quotes.VIEW,
         SIZE_BUDGETS,
         SIZE_PINS_TEST,
+        INVENTORY,
     }
 )
 
@@ -58,6 +60,7 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("adr index", ADR_WRITER, (ADR_README,), ()),
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
+    ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
     ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
 
@@ -92,10 +95,10 @@ def _step(
     return 0
 
 
-#: The pins and docs rewritten before the census: its consumer counts read the doc files.
-PRE = STEPS[:3]
+#: The pins and docs rewritten before the census: its consumer counts read them.
+PRE = STEPS[:4]
 #: The projection quotes read the fresh `census.json`, so they run after the census.
-POST = STEPS[3:]
+POST = STEPS[4:]
 
 
 def _run(root: Path, say: Callable[[str, str], None], steps: tuple[Any, ...]) -> int:

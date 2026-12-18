@@ -1,0 +1,5218 @@
+{
+  "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
+  "count": 194,
+  "scripts": {
+    "__init__": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 4,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/probes/compose_bench.py"
+        ],
+        "tests": [
+          "backend/tests/test_migrate.py",
+          "scripts/edition_reel/tests/test_page_shots.py",
+          "scripts/tests/test_rederive_docs.py",
+          "scripts/tests/test_scripts_package.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "package of scripts/tests/test_vulture_ratchet.py"
+      },
+      "last_change": "2026-12-13"
+    },
+    "adoption": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 588,
+      "callers": {
+        "make": [
+          "adoption",
+          "lake"
+        ],
+        "scripts": [
+          "scripts/parameter_inputs.py",
+          "scripts/piped.py"
+        ],
+        "tests": [
+          "harness/tests/test_visibility_receipt_adoption.py",
+          "scripts/tests/test_adoption.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_adoption.py",
+      "reached": {
+        "state": "live",
+        "via": "make adoption"
+      },
+      "last_change": "2026-12-16"
+    },
+    "adr_index": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 221,
+      "callers": {
+        "make": [
+          "verify-docs"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/adr/README.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make verify-docs"
+      },
+      "last_change": "2026-12-14"
+    },
+    "arm_trace": {
+      "role": "probe",
+      "owner": "harness",
+      "lines": 540,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_arm_trace.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_arm_trace.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_arm_trace.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "base_refusal": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 36,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/static_changed.py",
+          "scripts/verify_changed.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/verify_changed.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "brief_check": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 390,
+      "callers": {
+        "make": [
+          "brief-check"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_brief_check.py",
+      "reached": {
+        "state": "manual",
+        "via": "`make brief-check`"
+      },
+      "last_change": "2026-12-16"
+    },
+    "check_dead_names": {
+      "role": "gate",
+      "owner": "composition",
+      "lines": 528,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_check_dead_names.py"
+        ],
+        "docs": [
+          "docs/adr/0077-a-name-nothing-calls-is-a-gate.md",
+          "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md",
+          "docs/archive/composition-engine-gaps-gap-09-2026-12.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_check_dead_names.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_check_dead_names.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "check_doc_citations": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 412,
+      "callers": {
+        "make": [
+          "verify-docs",
+          "verify-static-changed"
+        ],
+        "scripts": [
+          "harness/scenarios/observe.py"
+        ],
+        "tests": [
+          "scripts/tests/test_agent_context_layers.py",
+          "scripts/tests/test_reader_floor.py"
+        ],
+        "docs": [
+          "docs/CONTEXT.md",
+          "docs/README.md",
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-and-deployment.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_doc_*.py"
+      ],
+      "test": "scripts/tests/test_check_doc_citations.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static-changed"
+      },
+      "last_change": "2026-12-17"
+    },
+    "check_doc_freshness": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 457,
+      "callers": {
+        "make": [
+          "verify-static-changed"
+        ],
+        "scripts": [
+          "scripts/context_budget.py",
+          "scripts/context_map.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/CONTEXT.md",
+          "docs/README.md",
+          "docs/agent-context/README.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_doc_*.py"
+      ],
+      "test": "scripts/tests/test_check_doc_freshness.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static-changed"
+      },
+      "last_change": "2026-12-14"
+    },
+    "check_doc_headings": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 415,
+      "callers": {
+        "make": [
+          "verify-static-changed"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/CONTEXT.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md",
+          "harness/README.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_doc_*.py"
+      ],
+      "test": "scripts/tests/test_check_doc_headings.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static-changed"
+      },
+      "last_change": "2026-12-15"
+    },
+    "check_examples": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 679,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/report_facts.py"
+        ],
+        "tests": [
+          "scripts/tests/test_check_examples.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "harness/README.md",
+          "harness/report/report.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_check_examples.py",
+      "reached": {
+        "state": "live",
+        "via": "argv from scripts/report_facts.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "check_perf": {
+      "role": "gate",
+      "owner": "composition",
+      "lines": 389,
+      "callers": {
+        "make": [
+          "check-perf",
+          "verify-static"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_check_perf.py",
+          "scripts/tests/test_check_perf_bytes.py"
+        ],
+        "docs": [
+          "docs/harness/PERF.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_perf*.py"
+      ],
+      "test": "scripts/tests/test_check_perf.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static"
+      },
+      "last_change": "2026-12-17"
+    },
+    "check_perf_rules": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 108,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_perf.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_perf*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_perf.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "check_read_cut": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 295,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/context_budget.py"
+        ],
+        "tests": [
+          "scripts/tests/test_check_read_cut.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_check_read_cut.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/context_budget.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "check_search_truth": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 300,
+      "callers": {
+        "make": [
+          "search-selftest"
+        ],
+        "scripts": [
+          "scripts/repo_search.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/testing-and-deployment.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml",
+          ".github/workflows/verify.yml"
+        ]
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_check_search_truth.py",
+      "reached": {
+        "state": "live",
+        "via": "make search-selftest"
+      },
+      "last_change": "2026-12-16"
+    },
+    "check_sizes": {
+      "role": "gate",
+      "owner": "sizes",
+      "lines": 434,
+      "callers": {
+        "make": [
+          "check-sizes",
+          "check-sizes-changed",
+          "verify-static",
+          "verify-static-changed"
+        ],
+        "scripts": [
+          "scripts/check_sizes_base.py",
+          "scripts/check_sizes_delta.py",
+          "scripts/check_sizes_guard.py",
+          "scripts/check_sizes_paths.py",
+          "scripts/check_sizes_write.py",
+          "scripts/size_pins.py",
+          "scripts/upkeep.py",
+          "scripts/verdict.py"
+        ],
+        "tests": [
+          "scripts/tests/test_check_sizes.py",
+          "scripts/tests/test_check_sizes_clean_tree.py",
+          "scripts/tests/test_check_sizes_delta.py",
+          "scripts/tests/test_check_sizes_guard.py",
+          "scripts/tests/test_check_sizes_write.py",
+          "scripts/tests/test_check_sizes_write_tree.py",
+          "scripts/tests/test_rederive.py",
+          "scripts/tests/test_size_debt_reasons.py",
+          "scripts/tests/test_size_near_budget.py",
+          "scripts/tests/test_verdict_end_to_end.py"
+        ],
+        "docs": [
+          "AGENTS.md",
+          "docs/agent-context/README.md",
+          "docs/harness/LAW-QUEUE.md",
+          "docs/projection-layer-design.md",
+          "docs/review-rubric.md",
+          "docs/testing-and-deployment.md",
+          "harness/report/report.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_sizes*.py"
+      ],
+      "test": "scripts/tests/test_check_sizes.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static-changed"
+      },
+      "last_change": "2026-12-17"
+    },
+    "check_sizes_base": {
+      "role": "library",
+      "owner": "sizes",
+      "lines": 76,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_sizes.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_sizes*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_sizes.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "check_sizes_delta": {
+      "role": "view",
+      "owner": "sizes",
+      "lines": 186,
+      "callers": {
+        "make": [
+          "check-sizes-delta"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_check_sizes_delta.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_sizes*.py"
+      ],
+      "test": "scripts/tests/test_check_sizes_delta.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_check_sizes_delta.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "check_sizes_guard": {
+      "role": "library",
+      "owner": "sizes",
+      "lines": 88,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_sizes_write.py",
+          "scripts/size_pins.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_sizes*.py"
+      ],
+      "test": "scripts/tests/test_check_sizes_guard.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/size_pins.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "check_sizes_paths": {
+      "role": "library",
+      "owner": "sizes",
+      "lines": 64,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_sizes.py",
+          "scripts/check_sizes_write.py",
+          "scripts/size_pins.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_sizes*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/size_pins.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "check_sizes_write": {
+      "role": "library",
+      "owner": "sizes",
+      "lines": 46,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_sizes.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/check_sizes*.py"
+      ],
+      "test": "scripts/tests/test_check_sizes_write.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_sizes.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "claim_kit": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 588,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/lanes_claims.py"
+        ],
+        "tests": [
+          "scripts/tests/test_claim_kit.py",
+          "scripts/tests/test_lanes_claim_verbs.py"
+        ],
+        "docs": [
+          "docs/harness/STANDARD-CHANGELOG.md",
+          "docs/lanes.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_claim_kit.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/lanes_claims.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "concept_families": {
+      "role": "library",
+      "owner": "docs",
+      "lines": 90,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/concepts.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_concept_families.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/concepts.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "concept_scan": {
+      "role": "library",
+      "owner": "docs",
+      "lines": 174,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/concepts.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/concepts.py"
+      },
+      "last_change": "2026-12-13"
+    },
+    "concepts": {
+      "role": "view",
+      "owner": "docs",
+      "lines": 681,
+      "callers": {
+        "make": [
+          "concepts",
+          "find"
+        ],
+        "scripts": [
+          "scripts/claim_kit.py",
+          "scripts/concept_families.py",
+          "scripts/upkeep.py"
+        ],
+        "tests": [
+          "scripts/tests/test_concept_families.py",
+          "scripts/tests/test_concepts.py"
+        ],
+        "docs": [
+          "docs/README.md",
+          "docs/concepts.md",
+          "docs/development-setup.md",
+          "docs/projection-layer-design.md",
+          "docs/review-rubric.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_concepts.py",
+      "reached": {
+        "state": "live",
+        "via": "make find"
+      },
+      "last_change": "2026-12-17"
+    },
+    "config_explain": {
+      "role": "view",
+      "owner": "product",
+      "lines": 216,
+      "callers": {
+        "make": [
+          "config"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_config_explain.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_config_explain.py",
+      "reached": {
+        "state": "live",
+        "via": "make config"
+      },
+      "last_change": "2026-12-16"
+    },
+    "context_budget": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 695,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_context_budget.py"
+        ],
+        "docs": [
+          "docs/agent-context/README.md",
+          "docs/decisions.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_context_budget.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_context_budget.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "context_budget_floor": {
+      "role": null,
+      "owner": null,
+      "lines": 139,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/context_budget.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/context_budget.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "context_map": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 525,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/context_budget.py"
+        ],
+        "tests": [
+          "scripts/tests/test_context_map.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_context_map.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_context_map.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "corpus_guard": {
+      "role": "gate",
+      "owner": "corpus",
+      "lines": 157,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/defect_replay.py"
+        ],
+        "tests": [],
+        "docs": [
+          "harness/README.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/defect_replay.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "corpus_measure": {
+      "role": "probe",
+      "owner": "corpus",
+      "lines": 269,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/measure_printed.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/composition-engine-gaps.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/measure_printed.py"
+      },
+      "last_change": "2026-12-04"
+    },
+    "cost": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 659,
+      "callers": {
+        "make": [
+          "cost"
+        ],
+        "scripts": [
+          "scripts/tests_cap.py"
+        ],
+        "tests": [
+          "scripts/tests/test_cost.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "harness/README.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_cost.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests_cap.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "cover": {
+      "role": "view",
+      "owner": "composition",
+      "lines": 205,
+      "callers": {
+        "make": [
+          "cover"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "manual",
+        "via": "`make cover`"
+      },
+      "last_change": "2026-12-16"
+    },
+    "curated_store": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 64,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/refetch_predating.py"
+        ],
+        "tests": [
+          "scripts/tests/test_refetch_predating.py"
+        ],
+        "docs": [
+          "docs/adr/0124-a-fact-is-present-or-absent-with-a-reason.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_refetch_predating.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "defect_replay": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 690,
+      "callers": {
+        "make": [
+          "defect-replay"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_defect_corpus.py",
+          "scripts/tests/test_defect_replay.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/test-value.md",
+          "harness/README.md",
+          "harness/report/report.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_defect_replay.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_defect_replay.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "denominator": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 619,
+      "callers": {
+        "make": [
+          "denominator"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_denominator_registry.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make denominator"
+      },
+      "last_change": "2026-12-15"
+    },
+    "docs_dupes": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 401,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/context_budget.py"
+        ],
+        "tests": [
+          "scripts/tests/test_docs_dupes.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_docs_dupes.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_docs_dupes.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "e2e_observation_class": {
+      "role": "library",
+      "owner": "product",
+      "lines": 551,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_e2e_observation.py"
+        ],
+        "docs": [
+          "docs/bombadil-trial-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_e2e_observation.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "e2e_observation_rules": {
+      "role": "library",
+      "owner": "product",
+      "lines": 602,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/e2e_observation_class.py"
+        ],
+        "tests": [
+          "scripts/tests/test_e2e_observation.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_e2e_observation.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "escapes": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 700,
+      "callers": {
+        "make": [
+          "escapes"
+        ],
+        "scripts": [
+          "scripts/view.py"
+        ],
+        "tests": [
+          "scripts/tests/test_escapes.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_escapes.py",
+      "reached": {
+        "state": "live",
+        "via": "make escapes"
+      },
+      "last_change": "2026-12-17"
+    },
+    "evidence": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 298,
+      "callers": {
+        "make": [
+          "evidence",
+          "lane-start"
+        ],
+        "scripts": [
+          "scripts/lanes_claims.py",
+          "scripts/life_sources.py"
+        ],
+        "tests": [
+          "harness/devx/tests/test_worklog_lint.py",
+          "scripts/tests/test_evidence_lane_start.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/lanes_claims.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "explain": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 503,
+      "callers": {
+        "make": [
+          "explain"
+        ],
+        "scripts": [
+          "scripts/view.py"
+        ],
+        "tests": [
+          "scripts/tests/test_explain.py",
+          "scripts/tests/test_explain_brief.py",
+          "scripts/tests/test_explain_provenance.py",
+          "scripts/tests/test_explain_setup_steps.py",
+          "scripts/tests/test_explain_targets.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "harness/README.md",
+          "harness/report/report.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_explain.py",
+      "reached": {
+        "state": "live",
+        "via": "make explain"
+      },
+      "last_change": "2026-12-16"
+    },
+    "explain_brief": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 62,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain.py",
+          "scripts/view.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_explain_brief.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "explain_discovery_pages": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 31,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_non_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_non_gates.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "explain_gate_audit": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 86,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_gates.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "explain_gate_instruments": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 206,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_gates.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_gates.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_gate_lane": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 293,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_gates.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_gate_selfaudit": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 168,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_gates.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "explain_gate_shape": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 46,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_gate_audit.py",
+          "scripts/explain_gate_instruments.py",
+          "scripts/explain_gate_lane.py",
+          "scripts/explain_gate_selfaudit.py",
+          "scripts/explain_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_gates.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "explain_gates": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 935,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_examples.py",
+          "scripts/escapes.py",
+          "scripts/explain.py",
+          "scripts/explain_brief.py",
+          "scripts/reachable_graph.py",
+          "scripts/verdict.py",
+          "scripts/verdict_answer.py",
+          "scripts/view.py"
+        ],
+        "tests": [
+          "scripts/tests/test_explain.py",
+          "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_scripts_package.py",
+          "scripts/tests/test_tool_inventory.py"
+        ],
+        "docs": [
+          "docs/decisions.md",
+          "docs/harness/HOWTO-tooling.md",
+          "docs/harness/MAP.md",
+          "docs/harness/STUDIES.md",
+          "docs/projection-layer-design.md",
+          "harness/scenarios/README.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/verdict_answer.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_non_gates": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 663,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_targets.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/development-setup.md",
+          "docs/harness/MAP.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_targets.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_non_gates_lane": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 207,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_non_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_non_gates.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_non_gates_probes": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 56,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_non_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_non_gates.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_provenance": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 18,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_targets.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_explain_provenance.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_targets.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_provenance_perf": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 16,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_provenance.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_provenance.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_provenance_rows": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 683,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_provenance.py",
+          "scripts/explain_provenance_perf.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_provenance.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_queue": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 130,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_targets.py",
+          "scripts/reachable_graph.py"
+        ],
+        "tests": [
+          "scripts/tests/test_explain_provenance.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_targets.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "explain_setup_prerequisites": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 59,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_explain_setup_steps.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_explain_setup_steps.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_shape_ci": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 37,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_shape_steps.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_shape_steps.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "explain_shape_setup": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 68,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_shape_ci.py",
+          "scripts/explain_shape_steps.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_shape_steps.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "explain_shape_steps": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 74,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain_shapes.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_shapes.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "explain_shapes": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 105,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/explain.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "explain_targets": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 159,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_doc_citations.py",
+          "scripts/explain.py",
+          "scripts/parameter_inputs.py",
+          "scripts/toolbelt_card.py",
+          "scripts/view.py"
+        ],
+        "tests": [
+          "harness/tests/test_scorecard.py",
+          "scripts/tests/test_explain.py",
+          "scripts/tests/test_explain_provenance.py",
+          "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_facts.py",
+          "scripts/tests/test_tool_inventory.py",
+          "scripts/tests/test_toolbelt_card.py"
+        ],
+        "docs": [
+          "docs/agent-context/README.md",
+          "docs/decisions.md",
+          "docs/development-setup.md",
+          "docs/harness/HEAD.md",
+          "docs/harness/LAW-QUEUE.md",
+          "docs/harness/LIFECYCLE.md",
+          "docs/harness/STANDARD-CHANGELOG.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_explain_targets.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_toolbelt_card.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "export_faces": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 145,
+      "callers": {
+        "make": [
+          "faces-check"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/adr/0088-amendment-31-the-faces-and-the-mood.md",
+          "docs/adr/0088-amendment-33-the-editions-own-mincho.md",
+          "docs/projection-layer-design.md",
+          "docs/style-authoring.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make faces-check"
+      },
+      "last_change": "2026-12-17"
+    },
+    "export_tokens": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 254,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/adr/0107-one-token-sheet-is-the-house-style.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "declared: loaded by `spec_from_file_location` on a path assembled from parts, so no import statement and no command line spells the file"
+      },
+      "last_change": "2026-12-02"
+    },
+    "fact_seeds": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 437,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/facts.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/facts.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "facts": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 367,
+      "callers": {
+        "make": [
+          "fact",
+          "facts"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_facts.py"
+        ],
+        "docs": [
+          "docs/harness/CONTEXT-PLAN.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_facts.py",
+      "reached": {
+        "state": "live",
+        "via": "make facts"
+      },
+      "last_change": "2026-12-16"
+    },
+    "fetch_core_models": {
+      "role": "probe",
+      "owner": "corpus",
+      "lines": 64,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_fetch_core_models.py"
+        ],
+        "docs": [
+          "README.md",
+          "backend/app/core/CONTEXT.md",
+          "backend/app/core/models/README.md",
+          "docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md",
+          "docs/agent-context/README.md",
+          "docs/development-setup.md",
+          "docs/third-party-assets.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_fetch_core_models.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_fetch_core_models.py"
+      },
+      "last_change": "2026-12-04"
+    },
+    "fetch_models": {
+      "role": "probe",
+      "owner": "corpus",
+      "lines": 95,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "backend/app/core/CONTEXT.md",
+          "backend/app/core/models/README.md",
+          "docs/adr/0094-amendment-07-a-picture-offers-a-cut-out.md",
+          "docs/picture-facts.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "one-shot",
+        "via": "`backend/app/core/models/README.md:55` tells a human to run it"
+      },
+      "last_change": "2026-12-02"
+    },
+    "flake_hunt": {
+      "role": "gate",
+      "owner": "lake",
+      "lines": 592,
+      "callers": {
+        "make": [
+          "flake-test"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_flake_hunt.py"
+        ],
+        "docs": [
+          "docs/harness/FLAKES.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_flake_hunt.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_flake_hunt.py"
+      },
+      "last_change": "2026-12-13"
+    },
+    "flake_report": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 149,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/flake_hunt.py"
+        ],
+        "tests": [
+          "scripts/tests/test_scripts_package.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_scripts_package.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "found_nothing": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 30,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_dead_names.py",
+          "scripts/check_search_truth.py",
+          "scripts/edition_reel/pages.py",
+          "scripts/repo_search.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_found_nothing.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_dead_names.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "gen_page_roles": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 56,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_page_role_contract.py"
+        ],
+        "docs": [
+          "docs/adr/0088-amendment-23-one-form-route-seam.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "argv from backend/tests/test_page_role_contract.py"
+      },
+      "last_change": "2026-11-29"
+    },
+    "gen_schema_doc": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 399,
+      "callers": {
+        "make": [
+          "schema-doc"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "backend/app/repositories/CONTEXT.md",
+          "docs/KNOWN-ISSUES.md",
+          "docs/adr/0004-schema-single-source-of-truth.md",
+          "docs/adr/0190-concepts-have-homes.md",
+          "docs/onboarding/db-overview.md",
+          "docs/postgres-implementation-brief.md",
+          "docs/projection-layer-design.md",
+          "docs/schema.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_gen_schema_doc.py",
+      "reached": {
+        "state": "manual",
+        "via": "`make schema-doc`"
+      },
+      "last_change": "2026-12-17"
+    },
+    "harness_docs": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 316,
+      "callers": {
+        "make": [
+          "harness-docs",
+          "verify-docs"
+        ],
+        "scripts": [
+          "harness/scenarios/cases_docs.py",
+          "harness/scenarios/observe.py",
+          "scripts/law_check.py"
+        ],
+        "tests": [
+          "scripts/tests/test_law_check.py"
+        ],
+        "docs": [
+          "docs/harness/HEAD.md",
+          "docs/harness/LAW-QUEUE.md",
+          "docs/harness/README.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_harness_docs.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-docs"
+      },
+      "last_change": "2026-12-15"
+    },
+    "impact": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 689,
+      "callers": {
+        "make": [
+          "impact",
+          "impact-base"
+        ],
+        "scripts": [
+          "harness/scenarios/observe.py",
+          "scripts/impact_frontend.py",
+          "scripts/verify_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/test_blind_inventory.py",
+          "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_selection.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make impact-base"
+      },
+      "last_change": "2026-12-16"
+    },
+    "impact_deletion": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 132,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/impact.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/impact.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "impact_frontend": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 233,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/verify_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/test_impact_frontend.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_impact_frontend.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_impact_frontend.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "instance_curated_fonts": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 260,
+      "callers": {
+        "make": [
+          "faces-check"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/adr/0088-amendment-31-the-faces-and-the-mood.md",
+          "docs/adr/0088-amendment-33-the-editions-own-mincho.md",
+          "docs/projection-layer-design.md",
+          "docs/style-authoring.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make faces-check"
+      },
+      "last_change": "2026-12-16"
+    },
+    "instruments": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 199,
+      "callers": {
+        "make": [
+          "instruments"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_instruments.py",
+      "reached": {
+        "state": "manual",
+        "via": "`make instruments`"
+      },
+      "last_change": "2026-12-14"
+    },
+    "judge": {
+      "role": "view",
+      "owner": "composition",
+      "lines": 145,
+      "callers": {
+        "make": [
+          "judge"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "manual",
+        "via": "`make judge`"
+      },
+      "last_change": "2026-12-14"
+    },
+    "kill_map": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 202,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/mutation_probe.py",
+          "scripts/report_facts.py",
+          "scripts/value_signals.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_kill_map.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/mutation_probe.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "known_reds": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 214,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_known_reds.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/testing-and-deployment.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml"
+        ]
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_known_reds.py",
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/nightly.yml"
+      },
+      "last_change": "2026-12-16"
+    },
+    "land_check": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 586,
+      "callers": {
+        "make": [
+          "land-check",
+          "land-suite"
+        ],
+        "scripts": [
+          "scripts/known_reds.py",
+          "scripts/land_train.py",
+          "scripts/tests_cmd.py",
+          "scripts/tip_audit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_land_check.py",
+          "scripts/tests/test_land_train.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/harness/REVIEW.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/land_check.py"
+      ],
+      "test": "scripts/tests/test_land_check.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests_cmd.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "land_gate": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 191,
+      "callers": {
+        "make": [
+          "land-gate"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/harness/LIFECYCLE.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "manual",
+        "via": "`make land-gate`"
+      },
+      "last_change": "2026-12-15"
+    },
+    "land_train": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 681,
+      "callers": {
+        "make": [
+          "land-train"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_land_train.py",
+          "scripts/tests/test_land_train_derived_docs.py",
+          "scripts/tests/test_rederive_docs.py",
+          "scripts/tests/test_size_pins.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/land_train.py"
+      ],
+      "test": "scripts/tests/test_land_train.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_size_pins.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "lanes": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 140,
+      "callers": {
+        "make": [
+          "lanes"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/lanes_harness.py",
+          "scripts/tests/test_claim_kit.py",
+          "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_kit_wiring.py",
+          "scripts/tests/test_verdict_base.py"
+        ],
+        "docs": [
+          "docs/harness/FRAMEWORK.md",
+          "docs/lanes.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md",
+          "harness/scorecard/scorecard.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_lanes.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verdict_base.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "lanes_claims": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 692,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/lanes.py"
+        ],
+        "tests": [
+          "scripts/tests/test_kit_wiring.py"
+        ],
+        "docs": [
+          "docs/lanes.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/lanes.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "lanes_content": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 101,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/lanes_claims.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/lanes.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_lanes_content.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/lanes_claims.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "lanes_ledger": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 275,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/lanes.py",
+          "scripts/lanes_claims.py",
+          "scripts/lanes_content.py",
+          "scripts/lanes_stale.py",
+          "scripts/reap.py",
+          "scripts/verdict_base.py"
+        ],
+        "tests": [
+          "scripts/tests/lanes_harness.py",
+          "scripts/tests/test_claim_kit.py",
+          "scripts/tests/test_lanes.py",
+          "scripts/tests/test_lanes_check.py",
+          "scripts/tests/test_lanes_prune.py",
+          "scripts/tests/test_static_changed.py",
+          "scripts/tests/test_verdict_base.py"
+        ],
+        "docs": [
+          "docs/lanes.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/verdict_base.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "lanes_stale": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 184,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/lanes.py",
+          "scripts/lanes_claims.py",
+          "scripts/lanes_content.py"
+        ],
+        "tests": [
+          "scripts/tests/test_lanes.py",
+          "scripts/tests/test_lanes_content.py"
+        ],
+        "docs": [
+          "docs/lanes.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/lanes.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "law_check": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 680,
+      "callers": {
+        "make": [
+          "law-check"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/law_fixtures.py",
+          "scripts/tests/test_law_absence.py",
+          "scripts/tests/test_law_check.py",
+          "scripts/tests/test_law_scope.py"
+        ],
+        "docs": [
+          "docs/harness/LAW-QUEUE.md",
+          "docs/harness/MAP.md",
+          "docs/projection-layer-design.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_law_check.py",
+      "reached": {
+        "state": "live",
+        "via": "make law-check"
+      },
+      "last_change": "2026-12-15"
+    },
+    "law_claims": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 309,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/law_check.py"
+        ],
+        "tests": [
+          "scripts/tests/test_law_absence.py",
+          "scripts/tests/test_law_check.py"
+        ],
+        "docs": [
+          "docs/harness/LAW-QUEUE.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_law_check.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "law_page": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 254,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/law_check.py"
+        ],
+        "tests": [
+          "scripts/tests/test_law_check.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_law_check.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "life": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 444,
+      "callers": {
+        "make": [
+          "life"
+        ],
+        "scripts": [],
+        "tests": [
+          "harness/tests/lifefix.py",
+          "harness/tests/test_life.py"
+        ],
+        "docs": [
+          "docs/harness/PLACEMENT.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "make life"
+      },
+      "last_change": "2026-12-14"
+    },
+    "life_derive": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 266,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/life.py"
+        ],
+        "tests": [
+          "harness/tests/lifefix.py",
+          "harness/tests/test_life.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from harness/tests/test_life.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "life_sources": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 445,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_gate.py",
+          "scripts/life.py",
+          "scripts/life_derive.py"
+        ],
+        "tests": [
+          "harness/tests/lifefix.py",
+          "harness/tests/test_life.py",
+          "harness/tests/test_life_coverage.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from harness/tests/test_life_coverage.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "makefile_census": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 373,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/escapes.py",
+          "scripts/explain_discovery_pages.py",
+          "scripts/explain_non_gates.py",
+          "scripts/explain_non_gates_lane.py",
+          "scripts/explain_non_gates_probes.py",
+          "scripts/explain_targets.py",
+          "scripts/reachable_graph.py"
+        ],
+        "tests": [
+          "scripts/tests/test_escapes.py",
+          "scripts/tests/test_facts.py"
+        ],
+        "docs": [
+          "docs/harness/MAP.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/explain_targets.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "measure": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 653,
+      "callers": {
+        "make": [
+          "measure"
+        ],
+        "scripts": [
+          "scripts/owns.py",
+          "scripts/owns_index.py"
+        ],
+        "tests": [
+          "scripts/tests/test_measure.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_measure.py",
+      "reached": {
+        "state": "live",
+        "via": "make measure"
+      },
+      "last_change": "2026-12-16"
+    },
+    "measure_printed": {
+      "role": "probe",
+      "owner": "corpus",
+      "lines": 464,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_measure_printed.py"
+        ],
+        "docs": [
+          "docs/adr/0094-amendment-07-a-picture-offers-a-cut-out.md",
+          "docs/picture-facts.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_measure_printed.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_measure_printed.py"
+      },
+      "last_change": "2026-12-02"
+    },
+    "mem_profile": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 455,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/cost.py",
+          "scripts/peak.py",
+          "scripts/tests_record.py"
+        ],
+        "tests": [
+          "scripts/tests/test_mem_profile.py"
+        ],
+        "docs": [
+          "docs/lanes.md",
+          "docs/projection-layer-design.md",
+          "docs/test-value.md",
+          "docs/testing-visibility.md",
+          "harness/README.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml"
+        ]
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_mem_profile.py",
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/nightly.yml"
+      },
+      "last_change": "2026-12-14"
+    },
+    "migrate": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 73,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/composition-engine-operating.md",
+          "docs/development-setup.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml",
+          ".github/workflows/verify.yml"
+        ]
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/verify.yml"
+      },
+      "last_change": "2026-10-07"
+    },
+    "mutation_catalogue": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 191,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/mutation_probe.py",
+          "scripts/mutation_residue.py",
+          "scripts/mutation_select.py",
+          "scripts/test_taxonomy_report.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/mutation_probe.py"
+      },
+      "last_change": "2026-12-13"
+    },
+    "mutation_probe": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 548,
+      "callers": {
+        "make": [
+          "mutation-score"
+        ],
+        "scripts": [
+          "scripts/kill_map.py"
+        ],
+        "tests": [
+          "scripts/tests/test_mutation_probe.py",
+          "scripts/tests/test_mutation_residue.py",
+          "scripts/tests/test_test_value.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/test-value.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_mutation_probe.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_test_value.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "mutation_residue": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 205,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/mutation_probe.py",
+          "scripts/test_taxonomy_report.py"
+        ],
+        "tests": [
+          "scripts/tests/test_mutation_residue.py",
+          "scripts/tests/test_taxonomy.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_mutation_residue.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/mutation_probe.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "mutation_select": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 138,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/mutation_probe.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/mutation_probe.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "ops": {
+      "role": "probe",
+      "owner": "harness",
+      "lines": 623,
+      "callers": {
+        "make": [
+          "ops"
+        ],
+        "scripts": [
+          "scripts/ops_queue.py"
+        ],
+        "tests": [
+          "harness/tests/test_ops.py",
+          "harness/tests/test_ops_verdicts.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from harness/tests/test_ops_verdicts.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "ops_page": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 274,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/ops.py"
+        ],
+        "tests": [
+          "harness/tests/test_ops.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/ops.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "ops_queue": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 165,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/ops.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/ops.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "ops_types": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 369,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/ops.py",
+          "scripts/ops_page.py"
+        ],
+        "tests": [
+          "harness/tests/test_ops_verdicts.py"
+        ],
+        "docs": [
+          "docs/harness/LAW-QUEUE.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from harness/tests/test_ops_verdicts.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "owns": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 389,
+      "callers": {
+        "make": [
+          "owns"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_owns.py",
+      "reached": {
+        "state": "live",
+        "via": "make owns"
+      },
+      "last_change": "2026-12-15"
+    },
+    "owns_index": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 592,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/owns.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/owns.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "page_end": {
+      "role": "view",
+      "owner": "composition",
+      "lines": 373,
+      "callers": {
+        "make": [
+          "page-end"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_page_end.py",
+      "reached": {
+        "state": "manual",
+        "via": "`make page-end`"
+      },
+      "last_change": "2026-12-14"
+    },
+    "page_hashes": {
+      "role": "probe",
+      "owner": "composition",
+      "lines": 363,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_page_hashes.py"
+        ],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from backend/tests/test_page_hashes.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "page_png": {
+      "role": "probe",
+      "owner": "composition",
+      "lines": 435,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/cover.py",
+          "scripts/probes/engine_ab.py",
+          "scripts/probes/engine_ab_compose.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/archive/edition-build-2026-11-30-to-12-02.md",
+          "docs/composition-engine-gaps.md",
+          "docs/composition-engine-operating.md",
+          "docs/development-setup.md",
+          "docs/mockups/curated-edition/edition-1/README.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/probes/engine_ab.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "parameter_inputs": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 618,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/parameter_inputs_pages.py",
+          "scripts/parameter_proofs.py"
+        ],
+        "tests": [
+          "scripts/tests/test_parameter_proofs.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_parameter_proofs.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "parameter_inputs_pages": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 597,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/parameter_proofs.py"
+        ],
+        "tests": [
+          "scripts/tests/test_parameter_proofs.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_parameter_proofs.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "parameter_proofs": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 481,
+      "callers": {
+        "make": [
+          "parameter-proofs"
+        ],
+        "scripts": [
+          "scripts/tip_audit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_parameter_proofs.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_parameter_proofs.py",
+      "reached": {
+        "state": "live",
+        "via": "make parameter-proofs"
+      },
+      "last_change": "2026-12-16"
+    },
+    "peak": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 185,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/cost.py"
+        ],
+        "tests": [
+          "scripts/tests/test_cost.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/cost.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "piped": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 699,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_piped.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_piped.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_piped.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "plan_reader": {
+      "role": "library",
+      "owner": "composition",
+      "lines": 405,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/cover.py",
+          "scripts/judge.py",
+          "scripts/page_end.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_plan_reader.py",
+      "reached": {
+        "state": "manual",
+        "via": "import from scripts/page_end.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "pr_stack": {
+      "role": "probe",
+      "owner": "harness",
+      "lines": 467,
+      "callers": {
+        "make": [
+          "pr-stack"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_pr_stack.py"
+        ],
+        "docs": [
+          "CONTRIBUTING.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_pr_stack.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_pr_stack.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "projection_doc": {
+      "role": "library",
+      "owner": "docs",
+      "lines": 318,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/projection_quotes.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/projection_quotes.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "projection_quotes": {
+      "role": "library",
+      "owner": "docs",
+      "lines": 694,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/rederive_docs.py"
+        ],
+        "tests": [
+          "scripts/tests/test_projection_quotes.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_projection_quotes.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/rederive_docs.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "pytest_counts": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 98,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_tests_cmd.py",
+          "scripts/tests/test_tests_cmd_parallel.py",
+          "scripts/tests/test_verify_changed_selection.py"
+        ],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "argv from scripts/tests/test_verify_changed_selection.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "quarantine": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 316,
+      "callers": {
+        "make": [
+          "flake-quarantine"
+        ],
+        "scripts": [
+          "scripts/verdict.py"
+        ],
+        "tests": [
+          "harness/tests/test_visibility_honesty.py",
+          "scripts/tests/test_quarantine.py"
+        ],
+        "docs": [
+          "docs/harness/FLAKES.md",
+          "docs/harness/STUDIES.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_quarantine.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_quarantine.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "quick": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 697,
+      "callers": {
+        "make": [
+          "quick"
+        ],
+        "scripts": [
+          "scripts/quick_page.py"
+        ],
+        "tests": [
+          "harness/tests/test_ops.py",
+          "scripts/tests/test_quick.py",
+          "scripts/tests/test_quick_row.py"
+        ],
+        "docs": [
+          "docs/harness/LAW-QUEUE.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_quick.py",
+      "reached": {
+        "state": "live",
+        "via": "make quick"
+      },
+      "last_change": "2026-12-16"
+    },
+    "quick_affected": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 482,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/quick.py",
+          "scripts/static_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/quick_lake.py",
+          "scripts/tests/test_quick.py",
+          "scripts/tests/test_quick_row.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_quick_row.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "quick_page": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 85,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/quick.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/quick.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "reachable": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 329,
+      "callers": {
+        "make": [
+          "reachable",
+          "verify-static"
+        ],
+        "scripts": [
+          "scripts/rederive.py",
+          "scripts/scripts_inventory.py",
+          "scripts/tip_audit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reachable.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_reachable.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static"
+      },
+      "last_change": "2026-12-16"
+    },
+    "reachable_edges": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 365,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/reachable.py",
+          "scripts/reachable_graph.py",
+          "scripts/scripts_inventory.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reachable.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/scripts_inventory.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "reachable_graph": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 424,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/reachable.py",
+          "scripts/reachable_edges.py",
+          "scripts/scripts_inventory.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reachable.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/scripts_inventory.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "reader_floor": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 87,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "harness/bin/scrub_floor.py",
+          "scripts/check_doc_citations.py",
+          "scripts/sabotage_discovery.py",
+          "scripts/toolbelt_card.py",
+          "scripts/vocab.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reader_floor.py",
+          "scripts/tests/test_static_argv_parity.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_reader_floor.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage_discovery.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "reap": {
+      "role": "probe",
+      "owner": "harness",
+      "lines": 449,
+      "callers": {
+        "make": [
+          "reap"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_reap.py"
+        ],
+        "docs": [
+          "docs/harness/CAPACITY.md",
+          "docs/harness/LAW-QUEUE.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_reap.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_reap.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "rederive": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 214,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_train.py"
+        ],
+        "tests": [
+          "scripts/tests/test_rederive.py",
+          "scripts/tests/test_rederive_docs.py",
+          "scripts/tests/test_size_pins.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_rederive.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_size_pins.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "rederive_docs": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 112,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/rederive.py"
+        ],
+        "tests": [
+          "scripts/tests/test_land_train_derived_docs.py",
+          "scripts/tests/test_rederive_docs.py",
+          "scripts/tests/test_size_pins.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_rederive_docs.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_size_pins.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "reds": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 700,
+      "callers": {
+        "make": [
+          "reds"
+        ],
+        "scripts": [
+          "scripts/escapes.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reds.py",
+          "scripts/tests/test_reds_expiry.py"
+        ],
+        "docs": [
+          "docs/bombadil-trial-design.md",
+          "docs/development-setup.md",
+          "docs/harness/LAW-QUEUE.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_reds.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_reds_expiry.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "reds_report": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 69,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/reds.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/reds.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "refetch_predating": {
+      "role": "probe",
+      "owner": "corpus",
+      "lines": 254,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_refetch_predating.py"
+        ],
+        "docs": [
+          "docs/adr/0124-a-fact-is-present-or-absent-with-a-reason.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_refetch_predating.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_refetch_predating.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "repo_search": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 299,
+      "callers": {
+        "make": [
+          "search"
+        ],
+        "scripts": [],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_repo_search.py",
+      "reached": {
+        "state": "live",
+        "via": "make search"
+      },
+      "last_change": "2026-12-16"
+    },
+    "report": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 507,
+      "callers": {
+        "make": [
+          "report"
+        ],
+        "scripts": [
+          "harness/scorecard/__init__.py",
+          "scripts/land_train.py",
+          "scripts/rederive.py"
+        ],
+        "tests": [
+          "harness/tests/test_capacity.py",
+          "harness/tests/test_visibility_cli.py",
+          "harness/tests/test_visibility_secrecy.py",
+          "scripts/tests/test_report.py"
+        ],
+        "docs": [
+          "docs/harness/LAW-QUEUE.md",
+          "docs/projection-layer-design.md",
+          "harness/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_report.py",
+      "reached": {
+        "state": "live",
+        "via": "argv from scripts/rederive.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "report_facts": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 590,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "harness/scorecard/__init__.py",
+          "harness/scorecard/facts.py",
+          "harness/scorecard/worktree.py",
+          "scripts/report.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/report.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "review_verdict": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 207,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_check.py",
+          "scripts/land_train.py"
+        ],
+        "tests": [
+          "scripts/tests/test_review_verdict.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/harness/REVIEW.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_review_verdict.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_check.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "reviews": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 615,
+      "callers": {
+        "make": [
+          "crit",
+          "reviews"
+        ],
+        "scripts": [
+          "scripts/escapes.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reds_expiry.py",
+          "scripts/tests/test_reviews.py"
+        ],
+        "docs": [
+          "docs/development-setup.md",
+          "docs/harness/LAW-QUEUE.md",
+          "docs/harness/REVIEW.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_reviews.py",
+      "reached": {
+        "state": "live",
+        "via": "make reviews"
+      },
+      "last_change": "2026-12-15"
+    },
+    "run_drills": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 876,
+      "callers": {
+        "make": [
+          "drills"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/conftest.py",
+          "scripts/tests/test_run_drills_watchdog.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": [
+          ".github/workflows/verify.yml"
+        ]
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/verify.yml"
+      },
+      "last_change": "2026-12-16"
+    },
+    "sabotage": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 704,
+      "callers": {
+        "make": [
+          "sabotage"
+        ],
+        "scripts": [
+          "scripts/sabotage_catalogue.py",
+          "scripts/sabotage_catalogue_gates.py",
+          "scripts/sabotage_catalogue_perf.py",
+          "scripts/sabotage_selftest.py",
+          "scripts/tip_audit.py",
+          "scripts/tip_stamps.py"
+        ],
+        "tests": [
+          "scripts/tests/test_explain.py",
+          "scripts/tests/test_sabotage.py",
+          "scripts/tests/test_tip_audit.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "harness/scenarios/README.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_sabotage.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_tip_audit.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "sabotage_catalogue": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 259,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "sabotage_catalogue_gates": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 654,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage_catalogue.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage_catalogue.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "sabotage_catalogue_perf": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 78,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage_catalogue_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage_catalogue_gates.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "sabotage_discovery": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 274,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reader_floor.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "sabotage_selftest": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 179,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "scripts_inventory": {
+      "role": "gate",
+      "owner": "harness",
+      "lines": 466,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/rederive_docs.py"
+        ],
+        "tests": [
+          "scripts/tests/test_scripts_inventory.py"
+        ],
+        "docs": [
+          "docs/harness/MAP.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_scripts_inventory.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/rederive_docs.py"
+      },
+      "last_change": null
+    },
+    "seam_impact": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 308,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "harness/tests/test_seam_impact.py"
+        ],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "argv from harness/tests/test_seam_impact.py"
+      },
+      "last_change": "2026-12-13"
+    },
+    "setup": {
+      "role": "probe",
+      "owner": "product",
+      "lines": 1168,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_setup.py"
+        ],
+        "docs": [
+          "docs/development-setup.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "argv from backend/tests/test_setup.py"
+      },
+      "last_change": "2026-10-21"
+    },
+    "showcase_png": {
+      "role": "probe",
+      "owner": "composition",
+      "lines": 376,
+      "callers": {
+        "make": [
+          "showcase-png"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/edition_reel/tests/test_showcase_vocabulary.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/edition_reel/tests/test_showcase_vocabulary.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "size_pins": {
+      "role": "library",
+      "owner": "sizes",
+      "lines": 253,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_check_sizes_write_tree.py",
+          "scripts/tests/test_land_train_derived_docs.py",
+          "scripts/tests/test_size_pins.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_size_pins.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_size_pins.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "static_changed": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 130,
+      "callers": {
+        "make": [
+          "verify-static-changed"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_static_changed.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/static_changed.py",
+        "instrument"
+      ],
+      "test": "scripts/tests/test_static_changed.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static-changed"
+      },
+      "last_change": "2026-12-15"
+    },
+    "static_delta": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 341,
+      "callers": {
+        "make": [
+          "verify-static-delta"
+        ],
+        "scripts": [
+          "scripts/explain.py"
+        ],
+        "tests": [
+          "scripts/tests/test_static_delta.py",
+          "scripts/tests/test_static_delta_base_env.py",
+          "scripts/tests/test_static_delta_latent.py"
+        ],
+        "docs": [
+          "docs/harness/STUDIES.md",
+          "docs/projection-layer-design.md",
+          "docs/review-rubric.md",
+          "harness/README.md",
+          "harness/report/report.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_static_delta.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-static-delta"
+      },
+      "last_change": "2026-12-15"
+    },
+    "static_delta_env": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 62,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/static_delta.py"
+        ],
+        "tests": [
+          "scripts/tests/test_static_delta_base_env.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_static_delta_base_env.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "static_delta_page": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 75,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/static_delta.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/static_delta.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "test_health": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 342,
+      "callers": {
+        "make": [
+          "test-health"
+        ],
+        "scripts": [
+          "scripts/test_taxonomy.py",
+          "scripts/test_taxonomy_report.py"
+        ],
+        "tests": [
+          "scripts/tests/test_taxonomy.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": "scripts/tests/test_test_health.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_taxonomy.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "test_health_signals": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 380,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/test_health.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/test_health.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "test_redundancy": {
+      "role": null,
+      "owner": null,
+      "lines": 166,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/test_value.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/test_value.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "test_taxonomy": {
+      "role": "view",
+      "owner": "lake",
+      "lines": 651,
+      "callers": {
+        "make": [
+          "test-taxonomy"
+        ],
+        "scripts": [
+          "scripts/test_taxonomy_report.py"
+        ],
+        "tests": [
+          "scripts/tests/test_taxonomy.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/test-taxonomy.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_taxonomy.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "test_taxonomy_report": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 568,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/test_taxonomy.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/test_taxonomy.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "test_value": {
+      "role": "gate",
+      "owner": "lake",
+      "lines": 674,
+      "callers": {
+        "make": [
+          "test-value"
+        ],
+        "scripts": [
+          "scripts/test_health.py",
+          "scripts/test_health_signals.py",
+          "scripts/test_taxonomy.py",
+          "scripts/test_taxonomy_report.py",
+          "scripts/value_report.py"
+        ],
+        "tests": [
+          "scripts/tests/test_taxonomy.py",
+          "scripts/tests/test_test_value.py",
+          "scripts/tests/test_value_report.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/test-value.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml"
+        ]
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": "scripts/tests/test_test_value.py",
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/nightly.yml"
+      },
+      "last_change": "2026-12-16"
+    },
+    "tests_cap": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 42,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tests_cmd.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests_cmd.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "tests_cmd": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 276,
+      "callers": {
+        "make": [
+          "tests"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_tests_cmd.py",
+          "scripts/tests/test_tests_cmd_parallel.py",
+          "scripts/tests/test_tests_reds.py",
+          "scripts/tests/test_verify_changed_selection.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": "scripts/tests/test_tests_cmd.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verify_changed_selection.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "tests_record": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 64,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tests_cmd.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests_cmd.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "tests_reds": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 45,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tests_cmd.py"
+        ],
+        "tests": [
+          "scripts/tests/test_tests_reds.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/test*.py"
+      ],
+      "test": "scripts/tests/test_tests_reds.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests_cmd.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "tip_audit": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 613,
+      "callers": {
+        "make": [
+          "tip-audit"
+        ],
+        "scripts": [
+          "scripts/land_train.py",
+          "scripts/rederive.py",
+          "scripts/tip_stamps.py",
+          "scripts/view.py"
+        ],
+        "tests": [
+          "scripts/tests/test_land_check.py",
+          "scripts/tests/test_tip_audit.py",
+          "scripts/tests/test_tip_inputs.py",
+          "scripts/tests/test_tip_stamps.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_tip_audit.py",
+      "reached": {
+        "state": "live",
+        "via": "make tip-audit"
+      },
+      "last_change": "2026-12-17"
+    },
+    "tip_inputs": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 295,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/tip_audit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_tip_inputs.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_tip_inputs.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_tip_inputs.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "tip_stamps": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 357,
+      "callers": {
+        "make": [
+          "walls-refresh"
+        ],
+        "scripts": [
+          "scripts/land_train.py",
+          "scripts/rederive.py",
+          "scripts/tip_audit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_tip_audit.py",
+          "scripts/tests/test_tip_stamps.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_tip_stamps.py",
+      "reached": {
+        "state": "live",
+        "via": "make walls-refresh"
+      },
+      "last_change": "2026-12-17"
+    },
+    "toolbelt_card": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 202,
+      "callers": {
+        "make": [
+          "card",
+          "help"
+        ],
+        "scripts": [
+          "scripts/parameter_inputs.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reader_floor.py",
+          "scripts/tests/test_tool_inventory.py",
+          "scripts/tests/test_toolbelt_card.py"
+        ],
+        "docs": [
+          "docs/harness/HEAD.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_toolbelt_card.py",
+      "reached": {
+        "state": "live",
+        "via": "make card"
+      },
+      "last_change": "2026-12-15"
+    },
+    "tree_source": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 164,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/concepts.py"
+        ],
+        "tests": [
+          "scripts/tests/test_tree_source.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_tree_source.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_tree_source.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "trial_report": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 694,
+      "callers": {
+        "make": [
+          "trial-report"
+        ],
+        "scripts": [
+          "scripts/arm_trace.py",
+          "scripts/parameter_inputs.py"
+        ],
+        "tests": [
+          "scripts/tests/test_trial_report.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_trial_report.py",
+      "reached": {
+        "state": "live",
+        "via": "make trial-report"
+      },
+      "last_change": "2026-12-17"
+    },
+    "unclaimed": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 111,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/lanes_claims.py",
+          "scripts/lanes_content.py"
+        ],
+        "tests": [
+          "scripts/tests/test_lanes_content.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/lanes_claims.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "upkeep": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 579,
+      "callers": {
+        "make": [
+          "upkeep"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_upkeep.py"
+        ],
+        "docs": [
+          "docs/harness/PLACEMENT.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_upkeep.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_upkeep.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "value_report": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 320,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/test_value.py"
+        ],
+        "tests": [
+          "scripts/tests/test_value_report.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/test-value.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_value_report.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_value_report.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "value_signals": {
+      "role": "library",
+      "owner": "lake",
+      "lines": 371,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/test_health.py",
+          "scripts/test_redundancy.py",
+          "scripts/test_taxonomy.py",
+          "scripts/test_taxonomy_report.py",
+          "scripts/test_value.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/test_taxonomy.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "verdict": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 518,
+      "callers": {
+        "make": [
+          "verdict"
+        ],
+        "scripts": [
+          "scripts/quick_affected.py"
+        ],
+        "tests": [
+          "scripts/tests/test_quarantine.py",
+          "scripts/tests/test_verdict.py",
+          "scripts/tests/test_verdict_end_to_end.py",
+          "scripts/tests/test_verdict_sources.py"
+        ],
+        "docs": [
+          "docs/adr/0191-the-merge-gate-asks-for-evidence-not-a-suite-run.md",
+          "docs/harness/STUDIES.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "registered"
+      ],
+      "test": "scripts/tests/test_verdict.py",
+      "reached": {
+        "state": "live",
+        "via": "make verdict"
+      },
+      "last_change": "2026-12-16"
+    },
+    "verdict_answer": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 490,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/verdict.py",
+          "scripts/verdict_lake.py",
+          "scripts/verdict_sources.py"
+        ],
+        "tests": [
+          "scripts/tests/test_verdict.py",
+          "scripts/tests/test_verdict_base.py",
+          "scripts/tests/test_verdict_join.py"
+        ],
+        "docs": [
+          "docs/lanes.md",
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/verdict_sources.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "verdict_base": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 149,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/base_refusal.py",
+          "scripts/check_sizes.py",
+          "scripts/static_changed.py",
+          "scripts/verdict.py",
+          "scripts/verify_changed.py"
+        ],
+        "tests": [
+          "scripts/tests/test_static_changed.py",
+          "scripts/tests/test_verdict_base.py",
+          "scripts/tests/test_verify_changed.py"
+        ],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_verdict_base.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verify_changed.py"
+      },
+      "last_change": "2026-12-15"
+    },
+    "verdict_lake": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 423,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/verdict.py"
+        ],
+        "tests": [
+          "scripts/tests/test_verdict.py",
+          "scripts/tests/test_verdict_join.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verdict_join.py"
+      },
+      "last_change": "2026-12-16"
+    },
+    "verdict_sources": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 537,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/verdict.py",
+          "scripts/verdict_lake.py"
+        ],
+        "tests": [
+          "scripts/tests/test_verdict.py",
+          "scripts/tests/test_verdict_join.py",
+          "scripts/tests/test_verdict_sources.py"
+        ],
+        "docs": [
+          "docs/adr/0192-evidence-qualifies-by-content-not-by-sha.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_verdict_sources.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verdict_sources.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "verify_changed": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 404,
+      "callers": {
+        "make": [
+          "verify-changed"
+        ],
+        "scripts": [
+          "harness/scenarios/observe.py"
+        ],
+        "tests": [
+          "scripts/tests/test_blind_inventory.py",
+          "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_selection.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": [
+          ".github/workflows/verify.yml"
+        ]
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": "scripts/tests/test_verify_changed.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-changed"
+      },
+      "last_change": "2026-12-16"
+    },
+    "verify_commit": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 564,
+      "callers": {
+        "make": [
+          "verify-commit"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_land_train_tree.py",
+          "scripts/tests/test_verify_commit.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": "scripts/tests/test_verify_commit.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verify_commit.py"
+      },
+      "last_change": "2026-12-17"
+    },
+    "verify_shard": {
+      "role": "probe",
+      "owner": "lake",
+      "lines": 256,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_verify_shard.py"
+        ],
+        "docs": [
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": "scripts/tests/test_verify_shard.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_verify_shard.py"
+      },
+      "last_change": "2026-12-14"
+    },
+    "verify_stages": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 147,
+      "callers": {
+        "make": [
+          "verify-fast"
+        ],
+        "scripts": [
+          "scripts/verify_commit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_stage_env.py",
+          "scripts/tests/test_verify_stages.py",
+          "scripts/tests/test_verify_stages_env.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/testing-and-deployment.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": "scripts/tests/test_verify_stages.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-fast"
+      },
+      "last_change": "2026-12-17"
+    },
+    "verify_tally": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 572,
+      "callers": {
+        "make": [
+          "verify-tally"
+        ],
+        "scripts": [
+          "scripts/claim_kit.py",
+          "scripts/quick_affected.py",
+          "scripts/verdict.py",
+          "scripts/verdict_lake.py",
+          "scripts/verdict_sources.py",
+          "scripts/verify_commit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_verdict_end_to_end.py",
+          "scripts/tests/test_verify_commit.py",
+          "scripts/tests/test_verify_tally.py"
+        ],
+        "docs": [
+          "docs/harness/STUDIES.md",
+          "docs/projection-layer-design.md",
+          "docs/testing-and-deployment.md",
+          "docs/testing-visibility.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "excluded:scripts/verify_*.py"
+      ],
+      "test": "scripts/tests/test_verify_tally.py",
+      "reached": {
+        "state": "live",
+        "via": "make verify-tally"
+      },
+      "last_change": "2026-12-14"
+    },
+    "view": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 406,
+      "callers": {
+        "make": [
+          "view"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_view.py",
+          "scripts/tests/test_view_claims.py",
+          "scripts/tests/test_view_failures.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md",
+          "docs/harness/MAP.md",
+          "docs/projection-layer-design.md",
+          "scripts/CONTEXT.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_view.py",
+      "reached": {
+        "state": "live",
+        "via": "make view"
+      },
+      "last_change": "2026-12-17"
+    },
+    "vocab": {
+      "role": "gate",
+      "owner": "docs",
+      "lines": 524,
+      "callers": {
+        "make": [
+          "verify-docs",
+          "verify-static",
+          "vocabulary"
+        ],
+        "scripts": [
+          "harness/scenarios/observe.py"
+        ],
+        "tests": [
+          "scripts/tests/test_reader_floor.py",
+          "scripts/tests/test_vocab.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md"
+        ],
+        "ci": []
+      },
+      "selftest": [
+        "instrument"
+      ],
+      "test": "scripts/tests/test_vocab.py",
+      "reached": {
+        "state": "live",
+        "via": "make vocabulary"
+      },
+      "last_change": "2026-12-15"
+    },
+    "vulture_ratchet": {
+      "role": "gate",
+      "owner": "product",
+      "lines": 173,
+      "callers": {
+        "make": [
+          "verify-static"
+        ],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_vulture_ratchet.py"
+        ],
+        "docs": [
+          "docs/projection-layer-design.md",
+          "docs/testing-and-deployment.md"
+        ],
+        "ci": [
+          ".github/workflows/nightly.yml"
+        ]
+      },
+      "selftest": [
+        "excluded:scripts/vulture_ratchet.py"
+      ],
+      "test": "scripts/tests/test_vulture_ratchet.py",
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/nightly.yml"
+      },
+      "last_change": "2026-12-16"
+    },
+    "worktree_provision": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 92,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_train.py",
+          "scripts/verify_commit.py"
+        ],
+        "tests": [
+          "scripts/tests/test_land_train_tree.py"
+        ],
+        "docs": [
+          "docs/harness/HOWTO-tooling.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/verify_commit.py"
+      },
+      "last_change": "2026-12-17"
+    }
+  }
+}
