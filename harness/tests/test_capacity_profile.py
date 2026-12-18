@@ -17,7 +17,11 @@ not use (`nice`) still reaches the policy, so a future rung is data plus nothing
 
 from __future__ import annotations
 
+import os
+import select
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -26,7 +30,20 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:  # the same insert conftest.py makes; importlib mode has no rootdir
     sys.path.insert(0, str(ROOT))
 
-from harness.core.capacity import ENV_RUNG_KEYS  # noqa: E402 - after the sys.path insert, on purpose
+
+def _root_conftest():
+    """The root `conftest.py` by path: `import conftest` resolves `scripts/tests/conftest.py` in a
+    combined run, which has none of the capacity hooks."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("root_conftest_under_test", ROOT / "conftest.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+from harness.core.capacity import ENV_RUNG_KEYS  # noqa: E402 - after the sys.path insert
 from harness.core.capacity_profile import (  # noqa: E402 - after the sys.path insert, on purpose
     DEFAULT_PROFILE,
     PROFILES,
@@ -143,7 +160,7 @@ def test_a_rung_may_name_any_policy_key_and_the_policy_carries_it(policy: Path) 
 
 def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.MonkeyPatch) -> None:
     """The wiring, not just the helper: the hook pytest actually calls returns the rung's width."""
-    import conftest  # the root module pytest already imported; this asserts *its* answer
+    conftest = _root_conftest()  # the root module; this asserts *its* answer
 
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
     assert conftest.pytest_xdist_auto_num_workers(None) == 4  # pyrefly: ignore[bad-argument-type] - the hook reads no config on this path
@@ -204,7 +221,7 @@ ENV_RUNGS = {
 
 
 def test_the_env_rung_table_is_one_mapping_over_the_scalar_rungs() -> None:
-    assert ENV_RUNG_KEYS == {key: env for key, (env, _, _) in ENV_RUNGS.items()}
+    assert {key: env for key, (env, _, _) in ENV_RUNGS.items()} == ENV_RUNG_KEYS
 
 
 def test_each_scalar_rung_parses_its_env_var_and_overrides_the_policy(policy: Path) -> None:
@@ -284,14 +301,108 @@ def test_the_printed_policy_line_names_the_source_of_each_rung(policy: Path) -> 
     assert "gate_slots 1 (default)" in line, line
 
 
-def test_load_profile_reads_the_policy_file_once(policy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+#: The real guard, so the profile/env gap is proved through admission and not only the loader.
+_GUARD = ROOT / "scripts" / "memguard.sh"
+_HOLDER = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, {repo!r})
+from harness.core.capacity import Policy, reserve
+policy = Policy(cpu_budget=1, wait_s=30, load_ceiling=1e9)
+with reserve(1, "holder", policy=policy, root=Path({root!r})) as res:
+    print("held", res.weight, flush=True)
+    time.sleep(10)
+"""
+
+
+def _holder(root: Path) -> subprocess.Popen[str]:
+    source = _HOLDER.format(repo=str(ROOT), root=str(root))
+    return subprocess.Popen(
+        [sys.executable, "-c", source],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _held(child: subprocess.Popen[str]) -> None:
+    ready = select.select([child.stdout], [], [], 20)[0] if child.stdout else []
+    line = child.stdout.readline() if ready and child.stdout else ""
+    assert line.startswith("held"), (line, child.stderr.read() if child.stderr else "")
+
+
+def _guard(runs: Path, extra: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    env = {
+        "MEMGUARD_RECEIPTS": str(runs / "receipts.jsonl"),
+        "MEMGUARD_QUIET": "1",
+        "VISIBILITY_HOME": str(runs),
+        "HOME": os.environ.get("HOME", tempfile.gettempdir()),
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        **extra,
+    }
+    return subprocess.run(
+        ["sh", str(_GUARD), "512", "30", "sh", "-c", "exit 0"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def test_a_profile_cpu_budget_reaches_admission_so_a_weight_two_run_queues_on_a_one_core_rung(
+    tmp_path: Path,
+) -> None:
+    """Red-first: the profile was honoured by conftest and ignored by admission.
+
+    A profile with `cpu_budget = 1` must clamp a weight-2 run to the one slot; with a weight-1
+    holder in that slot the run queues and refuses instead of admitting on [capacity]'s 4.
+    """
+    runs = tmp_path / "runs"
+    one_slot = tmp_path / "one-slot.toml"
+    one_slot.write_text(
+        "[capacity]\ncpu_budget = 4\nwait_s = 1\nload_ceiling = 1e9\n"
+        'profile = "laptop-shared"\n[profile.laptop-shared]\ncpu_budget = 1\n',
+        encoding="utf-8",
+    )
+    holder = _holder(runs)
+    try:
+        _held(holder)
+        done = _guard(runs, {"MEMGUARD_CAPACITY_POLICY": str(one_slot), "MEMGUARD_WEIGHT": "2"})
+    finally:
+        holder.kill()
+        holder.wait(timeout=20)
+    assert done.returncode == 75, (done.returncode, done.stderr)
+    assert "refused after 1 s" in done.stderr, done.stderr
+    assert "holder=1" in done.stderr, done.stderr
+
+
+def test_a_personal_env_rung_reaches_admission_from_one_env_var(tmp_path: Path) -> None:
+    """`MEMGUARD_CPU_BUDGET`: one personal env var, no committed file, same admission."""
+    runs = tmp_path / "runs"
+    holder = _holder(runs)
+    try:
+        _held(holder)
+        done = _guard(
+            runs,
+            {"MEMGUARD_CPU_BUDGET": "1", "MEMGUARD_WAIT_S": "1", "MEMGUARD_WEIGHT": "2"},
+        )
+    finally:
+        holder.kill()
+        holder.wait(timeout=20)
+    assert done.returncode == 75, (done.returncode, done.stderr)
+    assert "refused after 1 s" in done.stderr, done.stderr
+
+
+def test_load_profile_reads_the_policy_file_once(
+    policy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     opens: list[Path] = []
     original = Path.open
 
     def counting(self: Path, *args: object, **kwargs: object):
         if self.resolve() == policy.resolve():
             opens.append(self)
-        return original(self, *args, **kwargs)  # pyrefly: ignore[bad-argument-type] - pass-through
+        return original(self, *args, **kwargs)  # pyrefly: ignore[no-matching-overload] - pass-through
 
     monkeypatch.setattr(Path, "open", counting)
     load_profile("laptop-shared", policy, environ={})
@@ -301,8 +412,9 @@ def test_load_profile_reads_the_policy_file_once(policy: Path, monkeypatch: pyte
 def test_admission_and_conftest_agree_on_the_same_number_from_env(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import conftest
     from harness.core.capacity import clamp_weight, rewrite_njobs
+
+    conftest = _root_conftest()
 
     monkeypatch.delenv("MEMGUARD_CAPACITY_POLICY", raising=False)
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
@@ -325,7 +437,7 @@ def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
     printed, no collection, no workers. The alternative -- `None` from the hook -- is the 18-worker
     run nobody notices.
     """
-    import conftest
+    conftest = _root_conftest()
 
     target = tmp_path / "harness.toml"
     target.write_text(MALFORMED, encoding="utf-8")

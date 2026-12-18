@@ -39,8 +39,8 @@ fleet you run is the load you see. The suggested number is printed beside the po
 `gate_priority`, `tier_overrides`. `load_policy` names the file it read, defaults every key the file
 does not mention (one rung, not a schema), and `MEMGUARD_CAPACITY_POLICY` names another file for a
 one-off measurement. A person overrides any scalar rung from the shell with one readable
-`MEMGUARD_<RUNG>` env var (`MEMGUARD_CPU_BUDGET=5`, `ENV_RUNG_KEYS`), and admission plus `conftest.py`
-read the active profile through `capacity_profile.load_profile(...).policy`.
+`MEMGUARD_<RUNG>` env var (`MEMGUARD_CPU_BUDGET=5`, `ENV_RUNG_KEYS`), and admission plus
+`conftest.py` read the active profile through `capacity_profile.load_profile(...).policy`.
 
 **What this cannot do, said here so nobody assumes it:** it cannot stop a lane that bypasses
 `scripts/memguard.sh` (only the guard is admission-controlled), it cannot see another user's
@@ -60,12 +60,23 @@ import json
 import os
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO, get_type_hints
+from typing import Any, TextIO
 
+from harness.core.capacity_profile import (  # pyrefly: ignore[missing-import]
+    ENV_RUNG_KEYS,
+    Policy,
+    apply_env_rungs,
+    env_rungs,
+    load_policy,
+    nproc,
+    policy_from_table,
+    policy_target,
+    read_tables,
+)
 from harness.core.capacity_report import (  # pyrefly: ignore[missing-import]
     CLASS_NAMES,
     Report,
@@ -88,13 +99,13 @@ __all__ = [
     "Policy",
     "Report",
     "Reservation",
+    "apply_env_rungs",
     "clamp_weight",
     "command_class",
+    "env_rungs",
     "is_gate",
     "kill_rule",
     "load1",
-    "apply_env_rungs",
-    "env_rungs",
     "load_policy",
     "njobs_of",
     "nproc",
@@ -115,68 +126,9 @@ EXIT_UNKNOWN = 75
 #: that just ended is picked up before a person notices, without a spin.
 POLL_S = 0.5
 
-#: The ceiling the design suggests (`0.35 x nproc`), printed beside the policy so the number the
-#: owner would set is visible rather than folklore. It is NOT the default: see the docstring.
-LOAD_FRACTION = 0.35
-
-#: Where a policy comes from when nobody names a file.
-POLICY_PATH = Path(__file__).resolve().parents[1] / "harness.toml"
-
 #: The guard's own default when `MEMGUARD_WEIGHT` is unset: two cores of four, a suite that is
 #: neither free nor the whole machine. Data, and printed by `reserve` when it decides.
 DEFAULT_WEIGHT = 2
-
-#: The keys `[capacity]` may set. Anything else in the table is ignored rather than fatal: a rung
-#: another lane adds should not stop this one from reading the file.
-POLICY_KEYS = (
-    "cpu_budget",
-    "ram_mb",
-    "reserve_mb",
-    "wait_s",
-    "load_ceiling",
-    "max_njobs",
-    "nice",
-    "gate_slots",
-    "gate_priority",
-    "wait_refresh_s",
-    "tier_overrides",
-)
-
-#: The scalar owner rungs a person may set from the environment: ONE mapping table, policy key ->
-#: readable env var under the guard's existing `MEMGUARD_` prefix (never `TDT_`: the app's
-#: `Settings` refuses unknown names in that namespace). Structured keys (`gate_priority`,
-#: `tier_overrides`) and the internal refresh cadence (`wait_refresh_s`) are not personal rungs
-#: and are absent on purpose. Derived here so no per-key code exists.
-ENV_RUNG_KEYS: dict[str, str] = {
-    key: f"MEMGUARD_{key.upper()}"
-    for key in POLICY_KEYS
-    if key not in ("gate_priority", "tier_overrides", "wait_refresh_s")
-}
-
-#: `MEMGUARD_*` names the guard already uses per run. They are caller parameters, not rungs, and
-#: an unknown `MEMGUARD_*` outside both sets is refused rather than quietly ignored.
-GUARD_ENV_NAMES = frozenset(
-    {
-        "MEMGUARD_CAPACITY",
-        "MEMGUARD_CAPACITY_NOWAIT",
-        "MEMGUARD_CAPACITY_POLICY",
-        "MEMGUARD_CLASS",
-        "MEMGUARD_KIT",
-        "MEMGUARD_LABEL",
-        "MEMGUARD_LANE",
-        "MEMGUARD_QUIET",
-        "MEMGUARD_RECEIPT",
-        "MEMGUARD_RECEIPTS",
-        "MEMGUARD_WEIGHT",
-    }
-)
-
-_RUNG_ENV_TO_KEY = {name: key for key, name in ENV_RUNG_KEYS.items()}
-
-
-def nproc() -> int:
-    """Cores this machine has; the denominator of every rung here."""
-    return os.cpu_count() or 1
 
 
 def load1() -> float:
@@ -188,195 +140,6 @@ def load1() -> float:
 
 
 # --- the rung, as data ------------------------------------------------------------------------
-
-
-def whole(key: str, value: object) -> int:
-    """`value` as a positive whole number, or a refusal that **names the key**.
-
-    The name is the fix: `int("two")` raised `invalid literal for int() ...` from a line inside
-    `__post_init__`, which never says *which* rung is wrong. `max_njobs = "two"` then turned the
-    clamp off with no line printed (§64). One spelling, three rungs.
-    """
-    try:
-        return max(1, int(value))  # pyrefly: ignore[bad-argument-type] - int() is the check
-    except (TypeError, ValueError):
-        raise ValueError(f"{key} must be a whole number, not {value!r}") from None
-
-
-@dataclass
-class Policy:
-    """Admission and reporting rungs, defaulted so `Policy()` is a working queue.
-
-    Every field is a number or a name the owner can turn; none of them is read from a constant
-    somewhere else. `source` is the file they came from (empty for a hand-built policy) and exists
-    so a printed decision can say *which* file it obeyed.
-    """
-
-    cpu_budget: int = 4
-    ram_mb: int = 6000
-    reserve_mb: int = 2000
-    wait_s: float = 900.0
-    load_ceiling: float = 0.0  # 0 = off (module docstring: 31.13 measured at 18 cores)
-    max_njobs: int = 2
-    nice: int = 10
-    gate_slots: int = 1
-    gate_priority: tuple[str, ...] = ("verdict", "static_delta", "verify-docs")
-    wait_refresh_s: float = 2.0
-    tier_overrides: dict[str, int] = field(default_factory=dict)
-    source: str = ""
-    #: Per-rung provenance: which layer set each key (a `MEMGUARD_*` env var, `profile <name>`,
-    #: the file, or absent = code default). Kept beside `source` so a decision shows its why.
-    origins: dict[str, str] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        self.cpu_budget = whole("cpu_budget", self.cpu_budget)
-        self.gate_slots = whole("gate_slots", self.gate_slots)
-        self.max_njobs = whole("max_njobs", self.max_njobs)
-        self.wait_refresh_s = max(0.05, float(self.wait_refresh_s))
-        self.gate_priority = tuple(str(name) for name in self.gate_priority)
-
-    def origin(self, key: str) -> str:
-        """Which layer set `key`: a `MEMGUARD_*` rung, `profile <name>`, the file, or default."""
-        return self.origins.get(key, "default")
-
-    def note(self) -> str:
-        """One line saying which policy, and which layer set each rung the decision reads."""
-        ceiling = (
-            f"off ({LOAD_FRACTION:g} x {nproc()} cores = {round(LOAD_FRACTION * nproc(), 1)} "
-            "is the suggested rung)"
-            if self.load_ceiling <= 0
-            else f"{self.load_ceiling:g}"
-        )
-        came_from = self.source or "(defaults, no file)"
-        return (
-            f"capacity: policy from {came_from} · "
-            f"cpu_budget {self.cpu_budget} ({self.origin('cpu_budget')}) · "
-            f"wait_s {self.wait_s:g} ({self.origin('wait_s')}) · "
-            f"max_njobs {self.max_njobs} ({self.origin('max_njobs')}) · "
-            f"nice {self.nice} ({self.origin('nice')}) · "
-            f"gate_slots {self.gate_slots} ({self.origin('gate_slots')}) · "
-            f"load_ceiling {ceiling} ({self.origin('load_ceiling')})"
-        )
-
-
-def read_tables(target: Path | str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
-    """`[capacity]` and `[profile]` from ONE file read, or two empty tables when unreadable.
-
-    One read is the point: both loaders use this, so a reader that opens the file twice cannot
-    disagree with itself between the opens, and every pytest process / guarded run pays one open.
-    """
-    path = Path(target) if target is not None else POLICY_PATH
-    try:
-        import tomllib
-
-        with path.open("rb") as handle:
-            read = tomllib.load(handle)
-    except (OSError, ValueError):
-        return {}, {}
-    capacity = read.get("capacity")
-    profiles = read.get("profile")
-    return (
-        capacity if isinstance(capacity, dict) else {},
-        profiles if isinstance(profiles, dict) else {},
-    )
-
-
-def policy_from_table(
-    section: Mapping[str, Any], source: Path | str, *, origin: str | None = None
-) -> Policy:
-    """A `Policy` from one raw `[capacity]` table, with the source of every key it set.
-
-    One owner of filtering and conversion (`gate_priority` tuple, `tier_overrides` dict), so
-    `load_policy` and `load_profile` cannot disagree about what a table means. Keys the table does
-    not mention stay code defaults, which `Policy.origin` reports as `default`.
-    """
-    table = {key: value for key, value in section.items() if key in POLICY_KEYS}
-    if "gate_priority" in table:
-        table["gate_priority"] = tuple(table["gate_priority"])
-    if "tier_overrides" in table:
-        table["tier_overrides"] = dict(table["tier_overrides"])
-    label = origin if origin is not None else Path(source).name
-    origins = {key: label for key in table}
-    return Policy(**table, source=str(source), origins=origins)
-
-
-def policy_target(
-    path: Path | str | None, environ: Mapping[str, str] | None = None
-) -> tuple[Path, bool]:
-    """The policy file to read and whether it was named explicitly (`--policy` / env var).
-
-    An explicit file outranks personal `MEMGUARD_<RUNG>` env vars: a one-off measurement names its
-    whole policy so the shell's tuning cannot contaminate the number it prints.
-    """
-    env = os.environ if environ is None else environ
-    env_path = str(env.get("MEMGUARD_CAPACITY_POLICY", "") or "").strip()
-    if path is not None:
-        return Path(path), bool(env_path)
-    if env_path:
-        return Path(env_path), True
-    return POLICY_PATH, False
-
-
-def env_rungs(environ: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """The personal rungs from `MEMGUARD_*` env vars, typed by `Policy`'s own fields.
-
-    Unset or empty is no change. A malformed value and an unknown `MEMGUARD_*` rung-like name are
-    both refused naming the env var and the accepted rungs: a typo refused beats a quiet default.
-    Values are converted with the field's own type and validated by `Policy` (one owner).
-    """
-    env = os.environ if environ is None else environ
-    accepted = ", ".join(ENV_RUNG_KEYS.values())
-    hints = get_type_hints(Policy)
-    chosen: dict[str, Any] = {}
-    for name in sorted(env):
-        if name in _RUNG_ENV_TO_KEY:
-            raw = str(env[name]).strip()
-            if not raw:
-                continue
-            key = _RUNG_ENV_TO_KEY[name]
-            kind = hints.get(key, int)
-            try:
-                chosen[key] = kind(raw)
-            except (TypeError, ValueError):
-                raise ValueError(
-                    f"{name}={raw!r} is not a valid {getattr(kind, '__name__', 'number')} for "
-                    f"capacity rung {key}; accepted rungs: {accepted}"
-                ) from None
-        elif name.startswith("MEMGUARD_") and name not in GUARD_ENV_NAMES:
-            raise ValueError(
-                f"unknown capacity rung env {name}; accepted rungs are {accepted}"
-            )
-    return chosen
-
-
-def apply_env_rungs(policy: Policy, environ: Mapping[str, str] | None = None) -> Policy:
-    """`policy` with the personal `MEMGUARD_*` rungs applied above it, provenance named."""
-    overrides = env_rungs(environ)
-    if not overrides:
-        return policy
-    origins = {**policy.origins, **{key: ENV_RUNG_KEYS[key] for key in overrides}}
-    return replace(policy, **overrides, origins=origins)
-
-
-def load_policy(path: Path | str | None = None, *, environ: Mapping[str, str] | None = None) -> Policy:
-    """The rung from `path` (default `harness/harness.toml`), with every unmentioned key defaulted.
-
-    A missing file, a missing `[capacity]` table or an unparseable file all yield the defaults with
-    `source` still naming the file that was looked at: a reader must be able to tell "the file says
-    4" from "nothing said anything and the default is 4", and the printed `source` is that
-    distinction. A malformed value is a `TypeError`/`ValueError` from `Policy`, which is the honest
-    failure -- quietly using a default where the owner wrote `cpu_budget = "four"` hides a typo.
-    Personal `MEMGUARD_<RUNG>` env vars layer above the file unless an explicit policy file
-    (`path` / `MEMGUARD_CAPACITY_POLICY`) outranks them; the active profile lives in
-    `capacity_profile.load_profile`, which every admission/pytest reader uses.
-    """
-    env = os.environ if environ is None else environ
-    target, explicit = policy_target(path, env)
-    capacity, _ = read_tables(target)
-    base = policy_from_table(capacity, target)
-    # An explicit file path is the same precedence layer as `MEMGUARD_CAPACITY_POLICY`: the file
-    # wins over personal env rungs, so a one-off measurement cannot be contaminated by the shell.
-    return base if explicit or path is not None else apply_env_rungs(base, env)
 
 
 def is_gate(label: str, policy: Policy) -> bool:

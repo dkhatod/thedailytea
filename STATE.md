@@ -1,20 +1,21 @@
-# STATE — lane/small-guards-1
+# STATE — lane/capacity-rung-dynamic-1
 
 ## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+- One policy loader: admission (`capacity_guard.main`) reads `load_profile(environ=...).policy`;
+  `load_profile` reads the TOML once via `capacity.read_tables`; `reserve`/`capacity-report` use the
+  same seam. Profile keys (`cpu_budget`, `nice`, ...) now reach admission.
+- Personal env rungs: `capacity.ENV_RUNG_KEYS` maps 8 scalar POLICY_KEYS to `MEMGUARD_<RUNG>`;
+  precedence explicit `--policy`/`MEMGUARD_CAPACITY_POLICY` > env rungs > profile > file > defaults;
+  malformed/unknown rung-like env refused naming var + accepted rungs; `Policy.origins` prints
+  `cpu_budget 5 (MEMGUARD_CPU_BUDGET)` from `Policy.note()`.
+- `harness.toml [capacity] cpu_budget = 5` (dated owner rung 18 Dec); CAPACITY.md rung table + env
+  table/one-sentence rule; testing-visibility.md mentions updated.
+- Owning tests green: `test_capacity*.py` 55 passed; `scripts/tests/test_memguard.py`,
+  `test_receipt_lane.py`, `test_receipt_width.py` 18 passed.
 
-## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+## Next command
+- Run brief checks (verify-changed BASE=8b4a44baa, sizes, static_delta, seam, worklog, walls
+  refresh detached + rederive at final commit, tip-audit, log-lint).
 
 ## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+`uv run pytest harness/tests/test_capacity.py harness/tests/test_capacity_profile.py -q` -> 55 passed.
