@@ -3,11 +3,12 @@
 One owner for the vocabulary later moves answer to: standard `HEAD.md`, commands
 `HOWTO-tooling.md`, change `HOWTO-change.md`, belt `TOOLBELT.md` — none restated here.
 
-**Today at `9ee33fc8d`:** `scripts/` is flat and role-blind — 169 top-level `scripts/*.py` (170
-with `__init__.py`), 92 named nowhere in `Makefile` (the rule: a script's basename, `cover.py`,
-does not occur as a substring anywhere in `Makefile` — `grep -F`, comments included), subdirs
-only `tests/` and `edition_reel/`; `Makefile` defines 108 targets (189 target-and-`.PHONY` lines),
-10 carrying `$(KIT_GUARD)`.
+**The scripts population is data, not a count stated here:** every top-level `scripts/*.py`, its
+role and its owner are `harness/scripts.toml`, the derived census (make verb, callers, test, last
+change) is `scripts/scripts_inventory.json`, and `uv run python scripts/scripts_inventory.py --check`
+runs the register's checks. `scripts/` stays flat — subdirs `tests/`, `edition_reel/` and
+`probes/` — until `repo-scaffolding-2-renames` moves files into role subdirs; `Makefile`'s targets
+are `scripts/makefile_census.py`'s.
 
 ## Layers
 
@@ -57,7 +58,9 @@ holds the landing floor. Manager verbs are separate and off the lane card.
 
 `scripts/<role>_<object>.py`, or the role's subdir (`gates/`, `views/`, `probes/` — none exists
 yet). The first docstring line says the role; the name says *what it is for*, not a metaphor (the
-`knob` → `parameter` rename). Its test is `test_<name>.py` in `scripts/tests/`.
+`knob` → `parameter` rename). Its test is `test_<name>.py` in `scripts/tests/`. The role and the
+owner of every top-level `scripts/*.py` are rows in `harness/scripts.toml`, not the path — until the
+subdirs land, the row is where the role lives.
 
 ## Where do I put a new thing?
 
@@ -69,3 +72,18 @@ target; `make view ARGS=<name>` is the one read verb.
 a declared non-gate verb (its row in `scripts/explain_non_gates.py`, census entry checked by
 `make explain ARGS=--map`); if it has a `harness/selftest.toml` row it is `[[registered]]` like
 `engine_ab.py`'s, never `[[instrument]]` — it never refuses.
+
+## Graduation
+
+Where a script's life goes; each step is a row in an owner, never a memory:
+
+- **experiment** — rule 4 above: a human-driven verb declared in `scripts/explain_non_gates.py`; when
+  nothing live reaches it, its `scripts/reachable_pins.json` row carries the reason and the expiry.
+- **registered probe** — `role = "probe"` + `owner` in `harness/scripts.toml`; a
+  `harness/selftest.toml` row, if it has one, is `[[registered]]` — never `[[instrument]]`.
+- **gate** — when it proves an invariant: its exit code is the answer (Roles above), its refusal
+  test is `scripts/tests/test_<name>.py`, its row's role is `gate`, and it is declared in
+  `scripts/explain_gates.py` or named by an `[[instrument]]` row.
+- **retire** — delete the file, its `harness/scripts.toml` row and its test together:
+  `scripts/tests/test_scripts_inventory.py` reds on a row whose file is gone, and the freed slot is
+  the next script's ceiling room.

@@ -14,10 +14,13 @@ Relevant code: `scripts/law_check.py` · `scripts/check_doc_citations.py` · `sc
 - `scripts/rederive.py` writes the generated pins in one order (census, `EXPECTED`, reachable, report, wall stamps) and skips commit-pinned artefacts on a dirty tree.
 
 ## Tests and commands
-- `uv run pytest scripts/tests -q` — the scripts' own gate tests.
+- `uv run pytest scripts/tests -q` — the scripts' own gate tests; the register's gate is
+  `scripts/tests/test_scripts_inventory.py`, and `uv run python scripts/scripts_inventory.py --check`
+  runs it from a shell.
 - `uv run pytest scripts/tests/test_agent_context_layers.py -q` — the context-layer gate.
 - `make selftest` — the registered instrument selftest; `uv run python scripts/reachable.py --check` — reachability pin.
 
 ## Known risks or uncertainty
-- `scripts/` is flat and role-blind at the top level; splitting by role and renaming are deferred until the land queue drains.
+- Paths stay flat until `repo-scaffolding-2-renames` moves files into role subdirs; each top-level
+  script's role and owner are rows of `harness/scripts.toml`, not the path.
 - A script that only prints stored data belongs as a row in `scripts/view.py`, not as a new file; check before adding one.
