@@ -589,13 +589,6 @@ def affected_cause(code: int, output: str, *, selected: int, budget: float) -> s
     return last_line(output) or f"pytest exited {code} with no line on either stream"
 
 
-def last_line(output: str) -> str:
-    for line in reversed(output.splitlines()):
-        if line.strip():
-            return line.strip()[:200]
-    return ""
-
-
 # ------------------------------------------------------------------------------ the page
 
 # The page itself -- `render`, the row ladder, the footer -- is `quick_page`, split out when the
@@ -605,6 +598,7 @@ from quick_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
     BROKEN_EXIT,
     FOOTER,
     crash_line,
+    last_line,
     render,
 )
 

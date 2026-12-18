@@ -72,48 +72,9 @@ CRITERION = {
 }
 
 
-#: The four page tools the brief names, and the .py modules each declares it owns. Data, one row per
-#: tool; a declared-owned module enters the universe only if a leg finds it.
-class PageTool(TypedDict):
-    entry: str
-    owns: list[str]
-    shape: str
+from evidence.projection.census_page_tools import PAGE_TOOLS as PAGE_TOOLS
+from evidence.projection.census_page_tools import PageTool as PageTool
 
-
-PAGE_TOOLS: dict[str, PageTool] = {
-    "explain": {
-        "entry": "scripts/explain.py",
-        "owns": ["scripts/explain.py", "scripts/explain_brief.py"],
-        "shape": "default brief, --map full, --from-log, --list; no --json",
-    },
-    "selftest": {
-        "entry": "harness/core/selftest.py",
-        "owns": ["harness/core/selftest.py", "harness/core/selftest_page.py"],
-        "shape": "default brief, --full old page (--only, --manifest, --allow-dirty); no --json",
-    },
-    "tip-audit": {
-        "entry": "scripts/tip_audit.py",
-        "owns": [
-            "scripts/tip_audit.py",
-            "scripts/tip_inputs.py",
-            "scripts/tip_stamps.py",
-            "scripts/tip_stamps.json",
-        ],
-        "shape": "one line per wall · --require-tip · --record; wall page, certificates are a wall "
-        "input",
-    },
-    "scorecard": {
-        "entry": "harness/scorecard/__init__.py",
-        "owns": [
-            "harness/scorecard/__init__.py",
-            "harness/scorecard/__main__.py",
-            "harness/scorecard/facts.py",
-            "harness/scorecard/capture.py",
-            "harness/scorecard/worktree.py",
-        ],
-        "shape": "--json, --check, --md; reuses report_facts.py Cell/Row",
-    },
-}
 
 #: Stored IR each page reads: store -> regex over code (quoted literal or import, not prose).
 IR: dict[str, str] = {
@@ -138,6 +99,7 @@ IR: dict[str, str] = {
     "escalation": r"escalation_paths\.json|verdict_sources",
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
+    "visibility_lake": r"visibility\.duckdb|escape_scores|escape_totals",
     "worktrees": r"worktree list --porcelain",
 }
 
@@ -150,6 +112,10 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
     "walls": {
         "reads": ["tip_stamps.json", "parameter_proofs.toml", "selftest.toml"],
         "modules": ["scripts/parameter_proofs.py", "scripts/tip_audit.py"],
+    },
+    "escape-rate": {
+        "reads": ["visibility.duckdb"],
+        "modules": ["scripts/escape_rate.py"],
     },
     "worktrees": {
         "reads": ["git worktree list", "refs/heads"],

@@ -1,5 +1,7 @@
 # ADR-0088 amendment 38 — the legacy engine is deleted
 
+**TL;DR:** the legacy composer engine, its columns and its stored editions are deleted (ADR-0088 am.38).
+
 | | |
 |---|---|
 | **Status** | Proposed (drafted with the deletion; the owner's 16 Dec decisions are recorded here, a human accepts it) |

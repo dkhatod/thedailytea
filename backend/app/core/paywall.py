@@ -73,22 +73,6 @@ class Verdict(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class HeldBack:
-    """Refused posts one section's own rules would have considered.
-
-    The preview's fill reading carries these so a short section can say why
-    (`docs/paper-flow-design.md` §5). Scoped by the caller to that section's
-    feed, its window and the paper's seen set: a post that is old, or already
-    printed, is not "held back" from a paper that would not have used it.
-    """
-
-    source: str
-    name: str
-    paid: int
-    unverified: int
-
-
-@dataclass(frozen=True, slots=True)
 class PaywallFacts:
     """One item's stored classification. `audience` is evidence only.
 

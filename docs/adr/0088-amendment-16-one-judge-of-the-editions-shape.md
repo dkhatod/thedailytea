@@ -1,4 +1,6 @@
-# ADR-0088 amendment 16: one judge of the edition's shape
+# ADR-0088 amendment 16: one judge of the edition shape
+
+**TL;DR:** one judge of the edition shape; this draft is proposed, not merged.
 
 - **Status:** tracked draft, proposed to the owner; **not merged**. Gated tier: the owner merges
   it with the code. It supersedes the untracked

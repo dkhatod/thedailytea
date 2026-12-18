@@ -60,11 +60,6 @@ class EditionReadRepo:
         paper, so edition numbers stay sequential and never reused."""
         return await self._profile(profile_id, for_update=True)
 
-    async def read_profile(self, profile_id: uuid.UUID) -> Profile:
-        """The profile row without a lock: a preview must not serialise behind
-        a compose and must not hold a row lock while it draws."""
-        return await self._profile(profile_id, for_update=False)
-
     async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
         statement = _PROFILE_SQL_LOCKED if for_update else _PROFILE_SQL
         row = await self._session.execute(text(statement), {"p": profile_id})
@@ -187,21 +182,6 @@ class EditionReadRepo:
             pool.append(candidate)
         counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
         return PoolRead(pool, refused, counts)
-
-    async def load_seen(
-        self, *, profile_id: uuid.UUID, user_id: uuid.UUID
-    ) -> tuple[frozenset[uuid.UUID], frozenset[str]]:
-        rows = await self._session.execute(
-            text(
-                "SELECT item_id, canonical_url FROM profile_item_seen"
-                " WHERE profile_id = :p AND user_id = :u"
-            ),
-            {"p": profile_id, "u": user_id},
-        )
-        seen_rows = rows.mappings().all()
-        ids = frozenset(r["item_id"] for r in seen_rows)
-        urls = frozenset(r["canonical_url"] for r in seen_rows if r["canonical_url"])
-        return ids, urls
 
     async def list_for_profile(
         self,

@@ -13,6 +13,10 @@ VIEW_CLASSES: dict[str, tuple[str, str]] = {
     "scripts/concepts.py": ("view", "scripts/concepts.json ledger -> one row per concept"),
     "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
+    "scripts/escape_rate.py": (
+        "view",
+        "selection_runs + land-suite truth runs -> the landing's escape rate",
+    ),
     "scripts/escapes.py": (
         "view",
         "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",

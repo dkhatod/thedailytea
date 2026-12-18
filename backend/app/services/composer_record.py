@@ -35,9 +35,6 @@ CURRENT_VERSION = f"{CURATED_PREFIX}{SCHEMA_VERSION}"
 
 PLAN_PREFIXES = (CURATED_PREFIX,)
 """The engines that store a plan on the edition row, and so earn a version naming them."""
-
-FELL_BACK = "fell-back"
-"""The new engine refused and the legacy path printed the paper."""
 REASON_KIND = "composer"
 """`{kind, code, params}`: every reason about *which engine decided* uses this."""
 

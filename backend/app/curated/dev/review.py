@@ -448,16 +448,6 @@ def _box(frame: Frame) -> dict[str, Any]:
     }
 
 
-def _sentence(style: Style, reason: Any) -> dict[str, str]:
-    """A reason as the edition prints it: the style's sentence, filled, and its control."""
-    text = style.reason_text.get(reason.code)
-    says = text.says if text is not None else ""
-    for name, value in reason.params.items():
-        says = says.replace("{" + name + "}", str(value))
-    control = text.control if text is not None else ""
-    return {"says": says, "control": style.labels.get(f"setby.{control.lower()}", control)}
-
-
 def _reason(reason: Reason) -> dict[str, Any]:
     """A structured reason, as the contract states it: never prose."""
     return {

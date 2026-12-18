@@ -1,7 +1,7 @@
 {
   "pinned": {
-    "live": 343,
-    "manual": 9,
+    "live": 349,
+    "manual": 8,
     "one-shot": 1,
     "orphan": 0
   },
@@ -30,10 +30,6 @@
     "scripts/judge.py": {
       "why": "`make judge` prints a stored plan's badness, one decision row per `{kind, code, params}`",
       "expires": "2027-03-01"
-    },
-    "scripts/land_gate.py": {
-      "why": "`make land-gate` re-runs the static gate at a merge sha and records the lake row",
-      "expires": "2027-06-30"
     },
     "scripts/page_end.py": {
       "why": "`make page-end` prints, per page and frame, why the page ended where it did",

@@ -128,7 +128,7 @@ These are design checks, not a claim that every action ships. The hard case is a
 
 ## Implementation boundaries
 
-These are translation notes, not aliases. Check the linked consumer before making a runtime claim.
+These are notes, not aliases. Check the linked consumer before making a runtime claim.
 
 | Search term | Current boundary |
 |---|---|

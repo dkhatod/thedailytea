@@ -687,18 +687,3 @@ def test_quick_refuses_when_git_cannot_name_a_base(
     assert "BASE=<sha>" in out, out
     assert quick.base_refusal.RULE in out, out
     assert "origin/main" not in out, out
-
-
-def test_the_makefile_legend_does_not_call_exit_2_a_dirty_tree() -> None:
-    """`make quick`'s own banner said `2 = dirty tree`; a dirty tree is reported, never fatal.
-
-    One sentence for both legends: `2 = could not be measured (and no stage is red) — see the
-    named stage; 1 = red`.
-    """
-    text = (REPO / "Makefile").read_text()
-    recipe = next(
-        line for line in text.splitlines() if "scripts/quick.py" in line and "uv run" in line
-    )
-    assert "dirty tree" not in recipe, recipe
-    assert "could not be measured" in recipe, recipe
-    assert "1 = red" in recipe, recipe

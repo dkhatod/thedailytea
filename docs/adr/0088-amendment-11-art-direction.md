@@ -1,5 +1,7 @@
 # ADR-0088 amendment 11: one art-direction record per edition
 
+**TL;DR:** one art-direction record per edition; build to both bold moves, merging phase by phase.
+
 - **Status:** accepted in direction (owner, 23 November 2026: "build to both" after reviewing `bold-moves.html`); the owner merges each phase with its code
 - **Date:** 2026-11-23
 - **Deciders:** the owner

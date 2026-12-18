@@ -1,5 +1,7 @@
 # Picture facts
 
+**TL;DR:** the in-body picture record, its fields, and the reasons a picture does not print.
+
 | | |
 |---|---|
 | **Status** | Interface. In-body pictures are stated as facts a page shape reads. |

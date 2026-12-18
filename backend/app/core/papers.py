@@ -6,10 +6,6 @@ from typing import Any
 
 DEFAULT_PAPER_NAME = "My paper"
 
-#: Default look-back for a section that names no window. One week: long enough
-#: that a first paper is not empty, short enough that it is still news.
-DEFAULT_WINDOW = "7d"
-
 # Weekdays at 07:00 in the owner's timezone, the shape
 # `app.core.schedule.compute_next_compose_at` reads (ISO weekdays 1-7).
 DEFAULT_DAYS = [1, 2, 3, 4, 5]

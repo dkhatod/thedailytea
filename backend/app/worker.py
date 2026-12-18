@@ -10,12 +10,10 @@ jobs from a run the operator did not mean to start.
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -45,6 +43,8 @@ from app.worker_boot import (
     register_plugins,
     worker_id,
 )
+from app.worker_jobs import _Job as _Job
+from app.worker_jobs import _job as _job
 from app.worker_telemetry import JobTelemetry
 
 if TYPE_CHECKING:
@@ -79,17 +79,6 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True)
-class _Job:
-    id: int
-    kind: str
-    profile_id: uuid.UUID
-    trigger: str
-    slot: datetime | None
-    # Set on an `ingest` job made by "Fetch now": fetch only this source.
-    source_id: uuid.UUID | None = None
-    first_edition: bool = False
-
 
 async def _pool_is_empty(
     session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
@@ -123,32 +112,6 @@ async def _queue_ingest(
         payload={"trigger": "manual"},
     )
 
-
-def _job(job_id: int, kind: str, payload: object) -> _Job:
-    """A claimed job's kind and payload: the paper, the trigger, the slot.
-
-    `jobs.payload` is `jsonb`, so psycopg hands it over as a `dict` already; a
-    `str` is accepted too, in case a caller or driver returns raw JSON. A
-    compose without a trigger predates the scheduler (manual); ingest without one is schedule.
-    """
-    data = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
-    if not isinstance(data, dict):
-        raise TypeError("job payload is not an object")
-    if kind not in (COMPOSE, INGEST):
-        raise ValueError(f"unknown job kind: {kind}")
-    trigger = str(data.get("trigger", "schedule" if kind == INGEST else "manual"))
-    if trigger not in ("manual", "schedule", "catchup"):
-        raise ValueError(f"unknown trigger: {trigger}")
-    slot = data.get("slot")
-    return _Job(
-        id=job_id,
-        kind=kind,
-        profile_id=uuid.UUID(data["profile_id"]),
-        trigger=trigger,
-        slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
-        source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
-        first_edition=data.get("first_edition") is True,
-    )
 
 
 async def work_tick(

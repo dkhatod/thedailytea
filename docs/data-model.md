@@ -5,6 +5,8 @@ verified: 2026-12-16
 
 # Data model
 
+**TL;DR:** what the database promises, in prose: identity, sources, editions and the tables behind them.
+
 > **The legacy composer is deleted** (ADR-0088 amendment 38, 16 Dec 2026): migration 0043 drops
 > its columns and deletes every stored edition not produced by the current curated composer. The
 > curated engine is the one composition path; see [the composition engine](composition-engine.md).

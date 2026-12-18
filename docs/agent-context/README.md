@@ -37,7 +37,6 @@ scoreboard, and `--write-baseline` lowers only).
 | `backend/app/curated/contracts/` | `backend/app/curated/contracts/CONTEXT.md` | `docs/composition-engine.md`, `docs/adr/0088-the-curated-engine.md` | the shared shapes every curated stage reads; contract changes amend the ADR |
 | `backend/app/curated/facts/` | `backend/app/curated/facts/CONTEXT.md` | `docs/composition-engine.md`, `docs/adr/0088-the-curated-engine.md` | reading one stored item into the contracts (`backend/app/curated/facts/build.py::build_facts`) |
 | `backend/app/curated/flow/` | `backend/app/curated/flow/CONTEXT.md` | `docs/composition-engine.md`, `docs/adr/0088-the-curated-engine.md` | pouring pages from the editorial plan (`backend/app/curated/flow/book.py::compose`) |
-| `backend/app/composition/` | `backend/app/composition/CONTEXT.md` | `docs/composition.md` (superseded for the page model), `harness/harness.toml` | the legacy composer pipeline still used by legacy editions |
 | `backend/app/core/` | `backend/app/core/CONTEXT.md` | `docs/ARCHITECTURE.md`, `docs/extension-seams.md`, `backend/app/core/models/README.md` | pure helpers, preference rules, the ONNX picture models |
 | `backend/app/services/` | `backend/app/services/CONTEXT.md` | `docs/ARCHITECTURE.md`, `docs/user-flows.md` | orchestration, job stages, the persistence boundary |
 | `backend/app/repositories/` | `backend/app/repositories/CONTEXT.md` | `docs/data-model.md`, `docs/schema.md` | the only SQL in the app; the scoping and immutability rules are `AGENTS.md`'s |
@@ -66,9 +65,6 @@ The context files are additive; renames and moves would collide with the unlande
 these wait for the queue to drain:
 
 - split `backend/app/services/` and `backend/app/curated/` by domain;
-- rename the `backend/app/composition/` files whose names lie about their role
-  (`backend/app/composition/walk.py`, `backend/app/composition/layout.py`,
-  `backend/app/composition/plan.py`);
 - build `make where PATH=…` as a reader of facts owned elsewhere (`governs:`, `harness/harness.toml`
   seams, `scripts/explain_targets.py`, `scripts/check_sizes.py` scope, the next doc) — after the
   context files exist, not before;

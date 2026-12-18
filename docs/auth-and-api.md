@@ -1,5 +1,7 @@
 # Auth, roles and API
 
+**TL;DR:** auth flow, roles, API conventions, endpoints and instance configuration in one owner page.
+
 > Source of truth for: auth flow, roles, API conventions, endpoints, instance
 > configuration.
 
