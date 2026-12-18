@@ -98,6 +98,15 @@ valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 
 [[instrument]]
+name = "where"
+entry = "scripts/context_map.py"
+command = "make where"
+timeout = 20
+invoker = "manual: the lane's context reader — routes one repository path to its layer, owner docs, CONTEXT.md and owning tests; `PATH=` is refused because make exports it"
+valid = { args = ["REL=backend/app/curated/flow/book.py"], expect = "text" }
+invalid = { args = [], expect = "refuses" }
+
+[[instrument]]
 name = "owns"
 entry = "scripts/owns.py"
 command = "make owns"

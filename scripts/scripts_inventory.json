@@ -810,11 +810,13 @@
         ],
         "ci": []
       },
-      "selftest": [],
+      "selftest": [
+        "instrument"
+      ],
       "test": "scripts/tests/test_context_map.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_context_map.py"
+        "via": "make where"
       },
       "last_change": "2026-12-18"
     },
