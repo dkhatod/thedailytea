@@ -22,3 +22,15 @@ def reserved_domain(address: str) -> bool:
     """Is the address at a name RFC 2606/6761 reserves for tests and documentation?"""
     domain = address.rsplit("@", 1)[-1].lower()
     return domain in RESERVED_DOMAINS or domain.rsplit(".", 1)[-1] in RESERVED_TLDS
+
+
+# A deliberately invalid test fixture address can be printed inside a pytest nodeid: the
+# signup-rules case builds `a@` + `b` * 250 + `.com`, and the generated taxonomy queue report
+# quotes the whole parameter. A one-letter local part over one repeated domain character is a
+# fixture, never a person's address; a real domain has varied labels.
+REPEATED_LABEL = re.compile(r"^[A-Za-z]@([A-Za-z])\1{15,}\.[A-Za-z]{2,}$")
+
+
+def non_identifying(address: str) -> bool:
+    """Does this address shape fail to identify a person (reserved or synthetic fixture)?"""
+    return reserved_domain(address) or bool(REPEATED_LABEL.match(address))
