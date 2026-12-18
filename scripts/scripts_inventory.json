@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 194,
+  "count": 195,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -1967,7 +1967,7 @@
     "impact": {
       "role": "view",
       "owner": "lake",
-      "lines": 689,
+      "lines": 698,
       "callers": {
         "make": [
           "impact",
@@ -1998,7 +1998,7 @@
         "state": "live",
         "via": "make impact-base"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "impact_deletion": {
       "role": "library",
@@ -3869,6 +3869,7 @@
         ],
         "scripts": [
           "scripts/sabotage_catalogue.py",
+          "scripts/sabotage_catalogue_edges.py",
           "scripts/sabotage_catalogue_gates.py",
           "scripts/sabotage_catalogue_perf.py",
           "scripts/sabotage_selftest.py",
@@ -3917,10 +3918,31 @@
       },
       "last_change": "2026-12-17"
     },
+    "sabotage_catalogue_edges": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 72,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/sabotage_catalogue_gates.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/sabotage_catalogue_gates.py"
+      },
+      "last_change": null
+    },
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 654,
+      "lines": 658,
       "callers": {
         "make": [],
         "scripts": [
@@ -4939,7 +4961,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 404,
+      "lines": 406,
       "callers": {
         "make": [
           "verify-changed"
@@ -4968,7 +4990,7 @@
         "state": "live",
         "via": "make verify-changed"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "verify_commit": {
       "role": "gate",
