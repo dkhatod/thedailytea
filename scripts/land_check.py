@@ -2,8 +2,9 @@
 
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
 sequences the verbs the tree already owns -- `verify_changed.py` (the owner tests by the diff),
-the parity trio, `check_sizes.py --changed`, the static delta, the pins re-derived from this tree,
-and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code. Exit 0
+the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta, the pins
+re-derived from this tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step
+with its exit code. Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
@@ -58,6 +59,7 @@ import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibli
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
@@ -409,9 +411,7 @@ def run_checks(
         ),
         (
             "sizes",
-            lambda: _code_summary(
-                _step("sizes", (python, "scripts/check_sizes.py", "--changed", base), root, run)
-            ),
+            lambda: _code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
         ),
         (
             "static delta",

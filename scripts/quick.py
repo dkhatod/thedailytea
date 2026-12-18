@@ -95,6 +95,7 @@ sys.path.insert(0, str(ROOT))
 
 import quick_affected  # noqa: E402  # pyrefly: ignore[missing-import] - same directory
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The same base every lane's scoped gate uses. `origin/main` cannot be green in a shared
 #: checkout (it lints the gitignored `harness-local/**`), and a lane's question is "mine".
@@ -430,10 +431,7 @@ def stage_sizes(*, base: str) -> Stage:
     stage = Stage("sizes", STAGE_BUDGET["sizes"])
     started = time.perf_counter()
     budget = STAGE_BUDGET["sizes"] * 3
-    code, out = sh(
-        ["uv", "run", "python", "scripts/check_sizes.py", "--changed", base],
-        timeout=budget,
-    )
+    code, out = sh(["uv", "run", "python", *sizes_argv(base)], timeout=budget)
     stage.seconds = time.perf_counter() - started
     stage.measured = True
     for line in out.splitlines():

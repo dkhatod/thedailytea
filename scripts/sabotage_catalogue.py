@@ -21,6 +21,7 @@ reason. That is a written gap, never a silent one (the precedent is
 from __future__ import annotations
 
 from sabotage import Entry  # pyrefly: ignore[missing-import]
+from verdict_sources import sizes_argv  # pyrefly: ignore[missing-import]
 
 PYPROJECT = "pyproject.toml"
 ARCH = "uv run pytest backend/tests/test_architecture.py"
@@ -187,11 +188,10 @@ ENTRIES: tuple[Entry, ...] = (
         target=SIZE_TARGET,
         find=SIZE_ANCHOR,
         replace=SIZE_PAD + "\n" + SIZE_ANCHOR,
-        gate="uv run python scripts/check_sizes.py --changed --base HEAD",
+        gate="uv run python " + " ".join(sizes_argv("HEAD")),
         expect="over budget",
-        note="the lane's size answer, with `--base HEAD` named: a clean tree and no lane claim "
-        "make the bare form refuse to measure (exit 2, no claim), which is honest and useless as "
-        "a gate -- green in a claimed checkout, BASELINE RED in a detached worktree (15 Dec).",
+        note="one base for both flags: a clean tree and no lane claim refuse to measure (exit 2), "
+        "so this gate is green only in a claimed checkout, BASELINE RED in a detached worktree.",
     ),
     Entry(
         name="verify-static-changed-target",
