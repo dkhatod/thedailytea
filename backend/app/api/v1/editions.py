@@ -402,7 +402,6 @@ async def get_edition(
     return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 
-
 @router.get("/editions/{edition_id}/cuts")
 async def get_edition_cuts(
     edition_id: uuid.UUID,

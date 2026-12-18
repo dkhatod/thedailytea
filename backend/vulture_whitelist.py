@@ -111,66 +111,82 @@ _ = READ_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:25)
 IGNORED_FIELDS = None
 _ = IGNORED_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:27)
 
-# `unverified` — a PaywallCounts field serialised by the API response, read by clients not this scan. Vulture scan-set false positive.
+# why: `unverified` is a serialised PaywallCounts field read by clients, not this scan · vulture
+# why: vulture cannot see client-side reads, so this scan-set hit is a false positive · vulture
 unverified = None
 _ = unverified  # unused variable (backend/app/core/paywall.py:88)
 
-# `content_height_px` — a beat frame field read by offer/book and the render tests. Vulture scan-set false positive.
+# why: `content_height_px` is a beat-frame field read by offer/book and the render tests · vulture
+# why: the scan-set has no caller for a render-test read, so this flag is a false positive · vulture
 content_height_px = None
 _ = content_height_px  # unused variable (backend/app/curated/flow/beat/forms.py)
 
-# `block_end` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `block_end` is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 block_end = None
 _ = block_end  # unused variable (backend/app/schemas/editions.py:97)
 
-# `block_start` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `block_start` is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 block_start = None
 _ = block_start  # unused variable (backend/app/schemas/editions.py:96)
 
-# `block_key` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `block_key` is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 block_key = None
 _ = block_key  # unused variable (backend/app/schemas/editions.py:89)
 
-# `col_span` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `col_span` is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 col_span = None
 _ = col_span  # unused variable (backend/app/schemas/editions.py:87)
 
-# `continued_from_page` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `continued_from_page` is a pydantic response field serialised dynamically, not read · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 continued_from_page = None
 _ = continued_from_page  # unused variable (backend/app/schemas/editions.py:94)
 
-# `continues_on_page` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `continues_on_page` is a pydantic response field serialised dynamically, not read · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 continues_on_page = None
 _ = continues_on_page  # unused variable (backend/app/schemas/editions.py:93)
 
-# `held_back` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `held_back` is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 held_back = None
 _ = held_back  # unused variable (backend/app/schemas/editions.py:152)
 
-# `paid` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# why: `paid` is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 paid = None
 _ = paid  # unused variable (backend/app/schemas/editions.py:120)
 
-# `needed_mb` — an Admission dataclass field read by tests and the worker log, outside this scan set. Vulture scan-set false positive.
+# why: `needed_mb` is an Admission dataclass field read by tests and the worker log · vulture
+# why: the scan-set has no caller outside it, so this flag is a false positive · vulture
 needed_mb = None
 _ = needed_mb  # unused variable (backend/app/services/picture_admission.py:30)
 
-# `record_quality` — called by the picture tests and the owed loop via import in another module pattern; test-facing API. Vulture scan-set false positive.
+# why: `record_quality` is called by picture tests and the owed loop in another module · vulture
+# why: the scan-set cannot see this test-facing API, so the flag is a false positive · vulture
 record_quality = None
 _ = record_quality  # unused function (backend/app/services/picture_sizes.py:126)
 
-# `count_owed` — called by backend/tests/test_picture_owed_states.py (test-facing API). Vulture scan-set false positive.
+# why: `count_owed` is called by backend/tests/test_picture_owed_states.py tests · vulture
+# why: the scan-set cannot see this test-facing API, so the flag is a false positive · vulture
 count_owed = None
 _ = count_owed  # unused function (backend/app/services/picture_slice.py:206)
 
-# body_text - a pydantic response-model field: serialised dynamically. Vulture scan-set false positive.
+# why: body_text is a pydantic response field serialised dynamically, not read in code · vulture
+# why: the scan-set cannot see the serialiser, so this flag is a false positive · vulture
 body_text = None
 _ = body_text  # unused variable (backend/app/api/v1/recipes.py:73)
 
-# FREE - enum member carried in the @60 baseline at its pre-cutover path composition/paywall.py. Vulture scan-set false positive.
+# why: FREE enum member carried in the @60 baseline at old path composition/paywall.py · vulture
+# why: the scan-set cannot see the enum member use, so this flag is a false positive · vulture
 FREE = None
 _ = FREE  # unused variable (backend/app/core/paywall.py:54)
 
-# PREVIEW - enum member carried in the @60 baseline at its pre-cutover path composition/paywall.py. Vulture scan-set false positive.
+# why: PREVIEW enum member carried in the @60 baseline at old path composition/paywall.py · vulture
+# why: the scan-set cannot see the enum member use, so this flag is a false positive · vulture
 PREVIEW = None
 _ = PREVIEW  # unused variable (backend/app/core/paywall.py:63)

@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.curated.contracts.common import SCHEMA_VERSION
-from app.repositories.page_plans import EditionPagePlanRepo
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import make_user
