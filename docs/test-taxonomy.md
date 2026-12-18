@@ -19,8 +19,8 @@ make test-taxonomy ARGS=--propose      # which modules to map next, with measure
 
 **Nothing is deleted by any of this.** The queue is a list an owner rules on. `make test-value
 ARGS=--deletion-queue` shows every redundant/unproven row from the live measurement *before* the
-taxonomy's detector gate (501 today → 414 committed: 146 redundant + 355 unproven live, the 87
-extra unproven rows are dropped by the gate) with their rule, evidence and replacement candidate;
+taxonomy's detector gate (501 today → 414 committed: 0 redundant + 501 unproven live, the 87
+extra unproven rows are dropped by the gate) with their rule, evidence and candidate lead;
 this page owns the committed queue, its pin and the ratchet over it.
 
 ## The five classes, and what the deletion rule does with each
@@ -28,8 +28,8 @@ this page owns the committed queue, its pin and the ratchet over it.
 | class | what it means | deletion rule |
 |---|---|---|
 | `load-bearing` | a unique kill, a defect catch, a refusal code, or a declared reason earns it | **never queued** — something measured names what it protects |
-| `redundant` | another test covers every break it notices (a strict-subset kill-set, or a twin whose costlier side is named) | **queued** — a named twin already holds the kill |
-| `unproven` | inside a module a kill map covers, and no signal earned it | **queued** — this is the mirror of the code: it fails with the code, passes with the code, and no reader sees the difference |
+| `redundant` | a body-identical twin (same canonical AST body and kill-set) whose costlier/unknown-cost side is named | **queued** — the named body twin already holds the kill |
+| `unproven` | inside a module a kill map covers, and no signal earned it; a kill-set subset or shadow with a different body is only a candidate lead in `unseen`, never a warrant | **queued** — this is the mirror of the code: it fails with the code, passes with the code, and no reader sees the difference |
 | `declared` | exempted by a comment that states a reason | **never queued** — a declaration without a reason exempts nothing |
 | `unmeasured` | no kill map reaches this file: the model is blind here, not exonerating | **never queued, and never pinned** — this class may fall only by measuring a module |
 
@@ -119,16 +119,20 @@ rows by how many distinct mutants their file noticed:
 
 **226 of the 637 rows (35 %) rest on their file noticing exactly one mutant** — a sibling noticed the
 break, not the test — and 207 rest on five or more. Read a low-share row as *not contradicted*,
-not as a proved mirror. The 261 `redundant` rows split 13 named kill-set twins and 248 `subset`
-rows; in 82 of the subset rows the test's **own** distinct kills are exactly one mutant (49 of them
-the keeper `test_an_animation_is_measured_from_the_files_own_frames`, 19 `test_healthz_is_liveness`),
-which is the generic-mutant pattern a `subset` row must not be trusted on — a `subset` row is a
-candidate, not a proof. An earlier revision of this page said 54, because `kill_share` counted
+not as a proved mirror. **The subset-rule tightening makes `redundant` a body-identical twin
+only:** the 261 rows that read `redundant` at 637 under the old rule (13 named kill-set twins and
+248 `subset` rows) were a false warrant — in 82 of the subset rows the test's **own** distinct
+kills are exactly one mutant (49 of them the keeper
+`test_an_animation_is_measured_from_the_files_own_frames`, 19 `test_healthz_is_liveness`), the
+generic-mutant pattern a `subset` row must not be trusted on — and are now `unproven`
+candidates, with a kill-set subset or shadow reported as `candidate replacement only:` in
+`unseen`. The queue re-derived at the merged tip is **0 redundant + 637 unproven** (both classes
+queue, so the pin holds). An earlier revision of this page said 54, because `kill_share` counted
 killer nodeids rather than distinct mutants: a mutant killed by three tests in one file added three
 to that file's share, which inflated every number and hid precisely the weak rows an owner needs to
 see first. The bug was found by printing the distribution and seeing a share of 97 against a map that
 judged 44. A second implementation recounting from the raw maps agrees with the committed file on
-all 414 rows. The recount at 637 rows keeps the same method: 226 weak, 411 at two or more.
+every row. The recount at 637 rows keeps the same method: 226 weak, 411 at two or more.
 
 Narrowing the rule from the file to the test needs per-test line ranges. That machinery **exists**
 — `test_coverage(run_id, nodeid, source_file, line_ranges, sha, runner)` is in the lake, and
@@ -306,7 +310,7 @@ gate a commit.
 26 680 lake rows, none carrying a duration — so the queue could not be ranked by cost and every row
 printed "cost unknown (never cheap)". The shared lake
 (`.cache/tdt-visibility/visibility.duckdb` at the main checkout) now holds **143 612 rows, 4 411
-tests with a duration**; **233 of the 414 committed queue rows carry `seconds`**, and the queue is
+tests with a duration**; **609 of the 637 committed queue rows carry `seconds`**, and the queue is
 ranked dearest-first (4.10 s, 1.82 s, …) instead of alphabetically. The rest still print "cost
 unknown", which is never treated as cheap. Regenerate with `--lake` **and** `--memory` pointing at
 the shared cache: a worktree without the lake wrote `signals.cost.present: false` and 416
@@ -335,13 +339,17 @@ census entry went too; `test_the_default_preset_is_valid` stays), and
 fixture (`photograph_like`) and assertion are byte-identical to
 `test_a_plain_picture_states_no_baked_text` in `test_picture_facts_9.py` (that copy stays: set 10 skips
 without the OCR model, set 9 does not). The pin in `scripts/test_taxonomy.py`, the committed queue and
-`make test-taxonomy ARGS=--check` all moved together; the suite stayed green. **The other `redundant`
-rows are NOT pruned**: the 82 `subset` rows whose own test kills one mutant, and most of the 166
-whose test kills two or more, rest on a generic mutant (`negate` in `picture_quality.py` at line 213
-for 49, `cmp` in `layouts.py` at lines 174 and 198 for 79, `cmp` in `matte.py` at line 204 for 6, and
-the app-import mutants of `config.py`/`main.py` that any test importing the app kills) that many
-tests kill incidentally; their named replacements assert other behaviour and would not catch their
-breaks.
+`make test-taxonomy ARGS=--check` all moved together; the suite stayed green.
+
+**A kill-set shadow is a candidate, not a redundancy warrant.** The 146 `redundant` rows that
+rested on a single generic mutant (`negate` in `picture_quality.py` at line 213 for 49, `cmp` in
+`layouts.py` at lines 174 and 198 for 79, `cmp` in `matte.py` at line 204 for 6, the 12 chained
+rows, and the app-import mutants of `config.py`/`main.py` that any test importing the app kills)
+were a false warrant and are now `unproven` candidates: a redundancy warrant is accepted only for
+a **body-identical twin** (same canonical AST body and kill-set), and a kill-set subset or shadow
+with a different body is reported as `candidate replacement only:` in `unseen`. The queue was
+re-derived at the merged tip: **0 redundant + 637 unproven** (both classes queue, so the pin is
+unchanged; the move is class honesty, not deletion).
 
 ## The ratchet, and what it refuses to pin
 

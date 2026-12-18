@@ -1,5 +1,10 @@
 # Development setup
 
+**TL;DR:** `make setup` installs uv, Node 26+ and the pinned Python, asks where the app and the
+test suite connect, writes `.env` and verifies the install by running the test suite and the
+architecture contracts. Development defaults to a local Postgres container, one worker per
+database; the Anti-patterns list is the short version of the non-negotiables.
+
 For the project overview and self-hosting status, see the [README](../README.md).
 
 ## Setup

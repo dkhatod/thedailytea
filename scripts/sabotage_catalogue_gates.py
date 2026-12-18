@@ -155,6 +155,19 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "command bare. The same lie, one name over, must be red by file and line.",
     ),
     Entry(
+        name="verify-static-citation-sweep",
+        guard="Makefile::SCOPED_STATIC::uv run python scripts/check_doc_citations.py",
+        target="Makefile",
+        find=" && uv run python scripts/check_doc_citations.py",
+        replace="",
+        gate="uv run pytest scripts/tests/test_static_changed.py -q",
+        expect="the lane gate does not run the doc-citation sweep",
+        note="review extraction-probes-1-pass2 followup 2: the sweep rode verify-docs and the "
+        "suite but not the lane's SCOPED_STATIC, so verify-static-changed stayed green for 51 "
+        "files while check_doc_citations exited 1 on a root page's citation. Drop the command "
+        "from the line and the owning test must be the red, not the next review.",
+    ),
+    Entry(
         name="impact-depth-boundary",
         guard=f"{IMPACT_TESTS}::test_the_documented_depth_is_the_boundary_and_one_edge_past_it_is_cap_hit",
         target=IMPACT,
@@ -522,8 +535,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-pin-ratchet",
         guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
         target="scripts/blind_pins.json",
-        find='"pinned": 15,',
-        replace='"pinned": 16,',
+        find='"pinned": 14,',
+        replace='"pinned": 15,',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_the_pinned_inventory_may_only_shrink -q",
         expect="reviewed ceiling",

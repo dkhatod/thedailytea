@@ -67,7 +67,6 @@
     "docs/connect-spotify.md": 14150,
     "docs/curated-edition-page-kit.md": 34574,
     "docs/data-model.md": 37210,
-    "docs/development-setup.md": 24960,
     "docs/lanes.md": 27547,
     "docs/mockups/curated-edition/README.md": 20346,
     "docs/notebook-source-discovery-design.md": 17226,
@@ -81,10 +80,9 @@
     "docs/reader-rebuild-design.md": 28262,
     "docs/reading-notebook-design.md": 16966,
     "docs/schema.md": 45822,
-    "docs/style-authoring.md": 12695,
-    "docs/testing-and-deployment.md": 16926
+    "docs/style-authoring.md": 12695
   },
-  "pinned": 83,
+  "pinned": 81,
   "read_cut_bytes": 8192,
   "schema": 1,
   "scope": "tracked *.md under docs/, every tracked AGENTS.md, and root README.md/CONTRIBUTING.md/SECURITY.md",

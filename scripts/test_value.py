@@ -22,8 +22,9 @@ unproven and the tool is still green, because reporting is the product — nothi
 
     load-bearing  it kills a mutant no other test kills, catches a replayed defect, asserts a
                   refusal code, or declares itself smoke/perf/oracle with a reason
-    redundant     another test covers every break it notices (its kill-set is a strict subset,
-                  or a twin with the costlier/unknown-cost side named as the candidate)
+    redundant     a body-identical twin (same canonical AST body and kill-set) names the
+                  costlier/unknown-cost side as the candidate. A kill-set subset or shadow with
+                  a different body is only a candidate lead in `unseen`, never a warrant
     unproven      inside a module a kill map covers, and none of the four signals earned it
     unmeasured    no kill map reaches this test at all: the model is BLIND here, not exonerating.
                   Reporting this as "unproven" would hand a reader a deletion list built from
@@ -62,6 +63,11 @@ sys.path.insert(0, str(SCRIPTS))
 
 import value_report  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+from test_redundancy import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    body_signatures,
+    file_of,
+    redundancy,
+)
 from value_report import PROMISE, TENTHS  # noqa: E402  # pyrefly: ignore[missing-import]
 from value_signals import (  # noqa: E402  # pyrefly: ignore[missing-import]
     APP,
@@ -216,10 +222,6 @@ def _codes_for(
     return tuple(sorted(file_codes)), "file" if file_codes else ""
 
 
-def file_of(nodeid: str) -> str:
-    return nodeid.split("::", 1)[0]
-
-
 def area_of(nodeid: str) -> str:
     """`…/test_curated_book.py::<test>` -> `<dir>:curated`. Named, not guessed: no globbing."""
     file = file_of(nodeid)
@@ -239,8 +241,10 @@ def build_rows(
     seconds: dict[str, float],
     flake: dict[str, str],
     peaks: dict[str, int],
+    tests: Sequence[Path] = (),
 ) -> list[Row]:
     shared, owned, _judged = kill_sets(documents)
+    bodies = body_signatures(tests, sorted(shared))
     by_owner = _owner_codes(owners)
     rows: list[Row] = []
     for nodeid in nodeids:
@@ -260,7 +264,7 @@ def build_rows(
             "kills": len(kills),
         }
         built = Row(nodeid=nodeid, area=area_of(nodeid), klass="", reason="", **row)
-        rows.append(_classify(built, file, measured, shared, seconds))
+        rows.append(_classify(built, file, measured, shared, seconds, bodies))
     return rows
 
 
@@ -281,6 +285,7 @@ def _classify(
     measured: set[str],
     shared: dict[str, frozenset[str]],
     costs: dict[str, float],
+    bodies: dict[str, str],
 ) -> Row:
     unseen: list[str] = []
     if row.unique:
@@ -303,11 +308,13 @@ def _classify(
         " outside those mutants are not counted"
     )
     unseen.append(PROMISE)
-    twin, keeper = _redundancy(row.nodeid, shared, measured, costs)
+    twin, keeper, candidate = redundancy(row.nodeid, shared, measured, costs, bodies)
     if twin and not keeper:
         return _with(row, "redundant", twin, unseen)
     if twin:
         unseen.append(twin)
+    if candidate:
+        unseen.append(candidate)
     return _with(row, "unproven", "no-signal-in-a-measured-module", unseen)
 
 
@@ -332,32 +339,6 @@ def _with(row: Row, klass: str, reason: str, unseen: Sequence[str] = ()) -> Row:
 
 def _modules(shared: dict[str, frozenset[str]], nodeid: str) -> int:
     return len({one.split("::", 1)[0] for one in shared.get(nodeid, ())})
-
-
-def _redundancy(
-    nodeid: str, shared: dict[str, frozenset[str]], measured: set[str], costs: dict[str, float]
-) -> tuple[str, bool]:
-    """A named twin or superset, or "".
-
-    Equal kill-sets are twins: the keeper is the side whose cost is *known* and lower, because an
-    unknown cost is not a cheap cost. A strict subset loses to its superset.
-    """
-    mine = shared.get(nodeid, frozenset())
-    if not mine:
-        return "", False
-    for other, theirs in shared.items():
-        if other == nodeid or file_of(other) not in measured:
-            continue
-        if mine < theirs:
-            return f"subset: {other} kills all {len(mine)} of its mutants and more", False
-    twins = sorted(other for other, theirs in shared.items() if theirs == mine and other != nodeid)
-    if not twins:
-        return "", False
-    group = sorted({nodeid, *twins})
-    keeper = sorted(group, key=lambda one: (costs.get(one) is None, costs.get(one) or 0.0, one))[0]
-    if keeper == nodeid:
-        return f"twin-keeper of {len(mine)} identical kill(s): {', '.join(twins)}", True
-    return f"twin: same {len(mine)} kill(s) as {keeper}", False
 
 
 def _tree() -> tuple[str, bool]:
@@ -488,6 +469,7 @@ def measure(
         seconds=seconds,
         flake=flake,
         peaks=peaks,
+        tests=tests,
     )
     stale = sum(1 for nodeid in catches if nodeid not in set(nodeids))
     tree, dirty = _tree()

@@ -30,7 +30,9 @@ from . import cut_trace
 from .choices import Composed, Variant
 from .errors import FlowError
 from .page_keep import keeps_pages
+from .settle_caps import _written_back
 from .settle_ends import _depth, _fill_settled, _lower_to_paragraphs, _section_ends
+from .settle_guard import FloorGuard
 from .settle_measure import (
     _body_pages,
     _desk_page_cap,
@@ -54,6 +56,7 @@ def settle_winner(
     compose: Compose,
     pinned: Pinned,
     cut_ends: Mapping[str, int] | None = None,
+    badness: Callable[[PagePlan], float | None] | None = None,
 ) -> PagePlan:
     """Compose again with the ledger each printed page states, then return the book.
 
@@ -66,12 +69,13 @@ def settle_winner(
     them — no page-count cap, no fill ladder, only the ratchets that can shorten (ruling D134).
     """
     decides = not cut_ends
+    guard = FloorGuard(style, winner.paper, badness)
 
     def again(caps: Mapping[str, int] | None) -> PagePlan:
         """The settled paper: the same choice when there is one, else the walk."""
         if winner.candidate is None:
-            return compose(plan, True, caps, variants).paper
-        return pinned(plan, winner, caps)
+            return guard(compose(plan, True, caps, variants).paper)
+        return guard(pinned(plan, winner, caps))
 
     stable = 0
     caps: dict[str, int] = dict(cut_ends or {})
@@ -342,20 +346,6 @@ def _under_floor(plan: EditorialPlan, style: Style, paper: PagePlan) -> tuple[st
         and _body_pages(paper, item_id) > 1
         and _fill_share(paper, style, item_id) < floor
     )
-
-
-def _written_back(caps: Mapping[str, int], paper: PagePlan) -> dict[str, int]:
-    """The caps with every printed body's end, so no pass prices a cut the page did not reach.
-
-    A record states the block the pages printed, and the byline states the minutes of that
-    prefix; when a pass asked for a later end than the frame could set, the next pass must
-    state the printed end, not the request (ruling 11, 30 November 2026).
-    """
-    out = dict(caps)
-    for item_id, body in paper.printed_bodies.items():
-        if out.get(item_id, body.end_block) != body.end_block:
-            out[item_id] = body.end_block
-    return out
 
 
 #: How many of the editor's endings one underfilled body may try on each side of the one

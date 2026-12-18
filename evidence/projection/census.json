@@ -326,7 +326,8 @@
    "functions": [],
    "prints": 4,
    "targets": [
-    "verify-docs"
+    "verify-docs",
+    "verify-static-changed"
    ],
    "importers": [
     "harness/scenarios/observe.py"
@@ -455,7 +456,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 435,
+   "lines": 434,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -1526,7 +1527,7 @@
     "receipts",
     "taxonomy"
    ],
-   "lines": 647,
+   "lines": 651,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -1573,7 +1574,7 @@
    "ir": [
     "collected"
    ],
-   "lines": 692,
+   "lines": 674,
    "tool": "",
    "cls": "different",
    "why": "measures test worth; the page is value_report.py"
@@ -2015,11 +2016,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 110,
+   "total": 111,
    "code": 45,
    "docs": 12,
    "tests": 21,
-   "records": 32,
+   "records": 33,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2159,11 +2160,11 @@
    ]
   },
   "tip-audit": {
-   "total": 142,
+   "total": 151,
    "code": 29,
    "docs": 4,
    "tests": 17,
-   "records": 92,
+   "records": 101,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3089,7 +3090,7 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 82,
+  "tip-audit checks": 83,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -3107,7 +3108,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20175,
+  "explain map": 20179,
   "explain one gate": 1337
  },
  "explain_catalogue": {
@@ -3132,7 +3133,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41650,
+  "orphan_lines": 41635,
   "views_without_ir": 0
  }
 }

@@ -11,8 +11,8 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from .common import CuratedModel, Dpi, HexColour, Px, TypePx
-from .form_route import FormIds
+from .common import CuratedModel, Dpi, Px
+from .token_values import Tokens as Tokens  # re-exported for existing callers
 from .type_spec import TypeSpec
 
 #: How much of the page a page that prints no running head takes back (page kit §2, §7.6).
@@ -135,34 +135,3 @@ class Frame(CuratedModel):
                 f"the content width {self.content_px}"
             )
         return self
-
-
-class Tokens(CuratedModel):
-    """Colour and space. Four spacing values and no others (page kit §7.1)."""
-
-    colours: dict[str, HexColour] = Field(default_factory=dict)
-    spacing_px: list[Px] = Field(min_length=1)
-    floor_px: Px = Field(default=11, description="Nothing a reader reads is smaller.")
-    furniture_floor_px: TypePx = Field(
-        default=10.5,
-        description=(
-            "Nothing the paper uses to FIND a page is smaller: a label, a folio, a figure line "
-            "is furniture, located rather than read (the 24 Nov ruling)."
-        ),
-    )
-    rule: dict[str, float] = Field(
-        default_factory=dict,
-        description=(
-            "The three rule tones as a share of the page's own type: hair, mid, head "
-            "(`tokens.json` `rule`). Empty on a style stored before the tones were data."
-        ),
-    )
-    cap_height_px: Px = Field(
-        default=11,
-        description=(
-            "The body face's cap height: the size of a drawn printer's mark, which is a "
-            "rule box rather than a glyph (owner ruling, 23 November)."
-        ),
-    )
-    #: The token sheet's form map, keyed by id. Values only; a token selects nothing.
-    form: FormIds = Field(default_factory=lambda: FormIds(root={}))

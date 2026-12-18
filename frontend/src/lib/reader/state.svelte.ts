@@ -683,8 +683,9 @@ export class ReaderState {
 
 	/**
 	 * Record that the article was opened from this paper (ADR-0096 §3c). Only an edition that
-	 * names its id counts: a sample edition and the Library's reader have none, so an item opened
-	 * from search is never recorded as an outcome. A failed call is dropped on purpose.
+	 * names its id counts: the Library's reader and any edition read without an API id have
+	 * none, so an item opened from search is never recorded as an outcome. A failed call is
+	 * dropped on purpose.
 	 */
 	private recordOpen(item: EditionItem) {
 		const editionId = this.source.editionId;
