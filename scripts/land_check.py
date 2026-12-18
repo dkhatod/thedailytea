@@ -301,24 +301,27 @@ def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> 
     """
     if dirty(root, run):
         return 1, "tree is dirty — commit first, then re-derive the pins"
+    code, said = 0, ""
     if pins_only:
         # `scripts/rederive.py` is at its recorded budget, so the mode lives in the caller that
         # asked for it: `land_precheck.tree_pins` calls rederive's own three tree-derived steps.
         import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
 
         code, said = land_precheck.tree_pins(root)
-        if code != 0:
-            return code, f"a tree-derived pin needs a look — {said}"[:200]
-        ran = None
     else:
         ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
-    if ran is not None and ran.code != 0:
-        tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
-        return ran.code, tail[-1][:160] if tail else f"rederive exited {ran.code}"
+        code = ran.code
+        if code != 0:
+            tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
+            said = tail[-1][:160] if tail else f"rederive exited {code}"
+    # The diff is read before the exit code: a pin the run rewrote is the answer a lander can act
+    # on (the file, named), and a hand-decision refusal is the same run's second half.
     diff = git(root, "diff", "--name-only", run=run)
-    moved = [one for one in diff.stdout.splitlines() if one.strip()]
+    moved = [one for one in str(diff.stdout).splitlines() if one.strip()]
     if moved:
         return 1, f"stale pin(s) rewritten ({', '.join(moved)}) — commit the re-derivation"
+    if code != 0:
+        return code, said or f"rederive's tree-derived pins exited {code}"
     mode = " --pins-only" if pins_only else ""
     return 0, f"pins match this tree (rederive{mode} byte-identical)"
 

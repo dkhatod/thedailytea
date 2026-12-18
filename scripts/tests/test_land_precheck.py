@@ -360,7 +360,7 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Pa
         ran, took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "derived-pins")
-        assert "EXPECTED" in line and "test_script_cli_imports.py" in line
+        assert "stale pin(s) rewritten" in line and "test_script_cli_imports.py" in line
         assert took < 90, f"the pins stage took {took:.1f} s"
 
 
