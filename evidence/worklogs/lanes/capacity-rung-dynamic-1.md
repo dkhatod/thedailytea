@@ -12,7 +12,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 8b4a44baa", "exit": 0, "why": "static delta PASS: 0 introduced, 11 pre-existing"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 8b4a44baa", "exit": 0, "why": "seam exit 0: no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "uv run python -c '... load_profile() x200 ...' (with and without MEMGUARD_CPU_BUDGET=5)", "exit": 0, "why": "load timing: 1.702 ms/load plain, 1.986 ms/load with env rung"}
-{"t": null, "stamp": "none", "cmd": "make walls-refresh ARGS=--detach; uv run python scripts/rederive.py", "exit": 0, "why": "pending after final commit; receipt in report"}
+{"t": null, "stamp": "none", "cmd": "make sabotage (exposed 3 BASELINE RED from stale context-map)", "exit": 2, "why": "wall red: context-map.json differed after docs change; fixed with context_map.py --write"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write && --check", "exit": 0, "why": "context-map green"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh ARGS=--detach; uv run python scripts/rederive.py", "exit": 0, "why": "final refresh after last content commit; receipt in report"}
 ```
 
 ## Where this lane started

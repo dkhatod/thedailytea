@@ -21,6 +21,10 @@
   house `proc.run` + fcntl slot lock, so spawn-pins and suppression counts are unchanged.
 - parity 77 passed; parameter-proofs 17 proved 0 red; capacity tests 55 passed.
 
+## Context map
+- evidence/context-map.json refreshed after docs edits (`context_map.py --write`); committed before
+  final walls refresh so sabotage baseline is green.
+
 ## Next command
 - `make walls-refresh ARGS=--detach` after this commit; commit only `scripts/tip_stamps.json`;
   `uv run python scripts/rederive.py`; `make tip-audit ARGS=--require-tip`; `make verify-changed
