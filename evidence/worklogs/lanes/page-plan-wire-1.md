@@ -322,3 +322,68 @@ the non-DB selection only, not that the pass-2 DB failures stopped. With a fresh
 standalone). All 3 failures reproduce on base `682f0295c` with its own fresh DB — pre-existing, not lane-caused; the
 owning backend 11 files / 83 passed ran with a DB. Vitest 26 files / **259 passed**, Playwright `read-path.e2e.ts`
 **3 passed**.
+
+---
+
+## Pass 4 — closing the review's six non-blocking followups
+
+Started from `lane/page-plan-wire-1-pass3` (`488c66d0f`); merged `origin/land/final5` (**`d07086b32`**, 5 derived
+conflicts: `docs/concepts.md`, `docs/projection-layer-design.md`, `evidence/projection/census.json`,
+`scripts/tests/test_check_sizes_write_tree.py`, `scripts/tip_stamps.json`). Took land's side on all five and
+rederived on clean commits: census 100, EXPECTED 190, reachable 338 live / 9 manual / 1 one-shot / 0 orphan, walls
+re-read green at the final tree (sabotage 59/59, parameter-proofs 17/17, scenarios 49, parity 76; 0/4 stale).
+
+**Followups closed.**
+1. **`/plan/wire?encoding=identity` under `Accept-Encoding: gzip`**: `ApiGZipMiddleware`
+   (`backend/app/http_compression.py`) excludes the wire route by path suffix, so `encoding=identity` stays canonical
+   JSON with no `Content-Encoding` and its identity strong ETag; the gzip branch stays stored bytes,
+   `application/gzip`, stored strong ETag, no CE and `X-Plan-Encoding`. Test:
+   `backend/tests/test_edition_plan_wire.py::test_the_wire_identity_branch_is_never_gzipped_by_middleware`
+   (red-first, failed with `content-encoding: gzip` under the identity tag; mutation `WIRE_PATH_SUFFIX=/plan/never`
+   reds it again).
+2. **`acceptsGzip` RFC 9110 precedence**: `frontend/src/lib/server/httpCache.ts` resolves an explicit `gzip` entry
+   before `*` (q=0 rejects). Tests in `httpCache.test.ts`: `gzip;q=0, *` false, `gzip;q=0, *;q=1` false,
+   `identity;q=0, *` true, `gzip;q=0.5, *;q=0` true, `*;q=0` false, `*` true, `gzip;q=0.5` true (red-first on
+   `gzip;q=0, *`; mutation removing the precedence branch reds it again).
+3. **Restored dropped 304 test**: `backend/tests/test_edition_read_path.py::test_conditional_list_and_cuts_answer_304`
+   restored from `682f0295c` with weak shared-tag (`W/"…"`) assertions for list and cuts; mutation `if tag == base`
+   → `if False and tag == base` in `http_caching.if_none_match_matches` reds it (200 != 304).
+4. **Worklog wording**: the pass-3 paragraph above now states `TEST_DATABASE_URL`-unset for 840 passed / 513 skipped
+   and cites the fresh-DB 1347 passed / 4 failed / 2 skipped result with the 3 failures reproduced on base `682f0295c`.
+5. **Stale citations**: `docs/composition-engine-operating.md` now cites `frontend/src/lib/server/editions.ts:112,137-140`
+   (`edition.planUrl = planUrlFor(...)`, `planUrlFor`) and `frontend/src/lib/reader/state.svelte.ts:840,843`
+   (`selectFrame`, `width < 700`); `uv run python scripts/check_doc_citations.py` exit 0 (287 whole paths).
+6. **Duplicate `Vary: Accept-Encoding`**: deduped in `ApiGZipMiddleware` (`_one_vary` / `_single_vary`) instead of
+   accepting it; test `test_identity_reads_name_accept_encoding_in_vary_once` asserts exact `Accept-Encoding` for
+   `/v1/editions/{id}`, `/plan` and `/plan/wire?encoding=identity`; mutation removing the send wrapper reds it
+   (`Accept-Encoding, Accept-Encoding`). `docs/auth-and-api.md` states the wire opt-out and the one Vary token.
+
+**Foundation repairs required by the merged land gates.** Vulture @60 ratchet (added in land `a593d6de5`, after the
+pass-3 base) was red at `d07086b32` with 10 new findings in land files (reproduced on a clean `d07086b32` archive)
+and 6 from this lane's route handlers/reader-plan test-facing constants. All 16 are proven false positives
+(FastAPI/pydantic framework callbacks, pydantic schema fields, or callers in plugins/scripts/tests outside vulture's
+`backend/app` scan set) and are whitelisted in `backend/vulture_whitelist.py` with mechanism notes; `vulture_ratchet`
+now reports 0 new / 7 stale-baseline notices. Declaring the whitelist's real consumer in `harness/harness.toml`
+`[[visibility.data_edges]]` (`scripts/tests/test_vulture_ratchet.py`) retired its blind pin (`scripts/blind_pins.json`
+15 → 14, `BLIND_PINNED` 15 → 14) and anchored the blind-pin sabotage mutant at 14 → 15
+(`scripts/sabotage_catalogue_gates.py`); `impact` no longer falls back to the whole suite for a whitelist edit. The
+import-linter config carried stale `app.curated.fanout -> app.config` ignores for a module absent at `d07086b32`
+(`lint-imports` failed on base); the 4 ignores are removed (`pyproject.toml`), `lint-imports` reports 15 kept / 0
+broken and the seam gate 4 checks passed (api, schema).
+
+**Checks (pass 4, final tree).** Owning backend 11 files **86 passed** (with `TEST_DATABASE_URL` fresh DB at head
+0043); owning vitest 5 files + identity/Print 2 files **60 passed**; `read-path.e2e.ts` **3 passed**; `npm run check`
+0 errors / 3 pre-existing warnings; `make check-sizes-changed BASE=d07086b32` **0 over budget, 0 over ceiling**;
+`make verify-static-delta BASE=d07086b32` **PASS** (ruff/format/pyrefly 0 introduced, 0 pre-existing);
+`verify-static-changed BASE=d07086b32` green (10.0 s static stage in verify-changed); seam gate 4 checks passed
+(api, schema; `lint-imports` 15 kept); `rederive.py` on the clean tree: every pin matches, **0/4 walls stale**,
+sabotage 59/59 guards bit, parameter-proofs 17/17, scenarios 49, parity 76 passed; `tip-audit --require-tip` 77/78
+(sole red = lander's `evidence/suite_green.json`); `make log-lint` own log green; `make verify-changed
+BASE=d07086b32` with `TEST_DATABASE_URL=postgresql://…/dailytea_test_ppw1p4` (fresh DB migrated to head 0043):
+static 10.0 s, pytest **1411 passed / 3 failed / 0 error / 2 skipped** (304.6 s, peak 1273 MB) — the 3 failures are
+`test_scheduler_db::test_ingest_skips_a_source_fetched_inside_the_lead_window`,
+`test_source_plugin_add_db::test_an_anilist_user_is_added_and_prints_in_the_paper` and
+`test_source_plugin_add_media_db::test_a_google_news_search_is_added_and_its_headlines_print`, reproduced on base
+`682f0295c` (review pass 3; code untouched by this lane), selection 136 of 888 test files; vitest 26 files /
+**264 passed**; Playwright 3 passed. With `TEST_DATABASE_URL` unset the database-backed population skips (the
+pass-3 513 skipped run), so this DB-set result is the one cited.
