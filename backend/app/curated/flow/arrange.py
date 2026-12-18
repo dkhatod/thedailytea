@@ -20,7 +20,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
-from . import axes, search
+from . import axes, paper_shape, search
 from . import score as score_flow
 from .arrange_compat import (
     ComposeAt,
@@ -38,10 +38,9 @@ from .arrange_compat import (
     candidates,
     templates_for,
 )
-from .arrangement_offer import declined_offers
+from .arrangement_offer import CHOSEN, declined_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
-from .paper_shape import prints_alike
 from .stage_timer import timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
@@ -64,8 +63,6 @@ __all__ = [
     "templates_for",
     "walked",
 ]
-
-CHOSEN = "arrangement.chosen"
 
 
 def scored(
@@ -174,8 +171,7 @@ def walked(
             variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
         )
         for trial, axis in budgeted:
-            tried.append(trial.name())
-            if prints_alike(candidate, trial, style, facts):
+            if paper_shape.declines_trial(candidate, trial, style, facts, tried):
                 continue
             paper, trial_rank = search.rank(
                 style,

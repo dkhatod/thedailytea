@@ -18,6 +18,8 @@ from __future__ import annotations
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.style import Style
 
+CHOSEN = "arrangement.chosen"
+
 
 def arrangement_offers(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
     """Every arrangement map the style declares for the printed desks, the default first."""

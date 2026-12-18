@@ -29,6 +29,18 @@ IGNORED_FIELDS = frozenset({"arrangements", "treatments", "score"})
 READ_TREATMENTS = ("recipe", "immersive_plate")
 
 
+def declines_trial(
+    incumbent: Candidate,
+    trial: Candidate,
+    style: Style,
+    facts: Mapping[str, ItemFacts],
+    tried: list[str],
+) -> bool:
+    """Record the trial name and report whether it would print the incumbent unchanged."""
+    tried.append(trial.name())
+    return prints_alike(incumbent, trial, style, facts)
+
+
 def _cover(candidate: Candidate, style: Style, facts: Mapping[str, ItemFacts]) -> str:
     """The cover layout the composer resolves: an absent or unknown name falls to the first."""
     choices = covers_for(candidate.plan, facts, lead_family(style), style)
