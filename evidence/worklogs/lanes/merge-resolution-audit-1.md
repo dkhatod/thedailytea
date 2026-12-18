@@ -24,6 +24,15 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "context-map-check was one of the 3 sabotage BASELINE RED"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/sabotage.py --only <8 global guards>", "exit": 0, "why": "8 guards re-checked individually: 7 BITE, context-map-check BASELINE RED before the fix"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "91/92, 0 of 4 walls STALE; the 1 red is the suite receipt (the lander's)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa (1st run)", "exit": 2, "why": "static red: 23 unmarked comments added since the floor (check_comments.py)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 8b4a44baa && ruff check && ruff format --check", "exit": 0, "why": "6 why-markers, the rest deleted or docstrings; 0 unmarked"}
+{"t": null, "stamp": "none", "cmd": "make sabotage (full, output captured) && sabotage.py --only <the 3 BASELINE RED>", "exit": 0, "why": "all 3 were context-map: STALE; fixed with context_map.py --write, each now 1/1 BITE"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at 621baddf1)", "exit": 0, "why": "sabotage green read 352.3 s signed; parameter-proofs/parity/scenarios kept"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa (final)", "exit": 0, "why": "green: 369 passed, 0 failed, 1 skipped, 30 of 880 test files, 375.4 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 8b4a44baa", "exit": 0, "why": "PASS: 0 new, 11 pre-existing"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 8b4a44baa", "exit": 0, "why": "no seam touches detected"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed --base 8b4a44baa", "exit": 0, "why": "7 changed files, 0 over budget, 0 over ceiling (merge_audit.py 661/700)"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "0 red over 220 enforced tracked logs"}
 ```
 
 ## 1. Where I started, and why there
@@ -86,12 +95,21 @@ hand — `test_receipt_lane.py` has `sleep(30)` at 940c0568b and `sleep(6)` at 8
 
 ## 5. What I could not find
 
-Which 3 guards the sabotage wall called BASELINE RED at `f8b8700ec`. One was
-`context-map-check` (stale `evidence/context-map.json`, fixed and committed), 8 candidate global
-guards re-run individually were green, and I could not find the wall's own per-row report on disk
-(`grep -rl "BASELINE RED" harness-local` timed out at 120 s). **A tool that would have stopped me:**
-`scripts/sabotage.py` writing its red rows to `evidence/reds.jsonl` (or a named file) instead of
-stdout only — a wall whose red cannot be read back is a red a lane cannot fix.
+At first I could not find which 3 guards the sabotage wall called BASELINE RED at `f8b8700ec`: the
+wall prints its rows on stdout and the refresh summary names none of them, and
+`grep -rl "BASELINE RED" harness-local` timed out at 120 s. **I found them** by running the wall by
+hand with its output captured: `verify-static-changed-target`, `doc-headings` and
+`context-map-check` — all three with the same message, `context-map: STALE`, because
+`evidence/context-map.json` goes stale whenever a doc file moves and `rederive.py` does not own it.
+`scripts/context_map.py --write` fixed them (`--only` each: 1/1 BITE) and the re-read wall is
+**69/69 green at 621baddf1**. **A tool that would have stopped me:** `rederive.py` running
+`context_map.py --write` beside the other pins (it is the one pin a doc commit stales and no
+rederive step re-derives), or `sabotage.py` writing its baseline reds to a file a lane can read.
+
+One more gate found late, and worth the next lane's two minutes: **`check_comments.py --changed`**
+(inside `verify-static-changed`) reds on every comment a lane adds — **23** of mine — unless it is
+a pragma or one line `# why: <reason> · <owner>`. Six became `why` markers, the rest were deleted
+or moved into docstrings; `0 unmarked comments added` now.
 
 ## 6. Where I waited
 
@@ -120,9 +138,12 @@ stdout only — a wall whose red cannot be read back is a red a lane cannot fix.
 
 - A dropped hunk is named in **1.5 s** instead of after the **430.2 s** land-suite (evidenced:
   the two timed runs in this log, and `scripts/tip_stamps.json`'s recorded 430.2 s total).
-- Wall time paid by this lane **~9 min** for stamps on a change no wall input depended on
-  (evidenced: the rederive log lines). Unevidenced estimate of what it saved: none yet — the gate
-  has never run on a landing.
+- Wall time paid by this lane **~22 min** of wall reads (sabotage 400.3 + 352.3 + 272.3 s,
+  scenarios 14.4 + 9.6 s, parameter-proofs 129.3 s) for stamps on a change no wall input depended
+  on (evidenced: the rederive and sabotage logs). Unevidenced estimate of what it saved so far:
+  nothing yet — the gate has not run on a landing.
+- `make verify-changed BASE=8b4a44baa`: **369 passed, 0 failed, 1 skipped**, static 10.4 s +
+  tests 362.4 s = 375.4 s, 30 of 880 test files selected (evidenced: the run log).
 - Fixing the 45 land-77 findings by hand would be ~30 min; **unevidenced**.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
