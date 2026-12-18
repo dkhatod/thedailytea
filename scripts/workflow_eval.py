@@ -44,7 +44,6 @@ import json
 import re
 import statistics
 import sys
-from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -56,6 +55,8 @@ for _path in (str(ROOT), str(SCRIPTS)):
         sys.path.insert(0, _path)
 
 import workflow_eval_evidence as evidence  # noqa: E402  # pyrefly: ignore[missing-import]
+
+Unmeasured = evidence.Unmeasured
 import workflow_eval_page as page  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -71,10 +72,6 @@ WALL_RE = re.compile(r"^chore\(walls\)")
 SUITE_RE = re.compile(r"(\d+) passed, (\d+) skipped, (\d+) failed, ([\d.]+) s")
 PASS_RE = re.compile(r"-pass\d+$")
 EXPECTED_RE = re.compile(r"^EXPECTED\s*=\s*(\d+)", re.MULTILINE)
-
-
-class Unmeasured(Exception):
-    """A source this run cannot read: exit 2, never an invented zero."""
 
 
 def _git(root: Path, *args: str) -> str:
@@ -126,96 +123,6 @@ def inputs_root(root: Path, explicit: Path | None) -> tuple[Path, str]:
             f"the shared store is {default} (omit --inputs to use it)"
         )
     return chosen, "explicit --inputs"
-
-
-def derive_reviews(
-    root: Path, inputs: Path, ref: str, as_of: datetime
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    folder = inputs / "reviews"
-    if not folder.is_dir():
-        raise Unmeasured(f"NOT MEASURED: no reviews tree at {folder}")
-    cutoff = as_of.timestamp()
-    files = sorted(path for path in folder.glob("*.json") if path.stat().st_mtime <= cutoff)
-    if not files:
-        raise Unmeasured(f"NOT MEASURED: no review verdicts under {folder} at or before as_of")
-    rows: list[dict[str, Any]] = []
-    verdicts: Counter[str] = Counter()
-    families: dict[str, list[str]] = {}
-    unresolved = 0
-    for path in files:
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise Unmeasured(f"NOT MEASURED: unreadable verdict {path.name}: {exc}") from exc
-        sha = str(data.get("sha", ""))
-        full = _git(root, "rev-parse", f"{sha}^{{commit}}") if sha else ""
-        unresolved += 0 if full else 1
-        verdict = str(data.get("verdict", ""))
-        blockers = data.get("blockers") or []
-        verdicts[verdict] += 1
-        families.setdefault(PASS_RE.sub("", path.stem), []).append(path.stem)
-        rows.append(
-            {
-                "file": path.stem,
-                "verdict": verdict,
-                "full": full,
-                "blockers": len(blockers) if isinstance(blockers, list) else 0,
-                "followups": len(data.get("followups") or []),
-                "could_not_check": len(data.get("could_not_check") or []),
-                "ancestor": bool(full) and _ancestor(root, full, ref),
-            }
-        )
-    total = len(rows)
-    blocked = [r for r in rows if r["blockers"]]
-    counts = [r["blockers"] for r in blocked]
-    landable = [r for r in rows if r["verdict"] in LANDABLE and not r["blockers"]]
-    waiting_raw = [r for r in landable if r["full"] and not r["ancestor"]]
-    kept = [
-        r
-        for r in waiting_raw
-        if not any(
-            o["full"] != r["full"] and _ancestor(root, r["full"], o["full"]) for o in waiting_raw
-        )
-    ]
-    awaiting = [r for r in rows if r["full"] and not r["ancestor"] and r not in landable]
-    ages: list[tuple[float, str]] = []
-    for row in kept:
-        out = _git(root, "show", "-s", "--format=%ct", row["full"])
-        if out.isdigit():
-            stamp = datetime.fromtimestamp(int(out), UTC)
-            ages.append(((as_of - stamp).total_seconds() / 86400, row["file"]))
-    ages.sort(reverse=True)
-    multi = [stems for stems in families.values() if len(stems) > 1]
-    reviews = {
-        "total": total,
-        "unresolved_sha": unresolved,
-        "blocked": len(blocked),
-        "blocker_rate": _r(len(blocked) / total),
-        "blockers_total": sum(counts),
-        "blockers_mean": _r(statistics.mean(counts), 2) if counts else 0.0,
-        "blockers_median": _r(statistics.median(counts), 2) if counts else 0.0,
-        "followups_total": sum(r["followups"] for r in rows),
-        "could_not_check_total": sum(r["could_not_check"] for r in rows),
-        "verdict_trustworthy": verdicts.get("trustworthy", 0),
-        "verdict_gap": verdicts.get(LANDABLE[1], 0),
-        "verdict_not_yet": verdicts.get("not yet worth reading", 0),
-        "family_count": len(families),
-        "rereview_families": len(multi),
-        "rereview_rate": _r(len(multi) / len(families)),
-        "rereview_extra_reviews": sum(len(stems) - 1 for stems in multi),
-        "rereview_max_passes": max((len(stems) for stems in families.values()), default=0),
-    }
-    lanes = {
-        "reviews_total": total,
-        "reviews_on_landed_tips": sum(1 for r in rows if r["ancestor"]),
-        "waiting_clean_raw": len(waiting_raw),
-        "waiting_clean_kept": len(kept),
-        "superseded_waiting": len(waiting_raw) - len(kept),
-        "awaiting_rereview": len(awaiting),
-        "oldest_waiting_lane": ages[0][1] if ages else "",
-        "oldest_waiting_days": _r(ages[0][0], 2) if ages else 0.0,
-    }
-    return reviews, lanes
 
 
 def derive_git(root: Path, ref: str) -> dict[str, Any]:
@@ -388,7 +295,7 @@ def derive(
     rules: dict[str, Any],
     how: str = "shared checkout",
 ) -> dict[str, Any]:
-    reviews, lane_reviews = derive_reviews(root, inputs, ref, as_of)
+    reviews, lane_reviews = evidence.derive_reviews(root, inputs, ref, as_of)
     git_info = derive_git(root, ref)
     walls = derive_walls(root, git_info)
     suite_data = _json(root / "evidence" / "suite_green.json")
@@ -409,6 +316,7 @@ def derive(
     docs = evidence.derive_docs(root, as_of.date())
     worklogs = evidence.derive_worklogs(root, git_info["landed_lanes"])
     conflicts = evidence.derive_conflicts(inputs)
+    rot = evidence.derive_rot(inputs, rules, root, ref)
     metrics = {
         "lanes": {
             "landed_git": git_info["landed_unique"],
@@ -423,13 +331,18 @@ def derive(
         "gate_health": {
             "verify_changed_fallback": {
                 "state": "not measured",
-                "why": "land_check prints its stage lines to stdout and persists no receipt",
+                "why": (
+                    "land_check prints its stage lines to stdout and persists no receipt (the "
+                    "observer runs row has no argv column) — follow-up brief: land_check writes a "
+                    "per-stage gate row naming selected vs whole-suite"
+                ),
             },
             "cap_hits": {
                 "state": "not measured",
                 "why": (
-                    "no done artefact records an observer cap exit (124); "
-                    "SELF-IMPROVE #5 asks this instrument to start the record"
+                    "no done artefact records an observer cap exit (124 / memguard); the observer "
+                    "wraps land-suite only and its runs row records counts, not argv or a kill "
+                    "reason — follow-up brief: land_check writes a per-stage gate row"
                 ),
             },
         },
@@ -439,6 +352,10 @@ def derive(
         "worklogs": worklogs,
         "conflicts": conflicts,
         "hygiene": evidence.derive_hygiene(root),
+        "register": {
+            "landed_drift": rot.get("landed_drift"),
+            "landed_drift_rows": [row["n"] for row in rot.get("landed_drift_rows", [])],
+        },
     }
     sources = {
         "inputs": {"agent_workflow": str(inputs), "resolved": how},
@@ -450,6 +367,12 @@ def derive(
         "reds": {"path": "evidence/reds.jsonl"},
         "worklogs": {"path": "evidence/worklogs/lanes", "files": worklogs.get("files", 0)},
         "recon": {"path": str(LOCAL / "records/data/land-76-recon.json")},
+        "superseded": {
+            "path": str(evidence.SUPERSEDED_REL),
+            "rows": lane_reviews.get("superseded_claims", 0),
+            "verified": lane_reviews.get("awaiting_superseded", 0),
+            "unverified": len(lane_reviews.get("awaiting_unverified_claims", [])),
+        },
         "rules": {
             "path": "scripts/workflow_eval_rules.json",
             "thresholds": len(rules.get("thresholds", [])),
@@ -465,7 +388,7 @@ def derive(
         "sources": sources,
         "metrics": metrics,
         "alerts": derive_alerts(metrics, rules),
-        "rot": evidence.derive_rot(inputs, rules),
+        "rot": rot,
     }
 
 
@@ -504,6 +427,7 @@ def check_snapshot(
     ref: str,
     rules: dict[str, Any],
     how: str = "shared checkout",
+    allow_behind: bool = False,
 ) -> int:
     stored = _json(records / "latest.json")
     if not isinstance(stored, dict):
@@ -512,12 +436,34 @@ def check_snapshot(
             file=sys.stderr,
         )
         return 2
+    floor = _git(root, "rev-parse", f"{ref}^{{commit}}")
+    if not floor:
+        print(f"NOT MEASURED: cannot resolve the floor ref {ref}", file=sys.stderr)
+        return 2
+    stored_tip = str(stored.get("tip", ""))
+    stale = stored_tip != floor
+    if stale and not allow_behind:
+        print(
+            f"workflow_eval: STALE — snapshot at {stored_tip[:9] or 'unknown'}, "
+            f"floor {floor[:9]} — run workflow_eval",
+            file=sys.stderr,
+        )
+        return 1
     try:
         as_of = datetime.fromisoformat(str(stored["as_of"]).replace("Z", "+00:00"))
     except (KeyError, ValueError):
         print("NOT MEASURED: snapshot has no usable as_of", file=sys.stderr)
         return 2
     fresh = derive(root, inputs, ref, as_of, rules, how)
+    drift_rows = fresh.get("rot", {}).get("landed_drift_rows", [])
+    if drift_rows:
+        print(
+            f"workflow_eval: SELF-IMPROVE landed-row drift — {len(drift_rows)} row(s) name "
+            "landed work but the fix cell says neither landed, in review nor superseded "
+            "(reported, never rewritten):"
+        )
+        for row in drift_rows:
+            print(f"  row {row['n']}: {', '.join(row['named'])} — {row['fix']}")
     problems = page.diff(page.checked(stored), page.checked(fresh))
     previous = page.previous_snapshot(records, str(stored.get("as_of", "")))
     rendered = page.scoreboard(
@@ -606,6 +552,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--ref", default=DEFAULT_REF, help=f"release-train ref (default: {DEFAULT_REF})"
     )
+    parser.add_argument(
+        "--allow-behind",
+        action="store_true",
+        help=(
+            "with --check: compare even when the snapshot tip differs from the floor (intentional)"
+        ),
+    )
     parser.add_argument("--now", default=None, help="as_of ISO timestamp (default: now UTC)")
     args = parser.parse_args(argv)
     root = args.root.resolve()
@@ -624,7 +577,9 @@ def main(argv: list[str] | None = None) -> int:
         return delta_view(records)
     if args.check:
         try:
-            return check_snapshot(root, inputs, records, args.ref, rules, how)
+            return check_snapshot(
+                root, inputs, records, args.ref, rules, how, allow_behind=args.allow_behind
+            )
         except Unmeasured as exc:
             print(str(exc), file=sys.stderr)
             return 2

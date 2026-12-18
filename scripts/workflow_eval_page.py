@@ -184,6 +184,7 @@ def _sections(m: dict[str, Any]) -> list[tuple[str, list[tuple[str, str, str]]]]
     walls, debt, docs, work = m["wall_cost"], m["debt"], m["docs"], m["worklogs"]
     conflicts, hygiene, suite = m["conflicts"], m["hygiene"], m["suite_green"]
     gate, reds, sizes = m["gate_health"], debt.get("reds", {}), debt["sizes"]
+    register = m.get("register", {})
     census, reach, ctx = debt["census"], debt.get("reachable"), debt.get("context_budget", {})
     per_wall = ", ".join(
         f"{name} {w['seconds']} s ({w['state']})" for name, w in walls["walls"].items()
@@ -210,8 +211,9 @@ def _sections(m: dict[str, Any]) -> list[tuple[str, list[tuple[str, str, str]]]]
                 ),
                 (
                     "awaiting re-review (blocked / not-yet-worth-reading)",
-                    str(lanes["awaiting_rereview"]),
-                    "reviews/*.json + git ancestry",
+                    f"{lanes['awaiting_rereview']} ({lanes['awaiting_superseded']} dropped as "
+                    "superseded by a landed replacement)",
+                    "reviews/*.json + git ancestry + evidence/workflow/superseded_lanes.json",
                 ),
                 (
                     "recon cross-check (kept at recon floor)",
@@ -393,6 +395,17 @@ def _sections(m: dict[str, Any]) -> list[tuple[str, list[tuple[str, str, str]]]]
                     "land-76-recon.json",
                 ),
                 (
+                    "SELF-IMPROVE landed-row drift",
+                    f"{register.get('landed_drift', 'n/a')} row(s) name landed work without "
+                    "landed / in review / superseded"
+                    + (
+                        f" (rows {register.get('landed_drift_rows')})"
+                        if register.get("landed_drift_rows")
+                        else ""
+                    ),
+                    "SELF-IMPROVE.md x git ancestry",
+                ),
+                (
                     "hygiene (live)",
                     f"{hygiene['branches']} branches ({hygiene['lane_branches']} lane/*), "
                     f"{hygiene['worktrees']} worktrees, {hygiene['free_disk_gb']} GB free",
@@ -465,6 +478,16 @@ def scoreboard(
             f"Open rows (fix cell does not say landed): {open_rows} of {total_rows} "
             f"— {rot.get('fix_states')}",
         ]
+        drift = rot.get("landed_drift_rows") or []
+        if drift:
+            lines += [
+                "",
+                f"Landed-row drift: {len(drift)} row(s) name work already in the floor's history "
+                "but the fix cell says neither landed, in review nor superseded:",
+            ]
+            lines += [
+                f"- row {row['n']}: {', '.join(row['named'])} — {row['fix']}" for row in drift
+            ]
     else:
         lines.append(f"not measured: {rot.get('why', 'SELF-IMPROVE.md absent')}")
     lines.append("")
