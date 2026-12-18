@@ -21,7 +21,7 @@ from app.repositories.source_defer import SourceDeferRepository
 from app.services import source_state
 from app.services.edition_counts import source_counts
 
-#: The closed state words are `source_state.STATES`; this module never invents a new one.
+#: The closed state words are the constants on `source_state`; this module never invents a new one.
 
 
 def parse_when(stamp: object) -> dt.datetime | None:

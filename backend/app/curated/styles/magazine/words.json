@@ -936,6 +936,22 @@
   "topic.look_house": {
    "says": "No room is stated for {topic}: this page prints in the house Look.",
    "control": "Layout"
+  },
+  "critic.badness_floor": {
+   "says": "The settled paper costs {badness} badness, over the style's floor of {floor}, so the settle kept the paper it already had.",
+   "control": "The style's fit.badness_floor, or the page's findings."
+  },
+  "critic.measure_off": {
+   "says": "A body column sets {cpl} characters a line, outside the {floor}-{ceil} the page reads comfortably ({column_px} px wide).",
+   "control": "The column width or the body size."
+  },
+  "critic.axis_score": {
+   "says": "On the {axis} axis a {source} judge marked this page {score} of 5.",
+   "control": "The rubric in docs/art-direction.md, and the panel's mark."
+  },
+  "critic.variety_distance": {
+   "says": "This edition stands {distance} from the previous one ({parts}); 0 is the same paper, 1 fully apart.",
+   "control": "The page shapes and sections the paper prints."
   }
  },
  "options": [

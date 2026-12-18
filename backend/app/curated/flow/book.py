@@ -19,7 +19,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut, load_cut
+from app.curated.typeset import Cut
 
 from . import cut_trace, page_end
 from .accent import accent_parameters
@@ -31,6 +31,7 @@ from .compose_settle import settle_winner
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
+from .cuts import cuts_for
 from .desk_more_count import restated_details
 from .errors import FlowError
 from .findings import layout_findings
@@ -64,11 +65,6 @@ from .sections import build, lead_on_cover
 from .settlement import settled_plan
 from .stage_timer import timed
 from .versions import require_current_inputs
-
-
-def cuts_for(style: Style) -> dict[str, Cut]:
-    """Every cut the style draws, loaded from its committed table (§2.6)."""
-    return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
 
 
 def compose(
@@ -255,6 +251,8 @@ def compose(
         return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, cut_ends, variants)
+    # The settle guard's measurement is the judge's own critic reading, when it has one: the
+    # flow never imports the critic, and a judge without `badness` leaves the guard inert.
     with timed(on_stage, "compose.settle_pinned"):
         settled = settle_winner(
             plan=plan,
@@ -265,6 +263,7 @@ def compose(
             compose=run,
             pinned=pinned,
             cut_ends=cut_ends,
+            badness=getattr(judge, "badness", None),
         )
     # The paper that really prints: its ground, its folios and the style's gate (`flow/ground.py`).
     paper = printed_paper(settled, style=style, plan=plan, frame=frame, cuts=tables, strict=strict)
