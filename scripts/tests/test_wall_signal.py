@@ -136,21 +136,25 @@ def test_a_refreshed_stamp_left_uncommitted_still_reds_and_names_the_file_to_com
     assert "wall_dep.py" in page, f"and still names what moved: {page}"
 
 
-def test_a_wall_input_moved_in_the_working_tree_reds_before_the_commit(
+def test_an_uncommitted_wall_input_edit_leaves_the_pushable_tip_green(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
-    """The other half: an uncommitted edit to a wall input will stale the stamp at commit time."""
+    """HEAD is the tip a push carries: an uncommitted edit reds only once it is committed.
+
+    The opposite rule broke the sabotage wall: its mutations edit a wall input in the working tree
+    and then run a gate whose own reason must be the red, and its two `verify-static-changed`
+    gates went BASELINE RED on a HEAD-stale signal before the mutation could even run.
+    """
     root = _stamped(_repo(tmp_path, monkeypatch))
     (root / "wall_dep.py").write_text("X = 2\n", encoding="utf-8")
 
+    assert tip_stamps.signal(root) == 0
+    assert "1 wall(s) current" in capsys.readouterr().out, "the working tree is not the tip"
+
+    _commit(root, "now the input moved in the commit a push carries")
     assert tip_stamps.signal(root) == 1
     page = capsys.readouterr().out
-    assert "moved in the working tree (wall_dep.py)" in page, page
-    assert "scripts/tip_stamps.json" in page, page
-
-    (root / "wall_dep.py").write_text("X = 1\n", encoding="utf-8")
-    assert tip_stamps.signal(root) == 0
-    assert "1 wall(s) current" in capsys.readouterr().out
+    assert "wall_dep.py" in page and "commit scripts/tip_stamps.json" in page, page
 
 
 def test_the_signal_never_writes_a_certificate(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -217,21 +221,40 @@ def test_the_cli_signal_mode_dispatches_and_the_writers_are_untouched(monkeypatc
     assert frozenset({"--record", "--refresh", "--signal"}) == tip_stamps.MODES
 
 
-def test_verify_static_changed_runs_the_signal_in_both_arms() -> None:
-    """Mutation guard: removing either call lets a stale stamp reach the push again.
-
-    Both arms, because a wall input is often a data file (`evidence/projection/census.json`) that
-    selects no python and so arrives in the 0-changed arm.
-    """
+def _recipe(target: str) -> list[str]:
+    """The recipe lines under `<target>:`, the way `test_static_argv_parity` reads the Makefile."""
     recipe: list[str] = []
     for line in MAKEFILE.read_text(encoding="utf-8").splitlines():
         if recipe and not line.startswith("\t"):
             break
-        if line.startswith("verify-static-changed:") or recipe:
+        if line.startswith(f"{target}:") or recipe:
             recipe.append(line)
+    return recipe
+
+
+def test_make_verify_changed_runs_the_signal_before_the_gate() -> None:
+    """Mutation guard: removing this call lets a stale stamp reach the push again.
+
+    In `verify-changed`, not `verify-static-changed`: the sabotage wall's gates run the static
+    stage, and a HEAD-stale red there is BASELINE RED before their mutation (measured 17 Dec).
+    """
+    recipe = _recipe("verify-changed")
     calls = [one for one in recipe if "scripts/tip_stamps.py --signal" in one]
-    assert len(calls) == 2, (
-        "verify-static-changed must run scripts/tip_stamps.py --signal in both its arms:\n  "
-        + "\n  ".join(recipe)
+    assert len(calls) == 1, "verify-changed must run the signal once:\n  " + "\n  ".join(recipe)
+    body = " ".join(recipe)
+    assert body.index("tip_stamps.py --signal") < body.index("verify_changed.py"), (
+        f"the cheap signal runs before verify_changed.py resolves a base or any child:\n{body}"
     )
-    assert any("&&" in one for one in calls) and any("|| exit" in one for one in calls), calls
+    assert "CALLER_BASE_ARG" in body, "the gate still hands the base only when a caller named one"
+
+
+def test_the_static_stage_does_not_carry_the_head_stale_signal() -> None:
+    """The measured regression: sabotage's own `make verify-static-changed BASE=HEAD` gates.
+
+    Putting `--signal` in that recipe made two catalogue rows BASELINE RED on a tree whose stamp
+    was about to be refreshed -- `walls-refresh` could never re-read the wall that breaks.
+    """
+    recipe = _recipe("verify-static-changed")
+    assert not [one for one in recipe if "scripts/tip_stamps.py" in one], (
+        "verify-static-changed must not run the HEAD-stale wall signal:\n  " + "\n  ".join(recipe)
+    )

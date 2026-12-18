@@ -185,13 +185,15 @@ fails the run (2), an unclassified census orphan or a reachable row with no hand
 (1), never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
 (report page, stamps) with a line saying why: commit, then run it again. The table of what each pin
 derives, what it cannot, and the order is the docstring of `scripts/rederive.py`.
-**The stale stamp is caught before the push, not in CI after it.** `make verify-static-changed`
-(both arms, inside `make verify-changed`) runs `uv run python scripts/tip_stamps.py --signal`
-(~0.6 s, no wall run, never writes): it reads the certificate at `HEAD` — not the checkout copy,
-so a `rederive` refresh left uncommitted reds — and an uncommitted wall input reds too, naming
-the wall, the moved input and `scripts/tip_stamps.json` to commit. `tip_audit` also cross-checks
-a stamp's `sha` against the tree its recorded inputs digest was read at, so a hand-edited sha is a
-red rather than `ok`.
+**The stale stamp is caught before the push, not in CI after it.** `make verify-changed` runs
+`uv run python scripts/tip_stamps.py --signal` first (~0.6 s, no wall run, never writes): it reads
+the certificate at `HEAD` — not the checkout copy, so a `rederive` refresh left uncommitted still
+reds — and names the wall, the moved input, the re-read command and `scripts/tip_stamps.json` to
+commit. It lives in the `verify-changed` recipe and not in `verify-static-changed`: the sabotage
+wall's gates run the static stage on a tree whose stamp may be stale mid-refresh, and a HEAD-stale
+red there fails their baseline before the mutation. `tip_audit` also cross-checks a stamp's `sha`
+against the tree its recorded inputs digest was read at, so a hand-edited sha is a red rather
+than `ok`.
 
 `land_train.DERIVED` adds the four generated-doc paths and the budget cluster (`rederive.DOC_PINS`:
 `scripts/size_budgets.json` + `scripts/tests/test_check_sizes_write_tree.py`): a train conflict whose every

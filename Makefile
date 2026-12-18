@@ -341,11 +341,6 @@ CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
 # file list selected, and `git diff` catches a deletion, which the file list (existing files
 # only) cannot. Outside SCOPED_STATIC so sabotage discovery reads the linters there unchanged.
 VULTURE_RATCHET_SCOPED = touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi
-# The stale-stamp signal, in both arms below because a wall input is often a data file
-# (`evidence/projection/census.json`) that selects no python and so arrives in the 0-changed arm.
-# `scripts/tip_stamps.py --signal` reads the certificate at HEAD in ~0.6 s, runs no wall and never
-# writes; it reds naming the wall, the moved input and `scripts/tip_stamps.json` to commit, so a
-# refresh left uncommitted stops being a `land-check`/`test_tip_audit` red after the push.
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
@@ -355,7 +350,6 @@ verify-static-changed:
 		$(CARD_CHECK); \
 		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
-		uv run python scripts/tip_stamps.py --signal || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
@@ -367,7 +361,6 @@ verify-static-changed:
 	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
-	uv run python scripts/tip_stamps.py --signal && \
 	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
@@ -387,9 +380,18 @@ verify-static-changed:
 # caller named one, so a bare run takes the claim, else the merge base, and refuses a guessed base
 # too far behind HEAD in the same words as its static stage. Spelling `--base "$(BASE)"` here is
 # what shipped the trap one layer up: 1 082 commits behind HEAD and 735 files of other lanes' work.
+# The stale-stamp signal, first in this target and *not* inside `verify-static-changed`: the
+# sabotage wall's own gates run `make verify-static-changed BASE=HEAD` (two catalogue rows), so a
+# HEAD-stale signal there reds their baseline before the mutation and `walls-refresh` could never
+# re-read the wall that breaks (measured: 2 BASELINE RED rows). `scripts/tip_stamps.py --signal`
+# reads the certificate at HEAD in ~0.6 s, runs no wall and never writes; it reds naming the wall,
+# the moved input and `scripts/tip_stamps.json` to commit, so a refresh left uncommitted stops
+# being a `land-check`/`test_tip_audit` red after the push. No data-only arm is needed: this runs
+# before `verify_changed.py` resolves a base or runs any child.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every

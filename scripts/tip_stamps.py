@@ -27,8 +27,8 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   says why not: its inputs match `HEAD` *and* its `sha` names a commit whose tree has the recorded
   digest. `tip_audit.walls` and `tip_audit.certs` read these, so a hand-edited `sha` is a red.
 - `signal` -- the cheap pre-push signal (`--signal`): it reads the certificate **at `HEAD`** and
-  reds when `HEAD`'s stamp is stale, a wall input moved in the working tree, or the refreshed stamp
-  was left uncommitted -- naming the wall, the moved input and `scripts/tip_stamps.json` to commit.
+  reds when `HEAD`'s stamp is stale (a wall input moved in the branch's commits, or a refresh was
+  left uncommitted) -- naming the wall, the moved input and `scripts/tip_stamps.json` to commit.
   It only reads; a hand signature may not clear what it names.
 - `main` -- `--record`, `--refresh` and `--signal`. The audit's own page stays in
   `tip_audit.py`, which delegates the two writing modes here so that a documented
@@ -413,31 +413,22 @@ def refresh(root: Path = ROOT) -> int:
     return record(root, only=frozenset(read), seconds=read, states=states)
 
 
-def _dirty(paths: tuple[str, ...], root: Path = ROOT) -> list[str]:
-    """The wall's inputs the working tree has changed, added or deleted (tracked or untracked).
-
-    `proc` directly, not `tip_audit.git`: that helper strips its output, and porcelain's leading
-    space is the index column -- stripping it turned `Makefile` into `akefile`.
-    """
-    if not paths:
-        return []
-    done = sabotage.proc.run(("git", "status", "--porcelain", "--", *paths), cwd=root)
-    if done.code != 0:
-        return []
-    return [line[3:].split(" -> ")[-1].strip() for line in str(done.stdout).splitlines() if line]
-
-
 def signal(root: Path = ROOT) -> int:
     """The cheap pre-push signal: name a stale wall stamp, the moved input and the file to commit.
 
-    Wired into `make verify-static-changed` (inside `make verify-changed`), so a lane meets it
-    before a push instead of in `land-check`/CI after one. It reads the certificate **at `HEAD`**,
-    not the working-tree copy: `uv run python scripts/rederive.py` refreshes
+    Wired first in `make verify-changed`, so a lane meets it before a push instead of in
+    `land-check`/CI after one -- and *not* in `verify-static-changed`, whose own gates the sabotage
+    wall runs (`make verify-static-changed BASE=HEAD`): a HEAD-stale red there fails their baseline
+    before the mutation, and `walls-refresh` could never re-read the wall that breaks.
+
+    It reads the certificate **at `HEAD`**, not the working-tree copy: `rederive.py` refreshes
     `scripts/tip_stamps.json` in the checkout, and a lane that pushes without adding it leaves
     `HEAD`'s certificate stale -- passing `make tip-audit` here and failing `test_tip_audit` and
-    the land-check pins on the pushed tip. It also reds when the working tree has moved a wall's
-    input, because the commit that follows will make the stamp stale. It never writes: signing is
-    `refresh`'s job, and only a wall's own read signs one.
+    the land-check pins on the pushed tip. When the worktree copy is already current, the red says
+    to commit it instead of re-reading the wall again. A working-tree edit is not the pushed tip and
+    does not red: HEAD is what a push carries, and the sabotage wall mutates a wall input in the
+    worktree before running its gate. It never writes: signing is `refresh`'s job, and only a
+    wall's own read signs one.
     """
     import tip_audit
 
@@ -450,26 +441,19 @@ def signal(root: Path = ROOT) -> int:
         name = wall.name
         paths = tip_audit.wall_paths(wall, root)
         stamp = committed.get(name, {})
-        if not current(stamp, paths, root):
-            where = (
-                clause(stamp, str(stamp.get("sha") or ""), paths, root)
-                if stamp
-                else f"no certificate is recorded at HEAD for its {len(paths)} input(s)"
-            )
-            remedy = (
-                "the working tree already has the refreshed certificate — commit"
-                if current(working.get(name, {}), paths, root)
-                else redo
-            )
-            red.append(f"{name}: HEAD's stamp is stale — {where}; {remedy} scripts/tip_stamps.json")
+        if current(stamp, paths, root):
             continue
-        dirty = _dirty(paths, root)
-        if dirty:
-            shown = ", ".join(dirty[:3]) + (f", +{len(dirty) - 3} more" if len(dirty) > 3 else "")
-            red.append(
-                f"{name}: {len(dirty)} wall input(s) moved in the working tree ({shown}); "
-                f"commit them, {redo} scripts/tip_stamps.json"
-            )
+        where = (
+            clause(stamp, str(stamp.get("sha") or ""), paths, root)
+            if stamp
+            else f"no certificate is recorded at HEAD for its {len(paths)} input(s)"
+        )
+        remedy = (
+            "the working tree already has the refreshed certificate — commit"
+            if current(working.get(name, {}), paths, root)
+            else redo
+        )
+        red.append(f"{name}: HEAD's stamp is stale — {where}; {remedy} scripts/tip_stamps.json")
     if red:
         print(f"wall-signal: RED at {head} — {len(red)} wall(s) need a fresh certificate")
         for line in red:
