@@ -186,7 +186,7 @@ jobs:
       # `npm ci` cheap; without it an unattributable diff would red on a missing node_modules
       # instead of on its own tests. Above the floor because the floor's own owner-tests stage
       # calls verify-changed and hits the same missing tree first.
-      - name: Install frontend tree (verify-changed's frontend fallback)
+      - name: Install frontend tree (verify-changed's whole-suite fallback)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
       # Chromium, because `make tests-fe` — its no-FILES floor and its selected `.e2e.ts` files
