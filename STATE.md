@@ -27,8 +27,8 @@ Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
 - Corpus-present worktree (material supplied): 17 passed, 2 failed; the 2 are pre-existing
   showcase specimen assertions (0% two-ink ramp, 0 bytes z-move), reproduced on the base test file
   at 9c079cb3b (2 failed, 4 deselected, 30.61 s). All 19 selected tests executed — none skipped.
-- `make verify-changed BASE=9c079cb3b`: green, 13 passed, 6 skipped, 0 failed; static 10.6 s +
-  tests 171.1 s = 183.7 s, run 20261218T054852-9e994edeba.
+- `make verify-changed BASE=9c079cb3b` at e7c3bd384: green, 58 passed, 7 skipped, 0 failed; static 12.9 s +
+  tests 166.2 s = 180.8 s, run 20261218T060846-2cc7eaf8b1 (7 test files selected).
 - `make verify-static-changed BASE=9c079cb3b`: green for 6 files.
 - `check_sizes --changed 9c079cb3b`: exit 0, 0 over budget (7 changed python files).
 - `static_delta --base 9c079cb3b`: PASS, 0 introduced, 0 pre-existing, 0 fixed.
@@ -38,7 +38,7 @@ Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
   151->152 files in 73725367e; sabotage wall re-read 60/60, 234.2 s in eaeee6618.
 - `tip-audit --require-tip`: 82/83, 1 red (lander's stale `suite` receipt), 0 of 4 walls STALE,
   tree clean.
-- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 29 rows (pre-existing other logs red).
+- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 30 rows (pre-existing other logs red).
 
 ## Next command
 - Lander: run `make land-suite` at the landed tree (the only tip-audit red is the suite receipt);

@@ -1,7 +1,7 @@
 # fresh-clone-corpus-red-1 — work log
 
-**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T01:08:00-05:00   **Commands:** 28   **Guarded seconds:** unknown
-**Tip at start:** 9c079cb3b   **Tip at end:** 03274f70e + this worklog commit   **Files touched:** 14
+**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T01:08:00-05:00   **Commands:** 29   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** e7c3bd384 + this worklog commit   **Files touched:** 14
 
 ## LOG
 
@@ -35,6 +35,7 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (sabotage wall re-read at 73725367e)", "exit": 0, "why": "rederive"}
 {"t": "2026-12-18T01:06:06-05:00", "stamp": "observed", "cmd": "git commit -q -m 'chore(rederive): sabotage wall re-read at 73725367e'", "exit": 0, "why": "commit"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at eaeee6618)", "exit": 0, "why": "rederive"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9c079cb3b (at e7c3bd384)", "exit": 0, "why": "gate"}
 ```
 
 ## 1. Where I started, and why there
@@ -131,7 +132,9 @@ call instead of a symlink probe and a base-file replay.
 - 0 reds in fresh-clone `scripts/tests` (evidenced: 2122 passed / 5 skipped / 808.98 s).
 - 4 changed test files at or under budget (evidenced: check_sizes --changed 0 over).
 - 2 pre-existing showcase material reds when definitions are present (evidenced: base-file run 2 failed in 30.6 s).
-- verify-changed scoped green: 13 passed, 6 skipped, 0 failed, static 10.6 s + tests 171.1 s = 183.7 s (evidenced: log).
+- verify-changed scoped green at 60a14074e: 13 passed, 6 skipped, 0 failed, static 10.6 s + tests 171.1 s =
+  183.7 s, run 20261218T054852-9e994edeba; at e7c3bd384: 58 passed, 7 skipped, 0 failed, static 12.9 s +
+  tests 166.2 s = 180.8 s, run 20261218T060846-2cc7eaf8b1 (7 test files selected; evidenced: logs).
 - static_delta --base 9c079cb3b PASS: 0 introduced, 0 pre-existing, 0 fixed (evidenced: /tmp/static_delta.log).
 - rederive.py at eaeee6618: exit 0, every pin matches, 0 of 4 walls to re-read (evidenced: rederive run).
 - Derived pins from this lane: size pins in bf884599b; parameter-proofs/scenarios/parity stamps at
@@ -139,7 +142,7 @@ call instead of a symlink probe and a base-file replay.
   101 -> 102 records) in 73725367e; sabotage re-read 60/60 bit, 234.2 s, in eaeee6618.
 - tip-audit --require-tip: 82/83, 1 red (suite receipt stale at this tree, lander's land-suite), 0 of 4 walls
   STALE, tree clean (evidenced: exit 1, expected).
-- Own worklog: section10_defects [], log_defects [], 29 rows (evidenced: worklog_lint functions on the file).
+- Own worklog: section10_defects [], log_defects [], 30 rows (evidenced: worklog_lint functions on the file).
 - Estimated 13 min saved for the next lane by not rerunning fresh-clone `scripts/tests` when only
   `scripts/edition_reel/tests` changes (unevidenced).
 
