@@ -1557,7 +1557,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 63,
+      "lines": 66,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2376,7 +2376,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 129,
+      "lines": 126,
       "callers": {
         "make": [],
         "scripts": [
