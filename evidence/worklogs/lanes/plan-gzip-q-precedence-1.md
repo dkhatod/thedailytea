@@ -19,6 +19,7 @@
 {"t": "~22:23", "stamp": "derived", "cmd": "pytest owning three files on merged tree", "exit": 0, "why": "28 passed"}
 {"t": "~22:24", "stamp": "derived", "cmd": "verify-static-changed BASE=9c079cb3b; check-sizes-changed; static_delta; seam", "exit": 2, "why": "fixed one stale doc citation; vulture 8 NEW reproduced on base; sizes/static/seam green"}
 {"t": "2026-12-17T22:25:47-05:00", "stamp": "observed", "cmd": "npx vitest run httpCache.test.ts plan server.test.ts hooks.server.test.ts", "exit": 0, "why": "3 files, 23 passed"}
+{"t": "~22:30", "stamp": "derived", "cmd": "uv run python scripts/rederive.py at 5fb0967dd", "exit": 0, "why": "size/adr/concepts/census/quotes/report pins green; walls-refresh re-read parameter-proofs 80.9 s and scenarios 8.6 s, recorded tip_stamps at 5fb0967dd"}
 ```
 
 **Wall clock:** ~21:52 → ~22:35 (~43 min, including a connection-blip pause)   **Commands:** ~25   **Guarded seconds:** unknown
@@ -91,6 +92,8 @@ The premise that frontend `acceptsGzip` already had the same precedence was fals
 - Hold time on new floor merge + re-checks: ~5 min (unevidenced estimate).
 - No performance change: one header parse per request replaced by equivalent O(tokens) parse
   (evidenced by inspection; not benchmarked — request header sizes are tiny).
+- Rederive at 5fb0967dd: walls-refresh re-read two stale walls — parameter-proofs 17/17 in 80.9 s,
+  scenarios 49 cases in 8.6 s — and signed tip_stamps at 5fb0967dd (evidenced, log output).
 
 ## 10. Tools I did not use, and why
 - `make find` — not_used (named files and grep were enough)

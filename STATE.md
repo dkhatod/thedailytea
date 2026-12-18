@@ -28,6 +28,10 @@ land-suite/verify-fast/verify-full never run.
 - `rederive.py` at commit 231c96ef7 updated concepts (1201 shared / 2737 indexed, new
   `accepts_gzip` with 2 consumers); report/stamps skipped while the tree was dirty.
 
+## Last thing that worked
+- `rederive.py` at 5fb0967dd re-read stale walls (parameter-proofs 80.9 s, scenarios 8.6 s) and
+  signed `scripts/tip_stamps.json` at 5fb0967dd; every other pin green.
+
 ## Next command
-- Commit the derived concepts pins, rerun `uv run python scripts/rederive.py` on the clean tip so
-  report/stamps re-derive, then `make tip-audit ARGS=--require-tip`; report checks and handoff.
+- Commit `scripts/tip_stamps.json`, worklog and STATE; rerun `rederive.py` on the clean tip
+  (expect no changes), then `make tip-audit ARGS=--require-tip` and report.
