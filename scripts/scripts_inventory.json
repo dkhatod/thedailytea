@@ -747,8 +747,8 @@
       "last_change": "2026-12-17"
     },
     "context_budget_floor": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 139,
       "callers": {
         "make": [],
@@ -4312,8 +4312,8 @@
       "last_change": "2026-12-14"
     },
     "test_redundancy": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "lake",
       "lines": 166,
       "callers": {
         "make": [],

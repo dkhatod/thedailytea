@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 192
+ceiling = 195
 measured = "2026-12-17"
 
 [scripts]
@@ -70,6 +70,7 @@ concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
 config_explain = { role = "view", owner = "product" }
 context_budget = { role = "library", owner = "harness" }
+context_budget_floor = { role = "library", owner = "harness" }
 context_map = { role = "view", owner = "harness" }
 corpus_guard = { role = "gate", owner = "corpus" }
 corpus_measure = { role = "probe", owner = "corpus" }
@@ -205,6 +206,7 @@ static_delta_env = { role = "library", owner = "landing" }
 static_delta_page = { role = "library", owner = "landing" }
 test_health = { role = "view", owner = "lake" }
 test_health_signals = { role = "library", owner = "lake" }
+test_redundancy = { role = "library", owner = "lake" }
 test_taxonomy = { role = "view", owner = "lake" }
 test_taxonomy_report = { role = "library", owner = "lake" }
 test_value = { role = "gate", owner = "lake" }
@@ -263,3 +265,15 @@ why = "perf sabotage rows split out of the catalogue (census split)"
 [[raise]]
 date = "2026-12-17"
 why = "one owner for the @60 dead-code baseline ratchet (vulture lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the recorded context-budget floor split out of context_budget.py (context-budget-floor lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the redundancy rule split out of test_taxonomy.py (test-taxonomy-subset lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for its 700-line ceiling (verify-changed-plugin-edges lane)"
