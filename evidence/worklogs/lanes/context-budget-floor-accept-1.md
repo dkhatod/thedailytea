@@ -1,7 +1,7 @@
 # context-budget-floor-accept-1 — work log
 
-**Wall clock:** 2026-12-17T20:48:12-05:00 → (open)   **Commands:** 6   **Guarded seconds:** unknown
-**Tip at start:** fa9b2c178   **Tip at end:** fa9b2c178   **Files touched:** 8
+**Wall clock:** 2026-12-17T20:48:12-05:00 → (open)   **Commands:** 7   **Guarded seconds:** unknown
+**Tip at start:** fa9b2c178   **Tip at end:** fa9b2c178   **Files touched:** 9
 
 ## LOG
 
@@ -55,6 +55,10 @@ refreshes the evidence in the same lane.
   (T1 is 8,823 B over the quoted number). Cost: one `--json` measurement (~1 s) before coding.
 - Trying to avoid reading given `context-mode` truncated large outputs cost a few extra reads;
   the practical answer was to read files in ~3.5 KB slices.
+- The first cut put the baseline logic in `scripts/context_budget.py` (819 lines, over the
+  700-line budget); `verify-static-changed` caught it, so the ratchet now lives in
+  `scripts/context_budget_floor.py` while the measuring module keeps the budgets and
+  `violations()`. Cost: one scoped-static run (~10 s) and one split.
 
 ## 5. What I could not find
 
