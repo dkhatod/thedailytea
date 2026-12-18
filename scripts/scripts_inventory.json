@@ -231,7 +231,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -657,7 +657,7 @@
         "state": "live",
         "via": "import from scripts/concepts.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "concept_scan": {
       "role": "library",
@@ -794,7 +794,9 @@
       "owner": "harness",
       "lines": 530,
       "callers": {
-        "make": [],
+        "make": [
+          "where"
+        ],
         "scripts": [
           "scripts/context_budget.py"
         ],
@@ -802,6 +804,8 @@
           "scripts/tests/test_context_map.py"
         ],
         "docs": [
+          "docs/agent-context/README.md",
+          "docs/projection-layer-design.md",
           "docs/testing-and-deployment.md"
         ],
         "ci": []
@@ -858,7 +862,7 @@
         "state": "live",
         "via": "import from scripts/measure_printed.py"
       },
-      "last_change": "2026-12-04"
+      "last_change": "2026-12-18"
     },
     "cost": {
       "role": "view",
@@ -1418,7 +1422,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 271,
+      "lines": 281,
       "callers": {
         "make": [],
         "scripts": [
@@ -1682,7 +1686,6 @@
           "scripts/tests/test_tool_inventory.py"
         ],
         "docs": [
-          "docs/agent-context/README.md",
           "docs/decisions.md",
           "docs/development-setup.md",
           "docs/harness/LAW-QUEUE.md",
@@ -2152,7 +2155,7 @@
         "state": "live",
         "via": "make faces-check"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "instruments": {
       "role": "gate",
@@ -2797,7 +2800,7 @@
         "state": "live",
         "via": "make measure"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "measure_printed": {
       "role": "probe",
@@ -2821,7 +2824,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_measure_printed.py"
       },
-      "last_change": "2026-12-02"
+      "last_change": "2026-12-18"
     },
     "mem_profile": {
       "role": "view",
@@ -3186,7 +3189,7 @@
         "state": "manual",
         "via": "`make page-end`"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-18"
     },
     "page_hashes": {
       "role": "probe",
@@ -3209,7 +3212,7 @@
         "state": "live",
         "via": "import from backend/tests/test_page_hashes.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-18"
     },
     "page_png": {
       "role": "probe",
@@ -4348,7 +4351,7 @@
         "state": "live",
         "via": "import from scripts/edition_reel/tests/test_showcase_vocabulary.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "size_pins": {
       "role": "library",

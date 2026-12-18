@@ -19,7 +19,7 @@ prints 12,626 words across 39 A4 pages (`paper-real-route-base/README.md:63-68`)
 Seven places decide how much of an article prints (EngineMap §4): `Preset.articles`,
 `modes.enough_to_read` and `more_to_read`, `modes.sits_well`, the `article`/`text_extent` gate,
 `contracts.minutes.preview_words` and its callers, `rules.json` `section_rules` and its fit
-move, and `flow.preview_cut` with `flow/settle/settlement.py:74`. They can disagree. A fit step
+move, and `flow.preview_cut` with `settle/settlement.py:74`. They disagree. A fit step
 changes the count by one paragraph. A desk format can turn a feature into a row after the
 editor priced a body; amendment 12 then states minutes no frame printed.
 
@@ -117,7 +117,7 @@ and may move the end only as §2 allows. Flow never re-decides the editorial cap
 
 A cut may continue across printed pages up to its edited end. The page kit already states
 the rule (`docs/curated-edition-page-kit.md:137-143`: no jump line; "every block of the body
-prints once, in order"), and `flow/pour/pour_page.py` already runs the text onto the next page.
+prints once, in order"), and `pour_page.py` already runs the text onto the next page.
 A continuation prints no display title again and no new label until the cut's final block.
 The label primitive is `group_id="tail"`, which amendment 12 already excludes from the atom
 counter (`contracts/minutes.py:94-101`). The end panel and Reader seam are unchanged.
@@ -227,12 +227,12 @@ does not write it. The field stays optional on `Preset` so immutable v4 records 
 `setby.articles` is removed from the style.
 
 `preview_paragraphs` disappears from `Style`, `fit.moves[2].params`, every editor and service
-signature, `contracts/minutes.py` and `flow/settle/settlement.py`. `fit.step=3` stays as
+signature, `contracts/minutes.py` and `settle/settlement.py`. `fit.step=3` stays as
 `fit.edition_scale` (`rules.json:225-231`); picture growth remains step 2.
 
 ### 5. Pricing, one counter and explicit keys
 
-`flow/settle/settlement.py` keeps `_frame_mode`: a briefing, agenda, watch-grid or digest desk
+`settle/settlement.py` keeps `_frame_mode`: a briefing, agenda, watch-grid or digest desk
 prints its items as rows, so a cut feature on such a desk contributes only its headline and
 line. `printed_words(item, mode, cut)` prices the editor's cut blocks only when `_frame_mode`
 returns `"full"`; a row never inherits the cut's words.

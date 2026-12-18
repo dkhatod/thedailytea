@@ -11,8 +11,8 @@ compressing a row, and a wall that recurs is a missing seam, not bad luck.
 
 The line between the tables is **what a lane reaches for beside its editor**: the verbs that
 answer "does this already exist / where is it measured / where does this string appear / what
-does this setting change" - `find`, `measure`, `search`, `config`, and `concepts`, the ledger the
-first and last of those read - the premise
+does this setting change / which doc governs this path" - `find`, `measure`, `search`, `config`,
+`concepts` (the ledger the first of those reads) and `where` - the premise
 check it arrives holding (`brief-check`), the reports over what the harness has measured
 about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`) - and
 the probes that answer with evidence on a seeded pool rather than a verdict (`pictures-probe`).
@@ -88,6 +88,16 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         target="find",
         does="searches the concept index for one term (`make find TERM=card`)",
         because=("a lookup: its exit 2 is a missing TERM= argument, not a verdict on the tree"),
+    ),
+    NonGate(
+        target="where",
+        does=(
+            "routes one repository path to its context record "
+            "(`make where REL=backend/app/main.py`)"
+        ),
+        because=(
+            "a lookup: it prints the map record and exits 2 on a missing REL= path, not on the tree"
+        ),
     ),
     NonGate(
         target="land-check",

@@ -455,6 +455,19 @@ tests = [
 ]
 why = "the test drives its CLI through subprocess argv; no import statement names it"
 
+# settle/arrange is reached through the `settle` package attribute (`from . import settle`, then
+# `settle.arrange.*` in flow/book.py and the walk tests); the subpackage __init__ loads its modules
+# lazily so cross-role import order cannot cycle, so no static import statement names this file.
+[[visibility.data_edges]]
+glob = "backend/app/curated/flow/settle/arrange.py"
+tests = [
+  "backend/tests/test_curated_book.py",
+  "backend/tests/test_curated_compose_settle.py",
+  "backend/tests/test_curated_crown.py",
+  "backend/tests/test_curated_j5_judge.py",
+]
+why = "loaded through the settle package attribute (settle.arrange) by flow/book.py and the walk tests; the lazy subpackage __init__ has no static import statement naming it"
+
 [seam_warn]
 enabled = true
 warn_paths = [

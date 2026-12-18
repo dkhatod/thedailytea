@@ -1568,6 +1568,16 @@
    "lines": 170
   },
   {
+   "name": "compose",
+   "kind": "function",
+   "path": "backend/app/curated/flow/book.py",
+   "symbol": "compose",
+   "area": "backend/curated",
+   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
+   "consumers": 23,
+   "lines": 282
+  },
+  {
    "name": "DeskPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -1606,16 +1616,6 @@
    "purpose": "The resolved colours of the edition.",
    "consumers": 22,
    "lines": 52
-  },
-  {
-   "name": "compose",
-   "kind": "function",
-   "path": "backend/app/curated/flow/book.py",
-   "symbol": "compose",
-   "area": "backend/curated",
-   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 22,
-   "lines": 282
   },
   {
    "name": "real_day_plans",

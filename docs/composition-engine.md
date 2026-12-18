@@ -73,7 +73,7 @@ Three consequences hold everywhere below:
 | 13 | Page end | `flow.pages.page_end_mark.mark_cut_stories` (`flow/pages/page_end_mark.py::mark_cut_stories`), `flow.pages.page_end.fill_last_page` (`flow/pages/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
 | 15 | Colophon | `flow.book._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
-| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.pages.page_names.align_folios` (`flow/pages/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan_assemble.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
+| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.pages.page_names.align_folios` (`flow/pages/page_names.py::align_folios`), `flow.plan_assemble.page_plan` (`flow/plan_assemble.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
 
@@ -130,7 +130,7 @@ carries (for example the poster-cover margin) are still code constants in `edito
   the end panel needs, weighted by the style. A strictly cheaper step has to beat the incumbent;
   `scale_step` records the winner on the plan.
 - Per desk the walk asks `arrange.walked` (`flow/settle/arrange.py:129`) for its arrangement and
-  `flow.search.rank` (`flow/candidate_walk.py:315`) for the ranked candidates. The judge is the critic's
+  `flow.candidate_walk.rank` (`flow/candidate_walk.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride

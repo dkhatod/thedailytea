@@ -1,10 +1,14 @@
 # STATE — lane/repo-scaffolding-2-renames-1
 
+## Done
+- Commits: stage1 cheap renames + dev->probes; stage2 runtime memo/fanout; stage3 flow sub-roles pour/settle/pages/measure; docs/contracts/seams/context/budgets/pins and `make where REL=`; worklog + this state.
+- Moves: see worklog §9. `lint-imports` 14/0; `check_sizes --changed` 0 over; rederive pins green on working tree (second pass); context map refreshed; census_classes has the context_map one-off row; harness.toml declares `settle/arrange.py`.
+
 ## Next command
-Codemod cheap renames (typeset/coverage, flow/room, beat/room, templates, program, search, plan, score, write, editor/plan, editor/score) + curated/probes -> probes, then runtime (memo, render_memo, fanout), then flow subroles (pour/settle/pages/measure).
+- Stage and commit, then run `uv run python scripts/rederive.py` on the clean tree (report + stamps), commit the regenerated report if any, run tip-audit and verify-changed BASE=8b4a44baa.
 
 ## Open question
-Budget line-count neutrality for mixed package imports (book.py and 6 tight tests) — use parent-package binding + attribute rewrite for mixed from-imports, subpackage __init__ re-exports.
+- Corpus plan cache needs a re-warm after the flow module hash changed; corpus tests timed out at 120 s.
 
 ## Last thing that worked
-lane-start; worklog created at evidence/worklogs/lanes/repo-scaffolding-2-renames-1.md; baseline lint-imports 14/0.
+- 109 fixture flow tests passed; explain/naming/section 49 passed; ruff clean on changed files (vulture 16 pre-existing E501); docs citations green; ADR read-cut trims hit baseline.

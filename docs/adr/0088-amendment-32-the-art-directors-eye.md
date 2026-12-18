@@ -51,7 +51,7 @@ shapes are built against the law instead of being retrofitted to it.
 5. **Every finding rides the one carrier (C2).** `critic.checks.Judge` gains three optional
    documents — `style`, `editorial`, `facts`. A judge handed them adds the art findings to
    `axis_findings`, which `flow/book.py` already writes onto the plan's `findings`. So the
-   review page (`probes/review.py`) and the colophon read the judge's findings the way they read
+   review page (`review.py`) and the colophon read the judge's findings the way they read
    the composer's, and the judge touches no flow line to do it. A judge built with axes alone
    states the checks and no art finding: it has no facts, so it would report every picture as
    unmeasured. The two product call sites pass the documents

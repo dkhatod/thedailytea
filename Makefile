@@ -1313,6 +1313,19 @@ find:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
 	uv run python scripts/concepts.py --find "$(TERM)"
 
+# --- Context for one path (`scripts/context_map.py`): owner docs, CONTEXT.md, seams, tests ---
+# `make where REL=<path>` prints the map record for one repository path. `PATH=` cannot work: make
+# exports it into the recipe, so uv and git no longer resolve; `REL=` is the spelling, as in
+# `make evidence REL=…`. The map itself is checked by `scripts/context_map.py --check`.
+.PHONY: where
+where:
+	@if [ "$(origin PATH)" = "command line" ]; then \
+		echo 'where: PATH= cannot work — make exports it, so uv/git no longer resolve. Use REL=…' >&2; \
+		exit 2; \
+	fi
+	@test -n "$(strip $(REL))" || { echo 'usage: make where REL=<path>'; exit 2; }
+	uv run python scripts/context_map.py "$(REL)"
+
 # --- Which module owns this word, and what is it called there (`scripts/owns.py`) ---
 # `make find` answers "does a concept already exist" and `make measure` "which command prints a
 # number about it". This answers the third question, the one four blind lanes each lost 6-25

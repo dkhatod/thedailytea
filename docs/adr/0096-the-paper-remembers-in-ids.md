@@ -248,7 +248,7 @@ def annotate(item: ItemFacts, edition: Edition) -> Reason | None:
     earlier part of a series, else None. No history, no sentence."""
 ```
 
-It is called where `Feature.reasons` is built (`editor/edition_plan.py`), so the reason is stored with the
+It is called where `Feature.reasons` is built (`edition_plan.py`), so the reason is stored with
 feature (`services/curated_compose.py:303,382-385`) and reaches the page by the path every other
 reason takes. Both codes are `kind="signal"` — they are facts about the paper's own record, and
 they already have a `control` slot for "the setting that would change this" (none, for a fact).

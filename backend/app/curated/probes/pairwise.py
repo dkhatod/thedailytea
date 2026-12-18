@@ -361,7 +361,7 @@ def agreement(items: Mapping[str, Item], ratings: Mapping[str, Rating]) -> dict[
     """Spearman rank correlation of panel strength against badness and each walk key.
 
     Badness is lower-is-better, so a well-calibrated critic shows a negative correlation;
-    the walk keys keep the sign they have in `flow/search.rank` (are better higher).
+    the walk keys keep the sign they have in `flow/candidate_walk.rank` (are better higher).
     """
     shared = [item_id for item_id in sorted(items) if item_id in ratings]
     if len(shared) < 2:

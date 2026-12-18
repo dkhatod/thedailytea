@@ -105,7 +105,7 @@ resolved `(text, kind)` prints it and does not call the resolver again:
   builds `ItemSearchResult`, so the row prints the name the reader sees. The keyword still
   matches the stored `s.name` (`:37`), so search keeps working for a slug the reader typed.
 
-`app/curated/probes/review.py:675-689` calls the resolver itself, since a hand-made JSON item
+`curated/probes/review.py:675-689` calls the resolver itself, since a hand-made JSON item
 has no database row.
 
 ### 2. The plugin reports the title, through the fetch result (the plugin boundary)
@@ -190,7 +190,7 @@ panel) and `:913-927` (the phone sheet). Today its title is the label (`${S.name
 ADR-0088's rule applies: the curated `SCHEMA_VERSION` rises and ADR-0088 amendment 10 §8
 records it. Two consumers already behave correctly and need only a case: the flow's
 `printed_source_name` (`flow/source_lines.py:26`) tests `!= "omitted"`, and the editor's read
-buckets the kind (`curated/probes/editors_read.py:88-104`: anything not `stated` or `domain`
+buckets the kind (`probes/editors_read.py:88-104`: anything not `stated` or `domain`
 is a label, so an alias is not mistaken for a slug). The tests that state the closed set
 extend: `backend/tests/test_{facts_subeditor,curated_clean_names,curated_ledger_source_lines,curated_desk_flow,edition_source_name,curated_editors_read}.py`.
 

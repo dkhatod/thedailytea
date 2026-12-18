@@ -1,6 +1,6 @@
 """A section that opens on a page spent to its foot prints no rule over it (GAP-75).
 
-The rule between two sections on one page (`flow/write.rule_primitive`) is drawn at the line the
+The rule between sections on a page (`flow/page_primitives.rule_primitive`) is drawn where
 first section ended on. A page whose stream ends within a pixel of the content foot has no line left
 to give: the rule's own pixel fell past the foot, so the reader saw a hairline standing alone at the
 paper's edge — the live 16 November phone. The pour now asks whether the line is inside the foot

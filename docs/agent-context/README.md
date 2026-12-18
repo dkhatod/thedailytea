@@ -59,13 +59,14 @@ scoreboard, and `--write-baseline` lowers only).
 5. Add a row to `## Layers` above, then run `uv run pytest scripts/tests/test_agent_context_layers.py -q`
    and `make verify-docs BASE=<integration-ref>`.
 
-## Deferred until the land queue drains
+## Reading the map: `make where REL=…`
 
-The context files are additive; renames and moves would collide with the unlanded branches, so
-these wait for the queue to drain:
+`make where REL=<path>` prints `scripts/context_map.py`'s record for one repository path: its
+layer and role, governing doc(s), owner `CONTEXT.md`, owning tests, commands, doc triggers and
+inbound links. `PATH=` cannot work — make exports it into the recipe, so `uv` and `git` no longer
+resolve; `REL=` is the spelling. The map is checked by `scripts/context_map.py --check`.
 
-- split `backend/app/services/` and `backend/app/curated/` by domain;
-- build `make where PATH=…` as a reader of facts owned elsewhere (`governs:`, `harness/harness.toml`
-  seams, `scripts/explain_targets.py`, `scripts/check_sizes.py` scope, the next doc) — after the
-  context files exist, not before;
+## Deferred until later lanes
+
+- split `backend/app/services/` by domain (the curated split landed in repo-scaffolding-2);
 - a `CONTEXT.md` at `evidence/` (receipts, never a gate) and any other boundary that earns one.

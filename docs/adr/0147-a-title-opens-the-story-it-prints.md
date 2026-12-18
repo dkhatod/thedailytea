@@ -12,7 +12,7 @@
 A reader presses a story's title to open it. On 7 December 2026, page 3 of a live
 edition printed the lead's four-deck headline as an inert `h2`: the press did nothing,
 while the deck's small `heading` below it opened the story. The cause is one function.
-A section head is written by `flow.write.head_primitives`, which names no *column*
+A section head is written by `flow.page_primitives.head_primitives`, which names no *column*
 item, because a head names no block and no note (`write._NoItem`). The block renderer
 puts the item on the `Item`, not on its parts, so the head's title reached the plan
 with `item_id: null` — and `input.ts` opens an item only from a primitive that names
