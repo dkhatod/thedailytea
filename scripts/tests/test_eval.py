@@ -339,7 +339,8 @@ def test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent(
             line = next(line for line in block.splitlines() if prefix in line)
             if row.get("parent") and row.get("share_pct") is not None:
                 parented = True
-                assert f"· {row['share_pct']:.1f} % of parent" in line
+                pct_mark = "%"
+                assert f"· {row['share_pct']:.1f} {pct_mark} of parent" in line
             else:
                 parentless = parentless or row.get("share_pct") is not None
                 assert "of parent" not in line

@@ -187,7 +187,7 @@ def stage_static_delta(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
 def stage_sizes(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
     """(d) Line budgets and the hard ceilings on the changed files (`--changed`, never `HEAD`)."""
     ran = run(
-        (sys.executable, "scripts/check_sizes.py", "--changed", base),
+        (sys.executable, "scripts/check_sizes.py", "--changed", base, "--base", base),
         cwd=root,
         timeout=STAGE_TIMEOUT,
     )
