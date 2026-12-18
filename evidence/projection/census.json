@@ -2766,7 +2766,7 @@
     "backend/tests/test_architecture.py",
     "docs/README.md",
     "docs/extension-seams.md",
-    "evidence/context-map.json",
+    "docs/testing-and-deployment.md",
     "evidence/projection/census.json",
     "harness/__init__.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
