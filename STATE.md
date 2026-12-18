@@ -6,10 +6,10 @@
 - Attribution: `probes/rhythm.py` declared as a `test_measure.py` data edge in `harness.toml`; blind pin 14→13; verify-changed now selects 616 python test files instead of falling back to verify-fast; frontend still falls back to `make tests-fe` (no vitest relation for `src/lib/curated/review`).
 
 ## Next command
-- Record the verify-changed receipt and tip-audit; land after review.
+- Record the verify-changed receipt in `harness-local/agent-workflow/reviews/repo-scaffolding-2-renames-1-pass2.json`; land after review.
 
 ## Open question
-- Artifact `EXPECTED_BUNDLES=26` vs 30 bundles from the current corpus (room-wire-2026-12-02, live-2026-11-28 added after 28 Nov); derive or re-record with the owner.
+- Artifact `EXPECTED_BUNDLES=26` / `EXPECTED_FILES=27` vs 30 bundles + index from the current private corpus (room-wire-2026-12-02, live-2026-11-28 added after 28 Nov 2026); the `probes.review` path now runs, the count needs the owner's decision (derive or re-record).
 
 ## Last thing that worked
 - `check_comments --changed 8b4a44baa` 0; `verify-static-changed BASE=8b4a44baa` green after `context_map --write`.

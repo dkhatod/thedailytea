@@ -70,6 +70,8 @@ import and exited 2; `uv run python -m app.curated.dev.review --help` exited 1; 
 ## 5. What I could not find
 
 - No Playwright-browser-absent excuse: chromium is cached, so `tests-fe` runs (see section 9 for what it ran).
+- The curated-review artifact helper's hardcoded `EXPECTED_BUNDLES = 26` / `EXPECTED_FILES = 27` (recorded 28 Nov 2026, `8261d4f0e`) no longer matches the current private corpus: the fixed command writes **30 bundles + index** (`room-wire-2026-12-02`, `live-2026-11-28` were added after the constant). The helper's `dev.review` path is fixed and its builder runs (14 s, 30 files); the count expectation is a pre-existing owner decision, left as a followup.
+- No record of why the two anchors `tip-audit` once called INEFFECTIVE were transient; a quiet re-run showed only `blind-inventory-pin-ratchet`, whose anchor we updated to the new pin (`13`), re-proved BITE in 14.2 s.
 - No record of why the whole-tree pin rows for scripts/harness/evidence/other are above their counts; left
   untouched as pre-existing at the base.
 
@@ -108,7 +110,7 @@ import and exited 2; `uv run python -m app.curated.dev.review --help` exited 1; 
   valid path record unchanged (`make where REL=scripts/context_map.py` exit 0).
 - `lint-imports`: 14 kept / 0 broken. `check_sizes --changed 8b4a44baa`: 0 over budget, 7 over ceiling
   (recorded debt, same as base). `static_delta --base 8b4a44baa`: PASS (new 0).
-- `verify-changed BASE=8b4a44baa`: see STATE.md for the recorded run (static seconds, suite seconds, counts).
+- `verify-changed BASE=8b4a44baa`: python selects **616 test file(s)** by import closure (not the whole-suite fallback) after the `probes/rhythm.py` edge; the frontend has no vitest relation for `src/lib/curated/review/**` and falls back to `make tests-fe`; receipt in `harness-local/agent-workflow/reviews/repo-scaffolding-2-renames-1-pass2.json`.
 - Estimates: the pass1 "611 unmarked" vs reviewer's 609 was the 2 extra lines in the base-diff counting;
   both `--no-renames` counts, not the `-M` count (33).
 
