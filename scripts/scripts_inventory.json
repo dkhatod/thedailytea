@@ -2051,7 +2051,7 @@
     "impact_deletion": {
       "role": "library",
       "owner": "lake",
-      "lines": 188,
+      "lines": 184,
       "callers": {
         "make": [],
         "scripts": [
@@ -4063,7 +4063,7 @@
     "sabotage_catalogue_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 109,
+      "lines": 181,
       "callers": {
         "make": [],
         "scripts": [
@@ -4084,7 +4084,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 680,
+      "lines": 682,
       "callers": {
         "make": [],
         "scripts": [
