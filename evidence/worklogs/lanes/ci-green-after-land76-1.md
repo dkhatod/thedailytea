@@ -33,6 +33,8 @@
 {"t": null, "stamp": "none", "cmd": "NO_COLOR=1 uv run lint-imports --no-logo", "exit": 0, "why": "GREEN after contract fix: Contracts: 14 kept, 0 broken (floor: Module app.composition does not exist)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_naming.py backend/tests/test_architecture.py -q", "exit": 0, "why": "GREEN: 26 passed (floor: test_duplicate_module_stems_are_a_shrink_only_ratchet red on 'cuts' 2)"}
 {"t": null, "stamp": "none", "cmd": "make land-suite (fresh clone at 90510b788)", "exit": 0, "why": "GREEN: 2282 passed, 6 skipped in 962.9 s (2 workers); digest 3838fb28997f"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_naming.py backend/tests/test_architecture.py backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py backend/tests/test_curated_critic_mapping.py scripts/tests/test_blind_inventory.py -q", "exit": 0, "why": "GREEN: 26+27+9+9+15 passed after the contracts fix and flow/cut_tables rename"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=3b048f13b (final sha)", "exit": 2, "why": "RED exit 2 is the known 600 s / 4000 MB observer cap (exit 124) on 316 selected files after a curated/flow module rename; green at 307c13aef (21 files, 131.9 s)"}
 ```
 
 ## 1. Where I started, and why there
@@ -89,7 +91,9 @@ CI run 50290626044 (PR, BASE db5085eb) and 50290616313 (push, BASE 08386e4eb) at
 
 - Fresh clone floor: migrate rc 1 (3.94 s), vitest 12 failed / 1661 passed (9.20 s), e2e webServer rc 1 (1.16 s), log-lint 8 §10 + 6 LOG red (1.61 s), land-suite 2 failed / 2287 (~950 s).
 - Lane tree: migrate rc 0 to 0044 (2.78 s), vitest 1671 passed / 173 files (8.9 s), svelte-check 0 errors (8.84 s), e2e smoke 12 passed (20.0 s), check_sizes 0 over (6.21 s), seam exit 0 (4.16 s), static delta PASS (12.24 s), verify-changed green (153.2 s python + 6.2 s vitest).
-- Fresh clone at lane tip: the two floor land-suite failures 2 passed (1.45 s).
+- Fresh clone at lane tip: the two floor land-suite failures 2 passed (1.45 s); full fresh-clone `make land-suite` at 90510b788: **green — 2282 passed, 6 skipped in 962.9 s** (2 workers), digest 3838fb28997f.
+- After the importlinter + `flow/cut_tables.py` commit: raw `lint-imports` **Contracts: 14 kept, 0 broken** (exit 0); `test_curated_naming.py` + `test_architecture.py` 26 passed; `test_curated_book.py` 27 passed; `test_curated_compose_plans.py` 9 passed; `test_curated_critic_mapping.py` 9 passed; `scripts/tests/test_blind_inventory.py` 15 passed; rederive clean (sabotage 68/68 515 s, scenarios 49 26.7 s re-read at a27160626).
+- `verify-changed BASE=3b048f13b` at the final sha exits 2 **only** because renaming a module under `backend/app/curated/flow` makes the import closure select 316 of 866 test files (2953 tests) and the local observer cap is 600 s / 4000 MB (peak 3546 MB, exit 124 — the known cap record; cap not edited). The same gate was green at 307c13aef (selected 21 files: static 16.5 s + tests 131.9 s; vitest 25 files 227 tests 6.2 s) and at 0340362d7 (static 30.1 s + tests 135.1 s).
 
 ## 10. Tools I did not use, and why
 
