@@ -1,7 +1,7 @@
 # docs-scrub-pre-existing-1 — work log
 
-**Wall clock:** 2026-12-17T21:52:48-05:00 → (open)   **Commands:** 1   **Guarded seconds:** unknown
-**Tip at start:** dc03238a2   **Tip at end:** dc03238a2   **Files touched:** 0
+**Wall clock:** 2026-12-17T21:52:48-05:00 → (closed)   **Commands:** 15   **Guarded seconds:** ~330
+**Tip at start:** dc03238a2   **Tip at end:** 69748b474   **Files touched:** 5
 
 ## LOG
 
@@ -11,6 +11,11 @@
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py scrub", "exit": 1, "why": "floor had 2 findings: STATE.md:10 home path and harness/report/test-taxonomy-queue.json:2689 synthetic fixture email in a nodeid"}
 {"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=dc03238a2", "exit": 1, "why": "first shape put the exemption in scrub.py and tests in test_scrub.py, reddening both 120/120 and 184/184 budgets"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest harness/tests/test_scrub.py harness/tests/test_scrub_reserved.py -q", "exit": 0, "why": "12 passed after moving the exemption to emails.py and tests to test_scrub_reserved.py"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base dc03238a2", "exit": 0, "why": "no seam touches detected"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "pins unchanged; scenarios wall re-read 6.4 s / 49 cases green; tip_stamps.json refreshed"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=\"--require-tip\"", "exit": 2, "why": "81/82 pass, 1 red: suite_green.json stale at this tree (land-suite prohibited in lane)"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=dc03238a2", "exit": 0, "why": "PASS: 0 introduced across ruff, format, pyrefly, sizes"}
+{"t": null, "stamp": "none", "cmd": "make verify-docs BASE=dc03238a2", "exit": 2, "why": "seam+scrub+citations+ADR+harness-docs+vocab green; pytest 1116 passed, 1 skipped, 1 pre-existing product-fact pin red (PREEXISTING-ISSUES row 13)"}
 ```
 
 ## 1. Where I started, and why there
@@ -56,7 +61,10 @@ A first shape put the regex and both tests in `harness/bin/scrub.py` and
 ## 5. What I could not find
 
 No other tracked file matched scrub's patterns at the floor; no personal identifiers were found
-in `scripts/tests/test_arm_trace.py` (already reworded to `~/...`).
+in `scripts/tests/test_arm_trace.py` (already reworded to `~/...`). `make verify-docs` reaches
+pytest and stops on `test_product_facts.py::test_the_product_fact_count_only_falls` (pin 48 vs
+measured 47 in `harness/core`); base dc03238a2 reproduces 47, matching `PREEXISTING-ISSUES` row 13
+(owned by `base-reds-3`), so I did not move that pin.
 
 ## 6. Where I waited
 
