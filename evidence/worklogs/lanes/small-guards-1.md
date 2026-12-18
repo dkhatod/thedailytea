@@ -127,6 +127,7 @@ branches, and only one of the three code sites existed at the floor.
    two of this brief's three fixes were on branches that never reached the floor.
 2. A gate that prints its green line is not a gate that exits 0 on a red — the stale map printed
    "green for 2 file(s)" while `context_map.py --check` exited 1; read the whole log, not `$?`.
+   And your own worklog is a markdown doc the map counts: commit it, run `--write`, commit the map.
 3. In a shared repo worktree use `cp` /tmp instead of `git stash`; a failed `push` still leaves
    `pop` able to take someone else's stash.
 
