@@ -1,7 +1,8 @@
 """The train absorbs the generated docs: a conflict on each resolves, a non-derived doc stops.
 
 Synthetic repo: every path `rederive_docs.PATHS` owns (`docs/adr/README.md`, `docs/concepts.md`,
-`docs/projection-layer-design.md`, `scripts/view.py`) conflicts when two lanes edit it, resolves
+`docs/projection-layer-design.md`, `scripts/concepts.json`, `scripts/view.py`) conflicts when two
+lanes edit it, resolves
 with `--ours` and the re-derive seam rewrites it; a conflict on a hand-written doc
 (`docs/decisions.md`) still stops the train naming the lane and the file. One real integration
 runs the train with the real `scripts/rederive.py` and the real writers (the docs writers plus
@@ -13,6 +14,7 @@ temp worktree of this repo, then proves the train's tree passes `test_projection
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import sys
@@ -36,6 +38,7 @@ TRUNK = lt.TRUNK
 DOCS = {
     "docs/adr/README.md": "# ADR index\n\n<!-- BEGIN GENERATED -->\nfloor\n<!-- END -->\n",
     "docs/concepts.md": "# Concepts\n\nfloor ledger\n",
+    "scripts/concepts.json": "{}\n",
     "docs/projection-layer-design.md": "# P4 — the projection layer\n\nfloor doc\n",
     "scripts/view.py": 'VIEWS = (View(\n    name="census",\n    full_budget_bytes=19861,\n))\n',
     "docs/decisions.md": "# Decisions\n\nfloor decisions\n",
@@ -339,3 +342,50 @@ def test_the_real_train_resolves_the_three_docs_and_the_train_tree_passes_the_ch
         for path in (train, tree):
             if path is not None:
                 proc.run(("git", "worktree", "remove", "--force", str(path)), cwd=REPO)
+
+
+def test_census_consumer_counts_never_count_mutable_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """STATE.md is the train's mutable page; a page-tool word in it never moves a count."""
+    repo = tmp_path / "state-census"
+    repo.mkdir()
+    lt._git(repo, "init", "-q")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "guide.md").write_text("make tip-audit\n", encoding="utf-8")
+    (repo / "STATE.md").write_text("# Lane state\n\nmake tip-audit\n", encoding="utf-8")
+    lt._git(repo, "add", "STATE.md", "docs/guide.md")
+    lt._git(repo, "commit", "-q", "-m", "fixture")
+    # scripts/ on sys.path shadows the evidence/ namespace package with scripts/evidence.py,
+    # so load census.py the way its writer runs: repo root only, no scripts/.
+    shadowed = [p for p in sys.path if Path(p).resolve() != SCRIPTS]
+    old_path, sys.path = sys.path[:], shadowed
+    old_modules = {
+        k: sys.modules.pop(k)
+        for k in list(sys.modules)
+        if k == "evidence" or k.startswith("evidence.")
+    }
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "census_state_guard", REPO / "evidence" / "projection" / "census.py"
+        )
+        assert spec and spec.loader, "evidence/projection/census.py did not load"
+        census = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = census
+        spec.loader.exec_module(census)
+    finally:
+        sys.path = old_path
+        sys.modules.pop("census_state_guard", None)
+        sys.modules.update(old_modules)
+    monkeypatch.setattr(census, "ROOT", repo)
+    assert census.consumers("tip-audit")["total"] == 1
+    assert census.consumers("tip-audit")["docs"] == 1
+    (repo / "STATE.md").write_text(
+        "# Lane state\n\nmake tip-audit explain scorecard\n", encoding="utf-8"
+    )
+    lt._git(repo, "commit", "-qam", "state names every page tool")
+    assert census.consumers("explain")["total"] == 0
+    assert census.consumers("tip-audit")["total"] == 1
+    (repo / "docs" / "control.md").write_text("make tip-audit\n", encoding="utf-8")
+    lt._git(repo, "add", "docs/control.md")
+    assert census.consumers("tip-audit")["total"] == 2

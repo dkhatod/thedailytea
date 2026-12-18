@@ -29,7 +29,7 @@ PINS = ROOT / "scripts" / "blind_pins.json"
 #: The blind inventory's ceiling when the lane closed (16 Dec): a number, not a recount, because a
 #: pin that recomputes itself pins nothing. The count may only fall; a new blind file needs a reason
 #: *and* this owner-visible bump argued in review.
-BLIND_PINNED = 16
+BLIND_PINNED = 15
 
 
 def _pins() -> dict[str, object]:

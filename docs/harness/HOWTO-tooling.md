@@ -287,15 +287,17 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 Eleven pins move when a script or a scope moves, and each already had its own writer: the projection census
 (`evidence/projection/census.json`), the generated docs and size pins (`scripts/rederive_docs.py` owns the
-ADR index `docs/adr/README.md`, the concepts ledger `docs/concepts.md`, `scripts/projection_quotes.py`
-re-quoting `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines, and
-`scripts/size_pins.py` lowering stale rows of `scripts/size_budgets.json` and re-pinning both `>= 50` name
-hashes in `scripts/tests/test_check_sizes_write_tree.py`, and the scripts census `scripts/scripts_inventory.json`), the script-population `EXPECTED` in
+ADR index `docs/adr/README.md`, the concept ledger `scripts/concepts.json` and its short index
+`docs/concepts.md`, `scripts/projection_quotes.py` re-quoting `docs/projection-layer-design.md` plus
+`scripts/view.py`'s census baselines, `scripts/size_pins.py` lowering stale rows of
+`scripts/size_budgets.json` and re-pinning both `>= 50` name hashes in
+`scripts/tests/test_check_sizes_write_tree.py`, and the scripts census
+`scripts/scripts_inventory.json`), the script-population `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
 page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
 `rederive.py` runs those writers in the order that keeps them true: size pins first (it refuses a raise
-before anything else rewrites a file; `size_budgets.json` does not feed the census), ADR index and concepts
-ledger (the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes
+before anything else rewrites a file; `size_budgets.json` does not feed the census), ADR index, concepts
+ledger and the scripts census `scripts/scripts_inventory.json` (the census counts those docs and the tools they name), census, `EXPECTED`, reachable counts, projection quotes
 from the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero
 fails the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named
 (1), never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts
@@ -346,15 +348,17 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 Eleven pins move when a script or a scope moves, and each already had its own writer: the projection census
 (`evidence/projection/census.json`), the generated docs and size pins (`scripts/rederive_docs.py` owns the
-ADR index `docs/adr/README.md`, the concepts ledger `docs/concepts.md`, `scripts/projection_quotes.py`
-re-quoting `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines, and
-`scripts/size_pins.py` lowering stale rows of `scripts/size_budgets.json` and re-pinning both `>= 50` name
-hashes in `scripts/tests/test_check_sizes_write_tree.py`, and the scripts census `scripts/scripts_inventory.json`), the script-population `EXPECTED` in
+ADR index `docs/adr/README.md`, the concept ledger `scripts/concepts.json` and its short index
+`docs/concepts.md`, `scripts/projection_quotes.py` re-quoting `docs/projection-layer-design.md` plus
+`scripts/view.py`'s census baselines, `scripts/size_pins.py` lowering stale rows of
+`scripts/size_budgets.json` and re-pinning both `>= 50` name hashes in
+`scripts/tests/test_check_sizes_write_tree.py`, and the scripts census
+`scripts/scripts_inventory.json`), the script-population `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
 page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
 `rederive.py` runs those writers in the order that keeps them true: size pins first (it refuses a raise
-before anything else rewrites a file; `size_budgets.json` does not feed the census), ADR index and concepts
-ledger (the census counts those docs as consumers), census, `EXPECTED`, reachable counts, projection quotes
+before anything else rewrites a file; `size_budgets.json` does not feed the census), ADR index, concepts
+ledger and the scripts census `scripts/scripts_inventory.json` (the census counts those docs and the tools they name), census, `EXPECTED`, reachable counts, projection quotes
 from the fresh census, report page, stamps. It refuses rather than blanks: a writer that exits non-zero
 fails the run (2), an unclassified census orphan or a reachable row with no hand `why`/`expires` is named
 (1), never invented. On a dirty tree it derives the worktree pins and skips the two commit-pinned artefacts

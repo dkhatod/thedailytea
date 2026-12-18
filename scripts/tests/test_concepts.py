@@ -59,6 +59,7 @@ def scratch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, st
     monkeypatch.setattr(concepts, "tracked_files", lambda: sorted(files))
     monkeypatch.setattr(concepts, "CACHE", tmp_path / ".cache" / "concepts.json")
     monkeypatch.setattr(concepts, "CONCEPTS_MD", tmp_path / "docs" / "concepts.md")
+    monkeypatch.setattr(concepts, "CONCEPTS_JSON", tmp_path / "scripts" / "concepts.json")
     return tmp_path
 
 
@@ -81,6 +82,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: dict[str, str])
     monkeypatch.setattr(concepts, "ROOT", tmp_path)
     monkeypatch.setattr(concepts, "CACHE", tmp_path / ".cache" / "concepts.json")
     monkeypatch.setattr(concepts, "CONCEPTS_MD", tmp_path / "docs" / "concepts.md")
+    monkeypatch.setattr(concepts, "CONCEPTS_JSON", tmp_path / "scripts" / "concepts.json")
     git(tmp_path, "init", "-q")
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-qm", "seed")
@@ -357,31 +359,25 @@ def test_the_ledger_holds_only_shared_concepts_grouped_by_area_and_ordered_by_us
     tmp_path, monkeypatch
 ):
     scratch(tmp_path, monkeypatch, LEDGER)
-    doc = concepts.render(concepts.index())
-
-    assert "## backend/core" in doc
-    assert "## frontend/ui" in doc
-    assert doc.index("## backend/core") < doc.index("## frontend/ui"), "areas are alphabetical"
-    assert doc.index("`Style`") < doc.index("`Card`"), "most-used first inside an area"
-    assert "`Widget`" not in doc, "one consumer stays inline; the ledger does not promote it"
-    assert "barrel" in doc, "the header says what the index cannot see"
-
-
-def test_the_ledger_header_names_how_to_regenerate_it(tmp_path, monkeypatch):
-    scratch(tmp_path, monkeypatch, LEDGER)
-    doc = concepts.render(concepts.index())
-
-    header = doc.split("## backend/core")[0]
-    assert "make concepts" in header
-    assert "ARGS=--write" in header, f"the header advertises a form that only checks: {header!r}"
+    data = json.loads(concepts.render_data(concepts.index()))
+    names = [row["name"] for row in data["concepts"]]
+    assert {"Card", "Style", "Pill"} <= set(names), "shared concepts are rows"
+    assert "Widget" not in names, "one consumer stays inline; the ledger does not promote it"
+    areas = [row["area"] for row in data["concepts"]]
+    assert areas == sorted(areas), "areas are alphabetical"
+    backend = [row["name"] for row in data["concepts"] if row["area"] == "backend/core"]
+    assert backend.index("Style") < backend.index("Card"), "most-used first inside an area"
+    assert data["counts"] == {"shared": 3, "inline": 3, "total": 6}
 
 
 def test_the_committed_ledger_is_not_stale():
-    """On this checkout the committed file is what the tree renders. Regenerate: make concepts."""
-    assert concepts.CONCEPTS_MD.is_file(), "docs/concepts.md does not exist: run `make concepts`"
-    assert "`ItemFacts`" in concepts.CONCEPTS_MD.read_text(encoding="utf-8"), (
-        "a ledger without the tree's most-used class is not a ledger"
-    )
+    assert concepts.CONCEPTS_JSON.is_file(), "scripts/concepts.json missing: run `make concepts`"
+    assert concepts.CONCEPTS_MD.is_file(), "docs/concepts.md missing: run `make concepts`"
+    data = json.loads(concepts.CONCEPTS_JSON.read_text(encoding="utf-8"))
+    assert any(row["name"] == "ItemFacts" for row in data["concepts"]), "most-used class absent"
+    doc = concepts.CONCEPTS_MD.read_text(encoding="utf-8")
+    assert len(doc.encode("utf-8")) <= 2048, "docs/concepts.md is a <= 2 KB index, not the ledger"
+    assert "scripts/concepts.json" in doc and "ARGS=--write" in doc and "barrel" in doc
     assert concepts.main(["--check"]) == 0
 
 
@@ -441,9 +437,10 @@ def test_a_neighbours_staged_file_is_not_this_revisions_ledger(tmp_path, monkeyp
     """
     root = repo(tmp_path, monkeypatch, LEDGER)
     assert concepts.main(["--write"]) == 0
-    git(root, "add", "docs/concepts.md")
+    git(root, "add", "docs/concepts.md", "scripts/concepts.json")
     git(root, "commit", "-qm", "ledger")
     committed = (root / "docs" / "concepts.md").read_text(encoding="utf-8")
+    committed_data = (root / "scripts" / "concepts.json").read_text(encoding="utf-8")
     assert concepts.main(["--check"]) == 0, "a ledger rendered from HEAD is green at HEAD"
 
     stranger = "backend/app/core/quote_display.py"
@@ -465,11 +462,14 @@ def test_a_neighbours_staged_file_is_not_this_revisions_ledger(tmp_path, monkeyp
     )
     assert concepts.main(["--write"]) == 0
     assert (root / "docs" / "concepts.md").read_text(encoding="utf-8") == committed, (
+        "a write from the revision is byte-identical to the committed index"
+    )
+    assert (root / "scripts" / "concepts.json").read_text(encoding="utf-8") == committed_data, (
         "a write from the revision is byte-identical to the committed ledger"
     )
 
     assert concepts.main(["--write", "--worktree"]) == 0
-    assert "quote_display" in (root / "docs" / "concepts.md").read_text(encoding="utf-8"), (
+    assert "quote_display" in (root / "scripts" / "concepts.json").read_text(encoding="utf-8"), (
         "--worktree is the documented opt-in for a lane about to commit its own staged files"
     )
 

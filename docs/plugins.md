@@ -1,5 +1,7 @@
 # Plugins and ingestion
 
+**TL;DR:** source of truth for plugin manifests, the SDK, the shared fetch layer, the trust model, failure handling and source configuration; first-party and third-party plugins share one structure.
+
 > Source of truth for: plugin manifest, SDK, shared fetch layer, trust model,
 > failure handling, source configuration.
 

@@ -5,6 +5,8 @@ verified: 2026-12-16
 
 # What is a test worth? — the value model that makes pruning a measurement
 
+**TL;DR:** the four-signal test value model behind `make test-value` — green means all four signals were read and every row names its rule; it prints candidates and never deletes.
+
 Run `make test-value` (or `uv run python scripts/test_value.py --report`). **Green means all four
 signals were read and every row names the rule that classified it.** Exit 2 means a signal is
 missing and the message names the command that builds it — an absent signal is never a zero.

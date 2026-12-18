@@ -53,18 +53,18 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: so they cannot agree with a blinded sweep: a citation spelled `reads.py :: forget` leaves
 #: `_walk` without a finding and a doc renamed `.mdx` leaves `_documents`.
 #:
-#: Measured 15 Dec: `{'root': 1, 'docs/': 1741, 'scripts/': 59}`. Three floors rather than one sum
-#: of 1801, because the review cancelled blindness in one population with noise in another: it
-#: blinded the two citations a page held and added three citation-shaped comments to
-#: `scripts/vocab.py`, and the total gate read the same number and printed the same sentence.
+#: Measured 17 Dec: `{'root': 0, 'docs/': 956, 'scripts/': 72}` after the concepts ledger moved
+#: from `docs/concepts.md` to `scripts/concepts.json` (785 `path::symbol` rows left the swept
+#: docs/ population; JSON is data), so the docs/ floor fell 1740 -> 955 then, per
+#: `reader_floor.POLICY`. Measured 15 Dec before that: `{'root': 1, 'docs/': 1741, 'scripts/': 59}`.
+#: Three floors rather than one sum of 1801, because the review cancelled blindness in one
+#: population with noise in another: it blinded the two citations a page held and added three
+#: citation-shaped comments to `scripts/vocab.py`, and the total gate read the same sentence.
 #:
-#: Slack one, deliberately, in `docs/` and `scripts/` (a single honest de-citation stays green)
-#: and zero in `root/`, which holds one citation: the slack is below the smallest blindness this
-#: floor must catch, which is the reviewer's two-citation page. The tip-audit land de-cited two
-#: fixtures on purpose on 15 Dec and the old zero-slack total told the next lane to "lower the
-#: floor"; `reader_floor.POLICY` now says instead that lowering a floor belongs in the commit that
-#: deletes, with the deletion named.
-TREE = {"root": 0, "docs/": 1740, "scripts/": 58}
+#: Slack one in `docs/` and `scripts/`, zero in `root/`: below the reviewer's two-citation page.
+#: The tip-audit land de-cited two fixtures on 15 Dec and the old zero-slack total told the next
+#: lane to "lower the floor"; `reader_floor.POLICY` says lowering belongs in the deleting commit.
+TREE = {"root": 0, "docs/": 955, "scripts/": 58}
 #: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
 #: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a
@@ -160,13 +160,13 @@ HISTORICAL: dict[tuple[str, str], str] = {
         "harness-local/agent-workflow/evidence/anilist-art/render-round7.py:66-99",
     ): "a lane's private render probe in the gitignored evidence tree",
     (
-        "docs/composition-engine-gaps.md",
+        "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
         "test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
-    ): "the test was deleted as stale in bcba7ef7; the row records the gap it found",
+    ): "archived GAP-09: deleted as stale in bcba7ef7; the row records the gap it found",
     (
-        "docs/composition-engine-gaps.md",
+        "docs/archive/composition-engine-gaps-gap-09-2026-12.md",
         "backend/tests/test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot",
-    ): "the test was deleted as stale in bcba7ef7; the row records the gap it found",
+    ): "archived GAP-09: deleted as stale in bcba7ef7; the row records the gap it found",
     (
         "docs/adr/0100-sections-are-records.md",
         "backend/tests/test_curated_desk_records.py::test_the_six_default_records_reproduce_every_corpus_day",

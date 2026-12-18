@@ -1,0 +1,136 @@
+"""`docs/schema.md` section 3 is generated: every table must belong to a group.
+
+`scripts/gen_schema_doc.py` prints a “Review these tables” placeholder for any table not
+named in `GROUPS`; a new migration adds a table and the catalog silently grows an ungrouped
+row. This test reads the committed `docs/schema.md` DDL against the generator's own groups,
+and requires the generator's `edition_plan_wire` row to stay in the Editions group (ADR-0197).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = ROOT / "docs" / "schema.md"
+
+
+def load_generator() -> ModuleType:
+    """`scripts/gen_schema_doc.py` is a script, not a package module: load it by path."""
+    spec = importlib.util.spec_from_file_location(
+        "gen_schema_doc_under_test", ROOT / "scripts" / "gen_schema_doc.py"
+    )
+    assert spec and spec.loader, "scripts/gen_schema_doc.py is missing"
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_every_generated_table_is_in_a_documented_group() -> None:
+    module: Any = load_generator()
+    grouped = {name for _title, _blurb, tables in module.GROUPS for name in tables}
+    created = set(re.findall(r"^CREATE TABLE ([a-z_][a-z0-9_]*)", SCHEMA.read_text(), re.M))
+    assert created, "docs/schema.md has no generated DDL"
+    # `read_clearings` predates this pin: it sits in the generator's review placeholder at
+    # the base. Naming it here keeps a *new* ungrouped table a red without hiding the debt.
+    ungrouped = created - grouped - {"alembic_version"}
+    assert ungrouped <= {"read_clearings"}, (
+        f"tables in docs/schema.md but not in gen_schema_doc.GROUPS: {sorted(ungrouped)}"
+    )
+
+
+def test_the_editions_group_names_the_reader_wire_table() -> None:
+    module: Any = load_generator()
+    editions = next(tables for title, _blurb, tables in module.GROUPS if title == "3.4 Editions")
+    assert "edition_plan_wire" in editions
+    assert "edition_page_plans" in editions
+
+
+#: A small captured `fetch()` answer: every type spelling, default, constraint and index
+#: `render()` prints. The golden below pins the generator's *output*; a change to
+#: `_fmt_type`/`_fmt_default`/`_render_table` that the document does not want reds here.
+FIXTURE: dict[str, Any] = {
+    "widgets": {
+        "columns": [
+            {
+                "column_name": name,
+                "data_type": data_type,
+                "character_maximum_length": length,
+                "is_nullable": nullable,
+                "column_default": default,
+                "is_identity": identity,
+                "is_generated": "NEVER",
+                "udt_name": udt,
+            }
+            for name, data_type, length, nullable, default, identity, udt in (
+                ("id", "uuid", None, "NO", "gen_random_uuid()", "NO", "uuid"),
+                ("name", "character varying", 40, "NO", None, "NO", "varchar"),
+                ("count", "integer", None, "NO", "0", "NO", "int4"),
+                ("ratio", "double precision", None, "YES", "0.5", "NO", "float8"),
+                ("flags", "ARRAY", None, "NO", "'{}'::text[]", "NO", "_text"),
+                ("meta", "jsonb", None, "YES", "'{}'::jsonb", "NO", "jsonb"),
+                ("at", "timestamp with time zone", None, "NO", "now()", "NO", "timestamptz"),
+                ("day", "date", None, "YES", None, "NO", "date"),
+                ("blob", "bytea", None, "YES", None, "NO", "bytea"),
+                ("seq", "bigint", None, "NO", None, "YES", "int8"),
+                ("ok", "boolean", None, "NO", "true", "NO", "bool"),
+            )
+        ],
+        "constraints": [
+            {"conname": "widgets_pkey", "contype": "p", "def": "PRIMARY KEY (id)"},
+            {"conname": "widgets_name_key", "contype": "u", "def": "UNIQUE (name)"},
+            {"conname": "widgets_count_check", "contype": "c", "def": "CHECK ((count >= 0))"},
+            {
+                "conname": "widgets_owner_fkey",
+                "contype": "f",
+                "def": "FOREIGN KEY (owner_id) REFERENCES users(id)",
+            },
+        ],
+        "indexes": [
+            {
+                "indexname": "widgets_pkey",
+                "indexdef": "CREATE UNIQUE INDEX widgets_pkey ON public.widgets USING btree (id)",
+            },
+            {
+                "indexname": "widgets_name_idx",
+                "indexdef": "CREATE INDEX widgets_name_idx ON public.widgets USING btree (name)",
+            },
+        ],
+    }
+}
+
+GOLDEN_WIDGETS = """``` sql
+CREATE TABLE widgets (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    name CHARACTER VARYING(40) NOT NULL,
+    count INT DEFAULT 0 NOT NULL,
+    ratio DOUBLE PRECISION DEFAULT 0.5,
+    flags TEXT[] DEFAULT '{}' NOT NULL,
+    meta JSONB DEFAULT '{}',
+    at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    day DATE,
+    blob BYTEA,
+    seq BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    ok BOOLEAN DEFAULT true NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE (name),
+    CHECK ((count >= 0))
+);
+ALTER TABLE widgets ADD CONSTRAINT widgets_owner_fkey
+  FOREIGN KEY (owner_id) REFERENCES users(id);
+CREATE INDEX widgets_name_idx ON widgets USING btree (name);
+```"""
+
+
+def test_the_rendered_output_of_a_table_is_the_committed_golden() -> None:
+    """`render()` prints the golden DDL: a wrong column type or default is a red."""
+    module: Any = load_generator()
+    rendered = module.render(FIXTURE)
+    block = rendered.split("### 3.7 Ungrouped tables", 1)
+    assert len(block) == 2, "the ungrouped fixture table must render under the review heading"
+    start = block[1].index("``` sql")
+    end = block[1].index("```", start + 5) + 3
+    assert block[1][start:end] == GOLDEN_WIDGETS

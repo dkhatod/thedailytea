@@ -186,7 +186,7 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "modules": ["scripts/test_taxonomy_report.py", "scripts/test_health.py"],
     },
     "index": {
-        "reads": ["docs/concepts.md", "reachable_pins.json"],
+        "reads": ["scripts/concepts.json", "reachable_pins.json"],
         "modules": ["scripts/concepts.py", "scripts/reachable.py"],
     },
     "upkeep": {"reads": ["size_budgets.json"], "modules": ["scripts/upkeep.py"]},
@@ -594,11 +594,12 @@ def consumers(needle: str) -> dict[str, object]:
     files = str(ran.stdout).split()
     buckets: dict[str, list[str]] = {"code": [], "docs": [], "tests": [], "records": []}
     for f in files:
-        skip = ("docs/projection-layer-design.md", "scripts/tests/test_projection_census.py")
-        # STATE.md is not a consumer: every lane rewrites it and the land train rewrites it after
-        # re-derive, so counting it made the census depend on one lane's prose.
-        if f == "STATE.md" or f in skip or f.startswith("evidence/projection/"):
-            continue
+        if f in (
+            "docs/projection-layer-design.md",
+            "STATE.md",
+            "scripts/tests/test_projection_census.py",
+        ) or f.startswith("evidence/projection/"):
+            continue  # the census, its pinning test, doc and mutable STATE are not consumers
         if f.startswith("docs/") or (f.endswith(".md") and not f.startswith("evidence/")):
             buckets["docs"].append(f)
         elif "/tests/" in f or f.startswith("scripts/tests") or "test_" in Path(f).name:

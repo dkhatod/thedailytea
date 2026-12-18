@@ -37,13 +37,8 @@ def _writer(root: Path, check: int, write: int, verify: int) -> str:
         "args = sys.argv[1:]\n"
         "with Path('calls.txt').open('a', encoding='utf-8') as log:\n"
         "    log.write(' '.join(args) + '\\n')\n"
-        "codes = "
-        + repr(check)
-        + " if args == ['--check'] else "
-        + repr(verify)
-        + " if '--check' in args else "
-        + repr(write)
-        + "\n"
+        f"codes = {check!r} if args == ['--check'] else "
+        f"{verify!r} if '--check' in args else {write!r}\n"
         "raise SystemExit(codes)\n",
         encoding="utf-8",
     )
@@ -59,6 +54,7 @@ def test_paths_are_the_generated_docs_and_the_train_derives_them() -> None:
         "docs/adr/README.md",
         "docs/concepts.md",
         "docs/projection-layer-design.md",
+        "scripts/concepts.json",
         "scripts/view.py",
         "scripts/size_budgets.json",
         "scripts/tests/test_check_sizes_write_tree.py",

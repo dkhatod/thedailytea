@@ -118,9 +118,21 @@ def test_context_file_over_budget_is_red(tmp_path: Path) -> None:
 
 
 def test_one_owner_page_over_cut_without_tldr_is_red(tmp_path: Path) -> None:
-    root = repo(tmp_path, base_files(**{"docs/big.md": "# Big\n\n" + "word " * 2000}))
+    root = repo(
+        tmp_path,
+        base_files(
+            **{
+                "docs/guide.md": "# Guide\n\nSmall page.\n",
+                "docs/big.md": "# Big\n\n" + "word " * 2000,
+            }
+        ),
+    )
     assert budget.main(["--root", str(root), "--check"]) == 1
-    assert any("L3" in line for line in budget.violations(budget.measure(root)))
+    lines = [line for line in budget.violations(budget.measure(root)) if "L3" in line]
+    assert lines, "an over-cut page without a TL;DR is red"
+    assert "1 of 2 L3 page(s)" in lines[0], (
+        f"the L3 violation must print its denominator (offenders / L3 pages): {lines[0]!r}"
+    )
 
 
 def test_one_owner_page_over_cut_with_tldr_passes_no_byte_cap(tmp_path: Path) -> None:

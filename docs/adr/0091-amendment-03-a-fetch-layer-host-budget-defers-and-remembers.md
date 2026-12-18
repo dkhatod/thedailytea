@@ -1,5 +1,7 @@
 # ADR-0091 amendment 03: a fetch-layer host budget paces, defers and remembers
 
+**TL;DR:** accepted amendment 03 to ADR-0091 (17 Dec 2026, plugin-boundary gated): a fetch-layer per-host budget paces, defers and remembers requests, replacing the plugin's own sleep and sequential fetch and adding durable `next_check_at`.
+
 - **Status:** accepted (owner decisions, 17 December 2026, brief `refresh-decisions-1`; amends
   ADR-0091 rules 4 and 7 — **gated tier, plugin boundary: this ADR precedes the code and a human
   merges both**)

@@ -1,0 +1,285 @@
+"""The reader's page-plan wire: projection, per-page split, precompressed bytes.
+
+The reader draws a page plan from `frontend/src/lib/curated/page-plan.ts`. Everything
+else a stored plan carries (the ledger, findings, the critic's score, provenance, the
+page's fit records) belongs to the judge/critic view and must not travel on the wire.
+This file pins the server's projection to the reader's own declared field set, asserts
+what is dropped, and proves the split and the precompressed bytes answer the same
+document. The rendered-DOM equality is `frontend/src/lib/curated/wire-identity.render.test.ts`,
+which reads the fixture pinned here.
+"""
+
+from __future__ import annotations
+
+import ast
+import gzip
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from app.services import reader_plan
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGE_PLAN_TS = ROOT / "frontend/src/lib/curated/page-plan.ts"
+CONTRACT = ROOT / "backend/app/curated/contracts/page_plan.py"
+LEAD = ROOT / "frontend/src/lib/curated/fixtures/lead.json"
+READER_FIXTURE = ROOT / "frontend/src/lib/curated/fixtures/lead-reader.json"
+
+#: What the reader's TypeScript `Page` still declares but the reader never draws: review
+#: fields and the two continuation notes the review inspector alone reads.
+DROPPED_TS_PAGE = frozenset(
+    {"slack_px", "fit", "feats", "rids", "air", "finding", "continued_from", "continued_on"}
+)
+#: The contract's page fields that never reached the reader's type at all.
+DROPPED_CONTRACT_PAGE = frozenset({"desk", "shape", "reasons"})
+
+
+def interface_fields(name: str) -> list[str]:
+    """The top-level property names of one TypeScript interface in page-plan.ts."""
+    text = PAGE_PLAN_TS.read_text()
+    start = text.index(f"export interface {name}")
+    at = text.index("{", start)
+    depth = 0
+    end = at
+    while end < len(text):
+        if text[end] == "{":
+            depth += 1
+        elif text[end] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        end += 1
+    body = text[at + 1 : end]
+    fields: list[str] = []
+    depth = 0
+    for line in body.splitlines():
+        if depth == 0:
+            match = re.match(r"\s*([a-z_][a-z0-9_]*)\??:", line)
+            if match:
+                fields.append(match.group(1))
+        depth += line.count("{") - line.count("}") + line.count("[") - line.count("]")
+    return fields
+
+
+def contract_fields(class_name: str) -> set[str]:
+    """The annotated fields of one contract class in contracts/page_plan.py."""
+    tree = ast.parse(CONTRACT.read_text())
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
+            return {
+                stmt.target.id
+                for stmt in node.body
+                if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name)
+            }
+    raise AssertionError(f"no class {class_name} in {CONTRACT}")
+
+
+def reader_sources() -> list[Path]:
+    """The reader's own code (no tests, no development review station)."""
+    curated = ROOT / "frontend/src/lib/curated"
+    reader = ROOT / "frontend/src/lib/reader"
+    paths: list[Path] = []
+    for base in (curated, reader):
+        for path in base.rglob("*"):
+            if path.suffix not in {".svelte", ".ts"} or path.name.endswith(".test.ts"):
+                continue
+            if "review" in path.parts:
+                continue
+            paths.append(path)
+    return paths
+
+
+def strip_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def accesses() -> tuple[set[str], set[str], set[str]]:
+    """The fields the reader's code reads on a plan, a page and a primitive."""
+    prim, page, plan = set(), set(), set()
+    for path in reader_sources():
+        text = strip_comments(path.read_text())
+        prim |= set(re.findall(r"\b(?:primitive|p|prim)\.([a-z_][a-z0-9_]*)", text))
+        page |= set(re.findall(r"\bpage\??\.([a-z_][a-z0-9_]*)", text))
+        plan |= set(re.findall(r"\bplan\??\.([a-z_][a-z0-9_]*)", text))
+    return prim, page, plan
+
+
+def load_lead() -> dict[str, Any]:
+    return json.loads(LEAD.read_text())
+
+
+def test_the_projection_is_pinned_to_the_page_plan_read_keys() -> None:
+    """The wire keeps exactly what page-plan.ts declares, and nothing it does not."""
+    plan_keys = set(interface_fields("PagePlan"))
+    page_keys = set(interface_fields("Page"))
+    primitive_keys = set(interface_fields("Primitive"))
+
+    assert set(reader_plan.READER_PLAN_FIELDS) == plan_keys, (
+        "the reader wire's top-level keys drifted from page-plan.ts `PagePlan`"
+    )
+    assert set(reader_plan.DROPPED_PLAN_FIELDS) <= contract_fields("PagePlan")
+    assert not (set(reader_plan.DROPPED_PLAN_FIELDS) & plan_keys), (
+        "a judge/critic field is declared on the reader's `PagePlan`"
+    )
+
+    assert set(reader_plan.READER_PAGE_FIELDS) <= page_keys
+    assert (
+        set(reader_plan.READER_PAGE_FIELDS) | (set(reader_plan.DROPPED_PAGE_FIELDS) & page_keys)
+        == page_keys
+    ), "a page field page-plan.ts declares is unclassified by the projection"
+    assert set(reader_plan.DROPPED_PAGE_FIELDS) == (DROPPED_TS_PAGE | DROPPED_CONTRACT_PAGE)
+    assert set(reader_plan.READER_PAGE_FIELDS) | set(reader_plan.DROPPED_PAGE_FIELDS) == (
+        contract_fields("Page") | DROPPED_TS_PAGE
+    )
+
+    assert set(reader_plan.READER_PRIMITIVE_FIELDS) <= primitive_keys
+    assert set(reader_plan.DROPPED_PRIMITIVE_FIELDS) == (
+        primitive_keys - set(reader_plan.READER_PRIMITIVE_FIELDS)
+    ) | {
+        "kind",
+        "numbers",
+        "picture_rendition",
+    } | (contract_fields("Primitive") - primitive_keys)
+
+    prim_read, page_read, plan_read = accesses()
+    assert prim_read & primitive_keys == set(reader_plan.READER_PRIMITIVE_FIELDS), (
+        "a primitive field the reader's code reads is not on the wire (or one it never reads is)"
+    )
+    assert page_read & page_keys == set(reader_plan.READER_PAGE_FIELDS)
+    # `schema_version` travels as the plan's own version even though no component reads it.
+    assert plan_read & plan_keys == set(reader_plan.READER_PLAN_FIELDS) - {"schema_version"}
+
+
+def test_the_projection_drops_the_judge_view_fields() -> None:
+    """The ledger, findings, score and fit records stay on the server's judge view."""
+    full = load_lead()
+    full["ledger"] = {"entries": [{"key": "value"}]}
+    full["findings"] = [{"kind": "fit", "code": "hole", "params": {}}]
+    full["score"] = {"flatplan": {"badness": 1.0}}
+    full["badness"] = 1.25
+    full["scale_step"] = 0.91
+    full["provenance"] = {"engine": "curated"}
+    full["printed_bodies"] = {"item": {"item_id": "item"}}
+    page = full["pages"][0]
+    page["slack_px"] = 42
+    page["fit"] = [{"step": 1, "code": "tight"}]
+    page["desk"] = "front"
+    page["shape"] = "text|2|1|body"
+    page["reasons"] = [{"kind": "art", "code": "ground", "params": {}}]
+    page["finding"] = {"kind": "fit", "code": "hole", "params": {}}
+    page["rids"] = ["row-1"]
+    page["feats"] = ["feature-1"]
+    page["air"] = True
+    page["continued_from"] = 1
+    page["continued_on"] = 3
+    before = json.dumps(full, sort_keys=True)
+
+    projected = reader_plan.reader_plan(full)
+
+    assert json.dumps(full, sort_keys=True) == before, "the projection mutates the stored plan"
+    assert set(projected) == set(reader_plan.READER_PLAN_FIELDS)
+    assert projected["page_count"] == len(full["pages"])
+    for dropped in reader_plan.DROPPED_PLAN_FIELDS:
+        assert dropped not in projected, f"the reader wire leaked the judge field {dropped!r}"
+    for projected_page in projected["pages"]:
+        assert set(projected_page) <= set(reader_plan.READER_PAGE_FIELDS)
+        for dropped in reader_plan.DROPPED_PAGE_FIELDS:
+            assert dropped not in projected_page, f"a page leaked {dropped!r}"
+        reference = projected_page["primitives"][0]
+        assert set(reference) <= set(reader_plan.READER_PRIMITIVE_FIELDS)
+        for dropped in reader_plan.DROPPED_PRIMITIVE_FIELDS:
+            assert dropped not in reference, f"a primitive leaked {dropped!r}"
+
+
+def test_the_split_answers_one_page_identically() -> None:
+    """A page slice draws the same page as the full projected plan."""
+    projected = reader_plan.reader_plan(load_lead())
+    assert reader_plan.slice_plan(projected, None) == projected
+
+    for page in projected["pages"]:
+        sliced = reader_plan.slice_plan(projected, page["n"])
+        assert sliced is not None
+        assert sliced["pages"] == [page]
+        assert sliced["page_count"] == projected["page_count"]
+        for key in (
+            "schema_version",
+            "edition_id",
+            "frame_id",
+            "palette",
+            "print_palette",
+            "native_face",
+        ):
+            assert sliced.get(key) == projected.get(key)
+        assert sliced["reading_order"] == [
+            ref for ref in projected.get("reading_order", []) if ref["page_n"] == page["n"]
+        ]
+    assert reader_plan.slice_plan(projected, 999) is None
+
+
+def test_precompression_is_deterministic_and_etagged() -> None:
+    """Gzip bytes and their ETag are fixed at publish, not chosen per request."""
+    plan = load_lead()
+    first = reader_plan.wire_artifacts(plan)
+    second = reader_plan.wire_artifacts(plan)
+    assert first == second, "the precompressed bytes are not deterministic"
+    assert set(first) == {0} | {page["n"] for page in plan["pages"]}
+    for page_n, artifact in first.items():
+        body = reader_plan.wire_body(plan, None if page_n == 0 else page_n)
+        assert gzip.decompress(artifact.gzip) == body
+        assert artifact.etag == '"' + hashlib.sha256(artifact.gzip).hexdigest() + '"'
+        assert len(artifact.gzip) < len(body)
+    assert reader_plan.etag_for(reader_plan.wire_body(plan, 1)) != first[1].etag
+
+
+def test_the_committed_reader_fixture_matches_the_projection() -> None:
+    """The DOM equality test reads a fixture this projection owns; it may not drift."""
+    projected = reader_plan.reader_plan(load_lead())
+    expected = {
+        "full": projected,
+        "pages": [reader_plan.slice_plan(projected, page["n"]) for page in projected["pages"]],
+    }
+    committed = json.loads(READER_FIXTURE.read_text())
+    assert committed == expected, (
+        "lead-reader.json is stale; regenerate it with: "
+        "uv run python backend/app/services/reader_plan.py --write"
+    )
+
+
+def test_the_reader_schema_marks_absent_projection_fields_optional() -> None:
+    """OpenAPI documents absent fields as nullable, not as defaults the wire never sends."""
+    from app.schemas.page_plans import ReaderEditionPlanResponse, ReaderPage, ReaderPagePlan
+
+    minimal = {
+        "schema_version": "13",
+        "edition_id": "e",
+        "frame_id": "a4",
+        "palette": load_lead()["palette"],
+        "pages": [{"n": 1, "role": "body", "primitives": []}],
+    }
+    projected = reader_plan.reader_plan(minimal)
+    assert set(projected["pages"][0]) == {"n", "role", "primitives"}
+    envelope = {
+        "edition_id": "e",
+        "frame_id": "a4",
+        "schema_version": "13",
+        "page_plan": projected,
+    }
+    model = ReaderEditionPlanResponse.model_validate(envelope)
+    page = model.page_plan.pages[0]
+    assert page.model_dump(exclude_none=True) == projected["pages"][0]
+    for name in ("section", "stock", "palette", "blocks", "refs"):
+        field = ReaderPage.model_fields[name]
+        assert not field.is_required(), name
+        assert field.default is None, f"ReaderPage.{name} documents a default the projection omits"
+    order = ReaderPagePlan.model_fields["reading_order"]
+    assert not order.is_required() and order.default is None
+
+
+def test_the_plan_router_declares_no_duplicate_tag() -> None:
+    """The editions router adds the tag; repeating it here emitted ["editions", "editions"]."""
+    from app.api.v1.edition_plan import router as plan_router
+
+    assert all(not getattr(route, "tags", None) for route in plan_router.routes)

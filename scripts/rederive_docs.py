@@ -1,9 +1,8 @@
 """The generated pins `scripts/rederive.py` rewrites: sizes, ADRs, concepts, quotes, inventory.
 
 Each writer owns one file (or pair) and answers `--check` first: exit 0 means the committed copy
-matches the tree and nothing is written; exit 1 means drift and `--write` rewrites it, followed by
-a second `--check` so a writer that cannot satisfy its own check is caught. Exit 2 or any other
-non-zero code is a refusal: the step is named and the run fails (2), never blanked.
+matches the tree and nothing is written; exit 1 means drift, so `--write` rewrites it and a
+second `--check` catches a writer that cannot satisfy its own check; any other exit names it, 2.
 
 **Order.** `size_pins` runs first: it compares the merged budget table with the tree and refuses a
 raise before anything else rewrites a file (`scripts/size_budgets.json` does not feed the census).
@@ -11,9 +10,8 @@ raise before anything else rewrites a file (`scripts/size_budgets.json` does not
 writes a file naming page tools that the census counts, so `run` does all three before calling
 `census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
 
-`PATHS` is the set of files these writers own -- the budget table and its pin test included -- and
-is `rederive.DOC_PINS`, added to `land_train.DERIVED` so a train resolves a conflict on one of them
-to `--ours` and lets the writer re-derive it from the merged tree.
+`PATHS` is the files these writers own (budgets and their pin test), `rederive.DOC_PINS`:
+`land_train.DERIVED` merges it so a train resolves a conflict on one to `--ours` and re-derives.
 """
 
 from __future__ import annotations
@@ -34,6 +32,7 @@ from scripts_inventory import INVENTORY  # noqa: E402  # pyrefly: ignore[missing
 
 ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
 CONCEPTS_WRITER, CONCEPTS_MD = "scripts/concepts.py", "docs/concepts.md"
+CONCEPTS_JSON = "scripts/concepts.json"
 QUOTES_WRITER = "scripts/projection_quotes.py"
 SIZE_WRITER = "scripts/size_pins.py"
 SIZE_BUDGETS = "scripts/size_budgets.json"
@@ -45,6 +44,7 @@ PATHS = frozenset(
     {
         ADR_README,
         CONCEPTS_MD,
+        CONCEPTS_JSON,
         projection_quotes.DOC,
         projection_quotes.VIEW,
         SIZE_BUDGETS,
@@ -59,7 +59,7 @@ PATHS = frozenset(
 STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("adr index", ADR_WRITER, (ADR_README,), ()),
-    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD,), ("--worktree",)),
+    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
     ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
