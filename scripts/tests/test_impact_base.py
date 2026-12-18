@@ -386,10 +386,10 @@ def _commit_all(root: Path, message: str) -> None:
     _git(root, "commit", "-qm", message)
 
 
-def test_a_declared_plugin_load_site_selects_its_tests_instead_of_falling_back(
+def test_a_declared_plugin_load_site_selects_and_removing_the_edge_falls_back(
     tmp_path: Path,
 ) -> None:
-    """The plugin host opens __init__.py by path; a declared row puts the owning test back."""
+    """The host opens __init__.py by path; a declared row selects, and removing it falls back."""
     root = _committed(tmp_path)
     _write(root, "harness/harness.toml", PLUGIN_EDGE)
     _write(root, PLUGIN_INIT, "VALUE = 1\n")
@@ -401,21 +401,12 @@ def test_a_declared_plugin_load_site_selects_its_tests_instead_of_falling_back(
     assert verify_changed.route(found) == verify_changed.SELECTED
     assert verify_changed.print_plan(found) == 0
 
-
-def test_removing_the_declared_plugin_edge_restores_the_load_site_fallback(tmp_path: Path) -> None:
-    """The mutation: without the row the plugin package refuses loudly, as it always did."""
-    root = _committed(tmp_path)
-    _write(root, "harness/harness.toml", PLUGIN_EDGE)
-    _write(root, PLUGIN_INIT, "VALUE = 1\n")
-    selected = impact.select(root, "HEAD")
-    assert selected.tests == ("scripts/tests/test_mod.py",), selected.tests
-
     _write(root, "harness/harness.toml", NO_EDGE)
-    found = impact.select(root, "HEAD")
-    assert found.fallback.startswith("load site:"), found.fallback
-    assert PLUGIN_INIT in found.fallback
-    assert verify_changed.route(found) == verify_changed.WHOLE_SUITE
-    assert verify_changed.print_plan(found) == 1
+    back = impact.select(root, "HEAD")
+    assert back.fallback.startswith("load site:"), back.fallback
+    assert PLUGIN_INIT in back.fallback
+    assert verify_changed.route(back) == verify_changed.WHOLE_SUITE
+    assert verify_changed.print_plan(back) == 1
 
 
 def test_a_declared_plugin_submodule_selects_its_owning_tests(tmp_path: Path) -> None:
