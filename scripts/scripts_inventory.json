@@ -1070,7 +1070,7 @@
     "escape_rate": {
       "role": null,
       "owner": null,
-      "lines": 147,
+      "lines": 148,
       "callers": {
         "make": [
           "escape-rate"
@@ -1094,7 +1094,7 @@
         "state": "live",
         "via": "make escape-rate"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "escapes": {
       "role": "view",
@@ -1285,7 +1285,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 379,
+      "lines": 382,
       "callers": {
         "make": [],
         "scripts": [
@@ -1418,7 +1418,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 271,
+      "lines": 273,
       "callers": {
         "make": [],
         "scripts": [
@@ -1438,7 +1438,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "explain_non_gates_probes": {
       "role": "library",
@@ -2230,12 +2230,13 @@
     "known_reds": {
       "role": "library",
       "owner": "lake",
-      "lines": 214,
+      "lines": 216,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_known_reds.py"
+          "scripts/tests/test_known_reds.py",
+          "scripts/tests/test_land_suite_scope.py"
         ],
         "docs": [
           "docs/harness/HOWTO-tooling.md",
@@ -2251,12 +2252,12 @@
         "state": "live",
         "via": ".github/workflows/nightly.yml"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 685,
+      "lines": 700,
       "callers": {
         "make": [
           "land-check",
@@ -2276,6 +2277,8 @@
           "scripts/tests/test_land_check_sizes.py",
           "scripts/tests/test_land_check_workers.py",
           "scripts/tests/test_land_precheck.py",
+          "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_land_suite_selection.py",
           "scripts/tests/test_land_train.py"
         ],
         "docs": [
@@ -2352,7 +2355,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 119,
+      "lines": 154,
       "callers": {
         "make": [],
         "scripts": [
@@ -2373,7 +2376,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 96,
+      "lines": 129,
       "callers": {
         "make": [],
         "scripts": [
@@ -2421,7 +2424,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_size_pins.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "lanes": {
       "role": "view",
@@ -4310,7 +4313,8 @@
           "backend/tests/test_setup.py"
         ],
         "docs": [
-          "docs/development-setup.md"
+          "docs/development-setup.md",
+          "docs/harness/LANDING.md"
         ],
         "ci": []
       },
@@ -4829,6 +4833,7 @@
         ],
         "tests": [
           "scripts/tests/test_land_check.py",
+          "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",

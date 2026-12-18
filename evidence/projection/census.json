@@ -673,7 +673,7 @@
    "ir": [
     "visibility_lake"
    ],
-   "lines": 147,
+   "lines": 148,
    "tool": "",
    "cls": "view",
    "why": "selection_runs + land-suite truth runs -> the landing's escape rate"
@@ -909,7 +909,7 @@
     "escalation",
     "tip_stamps"
    ],
-   "lines": 685,
+   "lines": 700,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2253,10 +2253,10 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
-   "code": 36,
-   "docs": 5,
-   "tests": 23,
+   "total": 68,
+   "code": 37,
+   "docs": 6,
+   "tests": 24,
    "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2275,6 +2275,7 @@
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
+    "scripts/land_suite_config.py",
     "scripts/land_train.py",
     "scripts/measure.py",
     "scripts/parameter_proofs.py",
@@ -2303,6 +2304,7 @@
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
+    "scripts/tests/test_land_suite_scope.py",
     "scripts/tests/test_land_train.py",
     "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
@@ -3280,7 +3282,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21170,
+  "explain map": 21388,
   "explain one gate": 1337,
   "tip-audit checks": 92
  },
@@ -3306,7 +3308,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44169,
+  "orphan_lines": 44185,
   "views_without_ir": 0
  }
 }
