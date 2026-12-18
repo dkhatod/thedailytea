@@ -38,15 +38,18 @@ and exiting 1 instead of 2.
 ## Checks at the final tree
 - Owning tests: `uv run python -m pytest scripts/tests/test_size_pins.py
   scripts/tests/test_check_sizes_write_tree.py -q` → 13 passed in 9.11 s.
-- `make verify-changed BASE=9c079cb3b` → green, static 14.7 s + tests 28.0 s = 44.9 s, 2 of 893
-  test files selected, exit 0, no error lines.
+- `make verify-changed BASE=9c079cb3b` → green at `e7a03e111`: 4 of 893 test files selected (the two
+  owning files plus the declared `test_projection_census.py` / `test_view.py` for the census move),
+  static 11.5 s + tests 134.3 s = 147.7 s, exit 0, no error lines. (Earlier at `ebf6c13b5`, before
+  the census commit: 2 files, 44.9 s.)
 - `make verify-static-changed BASE=9c079cb3b` → green for 2 files; `make verify-static-delta
   BASE=9c079cb3b` → PASS, new 0 / pre-existing 0, 10 s.
 - `scripts/check_sizes.py --changed 9c079cb3b` → 2 changed files, 0 over budget, 0 over ceiling;
   `scripts/size_pins.py --check` → exit 0.
 - `uv run harness/bin/harness.py check --fail-on-seam --base 9c079cb3b` → no seam touches, exit 0.
-- `uv run python scripts/rederive.py` → done, every pin matches (size pins, adr index, concepts,
-  census 100 in universe, projection quotes, EXPECTED 192, reachable 340, report page).
+- `uv run python scripts/rederive.py` at `e7a03e111` → 11 s, done: every pin unchanged
+  (`--check green`: size pins, adr index, concepts, census 100 in universe, projection quotes,
+  EXPECTED 192, reachable 340, report page) and 0 of 4 wall(s) to re-read.
 - `make flake-test FLAKE_ARGS='--files scripts/tests/test_size_pins.py --runs 10'` → 120/120
   node-runs, 0 unstable, 107 s.
 - `uv run python scripts/tip_audit.py --require-tip` → 82/83 pass, 0 of 4 walls STALE; the one red
@@ -55,6 +58,10 @@ and exiting 1 instead of 2.
   `9c079cb3b` (pre-existing); `size-pins-rollback-1.md` is not one of them.
 - `make walls-refresh` → sabotage 60/60 guards bit (60 BITE), 60 files touched and restored,
   tree unchanged, 182.0 s, recorded at `86a89f1bb`.
+
+**Final code commit: `e7a03e111`** — the commits after it carry rederive records and this STATE
+only (never the size gate). Branch head at the time of writing: `92bcc4a1a` + this amend. Tree
+clean, nothing pushed, nothing merged.
 
 ## Open question
 None. `lane/land-train-derive-budgets` @ `5b0d5f305` is **not** an ancestor of the floor and was
