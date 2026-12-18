@@ -111,66 +111,66 @@ _ = READ_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:25)
 IGNORED_FIELDS = None
 _ = IGNORED_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:27)
 
-# `unverified` — a PaywallCounts field serialised by the API response, read by clients not this scan. Vulture scan-set false positive.
+# `unverified` — a PaywallCounts field serialised by the API, read by clients not this scan.
 unverified = None
 _ = unverified  # unused variable (backend/app/core/paywall.py:88)
 
-# `content_height_px` — a beat frame field read by offer/book and the render tests. Vulture scan-set false positive.
+# `content_height_px` — a beat frame field read by offer/book and the render tests.
 content_height_px = None
 _ = content_height_px  # unused variable (backend/app/curated/flow/beat/forms.py)
 
-# `block_end` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `block_end` — a response-model field serialised dynamically, never read in code.
 block_end = None
 _ = block_end  # unused variable (backend/app/schemas/editions.py:97)
 
-# `block_start` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `block_start` — a response-model field serialised dynamically, never read in code.
 block_start = None
 _ = block_start  # unused variable (backend/app/schemas/editions.py:96)
 
-# `block_key` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `block_key` — a response-model field serialised dynamically, never read in code.
 block_key = None
 _ = block_key  # unused variable (backend/app/schemas/editions.py:89)
 
-# `col_span` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `col_span` — a response-model field serialised dynamically, never read in code.
 col_span = None
 _ = col_span  # unused variable (backend/app/schemas/editions.py:87)
 
-# `continued_from_page` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `continued_from_page` — a response-model field serialised dynamically, never read in code.
 continued_from_page = None
 _ = continued_from_page  # unused variable (backend/app/schemas/editions.py:94)
 
-# `continues_on_page` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `continues_on_page` — a response-model field serialised dynamically, never read in code.
 continues_on_page = None
 _ = continues_on_page  # unused variable (backend/app/schemas/editions.py:93)
 
-# `held_back` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `held_back` — a response-model field serialised dynamically, never read in code.
 held_back = None
 _ = held_back  # unused variable (backend/app/schemas/editions.py:152)
 
-# `paid` — a pydantic response-model field: serialised dynamically, never read in code. Vulture scan-set false positive.
+# `paid` — a response-model field serialised dynamically, never read in code.
 paid = None
 _ = paid  # unused variable (backend/app/schemas/editions.py:120)
 
-# `needed_mb` — an Admission dataclass field read by tests and the worker log, outside this scan set. Vulture scan-set false positive.
+# `needed_mb` — an Admission field read by tests and the worker log, outside this scan set.
 needed_mb = None
 _ = needed_mb  # unused variable (backend/app/services/picture_admission.py:30)
 
-# `record_quality` — called by the picture tests and the owed loop via import in another module pattern; test-facing API. Vulture scan-set false positive.
+# `record_quality` — called by picture tests and owed loop via another module import; test API.
 record_quality = None
 _ = record_quality  # unused function (backend/app/services/picture_sizes.py:126)
 
-# `count_owed` — called by backend/tests/test_picture_owed_states.py (test-facing API). Vulture scan-set false positive.
+# `count_owed` — called by test_picture_owed_states.py (test-facing API).
 count_owed = None
 _ = count_owed  # unused function (backend/app/services/picture_slice.py:206)
 
-# body_text - a pydantic response-model field: serialised dynamically. Vulture scan-set false positive.
+# body_text - a response-model field serialised dynamically.
 body_text = None
 _ = body_text  # unused variable (backend/app/api/v1/recipes.py:73)
 
-# FREE - enum member carried in the @60 baseline at its pre-cutover path composition/paywall.py. Vulture scan-set false positive.
+# FREE - enum member carried in the @60 baseline at its pre-cutover path.
 FREE = None
 _ = FREE  # unused variable (backend/app/core/paywall.py:54)
 
-# PREVIEW - enum member carried in the @60 baseline at its pre-cutover path composition/paywall.py. Vulture scan-set false positive.
+# PREVIEW - enum member carried in the @60 baseline at its pre-cutover path.
 PREVIEW = None
 _ = PREVIEW  # unused variable (backend/app/core/paywall.py:63)
