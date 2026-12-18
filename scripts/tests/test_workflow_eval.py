@@ -586,7 +586,8 @@ def test_shared_inputs_ignore_a_worktree_local_copy(tmp_path: Path) -> None:
     stale = worktree / "harness-local/agent-workflow"
     reviews = stale / "reviews"
     reviews.mkdir(parents=True)
-    (reviews / "only.json").write_text(_review("alpha", tree["a1"], "trustworthy"), encoding="utf-8")
+    stale_review = _review("alpha", tree["a1"], "trustworthy")
+    (reviews / "only.json").write_text(stale_review, encoding="utf-8")
     (stale / "SELF-IMPROVE.md").write_text(SELF_IMPROVE.split("| 2 |")[0] + "\n", encoding="utf-8")
     done = _run(
         "--write",
@@ -605,9 +606,10 @@ def test_shared_inputs_ignore_a_worktree_local_copy(tmp_path: Path) -> None:
     doc = json.loads((tree["records"] / "latest.json").read_text(encoding="utf-8"))
     assert doc["metrics"]["reviews"]["total"] == 7
     assert len(doc["rot"]["self_improve_rows"]) == 2
-    assert Path(doc["sources"]["inputs"]["agent_workflow"]).resolve() == (
-        tree["root"] / "harness-local/agent-workflow"
-    ).resolve()
+    assert (
+        Path(doc["sources"]["inputs"]["agent_workflow"]).resolve()
+        == (tree["root"] / "harness-local/agent-workflow").resolve()
+    )
     refused = _run(
         "--write",
         "--root",

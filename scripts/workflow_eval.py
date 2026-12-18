@@ -29,7 +29,7 @@ Thresholds and the rot-row -> metric map are data (`scripts/workflow_eval_rules.
 | ---- | ----- |
 | 0 | written, checked clean, or delta printed |
 | 1 | `--check` drift: a derived metric or latest.md no longer matches this tree |
-| 2 | NOT MEASURED: no reviews tree, no receipt at the ref, no snapshot, no rules, or `--inputs` names a worktree-local copy |
+| 2 | NOT MEASURED: missing reviews/receipt/snapshot/rules, or a worktree-local `--inputs` copy |
 
 **What it cannot see.** A lane that failed and left no review/worklog; a defect fixed inside a lane
 branch before landing; gate fallback/cap costs (nothing persists `land_check`'s stage output -- the
@@ -491,9 +491,7 @@ def write_snapshot(
     (records / "snapshots").mkdir(exist_ok=True)
     body = json.dumps(snapshot, indent=1) + "\n"
     (records / "latest.json").write_text(body, encoding="utf-8")
-    (records / "snapshots" / f"{_stamp(snapshot['as_of'])}.json").write_text(
-        body, encoding="utf-8"
-    )
+    (records / "snapshots" / f"{_stamp(snapshot['as_of'])}.json").write_text(body, encoding="utf-8")
     (records / "latest.md").write_text(text, encoding="utf-8")
     return snapshot
 

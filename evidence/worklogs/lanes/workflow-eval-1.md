@@ -33,7 +33,7 @@ offered either; the documented `uv run python scripts/workflow_eval.py` ships in
 its test (346 live, 0 manual added).
 - **One file cannot carry it in 700 lines**: `ruff format` expanded the compact version to 840, so the
 work split along real seams — `_evidence.py` (disk artefacts), `_page.py` (render/diff), `_workflow_eval.py`
-(git/reviews/walls/CLI) — 575/326/442 lines.
+(git/reviews/walls/CLI) — 577/326/442 lines (+ test 556).
 - **`verify-changed` fallback and cap hits have no artefact**: `land_check` prints stage lines and
 persists nothing, so both print NOT MEASURED with that reason; SELF-IMPROVE #5 asks this instrument to
 start the record.
@@ -75,7 +75,7 @@ block by name rather than storing a number that is true for one minute.
 
 ## 6. Three lines for the next lane
 
-- The records store is SHARED: run `--write --records /Users/dkat/.../thedailytea/harness-local/agent-workflow/records/workflow-eval` from a lane worktree.
+- The records store is SHARED: pass 2 resolves the input root and default records through `harness.core.home.shared_checkout` -> `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow` (a worktree-local copy is never read; `--inputs` refuses one, exit 2).
 - To add a metric: one derive function (`workflow_eval_evidence.py`), one row in `scoreboard()`'s `_sections`, one threshold row in `scripts/workflow_eval_rules.json`.
 - A make target would grow the pinned make surface; keep the documented command until a surface deletion is queued. Any new scripts/*.py needs a `[[visibility.data_edges]]` row or it reds the sabotage baseline.
 
@@ -101,7 +101,7 @@ block by name rather than storing a number that is true for one minute.
 
 - `workflow_eval.py --write` at the floor: ~2.5 s (evidenced, observed), dominated by `check_sizes.tracked_files` + `check_doc_freshness.scan`.
 - `--check` re-derives the same and compares: ~2.5 s (evidenced).
-- Three modules are 575 / 326 / 442 lines against the 700-line ceiling (evidenced by `wc -l`).
+- Three modules are 577 / 326 / 442 lines against the 700-line ceiling (+ test 556, evidenced by `wc -l`).
 
 ## 10. Tools I did not use, and why
 
