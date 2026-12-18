@@ -38,7 +38,7 @@ Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
   151->152 files in 73725367e; sabotage wall re-read 60/60, 234.2 s in eaeee6618.
 - `tip-audit --require-tip`: 82/83, 1 red (lander's stale `suite` receipt), 0 of 4 walls STALE,
   tree clean.
-- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 28 rows (pre-existing other logs red).
+- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 29 rows (pre-existing other logs red).
 
 ## Next command
 - Lander: run `make land-suite` at the landed tree (the only tip-audit red is the suite receipt);

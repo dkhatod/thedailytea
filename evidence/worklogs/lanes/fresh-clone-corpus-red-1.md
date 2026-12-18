@@ -1,7 +1,7 @@
 # fresh-clone-corpus-red-1 — work log
 
-**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T01:08:00-05:00   **Commands:** 36   **Guarded seconds:** unknown
-**Tip at start:** 9c079cb3b   **Tip at end:** eaeee6618 + this worklog commit   **Files touched:** 14
+**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T01:08:00-05:00   **Commands:** 28   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** 03274f70e + this worklog commit   **Files touched:** 14
 
 ## LOG
 
@@ -139,7 +139,7 @@ call instead of a symlink probe and a base-file replay.
   101 -> 102 records) in 73725367e; sabotage re-read 60/60 bit, 234.2 s, in eaeee6618.
 - tip-audit --require-tip: 82/83, 1 red (suite receipt stale at this tree, lander's land-suite), 0 of 4 walls
   STALE, tree clean (evidenced: exit 1, expected).
-- Own worklog: section10_defects [], log_defects [], 24 rows (evidenced: worklog_lint functions on the file).
+- Own worklog: section10_defects [], log_defects [], 29 rows (evidenced: worklog_lint functions on the file).
 - Estimated 13 min saved for the next lane by not rerunning fresh-clone `scripts/tests` when only
   `scripts/edition_reel/tests` changes (unevidenced).
 
