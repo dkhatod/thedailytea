@@ -1,20 +1,28 @@
-# STATE — lane/small-guards-1
+# STATE — lane/pr-base-static-green-1
 
 ## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+- `442356672` fix(lane): clear 11 introduced static failures vs PR base — mechanical only:
+  - ruff 8: compose.py I001, edition_header.py F401, worker.py F401, test_edition_plan_api.py F401,
+    vulture_whitelist.py E501 (16 comment lines wrapped as why markers), land_train.py E501 (3-line reflow),
+    test_land_check_workers.py I001, test_skip_guard.py E501 (why marker).
+  - format 3: api/v1/editions.py, worker.py, tests/test_impact_base.py.
+- `b1bcc59ad` docs(lane): open pr-base-static-green-1 work log.
+- `4b4883fa0` chore(lane): refresh stale wall stamps at b1bcc59ad — sabotage red 66/69 (3 BASELINE RED),
+  scenarios green 49; both read and signed.
 
 ## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+Run `uv run python scripts/rederive.py` at the final clean commit (size_budgets.json must lower for the
+three line-removing files; context-map written after worklog/STATE). Then land this branch; the suite receipt
+(evidence/suite_green.json) is yours. Never merge/push from this lane.
+
+## Open questions / base reds
+- `make verify-changed BASE=8b4a44baa` static stage green; tests selection was red on 14 before rederive:
+  one `test_size_pins` (will clear when rederive lowers pins), the rest pre-existing/environmental in a fresh
+  worktree at 8b4a44baa (worker AsyncMock telemetry tests, telemetry_defaults, picture_worker_client,
+  page_hashes, visibility_vitest_e2e missing frontend/node_modules; curated stories/compositions pass alone).
+- `make verify-changed` MEM default cap 4000 MB was guessed; peak 3244 MB, no kill.
 
 ## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+`static_delta --base db5085eb36505f8636ada7b316b7a92338adc1e6` → PASS new 0; `verify-static-delta
+BASE=8b4a44baa` → 8 ruff + 3 format fixed, new 0; `verify-static-changed BASE=8b4a44baa` → green for
+10 files. Context-map pending final write; rederive pending final commit.
