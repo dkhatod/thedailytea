@@ -39,7 +39,7 @@ A pack missing `NUMBERS` or `TRAPS` is not a pack; the lander should ask for it 
 
 ## The merged-tree precheck, before the suite
 
-`make land-suite` costs 430 s and answers the whole tree. Rot #4 (`harness-local/agent-workflow/SELF-IMPROVE.md`):
+`make land-suite` costs the whole Python suite (measured below) and answers the whole tree. Rot #4 (`harness-local/agent-workflow/SELF-IMPROVE.md`):
 after merging N lanes the lander met six cheap, local failures *only there* — an E501, a doc page past its
 window, a stale derived row, the owning tests of a file whose conflict was hand-resolved — and each cost a
 whole suite. So after the merge and the re-derivation, **before** the suite:
@@ -78,6 +78,45 @@ report page (commit-pinned, 150–280 s — the lander's refresh step), the whol
 back, attributes more than 25 test files, or exceeds the 240 s owning-tests stage budget (it prints
 `skipped` and names the count or the budget), sabotage, and the frontend suites. **Order matters:** commit the resolution, *then* re-derive, because a pin derived from an
 uncommitted edit records the day before the commit and drifts the moment it lands.
+
+## The whole-suite receipt, and what it costs
+
+**Decision (18 Dec, rot #12):** `make land-suite` runs the whole Python suite — `scripts/tests`,
+`backend/tests`, `harness/tests` (`land_suite_config.SUITE_PATHS`) — and writes
+`evidence/suite_green.json` with `scope` naming those three directories. Before this the receipt was
+named `suite_green` and printed `green — 2431 passed`, while the run was `scripts/tests` alone; a
+fresh clone at the floor then had **18 red `backend/tests`/`harness/tests` fast tests and 18 red slow
+tests** that the landing floor never saw (measured at `8b4a44baa` with `-m "not slow"`: 5756 passed,
+18 failed, 245 skipped; `-m slow` with `TEST_DATABASE_URL`: 793 passed, 18 failed, 1 error, 45
+skipped). `tip-audit`'s `suite_green` check now refuses a receipt whose `scope` is not the whole
+suite, so an old `scripts/tests`-only receipt cannot certify a landing.
+
+**What a lander needs locally:** `TEST_DATABASE_URL` pointing at a disposable, migrated test database
+(`scripts/setup.py` or the `.env.example` setup) and `frontend/node_modules` (`npm ci` in `frontend/`,
+for `harness/tests`' real-vitest cases). Without the database the DB tests skip naming
+`TEST_DATABASE_URL` and the existing skip-guard rule refuses **exit 2 NOT MEASURED** rather than
+certifying a partial run; without `node_modules` the vitest cases fail. This is the price of the
+receipt meaning the suite, and it is why the local run is longer.
+
+**Measured at floor `8b4a44baa`, fresh clone, 4 xdist workers under a loaded machine:** `scripts/tests`
+2411 passed, 6 skipped, **718 s** (CI land-suite job measured **702 s** on a 4-vCPU runner);
+`backend/tests harness/tests -m "not slow"` with `TEST_DATABASE_URL` 5775 passed, 18 failed, 226
+skipped, 4 xfailed, **239 s** (no DB: 256 s, 245 skipped, the same 18 failed); `-m slow` with
+`TEST_DATABASE_URL` 793 passed, 18 failed, 1 error, 45 skipped, **117 s**. Whole suite ≈ **18 min** of
+pytest on 4 workers. The CI `land-suite` job now provisions Postgres 17 + creates/migrates
+`dailytea_test`, installs `frontend/node_modules` and ripgrep, and keeps **25 minutes**: setup adds
+~1–2 min, leaving a margin of about 4–5 min. If CI measures past 25 minutes, a dated timeout raise is
+the ask — do not raise it silently; the lane that measured it records the numbers here.
+
+**Rejected:** keeping `scripts/tests` as the receipt and adding a second backend/harness receipt the
+lander runs earns the same time and prerequisites while adding a two-receipt contract, a second
+fail state and a second CI step; qualifying the name alone would make the text honest but still
+leave the hidden reds. The whole-suite receipt is one scope, one command, one gate.
+
+**What it cannot see:** frontend Vitest unit tests and Playwright (`make tests-fe` / the browser
+suites stay in their own jobs), and `-m slow` is included so it cannot hide that either. The
+nightly `known_reds` ratchet stays `scripts/tests` only on purpose (its frozen list is a
+scripts/tests list; `suite_argv(..., tests="scripts/tests")`).
 
 ## What the lander owes back
 

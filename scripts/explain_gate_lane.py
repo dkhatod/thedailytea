@@ -276,13 +276,16 @@ LANE_GATES: tuple[Gate, ...] = (
         kind="make",
         decision="carry a suite receipt that certifies this tree's content, or commit a stale one",
         proves=(
-            "`scripts/tests` passed on a clean tree at this content and wrote "
-            "`evidence/suite_green.json`: the digest over `git ls-files -s` minus the receipt "
-            "itself, so committing only the receipt leaves the digest unchanged"
+            "the whole Python suite (`scripts/tests backend/tests harness/tests`) passed on a "
+            "clean tree at this content and wrote `evidence/suite_green.json` with `scope` naming "
+            "those three dirs: the digest over `git ls-files -s` minus the receipt itself, so "
+            "committing only the receipt leaves the digest unchanged; `suite_green` refuses a "
+            "narrower scope"
         ),
         cost=(
-            "559 s locally at the floor's tip (1843 passed, 4 skipped); not a per-PR cost - CI "
-            "runs it on the merge candidate only (the land-suite job, push to `land/**`)"
+            "~18 min of pytest at 4 workers in a fresh clone at floor 8b4a44baa (scripts 718 s, "
+            "backend/harness fast 239 s with TEST_DATABASE_URL, slow 117 s); not a per-PR cost - "
+            "CI runs it on the merge candidate only (the land-suite job, push to `land/**`)"
         ),
         when=(
             "on a clean tree at the commit that must carry a fresh receipt: a lane's last "

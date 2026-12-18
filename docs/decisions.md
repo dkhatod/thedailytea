@@ -296,6 +296,23 @@ projection quote and no wall input digest. At 08386e4eb → 2221cf15d: tip-audit
 (the one left, `evidence/context-map.json`, lists a worklog filename), total 174 → 56; explain
 36 → 4 (118 → 86); selftest 25 → 8 (91 → 75); scorecard 13 → 9 (47 → 44).
 
+**Confirmed — `make land-suite`'s receipt names and runs the whole Python suite (18 December 2026).**
+Rot #12: `evidence/suite_green.json` was named `suite_green` and printed `green — 2431 passed`,
+while `land_suite_config.suite_argv` defaulted to `tests="scripts/tests"`; a fresh clone at floor
+`8b4a44baa` then had 18 red `backend/tests`/`harness/tests` fast tests and 18 red slow tests the
+landing floor never saw. `SUITE_PATHS = ("scripts/tests", "backend/tests", "harness/tests")` is
+now the one argv default and the receipt records `scope = SUITE_PATHS`; `land_check.suite_green`
+refuses a receipt whose scope is not the whole suite, so an old scripts-only receipt cannot green.
+The receipt therefore requires `TEST_DATABASE_URL` + a migrated disposable test database (the
+existing skip-guard rule refuses exit 2 NOT MEASURED on env-named skips) and
+`frontend/node_modules` for harness/tests' vitest cases; the CI `land-suite` job provisions
+Postgres 17, migrations and npm ci inside its 25-minute budget. Measured at floor `8b4a44baa`, fresh
+clone, 4 xdist workers: `scripts/tests` 718 s (CI 702 s), `backend/tests harness/tests -m "not slow"`
+239 s with the test DB (256 s without; 245 skips), `-m slow` 117 s with the test DB — about 18 min
+of pytest. Rejected: a second backend/harness receipt beside a qualified scripts receipt (same
+time and prerequisites, two contracts and two fail states). `known_reds` keeps
+`tests="scripts/tests"` because its frozen list is a scripts/tests ratchet.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.

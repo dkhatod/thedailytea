@@ -86,6 +86,7 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
             {
                 "digest": land_check.tree_digest(root),
                 "sha": "abc123456789",
+                "scope": list(land_check.SUITE_PATHS),
                 "passed": 2,
                 "failed": 0,
             }
@@ -110,6 +111,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     good = {
         "digest": land_check.tree_digest(root),
         "sha": land_check.head_sha(root),
+        "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
     }
@@ -335,6 +337,7 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
     )
     pytest_argv = argv[5:]
     assert pytest_argv[:3] == ("py", "-m", "pytest")
+    assert tuple(pytest_argv[3 : 3 + len(land_check.SUITE_PATHS)]) == land_check.SUITE_PATHS
     assert pytest_argv[pytest_argv.index("-n") + 1] == "auto"
     assert pytest_argv[pytest_argv.index("--dist") + 1] == "loadfile"
     assert pytest_argv[pytest_argv.index("-p") + 1] == "no:randomly"
@@ -350,9 +353,11 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
     assert receipt["sha"] == land_check.head_sha(root)
     assert receipt["run"] == "run-1"
     assert receipt["workers"] == "auto"
+    assert receipt["scope"] == list(land_check.SUITE_PATHS)
     assert set(receipt) == {
         "digest",
         "sha",
+        "scope",
         "passed",
         "failed",
         "skipped",
@@ -420,6 +425,11 @@ def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
         "def test_xfailed():\n    assert False\n",
         encoding="utf-8",
     )
+    for area, name in (("backend", "test_backend_ok"), ("harness", "test_harness_ok")):
+        (root / area / "tests").mkdir(parents=True)
+        (root / area / "tests" / f"{name}.py").write_text(
+            f"def {name}():\n    assert True\n", encoding="utf-8"
+        )
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "suite")
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
@@ -442,17 +452,20 @@ def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
         ).fetchall()
     finally:
         conn.close()
-    assert runs == [("land-suite", 0, "green", 2, 0, 1, 1)], runs
-    assert len(results) == 4, results
+    assert runs == [("land-suite", 0, "green", 4, 0, 1, 1)], runs
+    assert len(results) == 6, results
     assert sorted(nodeid for nodeid, _outcome in results) == [
+        "backend/tests/test_backend_ok.py::test_backend_ok",
+        "harness/tests/test_harness_ok.py::test_harness_ok",
         "scripts/tests/test_ok.py::test_ok",
         "scripts/tests/test_ok.py::test_ok_two",
         "scripts/tests/test_ok.py::test_skipped",
         "scripts/tests/test_ok.py::test_xfailed",
     ]
     assert snapshots == [(land_check.head_sha(root), False)], snapshots
-    assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 1)
-    assert (receipt["xfail"], receipt["tests"]) == (1, 4)
+    assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (4, 0, 1)
+    assert (receipt["xfail"], receipt["tests"]) == (1, 6)
+    assert receipt["scope"] == list(land_check.SUITE_PATHS)
     before = land_check.tree_digest(root)
     assert receipt["digest"] == before
     _git(root, "add", land_check.RECEIPT)
@@ -527,6 +540,11 @@ def _landing_repo(tmp: Path, tests_source: str) -> tuple[Path, str]:
     (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n", encoding="utf-8")
     (root / "scripts" / "tests").mkdir(parents=True)
     (root / "scripts" / "tests" / "test_probe.py").write_text(tests_source, encoding="utf-8")
+    for area in ("backend", "harness"):
+        (root / area / "tests").mkdir(parents=True)
+        (root / area / "tests" / f"test_{area}_ok.py").write_text(
+            f"def test_{area}_ok():\n    assert True\n", encoding="utf-8"
+        )
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "base")
     base = land_check.head_sha(root)

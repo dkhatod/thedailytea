@@ -1,7 +1,8 @@
 """The land train: k reviewed-clean branches in one worktree, ONE `land-suite` at the train tip.
 
 The floor's constraint is the serial lander: each landing today is rebase + re-derive +
-walls-refresh + `land-suite` (the full `scripts/tests` run) + `land-check` + push, and the suite
+walls-refresh + `land-suite` (the whole Python suite: `scripts/tests`, `backend/tests`,
+`harness/tests`) + `land-check` + push, and the suite
 runs once per landing because the receipt digest covers the whole tree. A queue of 24 reviewed
 branches is ~3x the lander's capacity. A train merges k branches into one tree built on a fresh
 `land/final5` through `worktree_provision`, runs the suite **once at the tip**, commits the
