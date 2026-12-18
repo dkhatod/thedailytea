@@ -10,7 +10,9 @@ and re-exported from `land_check.py` where `run_suite` and its tests read them.
 from __future__ import annotations
 
 import json
+import re
 import sys
+import xml.etree.ElementTree as ET
 from contextlib import suppress
 from pathlib import Path
 
@@ -141,6 +143,42 @@ def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
         said = str(nodeid or "")
         if said and said not in ids:
             ids.append(said)
+    return ids[:limit]
+
+
+#: How many failing nodeids a red child prints beside its one-line summary.
+RED_TAIL = 12
+
+
+def red_nodeids(output: str, limit: int = RED_TAIL) -> list[str]:
+    """The failing nodeids pytest printed in its short summary, ordered, deduped, capped.
+
+    A red child only printed its one line and exit code before: the child's `FAILED ...` lines
+    were captured and discarded, so a CI log named the gate and none of the tests.
+    """
+    ids: list[str] = []
+    for line in output.splitlines():
+        match = re.match(r"^\s*(?:FAILED|ERROR)\s+(\S+)", line)
+        if match and match.group(1) not in ids:
+            ids.append(match.group(1))
+    return ids[:limit]
+
+
+def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
+    """`classname::name` per failing or erroring testcase in a junit report, or `[]`."""
+    try:
+        root = ET.parse(path).getroot()  # noqa: S314 - our own pytest wrote this junit report
+    except (OSError, ET.ParseError):
+        return []
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    ids: list[str] = []
+    for suite in suites:
+        for case in suite.iter("testcase"):
+            if case.find("failure") is None and case.find("error") is None:
+                continue
+            said = "::".join(one for one in (case.get("classname"), case.get("name")) if one)
+            if said and said not in ids:
+                ids.append(said)
     return ids[:limit]
 
 

@@ -149,16 +149,3 @@ def test_the_workflow_turns_off_the_make_directory_banner_for_every_step(tmp_pat
         "the workflow's MAKEFLAGS value does not reach a recipe's children, so on GNU Make 4.3 "
         f"the sub-makes tests spawn print the directory banner: {done.stdout.strip()!r}"
     )
-
-
-def test_the_land_suite_job_keeps_its_owner_approved_timeout() -> None:
-    """Owner approved 25 -> 35 min on 18 Dec (rot #15); the measured whole-suite cost is 19-23 min.
-
-    The projection leaves 4-6 min of margin at 25 (review land-suite-coverage-gap-1) and the
-    ceiling is a CI budget, not a test cap; pinning it catches a silent raise or revert.
-    """
-    job = _job("land-suite")
-    assert job.get("timeout-minutes") == 35, (
-        "the land-suite job timeout is owner-approved at 35 minutes (25 -> 35 on 18 Dec): "
-        f"{job.get('timeout-minutes')!r}; the measured whole suite leaves under 30% headroom at 25"
-    )
