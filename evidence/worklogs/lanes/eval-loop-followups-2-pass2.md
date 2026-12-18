@@ -1,12 +1,12 @@
 # eval-loop-followups-2-pass2 — work log
 
-**Wall clock:** 2026-12-18T02:29:00-05:00 → 2026-12-18T02:36:12-05:00 (in progress; anchors: merge commit 02:31:35, record 02:31:41, commit 02:35:01)   **Commands:** 24   **Guarded seconds:** unknown
+**Wall clock:** 2026-12-18T02:29:12-05:00 → 2026-12-18T02:47:00-05:00 (observed anchors: branch created 02:29:12, merge 02:31:35, record 02:31:41, wall read 02:43:07, verify-changed green 02:45:44)   **Commands:** 30   **Guarded seconds:** unknown
 **Tip at start:** lane/eval-loop-followups-2 @ 63f365f1c + origin/land/final5 @ 08386e4eb   **Tip at end:** see STATE.md   **Files touched:** 5 + this log
 
 ## LOG
 
 ```jsonl
-{"t": null, "stamp": "none", "why": "lane start; read HEAD/HOWTO changes, briefs, review, prior worklog/STATE"}
+{"t": "2026-12-18T02:29:12-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git fetch origin; git coworktree add -b lane/eval-loop-followups-2-pass2 /tmp/wt-elf2p2 lane/eval-loop-followups-2", "exit": 0, "why": "worktree"}
 {"t": null, "stamp": "none", "cmd": "git merge --no-edit origin/land/final5", "exit": 1, "why": "merge floor 08386e4eb; 5 conflicts: STATE, projection doc, census, eval.json, tip_stamps"}
 {"t": "2026-12-18T02:31:35-05:00", "stamp": "observed", "cmd": "git checkout --theirs STATE.md docs/projection-layer-design.md evidence/projection/census.json scripts/tip_stamps.json && git show :3:harness/perf/eval.json > harness/perf/eval.json && git commit --no-edit", "exit": 0, "why": "resolve derived conflicts to floor; merge commit 7a8a60f63"}
@@ -24,6 +24,18 @@
 {"t": "2026-12-18T02:35:01-05:00", "stamp": "observed", "cmd": "git commit --amend -m 'fix(eval): re-apply explicit --journey-json record on new floor and pin leaderboard from committed snapshot'", "exit": 0, "why": "commit 164b822c6 after E501 docstring wrap"}
 {"t": "2026-12-18T02:34:01-05:00", "stamp": "observed", "why": "run id 20261218T073401Z in verify log", "cmd": "make verify-changed BASE=08386e4eb", "exit": 2, "why": "red: stale census (tip-audit 174->175 records from lane worklog) plus E501 docstring wrap; both fixed/rederived"}
 {"t": null, "stamp": "none", "cmd": "uv run python evidence/projection/census.py", "exit": 0, "why": "inspect drift: tip-audit total 174->175 records (lane worklog file); reverted for rederive"}
+{"t": "2026-12-18T02:37:13-05:00", "stamp": "observed", "why": "observed start date in bg job", "cmd": "uv run python scripts/rederive.py (detached)", "exit": 0, "why": "rederive1 at a0bfe9bbc, done 02:37:40: census 100 universe, tip-audit 174->176, projection quotes, concepts; dirty tree skipped report/stamps"}
+{"t": "2026-12-18T02:37:57-05:00", "stamp": "observed", "cmd": "git commit -m 'chore(derived): census tip-audit 174->176 and projection quotes for the lane worklogs'", "exit": 0, "why": "commit 298c77a61"}
+{"t": "2026-12-18T02:38:03-05:00", "stamp": "observed", "why": "observed start date in bg job", "cmd": "uv run python scripts/rederive.py (detached)", "exit": 0, "why": "rederive2 at 298c77a61, done 02:43:07: 3 of 4 walls stale -> sabotage 64/64 211.3 s, parameter-proofs 17/17 60.2 s, scenarios 49 cases 7.2 s; parity kept; every pin matches"}
+{"t": "2026-12-18T02:43:24-05:00", "stamp": "observed", "cmd": "git commit -m 'chore(walls): re-read sabotage 64/64, parameter-proofs 17/17 and scenarios 49 cases at 298c77a61'", "exit": 0, "why": "commit 0a2d20ed3; only scripts/tip_stamps.json"}
+{"t": "~02:43", "stamp": "derived", "why": "between wall commit 02:43:24 and log-lint log mtime 02:43:43", "cmd": "uv run pytest -q scripts/tests/test_eval.py scripts/tests/test_eval_open_edition.py scripts/tests/test_eval_readers.py scripts/tests/test_check_perf.py scripts/tests/test_check_perf_bytes.py scripts/tests/test_census_classes.py", "exit": 0, "why": "owning tests at tip: 42 passed in 0.27 s"}
+{"t": "~02:43", "stamp": "derived", "why": "between wall commit 02:43:24 and log-lint log mtime 02:43:43", "cmd": "make check-perf", "exit": 0, "why": "green: 5 journeys, 1 byte pin, 8 family shares within pin"}
+{"t": "~02:43", "stamp": "derived", "why": "between wall commit 02:43:24 and log-lint log mtime 02:43:43", "cmd": "uv run python scripts/check_sizes.py --changed 08386e4eb", "exit": 0, "why": "2 changed files, 0 over budget, 0 over ceiling"}
+{"t": "~02:43", "stamp": "derived", "why": "between wall commit 02:43:24 and log-lint log mtime 02:43:43", "cmd": "uv run python scripts/static_delta.py --base 08386e4eb", "exit": 0, "why": "PASS: 0 introduced in ruff/format/pyrefly/sizes"}
+{"t": "~02:43", "stamp": "derived", "why": "between wall commit 02:43:24 and log-lint log mtime 02:43:43", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 08386e4eb", "exit": 0, "why": "no seam touches detected"}
+{"t": "2026-12-18T02:43:43-05:00", "stamp": "observed", "why": "log mtime", "cmd": "make log-lint", "exit": 2, "why": "1 red = our log lacked the observed lane-start row (fixed this commit); 1 pre-existing verify-changed-plugin-edges-1.md unchanged from 08386e4eb"}
+{"t": "2026-12-18T02:43:51-05:00", "stamp": "observed", "why": "run id 20261218T074351Z", "cmd": "make verify-changed BASE=08386e4eb", "exit": 0, "why": "green: 6 of 902 test files selected, 65 passed / 1 skipped, static 9.0 s + tests 113.9 s = 124.8 s"}
+{"t": "2026-12-18T02:45:58-05:00", "stamp": "observed", "why": "log mtime", "cmd": "make tip-audit ARGS=--require-tip", "exit": 2, "why": "86/87, 1 red = lander suite receipt stale (no lane land-suite), 0 of 4 walls STALE, tree clean at 0a2d20ed3"}
 ```
 
 ## 1. Where I started, and why there
@@ -71,7 +83,11 @@ census_classes*.py.
 ## 6. Where I waited
 
 - `make eval --record` ~1 s (reused bench.json, clean telemetry dir); verify-changed first red
-  39.9 s; owning tests/checks < 2 s each. Rederive/wall refresh pending.
+  39.9 s; owning tests/checks < 2 s each.
+- Rederive1 27 s detached (worktree pins only); rederive2 detached 5m04s reading 3 stale walls
+  (sabotage 211.3 s 64/64, parameter-proofs 60.2 s 17/17, scenarios 7.2 s 49 cases).
+- verify-changed green run was 124.8 s, over the 120 s foreground cap; run detached with bg_run,
+  never killed.
 
 ## 7. What I would delete, and what I would keep
 
@@ -88,14 +104,25 @@ census_classes*.py.
 3. Adding a tracked worklog file moves census tip-audit; run rederive at the final commit and
    refresh stale walls detached (never kill mid-sabotage).
 
-## 9. Checks and receipts (pending final rederive)
+## 9. Checks and receipts
 
-- Owning tests: 42 passed in 0.85 s (test_eval*, test_check_perf*, test_census_classes*).
+- Owning tests: 42 passed in 0.27 s at tip (test_eval*, test_check_perf*, test_census_classes*).
 - `make check-perf`: green — 5 journeys, 1 byte pin, 8 family shares within pin.
-- `check_sizes --changed 08386e4eb`: 2 changed files, 0 over budget, 0 over ceiling.
+- `check_sizes --changed 08386e4eb`: 2 changed files, 0 over budget, 0 over ceiling
+  (census_classes_different.py 88/88 lines).
 - `static_delta --base 08386e4eb`: PASS, 0 introduced in ruff/format/pyrefly/sizes.
+- `harness.py check --fail-on-seam --base 08386e4eb`: no seam touches detected (exit 0).
 - Mutations: bare share exit 1, wrong unit exit 1; restored exit 0 both times.
-- Final verify-changed / seam / rederive / tip-audit / log-lint: pending.
+- `verify-changed BASE=08386e4eb`: green — 6 of 902 test files selected, 65 passed / 1 skipped,
+  static 9.0 s + tests 113.9 s = 124.8 s.
+- `rederive.py`: at 298c77a61 every pin matched, report page unchanged, walls refreshed there
+  (sabotage 64/64, parameter-proofs 17/17, scenarios 49 cases; parity kept); re-run on the final
+  clean tree after the last commit is reported in the lane report.
+- `tip-audit --require-tip`: 86/87, 1 red = lander-owned suite receipt stale at this tree
+  (`make land-suite`, never run in a lane), 0 of 4 walls STALE, tree clean at 0a2d20ed3.
+- `log-lint`: first run red on this log (missing observed `lane start` row) plus one pre-existing
+  red `verify-changed-plugin-edges-1.md` (unchanged from 08386e4eb); fixed and re-run green for
+  this log.
 
 ## Estimates
 
