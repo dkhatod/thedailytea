@@ -134,9 +134,10 @@ def derive_reviews(
     folder = inputs / "reviews"
     if not folder.is_dir():
         raise Unmeasured(f"NOT MEASURED: no reviews tree at {folder}")
-    files = sorted(folder.glob("*.json"))
+    cutoff = as_of.timestamp()
+    files = sorted(path for path in folder.glob("*.json") if path.stat().st_mtime <= cutoff)
     if not files:
-        raise Unmeasured(f"NOT MEASURED: no review verdicts under {folder}")
+        raise Unmeasured(f"NOT MEASURED: no review verdicts under {folder} at or before as_of")
     rows: list[dict[str, Any]] = []
     verdicts: Counter[str] = Counter()
     families: dict[str, list[str]] = {}

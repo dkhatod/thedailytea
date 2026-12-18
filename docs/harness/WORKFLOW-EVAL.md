@@ -35,7 +35,9 @@ the git main worktree `thedailytea` has no lake and only a stub store, so `git w
 tracked artefacts and git history are measured (default: this worktree); `--inputs <agent-workflow dir>`
 overrides the shared input root for scratch runs and is refused (exit 2) when it points at a linked
 worktree's local copy; `--records` defaults to `<inputs>/records/workflow-eval`. `--ref` (default
-`origin/land/final5`), `--rules` and `--now` exist for tests and re-runs.
+`origin/land/final5`), `--rules` and `--now` exist for tests and re-runs. `--check` re-derives at the
+snapshot's own `as_of`: review verdicts whose file mtime is after `as_of` join the next snapshot rather
+than reding this one (the snapshot is a point-in-time record of the shared store).
 
 ## What it measures, and from where
 

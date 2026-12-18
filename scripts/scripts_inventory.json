@@ -24,7 +24,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "package of scripts/tests/test_workflow_eval.py"
+        "via": "package of scripts/tests/workflow_eval_fixtures.py"
       },
       "last_change": "2026-12-13"
     },
@@ -5237,12 +5237,12 @@
     "workflow_eval": {
       "role": "view",
       "owner": "harness",
-      "lines": 653,
+      "lines": 654,
       "callers": {
         "make": [],
         "scripts": [],
         "tests": [
-          "scripts/tests/test_workflow_eval.py"
+          "scripts/tests/workflow_eval_fixtures.py"
         ],
         "docs": [
           "docs/harness/README.md",
@@ -5254,7 +5254,7 @@
       "test": "scripts/tests/test_workflow_eval.py",
       "reached": {
         "state": "live",
-        "via": "argv from scripts/tests/test_workflow_eval.py"
+        "via": "argv from scripts/tests/workflow_eval_fixtures.py"
       },
       "last_change": "2026-12-18"
     },
