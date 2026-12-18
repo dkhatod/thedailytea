@@ -234,8 +234,8 @@ why = """STATE.md is the train-owned mutable page: every lane replaces its `# La
 doc = "docs/adr/README.md"
 heading = "Everything else (199 ADRs, by number)"
 why = """scripts/adr_index.py owns this generated heading; the ADR count moved 199 -> 200 when the
-  next ADR landed after the lane base. The section and its rows stayed; only the number in the
-  heading changed."""
+  next ADR landed after the lane base, and is 203 at the merged tip. The section and its rows
+  stayed; only the number in the heading changed."""
 
 [[allow]]
 doc = "docs/harness/TOOLBELT.md"
@@ -243,4 +243,55 @@ heading = "The measured load, tonight"
 why = """the stale-counts lane retitled the snapshot section to name its date and base
   (`## The measured load — a snapshot (14 December 2026, base 1084f1eaa)`); the snapshot and
   its numbers stayed, the undated wording died."""
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "3. The 88 page-orphans — enumerated, classified, with IR"
+why = """scripts/projection_doc.py regenerates the census numbers in this heading; the merged
+  tip's census universe is 100 (was 96 at the lane base), so the page-orphans went 88 -> 92. The
+  section and its rows stayed; only the count in the heading moved."""
 
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "different things (38)"
+why = """scripts/projection_doc.py regenerates the count in this heading; the merged tip's census
+  puts 42 in the different-things bucket (38 at the lane base). The bucket and its rows stayed;
+  only the number in the heading moved."""
+
+
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane grab-completeness-2-pass2"
+why = """STATE.md is the train-owned mutable page: every lane replaces its heading and body at
+  its tip while the train keeps the latest one. The section is not lost; the page names the lane
+  that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Blockers closed (red -> green)"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Followups closed"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Checks at the final tree"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Next command"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "backend/app/core/CONTEXT.md"
+heading = "Subsystem: core — pure helpers, preference rules and the ONNX picture models"
+why = """pass2's L2 trim (f1548fc1b) shortened this heading to fit the 1,536 B per-page CONTEXT
+  budget; the section content stayed, the longer heading words went with the trim."""
