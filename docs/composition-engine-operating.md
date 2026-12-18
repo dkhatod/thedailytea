@@ -264,10 +264,10 @@ The product route loads the edition, the reader's prefs and — when a compose f
 failed (`frontend/src/routes/papers/[slug]/editions/[number]/+page.server.ts`). A curated edition
 carries only a `planUrl`; the plan itself is fetched after the reader mounts, from
 `/api/editions/<id>/plan/a4`, which asks the internal API's `/plan/wire` endpoint as the signed-in
-reader and streams the gzip-9 bytes stored at publish (`frontend/src/lib/server/editions.ts:164`;
+reader and streams the gzip-9 bytes stored at publish (`frontend/src/lib/server/editions.ts:112,137-140`;
 `frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). The router asks `?page=1` first
 and streams the rest per page; a frame switch is one whole-plan read. The reader asks for `phone`
-instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:839`).
+instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:840,843`).
 
 The wire is the reader projection (`backend/app/services/reader_plan.py`, ADR-0197), not the stored
 row: the stored row stays the judge/critic artifact and is never re-validated. The writer's contract

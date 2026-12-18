@@ -37,6 +37,16 @@ describe('HTTP validators and encoding (read-path-1)', () => {
 		expect(acceptsGzip(null)).toBe(false);
 	});
 
+	it('resolves gzip against the wildcard by the most specific coding (RFC 9110 §12.5.3)', () => {
+		expect(acceptsGzip('gzip;q=0, *')).toBe(false);
+		expect(acceptsGzip('gzip;q=0, *;q=1')).toBe(false);
+		expect(acceptsGzip('identity;q=0, *')).toBe(true);
+		expect(acceptsGzip('gzip;q=0.5, *;q=0')).toBe(true);
+		expect(acceptsGzip('*;q=0')).toBe(false);
+		expect(acceptsGzip('*')).toBe(true);
+		expect(acceptsGzip('gzip;q=0.5')).toBe(true);
+	});
+
 	it('appends Vary without clobbering an existing value', () => {
 		expect(appendVary(null, 'Accept-Encoding')).toBe('Accept-Encoding');
 		expect(appendVary('cookie', 'Accept-Encoding')).toBe('cookie, Accept-Encoding');

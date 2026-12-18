@@ -91,8 +91,9 @@ why = "the `different` rows of CLASSES split from census_classes.py; imported by
 glob = "backend/vulture_whitelist.py"
 tests = [
   "scripts/tests/test_vulture_ratchet.py",
+  "harness/tests/test_primitive_duplication.py",
 ]
-why = "the vulture whitelist is passed on vulture's argv by scripts/vulture_ratchet.py and the Makefile; test_vulture_ratchet.py asserts that argv names it"
+why = "the vulture ratchet passes the whitelist on vulture's argv (scripts/vulture_ratchet.py and the Makefile); test_vulture_ratchet pins that argv, test_primitive_duplication reads it, and no pytest imports the file"
 
 [[visibility.data_edges]]
 glob = "scripts/brief_check.py"

@@ -150,6 +150,9 @@ URLs.
   (RFC 9110 §8.8.3.3), so a read that owns its coding has distinct strong tags per
   coding — the plan's gzip and identity representations differ (`/plan` compresses
   explicitly, `/plan/wire` serves the publish-time stored bytes), as do SSR HTML's.
+  `/plan/wire` opts out of the gzip middleware: `encoding=identity` stays canonical JSON
+  with its identity strong ETag even when the client sends `Accept-Encoding: gzip`, and
+  the middleware emits one `Vary: Accept-Encoding` token.
   JSON reads compressed by the API's gzip middleware (`app/http_compression.py`,
   answers above 1 KB) name a **weak** ETag (`W/"…"`) shared by both codings, because
   the middleware picks the coding after the route returns. Brotli is not run per

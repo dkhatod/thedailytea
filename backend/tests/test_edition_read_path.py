@@ -159,6 +159,37 @@ async def test_conditional_detail_answers_304_with_no_body(
     assert stale.content, "a different validator is served the body"
 
 
+async def test_conditional_list_and_cuts_answer_304(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile, _ = await three_editions(session, user_id=user)
+    await auth(client, session, user)
+
+    listing = await client.get(f"/v1/profiles/{profile}/editions")
+    assert listing.status_code == 200
+    assert listing.headers["etag"].startswith('W/"'), "a weak ETag shared across codings"
+    assert "private" in listing.headers["cache-control"]
+    again = await client.get(
+        f"/v1/profiles/{profile}/editions",
+        headers={"if-none-match": listing.headers["etag"]},
+    )
+    assert again.status_code == 304
+    assert again.content == b""
+
+    edition_id = listing.json()["items"][0]["id"]
+    cuts = await client.get(f"/v1/editions/{edition_id}/cuts")
+    assert cuts.status_code == 200
+    assert cuts.headers["etag"].startswith('W/"'), "a weak ETag shared across codings"
+    assert "private" in cuts.headers["cache-control"]
+    cuts_again = await client.get(
+        f"/v1/editions/{edition_id}/cuts",
+        headers={"if-none-match": cuts.headers["etag"]},
+    )
+    assert cuts_again.status_code == 304
+    assert cuts_again.content == b""
+
+
 async def test_conditional_plan_answers_304_per_coding_with_a_strong_etag(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

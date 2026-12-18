@@ -509,7 +509,6 @@ forbidden_modules = [
   "app.curated.critic",
   "app.curated.styles",
 ]
-ignore_imports = []
 
 # The facts builder reads a stored payload and states the contracts, nothing
 # else: the database read is a service's job, so the builder is pure and a
