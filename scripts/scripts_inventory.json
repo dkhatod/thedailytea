@@ -4049,7 +4049,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "seam_impact": {
       "role": "library",
