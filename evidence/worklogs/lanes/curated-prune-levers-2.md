@@ -9,6 +9,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-16T20:10:00-05:00", "stamp": "derived", "why": "lane start"}
 {"t": "2026-12-16T20:12:00-05:00", "stamp": "observed", "cmd": "git coworktree add -b lane/curated-prune-levers-2 /tmp/wt-cpl2 origin/land/final5; git merge --no-ff lane/curated-prune-templates", "exit": 0, "why": "stack: templates not in origin/land/final5 (merge-base check); 3 derived conflicts (STATE.md, census.json, tip_stamps.json) resolved to HEAD and re-derived later"}
 {"t": "2026-12-16T20:16:00-05:00", "stamp": "observed", "cmd": "createdb -O dailytea dailytea_cpl2_1216; DATABASE_URL=... migrate.py; seed.py (SOURCE_DB_URL=dev dailytea)", "exit": 0, "why": "scratch DB, migrated to 000000000042, 16 sources, profile 1dd9c66d"}
 {"t": "2026-12-16T20:19:00-05:00", "stamp": "observed", "cmd": "PRUNE_PID=... PRUNE_OUT=/tmp/cpl2 probe_prune.py 0..5 (issue 0 fills the pool; 1..5 warm)", "exit": 0, "why": "post-templates baseline: p50 9.72 s, 72 composes/iss, families"}

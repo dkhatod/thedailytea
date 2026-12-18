@@ -105,7 +105,10 @@ rung or a larger step/guard cap), not in this lane.
 attempt (evidenced above); full landing ~2 h wall on a loaded shared machine (unevidenced — no
 clock read at start).
 
-```LOG
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/land-q63 /tmp/wt-lq63 origin/land/final5", "exit": 0, "why": "worktree"}
 {"t": null, "stamp": "none", "cmd": "git rebase --onto origin/land/final5 8c4d8e04f", "exit": 0, "why": "4 kept, 3 derived-only dropped empty"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --write backend/app/curated/flow/arrange.py", "exit": 0, "why": "338->335 filtered"}
@@ -118,3 +121,14 @@ clock read at start).
 {"t": null, "stamp": "none", "cmd": "make land-check BASE=90565a148 LANE=curated-prune-templates", "exit": 1, "why": "5 of 6; owner-tests timeout on 262 files"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 0, "why": "70/70, 0 red, 0 of 4 STALE"}
 ```
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

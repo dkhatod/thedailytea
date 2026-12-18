@@ -145,7 +145,10 @@ caught, and no command on the floor names them for a workflow change.
 - `make lanes CLAIM=...` — not_needed (serial lander lane, own worktree).
 - `make verify-docs BASE=origin/main` — skipped: not in this brief (it belonged to land-q63's bonus).
 
-```LOG
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/land-q64 /tmp/wt-lq64 origin/land/final5", "exit": 0, "why": "worktree"}
 {"t": null, "stamp": "none", "cmd": "git fetch origin", "exit": 0, "why": "base 772f1ea12"}
 {"t": null, "stamp": "none", "cmd": "git rebase --onto 772f1ea12 90565a148 5cebf31aa", "exit": 0, "why": "3 kept, 2 derived-only dropped"}

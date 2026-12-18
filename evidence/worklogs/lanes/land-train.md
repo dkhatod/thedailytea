@@ -102,3 +102,25 @@ suppression). `census.json` is byte-identical before/after the split.
   parameter-proofs 52 s, scenarios 5 s, parity 10 s): **evidenced** (`walls-refresh` output).
 - Owning tests `scripts/tests/test_land_train.py`: 18 tests, 14.1 s on a temp git repo with a
   bare origin: **evidenced**.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T21:05:12-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git branch -r --contains 465b402b9", "why": "the parallel land-suite commit is not landed, so land_check.suite_argv does not exist at this base"}
+```

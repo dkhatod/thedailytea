@@ -48,7 +48,10 @@ owner-tests 126.4 s + parity 8.4 s + pins/tip-audit ~10 s). Wall re-read after a
 (evidenced: parameter-proofs 58.7 s + scenarios 8.8 s). Landing cost overall ~35 min wall
 (unevidenced — no clock read at start; derived from the three suite runs plus ~10 min of probes).
 
-```LOG
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/land-q62 /tmp/wt-lq62 origin/land/final5", "exit": 0, "why": "worktree"}
 {"t": null, "stamp": "none", "cmd": "git cherry-pick --no-commit 62fc08369", "exit": 1, "why": "conflict STATE.md"}
 {"t": null, "stamp": "none", "cmd": "uv run lint-imports", "exit": 0, "why": "13 kept, 0 broken"}
@@ -63,3 +66,14 @@ owner-tests 126.4 s + parity 8.4 s + pins/tip-audit ~10 s). Wall re-read after a
 {"t": null, "stamp": "none", "cmd": "make land-check BASE=8ed86c438 LANE=base-reds-2", "exit": 0, "why": "6/6"}
 {"t": null, "stamp": "none", "cmd": "make sabotage", "exit": 0, "why": "47/47 BITE 143.7s"}
 ```
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_needed`: the brief's own `make verdict`/`make reds` were unnecessary — the tip-audit and land-check pages answer the same question faster.
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

@@ -72,3 +72,25 @@ imports only what it uses, and process calls go through `harness.core.proc.run`.
 **Estimates.** One bench run ≈ 5 min (evidenced: 277 s baseline, 292/300 s repeats). `check_perf`
 gate time ~0.05 s (unevidenced — JSON vs JSON). Lane A family rows appear with no probe change if
 its stage names equal `FAMILY_STAGES` (unevidenced — read from design §1a, not run).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T21:56:38-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=c7178e1f5", "why": "fell back to the whole suite (no test is attributable: evidence/projection/census.py has no static importer) and hit the 650 s cap"}
+```

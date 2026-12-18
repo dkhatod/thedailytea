@@ -127,3 +127,25 @@ no:randomly` → `48 passed in 23.10s` (was `5 failed, 14 errors` = the 19 CI no
   replaced with `make verify-changed BASE=origin/land/final5`.
 - Skipped: full `backend/tests` (~5331 nodes, ~10 min) and a GitHub `workflow_dispatch` re-run of
   the nightly (owner spending, and no workflow file changed).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T12:39:18-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "perl -e 'alarm 300; exec @ARGV' env TEST_DATABASE_URL=postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test uv run pytest backend/tests/test_composition_dead_names.py backend/tests/test_curated_tokens.py backend/tests/test_reason_coverage.py backend/tests/test_curated_dev_skeleton.py backend/tests/test_curated_more_title_handles.py -q -p no:randomly", "why": "reproduced exactly at 7d95332c6: 5 failed, 29 passed, 14 errors = the same 19 nodeids"}
+```

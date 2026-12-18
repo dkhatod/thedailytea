@@ -95,3 +95,12 @@ Run `make check-sizes-changed BASE=<start>` before writing tests, not after.
 
 `make quick`/`verify-fast` (lane rule: never wide gates), `make find`/`search` (the brief named the files),
 OptMem (lane instructions skip it).
+
+**Recorded after the fact from this log's own commands.** The log records `make explain ARGS=--map`;
+the other kit verbs it never mentions are marked unknown.
+
+- `make find` — `not_needed`: the brief named the files.
+- `make explain` — `not_used`: ran once for the census (`make explain ARGS=--map` → 109 targets, DQ 31, unaudited 1); no gate red needed it.
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
