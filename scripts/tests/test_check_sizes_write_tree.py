@@ -28,7 +28,7 @@ PINNED_ROWS_50 = "36f51a378cc575367641fc738cd4fe78b57367380e3c20104a0da10a6bf387
 #: tests_record.py, test_tests_cmd_parallel.py (tests_cmd split to 277); census_classes.py,
 #: land_train.py, test_land_train*.py (pass2); worktree_provision.py, test_land_train_tree.py;
 #: size_pins.py, test_size_pins.py, test_check_sizes_write_tree.py (land-train-derive-budgets).
-PINNED_WRITTEN_50 = "251507c457eea721810d33bd5b8caffbec45a13305c9c6c019acb938a4a3821f"
+PINNED_WRITTEN_50 = "6104b378fbcb8e427640cae77413b84c788dad280438d8320ce2acaf08f5e6e3"
 
 
 def test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget(

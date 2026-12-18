@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1136,
-  "inline": 1498,
+  "shared": 1137,
+  "inline": 1497,
   "total": 2634
  },
  "concepts": [
@@ -11276,6 +11276,16 @@
    "purpose": "The cut a number was taken at: sha256 and byte size of exactly what this page read.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "events_path",
+   "kind": "function",
+   "path": "scripts/life_sources.py",
+   "symbol": "events_path",
+   "area": "scripts",
+   "purpose": "The log, beside the lake (`<visibility dir>/events.jsonl`), never in the pruned run dirs.",
+   "consumers": 2,
+   "lines": 14
   },
   {
    "name": "found_nothing",
