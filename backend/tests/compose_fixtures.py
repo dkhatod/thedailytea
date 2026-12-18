@@ -60,26 +60,19 @@ async def seed_profile(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    layout: dict | None = None,
     schedule: dict | None = None,
     next_compose_at: datetime | None = None,
-    # Pinned, not inherited: legacy-path coverage (compose service, preview)
-    # must not silently follow the DB server_default, which step 1b flips to
-    # curated. Curated-intent callers pass composer="curated" explicitly.
-    composer: str = "legacy",
 ) -> uuid.UUID:
     row = await session.execute(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout, next_compose_at, composer)"
-            " VALUES (:u, 'Test paper', CAST(:s AS jsonb), CAST(:l AS jsonb), :n, :c)"
+            "INSERT INTO profiles (user_id, name, schedule, next_compose_at)"
+            " VALUES (:u, 'Test paper', CAST(:s AS jsonb), :n)"
             " RETURNING id"
         ),
         {
             "u": user_id,
             "s": _json(schedule or SCHEDULE),
-            "l": _json(layout or LAYOUT),
             "n": next_compose_at,
-            "c": composer,
         },
     )
     await session.flush()

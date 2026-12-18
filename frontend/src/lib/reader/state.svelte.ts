@@ -91,9 +91,9 @@ export class ReaderState {
 	}
 
 	/**
-	 * The curated plan, when this edition has one: the one field that decides which page
-	 * source the reader draws (ADR-0089 §7). `null` on a legacy edition, which draws its
-	 * placements exactly as before.
+	 * The curated plan, once it arrives: the one field that decides which page source the
+	 * reader draws (ADR-0089 §7). Every stored edition the API serves is current curated and
+	 * has one; a local sample edition without a plan draws its own fixture payload.
 	 *
 	 * It is a field *of the payload*, and the payload is proxy state, so the plan that
 	 * arrives after the reader mounts (`loadPlan`) reaches this derived value, the sheets
@@ -647,11 +647,10 @@ export class ReaderState {
 		// overlay mounts so the previous article's highlights never flash here.
 		this.marks = [];
 		const markBatch = this.marks;
-		// Only a curated edition omits the body on purpose. A legacy edition can
-		// omit it too, and its server expects that text to stay absent; do not
-		// hydrate it from a version id that happens to exist. Never ask for latest.
-		const needsSavedBody = !!this.edition.composerVersion?.startsWith('curated/')
-			&& !item.body?.length && !!item.itemVersionId;
+		// Every stored edition is current curated (ADR-0088 amendment 38): its detail omits
+		// the body on purpose, and its pinned saved version is the body's one source. Never
+		// ask for latest.
+		const needsSavedBody = !item.body?.length && !!item.itemVersionId;
 		this.articleLoad = needsSavedBody ? 'loading' : 'ready';
 		this.finishRead();
 		this.openRead(item);
@@ -733,7 +732,8 @@ export class ReaderState {
 	}
 
 	/**
-	 * The items of the page or spread on screen now, from the plan's own refs. Empty on a legacy
+	 * The items of the page or spread on screen now, from the plan's own refs. Empty when the
+	 * edition has no plan yet.
 	 * edition, which has no page plan and so records no page pass (amendment 1 §14).
 	 */
 	itemsOnScreen(): string[] {

@@ -1,17 +1,14 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/
-verified: 2026-12-17
+verified: 2026-12-16
 ---
 
 # Data model
 
-**TL;DR:** what the database promises, in prose: §2 identity and instance, §5 editions and the
-reader's plan wire, §8 invariants and the retention table. Concrete DDL and triggers live in
-`docs/schema.md`; request sequences in `docs/user-flows.md`.
-
-> **Legacy layout and placement fields in §5 still support existing callers** (retired as design
-> direction on 13 November 2026). For new composition work see
-> [the curated engine](composition-engine.md). Retention in §8 is policy, not a running job.
+> **The legacy composer is deleted** (ADR-0088 amendment 38, 16 Dec 2026): migration 0043 drops
+> its columns and deletes every stored edition not produced by the current curated composer. The
+> curated engine is the one composition path; see [the composition engine](composition-engine.md).
+> Retention in §8 is policy, not a running job.
 
 > Source of truth for: invariants, relationships in prose, retention rules.
 > The concrete DDL and the ER diagram live in `docs/schema.md`.
@@ -105,9 +102,9 @@ sign-in `state` can only be used by the user who began it. Tests assert each.
 
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
-`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`,
-`composer` — `legacy` (database default) or `curated` (ADR-0089).
-  The SQL constraint still permits `intent`; it is not a third active engine.
+`archived_at`. The legacy `layout` (+ generated `layout_schema`) and `composer`
+(+ its CHECK) columns were dropped by migration 0043 (ADR-0088 am.38): every
+paper composes on the curated engine, which reads no per-paper engine flag.
 - `profile_desks`: one row per paper and desk. `room`, `hidden` and `position` describe the section, not any one source. A section can contain many sources.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag,
   `desk`, `treatment`. This row is the **per-paper link**: alias, priority,
@@ -183,19 +180,24 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   items carry a paywall claim — the gate's tally over the items it loaded, an
   audit fact about the store; the preview's reader-facing count is scoped to a
   section and rides on that section's fill reading, docs/adr/0070),
-  composer version, the cut counters, and — since schema 3 — the page the
-  edition was composed onto: `page_count`, `geometry` (page size and margins),
-  `type_spec`, and `layout_schema` (2 or 3).
+  composer version, the cut counters, and `page_count`, `geometry`, `type_spec`.
 
-  A curated edition fills them differently, and says so rather than pretending: its
-  `frozen_layout` is the **style** it was cut on (name, version, frames) with no
-  `schema` key, so `layout_schema` is NULL — it has no layout. `composer_version` is
-  `curated/<schema>` (today `curated/1`), `composer_plan` holds the edition's editorial
-  plan and the critic's per-frame summary, and the pages themselves are in
-  `edition_page_plans`. `geometry` and `type_spec` stay empty objects.
-  `edition_items` still gets one row per printed item, with **no placement columns**:
-  `item_reads` and the article reader join it, and a row without a page is not a
-  placement (ADR-0089 §5).
+  Every stored edition is a curated one: `frozen_layout` holds the **style** it was
+  cut on (name, version, frames; the field keeps its historical name),
+  `composer_version` is `curated/<schema>` (today `curated/13`), `composer_plan`
+  holds the edition's editorial plan and the critic's per-frame summary, and the
+  pages themselves are in `edition_page_plans`. `geometry` and `type_spec` stay
+  empty objects. `edition_items` gets one row per printed item, with **no placement
+  columns**: `item_reads` and the article reader join it, and a row without a page
+  is not a placement (ADR-0089 §5).
+- **Only the current curated edition is readable; the rest are deleted.** Migration
+  0043 (ADR-0088 am.38) deletes every stored edition whose `composer_version` is
+  not `curated/<SCHEMA_VERSION>` — legacy rows and older curated ones alike — with
+  their `edition_page_plans`, `edition_items` and `edition_cuts` rows; `item_versions`
+  stay (source content). The API answers a plain 404 for any stored edition the
+  current reader cannot render, never a second error contract. The legacy
+  `layout_schema` and `composer_reasons` columns were dropped; `frozen_layout`,
+  `composer_plan` and `composer_version` stay because the curated composer owns them.
 - **Legacy placements only.** `edition_items` has one row per placement in this model. Schema
   3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
   grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,
@@ -232,13 +234,6 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   16 to 139 kB measured on the seven mockup editions, and a second frame is then a row,
   not a migration. The row dies with its edition and every read is scoped by `user_id`
   (ADR-0089 §3).
-- `edition_plan_wire`: the reader's precompressed page-plan slices, **one row per frame
-  (`page_n = 0`) and per page (`n`)**. `gzip` is the canonical projected page plan as
-  gzip-9 bytes, `etag` its strong ETag, and `(edition_id, frame_id, page_n)` the primary
-  key — written once in the edition's transaction and never updated (ADR-0197). The
-  projection and the bytes are built by `app.services.reader_plan`; the stored
-  `edition_page_plans` row remains the judge/critic view. Editions composed before this
-  table get their slices on demand, cached in-process; no backfill writes old rows.
 - **Publication is a single INSERT.** Counters and layout geometry ride
   the edition insert itself; nothing UPDATEs an `editions` row after
   inserting it (§8's append-only rule holds literally, trigger-none
@@ -418,15 +413,14 @@ so a future ranker needs no schema change.
     | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
     | `item_reads` | keep while its edition exists; no prune. One row per piece of one edition the reader touched (open, depth, pass, dismiss): a dozen interactions a day is ~4k rows a year, and depth adds 2 bytes to each. It pins `item_versions` nowhere, so the registry does not carry it, and account deletion removes it with the edition (ADR-0096 §1, amendment 1 §3.4) |
     | `edition_page_plans` | keep while its edition exists; no prune. It is the edition's own drawing, and its `refs` is the memory's page index (ADR-0096 §1) |
-    | `edition_plan_wire` | keep while its edition exists; no prune. The reader's gzip slices and ETags; they die with the edition (ADR-0197) |
     | `sessions` | delete expired or revoked rows |
     | `connection_states` | delete used or expired rows; a user's own are also swept when they start another sign-in |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
     check runs *after* the window filter, so a seen row whose item is older than
     the longest permitted window plus a margin cannot change a compose outcome.
     No seen-row prune setting exists today. Removing a row can make a re-emitted article appear again.
-- **Derived values carry their version.** `profiles.schedule_schema` and
-  `profiles.layout_schema` are generated columns; `item_versions` carries
+- **Derived values carry their version.** `profiles.schedule_schema` is a
+  generated column; `item_versions` carries
   `content_hash_version` and, with `profile_item_seen`, `canonical_url_version`.
   A change to a normalization or hashing rule is then a backfill with a known
   scope, not a guess. Check each table’s migration for a `set_updated_at()` trigger. Where it is absent, the writer must advance `updated_at` itself, as it does for highlights.

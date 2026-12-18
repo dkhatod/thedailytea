@@ -158,8 +158,8 @@ class CuratedQuestionRefused(ValueError):
     `fullest` is answered one desk at a time — that desk's own history is dropped and every
     other desk prints what it prints today — so a question that names no desk has no answer:
     drawing today's paper under the fullest name is the one thing a preview must never do.
-    `sketch` is deferred (step 2): this engine composes the reader's own supply, and a shape
-    made of copies is the legacy engine's promise, not this one's.
+    `sketch` and a draft `layout` were the legacy engine's questions: the curated engine
+    composes the reader's own supply and never draws an unsaved layout, so it refuses them.
     """
 
     code = "curated-question-refused"
@@ -507,7 +507,7 @@ class CuratedComposeService:
         An item whose stored version states nothing printable — no title, a body the
         builder cannot measure — is not material: it is left out of the pool the editor
         reads, the way the paywall gate already leaves out a body the paper cannot prove
-        is whole (`app.composition.paywall`). An engine that refused the whole paper for
+        is whole (`app.core.paywall`). An engine that refused the whole paper for
         one unprintable item would let one source stop the paper. A plugin with no
         adapter of its own is not unprintable: the builder reads the item envelope
         (`facts.adapters.generic`), so plan §8.0's "any plugin prints" holds here too.

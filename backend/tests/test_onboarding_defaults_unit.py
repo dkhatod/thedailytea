@@ -44,7 +44,6 @@ async def test_prepare_first_paper_adds_mixed_defaults_only_once(monkeypatch) ->
     monkeypatch.setattr(onboarding, "ProfileRepository", lambda *a, **k: profiles)
     monkeypatch.setattr(onboarding, "SourceRepository", lambda *a, **k: sources)
     monkeypatch.setattr(onboarding, "get_or_create_default", AsyncMock(return_value=profile))
-    monkeypatch.setattr(onboarding, "select_first_composer", AsyncMock())
     add_substack = AsyncMock()
     configured = AsyncMock()
     monkeypatch.setattr(onboarding, "add_substack", add_substack)

@@ -456,7 +456,7 @@ reading.
 | preview or full | Partly. Today it is the look of a block, not a choice of the reader. |
 | print | A print button prints a scrolling flow, not the pages (*checked*). There is no PDF. |
 | music items | Absent. Plugins emit only articles, videos and events. |
-| more than one engine | Present. Two engines exist behind a switch on each paper, with a recorded fallback. |
+| more than one engine | Absent. One engine (curated) composes every paper; the legacy composer and every edition it wrote are deleted (ADR-0088 am.38). |
 
 A later decision model would touch paths that the repository reserves for an accepted ADR
 and human review.

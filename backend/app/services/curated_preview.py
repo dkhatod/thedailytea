@@ -1,10 +1,11 @@
 """A curated paper's preview: the plan its run decided, its rows, and each desk's fill.
 
-One endpoint, two engines (ADR-0088 am.09 step 2; ADR-0089 §1). A legacy paper drafts a
-layout and the preview draws it. A curated paper has no layout to draft — the style and the
-day decide the paper — so its preview runs the same `CuratedComposeService.run` a compose
-runs and answers with what that run decided: the a4 page plan inline, one placement-less
-row per printed item, and one fill line per desk. Nothing is written: the run is reads-only.
+One endpoint, one engine (ADR-0088 am.09; ADR-0089 §1). A curated paper has no layout to
+draft — the style and the day decide the paper — so its preview runs the same
+`CuratedComposeService.run` a compose runs and answers with what that run decided: the a4
+page plan inline, one placement-less row per printed item, and one fill line per desk.
+A request that drafts a layout is refused (`preview_layout_unsupported`, 422). Nothing is
+written: the run is reads-only.
 
 The mapping lives here rather than in the route because `api/v1/editions.py` is over its
 size budget and because the answer is the curated record's, not the transport's: the fields
@@ -71,22 +72,13 @@ class PreviewDeskUnknown(AppError):
     http_status = 422
 
 
-class PreviewSketchUnavailable(AppError):
-    """The sketch is the legacy engine's third question, and this engine defers it."""
+def _refused(draft: object) -> None:
+    """Refuse a draft layout before the run pays for it.
 
-    code = "preview_sketch_unavailable"
-    http_status = 422
-
-
-def _refused(draft: object, mode: str) -> None:
-    """Refuse a question the curated engine does not answer, before the run pays for it.
-
-    A draft layout and a sketch are questions about a paper the curated engine never draws,
-    so they are refused however the request reads. The fullest question is answered, and
-    only for a desk: see `_desk_unknown`.
+    A draft layout is a question about a paper the curated engine never draws, so it is
+    refused however the request reads. The fullest question is answered, and only for a
+    desk: see `_desk_unknown`.
     """
-    if mode == "sketch":
-        raise PreviewSketchUnavailable("a curated preview does not sketch")
     if draft is not None:
         raise PreviewLayoutUnsupported("a curated paper is not drawn from a layout")
 
@@ -114,7 +106,7 @@ async def preview(
     section: object,
 ) -> JSONResponse:
     """Answer a curated paper's preview, and write nothing."""
-    _refused(draft, mode)
+    _refused(draft)
     # The style the run will read, follows included: the desk vocabulary a question may name,
     # and the `page_cap` each fill line states. Read once, outside the timed run.
     style = await followed_style(session, user_id=user.id, profile_id=profile_id)

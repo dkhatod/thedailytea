@@ -159,7 +159,6 @@
     ["docs/art-direction.md", "art"],
     ["docs/composition*", "art"],
     ["docs/curated-edition-*", "art"],
-    ["docs/page-contract.md", "art"],
     ["docs/product-*", "art"],
     ["docs/reader-*", "art"],
     ["docs/studies/**", "art"],

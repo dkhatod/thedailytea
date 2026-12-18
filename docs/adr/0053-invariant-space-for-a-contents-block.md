@@ -17,7 +17,7 @@ most, with the page letter drawn inside the same line
 (`docs/page-contract.md` §3, `POINTER_MAX_LINES`).
 
 Today the block measures each entry from its own title
-(`backend/app/composition/look_measure.py::contents_entry_px`): one headline
+(`look_measure.py` in the legacy composer, deleted by ADR-0088 am.38): one headline
 line or two, plus the entry gap. The page letter cannot grow the entry, so a
 pointer does not change height when its target page appears.
 
@@ -179,10 +179,9 @@ The degenerate authored cases collapse too: `max: 0`, or no `from` section named
 - ADR-0019 (a page may end short), ADR-0045 (Contents entries name printed
   stories), ADR-0044 (a block's height), ADR-0052 (placement-aware claims and
   the reconciliation question this ADR narrows)
-- `backend/app/composition/look_measure.py::contents_entry_px`,
-  `backend/app/composition/page_bounds.py::POINTER_MAX_LINES`,
-  `backend/app/composition/page_measure.py::pointer_headline`,
-  `backend/app/composition/looks.py` (`contents`)
+- the legacy composer's `look_measure.py` (`contents_entry_px`), `page_bounds.py`
+  (`POINTER_MAX_LINES`), `page_measure.py` (`pointer_headline`) and `looks.py` (`contents`) —
+  all deleted by ADR-0088 am.38
 - `backend/tests/test_dk0164_hand_back_contents_probe.py` (reproduces the
   missing entry this ADR prevents), `backend/tests/test_compose_service.py`
   (Contents behavior), `backend/tests/test_dk0164_reconciliation_probe.py`

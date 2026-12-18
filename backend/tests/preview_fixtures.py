@@ -69,10 +69,8 @@ async def auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id:
     client.cookies.set(COOKIE, raw)
 
 
-async def paper(
-    session: AsyncSession, user_id: uuid.UUID, *, layout: dict | None = None
-) -> uuid.UUID:
-    profile = await seed_profile(session, user_id=user_id, layout=layout)
+async def paper(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
+    profile = await seed_profile(session, user_id=user_id)
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     await link_source(
         session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
@@ -118,7 +116,7 @@ async def curated_paper(
     `ago` ages every entry at once, so a test can seed a paper the engine treats as
     carry-over (inside the 7-day window, older than today).
     """
-    profile = await seed_profile(session, user_id=user_id, composer="curated")
+    profile = await seed_profile(session, user_id=user_id)
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     # The curated engine reads facts through a plugin adapter; `seed_source` names a
     # test plugin, so the two values the engine needs are set here.

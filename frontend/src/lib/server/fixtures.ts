@@ -1,18 +1,17 @@
 /**
- * Edition fixtures for the reader's render tests and the stand-in API.
+ * Sample editions for building the reader before the engine exists.
  *
  * Hand-written to the shape in `docs/schema.md` §3.4, with the optional media
- * and attribution fields the Reader draws. The browser suite reads them from
- * `tests/fake-api.mjs`, never from the server: no server route serves these
- * fixtures, and the slugs are test ids, not product papers.
+ * and attribution fields the Reader draws. They stand in for what the read
+ * endpoint will return once generation (#24) and full-text articles (ADR-0010)
+ * land. Delete this file then. Times are America/New_York (EDT, UTC-4).
  *
  * The content is written for the page: stories in the same row are about the
- * same length, and every section holds a number of stories that fills its rows
- * (see `storySpans`). Times are America/New_York (EDT, UTC-4).
+ * same length so their columns end together, and every section holds a number
+ * of stories that fills its rows (see `storySpans`).
  */
-import contractEdition from "./fixtures/page-contract-edition-no1.json" with { type: "json" };
-import compactBriefEdition from "./fixtures/compact-brief-edition.json" with { type: "json" };
-import looksEdition from "./fixtures/looks-edition-no1.json" with { type: "json" };
+import compactBriefEdition from "./fixtures/compact-brief-edition.json";
+import looksEdition from "./fixtures/looks-edition-no1.json";
 import type {
   BodyBlock,
   Edition,
@@ -78,7 +77,7 @@ const LAYOUT: FrozenLayout = {
   ],
 };
 
-const paperItems: EditionItem[] = [
+const demoItems: EditionItem[] = [
   // ---- Front Page: a lead across the page, then two stories of equal length.
   item(
     "front",
@@ -330,27 +329,62 @@ const paperItems: EditionItem[] = [
   ),
 ];
 
-/** The base metadata shared by the hand-built page fixtures. */
-const PAPER = {
-  paperName: "My paper",
+export const DEMO: Edition = {
+  paperName: "flipersome's Daily Tea",
+  number: 42,
   localDate: "2026-10-12",
   composedAt: "2026-10-12T10:02:00Z",
   timezone: "America/New_York",
-  status: "ready" as const,
+  status: "ready",
   layout: LAYOUT,
+  items: demoItems,
+  notices: [
+    {
+      sectionKey: "games",
+      source: "X/Twitter",
+      lastSuccessfulAt: "2026-10-11T10:00:00Z",
+    },
+  ],
+};
+
+/** Nothing new: the same paper with every section empty. */
+export const QUIET: Edition = {
+  ...DEMO,
+  number: 43,
+  localDate: "2026-10-13",
+  composedAt: "2026-10-13T10:02:00Z",
+  items: [],
+  notices: [],
+};
+
+/** A partial edition where only a lead and two essays had anything. */
+export const LIMITED: Edition = {
+  ...DEMO,
+  number: 44,
+  localDate: "2026-10-14",
+  composedAt: "2026-10-14T10:02:00Z",
+  status: "partial",
+  items: [demoItems[0], demoItems[3], demoItems[4]],
+  notices: [
+    {
+      sectionKey: "games",
+      source: "X/Twitter",
+      lastSuccessfulAt: "2026-10-11T10:00:00Z",
+    },
+  ],
 };
 
 /**
- * The stories placed on a page grid by hand.
+ * The same paper, placed on a page grid by hand.
  *
- * Not composer output: the real placements come from `GET /v1/editions/{id}`
- * once an edition is composed. It exists so the reader's camera can be looked
- * at in the browser without a running backend.
+ * This is a sample for design review, not composer output: the real placements
+ * come from `GET /v1/editions/{id}` once an edition is composed. It exists so the
+ * reader's camera can be looked at without a running backend.
  */
 const PLACED_PAGES = ["A1", "A2", "B1", "C1", "D1"];
 
 export const PLACED: Edition = {
-  ...PAPER,
+  ...DEMO,
   number: 45,
   pageCount: PLACED_PAGES.length,
   geometry: {
@@ -369,7 +403,7 @@ export const PLACED: Edition = {
     leadingPx: 26,
     columnPx: 320,
   },
-  items: paperItems.map((entry, index) => {
+  items: demoItems.map((entry, index) => {
     const pageIndex = Math.min(PLACED_PAGES.length - 1, Math.floor(index / 3));
     const slot = index % 3;
     const wide = slot === 0;
@@ -414,18 +448,11 @@ export const PLACED: Edition = {
   }),
 };
 
-/**
- * Edition No. 1, recomposed under the page contract (docs/page-contract.md):
- * one lead and two bounded briefs on A1, the lead's tail on A2. Generated from
- * the real edition's placements and item text; the JSON is data, not prose.
- */
-// SAFETY: the recomposition fixture has Edition-shaped data; JSON imports
-// widen discriminant literals. Reader and geometry tests exercise this snapshot.
-export const CONTRACT_EDITION = contractEdition as unknown as Edition;
-
 export const FIXTURES: Record<string, Edition> = {
+  demo: DEMO,
+  quiet: QUIET,
+  limited: LIMITED,
   placed: PLACED,
-  contract: CONTRACT_EDITION,
 };
 
 /**
@@ -640,7 +667,7 @@ function railBrief(
 }
 
 export const COLUMNS: Edition = {
-  ...PAPER,
+  ...DEMO,
   layout: COLUMNS_LAYOUT,
   composerVersion: "4",
   number: 1,

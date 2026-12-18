@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.editions import PoolCandidate, Source
 from app.services.curated_compose import SOURCE_POOL_CAP, cap_source_pool
 

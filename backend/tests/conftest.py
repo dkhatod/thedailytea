@@ -10,9 +10,9 @@ Database tests are marked `slow` and excluded from `verify-fast` (§13).
 This file is the hooks plus one import list. The fixtures themselves live one
 subject per module — `tests.fixtures_db` (the disposable database and sessions
 on it), `tests.fixtures_app` (the app under test and its doubles) and
-`tests.fixtures_isolation` (a test's own environment, including `page_ceiling`)
-— and pytest discovers them from *this* module's namespace, so a new fixture
-belongs in one of those modules and its name in the import list below.
+`tests.fixtures_isolation` (a test's own environment) — and pytest discovers
+them from *this* module's namespace, so a new fixture belongs in one of those
+modules and its name in the import list below.
 `tests/test_test_architecture.py` and `test_the_suite_can_fail.py` fail on a copy
 of one of these in a test module or a nested `conftest.py`.
 """
@@ -37,7 +37,6 @@ from tests.fixtures_db import cleanup, database, session
 from tests.fixtures_isolation import (
     _isolate_from_local_env,
     _no_live_worker,
-    page_ceiling,
 )
 
 __all__ = [
@@ -47,7 +46,6 @@ __all__ = [
     "cleanup",
     "client",
     "database",
-    "page_ceiling",
     "plugins",
     "session",
     "users",

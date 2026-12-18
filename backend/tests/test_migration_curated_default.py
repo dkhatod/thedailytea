@@ -93,7 +93,7 @@ def test_upgrade_flips_default_and_legacy_rows_then_downgrade_restores_only_the_
         defaulted_id: "legacy",  # inherited from the parent server_default
     }
 
-    upgraded = migrate(url, "upgrade", "head")
+    upgraded = migrate(url, "upgrade", "000000000042")
     assert upgraded.returncode == 0, upgraded.stderr
     assert "'curated'" in server_default(engine), "upgrade flips the server default"
     assert composers(engine, seeded) == {
@@ -122,7 +122,7 @@ def test_upgrade_flips_default_and_legacy_rows_then_downgrade_restores_only_the_
         "only future raw inserts see the restored legacy default"
     )
 
-    reupgraded = migrate(url, "upgrade", "head")
+    reupgraded = migrate(url, "upgrade", "000000000042")
     assert reupgraded.returncode == 0, reupgraded.stderr
     assert "'curated'" in server_default(engine)
     assert composers(engine, [after_downgrade_id]) == {after_downgrade_id: "curated"}, (

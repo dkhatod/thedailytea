@@ -59,7 +59,6 @@ async def composed_edition(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    composer: str = "curated",
     open_at: str | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """A paper with three feed entries, composed and committed. Returns (edition, profile)."""
@@ -67,10 +66,6 @@ async def composed_edition(
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     await session.execute(
         text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
-    )
-    await session.execute(
-        text("UPDATE profiles SET composer = :c WHERE id = :p"),
-        {"c": composer, "p": profile_id},
     )
     await link_source(
         session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
@@ -190,6 +185,84 @@ async def test_a_curated_edition_detail_sends_no_legacy_placement_or_facets(
     assert (await client.get(f"/v1/editions/{edition_id}")).status_code == 404
 
 
+# A stored plan that still carries a field the current contract dropped.
+STORED_PLAN: dict[str, object] = {
+    "schema_version": "10",
+    "edition_id": "stored",
+    "frame_id": "a4",
+    "pages": [
+        {
+            "n": 1,
+            "role": "contents",
+            "continued_on": "P9",
+            "primitives": [
+                {
+                    "type": "text",
+                    "role": "title",
+                    "hard_edge": True,
+                    "x_px": 0,
+                    "y_px": 0,
+                    "w_px": 100,
+                    "h_px": 20,
+                }
+            ],
+        }
+    ],
+}
+
+
+async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A frozen plan is served as it was stored, not re-validated into a 500.
+
+    The contract drops a field when nothing draws it any more, and `SCHEMA_VERSION` stays
+    because a plan stored before that removal "validates and draws exactly as it did"
+    (`contracts/page_plan.py`). The read must keep that promise: the stored plan is the
+    immutable artifact the reader draws (ADR-0089 §6), so a field the current contract no
+    longer names is still the reader's to ignore, never a failure. Measured on the dev
+    paper's edition No. 5: 477 primitives carried the removed `hard_edge` and 30 pages the
+    removed `continued_on`, so the plan read answered 500 and the reader drew nothing.
+    """
+    user = await make_user(session)
+    profile_id = await seed_profile(session, user_id=user)
+    edition_id = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
+            " status, frozen_layout, frozen_sources, composer_version, user_id)"
+            " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
+            " 'curated/' || :v, :u)"
+        ),
+        {
+            "e": edition_id,
+            "p": profile_id,
+            "d": NOW.date(),
+            "now": NOW,
+            "u": user,
+            "v": SCHEMA_VERSION,
+        },
+    )
+    await EditionPagePlanRepo(session, user_id=user).add(
+        edition_id=edition_id, plans={"a4": STORED_PLAN}
+    )
+    await session.commit()
+    await auth(client, session, user)
+
+    response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    # The envelope still names what it is, and the immutable read still answers with its ETag.
+    assert body["edition_id"] == str(edition_id)
+    assert body["frame_id"] == "a4"
+    assert body["schema_version"] == STORED_PLAN["schema_version"]
+    assert response.headers["ETag"]
+    assert "private" in response.headers["cache-control"]
+    page = body["page_plan"]["pages"][0]
+    assert page["continued_on"] == "P9", "the stored page field survives the read"
+    assert page["primitives"][0]["hard_edge"] is True, "and so does the primitive's"
+
+
 async def test_the_plan_route_defaults_to_the_edition_frame(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -221,17 +294,6 @@ async def test_a_frame_that_was_never_composed_is_a_404(
     edition_id, _ = await composed_edition(session, user_id=user)
     await auth(client, session, user)
     response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "no-frame"})
-    assert response.status_code == 404
-
-
-async def test_a_legacy_edition_has_no_page_plan(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The dispatch is not a promise: a legacy paper's edition has no plan to serve."""
-    user = await make_user(session)
-    edition_id, _ = await composed_edition(session, user_id=user, composer="legacy")
-    await auth(client, session, user)
-    response = await client.get(f"/v1/editions/{edition_id}/plan")
     assert response.status_code == 404
 
 

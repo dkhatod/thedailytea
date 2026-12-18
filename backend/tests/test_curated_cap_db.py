@@ -27,7 +27,7 @@ async def test_capped_remainder_through_database_and_editor(
     # Keep flow out of this DB-to-editor test: it is the next workbench step.
     monkeypatch.setattr(curated_compose, "compose_plans", capture_plans)
     service = curated_compose.CuratedComposeService(session, user_id=user_id)
-    result = await service.run(Profile(profile_id, user_id, "Paper", {}, {}), now=NOW)
+    result = await service.run(Profile(profile_id, user_id, "Paper", {}), now=NOW)
     plan = captured[0]
     capped = [m for m in plan.rundown_more if m.capped_count]
     assert len(capped) == 1

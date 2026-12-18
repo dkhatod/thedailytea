@@ -125,7 +125,7 @@ async def make_printed_edition(
             "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
             " status, frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/1', :u)"
+            " 'curated/13', :u)"
         ),
         {"e": edition_id, "p": profile_id, "d": now.date(), "now": now, "u": user_id},
     )

@@ -1382,9 +1382,12 @@ brief-check:
 law-check:
 	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
+<<<<<<< ours
 # --- Names nothing calls: the sweep lives in the gate, not a target (scripts/check_dead_names.py; ADR-0077) ---
 # backend/tests/test_composition_dead_names.py runs it inside `verify-fast`; run the script directly
 # when that test is red in a file you do not own.
+=======
+>>>>>>> theirs
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 
