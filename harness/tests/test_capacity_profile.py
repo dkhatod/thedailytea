@@ -160,7 +160,7 @@ def test_a_rung_may_name_any_policy_key_and_the_policy_carries_it(policy: Path) 
 
 def test_the_root_conftest_answers_the_question_xdist_asks(monkeypatch: pytest.MonkeyPatch) -> None:
     """The wiring, not just the helper: the hook pytest actually calls returns the rung's width."""
-    conftest = _root_conftest()  # the root module; this asserts *its* answer
+    conftest = _root_conftest()
 
     monkeypatch.setenv("TDTOBS_PROFILE", "laptop-solo")
     assert conftest.pytest_xdist_auto_num_workers(None) == 4  # pyrefly: ignore[bad-argument-type] - the hook reads no config on this path
@@ -205,9 +205,7 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
         Policy(max_njobs="two")  # pyrefly: ignore[bad-argument-type] - the refusal is the point
 
 
-# --- personal env rungs: readable, typed, refused when wrong, and source-named -----------------
-
-#: The brief's eight owner rungs, one readable env name each, exercised as data.
+# why: groups the personal env-rung tests · docs/harness/CAPACITY.md
 ENV_RUNGS = {
     "cpu_budget": ("MEMGUARD_CPU_BUDGET", "5", 5),
     "wait_s": ("MEMGUARD_WAIT_S", "60", 60.0),
@@ -301,7 +299,6 @@ def test_the_printed_policy_line_names_the_source_of_each_rung(policy: Path) -> 
     assert "gate_slots 1 (default)" in line, line
 
 
-#: The real guard, so the profile/env gap is proved through admission and not only the loader.
 _GUARD = ROOT / "scripts" / "memguard.sh"
 
 

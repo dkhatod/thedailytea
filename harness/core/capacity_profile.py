@@ -43,15 +43,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast, get_type_hints
 
-#: The ceiling the design suggests (`0.35 x nproc`), printed beside the policy so the number the
-#: owner would set is visible rather than folklore. It is NOT the default: see the docstring.
+# why: 0.35 x nproc is the suggested ceiling, not the default · docs/harness/CAPACITY.md
 LOAD_FRACTION = 0.35
 
-#: Where a policy comes from when nobody names a file.
+# why: the policy file lives beside harness/core · docs/harness/CAPACITY.md
 POLICY_PATH = Path(__file__).resolve().parents[1] / "harness.toml"
 
-#: The keys `[capacity]` may set. Anything else in the table is ignored rather than fatal: a rung
-#: another lane adds should not stop this one from reading the file.
+# why: unknown [capacity] keys are ignored, not fatal · CAPACITY.md
 POLICY_KEYS = (
     "cpu_budget",
     "ram_mb",
@@ -66,19 +64,14 @@ POLICY_KEYS = (
     "tier_overrides",
 )
 
-#: The scalar owner rungs a person may set from the environment: ONE mapping table, policy key ->
-#: readable env var under the guard's existing `MEMGUARD_` prefix (never `TDT_`: the app's
-#: `Settings` refuses unknown names in that namespace). Structured keys (`gate_priority`,
-#: `tier_overrides`) and the internal refresh cadence (`wait_refresh_s`) are not personal rungs
-#: and are absent on purpose. Derived here so no per-key code exists.
+# why: one table over scalar POLICY_KEYS, no per-key code · CAPACITY.md
 ENV_RUNG_KEYS: dict[str, str] = {
     key: f"MEMGUARD_{key.upper()}"
     for key in POLICY_KEYS
     if key not in ("gate_priority", "tier_overrides", "wait_refresh_s")
 }
 
-#: `MEMGUARD_*` names the guard already uses per run. They are caller parameters, not rungs, and
-#: an unknown `MEMGUARD_*` outside both sets is refused rather than quietly ignored.
+# why: per-run guard vars are not rungs; unknown MEMGUARD_* refused · CAPACITY.md
 GUARD_ENV_NAMES = frozenset(
     {
         "MEMGUARD_CAPACITY",
@@ -111,7 +104,7 @@ def whole(key: str, value: object) -> int:
     clamp off with no line printed (§64). One spelling, three rungs.
     """
     try:
-        return max(1, int(cast(Any, value)))  # int() is the check
+        return max(1, int(cast(Any, value)))
     except (TypeError, ValueError):
         raise ValueError(f"{key} must be a whole number, not {value!r}") from None
 
@@ -129,7 +122,9 @@ class Policy:
     ram_mb: int = 6000
     reserve_mb: int = 2000
     wait_s: float = 900.0
-    load_ceiling: float = 0.0  # 0 = off (module docstring: 31.13 measured at 18 cores)
+    load_ceiling: float = (
+        0.0  # why: off by default, measured load1 31.13 · docs/harness/CAPACITY.md
+    )
     max_njobs: int = 2
     nice: int = 10
     gate_slots: int = 1
@@ -137,8 +132,7 @@ class Policy:
     wait_refresh_s: float = 2.0
     tier_overrides: dict[str, int] = field(default_factory=dict)
     source: str = ""
-    #: Per-rung provenance: which layer set each key (a `MEMGUARD_*` env var, `profile <name>`,
-    #: the file, or absent = code default). Kept beside `source` so a decision shows its why.
+    # why: a printed decision names the layer that set each rung · docs/harness/CAPACITY.md
     origins: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -287,8 +281,6 @@ def load_policy(
     target, explicit = policy_target(path, env)
     capacity, _ = read_tables(target)
     base = policy_from_table(capacity, target)
-    # An explicit file path is the same precedence layer as `MEMGUARD_CAPACITY_POLICY`: the file
-    # wins over personal env rungs, so a one-off measurement cannot be contaminated by the shell.
     return base if explicit or path is not None else apply_env_rungs(base, env)
 
 
@@ -366,10 +358,6 @@ class Profile:
         """
         env_width = self.policy.origin("max_njobs") == ENV_RUNG_KEYS["max_njobs"]
         if "max_njobs" not in self.rungs and not env_width:
-            # The rung names no width (`ci`) and no personal env rung names one either: no clamp.
-            # This is a fact about the *key*, which is why it is read here and not from `policy` --
-            # `policy.max_njobs` is always a number, and falling back to it would quietly turn
-            # `ci` into a two-worker clamp.
             return None
         # The rung names a width: `policy` was narrowed by it, and `Policy` (one owner) refused a
         # value that is not a whole number when this `Profile` was built.

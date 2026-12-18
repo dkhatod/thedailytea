@@ -281,8 +281,6 @@ def main(argv: Sequence[str]) -> int:
     plan = Path(options["plan"]) if "plan" in options else None
     environ = dict(os.environ)
     if options.get("policy"):
-        # A `--policy` file outranks personal env rungs the same way `MEMGUARD_CAPACITY_POLICY`
-        # does: `load_profile` is the one policy loader and it resolves the explicit file.
         environ["MEMGUARD_CAPACITY_POLICY"] = str(options["policy"])
     try:
         policy = load_profile(environ=environ).policy
