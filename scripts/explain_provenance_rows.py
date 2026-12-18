@@ -638,4 +638,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "declared non-gate until a review decides whether it joins verify-static; no workflow "
         "or gate calls it, and the reader is the lane that typed `make obligations`",
     ),
+    Provenance(
+        "escape-rate",
+        "none",
+        1,
+        "gate:selftest",
+        declared="the `[[instrument]]` row in harness/selftest.toml runs `make escape-rate` "
+        "and grades a row / a refusal, so selftest is its invoker and that grading the code "
+        "reader. No gate itself: it reads the lake's recorded selections and their `land-suite` "
+        "truth runs and prints the rate rather than judging the product, and stays a declared "
+        "non-gate in census; exit 2 only refuses an argument it cannot honour",
+    ),
 )

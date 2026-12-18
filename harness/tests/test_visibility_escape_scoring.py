@@ -64,7 +64,7 @@ def test_record_and_compute_escapes(tmp_path: Path) -> None:
     assert "backend/app/composition/walk.py" in row[4]
 
     later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
-    _seed_run(conn, "later-1", later, verdict="red")
+    _seed_run(conn, "later-1", later, verdict="red", stage="land-suite")
     _snapshot_at(conn, "later-1", head)
     _seed_result(conn, "later-1", PLUG, "failed", "sigP1")  # flaky + seen -> excused
     _seed_result(conn, "later-1", API, "failed", "sigNEW")  # new sig -> escape
@@ -107,10 +107,10 @@ def test_compute_escapes_counts_only_a_clean_run_at_the_selection_sha(tmp_path: 
     run_id = selector.record_selection(conn, sel, "43")
 
     later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
-    _seed_run(conn, "other-sha", later, verdict="red")
+    _seed_run(conn, "other-sha", later, verdict="red", stage="land-suite")
     _snapshot_at(conn, "other-sha", "f" * 40)
     _seed_result(conn, "other-sha", API, "failed", "sigNEW")
-    _seed_run(conn, "dirty-tree", later, verdict="red")
+    _seed_run(conn, "dirty-tree", later, verdict="red", stage="land-suite")
     _snapshot_at(conn, "dirty-tree", head, dirty=True)
     _seed_result(conn, "dirty-tree", API, "failed", "sigNEW")
 
@@ -137,7 +137,7 @@ def test_compute_escapes_a_repeat_signature_moves_to_excused(tmp_path: Path) -> 
     run_id = selector.record_selection(conn, sel, "44")
 
     truth = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
-    _seed_run(conn, "truth-1", truth, verdict="red")
+    _seed_run(conn, "truth-1", truth, verdict="red", stage="land-suite")
     _snapshot_at(conn, "truth-1", head)
     _seed_result(conn, "truth-1", API, "failed", "sigA")  # sigA seen twice in history
     _seed_result(conn, "truth-1", WALK, "passed")
@@ -181,7 +181,7 @@ def test_compute_escapes_a_base_sha_failure_is_pre_existing(tmp_path: Path) -> N
     _snapshot_at(conn, "base-1", base)
     _seed_result(conn, "base-1", API, "failed", "sigBASE")
     truth = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
-    _seed_run(conn, "truth-1", truth, verdict="red")
+    _seed_run(conn, "truth-1", truth, verdict="red", stage="land-suite")
     _snapshot_at(conn, "truth-1", head)
     _seed_result(conn, "truth-1", API, "failed", "sigNEW")
 
@@ -189,3 +189,43 @@ def test_compute_escapes_a_base_sha_failure_is_pre_existing(tmp_path: Path) -> N
     assert result["judged"] is True
     assert result["failures"] == 1 and result["pre_existing"] == 1
     assert result["escaped"] == 0 and result["excused"] == 0
+
+
+def test_compute_escapes_requires_a_full_land_suite_truth_run(tmp_path: Path) -> None:
+    """A clean observed run at the selection's sha is only a truth run when it is the landing's
+    full `stage='land-suite'` run: a partial stage at the same sha (e.g. `ci-backend-fast`) never
+    judged a selection, or tests it never executed would read as 'no escapes'."""
+    root, base = _repo(tmp_path)
+    conn = _conn()
+    _seed_lake(conn)
+    head = _head(
+        root,
+        lambda r: _rewrite_lines(r / "backend/app/composition/walk.py", 100, 120),
+    )
+    sel = _select(conn, root, base, head)
+    run_id = selector.record_selection(conn, sel, "46")
+
+    later = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
+    _seed_run(conn, "partial-1", later, verdict="red", stage="verify")
+    _snapshot_at(conn, "partial-1", head)
+    _seed_result(conn, "partial-1", WALK, "passed")
+
+    partial = selector.compute_escapes(conn, run_id)
+    assert partial["judged"] is False
+    assert partial["truth_runs"] == 0
+    assert (
+        conn.execute(
+            "SELECT escaped_nodeids FROM selection_runs WHERE run_id = ?", [run_id]
+        ).fetchone()[0]
+        is None
+    )
+
+    _seed_run(conn, "landing-1", later, verdict="green", stage="land-suite")
+    _snapshot_at(conn, "landing-1", head)
+    _seed_result(conn, "landing-1", WALK, "passed")
+
+    judged = selector.compute_escapes(conn, run_id)
+    assert judged["judged"] is True
+    assert judged["truth_runs"] == 1
+    assert judged["failures"] == 0 and judged["escaped"] == 0
+    assert judged["selected_in_run"] == 1 and judged["selected_passed"] == 1

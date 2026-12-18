@@ -153,3 +153,11 @@ command = "make escapes"
 number = "decidable defects, the escapes among them, and escapes per landed gate per week"
 proves = "the escapes are derived from evidence/reds.jsonl and git, not a typed count: one more reds row naming a guard that already existed at its entry sha is one more escape and one more decidable defect, and deleting it puts the reading back"
 proof = "a_phantom_red_moves_the_escape_count"
+
+[[instrument]]
+name = "escape-rate"
+entry = "scripts/escape_rate.py"
+command = "make escape-rate"
+number = "recorded selections, judged landings, and the escaped not-selected failure pairs"
+proves = "the rate is derived from the lake's recorded selections and their full `land-suite` truth runs: an empty lake is NOT MEASURED, one selection judged by a green `land-suite` run at its sha is 0 escapes, one unselected test failing in that run is 1 escaped of 1 pair, and reverting the failure puts it back"
+proof = "a_recorded_selection_moves_the_escape_rate"
