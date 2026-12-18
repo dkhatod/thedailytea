@@ -313,7 +313,7 @@
   "backend/app/curated/facts/words.py": 33,
   "backend/app/curated/flow/__init__.py": 15,
   "backend/app/curated/flow/accent.py": 503,
-  "backend/app/curated/flow/arrange.py": 311,
+  "backend/app/curated/flow/arrange.py": 310,
   "backend/app/curated/flow/arrangement_cost.py": 73,
   "backend/app/curated/flow/axes.py": 206,
   "backend/app/curated/flow/band.py": 428,
