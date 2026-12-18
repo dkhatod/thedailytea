@@ -173,8 +173,11 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
     target = tmp_path / "harness.toml"
     target.write_text(MALFORMED, encoding="utf-8")
 
+    # `environ={}`: CI=true or TDTOBS_PROFILE in the runner's environment legitimately selects
+    # another rung; this test is about the malformed `[profile.laptop-shared]` row, not the rung
+    # the runner chose (verify-fast's whole suite failed here under CI=true).
     with pytest.raises(ValueError, match="max_njobs"):
-        load_profile(path=target)
+        load_profile(path=target, environ={})
 
     # The owner of "a rung is a whole number" is `Policy.__post_init__`, so a hand-built rung
     # cannot slip past the loader either -- and its refusal names the key, not `int("two")`.
@@ -198,7 +201,7 @@ def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(
     target = tmp_path / "harness.toml"
     target.write_text(MALFORMED, encoding="utf-8")
     monkeypatch.setattr(
-        conftest, "_capacity_profile", lambda: load_profile(path=target), raising=True
+        conftest, "_capacity_profile", lambda: load_profile(path=target, environ={}), raising=True
     )
 
     with pytest.raises(pytest.UsageError, match="max_njobs"):
