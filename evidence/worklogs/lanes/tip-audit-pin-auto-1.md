@@ -4,6 +4,13 @@ Lane: tip-audit-pin-auto-1, base origin/land/final5 @ 9c079cb3b (60 sabotage anc
 page 83/83). Branch lane/tip-audit-pin-auto-1, worktree /tmp/wt-tapa1. No merge, no push;
 never land-suite/verify-fast/verify-full.
 
+## LOG
+
+```jsonl
+{"t": "2026-12-17T22:51:23-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-17T22:51:30-05:00", "stamp": "observed", "cmd": "scripts/rederive.py", "exit": 0, "why": "walls green at 2b15270f7 (sabotage 60/60, parameter-proofs 17/17); stamps committed df6dc5cc1"}
+```
+
 ## Problem
 `evidence/projection/census.py` carried `RECORDED_BASELINES["tip-audit checks"]` as a hand
 integer. Every lane adding a sabotage catalogue row or parameter-proofs row moved the walls
@@ -57,6 +64,23 @@ could not see the drift because the page size did not change.
 - If the walls guard reds, read the pin in `evidence/projection/census.json`; it is derived,
   never hand-edited.
 - Do not copy `RECORDED_BASELINES` for a count the page computes; use `run_checks`.
+
+## Checks at df6dc5cc1
+- Owning tests (`test_view`, `test_tip_audit`, `test_projection_census`,
+  `test_projection_quotes`, `test_rederive_docs`): 112 passed, 1 skipped. The skip is the
+  `test_view` clean-byte branch because the lane cannot run land-suite, so the suite receipt is
+  stale; the strengthened guard ran and passed on page 82/83 · 1 red · 0 of 4 STALE (83 = pin 83
+  + 0 stale + 0 hand).
+- `scripts/rederive.py` clean at df6dc5cc1: exit 0, 0 of 4 walls to re-read, census/doc/view
+  pins unchanged. Wall stamps: sabotage 60/60 and parameter-proofs 17/17 green at 2b15270f7;
+  scenarios 49 and parity 76 kept at their own shas.
+- `check_sizes.py --changed 9c079cb3b`: exit 0, 0 over budget (recorded budgets: census.py
+  784 named debt at its recorded budget, tip_audit.py 634; tests kept under the 700 ceiling).
+- `static_delta.py --base 9c079cb3b`: PASS, 0 introduced / 0 pre-existing / 0 fixed.
+- `harness/bin/harness.py check --fail-on-seam --base 9c079cb3b`: exit 0, no seam touches.
+- `check_doc_citations.py`: exit 0. `tip-audit --require-tip`: exit 1, page 82/83 · 1 red
+  (suite receipt stale at this lane tree; the lander runs land-suite). `log-lint`: own worklog
+  green (§10 + `## LOG`); 31 pre-existing red logs unchanged.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find` — not_used: searched with grep directly.
