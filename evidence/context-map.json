@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 668,
+    "documents": 669,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 28,
-      "other": 285
+      "other": 286
     },
-    "orphan_bytes": 4569780,
-    "orphan_docs": 516,
+    "orphan_bytes": 4578348,
+    "orphan_docs": 517,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1048,6 +1048,7 @@
       "evidence/worklogs/lanes/log-lint-preexisting-1.md",
       "evidence/worklogs/lanes/log-lint-preexisting-2.md",
       "evidence/worklogs/lanes/merge-heads.md",
+      "evidence/worklogs/lanes/merge-resolution-audit-1-pass2.md",
       "evidence/worklogs/lanes/merge-resolution-audit-1.md",
       "evidence/worklogs/lanes/nightly-coverage-red.md",
       "evidence/worklogs/lanes/nightly-phantom.md",
