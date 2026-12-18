@@ -235,7 +235,7 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         reproduce="make land-check BASE=9b6d5adb5",
         exits=(
-            ("0", "green: all six stages green against the base"),
+            ("0", "green: all seven stages green against the base"),
             ("1", "red: one or more stages red, each named with its own exit code"),
             ("2", "NOT MEASURED: no BASE, or a BASE that is not a commit in this repo"),
         ),
