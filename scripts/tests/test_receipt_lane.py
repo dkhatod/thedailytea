@@ -17,6 +17,7 @@ measured `0`, and a row written with no helper at all records no field.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -76,15 +77,13 @@ def test_a_run_that_never_queued_records_a_measured_zero(tmp_path: Path) -> None
     assert row["wait_s"] == 0, row
 
 
-def _holder(tmp_path: Path, release: Path | None = None) -> object:
+def _holder(tmp_path: Path, release: Path | None = None) -> subprocess.Popen[str]:
     """Hold the one core until `release` exists, or until the test kills the holder.
 
     A fixed sleep raced guard startup under load: a 2.5 s hold could expire before the guard
     queued and a 6 s hold before it refused. The holder is the real `reserve()` of the tree under
     test; the caller releases it only after seeing the guard's waiter marker on the slot dir.
     """
-    import subprocess
-
     from memguard_support import REPO
 
     if release is not None:
