@@ -326,7 +326,8 @@
    "functions": [],
    "prints": 4,
    "targets": [
-    "verify-docs"
+    "verify-docs",
+    "verify-static-changed"
    ],
    "importers": [
     "harness/scenarios/observe.py"
@@ -2015,11 +2016,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 110,
+   "total": 111,
    "code": 45,
    "docs": 12,
    "tests": 21,
-   "records": 32,
+   "records": 33,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2159,11 +2160,11 @@
    ]
   },
   "tip-audit": {
-   "total": 147,
+   "total": 149,
    "code": 29,
    "docs": 4,
    "tests": 17,
-   "records": 97,
+   "records": 99,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3107,7 +3108,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20175,
+  "explain map": 20179,
   "explain one gate": 1337
  },
  "explain_catalogue": {
