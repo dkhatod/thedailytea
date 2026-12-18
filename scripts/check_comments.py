@@ -63,8 +63,8 @@ otherwise.
 `git diff -M`, so a pure move adds no line at all; a moved file with a new or edited comment line
 is still named by its new path, and a file that did not exist at BASE is added whole (tracked or
 untracked). A comment block whose own prose is unchanged from the same file's version at BASE
-(following a rename to its old path) once path and module references are masked - `dev/review.py`,
-`backend/app/curated/flow/arrange.py`, `app.curated.dev`, `probes/` - and however it is rewrapped,
+(following a rename to its old path) once path and module references are masked - `old/mod.py`,
+`backend/app/stage/moved.py`, `app.stage.old`, `probes/` - and however it is rewrapped,
 is a *re-pointed* comment: a rename lane must update the paths its existing comments name, and the
 gate counts new prose, not new paths. `--json` lists those under `repointed`, and a word changed
 beside the path is still a red. Only a comment line with no same-prose block at BASE is added.

@@ -330,7 +330,7 @@ def test_changed_flags_every_comment_in_a_new_file(
 
 
 TOOL_BODY = (
-    "# see dev/review.py for the reader\n"
+    "# see oldplace/review.py for the reader\n"
     "def first() -> int:\n"
     "    return 1\n"
     "\n"
@@ -342,16 +342,16 @@ TOOL_BODY = (
 def test_changed_green_on_a_comment_repointed_by_a_move(tmp_path: Path) -> None:
     """A moved file's existing comment whose only edit is the renamed path is not new prose."""
     root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
-    write(root, "backend/app/curated/dev/tool.py", TOOL_BODY)
+    write(root, "backend/app/curated/oldplace/tool.py", TOOL_BODY)
     git(root, "init", "-q")
     git(root, "add", "-A")
     git(root, "commit", "-qm", "base")
     (root / "backend/app/curated/probes").mkdir(parents=True)
-    git(root, "mv", "backend/app/curated/dev/tool.py", "backend/app/curated/probes/tool.py")
+    git(root, "mv", "backend/app/curated/oldplace/tool.py", "backend/app/curated/probes/tool.py")
     write(
         root,
         "backend/app/curated/probes/tool.py",
-        TOOL_BODY.replace("dev/review.py", "probes/review.py"),
+        TOOL_BODY.replace("oldplace/review.py", "probes/review.py"),
     )
     git(root, "add", "-A")
     assert check_comments.main(["--changed", "HEAD"], root=root) == 0
