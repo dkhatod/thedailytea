@@ -2,7 +2,7 @@
 
 Worktree `/tmp/wt-elf1`, branch `lane/eval-loop-followups-1`, base `origin/land/final5` @ `dc03238a2`.
 No merge/push; land-suite/verify-fast/verify-full never run. Worklog:
-`evidence/worklogs/lanes/eval-loop-followups-1.md`.
+`evidence/worklogs/lanes/eval-loop-followups-1.md` (LOG + §10 clean).
 
 ## Closed followups
 1. **eval.json re-recorded** at `9eec1ee0d` after the open_edition pin: `open_edition` baseline_ms
@@ -19,16 +19,18 @@ No merge/push; land-suite/verify-fast/verify-full never run. Worklog:
    excluded); PERF.md states `make eval` pools every segment in `--perf-dir`.
 6. **census_classes.py docstring** rewritten to the current views/different/perf split.
 
-## Last checks
+## Final checks (at this tree)
 - tests: 42 passed (eval, open-edition, readers, check_perf, bytes, census classes).
 - `make eval ARGS="--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean"`
-  reproduces the baseline/ladder row output; `make check-perf` green.
+  reproduces baseline/ladder rows; `make check-perf` green (5 journeys, 1 byte pin, 8 shares).
 - `make verify-static-changed BASE=dc03238a2`: green (5 python files, 20 tests).
-- `make check-sizes`: 0 over budget, 31 over ceiling named debt.
+- `make check-sizes`: 2217 files, 1671 budgets, 0 over budget, 31 over-ceiling named debt.
 - `static_delta --base dc03238a2`: PASS 0 introduced; seam: no seam touches.
-- `rederive.py`: every pin matches; concepts consumer count 17→18; report/stamps need a clean
-  commit.
+- `rederive.py` at final commit: every pin matches; census 100 in universe, tip-audit total 142 /
+  records 92, EXPECTED 190 scripts, reachable 338/9/1/0, walls-refresh 0 of 4 stale.
+- `tip-audit --require-tip`: 81/82, 1 red = the lander's suite receipt (`evidence/suite_green.json`
+  stale at 774fc9eb), 0 of 4 walls stale, tree clean.
+- `worklog_lint.py`: own log clean; 27 pre-existing red logs unchanged.
 
 ## Next command
-- Commit this tree, run `uv run python scripts/rederive.py` again for report + stamps, commit
-  derived, then `make tip-audit ARGS=--require-tip` and `make log-lint`.
+- Review/land by the owner; no lane work left.
