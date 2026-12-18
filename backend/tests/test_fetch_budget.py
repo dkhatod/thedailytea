@@ -14,7 +14,9 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 from app.fetch.budget import (
+    HOST_BURST,
     HOST_CONCURRENCY,
+    HOST_RATE_PER_S,
     BudgetTransport,
     HostBudget,
     next_check_after,
@@ -105,10 +107,18 @@ async def test_a_host_spends_its_concurrency_together_not_one_request_at_a_time(
     clock = Clock()
     budget = HostBudget(now=clock, rate=1000.0, burst=100)
     async with httpx.AsyncClient(transport=BudgetTransport(Slow(), budget=budget)) as http:
-        answers = await asyncio.gather(*(http.get(f"https://news.test/{n}") for n in range(12)))
+        answers = await asyncio.gather(*(http.get(f"https://news.test/{n}") for n in range(20)))
     assert all(answer.status_code == 200 for answer in answers)
     assert peak == HOST_CONCURRENCY, f"peak in flight was {peak}, the cap is {HOST_CONCURRENCY}"
-    assert HOST_CONCURRENCY >= 8, "the per-host cap matches the header-read fan-out of 8"
+    assert HOST_CONCURRENCY >= 15, (
+        "the per-host cap covers the 15 Shorts HEADs of one YouTube source in one wave"
+    )
+
+
+def test_the_burst_and_rate_politeness_constants_stay_put() -> None:
+    """Only the concurrency went 8 -> 16; the burst and per-host rate did not move."""
+    assert HOST_BURST == 8, f"burst changed: {HOST_BURST}"
+    assert HOST_RATE_PER_S == 32.0, f"per-host rate changed: {HOST_RATE_PER_S}"
 
 
 def test_retry_after_accepts_both_seconds_and_an_http_date() -> None:
