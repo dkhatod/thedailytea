@@ -260,7 +260,7 @@ The label's two numbers are `LedgerNumber`s carried on `PrintedBody`:
 - `item.<id>.cut.<cut_id>.total`, value `reading_minutes(BodyCut.total_words)`.
 
 `flow/printed_body.py` builds a `Keyed` with those two numbers and the style's label text.
-`flow/plan._stamp_numbers` leaves primitives that already carry numbers alone, and
+`flow/plan_assemble._stamp_numbers` leaves primitives that already carry numbers alone, and
 `_candidate_keys` returns no keys at all for `group_id="tail"`: a tail that arrives unkeyed
 stays unkeyed, so the critic's `number_unkeyed` refuses it. Text matching never decides a
 printed figure.

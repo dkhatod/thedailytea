@@ -162,7 +162,7 @@ export SCRIPTS_TESTS := scripts/tests
 # The station's real-day bundles cost 388 s cold and 4 s warm (measured 30 Nov): warm the
 # shared compose cache once, so no corpus test pays the 300 s per-test guard on a miss.
 warm-compose:
-	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
+	uv run python -c "from app.curated.probes.review import build_real_bundles; build_real_bundles()"
 
 # The static lane of verify-fast, on its own: lint, format, types and file
 # sizes in seconds, with no test suite, corpus warm-up or frontend install.
@@ -719,7 +719,7 @@ flake-quarantine:
 # recipe creates and removes: an existing empty dir would make is_dir() true
 # and the corpus tests would run. The parameters share one nonexistent `absent/`
 # parent because test_facts_discussion derives its measured path from
-# CORPUS.parent. Swept files import CORPUS from app.curated.dev.review /
+# CORPUS.parent. Swept files import CORPUS from app.curated.probes.review /
 # day_source MEASURED. Measured at landing (corpus absent, per file): all
 # under 3s except test_facts_chrome_blocks (~29s, almost all synthetic tests;
 # its corpus tests skip) -- one combined invocation, under the 60s budget.

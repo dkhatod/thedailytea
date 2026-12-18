@@ -330,7 +330,7 @@
 					<p>{frame?.refusal ?? 'The bundle holds no page plan for this frame.'}</p>
 					<p class="hint">
 						A refusal is a fact about the engine, shown as it is. Run
-						<code>uv run python -m app.curated.dev.review</code> again after a fix.
+						<code>uv run python -m app.curated.probes.review</code> again after a fix.
 					</p>
 				</div>
 			{:else}

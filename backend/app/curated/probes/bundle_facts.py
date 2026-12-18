@@ -3,7 +3,7 @@
 A bundle's `items` is a display projection: a name, and not the text of it. The art judge
 (`app.curated.critic.art`) needs the opposite — the pixels a picture measured to: its cells,
 its quiet region, its subject's mask and box, its frame, the text baked into it. Those facts
-are in hand when a bundle is written (`dev.review.bundle_of` is given the pool the plan places
+are in hand when a bundle is written (`probes.review.bundle_of` is given the pool the plan places
 in itself), so the bundle states them rather than leaving every reader to re-measure the
 corpus or to guess.
 
@@ -45,7 +45,7 @@ def item_view(item: ItemFacts) -> dict[str, Any]:
 def printed(facts: Mapping[str, ItemFacts], item_ids: Iterable[str]) -> dict[str, Any]:
     """The picture record of every placed item that has one, by item id, as bundle JSON.
 
-    `item_ids` is the edition's own account of what it places (`dev.review._placed`): a bundle
+    `item_ids` is the edition's own account of what it places (`probes.review._placed`): a bundle
     states the facts of the pictures it may print, not the 672 a day's pool holds.
     """
     out: dict[str, Any] = {}

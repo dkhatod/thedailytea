@@ -93,7 +93,7 @@ export function buildInputManifest() {
 			product: filesUnder('backend/app/curated'),
 			fixtures: filesUnder('backend/tests/curated_fixture'),
 			contract: group([
-				'backend/app/curated/dev/review.py',
+				'backend/app/curated/probes/review.py',
 				'pyproject.toml',
 				'uv.lock',
 				'frontend/package.json',
@@ -207,7 +207,7 @@ export function prepareArtifact() {
 	rmSync(staging, { recursive: true, force: true });
 	mkdirSync(staging, { recursive: true });
 	try {
-		execFileSync('uv', ['run', 'python', '-m', 'app.curated.dev.review', '--out', staging], {
+		execFileSync('uv', ['run', 'python', '-m', 'app.curated.probes.review', '--out', staging], {
 			cwd: REPO,
 			stdio: 'inherit'
 		});

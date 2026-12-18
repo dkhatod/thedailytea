@@ -11,7 +11,7 @@ stage by being imported, and a module that imports a second stage's module pulls
 own closure, so the graph cannot be forgotten.
 
 `key(stage)` hashes the files of one stage. Style *data* is not here: it is the explicit style key
-(`compose_days.style_sha256`, `dev.real_cache.style_hash`), which both caches already carry, so a
+(`compose_days.style_sha256`, `probes.real_cache.style_hash`), which both caches already carry, so a
 tokens edit still busts what a tokens edit must.
 """
 
