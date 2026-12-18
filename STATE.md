@@ -1,14 +1,16 @@
 # STATE — lane/repo-scaffolding-2-renames-1
 
 ## Done
-- Commits: stage1 cheap renames + dev->probes; stage2 runtime memo/fanout; stage3 flow sub-roles pour/settle/pages/measure; docs/contracts/seams/context/budgets/pins and `make where REL=`; worklog + this state.
-- Moves: see worklog §9. `lint-imports` 14/0; `check_sizes --changed` 0 over; rederive pins green on working tree (second pass); context map refreshed; census_classes has the context_map one-off row; harness.toml declares `settle/arrange.py`.
+- Final sha: see `git log -1` (last commit updates this state/worklog; walls signed at 16d93e92f, report at bdf01ac6a, vulture whitelist at 6e0bdbaae).
+- Stage commits: cheap renames + dev->probes; runtime memo/fanout; flow sub-roles pour/settle/pages/measure; docs/contracts/context/budgets/pins + `make where REL=`; selftest registration for where; vulture `__getattr__` whitelist; walls + report.
+- Checks: lint-imports 14/0; check_sizes --changed 0 over budget; static_delta PASS 0 introduced; seam exit 0; rederive clean; tip-audit 91/92 (suite receipt only), 0/4 walls STALE green; log-lint 0 red; context-map/inventory/concepts green.
+- verify-changed BASE=8b4a44baa: static red only at the floor rename-cap (`check_comments --changed` diffs `--no-renames` -> 611 comments in moved files counted as added); owning tests pass directly.
 
 ## Next command
-- Stage and commit, then run `uv run python scripts/rederive.py` on the clean tree (report + stamps), commit the regenerated report if any, run tip-audit and verify-changed BASE=8b4a44baa.
+- Land after review; re-warm corpus plan cache when corpus tests are run (flow module hash changed).
 
 ## Open question
-- Corpus plan cache needs a re-warm after the flow module hash changed; corpus tests timed out at 120 s.
+- services/ by domain split (170 importers) split out as its own lane; `render_memo.py` stayed in flow.
 
 ## Last thing that worked
-- 109 fixture flow tests passed; explain/naming/section 49 passed; ruff clean on changed files (vulture 16 pre-existing E501); docs citations green; ADR read-cut trims hit baseline.
+- Walls refresh green 4/4 at 16d93e92f; clean rederive every pin matches; tip-audit 0/4 stale.

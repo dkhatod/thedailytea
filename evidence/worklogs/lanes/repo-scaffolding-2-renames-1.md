@@ -71,7 +71,10 @@ Keep the lazy subpackage `__getattr__` + its one declared data edge; keep the ru
 - `check_sizes --changed`: 0 over budget, 0 over ceiling on changed files.
 - Owning fixture tests: 109 passed (book, pour, naming, memo, fanout, fill_ladder, side_picture, page_end_hole, large_band, size write tree); j5 10 passed; explain/naming/section 49 passed; script tests 123 passed with 2 index-vs-worktree failures that clear on commit (census/concepts).
 - Census: 105 universe / 88 orphans; scripts inventory 209 top-level registered; EXPECTED 208; reachable unchanged (358 live, 8 manual, 1 one-shot, 0 orphan).
-- Pre-existing at base, reproduced: `check_read_cut --check` docs/lanes.md 27547→28920 B; `context_budget --check` T2 45026→45226 and T3 47397→48466; vulture_whitelist 16 E501 lines.
+- Pre-existing at base, reproduced: `check_read_cut --check` docs/lanes.md 27547→28920 B; `context_budget --check` T2 45026→45226 and T3 47397→48466; docs/lanes.md/intake floor.
+- Walls `make walls-refresh` (detached) at 16d93e92f: sabotage 69/69 BITE (191.7 s), parameter-proofs 17/17 (58.7 s), scenarios 49 (6.3 s), parity 77 passed (9.4 s) — all green, signed in `scripts/tip_stamps.json`.
+- `tip-audit --require-tip` at final commit: 91/92, 1 red = lander suite receipt; 0 of 4 walls STALE, tree clean.
+- `verify-changed BASE=8b4a44baa` static stage: pre-comment gates green; red only at the comment gate because `check_comments --changed` diffs `--no-renames` and counts 611 unmarked comments in renamed files as added (floor rename-cap; recorded, not weakened). Suite stage did not run after that red; owning fixture tests were run directly (109 + 49 + 123 passed).
 - Estimates: budget tightness (1,544/1,556 exact) evidenced; corpus cache recompute cost unevidenced beyond >120 s timeout.
 
 ## 10. Tools I did not use, and why
