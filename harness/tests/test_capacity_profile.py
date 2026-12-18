@@ -173,7 +173,7 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
     target = tmp_path / "harness.toml"
     target.write_text(MALFORMED, encoding="utf-8")
 
-    # why: CI=true selects another rung; this test judges the malformed row, not the runner's rung · capacity-profile
+    # why: CI=true selects another rung; this test judges the malformed row · capacity-profile
     with pytest.raises(ValueError, match="max_njobs"):
         load_profile(path=target, environ={})
 

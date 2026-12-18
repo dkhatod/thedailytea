@@ -377,7 +377,7 @@ def shared_dirs() -> list[str]:
     this is the line that makes the choice visible before it costs anybody ten minutes.
     """
     try:
-        # why: repo's tracked evidence/ namespace shadows a bare import once cached in sys.modules · PR #129
+        # why: tracked evidence/ namespace shadows a bare import once cached · PR #129
         from scripts import evidence
 
         checkout = evidence.shared_checkout(ledger.ROOT)

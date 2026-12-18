@@ -78,7 +78,7 @@ class _AcceptEncodingPreference:
                     if name.lower() != b"accept-encoding"
                 ]
                 headers.append((b"accept-encoding", coding))
-                # why: Router writes scope["route"] on the scope it was handed; a {**scope} copy hid it · HttpSpanMiddleware PR #129
+                # why: a {**scope} copy hid the Router's scope["route"] from telemetry · PR #129
                 scope["headers"] = headers
         await self.app(scope, receive, send)
 

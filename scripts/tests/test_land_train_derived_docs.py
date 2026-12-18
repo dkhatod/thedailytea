@@ -377,7 +377,7 @@ def test_census_consumer_counts_never_count_mutable_state(
     finally:
         sys.path = old_path
         sys.modules.pop("census_state_guard", None)
-        # why: remove the evidence* namespace modules the load added, then restore the old keys · PR #129
+        # why: remove the evidence* modules the census load added, then restore old keys · PR #129
         for name in [k for k in sys.modules if k == "evidence" or k.startswith("evidence.")]:
             sys.modules.pop(name, None)
         sys.modules.update(old_modules)
