@@ -36,6 +36,16 @@ than felt.
 | `sizes` | 8 s | `check_sizes --changed <base>` - the base `--base` gave (default `1084f1eaa`); a clean tree against it is a vacuous green, and the row prints that line |
 | `affected` | 15 s | the tests the lake says your change can reach |
 
+**`verify-static-changed` runs the doc-citation sweep in both arms (+2.5 s).**
+`scripts/check_doc_citations.py` joined `SCOPED_STATIC` and the 0-python arm on 17 Dec, after a review
+measured `verify-static-changed BASE=0ddc4e9c1` green over 51 files while the sweep exited 1 on a root
+page's citation (`STATE.md:31` pointed at the `trial-report` row, now
+`scripts/explain_provenance_rows.py:565`; the sweep said `range past the file`). It takes
+no file list: its floor (`FLOOR_CITATIONS`) is a whole-tree count per population, so a subset run is
+NOT_MEASURED, not faster. Measured on this tree, warm: 2.72 / 2.36 / 2.78 s alone; the python-changed
+arm 9.48 s -> 11.95 s median (3 runs each: 9.69/9.48/9.27 without, 11.84/11.95/12.49 with) and the
+0-python arm 8.8 s -> 11.2 s median (8.21/8.76/9.02 without, 10.69/11.21/12.33 with).
+
 **`--discover` re-measures the candidate table.** A shape candidate is in the daily set only because
 a measured run of it was under 5 s; the excluded two are printed on every run with the seconds that
 excluded them (`instrument-set` cannot answer on a host without `rg`; `docs-gate` costs 5.23 s). A

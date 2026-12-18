@@ -140,8 +140,8 @@ GATES: tuple[Gate, ...] = (
         decision="start the minutes-long gate, or take the seconds answer for your files",
         proves=(
             "the python files this branch changed are ruff/format/pyrefly clean, no tracked doc "
-            "lost a heading against the base, and no page governs code that moved after its "
-            "`verified:` date; when the diff touches backend/app, the vulture @60 ratchet runs too"
+            "lost a heading against the base, no page governs code moved after its `verified:` "
+            "date; each doc citation names code that is there; backend/app runs vulture @60 ratchet"
         ),
         cost="seconds",
         when="a lane's own loop, before it pays for `make verify-fast`",
@@ -161,7 +161,7 @@ GATES: tuple[Gate, ...] = (
             "re-read it and set a new `verified:`, or delete it — a page whose code merely "
             "moved is a printed pointer, not this red",
         ),
-        fix="pass the files you touched; the bare form derives them and runs the two doc "
+        fix="pass the files you touched; the bare form derives them and runs the three doc "
         "sweeps either way. A new page's block: `check_doc_freshness.py --add PAGE --governs "
         "PATH`",
         reproduce="make verify-static-changed",
