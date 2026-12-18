@@ -7,15 +7,17 @@ touched, a stale pin. Each of those cost a 430 s run to discover.
 
 `BASE=<pre-merge sha>` is required, as in `land_check.py`: without it the diff is guessed and the
 selection means nothing, so this refuses (`exit 2`, NOT MEASURED) rather than run every lane's
-work. Six stages, in this order, stopping at the first red, one line each with its exit and its
-wall seconds:
+work. Seven stages, in this order, stopping at the first red, one line each with its exit and
+its wall seconds:
 
-  (a) `static`        ruff check · ruff format --check · pyrefly, on the touched `.py` files
-  (b) `doc-freshness` `scripts/check_doc_freshness.py` (the 30/14-day rule catches date bumps)
-  (c) `static-delta`  `scripts/static_delta.py --base` (a red only when it is NEW to this tree)
-  (d) `sizes`         `scripts/check_sizes.py --changed` (budgets and the hard ceilings)
-  (e) `owning-tests`  the tests attributable to the diff, through `verify_changed`'s own selector
-  (f) `derived-pins`  `rederive --pins-only` then prove the tree did not move
+  (a) `merge-audit`   `scripts/merge_audit.py --base`: every incoming lane hunk is in the merged
+                      tree or has a recorded why in `harness/merge_audit.json` (rot #13)
+  (b) `static`        ruff check · ruff format --check · pyrefly, on the touched `.py` files
+  (c) `doc-freshness` `scripts/check_doc_freshness.py` (the 30/14-day rule catches date bumps)
+  (d) `static-delta`  `scripts/static_delta.py --base` (a red only when it is NEW to this tree)
+  (e) `sizes`         `scripts/check_sizes.py --changed` (budgets and the hard ceilings)
+  (f) `owning-tests`  the tests attributable to the diff, through `verify_changed`'s own selector
+  (g) `derived-pins`  `rederive --pins-only` then prove the tree did not move
 
 A stage that ran nothing on purpose — a fallback selection, more than `MAX_TEST_FILES` test files,
 or `owning-tests` killed at its own `STAGE_TIMEOUT` budget (exit 124) — prints `skipped — …` and
@@ -43,7 +45,7 @@ uv run python scripts/land_precheck.py --base <pre-merge sha>
 make land-check BASE=<pre-merge sha> ARGS=--precheck
 ```
 
-Exit: 0 all six stages green or skipped (a skipped stage is printed as `skipped`), 1 the first
+Exit: 0 all seven stages green or skipped (a skipped stage is printed as `skipped`), 1 the first
 red, 2 NOT MEASURED (no base, or a base that is not a commit sha in this repo).
 """
 
@@ -150,8 +152,19 @@ def _linters(files: Sequence[str]) -> tuple[tuple[tuple[str, ...], str], ...]:
     )
 
 
+def stage_merge_audit(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
+    """(a) Every incoming lane hunk is in the merged tree, or has a recorded why (rot #13).
+
+    `merge_audit.stage` owns the question; a malformed override is the lander's own tree, so it
+    is a red here and never a skip. Measured on the land-77 range (20 lanes): 1.4 s.
+    """
+    from merge_audit import stage  # pyrefly: ignore[missing-import] - a sibling script
+
+    return stage(base, root, run)
+
+
 def stage_static(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """(a) The scoped linters on the `.py` files that differ from `base` — the lane's own set."""
+    """(b) The scoped linters on the `.py` files that differ from `base` — the lane's own set."""
     files = static_changed.changed_python(base, root)
     if not files:
         return 0, f"0 python file(s) changed against {base[:9]} — nothing to lint"
@@ -163,7 +176,7 @@ def stage_static(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[
 
 
 def stage_doc_freshness(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """(b) The 30/14-day rule: an expired or partly expired page, answered in about a second."""
+    """(c) The 30/14-day rule: an expired or partly expired page, answered in about a second."""
     ran = run((sys.executable, "scripts/check_doc_freshness.py"), cwd=root, timeout=STAGE_TIMEOUT)
     summary = _says(ran, "doc-freshness:")
     if ran.code == 0:
@@ -177,7 +190,7 @@ def stage_doc_freshness(root: Path = ROOT, run: Runner = proc.run) -> tuple[int,
 
 
 def stage_static_delta(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """(c) The static delta against `base`: red only for a finding that is NEW to this tree."""
+    """(d) The static delta against `base`: red only for a finding that is NEW to this tree."""
     ran = run(
         (sys.executable, "scripts/static_delta.py", "--base", base), cwd=root, timeout=STAGE_TIMEOUT
     )
@@ -185,7 +198,7 @@ def stage_static_delta(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
 
 
 def stage_sizes(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """(d) Line budgets and the hard ceilings on the changed files (`--changed`, never `HEAD`)."""
+    """(e) Line budgets and the hard ceilings on the changed files (`--changed`, never `HEAD`)."""
     ran = run(
         (sys.executable, "scripts/check_sizes.py", "--changed", base, "--base", base),
         cwd=root,
@@ -195,7 +208,7 @@ def stage_sizes(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[i
 
 
 def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """(e) The tests attributable to the diff, through `verify_changed`'s own selection.
+    """(f) The tests attributable to the diff, through `verify_changed`'s own selection.
 
     `impact.select` is the selector `verify_changed.py --base` calls and `route()` is the decision
     it makes, read from that module rather than re-made here. When the selector cannot attribute
@@ -271,7 +284,7 @@ def tree_pins(root: Path = ROOT) -> tuple[int, str]:
 
 
 def stage_pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
-    """(f) The derived pins: rederive's tree-derived steps, then prove the tree did not move.
+    """(g) The derived pins: rederive's tree-derived steps, then prove the tree did not move.
 
     `land_check.pins` owns the question (the clean-tree refusal and the `git diff` that turns a
     rewritten pin into a red) and this is its `pins_only` mode — the report page and the wall
@@ -285,8 +298,9 @@ def stage_pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
 def stages(
     base: str, root: Path = ROOT, run: Runner = proc.run
 ) -> list[tuple[str, Callable[[], tuple[int, str]]]]:
-    """The six stages, in the order a lander should pay them: cheapest and most local first."""
+    """The seven stages, in the order a lander should pay them: cheapest and most local first."""
     return [
+        ("merge-audit", lambda: stage_merge_audit(base, root, run)),
         ("static", lambda: stage_static(base, root, run)),
         ("doc-freshness", lambda: stage_doc_freshness(root, run)),
         ("static-delta", lambda: stage_static_delta(base, root, run)),
@@ -316,7 +330,7 @@ def _checked_base(base: str | None, root: Path, run: Runner) -> str | None:
 
 
 def run_precheck(base: str | None, root: Path = ROOT, run: Runner = proc.run) -> int:
-    """Run the six stages in order, stop at the first red, one line each, returning the verdict."""
+    """Run the seven stages in order, stop at the first red, one line each; the exit code."""
     resolved = _checked_base(base, root, run)
     if resolved is None:
         return NOT_MEASURED

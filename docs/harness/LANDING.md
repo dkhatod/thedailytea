@@ -49,8 +49,10 @@ make land-check BASE=<pre-merge sha> ARGS=--precheck      # same verb, a fourth 
 uv run python scripts/land_precheck.py --base <pre-merge sha>
 ```
 
-Six stages, in this order, **stopping at the first red**, one line each with its exit and its seconds:
-`static` (ruff check · ruff format · pyrefly on the touched `.py` files, from `scripts/static_changed.py`) ·
+Seven stages, in this order, **stopping at the first red**, one line each with its exit and its seconds:
+`merge-audit` (`scripts/merge_audit.py --base`: every hunk each merged lane introduced is in the
+merged tree or has a recorded why — rot #13, ADR-0198) · `static` (ruff check · ruff format · pyrefly
+on the touched `.py` files, from `scripts/static_changed.py`) ·
 `doc-freshness` (`scripts/check_doc_freshness.py`) · `static-delta` (`scripts/static_delta.py --base`) ·
 `sizes` (`scripts/check_sizes.py --changed`) · `owning-tests` (`scripts/impact.select` +
 `verify_changed.route` — the selector `verify-changed` itself uses; the child pytest gets
@@ -58,8 +60,8 @@ Six stages, in this order, **stopping at the first red**, one line each with its
 it) · `derived-pins` (`land_check.pins(pins_only=True)`: census, `EXPECTED`, reachable; the report
 page and the wall stamps are still the lander's next step). Measured on the land-75 merged diff (100
 touched `.py` files, 18 Dec): static 0.5 + doc-freshness 1.3 + static-delta 9.0 + sizes 0.3 +
-owning-tests `skipped` at the 25-file cap + derived-pins 17.0 = **28.1 s to the sixth stage**; a
-1-file landing with its pins re-derived is **green on six stages in 41.5 s** (owning-tests 11.3–13.9 s,
+owning-tests `skipped` at the 25-file cap + derived-pins 17.0 = **28.1 s to the seventh stage**; a
+1-file landing with its pins re-derived is **green on seven stages in 41.5 s** (owning-tests 11.3–13.9 s,
 review-measured); on a 23-file selection owning-tests was killed at the 240 s budget and reported
 `skipped` in 244.5 s (this lane's own 14-file diff, 18 Dec). A 1-line E501 is named in 0.1 s, a
 failing owning test in 23 s.
@@ -71,6 +73,20 @@ skips itself (e.g. `test_land_precheck.py` under `LAND_PRECHECK_DEPTH=1`), `owni
 `skipped — pytest collected no tests in the N selected file(s) — a selected test that skips itself
 inside the precheck does not red it; make land-suite owns them` and the run exits **0** with
 `1 skipped` — an empty selection is never a red tree.
+
+## A merge resolution is audited, not trusted (ADR-0198)
+
+**The lander's sentence:** after the merge and before the suite, write one `harness/merge_audit.json`
+row — `{branch, path, hunk?, why, date}`, with the branch and path `merge-audit` printed — for every
+conflict you resolved on purpose, and restore the hunk for every one you did not; the stage names the
+dropped `branch path hunk` and the lost line in about 3 s (measured 2.89 s land-77 / 3.44 s
+land-76) rather than after the suite. A row with no `why` refuses the audit (exit 2), and a row that
+matches nothing is reported by name (`branch path`), not a red. Measured on land-77
+(`3b048f13b..8b4a44baa`, 20 lanes, 385 hunks): **44 findings in 2.89 s**; on land-76
+(`08386e4eb..3b048f13b`, 19 lanes, 1879 hunks): **441 findings in 3.44 s** — naming the 30 s holder
+that merge `e4fb8afe4` reverted to 6 s. **What it cannot see:** derived and pin files (a reconciliation
+is not a loss), a hunk present but semantically undone, a squash landing whose lane is not named with
+`--lane`, and whether a `why` is a good reason.
 
 **It is a precheck, never a gate.** `make land-check`'s six steps, its 900 s cap and `make land-suite`'s
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the

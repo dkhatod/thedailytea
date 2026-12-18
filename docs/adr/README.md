@@ -73,7 +73,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (207 ADRs, by number)
+### Everything else (208 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -284,6 +284,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0195** — an instrument prints its denominator, and below the floor it prints UNKNOWN — an instrument prints its denominator, and below the floor it prints UNKNOWN *(proposed)*
 - **ADR-0196** — a `CONTEXT.md` states only what a gate pins or points at the owner — a `CONTEXT.md` states only what a gate pins or points at the owner
 - **ADR-0197** — the reader gets a projected, split, precompressed page plan — the reader gets a projected, split, precompressed page plan *(proposed)*
+- **ADR-0198** — a merge resolution is audited against every lane it lands, never trusted — a merge resolution is audited against every lane it lands, never trusted
 <!-- END GENERATED -->
 
 ## Reading further

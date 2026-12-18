@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 209,
+  "count": 210,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -2330,16 +2330,18 @@
     "land_precheck": {
       "role": "gate",
       "owner": "landing",
-      "lines": 360,
+      "lines": 374,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/land_check.py"
         ],
         "tests": [
-          "scripts/tests/test_land_precheck.py"
+          "scripts/tests/test_land_precheck.py",
+          "scripts/tests/test_merge_resolution_audit.py"
         ],
         "docs": [
+          "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
           "docs/harness/LANDING.md"
         ],
         "ci": []
@@ -2860,6 +2862,32 @@
         "via": ".github/workflows/nightly.yml"
       },
       "last_change": "2026-12-14"
+    },
+    "merge_audit": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 671,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_precheck.py"
+        ],
+        "tests": [
+          "scripts/tests/test_merge_resolution_audit.py"
+        ],
+        "docs": [
+          "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
+          "docs/harness/LANDING.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_precheck.py"
+      },
+      "last_change": "2026-12-18"
     },
     "migrate": {
       "role": "probe",
@@ -4268,6 +4296,7 @@
           "scripts/tests/test_scripts_inventory.py"
         ],
         "docs": [
+          "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
           "docs/harness/MAP.md",
           "scripts/CONTEXT.md"
         ],

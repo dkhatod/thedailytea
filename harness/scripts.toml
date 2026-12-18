@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 209
+ceiling = 210
 measured = "2026-12-18"
 
 [scripts]
@@ -147,6 +147,7 @@ makefile_census = { role = "library", owner = "harness" }
 measure = { role = "view", owner = "harness" }
 measure_printed = { role = "probe", owner = "corpus" }
 mem_profile = { role = "view", owner = "lake" }
+merge_audit = { role = "gate", owner = "landing" }
 migrate = { role = "probe", owner = "product" }
 mutation_catalogue = { role = "library", owner = "lake" }
 mutation_probe = { role = "probe", owner = "lake" }
@@ -343,3 +344,7 @@ why = "scripts/land_suite_config.py suite worker knob and xdist flags split out 
 [[raise]]
 date = "2026-12-18"
 why = "scripts/tip_signal.py pre-push wall signal split out of tip_stamps.py for its 700-line ceiling (land-77 merge)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/merge_audit.py: every merge resolution audited against each landed lane's hunks (rot #13, merge-resolution-audit-1)"

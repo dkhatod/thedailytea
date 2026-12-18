@@ -170,7 +170,7 @@ def test_a_base_that_is_not_a_sha_refuses(capsys: pytest.CaptureFixture[str]) ->
     assert "is not a commit sha" in capsys.readouterr().out
 
 
-def test_the_six_stages_run_in_order_and_stop_at_the_first_red(
+def test_the_seven_stages_run_in_order_and_stop_at_the_first_red(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen: list[str] = []
@@ -187,7 +187,7 @@ def test_the_six_stages_run_in_order_and_stop_at_the_first_red(
         monkeypatch.setattr(land_precheck, attr, fake(name, codes.get(name, 0)))
     assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 1
     out = capsys.readouterr().out
-    assert seen == ["static", "doc-freshness"], "a stage after the red one ran"
+    assert seen == ["merge-audit", "static", "doc-freshness"], "a stage after the red one ran"
     assert "stopped at doc-freshness" in out
     assert "land-precheck: static        · exit 0" in out
 
@@ -287,7 +287,7 @@ def test_a_budget_kill_leaves_the_precheck_green_with_one_skipped_stage(
     owning = [one for one in out.splitlines() if one.startswith("land-precheck: owning-tests")]
     assert owning and "exit 0" in owning[0] and "skipped —" in owning[0]
     assert "red —" not in out
-    assert "green — 6 of 6" in out and "1 skipped" in out
+    assert "green — 7 of 7" in out and "1 skipped" in out
 
 
 def test_owning_tests_child_gets_the_precheck_depth_and_no_colour_env(
@@ -411,6 +411,7 @@ def test_the_pins_stage_is_land_check_pins_in_pins_only_mode(
 
 
 _ATTR = {
+    "merge-audit": "stage_merge_audit",
     "static": "stage_static",
     "doc-freshness": "stage_doc_freshness",
     "static-delta": "stage_static_delta",
@@ -442,7 +443,7 @@ def test_removing_one_stage_makes_that_defect_green(
         ],
     )
     assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 0
-    assert "land-precheck: green — 5 of 5" in capsys.readouterr().out
+    assert "land-precheck: green — 6 of 6" in capsys.readouterr().out
 
 
 def test_land_check_routes_precheck_and_refuses_a_mixed_mode(
@@ -526,7 +527,7 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> No
         assert took < 90
 
 
-def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
+def test_a_clean_tree_is_green_on_all_seven_stages(tmp_path: Path) -> None:
     with scratch_tree(tmp_path, "clean") as (tree, base):
         module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
@@ -538,7 +539,7 @@ def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
         _commit(tree, "chore(derived): re-derive the pins before the suite")
         ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
-        assert "land-precheck: green — 6 of 6" in str(ran.stdout)
+        assert "land-precheck: green — 7 of 7" in str(ran.stdout)
         for name in _ATTR:
             line = _stage_line(ran, name)
             assert line.split("·")[1].strip() == "exit 0"
