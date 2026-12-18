@@ -74,13 +74,9 @@ from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
 GIT_TIMEOUT = 120.0
-#: Where a lander records a deliberate conflict resolution. Committed with the resolution, so
-#: the reason and the choice it explains live in the same history.
+# why: the reason must live in the resolution's own history · ADR-0198
 OVERRIDES = Path("harness/merge_audit.json")
-#: What `scripts/rederive.py` and its writers rewrite, plus the state page, the context map and
-#: the worklogs (rot #13's exemption list). `fnmatch`'s `*` crosses `/`, so
-#: `evidence/worklogs/*` is the whole subtree. `scripts/view.py` and
-#: `docs/projection-layer-design.md` are projection quotes rewritten from the census.
+# why: a merge reconciliation rewrites these pins by design · ADR-0198
 DERIVED: tuple[str, ...] = (
     "STATE.md",
     "docs/adr/README.md",
@@ -101,14 +97,12 @@ DERIVED: tuple[str, ...] = (
     "scripts/view.py",
     "scripts/tests/test_check_sizes_write_tree.py",
 )
-#: One derived *line* inside a file that is not itself derived: `EXPECTED` is the script
-#: population pin `scripts/rederive.py` rewrites, so a merge that reconciles it to 200 instead of
-#: 199 lost no work, while the rest of that test file is a real change.
+# why: EXPECTED is the pin rederive.py rewrites; the rest is lane code · ADR-0198
 DERIVED_LINES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("scripts/tests/test_script_cli_imports.py", re.compile(r"^EXPECTED = \d+$")),
 )
 HUNK_HEAD = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-#: The most findings one precheck line names before it counts the rest.
+# why: one precheck line names four findings and counts the rest · ADR-0198
 LINE_FINDINGS = 4
 
 
@@ -145,8 +139,10 @@ class Hunk:
 
 @dataclass(frozen=True)
 class FileDiff:
+    """One file in a diff: `status` is `added`, `deleted` or `modified`."""
+
     path: str
-    status: str  # "added" | "deleted" | "modified"
+    status: str
     hunks: tuple[Hunk, ...]
 
 
@@ -416,7 +412,7 @@ def _lost_at_merge(
                 if _derived(fd.path) or _derived_hunk(fd.path, hunk):
                     continue
                 if (lane.label, fd.path, hunk.index) in flagged:
-                    continue  # already attributed to the merge that first lost it
+                    continue
                 lost = _lost_line(
                     fd.path,
                     fd.status,
@@ -525,8 +521,7 @@ def report(
     flagged: set[tuple[str, str, int]] = set()
     earlier: list[tuple[Lane, list[FileDiff]]] = []
     every = [(one, diff(one.lane.base, one.lane.incoming)) for one in landings]
-    # Only the paths a lane touched can hold a lane hunk, and `diff(P2, M)` over the whole tree
-    # is 4.3 MB of mainline work on a lane that forked long ago: read the touched paths alone.
+    # why: diff(P2, M) is 4.3 MB for an old fork and cost 6.5 s · ADR-0198
     paths = sorted({fd.path for _landing, files in every for fd in files if not _derived(fd.path)})
     for landing, lane_files in every:
         touch = _outward(landing, lane_files, paths, diff) if paths else (set(), set(), {}, {})

@@ -29,9 +29,7 @@ import land_precheck  # noqa: E402  # pyrefly: ignore[missing-import] - a siblin
 import merge_audit  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402
 
-#: The base file every merge case starts from: fifteen lines so a lane and mainline can touch
-#: different lines (a clean merge) or the same line (a real conflict) in one file — seven was
-#: not enough and git conflicted on adjacent edits three lines apart.
+# why: fifteen lines so two sides touch different lines; seven conflicted · ADR-0198
 BASE_LINES = list("abcdefghijklmno")
 BASE_F = "\n".join(BASE_LINES) + "\n"
 
@@ -118,9 +116,6 @@ def _overrides(tree: Path, entries: list[dict[str, object]]) -> Path:
     return path
 
 
-# --- (a) a dropped incoming hunk is a finding, named branch/path/hunk ---------------------------
-
-
 def test_a_whole_file_ours_resolution_drops_both_hunks(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -142,9 +137,6 @@ def test_the_report_names_the_lane_the_path_and_the_hunk(repo: Path) -> None:
     assert [(one.path, one.hunk) for one in got.findings] == [("f.txt", 1), ("f.txt", 2)]
     assert got.findings[1].branch == "lane/x"
     assert got.overridden == () and got.derived == ()
-
-
-# --- (b) a deliberate conflict choice is recorded with a why, never silently green --------------
 
 
 def test_an_override_makes_a_deliberate_resolution_green_only_with_a_why(
@@ -207,9 +199,6 @@ def test_an_override_without_a_why_refuses_rather_than_blessing_the_drop(
     assert "NOT MEASURED" in out and "why" in out
 
 
-# --- (c) a derived/pin reconciliation is reported separately, never a finding -------------------
-
-
 def test_a_derived_file_dropped_by_the_merge_is_reported_not_a_finding(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -237,9 +226,6 @@ def test_a_derived_file_dropped_by_the_merge_is_reported_not_a_finding(
         "evidence/worklogs/lanes/lane-y.md",
         "scripts/size_budgets.json",
     ]
-
-
-# --- (d) a clean merge, and a dropped new file ------------------------------------------------
 
 
 def test_a_clean_merge_has_no_finding(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -280,9 +266,6 @@ def test_a_squashed_landing_is_audited_only_when_its_lane_is_named(repo: Path) -
     assert _report(repo, base).findings == ()
     got = _report(repo, base, lanes=("lane/s",))
     assert [(one.path, one.hunk) for one in got.findings] == [("f.txt", 1), ("f.txt", 2)]
-
-
-# --- the gate: the lander meets a dropped hunk in `land-check --precheck` ----------------------
 
 
 def test_the_precheck_has_a_merge_audit_stage_and_it_reds_on_a_dropped_hunk(
@@ -337,7 +320,7 @@ def test_a_later_merge_that_drops_an_earlier_lane_is_a_finding(repo: Path) -> No
     _write(repo, {"f.txt": _f(b="B2", k="K2", n="N2")})
     _commit(repo, "main: an untouched line while lane/b forked")
     _git(repo, "merge", "--no-commit", "lane/b")
-    _write(repo, {"f.txt": _f(f="F2", k="K2", n="N2")})  # the resolution drops lane/a's B2
+    _write(repo, {"f.txt": _f(f="F2", k="K2", n="N2")})
     _git(repo, "add", "f.txt")
     _git(repo, "commit", "-qm", "merge lane/b, hand resolution lost lane/a's line")
     got = _report(repo, base)
