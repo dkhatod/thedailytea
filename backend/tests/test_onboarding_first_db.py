@@ -33,10 +33,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     profile = (
         (
             await session.execute(
-                text(
-                    "SELECT user_id, name, schedule, next_compose_at"
-                    " FROM profiles WHERE id = :p"
-                ),
+                text("SELECT user_id, name, schedule, next_compose_at FROM profiles WHERE id = :p"),
                 {"p": profile_id},
             )
         )

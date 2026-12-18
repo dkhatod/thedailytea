@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -120,5 +121,6 @@ async def test_the_plan_route_serves_a_plan_stored_before_a_field_was_removed(
         edition_id=edition_id, frame_id="a4"
     )
     assert stored is not None
-    assert stored["pages"][0]["continued_on"] == "P9", "the judge view keeps the stored field"
-    assert stored["pages"][0]["primitives"][0]["hard_edge"] is True
+    judge = cast("dict[str, Any]", stored)
+    assert judge["pages"][0]["continued_on"] == "P9", "the judge view keeps the stored field"
+    assert judge["pages"][0]["primitives"][0]["hard_edge"] is True

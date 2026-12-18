@@ -8,7 +8,9 @@ selection_runs.head_sha`` and ``dirty = false``), and a not-selected failure is
 excused (flaky / signature seen before the selection) or pre-existing (the
 nodeid already failed at the selection's ``base_sha``) before it is an escape.
 The over-selection counts (``selected_in_run`` / ``selected_passed``) are the
-cost half read from the same truth run.
+cost half read from the same truth run. Only the landing's full truth run is the
+universe: a partial fast run at the same sha is not a truth run, because tests it
+never executed would read as "no escapes".
 """
 
 from __future__ import annotations
@@ -23,10 +25,7 @@ from .selector_common import (
     is_flaky,
 )
 
-#: The stage the landing's truth run writes: the landing check's suite runs the full
-#: landing test suite through `observe run land-suite -- ...`, so this stage is the full
-#: universe at the landed sha. Another observed stage at the same sha (a partial fast run, e.g.
-#: the CI fast job) is NOT a truth run: tests it never executed would read as "no escapes".
+# why: a partial run at the same sha would read unexecuted tests as "no escapes" · escape_scoring.py
 TRUTH_STAGE = "land-suite"
 
 
