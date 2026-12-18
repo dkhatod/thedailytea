@@ -188,7 +188,7 @@ named patterns.
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
 | `scripts/check_perf.py` | 389 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |
 | `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
-| `scripts/check_sizes.py` | 435 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
+| `scripts/check_sizes.py` | 434 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 503 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
 | `scripts/evidence.py` | 298 | printer | evidence, lane-start | receipts | resolves and prints an evidence path (CLI echo) |
@@ -295,7 +295,7 @@ Counts exclude `evidence/projection/*` and this document (not consumers); patter
 |---|---:|---:|---:|---:|---:|---|
 | explain | 110 | 45 | 12 | 21 | 32 | **2**: `scripts/verify_commit.py:316-322` runs `make explain` (default brief) and parses `(\d+) make targets … (\d+) unclassified`; `scripts/report_facts.py:287` runs `explain.py --map` and parses the named census line — **no edit under the `--map`-alias guarantee**. Runners `scripts/land_gate.py:56`; data importer `scripts/toolbelt_card.py:35`; 2 seeds `scripts/fact_seeds.py:178,197` |
 | selftest | 90 | 32 | 9 | 24 | 25 | **2 sites + regexes**: `scripts/ops_page.py:25-26` (`SELFTEST_REDS = (\d+)\s+red`, `SELFTEST_INSTRUMENTS = (\d+)\s+instruments`, used by `selftest_facts`) over `make selftest`'s default brief, driven by `scripts/ops.py:227,367` (`make selftest ARGS=--allow-dirty`); `scripts/ops_types.py:22-28` is a **comment only** (not a parser). Runner `.github/workflows/nightly.yml`; data API `scripts/parameter_inputs.py:52,317`; registry `harness/core/registry.py` |
-| tip-audit | 142 | 29 | 4 | 17 | 92 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:592`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 17 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
+| tip-audit | 144 | 29 | 4 | 17 | 94 | **0** stdout parsers; exit-code consumers `.github/workflows/verify.yml:112` (`--require-tip`) and the `Makefile` merge step; catalogue rows `scripts/explain_gate_instruments.py:50`, `scripts/explain_provenance_rows.py:592`, `scripts/explain_shape_steps.py:41`; witness strings `scripts/parameter_proofs.py:27,213,218`; 17 test files (10 more than the named five: `test_tip_audit.py`, `test_tip_stamps.py`, `test_view.py`, `test_tip_inputs.py`, `test_land_check.py` plus ten smaller files) |
 | scorecard | 46 | 20 | 11 | 2 | 13 | **0** external parsers; own `--check` compares committed md/html; runner `scripts/ops.py:254-259`; vocabulary consumer `scripts/report.py:92,169`; command-form regex `harness/session/utilization.py:43`; 2 test files (7 matching lines: `test_scorecard.py` 4, `test_ops_verdicts.py` 3) |
 
 **How many consumers need editing:** because `--full` stays byte-identical and `--map` stays an
@@ -303,7 +303,7 @@ alias, the **default-page parsers** are **2 sites in 2 files** — `scripts/veri
 (explain brief) and `scripts/ops_page.py:25-26` (selftest brief, driven by `scripts/ops.py:227` and `scripts/ops.py:367`), plus
 the regexes inside `ops_page.py`. `report_facts.py:287` reads `--map` and needs no edit while the
 alias holds. If `--full` were *not* kept byte-identical the blast radius is the whole table:
-110 + 90 + 142 + 46 = 388 file mentions.
+110 + 90 + 144 + 46 = 390 file mentions.
 
 ### The `report_facts.py` precedent — why `--full` byte-identity is not optional
 

@@ -455,7 +455,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 435,
+   "lines": 434,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -2159,11 +2159,11 @@
    ]
   },
   "tip-audit": {
-   "total": 142,
+   "total": 144,
    "code": 29,
    "docs": 4,
    "tests": 17,
-   "records": 92,
+   "records": 94,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3132,7 +3132,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41636,
+  "orphan_lines": 41635,
   "views_without_ir": 0
  }
 }
