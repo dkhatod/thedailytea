@@ -259,6 +259,7 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     import json
     import re
     from datetime import UTC, datetime
+    from sqlalchemy import text
     from email.utils import format_datetime
     from pathlib import Path
 
@@ -291,6 +292,13 @@ async def test_a_google_news_search_is_added_and_its_headlines_print(
     assert (settings["config"]["edition"], settings["config"]["limit"]) == ("US:en", 15)
 
     paper = (await api.get("/v1/profiles/default")).json()["id"]
+    # New papers default to the curated composer (migration 0042), whose detail deliberately
+    # carries no item text (ADR-0090/0089 §7). This case asserts the legacy summary line.
+    async with database.session_factory() as session:
+        await session.execute(
+            text("UPDATE profiles SET composer = 'legacy' WHERE id = :p"), {"p": paper}
+        )
+        await session.commit()
     r = await api.post(f"/v1/profiles/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:

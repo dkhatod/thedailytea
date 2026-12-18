@@ -513,7 +513,16 @@ async def test_an_anilist_user_is_added_and_prints_in_the_paper(
     assert settings["config"]["upcoming_days"] == 7
     assert settings["config"]["trending_manga"] is False
 
+    from sqlalchemy import text
+
     paper = (await api.get("/v1/profiles/default")).json()["id"]
+    # New papers default to the curated composer (migration 0042), whose detail deliberately
+    # carries no item text (ADR-0090/0089 §7). This case asserts the legacy layout's page.
+    async with database.session_factory() as session:
+        await session.execute(
+            text("UPDATE profiles SET composer = 'legacy' WHERE id = :p"), {"p": paper}
+        )
+        await session.commit()
     r = await api.post(f"/v1/profiles/{paper}/editions")
     assert r.status_code == 202, r.text
     async with web.client() as http:

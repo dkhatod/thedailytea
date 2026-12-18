@@ -432,8 +432,14 @@ const paperLayouts = {
  * opens on this paper only. Only this id resolves; every other paper is a 404,
  * as it is in the API. `__layout-reset` restores the whole fixture.
  */
+const V5_ROOMS = ['less', 'usual', 'more'];
+const v5Desks = () => [
+	{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
+	{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
+];
 const v5Paper = () => ({
 	memory: { placed: 41, opened: 6, editions: 14 },
+	desks: v5Desks(),
 	sources: [
 		{
 			id: '30000000-0000-4000-8000-000000000001',
@@ -1734,13 +1740,31 @@ const server = http.createServer(async (req, res) => {
 			: [];
 		return send(res, 200, { status, notes });
 	}
-	const v5Desks = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
-	if (v5Desks && req.method === 'GET') {
-		if (!v5Papers[v5Desks[1]]) return send(res, 404, { code: 'not_found' });
-		return send(res, 200, { desks: [
-			{ desk_id: 'news', name: 'News', room: 'usual', hidden: false, position: null, parent: null, default_hidden: false, stated: false },
-			{ desk_id: 'science', name: 'Science', room: 'usual', hidden: false, position: null, parent: 'news', default_hidden: false, stated: false }
-		] });
+	const v5DesksRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/desks$/);
+	if (v5DesksRoute) {
+		const paper = v5Papers[v5DesksRoute[1]];
+		if (!paper) return send(res, 404, { code: 'not_found' });
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			if (!body || typeof body !== 'object' || !Array.isArray(body.desks)) {
+				return send(res, 422, { code: 'validation_error' });
+			}
+			const byId = new Map(v5Desks().map((row) => [row.desk_id, row]));
+			const next = new Map(byId);
+			for (const choice of body.desks) {
+				const base = byId.get(choice?.desk_id);
+				if (!base || !V5_ROOMS.includes(choice.room) || typeof choice.hidden !== 'boolean' ||
+					(choice.position !== null && choice.position !== undefined && (!Number.isInteger(choice.position) || choice.position < 0 || choice.position > 999))) {
+					return send(res, 422, { code: 'validation_error' });
+				}
+				next.set(choice.desk_id, { ...base, room: choice.room, hidden: choice.hidden, position: choice.position ?? null });
+			}
+			// A section the body omits returns to the style's default (PUT replaces the choices).
+			paper.desks = [...next.values()];
+		} else if (req.method !== 'GET') {
+			return send(res, 405, { code: 'method_not_allowed' });
+		}
+		return send(res, 200, { rooms: V5_ROOMS, desks: paper.desks.map((row) => ({ ...row, recent_sources: row.recent_sources ?? [] })) });
 	}
 	const v5Library = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/library\/sources$/);
 	if (v5Library) {

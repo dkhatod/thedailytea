@@ -24,15 +24,21 @@ test('shows the stored arrival and the sections generated for this paper', async
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Popup test paper');
 
+	await expect(page.getByRole('link', { name: /^Arrival/ })).toContainText('Weekdays · 07:00');
 	const arrival = page.getByRole('region', { name: 'When your paper arrives' });
-	await expect(arrival).toContainText('Weekdays · 07:00');
+	await expect(arrival).toContainText('America/New_York');
 	await expect(arrival.getByRole('group', { name: 'Days this paper prints' })).toBeVisible();
+	await expect(arrival.getByRole('checkbox', { name: 'Mon' })).toBeChecked();
+	await expect(arrival.getByRole('checkbox', { name: 'Sun' })).not.toBeChecked();
 	await expect(arrival.getByLabel('Press runs at')).toHaveValue('07:00');
 
-	const sections = page.getByRole('region', { name: 'Sections of your paper' });
-	await expect(sections.getByText('News', { exact: true })).toBeVisible();
-	await expect(sections.getByText('Local', { exact: true })).toBeVisible();
-	await expect(sections.getByText(/\d+ sources/).first()).toBeVisible();
+	const sections = page.getByRole('region', { name: 'Sections' });
+	const news = sections.locator('[data-desk="news"]');
+	const science = sections.locator('[data-desk="science"]');
+	await expect(news).toContainText('News');
+	await expect(news).toContainText('1 assigned source');
+	await expect(science).toContainText('Science');
+	await expect(science).toContainText('No sources assigned');
 });
 
 test('@smoke saves a treatment and reads it back on this paper', async ({ page, request }) => {
@@ -97,7 +103,7 @@ test.describe('without JavaScript', () => {
 	});
 });
 
-test('labels the Look and section drawings not saved and keeps them inert', async ({ page }) => {
+test('labels the Look drawings not saved and keeps them inert', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 
 	const look = page.getByRole('region', { name: 'Look' });
@@ -107,13 +113,8 @@ test('labels the Look and section drawings not saved and keeps them inert', asyn
 	await expect(look.getByRole('button')).toHaveCount(0);
 	await expect(look.getByRole('combobox')).toHaveCount(0);
 
-	const sections = page.getByRole('region', { name: 'Sections of your paper' });
-	const unsaved = sections.getByText('Not saved yet', { exact: true });
-	expect(await unsaved.count()).toBeGreaterThan(0);
-	await expect(sections.getByRole('button')).toHaveCount(0);
-	await expect(sections.getByRole('textbox')).toHaveCount(0);
-	await expect(sections.getByRole('combobox')).toHaveCount(0);
-	await expect(sections.getByRole('checkbox')).toHaveCount(0);
+	const sections = page.getByRole('region', { name: 'Sections' });
+	await expect(sections.getByRole('button', { name: 'Hide News' })).toBeVisible();
 });
 
 test('shows Memory counts, and Undo cancels the delayed clear', async ({ page, request }) => {

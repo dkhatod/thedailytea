@@ -11,6 +11,8 @@ that names `scripts/memguard.sh` is still the harness knowing one project's path
 Measured 16 Dec 2026 on `5cb7626ec`: **147** = core 48 · bin top level 2 · tdt_test_visibility 97.
 After `home.py` moved into `harness/core/` (P8 pass 3), its one `backend/` path fact went with it
 and was reworded, leaving **146** = core 48 · bin top level 2 · tdt_test_visibility 96.
+Floor commit `e1f84d3a4` touched `harness/core` without lowering the pin; measured 17 Dec 2026:
+**145** = core **47** · bin top level 2 · tdt_test_visibility 96.
 A new product fact reds here. The fix is data in `harness/harness.toml` (`[paths]`, `[capacity]`,
 `[seam_checks]`), or the project's own plugin boundary — never a wider regex, never a comment. A
 fact removed lowers its pin in the same commit: the number only ever falls.
@@ -28,7 +30,7 @@ PRODUCT_FACT = re.compile(r"backend|frontend|scripts/|evidence/|thedailytea|Tea"
 
 #: Measured 16 Dec 2026. Shrink-only: lower a number when a fact is removed, never raise one.
 PINNED: dict[str, int] = {
-    "harness/core": 48,
+    "harness/core": 47,
     "harness/bin top level": 2,
     "harness/bin/tdt_test_visibility": 96,
 }
@@ -86,4 +88,4 @@ def test_the_product_fact_count_only_falls() -> None:
         f"the product-fact count fell: {fell} (pinned, measured). "
         "Lower the pin in the same commit; the count only ever falls."
     )
-    assert sum(PINNED.values()) == 146
+    assert sum(PINNED.values()) == 145

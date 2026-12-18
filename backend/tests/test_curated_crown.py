@@ -15,7 +15,7 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.critic.rhythm import blocks_of, rhythm, score
 from app.curated.dev.review import CORPUS, real_day_plans
-from app.curated.flow import arrange, compose, cuts_for, search
+from app.curated.flow import arrange, arrange_compat, compose, cuts_for, search
 from app.curated.styles import load_style
 from tests.test_curated_rhythm import FRAME
 
@@ -340,7 +340,7 @@ def test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost(monkeypatch
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 178.0 if paper is crowned else 100.0
 
-    monkeypatch.setattr(arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
+    monkeypatch.setattr(arrange_compat, "templates_for", lambda plan: {"news": ("still_hero",)})
     _, composed, rank = arrange._search_crowned(
         STYLE,
         edition,
