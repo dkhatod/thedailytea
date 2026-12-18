@@ -156,7 +156,7 @@
    "module": "scripts/tip_stamps.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 22,
    "targets": [
     "land-train",
     "tip-audit",
@@ -171,7 +171,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 504,
+   "lines": 539,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -858,8 +858,10 @@
     "scripts/tests_cmd.py",
     "scripts/tip_audit.py"
    ],
-   "ir": [],
-   "lines": 586,
+   "ir": [
+    "tip_stamps"
+   ],
+   "lines": 595,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2163,11 +2165,11 @@
    ]
   },
   "tip-audit": {
-   "total": 153,
+   "total": 154,
    "code": 29,
    "docs": 4,
    "tests": 18,
-   "records": 102,
+   "records": 103,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -3112,7 +3114,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20179,
+  "explain map": 20228,
   "explain one gate": 1337
  },
  "explain_catalogue": {
@@ -3137,7 +3139,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41635,
+  "orphan_lines": 41644,
   "views_without_ir": 0
  }
 }
