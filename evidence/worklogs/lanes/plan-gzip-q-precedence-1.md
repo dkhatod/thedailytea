@@ -20,6 +20,7 @@
 {"t": "~22:24", "stamp": "derived", "cmd": "verify-static-changed BASE=9c079cb3b; check-sizes-changed; static_delta; seam", "exit": 2, "why": "fixed one stale doc citation; vulture 8 NEW reproduced on base; sizes/static/seam green"}
 {"t": "2026-12-17T22:25:47-05:00", "stamp": "observed", "cmd": "npx vitest run httpCache.test.ts plan server.test.ts hooks.server.test.ts", "exit": 0, "why": "3 files, 23 passed"}
 {"t": "~22:30", "stamp": "derived", "cmd": "uv run python scripts/rederive.py at 5fb0967dd", "exit": 0, "why": "size/adr/concepts/census/quotes/report pins green; walls-refresh re-read parameter-proofs 80.9 s and scenarios 8.6 s, recorded tip_stamps at 5fb0967dd"}
+{"t": "~22:38", "stamp": "derived", "cmd": "uv run python scripts/rederive.py at 99c615c1a", "exit": 0, "why": "all pins green; walls-refresh re-read sabotage 60/60 guards in 248.9 s and signed tip_stamps at 99c615c1a"}
 ```
 
 **Wall clock:** ~21:52 → ~22:35 (~43 min, including a connection-blip pause)   **Commands:** ~25   **Guarded seconds:** unknown
@@ -94,6 +95,8 @@ The premise that frontend `acceptsGzip` already had the same precedence was fals
   (evidenced by inspection; not benchmarked — request header sizes are tiny).
 - Rederive at 5fb0967dd: walls-refresh re-read two stale walls — parameter-proofs 17/17 in 80.9 s,
   scenarios 49 cases in 8.6 s — and signed tip_stamps at 5fb0967dd (evidenced, log output).
+- Rederive at 99c615c1a: all pins green; stale sabotage wall re-read 60/60 guards in 248.9 s and
+  signed tip_stamps at 99c615c1a (evidenced, log output).
 
 ## 10. Tools I did not use, and why
 - `make find` — not_used (named files and grep were enough)
