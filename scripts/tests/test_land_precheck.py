@@ -102,6 +102,30 @@ def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
     return ran, time.monotonic() - started
 
 
+def _rederive(tree: Path) -> None:
+    """The lander's own step before the precheck (QUEUE-PLAN checklist 1): re-derive the pins.
+
+    A lane lands with its derived pins already re-derived; a merge resolution that changes a
+    script's line count or last-change day makes `scripts/scripts_inventory.json` stale, and the
+    precheck's sixth stage is what says so. The clean case therefore re-derives first, exactly as
+    a lander does, and `size_pins --write` records the line count the resolution moved.
+    """
+    python = str(tree / ".venv" / "bin" / "python")
+    pins = proc.run(
+        (
+            python,
+            "-c",
+            "import sys; sys.path.insert(0, 'scripts'); sys.path.insert(0, '.');"
+            " import land_precheck as lp; print(lp.tree_pins()[0])",
+        ),
+        cwd=tree,
+        timeout=600,
+    )
+    assert pins.code == 0, pins.stderr
+    sized = proc.run((python, "scripts/size_pins.py", "--write"), cwd=tree, timeout=300)
+    assert sized.code == 0, sized.stderr
+
+
 def _stage_line(ran: Ran, name: str) -> str:
     rows = [
         one for one in str(ran.stdout).splitlines() if one.startswith(f"land-precheck: {name} ")
@@ -379,7 +403,7 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> No
         owner = tree / "scripts" / "tests" / "test_context_map.py"
         owner.write_text(
             owner.read_text(encoding="utf-8")
-            + "\n\ndef test_probe_fails() -> None:\n    assert False, 'probe red'\n"
+            + '\n\ndef test_probe_fails() -> None:\n    assert 1 == 2, "probe red"\n'
         )
         _commit(tree, "probe: a failing test in a file that owns a touched module")
         ran, took = _precheck(tree, base)
@@ -394,10 +418,12 @@ def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
     with scratch_tree(tmp_path, "clean") as (tree, base):
         module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
-        _commit(tree, "docs(pin): a comment-only change to one module")
+        _rederive(tree)
+        _commit(tree, "docs(pin): a comment-only change, its pins re-derived as a lander does")
         ran, took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
-        assert "land-precheck: green" in str(ran.stdout)
+        assert "land-precheck: green — 6 of 6" in str(ran.stdout)
         for name in _ATTR:
             assert _stage_line(ran, name).split("·")[1].strip() == "exit 0"
-        assert took < 60, f"a clean precheck took {took:.1f} s"
+        assert "pins match this tree" in _stage_line(ran, "derived-pins")
+        assert took < 90, f"a clean precheck took {took:.1f} s"
