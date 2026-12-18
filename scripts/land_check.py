@@ -10,10 +10,9 @@ Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
-`make land-suite` (`--suite`) is the full Python suite (`scripts/tests`, `backend/tests`,
-`harness/tests` — `land_suite_config.SUITE_PATHS`) on a **clean tree**, recorded as
-`evidence/suite_green.json`: `{digest, sha, scope, passed, failed, skipped, xfail, tests, seconds,
-workers, run, when}`
+`make land-suite` (`--suite`) is the full Python suite (`SUITE_PATHS` = scripts/tests,
+backend/tests, harness/tests) on a **clean tree**, recorded as `evidence/suite_green.json`:
+`{digest, sha, scope, passed, failed, skipped, xfail, tests, seconds, workers, run, when}`
 where `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
 receipt file itself excluded. Committing only the receipt therefore leaves the digest identical:
 the receipt names the tree's content, not the commit date or the receipt's own existence. The suite
@@ -30,11 +29,9 @@ and lives here because this module owns the receipt's shape and digest rule.
 
 The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
 `suite_argv`, also used by `scripts/known_reds.py`'s nightly `scripts-tests`, which passes its own
-narrower `tests="scripts/tests"`). `scope` names `SUITE_PATHS`; `suite_green` refuses a receipt
-whose scope is not the whole suite, so a scripts-only receipt can never certify the landing.
-`backend/tests` needs `TEST_DATABASE_URL` and a migrated test database; without it the DB tests
-skip naming `TEST_DATABASE_URL` and the existing skip_guard rule refuses (exit 2, NOT MEASURED)
-rather than certifying a partial run. `LAND_SUITE_WORKERS`
+narrower `tests="scripts/tests"`). `scope` names `SUITE_PATHS`; `suite_green` refuses a narrower
+scope. `backend/tests` needs `TEST_DATABASE_URL` + a migrated test database, else the DB tests
+skip naming it and skip_guard refuses (exit 2, NOT MEASURED). `LAND_SUITE_WORKERS`
 caps the width (`auto` default, `logical`, or a positive whole number; anything else is refused
 with exit 2 before pytest starts). `-n auto` still obeys the root `conftest.py` capacity-profile
 clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not the resolved width.
@@ -96,6 +93,8 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
     clamped_workers,  # noqa: F401
+    scope_covers,
+    scope_refusal,
     suite_argv,
     suite_workers,
     worker_flags,  # noqa: F401
@@ -208,11 +207,6 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
     counts_green = failed == 0 and isinstance(passed, int) and not isinstance(passed, bool)
     counts_green = counts_green and passed > 0
     scope = receipt.get("scope") if isinstance(receipt, dict) else None
-    scope_green = (
-        isinstance(scope, list)
-        and all(isinstance(one, str) for one in scope)
-        and set(scope) >= set(SUITE_PATHS)
-    )
     if not isinstance(receipt, dict) or not receipt.get("digest"):
         audit.red("suite", subject, f"{RECEIPT} names no digest: run `make land-suite`")
     elif receipt.get("digest") != got:
@@ -223,13 +217,8 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             f"{RECEIPT} is stale (read at sha {sha}): the tree moved since --"
             " run `make land-suite` on a clean tree at this tree",
         )
-    elif not scope_green:
-        audit.red(
-            "suite",
-            subject,
-            f"{RECEIPT} does not name the whole suite's scope (scope {scope!r};"
-            f" expected {list(SUITE_PATHS)}): run `make land-suite` on a clean tree at this tree",
-        )
+    elif not scope_covers(scope):
+        audit.red("suite", subject, scope_refusal(RECEIPT, scope))
     elif dirty(root, run):
         audit.red(
             "suite",
@@ -610,11 +599,9 @@ def run_suite(
     if ran.code != 0:
         said = _summary("parity", ran)
         print(f"land-suite: red — no green receipt written (pytest exit {ran.code}: {said})")
-        ids = (
-            _red_nodeids(ran.stdout + "\n" + ran.stderr)
-            or _junit_failed(root / JUNIT)
-            or failed_nodeids(run_id)
-        )
+        ids = _red_nodeids(ran.stdout + "\n" + ran.stderr) or _junit_failed(root / JUNIT)
+        if not ids:
+            ids = failed_nodeids(run_id)
         for one in ids:
             print(f"land-suite:   red: {one}")
         return ran.code
@@ -687,8 +674,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--suite",
         action="store_true",
-        help="run the whole Python suite (scripts/tests, backend/tests, harness/tests) and"
-        " write the receipt",
+        help="run the whole Python suite and write the receipt",
     )
     parser.add_argument(
         "--precheck",

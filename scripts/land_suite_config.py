@@ -34,6 +34,23 @@ DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests")
 
 
+def scope_covers(scope: object) -> bool:
+    """Whether a receipt's `scope` names every directory in `SUITE_PATHS`."""
+    return (
+        isinstance(scope, list)
+        and all(isinstance(one, str) for one in scope)
+        and set(scope) >= set(SUITE_PATHS)
+    )
+
+
+def scope_refusal(receipt: str, scope: object) -> str:
+    """The tip-audit reason a narrower receipt reds with (one owner beside `scope_covers`)."""
+    return (
+        f"{receipt} does not name the whole suite's scope (scope {scope!r};"
+        f" expected {list(SUITE_PATHS)}): run `make land-suite` on a clean tree at this tree"
+    )
+
+
 class SuiteConfigError(ValueError):
     """The suite worker knob is not a width xdist can run."""
 
