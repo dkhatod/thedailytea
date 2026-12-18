@@ -3465,7 +3465,7 @@
     "rederive_docs": {
       "role": "library",
       "owner": "harness",
-      "lines": 113,
+      "lines": 112,
       "callers": {
         "make": [],
         "scripts": [

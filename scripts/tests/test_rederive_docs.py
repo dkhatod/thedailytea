@@ -120,8 +120,8 @@ def test_the_steps_are_size_pins_then_adr_then_concepts_then_projection_quotes()
         "size pins",
         "adr index",
         "concepts",
-        "projection quotes",
         "scripts inventory",
+        "projection quotes",
     ]
     concepts = next(step for step in rederive_docs.STEPS if step[0] == "concepts")
     assert concepts[3] == ("--worktree",), "concepts --check reads HEAD, the verify reads the copy"

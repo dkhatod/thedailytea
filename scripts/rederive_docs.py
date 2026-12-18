@@ -7,9 +7,9 @@ non-zero code is a refusal: the step is named and the run fails (2), never blank
 
 **Order.** `size_pins` runs first: it compares the merged budget table with the tree and refuses a
 raise before anything else rewrites a file (`scripts/size_budgets.json` does not feed the census).
-`adr_index` and `concepts` rewrite docs the census reads as consumers, so `run` does them before
-calling `census`; `projection_quotes` quotes the fresh `census.json`, so it runs after; the
-`scripts_inventory` step reads the final docs and test files, so it runs last.
+`adr_index` and `concepts` rewrite docs the census reads as consumers, and `scripts_inventory`
+writes a file naming page tools that the census counts, so `run` does all three before calling
+`census`; `projection_quotes` quotes the fresh `census.json`, so it runs after.
 
 `PATHS` is the set of files these writers own -- the budget table and its pin test included -- and
 is `rederive.DOC_PINS`, added to `land_train.DERIVED` so a train resolves a conflict on one of them
@@ -60,8 +60,8 @@ STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("adr index", ADR_WRITER, (ADR_README,), ()),
     ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD,), ("--worktree",)),
-    ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
     ("scripts inventory", INVENTORY_WRITER, (INVENTORY,), ()),
+    ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
 
 
@@ -95,11 +95,10 @@ def _step(
     return 0
 
 
-#: The pins and docs rewritten before the census: its consumer counts read the doc files.
-PRE = STEPS[:3]
-#: The projection quotes read the fresh `census.json`, so they run after the census; the
-#: scripts inventory reads the final docs, so it is last in POST.
-POST = STEPS[3:]
+#: The pins and docs rewritten before the census: its consumer counts read them.
+PRE = STEPS[:4]
+#: The projection quotes read the fresh `census.json`, so they run after the census.
+POST = STEPS[4:]
 
 
 def _run(root: Path, say: Callable[[str, str], None], steps: tuple[Any, ...]) -> int:
