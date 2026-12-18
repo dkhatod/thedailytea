@@ -1,7 +1,7 @@
 # ci-green-after-land76-1-pass2 — work log
 
 **Wall clock:** 2026-12-18T10:07-05:00 (first fetch/ref check) → 2026-12-18T10:25-05:00 (this log)
-**Tip at start:** 940c0568b (`lane/ci-green-after-land76-1`, floor 3b048f13b)   **Tip at end:** ba6ee5229 + this log + rederive
+**Tip at start:** 940c0568b (`lane/ci-green-after-land76-1`, floor 3b048f13b)   **Tip at end:** a66254e52 + this log + rederive
 **Files touched:** 23 folded files (workflow, backend, harness, scripts, frontend fixtures/tests, docs) + STATE.md + this log + derived pins
 
 ## LOG
@@ -33,6 +33,12 @@
 {"t": null, "stamp": "none", "cmd": "fresh clone: make log-lint", "exit": 0, "why": "GREEN: 0 red §10, 0 red LOG (0.93s)"}
 {"t": null, "stamp": "none", "cmd": "fresh clone: uv run pytest <folded files> -q", "exit": 0, "why": "217 passed in 152.02s"}
 {"t": null, "stamp": "none", "cmd": "fresh clone: uv run pytest scripts/tests/test_view.py -q", "exit": 0, "why": "34 passed, 1 skipped in 80.13s"}
+{"t": null, "stamp": "none", "cmd": "git commit (work log)", "exit": 0, "why": "5745c095d; make log-lint 0 red with the new log (§10 196/197, LOG 198/208)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (x3 on clean tree)", "exit": 0, "why": "pins 39.6s (size pins, concepts, scripts inventory), report 49.2s, walls 128.5s at 3a4f0653a (parameter-proofs 82.5s green, scenarios 12.9s green)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "90/91 at 94c25f01d: only the lander's evidence/suite_green.json receipt stale; 0 of 4 walls STALE (re-confirmed at a66254e52)"}
+{"t": null, "stamp": "none", "cmd": "fresh clone at final tip: migration graph 2 passed, lint-imports 14/0, log-lint 0 red, vitest 1671/173 (5.19s), smoke 12 passed (19.3s), folded pytest 251 passed/1 skipped (287.66s)", "exit": 0, "why": "all green at 94c25f01d; test_view's one skip is the clean-tree wall baseline"}
+{"t": null, "stamp": "none", "cmd": "fresh clone: make verify-changed BASE=940c0568b", "exit": 2, "why": "static red first (4 E501 on the new why-markers) then tests 1287 passed/7 failed (112 of 867 files, 383s, peak 758 MB); the 7 fail identically at clean 940c0568b in the same clone"}
+{"t": "2026-12-18T10:50:00-05:00", "stamp": "observed", "cmd": "git commit (why-markers under 100 chars)", "exit": 0, "why": "a66254e52; ruff on the four files All checks passed; make verify-static-changed BASE=940c0568b green (18 files, 0 unmarked, 0 over budget, 19.7s)"}
 ```
 
 ## 1. Where I started, and why there
@@ -88,7 +94,14 @@ is 940c0568b.
 - No `harness-local/` in the fresh clone is expected (untracked); targeted proof runs used the CI
   workflow env (`TEST_DATABASE_URL=/SECRETS_KEY`) and did not need corpus files.
 - `make verify-changed BASE=3b048f13b` cannot be scoped-green at this branch tip (316 files selected
-  by the earlier rename); scoped proof uses `BASE=940c0568b`.
+  by the earlier rename); scoped proof uses `BASE=940c0568b`, which selects 112 of 867 files (1296
+  tests) because the fold touches `http_compression.py`, `lanes_claims.py` and `life_sources.py`.
+- Seven backend tests fail at clean `940c0568b` in the same fresh clone (nothing to do with this
+  fold, and not in lane75's list): `test_source_plugin_add_db`/`test_source_plugin_add_media_db`
+  (one each — stale `UPDATE profiles SET composer = 'legacy'` after migration 0042 dropped the
+  column), `test_picture_worker_client` (guarded cap refusal) and `test_worker_compose_telemetry`
+  (4 — no recorder, expected one `None` callback). Owning lane/owner must fix; they keep
+  `verify-changed BASE=940c0568b` red on its tests stage.
 
 ## 6. Where I waited
 
@@ -113,17 +126,28 @@ is 940c0568b.
 
 ## 9. Honest numbers
 
-- Worktree (ba6ee5229): backend targeted 52 passed first run + 1 pre-existing red; after stub fix 93
-  passed (6.07 s); harness/scripts 161 passed (151.54 s); test_view 34 passed / 1 skipped (140.95 s);
+- Worktree: backend targeted 52 passed first run + 1 pre-existing red; after stub fix 93 passed
+  (6.07 s); harness/scripts 161 passed (151.54 s); test_view 34 passed / 1 skipped (140.95 s);
   wire-identity vitest 3 passed; lint-imports 14 kept / 0 broken (1.05 s); check_sizes 24 files 0 over
-  (1.17 s); seam exit 0 3 checks (14.14 s); verify-static-changed green 24 files (11.36 s).
-- Fresh clone at ba6ee5229 (code tip; final delta is this work log + derived pins only): migration
-  graph 2 passed (0.10 s); raw lint-imports 14 kept / 0 broken (0.48 s); vitest 1671 passed / 173
-  files (7.25 s); e2e smoke 12 passed (14.8 s); log-lint 0 red (0.93 s); folded pytest 217 passed
-  (152.02 s); test_view 34 passed / 1 skipped (80.13 s).
-- `make verify-changed BASE=940c0568b` at the pre-rederive tip refused in 0.71 s on wall-signal
-  (parameter-proofs, scenarios stale, owed to the fold's doc/test edits); re-derived at the final
-  tree before the green scoped run.
+  (1.17 s); seam exit 0 3 checks (14.14 s); verify-static-changed green 24 files vs 3b048f13b
+  (11.36 s) and 18 files vs 940c0568b (19.70 s, after the four E501 lines were shortened).
+- Fresh clone at ba6ee5229: migration graph 2 passed (0.10 s); lint-imports 14/0 (0.48 s); vitest
+  1671 passed / 173 files (7.25 s); e2e smoke 12 passed (14.8 s); log-lint 0 red (0.93 s); folded
+  pytest 217 passed (152.02 s); test_view 34 passed / 1 skipped (80.13 s).
+- Fresh clone at final tip 94c25f01d (a66254e52 differs only by four comment line shortenings):
+  migration graph 2 passed (0.07 s); lint-imports 14/0; log-lint 0 red (§10 197/208, LOG 198/208);
+  vitest 1671 passed / 173 files (5.19 s); e2e smoke 12 passed (19.3 s); folded pytest + test_view
+  251 passed / 1 skipped (287.66 s). Smoke used PREVIEW_PORT=4273 FAKE_API_PORT=4280 because port
+  4180 was held by another node process.
+- `uv run python scripts/rederive.py` on the clean tree: pins 39.6 s (size_budgets,
+  test_check_sizes_write_tree, concepts, scripts_inventory), report 49.2 s, walls 128.5 s at
+  3a4f0653a — parameter-proofs 17/17 green in 82.5 s, scenarios 49 cases green in 12.9 s. tip-audit
+  --require-tip: 90/91, only the lander's `evidence/suite_green.json` receipt stale, 0 of 4 walls
+  STALE, tree clean.
+- `make verify-changed BASE=940c0568b` (fresh clone): 112 of 867 files / 1296 tests, static 11.7 s +
+  tests 383.7 s, 1287 passed / 7 failed / 2 skipped, peak 758 MB (under the 4000 MB cap). Static was
+  red first on 4 E501 lines from the why-markers (fixed at a66254e52; `ruff check` all passed); the
+  7 failures reproduce identically at clean 940c0568b in the same clone, so the fold adds none.
 
 ## 10. Tools I did not use, and why
 
