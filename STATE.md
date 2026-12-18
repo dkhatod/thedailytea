@@ -3,10 +3,10 @@
 ## Done
 - `evidence/workflow/superseded_lanes.json`: +2 git-proven rows at floor `8b4a44baa` —
   `base-reds-fix-pass2` -> `base-reds-fix-redo-1` (redo-1 brief + worklog §1 carry 3de1e22e5's
-  three doc truth fixes from the pass2 stack; tip and review sha a17500e63b3 are ancestors of the
-  floor) and `base-reds-fix-redo-1-pass2` -> `docs-art-direction-recuth-1` (recuth-1 brief and
-  worklog §1 re-cut its one surviving truth edit; tip and review sha d029e2104fe are ancestors of
-  the floor). `base-reds-fix` stays counted: its tracked diff is verified-date bumps plus
+  three doc truth fixes from the pass2 stack; branch tip and review sha a17500e63b3 are ancestors of
+  the floor) and `base-reds-fix-redo-1-pass2` -> `docs-art-direction-recuth-1` (recuth-1 brief and
+  worklog §1 re-cut its one surviving truth edit; branch tip and review sha d029e2104fe are ancestors
+  of the floor). `base-reds-fix` stays counted: its tracked diff is verified-date bumps plus
   census/wall churn, its tip is unmerged, and no artefact names a replacement for it.
 - `scripts/workflow_eval.py`: `--check` refuses any snapshot whose `tip` differs from the floor
   as `STALE` (behind, ahead or on another branch); `--allow-behind` still runs the comparison.
@@ -16,20 +16,37 @@
   a land-77 `Merge commit '<sha>'`-subject landed row (found through the lane's ancestor commit
   subject) plus the `landed-systemic-1` token; the shipped ledger's rows are git-proven at its
   `measured_at` floor.
-- Rules + floor snapshot regenerated after the manager's SELF-IMPROVE row-8 edit: shared snapshot
-  as_of 2026-12-18T21:34:50Z, tip 8b4a44baa — awaiting_rereview 3, awaiting_superseded 14,
+- Shared snapshot + rules + floor snapshot regenerated at the manager's row-8 SELF-IMPROVE edit:
+  as_of 2026-12-18T21:51:11Z, tip 8b4a44baa — awaiting_rereview 3, awaiting_superseded 14,
   awaiting_unverified_claims [], register.landed_drift 0, blocker rate 50/179 = 0.2793, rereview
-  49/118 = 0.4153; rules why numbers re-measured; `scripts/workflow_eval_floor_snapshot.json`
-  synced to that snapshot.
+  49/118 = 0.4153, wall_cost 373.3 s (after this lane's wall re-read), 652 unverified docs (the new
+  worklog page); `scripts/workflow_eval_floor_snapshot.json` synced to that snapshot; rules why
+  numbers re-measured.
 - Docs: `docs/harness/WORKFLOW-EVAL.md` freshness wording (tip differs, not just behind) and
   ledger count/names; pass-1 worklog line-count citation corrected (607 / 537 at its reviewed tip,
   542 after this pass's whole-token helper).
+- Worklog: `evidence/worklogs/lanes/workflow-eval-truth-1-pass2.md`.
+
+## Checks at the final tree
+- Owning tests: `uv run pytest scripts/tests/test_workflow_eval.py -q` — 19 passed.
+- `uv run python scripts/workflow_eval.py --check` — exit 0, `snapshot matches this tree (as_of
+  2026-12-18, tip 8b4a44baa)`.
+- `make verify-changed BASE=8b4a44baa` — green: 30 passed, 0 failed, 0 skipped (static 25.6 s +
+  tests 104.8 s = 133.6 s; 4 test files selected).
+- `uv run python scripts/static_delta.py --base 8b4a44baa` — PASS (0 introduced).
+- `uv run python scripts/check_sizes.py --changed --base 8b4a44baa` — 4 changed, 0 over budget,
+  0 over ceiling.
+- `uv run harness/bin/harness.py check --fail-on-seam --base 8b4a44baa` — exit 0, no seam.
+- `scripts/rederive.py` — walls refreshed at c7335a1db (parameter-proofs 63.9 s, scenarios 7.3 s)
+  and every pin matches the tree.
+- `scripts/tip_audit.py --require-tip` — 91/92, 0 of 4 walls STALE; the one red is the suite
+  receipt (lander's `make land-suite`).
+- `make log-lint` — 0 red (221 tracked logs).
+- `scripts/context_map.py --write` — run last after all docs/worklog/STATE edits.
 
 ## Next command
-Commit the worklog/STATE, run the brief's checks (owning tests, `workflow_eval --check`,
-`verify-changed BASE=8b4a44baa`, sizes, static delta, seam, rederive, tip-audit, log-lint), then
-`context_map.py --write` + `rederive.py` at the final commit. No merge/push.
+Land the lane (no merge/push was done here). The lander runs `make land-suite` at the landed tree
+for the suite receipt and re-runs `workflow_eval --write` if the floor moves.
 
 ## Last thing that worked
-`uv run python scripts/workflow_eval.py --check` -> 0,
-`snapshot matches this tree (as_of 2026-12-18, tip 8b4a44baa)`; owning tests 19 passed.
+`make verify-changed BASE=8b4a44baa` -> exit 0, 30 passed, 133.6 s; `workflow_eval --check` -> 0.
