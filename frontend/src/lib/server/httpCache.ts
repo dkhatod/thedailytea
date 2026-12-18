@@ -12,19 +12,16 @@ export const EDITION_HTML_CACHE_CONTROL = 'private, max-age=300, stale-while-rev
 /** A composed frame is immutable and per-reader; the browser keeps it for a year. */
 export const PLAN_CACHE_CONTROL = 'private, max-age=31536000, immutable';
 
-/** A strong ETag over the exact bytes sent. */
+/**
+ * A strong ETag over the exact bytes sent — the one validator rule of the read path.
+ *
+ * Each content-coding is its own representation with its own singleton tag: the plan's
+ * stored gzip bytes and canonical JSON bytes carry the API's strong per-encoding tags
+ * (they differ), and SSR HTML hashes the gzip or identity bytes the hook actually sends
+ * (RFC 9110 §8.8.3.3). No weak tag is minted here.
+ */
 export function etagFor(bytes: Uint8Array | string): string {
 	return `"${createHash('sha256').update(bytes).digest('base64url')}"`;
-}
-
-/**
- * A weak ETag over a body that may be sent gzip or identity: one tag shared by both codings.
- *
- * A strong validator must name the exact bytes sent (RFC 9110 §8.8.3.3), so the plan route
- * hashes its JSON weakly rather than claiming one strong tag for two different byte streams.
- */
-export function weakEtagFor(bytes: Uint8Array | string): string {
-	return `W/${etagFor(bytes)}`;
 }
 
 /** Weak comparison over an If-None-Match list (RFC 9110 §13.1.2): both sides drop `W/`. */

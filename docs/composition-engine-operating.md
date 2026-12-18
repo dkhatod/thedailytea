@@ -19,7 +19,7 @@ what to run, what it tells you, and what it cannot tell you.
 | `uv run python scripts/edition_reel/reel.py run` | The **offline** tier: composes (or reuses) each night's bundle, shoots two sheets per night from the cache, diffs the plan against the previous reel, writes the index. | The tree's compose, the visual surface, and what moved since the last reel. | A night the corpus does not hold; anything the picture cache lacks. |
 | `uv run python scripts/probes/engine_ab.py --day <day> [--also-desk-free] [--pin <step>]` | One day composed **two ways** (the ladder, and the same ladder pinned to one step or moved by one style parameter), every page of both shot through the reader, and an index that stands the pairs side by side with each change named. | That a change to the engine, the style data or the pin is safe or not *as pages a reader sees*, and what it cost in compositions, seconds and peak memory. | The product's default (nothing is landed); a second day or a second frame in one run; anything the picture cache lacks. |
 | `/papers/<slug>/editions/<number>` | The product route: the reader, signed in, with the edition payload and its plan url. | The paper as the reader draws it, end to end, including the frame split and the article overlay. | Storage or scope (read [`auth-and-api.md`](auth-and-api.md)). |
-| `GET /v1/editions/{id}/plan?frame=a4` (via `/api/editions/{id}/plan/a4`) | The plan API: the stored artifact, unchanged. | What was stored, and that another reader gets 404. | That it draws: the route serves the bytes, the reader draws them. |
+| `GET /v1/editions/{id}/plan?frame=a4[&page=n]` (via `/api/editions/{id}/plan/a4`) | The adapted plan API: the reader projection of the stored plan (ADR-0197), one page or whole, with `Cache-Control: private, max-age=31536000, immutable` and 304 on `If-None-Match`. | That the wire drops judge fields, answers a page slice, and gives another reader 404. | That it draws: the route serves the bytes, the reader draws them; the judge view is the stored row. |
 | `/dev/curated?fixture=<name>&pictures=proxy` | The walking skeleton: a plan file drawn by `PagePlanView`, no session, no chrome. | The drawing alone, including the real picture and cut-out proxies with `pictures=proxy`. | Product behaviour: the route is a 404 outside `dev` (`frontend/src/routes/dev/curated/+page.server.ts:32`). |
 
 ### `page_png.py`
@@ -228,13 +228,16 @@ review never depends on the network (`scripts/edition_reel/reel.py:1-6`). `run` 
 The product route loads the edition, the reader's prefs and — when a compose failed — the reason it
 failed (`frontend/src/routes/papers/[slug]/editions/[number]/+page.server.ts`). A curated edition
 carries only a `planUrl`; the plan itself is fetched after the reader mounts, from
-`/api/editions/<id>/plan/a4`, which asks the internal API as the signed-in reader and returns the plan
-gzipped (`frontend/src/lib/server/editions.ts:164`;
-`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). The reader then asks for `phone`
-instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:831`).
+`/api/editions/<id>/plan/a4`, which asks the internal API's `/plan/wire` endpoint as the signed-in
+reader and streams the gzip-9 bytes stored at publish (`frontend/src/lib/server/editions.ts:164`;
+`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). The router asks `?page=1` first
+and streams the rest per page; a frame switch is one whole-plan read. The reader asks for `phone`
+instead when the viewport is narrower than 700 px (`frontend/src/lib/reader/state.svelte.ts:839`).
 
-The stored plan is served **as written**; the writer's contract gates what is stored, not what the
-reader may read (`backend/app/api/v1/editions.py:460-489`).
+The wire is the reader projection (`backend/app/services/reader_plan.py`, ADR-0197), not the stored
+row: the stored row stays the judge/critic artifact and is never re-validated. The writer's contract
+gates what is stored; the wire drops judge fields and removed legacy fields instead of refusing the
+read (`backend/app/api/v1/editions.py`).
 
 ## Corpus day resolution: the trap
 

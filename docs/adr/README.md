@@ -279,6 +279,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0193** — a shot must prove it rendered the plan that was measured — a shot must prove it rendered the plan that was measured *(proposed)*
 - **ADR-0195** — an instrument prints its denominator, and below the floor it prints UNKNOWN — an instrument prints its denominator, and below the floor it prints UNKNOWN *(proposed)*
 - **ADR-0196** — a `CONTEXT.md` states only what a gate pins or points at the owner — a `CONTEXT.md` states only what a gate pins or points at the owner
+- **ADR-0197** — the reader gets a projected, split, precompressed page plan — the reader gets a projected, split, precompressed page plan *(proposed)*
 <!-- END GENERATED -->
 
 ## Reading further

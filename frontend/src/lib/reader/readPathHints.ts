@@ -4,7 +4,8 @@
  * Pure, so the tests can pin what lands in `<head>`:
  * - the curated plan starts downloading during HTML parse, not after hydration
  *   (`as="fetch"`, `crossorigin="use-credentials"` to match the reader's credentialed fetch,
- *   and a media guard so a phone does not preload the A4 frame it will not draw);
+ *   the reader's first sheet `?page=1` so the preload is the request the reader makes, and a
+ *   media guard so a phone does not preload the A4 frame it will not draw);
  * - the two curated house faces of the first sheet (Fraunces display, Newsreader body) preload
  *   with the edition, not after the CSS asks for them;
  * - one moderate speculation rule prefetches the neighbouring older edition only — never
@@ -46,7 +47,7 @@ export function editionHeadHints(input: EditionHintsInput): EditionHints {
 	if (input.planUrl) {
 		preloads.push({
 			rel: 'preload',
-			href: input.planUrl,
+			href: `${input.planUrl}?page=1`,
 			as: 'fetch',
 			crossorigin: 'use-credentials',
 			media: '(min-width: 700px)'
