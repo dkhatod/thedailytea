@@ -14,6 +14,10 @@
   added docstring line); land-76 (08386e4eb..3b048f13b) 19 lanes, 1879 hunks, **441** (was 443;
   editions.py hunks 17/23 `)` coincided with the incoming lane's own `)` addition). Headline
   test_receipt_lane.py time.sleep(30) and compose.py findings stand.
+- Checks: two-file pytest 46 passed in 224.76 s; `make verify-changed BASE=8b4a44baa` green
+  (371 passed, 0 failed, 1 skipped, 440.8 s); sizes 0 over (merge_audit 671/700); static_delta PASS;
+  seam 0; context-map rederived last; rederive.py green (0 walls to re-read); tip-audit 91/92
+  (suite receipt red = the lander's); log-lint 0 red.
 
 ## Next command (for the lander)
 `make land-check BASE=<pre-merge sha> ARGS=--precheck` — stage (a) names every dropped hunk in

@@ -106,7 +106,27 @@ already stated in ADR 0198 / LANDING.md.
   three warm runs each).
 - `check-sizes --changed 8b4a44baa`: 7 changed files, 0 over budget, `merge_audit.py` 671/700
   (evidenced).
-- Whole two-file pytest wall: see section 10 below (evidenced once the background run completes).
+- First two-file run (`test_merge_resolution_audit.py` + `test_land_precheck.py`): 45 passed,
+  1 failed in 220.15 s — the failure was `test_a_diff_that_selects_this_file_skips_it_inside_the_precheck`
+  because `scripts/scripts_inventory.json` still said 661 lines for `merge_audit.py`; `rederive.py`
+  fixed it (661 -> 671). Re-run after rederive: **46 passed in 224.76 s** (wall 225.2 s, exit 0).
+- `make verify-changed BASE=8b4a44baa`: green at 778b8320a — 371 passed, 0 failed, 1 skipped,
+  static 12.4 s + tests 425.3 s = 440.8 s (30 of 880 test files selected; MEM cap default 4000,
+  peak 1249 MB, no guard hit). The commits after it change only this worklog, STATE.md and
+  evidence/context-map.json; static checks re-run green on that final tree.
+- `static_delta --base 8b4a44baa`: PASS, 0 introduced, 11 pre-existing.
+- `check_sizes.py --changed 8b4a44baa --base 8b4a44baa`: 7 changed files, 0 over budget/ceiling,
+  `merge_audit.py` 671/700 (29 left).
+- seam: `harness.py check --fail-on-seam --base 8b4a44baa` → no seam touches detected (exit 0).
+- context-map: `context_map.py --write` → 669 docs, 517 orphans, 171 ADR orphans; `--check` green
+  (committed after docs/worklog/STATE).
+- rederive: `uv run python scripts/rederive.py` on clean tree at 778b8320a — scripts_inventory
+  661 -> 671, walls parameter-proofs (66.9 s) + scenarios (8.2 s) re-read at c640becd5, report
+  green, 0 of 4 walls to re-read at 778b8320a.
+- tip-audit --require-tip: 91/92 pass, 1 red = suite receipt stale at this tree (the lander's
+  receipt); 0 of 4 walls stale.
+- log-lint: `worklog_lint.py --repo /tmp/wt-mra1p2` — 0 red (219 logs; pass2 LOG opens with
+  `lane start`, §10 tools block present).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
@@ -117,6 +137,8 @@ already stated in ADR 0198 / LANDING.md.
 - `make lanes` — not_used (single lane in this worktree, no shared files).
 - `make log-lint` — run on own worklog (see checks).
 
-## 11. Checks (filled at commit time)
+## 11. Handoff to the review lane
 
-- pending: `verify-changed BASE=8b4a44baa`, context-map, rederive, tip-audit, pytest wall.
+- Final tree: worklog + STATE commit on top of 778b8320a (code/docs/derived pins unchanged since
+  verify-changed green); the review lane writes `reviews/merge-resolution-audit-1-pass2.json`.
+- No merge, no push; the lander owns `make land-suite` receipt and the precheck.
