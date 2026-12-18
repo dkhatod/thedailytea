@@ -49,9 +49,9 @@ Did not pay: trying to find a replacement for `base-reds-fix` through `git log -
 - **Counts at the live shared store.** At the review's review set (177 reviews) the rows move
   awaiting_rereview 4 -> 3, awaiting_superseded 12 -> 14, unverified 0. Two more review JSONs
   landed in the shared store while I ran (`workflow-eval-truth-1.json` at 21:22Z and
-  `backend-reds-at-land77-1-pass2.json` at 21:31Z), so the fresh 21:34:50Z snapshot derives
+  `backend-reds-at-land77-1-pass2.json` at 21:31Z), so the final 21:51:11Z snapshot derives
   awaiting_rereview 3 (of 5 blocked off-train kept) / awaiting_superseded 14 / unverified 0,
-  reviews_total 179.
+  reviews_total 179, register.landed_drift 0, wall_cost 373.3 s after this lane's wall re-read.
 - **Freshness: refuse any differing tip.** `stored_tip != floor` is simpler than the ancestor test
   and matches the docs' "behind/differs"; a behind tip and an unrelated orphan-floor tip both refuse
   with `STALE — snapshot at <tip>, floor <floor> — run workflow_eval`, while `--allow-behind` still
@@ -110,6 +110,9 @@ Did not pay: trying to find a replacement for `base-reds-fix` through `git log -
   reviewed tip), both under the 700 ceiling: **evidenced** (`wc -l`).
 - Manager row-8 edit moved `register.landed_drift` 1 -> 0 and fix_states landed 9 -> 10,
   tracked 1 -> 0, open_rows 6 -> 5: **evidenced** (snapshot rot block).
+- `make verify-changed BASE=8b4a44baa` green (30 passed, 78.3 s), `workflow_eval --check` exit 0,
+  sizes 4 changed / 0 over, static delta PASS, seam exit 0, log-lint 0 red, rederive 0 pins moved,
+  tip-audit 91/92 (suite receipt is the lander's): **evidenced** (runs at 27b3baa2f).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
