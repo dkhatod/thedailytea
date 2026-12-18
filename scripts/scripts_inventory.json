@@ -1136,6 +1136,7 @@
         ],
         "scripts": [
           "scripts/lanes_claims.py",
+          "scripts/lanes_ledger.py",
           "scripts/life_sources.py"
         ],
         "tests": [
@@ -1153,7 +1154,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/lanes_claims.py"
+        "via": "import from scripts/lanes_ledger.py"
       },
       "last_change": "2026-12-16"
     },
@@ -2425,7 +2426,7 @@
     "lanes": {
       "role": "view",
       "owner": "harness",
-      "lines": 140,
+      "lines": 147,
       "callers": {
         "make": [
           "lanes"
@@ -2456,12 +2457,12 @@
         "state": "live",
         "via": "import from scripts/tests/test_verdict_base.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "lanes_claims": {
       "role": "library",
       "owner": "harness",
-      "lines": 692,
+      "lines": 694,
       "callers": {
         "make": [],
         "scripts": [
@@ -2481,7 +2482,7 @@
         "state": "live",
         "via": "import from scripts/lanes.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "lanes_content": {
       "role": "library",
@@ -2509,7 +2510,7 @@
     "lanes_ledger": {
       "role": "library",
       "owner": "harness",
-      "lines": 275,
+      "lines": 522,
       "callers": {
         "make": [],
         "scripts": [
@@ -2527,6 +2528,7 @@
           "scripts/tests/test_claim_kit.py",
           "scripts/tests/test_lanes.py",
           "scripts/tests/test_lanes_check.py",
+          "scripts/tests/test_lanes_pending.py",
           "scripts/tests/test_lanes_prune.py",
           "scripts/tests/test_quick.py",
           "scripts/tests/test_static_changed.py",
@@ -2543,7 +2545,7 @@
         "state": "live",
         "via": "import from scripts/verdict_base.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "lanes_stale": {
       "role": "library",

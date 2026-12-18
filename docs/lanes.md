@@ -1,6 +1,6 @@
 ---
 governs: scripts/lanes.py scripts/lanes_claims.py scripts/lanes_ledger.py scripts/lanes_stale.py scripts/lanes_content.py
-verified: 2026-12-16
+verified: 2026-12-18
 ---
 
 # Lanes: who is editing what, right now
@@ -269,6 +269,22 @@ measured over (`0 importer(s) of 2189 text(s) surveyed`); an answer that could n
 prints `NOT MEASURED (<reason>)` — a missing index, an unreadable source, or a claim about a tree
 the indexes were not built for. The block prints no blank answer and never says `none`; it is the
 four questions a lane asks *before editing*, and each row above names what it leaves out.
+
+**The claim also answers which unlanded lanes touch the path.** After the discover block, `CLAIM`
+scans the reviewed shas in the shared checkout's `harness-local/agent-workflow/reviews/*.json`
+(resolved through `evidence.shared_checkout`, so a worktree reads the same directory), each
+resolved to its full commit with `git rev-parse --verify <sha>^{commit}`, and every `lane/*` ref
+that is not an ancestor of `origin/land/final5`. Candidates dedupe by (resolved commit, lane),
+landed candidates are dropped before the cap, and recency is the commit's committerdate — never
+the review file's mtime, which is checkout time in a fresh clone. It prints `pending  <path>: …`
+with one row per matching lane — lane name, sha, whether it is a reviewed sha or a ref tip, and
+the changed file set (up to 8 files, the rest counted). The scan is read-only and capped at 20
+unlanded candidates, newest first, printing `scanned N of M … CAPPED at 20` when it stops early.
+A path no unlanded lane touches says `no unlanded lane branch touches it`; an absent base ref,
+unreadable review file, broken lane refs (counted and listed), or sha git cannot diff is reported
+as `NOT MEASURED` / `unmeasured` instead of crashing or reading as empty — those notes print even
+when the base ref is absent. The pending answer rides on `CLAIM`; `--check` keeps its one-line
+free/held answer.
 
 **The routed set is stored with the claim, and scored against the lane's own log.** The verbs were
 printed and then forgotten, so nothing could say whether a lane used what it was handed — and that

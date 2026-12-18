@@ -302,7 +302,9 @@ def claim(lane: str | None, raws: list[str], ttl: float) -> int:
     warning = stale.expiring(record, ttl)
     if warning:
         print(warning)
-    return discovery(requested, root=ledger.ROOT)
+    code = discovery(requested, root=ledger.ROOT)
+    ledger.pending(requested)
+    return code
 
 
 def free_said(path: str, suffix: str = "") -> int:
