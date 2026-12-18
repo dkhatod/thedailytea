@@ -141,7 +141,7 @@
   static green (12.2 s) with whole-suite fallback (no static importer for
   `backend/vulture_whitelist.py`) killed by memguard exit 2 (run
   `20261218T012852-bf68579a29`), so owning + static delta PASS; sizes 13 changed / 0 over
-  budget / 1 named debt; seam 4 checks passed; `tip-audit --require-tip` **83/84** (sole red =
+  budget / 1 named debt; seam 4 checks passed; `tip-audit --require-tip` **81/82** (sole red =
   lander suite receipt, 0/4 walls STALE); log-lint own green.
 
 ## 10. Tools I did not use, and why

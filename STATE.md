@@ -51,8 +51,9 @@ followups incl. the trial merge onto `d07086b32`).
 - `context_budget --write` + `context_map --write` refreshed: always-read **13,441 B**, 5
   budget violations by design (L3 23 of 92, T1/T2/T3); map 571 docs, 419 orphan, 167 ADR orphan,
   0 ADR index link.
-- All four walls re-read green at the merged tip: **sabotage 59/59 guards bit, parameter proofs
-  17/17 proved, scenarios 49 cases, parity 76 passed**; `rederive.py` reports every pin matches,
+- All four walls green on the merged tip's inputs: **sabotage 59/59 guards bit, scenarios 49
+  cases** re-read at `9dbef2d3b`; **parameter proofs 17/17 proved, parity 76 passed** kept at
+  `2b7c427de` where their input digests did not move; `rederive.py` reports every pin matches,
   **0 of 4 walls STALE**.
 
 ## Measured at the merged tip
@@ -86,7 +87,7 @@ followups incl. the trial merge onto `d07086b32`).
   ceiling named debt (`evidence/projection/census.py` 778).
 - Seam: `harness.py check --fail-on-seam --base d07086b32` passed — seam gate executed 4 checks
   for composition, curated and schema.
-- `tip-audit --require-tip`: **83/84 checks pass**, sole red = the lander's stale suite receipt,
+- `tip-audit --require-tip`: **81/82 checks pass**, sole red = the lander's stale suite receipt,
   **0 of 4 walls STALE**.
 - `log-lint`: own log green (repo-wide lint reports pre-existing red logs in other lanes).
 - Worklog: `evidence/worklogs/lanes/agent-docs-2-trim.md` (pass-3 section appended).
