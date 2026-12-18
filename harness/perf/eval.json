@@ -17,8 +17,8 @@
   "bytes": {
     "open_edition_plan_gzip_bytes": 13301.0
   },
-  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf --record\"",
-  "commit": "dad2f9cb7c7a5574e684646dc172d229addea7f4",
+  "command": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --record\"",
+  "commit": "9eec1ee0d72332b05ec0cfb6c480b7bad3726d7a",
   "cores": 18,
   "families": {
     "compose.arrangements": {
@@ -101,6 +101,7 @@
   "rows": [
     {
       "baseline_ms": 75503.0,
+      "fixture": "",
       "id": "warm_build",
       "kind": "journey",
       "label": "warm-build",
@@ -127,6 +128,7 @@
     },
     {
       "baseline_ms": 38339.0,
+      "fixture": "",
       "id": "compose",
       "kind": "journey",
       "label": "compose",
@@ -160,6 +162,7 @@
     },
     {
       "baseline_ms": 15466.0,
+      "fixture": "",
       "id": "grab",
       "kind": "journey",
       "label": "grab",
@@ -187,6 +190,7 @@
     },
     {
       "baseline_ms": 65628.0,
+      "fixture": "",
       "id": "cold_first",
       "kind": "journey",
       "label": "cold-first",
@@ -212,7 +216,8 @@
       "x_baseline": 1.0
     },
     {
-      "baseline_ms": null,
+      "baseline_ms": 120.0,
+      "fixture": "7-page / 8-item edition",
       "id": "open_edition",
       "kind": "journey",
       "label": "open-edition",
@@ -244,15 +249,16 @@
       ],
       "share_pct": 100.0,
       "stage": "",
-      "status": "measured",
+      "status": "baseline",
       "target": 1000,
       "unit": "ms",
       "why": "",
-      "x_10x": null,
-      "x_baseline": null
+      "x_10x": 10.0,
+      "x_baseline": 1.0
     },
     {
-      "baseline_bytes": null,
+      "baseline_bytes": 13301.0,
+      "fixture": "7-page / 8-item edition (target is the 60-item frame)",
       "id": "open_edition.plan_bytes",
       "kind": "journey",
       "label": "open-edition plan bytes",
@@ -282,15 +288,16 @@
       ],
       "share_pct": 100.0,
       "stage": "",
-      "status": "measured",
+      "status": "baseline",
       "target": 45000,
       "unit": "bytes",
       "why": "",
-      "x_10x": null,
-      "x_baseline": null
+      "x_10x": 10.0,
+      "x_baseline": 1.0
     },
     {
       "baseline_ms": null,
+      "fixture": "7-page / 8-item edition",
       "id": "open_edition.ttfb",
       "kind": "stage",
       "label": "open-edition \u00b7 ttfb",
@@ -331,6 +338,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.lcp",
       "kind": "stage",
       "label": "open-edition \u00b7 lcp",
@@ -369,6 +377,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.plan",
       "kind": "stage",
       "label": "open-edition \u00b7 plan",
@@ -407,52 +416,27 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.detail",
       "kind": "stage",
       "label": "open-edition \u00b7 detail",
       "measured": true,
       "median_ci95_ms": [
-        8.3,
-        13.5
+        9.2,
+        17.3
       ],
       "metric": "",
-      "n": 44,
+      "n": 20,
       "outliers_ms": [
-        34.6,
         39.3,
-        40.1,
         49.5,
         183.3
       ],
-      "p50_ms": 9.9,
-      "p95_ms": 40.0,
+      "p50_ms": 13.1,
+      "p95_ms": 56.2,
       "parent": "open_edition",
       "pin": "",
       "samples_ms": [
-        32.4,
-        10.2,
-        6.0,
-        4.5,
-        5.8,
-        6.9,
-        5.5,
-        8.9,
-        8.1,
-        7.8,
-        7.2,
-        5.1,
-        19.2,
-        20.5,
-        8.6,
-        40.1,
-        8.3,
-        7.3,
-        7.7,
-        14.6,
-        12.2,
-        12.5,
-        34.6,
-        20.4,
         5.8,
         7.3,
         17.3,
@@ -474,7 +458,7 @@
         8.3,
         9.2
       ],
-      "share_pct": 8.2,
+      "share_pct": 10.9,
       "stage": "",
       "status": "measured",
       "target": null,
@@ -485,39 +469,26 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.plan_api",
       "kind": "stage",
       "label": "open-edition \u00b7 plan api",
       "measured": true,
       "median_ci95_ms": [
-        16.3,
-        24.4
+        21.0,
+        29.4
       ],
       "metric": "",
-      "n": 23,
+      "n": 10,
       "outliers_ms": [
-        73.9,
-        74.1,
-        97.4
+        49.6,
+        73.9
       ],
-      "p50_ms": 21.2,
-      "p95_ms": 74.1,
+      "p50_ms": 22.5,
+      "p95_ms": 63.0,
       "parent": "open_edition",
       "pin": "",
       "samples_ms": [
-        13.5,
-        97.4,
-        15.4,
-        46.0,
-        24.4,
-        13.4,
-        13.5,
-        11.4,
-        13.4,
-        20.5,
-        74.1,
-        62.2,
-        17.9,
         21.2,
         29.4,
         24.0,
@@ -529,7 +500,7 @@
         21.0,
         16.3
       ],
-      "share_pct": 17.7,
+      "share_pct": 18.8,
       "stage": "",
       "status": "measured",
       "target": null,
@@ -540,50 +511,25 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "open_edition.web",
       "kind": "stage",
       "label": "open-edition \u00b7 web",
       "measured": true,
       "median_ci95_ms": [
-        20.9,
-        29.6
+        26.6,
+        33.6
       ],
       "metric": "",
-      "n": 44,
+      "n": 20,
       "outliers_ms": [
-        74.9,
-        253.4,
-        270.3
+        253.4
       ],
-      "p50_ms": 26.6,
-      "p95_ms": 74.1,
+      "p50_ms": 29.0,
+      "p95_ms": 78.9,
       "parent": "open_edition",
       "pin": "",
       "samples_ms": [
-        270.3,
-        45.1,
-        14.6,
-        13.6,
-        23.2,
-        19.1,
-        12.5,
-        17.2,
-        21.8,
-        17.3,
-        15.7,
-        11.9,
-        68.6,
-        41.8,
-        17.6,
-        52.7,
-        18.8,
-        20.9,
-        18.5,
-        31.1,
-        21.4,
-        27.5,
-        74.9,
-        40.0,
         15.4,
         15.6,
         33.6,
@@ -605,7 +551,7 @@
         20.9,
         26.6
       ],
-      "share_pct": 22.2,
+      "share_pct": 24.2,
       "stage": "",
       "status": "measured",
       "target": null,
@@ -616,6 +562,7 @@
     },
     {
       "baseline_ms": 2070.3,
+      "fixture": "",
       "id": "compose.facts",
       "kind": "family",
       "label": "compose.facts",
@@ -640,6 +587,7 @@
     },
     {
       "baseline_ms": 805.1,
+      "fixture": "",
       "id": "compose.editorial",
       "kind": "family",
       "label": "compose.editorial",
@@ -664,6 +612,7 @@
     },
     {
       "baseline_ms": 20319.7,
+      "fixture": "",
       "id": "compose.templates",
       "kind": "family",
       "label": "compose.templates",
@@ -688,6 +637,7 @@
     },
     {
       "baseline_ms": 5175.8,
+      "fixture": "",
       "id": "compose.arrangements",
       "kind": "family",
       "label": "compose.arrangements",
@@ -712,6 +662,7 @@
     },
     {
       "baseline_ms": 2147.0,
+      "fixture": "",
       "id": "compose.crowns",
       "kind": "family",
       "label": "compose.crowns",
@@ -736,6 +687,7 @@
     },
     {
       "baseline_ms": 3028.8,
+      "fixture": "",
       "id": "compose.axes_trials",
       "kind": "family",
       "label": "compose.axes_trials",
@@ -760,6 +712,7 @@
     },
     {
       "baseline_ms": 3987.3,
+      "fixture": "",
       "id": "compose.settle_pinned",
       "kind": "family",
       "label": "compose.settle_pinned",
@@ -784,6 +737,7 @@
     },
     {
       "baseline_ms": 6747.7,
+      "fixture": "",
       "id": "compose.critic",
       "kind": "family",
       "label": "compose.critic",
@@ -808,6 +762,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "grab.source",
       "kind": "stage",
       "label": "grab \u00b7 source",
@@ -858,6 +813,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "grab.fetch",
       "kind": "stage",
       "label": "grab \u00b7 fetch",
@@ -908,6 +864,7 @@
     },
     {
       "baseline_ms": null,
+      "fixture": "",
       "id": "grab.store",
       "kind": "stage",
       "label": "grab \u00b7 store",
@@ -963,6 +920,7 @@
         10638.0,
         10537.0
       ],
+      "fixture": "",
       "id": "source.149646b1",
       "kind": "source",
       "label": "grab \u00b7 source 149646b1",
@@ -1001,6 +959,7 @@
         1393.0,
         973.0
       ],
+      "fixture": "",
       "id": "source.2d2b3640",
       "kind": "source",
       "label": "grab \u00b7 source 2d2b3640",
@@ -1039,6 +998,7 @@
         1947.0,
         1280.0
       ],
+      "fixture": "",
       "id": "source.3937a1f2",
       "kind": "source",
       "label": "grab \u00b7 source 3937a1f2",
@@ -1077,6 +1037,7 @@
         1190.0,
         818.0
       ],
+      "fixture": "",
       "id": "source.6a0cc041",
       "kind": "source",
       "label": "grab \u00b7 source 6a0cc041",
@@ -1115,6 +1076,7 @@
         1454.0,
         977.0
       ],
+      "fixture": "",
       "id": "source.77ee56da",
       "kind": "source",
       "label": "grab \u00b7 source 77ee56da",
@@ -1153,6 +1115,7 @@
         10463.0,
         9538.0
       ],
+      "fixture": "",
       "id": "source.7c992b67",
       "kind": "source",
       "label": "grab \u00b7 source 7c992b67",
@@ -1191,6 +1154,7 @@
         1396.0,
         962.0
       ],
+      "fixture": "",
       "id": "source.afb97312",
       "kind": "source",
       "label": "grab \u00b7 source afb97312",
@@ -1229,6 +1193,7 @@
         4593.0,
         3803.0
       ],
+      "fixture": "",
       "id": "source.be02a7b6",
       "kind": "source",
       "label": "grab \u00b7 source be02a7b6",
@@ -1267,6 +1232,7 @@
         1394.0,
         969.0
       ],
+      "fixture": "",
       "id": "source.c07c45fa",
       "kind": "source",
       "label": "grab \u00b7 source c07c45fa",
@@ -1305,6 +1271,7 @@
         1443.0,
         985.0
       ],
+      "fixture": "",
       "id": "source.d7a797b8",
       "kind": "source",
       "label": "grab \u00b7 source d7a797b8",
@@ -1343,6 +1310,7 @@
         10982.0,
         10305.0
       ],
+      "fixture": "",
       "id": "source.fa098d02",
       "kind": "source",
       "label": "grab \u00b7 source fa098d02",
