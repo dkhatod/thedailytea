@@ -145,9 +145,9 @@
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 420,
+      "files": 421,
       "id": "L4",
-      "measured_bytes": 3520907,
+      "measured_bytes": 3527020,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -193,9 +193,9 @@
       "adr_orphans": 168,
       "adr_readme_links": 0,
       "adr_total": 238,
-      "documents": 580,
-      "orphan_bytes": 3536178,
-      "orphan_docs": 427,
+      "documents": 581,
+      "orphan_bytes": 3542291,
+      "orphan_docs": 428,
       "reachable_from_entries": 120
     },
     "read_cut": {
@@ -218,9 +218,9 @@
       "T2": 45026,
       "T3": 47397
     },
-    "tracked_doc_bytes": 5443782,
-    "tracked_doc_files": 580,
-    "unverified_pages": 565,
+    "tracked_doc_bytes": 5449895,
+    "tracked_doc_files": 581,
+    "unverified_pages": 566,
     "verified_pages": 15
   },
   "tasks": [
@@ -413,10 +413,10 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5443782,
-    "files": 580,
-    "lines": 79121,
-    "present_files": 580
+    "bytes": 5449895,
+    "files": 581,
+    "lines": 79221,
+    "present_files": 581
   },
   "violations": [
     "L3 24 of 93 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",

@@ -490,17 +490,17 @@
     "adr_readme_links": 0,
     "adr_total": 238,
     "adr_unreachable": 185,
-    "documents": 580,
+    "documents": 581,
     "markdown_links": 402,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 169,
       "docs/archive": 7,
       "docs/harness": 26,
-      "other": 201
+      "other": 202
     },
-    "orphan_bytes": 3536178,
-    "orphan_docs": 427,
+    "orphan_bytes": 3542291,
+    "orphan_docs": 428,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -791,6 +791,7 @@
       "evidence/worklogs/lanes/ci-owner-tests-red-pass2.md",
       "evidence/worklogs/lanes/ci-owner-tests-red.md",
       "evidence/worklogs/lanes/config-explain.md",
+      "evidence/worklogs/lanes/context-budget-floor-accept-1.md",
       "evidence/worklogs/lanes/coverage-fixture-pollution.md",
       "evidence/worklogs/lanes/crew-docs.md",
       "evidence/worklogs/lanes/curated-prune-levers-2-pass2.md",
