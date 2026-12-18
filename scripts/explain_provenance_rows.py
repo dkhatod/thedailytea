@@ -627,4 +627,13 @@ PROVENANCE: tuple[Provenance, ...] = (
         "pressure, and `--record` alone certifies walls nobody read",
     ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+    Provenance(
+        "obligations",
+        "none",
+        0,
+        "manual",
+        declared="the frozen obligations spike (`harness/obligations.toml` + its runner): a "
+        "declared non-gate until a review decides whether it joins verify-static; no workflow "
+        "or gate calls it, and the reader is the lane that typed `make obligations`",
+    ),
 )

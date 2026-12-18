@@ -31,6 +31,7 @@ comes back, or if a page that ships still cites the old path.
 - How is a brief shaped, and how is an owner answered? → `TEMPLATE.md`, `ANSWERING.md`
 - What are the framework and the capacity limits? → `FRAMEWORK.md`, `CAPACITY.md`
 - Where does the reader's wait go, and how far are we from 10x? → `PERF.md` (`make eval`, `make check-perf`)
+- What is the agent-facing gate, and why is a rule with no witness refused? → `OBLIGATIONS.md`
 
 **When something is red**
 

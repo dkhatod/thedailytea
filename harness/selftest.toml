@@ -747,6 +747,17 @@ path with telemetry on. Registered rather than judged: it needs a seeded scratch
 origins, so it decides nothing; the answer is the table it prints (recorded in
 `records/studies/source-grab-10x-2026-12-17.md`), never the exit code."""
 
+[[registered]]
+entry = "scripts/obligations_check.py"
+why = """`make obligations` — the frozen obligations spike: plain-English rules whose checkers are the
+existing owned gates, each with a witness (`harness/obligations.toml`). Registered rather than
+judged because it is a declared non-gate until a review decides whether it joins verify-static,
+its default input is the real rule set rather than a fixture a `setup` can plant, and running all
+its checkers (about 25 s, of which `test_blind_inventory.py` is 20 s) would spend a large part of
+the 90 s selftest budget on a command CI does not run yet. Its refusals and mutations are owned by
+`scripts/tests/test_obligations_check.py`: digest mismatch, missing witness, unknown witness id,
+`--freeze` without a version bump, missing checker as NOT MEASURED, and `applies_to` scoping."""
+
 [[instrument]]
 name = "view"
 entry = "scripts/view.py"
