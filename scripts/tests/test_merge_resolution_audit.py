@@ -177,15 +177,24 @@ def test_an_override_makes_a_deliberate_resolution_green_only_with_a_why(
                 "why": "the 30 s holder is incompatible with the merged fixture; restored in ci76",
                 "date": "2026-12-18",
             },
+            {
+                "branch": "lane/x",
+                "path": "nope.py",
+                "hunk": 1,
+                "why": "a stale reason is reported, not a red",
+                "date": "2026-12-18",
+            },
         ],
     )
     assert merge_audit.main(["--base", base, "--tip", tip], root=repo) == 0
     out = capsys.readouterr().out
     assert "DROPPED" not in out
     assert "the 30 s holder is incompatible" in out, "the override's reason is printed, not hidden"
+    assert "merge-audit: 1 override(s) matched nothing: lane/x nope.py" in out, out
     got = _report(repo, base, tip)
     assert got.findings == ()
     assert [one.hunk for one in got.overridden] == [1, 2]
+    assert [one for one in got.stale] == ["lane/x nope.py"]
 
 
 def test_an_override_without_a_why_refuses_rather_than_blessing_the_drop(
@@ -375,3 +384,57 @@ def test_a_resolution_that_takes_the_incoming_side_drops_the_landed_widening(rep
     got = _report(repo, base)
     assert [(one.branch, one.path, one.hunk) for one in got.findings] == [("lane/a", "f.txt", 1)]
     assert got.findings[0].merge == _base(repo)
+
+
+def test_a_later_lane_re_adding_a_file_an_earlier_lane_deleted_is_not_a_finding(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rot #13's mirror: lane/a deletes a file, lane/b deliberately re-adds it.
+
+    The merged tree equals lane/b, so lane/a's deletion being undone is lane/b's visible edit,
+    not a silent resolution: 0 findings.
+    """
+    _write(repo, {"x.txt": "a file lane/a will delete\n"})
+    _commit(repo, "base: a file lane/a deletes and lane/b re-adds")
+    base = _base(repo)
+    _git(repo, "checkout", "-qb", "lane/a", "main")
+    _git(repo, "rm", "-q", "x.txt")
+    _commit(repo, "lane/a: deletes x.txt")
+    _git(repo, "checkout", "-q", "main")
+    _write(repo, {"other.txt": "main work so lane/a merges\n"})
+    _commit(repo, "main: an untouched file, so lane/a merges")
+    _git(repo, "merge", "--no-edit", "lane/a")
+    _lane(repo, "lane/b", {"x.txt": "a file lane/a will delete\n"})
+    _write(repo, {"third.txt": "work while lane/b forked\n"})
+    _commit(repo, "main: an untouched file while lane/b forked")
+    _git(repo, "merge", "--no-edit", "lane/b")
+    code = merge_audit.main(["--base", base], root=repo)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "DROPPED" not in out and "0 dropped" in out, out
+    assert _report(repo, base).findings == ()
+
+
+def test_a_later_lane_restoring_a_line_an_earlier_lane_removed_is_not_a_finding(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The line-shaped mirror: lane/a removes `two`, lane/b deliberately restores it: 0 findings."""
+    _write(repo, {"f.txt": "one\ntwo\nthree\n"})
+    _commit(repo, "base: a three-line file")
+    base = _base(repo)
+    _git(repo, "checkout", "-qb", "lane/a", "main")
+    _write(repo, {"f.txt": "one\nthree\n"})
+    _commit(repo, "lane/a: removes two")
+    _git(repo, "checkout", "-q", "main")
+    _write(repo, {"other.txt": "main work so lane/a merges\n"})
+    _commit(repo, "main: an untouched file, so lane/a merges")
+    _git(repo, "merge", "--no-edit", "lane/a")
+    _lane(repo, "lane/b", {"f.txt": "one\ntwo\nthree\n"})
+    _write(repo, {"third.txt": "work while lane/b forked\n"})
+    _commit(repo, "main: an untouched file while lane/b forked")
+    _git(repo, "merge", "--no-edit", "lane/b")
+    code = merge_audit.main(["--base", base], root=repo)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "DROPPED" not in out and "0 dropped" in out, out
+    assert _report(repo, base).findings == ()

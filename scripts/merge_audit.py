@@ -332,19 +332,24 @@ def _outward(
 
     `diff(incoming, merge)` alone would miss rot #13's own evidence — a landed lane's 30 s holder
     dropped when the last merge resolved the conflict to the incoming lane's older 6 s copy — so
-    `diff(mainline, merge)` is read too. A line the incoming lane *itself* rewrote in its own
-    diff is not a merge loss: that edit is visible in the lane's history, not silent.
+    `diff(mainline, merge)` is read too. A file or line the incoming lane *itself* added or
+    removed in its own diff is not a merge loss: that edit is visible in the lane's history, not
+    silent, whether it rewrites a line or re-adds a file / restores a line an earlier lane changed.
     """
     touch = _touch(diff(landing.lane.incoming, landing.sha, paths))
     if landing.mainline is None:
         return touch
     main = _touch(diff(landing.mainline, landing.sha, paths))
-    lane_gone, _back, lane_removed, _added = _touch(lane_files)
+    lane_gone, lane_back, lane_removed, lane_added = _touch(lane_files)
     gone, back, removed, added = _union(touch, main)
     gone = gone - lane_gone
+    back = back - lane_back
     for path, lines in lane_removed.items():
         if path in removed:
             removed[path] = removed[path] - lines
+    for path, lines in lane_added.items():
+        if path in added:
+            added[path] = added[path] - lines
     return gone, back, removed, added
 
 
@@ -581,7 +586,9 @@ def lines(got: Report) -> list[str]:
             "(STATE.md, census, report/*, size budgets, worklogs …)"
         )
     if got.stale:
-        said.append(f"merge-audit: {len(got.stale)} override(s) matched nothing: {got.stale}")
+        said.append(
+            f"merge-audit: {len(got.stale)} override(s) matched nothing: {', '.join(got.stale)}"
+        )
     if got.findings:
         said.append(
             f"merge-audit: {len(got.findings)} dropped hunk(s) across {len(got.lanes)} lane(s) — "
