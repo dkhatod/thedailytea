@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 195,
+  "count": 196,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -4180,7 +4180,7 @@
     "static_delta": {
       "role": "gate",
       "owner": "landing",
-      "lines": 341,
+      "lines": 332,
       "callers": {
         "make": [
           "verify-static-delta"
@@ -4210,7 +4210,7 @@
         "state": "live",
         "via": "make verify-static-delta"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-17"
     },
     "static_delta_env": {
       "role": "library",
@@ -4234,6 +4234,27 @@
         "via": "import from scripts/tests/test_static_delta_base_env.py"
       },
       "last_change": "2026-12-15"
+    },
+    "static_delta_guard": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 60,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/static_delta.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/static_delta.py"
+      },
+      "last_change": "2026-12-17"
     },
     "static_delta_page": {
       "role": "library",

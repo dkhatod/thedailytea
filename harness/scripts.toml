@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 195
+ceiling = 196
 measured = "2026-12-17"
 
 [scripts]
@@ -203,6 +203,7 @@ size_pins = { role = "library", owner = "sizes" }
 static_changed = { role = "gate", owner = "landing" }
 static_delta = { role = "gate", owner = "landing" }
 static_delta_env = { role = "library", owner = "landing" }
+static_delta_guard = { role = "library", owner = "landing" }
 static_delta_page = { role = "library", owner = "landing" }
 test_health = { role = "view", owner = "lake" }
 test_health_signals = { role = "library", owner = "lake" }
@@ -277,3 +278,7 @@ why = "the redundancy rule split out of test_taxonomy.py (test-taxonomy-subset l
 [[raise]]
 date = "2026-12-18"
 why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for its 700-line ceiling (verify-changed-plugin-edges lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the empty-run guard split out of static_delta.py (static-delta-current-side lane)"
