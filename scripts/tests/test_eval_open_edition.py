@@ -239,9 +239,7 @@ def test_open_edition_fixture_note_is_data_and_printed_on_row_and_ladder(
 def test_committed_snapshot_carries_the_open_edition_pin_and_targets(capsys) -> None:
     root = Path(__file__).resolve().parents[2]
     doc = json.loads((root / "harness" / "perf" / "eval.json").read_text(encoding="utf-8"))
-    pin = json.loads(
-        (root / "scripts" / "perf_baseline.json").read_text(encoding="utf-8")
-    )
+    pin = json.loads((root / "scripts" / "perf_baseline.json").read_text(encoding="utf-8"))
     by_id = {row["id"]: row for row in doc["rows"]}
     oe = by_id["open_edition"]
     assert oe["baseline_ms"] == pin["journeys"]["open_edition_p50_ms"]
