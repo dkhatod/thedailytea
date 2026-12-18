@@ -6,7 +6,8 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-17T21:21:00-05:00", "stamp": "observed", "why": "lane start: read brief, review open-edition-eval-1.json, PERF.md, eval*.py, journeys.toml, census_classes.py"}
+{"t": "2026-12-17T21:21:00-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-17T21:21:00-05:00", "stamp": "observed", "why": "read brief, review open-edition-eval-1.json, PERF.md, eval*.py, journeys.toml, census_classes.py"}
 {"t": "2026-12-17T21:26:00-05:00", "stamp": "observed", "cmd": "uv run pytest -q scripts/tests/test_eval.py::test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent scripts/tests/test_eval_open_edition.py::test_open_edition_fixture_note_is_data_and_printed_on_row_and_ladder scripts/tests/test_eval_open_edition.py::test_committed_snapshot_carries_the_open_edition_pin_and_targets", "exit": 1, "why": "red-first: 3 failed before the render/fixture/re-record changes"}
 {"t": "2026-12-17T21:29:00-05:00", "stamp": "observed", "cmd": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --record\"", "exit": 0, "why": "re-record eval.json against the pin from a clean telemetry dir"}
 {"t": "2026-12-17T21:30:00-05:00", "stamp": "observed", "cmd": "make check-perf", "exit": 0, "why": "gate green: 5 journeys, 1 byte pin, 8 family shares"}
@@ -95,3 +96,11 @@ review whole, then `docs/harness/PERF.md`, `scripts/probes/eval.py`, `eval_sourc
 - Followup 5 clean dir isolation: ~6 min (evidenced by the burst analysis + filtered counts).
 - Followup 4 data+render: ~3 min (evidenced by red-first test run + green at 0.11 s).
 - Remaining tip-audit/rederive: ~5 min (unevidenced at writing; see STATE).
+
+## 10. Tools I did not use, and why
+
+- `make find` — `wrong_shape`: the brief named the exact review, followups and files; no discovery query was needed
+- `make explain` — `not_needed`: no red gate was unclear; the followup review stated each failure and reversal
+- `make cost` — `not_needed`: every command was seconds or a reused bench snapshot, never a long suite
+- `make verdict` — `not_needed`: red-first tests and `static_delta`/seam attributed the diff without the green-base question
+- `make lanes` — `not_needed`: one lane, no shared-file claim contested in this checkout
