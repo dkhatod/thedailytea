@@ -331,7 +331,9 @@ The contracts that gate a style are in `backend/app/curated/contracts/` (the `St
 `make verify-fast` runs ruff, pyrefly, import-linter, the backend and harness fast tests and
 svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `make verify-docs` runs
 the harness seam check, `scrub` and the harness tests (`Makefile::verify-docs`). CI runs the
-Playwright `@smoke` subset, so the full local suite is not covered by that job.
+Playwright `@smoke` subset on a pull request, and the full verification — the slow Python lane,
+Vitest and the CI-eligible Playwright suite — nightly (`nightly.yml`); the files `testIgnore` drops
+(reader, gestures, page geometry) stay local-only by design.
 
 On this tip `make verify-docs` (BASE defaults to `origin/main`) is red on findings that are
 pre-existing and not yours — read the finding before assuming your diff made it. Measured at

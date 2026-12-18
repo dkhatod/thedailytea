@@ -80,12 +80,6 @@ reason = "the hook is called with None on purpose: three sites prove it reads no
 
 [[suppression]]
 file = "evidence/projection/census.py"
-kind = "missing-import"
-count = 1
-reason = "`census_classes.py` is a sibling imported by path like the scripts' sibling imports; the house-pattern missing-import ignore is free only under scripts/ and harness/, so the same ignore needs a row here"
-
-[[suppression]]
-file = "evidence/projection/census.py"
 tool = "type"
 kind = "dict-item"
 count = 1

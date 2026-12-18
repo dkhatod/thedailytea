@@ -69,12 +69,16 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   doc's code pointer names code that is there) in `verify-docs`; in CI only: `pip-audit`
   and `npm audit` (dependency vulnerabilities), `zizmor` (workflow lint), and `gitleaks`
   (secret scan of full history, complementing `scrub`). Nightly only, never on a push:
-  `deptry` (declared dependencies vs `backend/app` and `plugins/` imports), the two instrument
-  alarms, `make sabotage` (each guard fails when its subject breaks), bare `make flake-test`
-  (the flake hunt still measures), and `scripts/tests` under `scripts/known_reds.py` (the
-  pre-floor suite CI; nightly schedules `main`, out of scope).
-- **The static five, with the exact commands.** Each line is copy-pasteable: the gate's own
-  commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
+  the slow Python lane (`pytest backend/tests harness/tests -m slow` against Postgres 17, in
+  the `slow-tests` job — the same suite the `backend` job runs, so the 16 Dec ruling has a
+  runner that is not an author's laptop), `deptry` (declared dependencies vs the imports
+  `backend/app` and `plugins/` make), the
+  two instrument alarms, `make sabotage` (every guard still fails when its own subject
+  breaks) and bare `make flake-test` (the flake hunt still measures), and `scripts/tests`
+  under `scripts/known_reds.py` (the suite CI ran before the floor; nightly schedules
+  `main` and is out of this page's scope).
+- **The static five, with the exact commands.** Each line below is copy-pasteable: they are
+  the gate's own commands, flags included. `uv run ruff check .`; `uv run ruff format --check .`;
   `uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes
   'frontend/scripts/**'` (the excludes are CLI flags because pyrefly 1.3 ignores the
   `pyproject.toml` key, and untracked scratch probes under `harness-local/` are not the
@@ -110,12 +114,16 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   worktree before the first test: `uv run` there builds its own `.venv`, while the main
   checkout's editable install points at the main tree — a worktree that borrows it silently
   derives 0 routes from `load_app()` and fails four route tests that are not broken.
-- **Where the full Playwright suite runs.** Run `make verify-full` on the final
-  revision before integration. On CI, pushes and PRs run only the cases tagged
-  `@smoke` (one flow per surface, ten today) in the `e2e`
-  job of `verify.yml`, for a fail-fast signal; `nightly.yml` runs the whole
-  CI-eligible suite on `main` every night, and on demand. A nightly failure is a
-  report, not a merge gate.
+- **Where the full verification runs.** In CI, nightly. `nightly.yml` runs the whole
+  proof on a schedule (`17 8 * * *`) and on demand: the CI-eligible Playwright
+  suite, Vitest, and both Python cuts (`-m "not slow"` in `coverage`, `-m slow`
+  in `slow-tests`) against Postgres 17. A PR runs the landing floor plus
+  `verify.yml`'s jobs, which include only the cases tagged `@smoke` (one flow per
+  surface, ten today) in its `e2e` job, for a fail-fast signal. A nightly failure
+  is a report, not a merge gate. `make verify-full` stays as the local
+  one-command equivalent: the way to reproduce a nightly red without waiting a
+  day, and the only place the Playwright files that are local-only by design
+  (`testIgnore`, next bullet) run.
 - **What "CI-eligible" means.** `frontend/playwright.config.ts` names it: its
   `testIgnore` list — reader, gestures, page geometry — measures printed-page
   geometry, which differs between Linux and macOS, so those files stay
