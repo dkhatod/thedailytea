@@ -102,7 +102,8 @@ hand with its output captured: `verify-static-changed-target`, `doc-headings` an
 `context-map-check` — all three with the same message, `context-map: STALE`, because
 `evidence/context-map.json` goes stale whenever a doc file moves and `rederive.py` does not own it.
 `scripts/context_map.py --write` fixed them (`--only` each: 1/1 BITE) and the re-read wall is
-**69/69 green at 621baddf1**. **A tool that would have stopped me:** `rederive.py` running
+**69/69 green at 621baddf1**. `STATE.md` and a lane worklog count as docs for that map, so the
+last edit of a lane is: write `STATE.md`, then `context_map.py --write`, then commit both. **A tool that would have stopped me:** `rederive.py` running
 `context_map.py --write` beside the other pins (it is the one pin a doc commit stales and no
 rederive step re-derives), or `sabotage.py` writing its baseline reds to a file a lane can read.
 
