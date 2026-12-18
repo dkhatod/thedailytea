@@ -1,7 +1,8 @@
 # STATE — lane base-reds-3 (fix the pre-existing base test reds)
 
-Base = `origin/land/final5` @ `dc03238a2`; worktree `/tmp/wt-br3`; branch `lane/base-reds-3`.
-Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No merge, no push; the wide gates named in
+Started at `origin/land/final5` @ `dc03238a2`; merged the moved floor `origin/land/final5` @
+`9c079cb3b` in `a889c2a00`; worktree `/tmp/wt-br3`; branch `lane/base-reds-3`.
+Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No push; the wide gates named in
 `docs/harness/HEAD.md` were never run in this lane.
 
 ## Decisions
@@ -27,5 +28,5 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No merge, no push; the wide g
   cast and crown tests (7 passed); settings e2e 6 passed.
 
 ## Next command
-- `make verify-changed BASE=dc03238a2` then `uv run python scripts/rederive.py` on the final commit;
+- `make verify-changed BASE=9c079cb3b` then `uv run python scripts/rederive.py` on the final commit;
   `uv run python scripts/tip_audit.py --require-tip` after the worklog commit.

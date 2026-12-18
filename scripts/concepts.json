@@ -14,7 +14,7 @@
    "symbol": "Database",
    "area": "backend",
    "purpose": "Holds the engines and session factories for one process.",
-   "consumers": 39,
+   "consumers": 40,
    "lines": 31
   },
   {
@@ -44,7 +44,7 @@
    "symbol": "work_tick",
    "area": "backend",
    "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
-   "consumers": 12,
+   "consumers": 13,
    "lines": 128
   },
   {
@@ -2348,6 +2348,16 @@
    "lines": 345
   },
   {
+   "name": "score",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rhythm.py",
+   "symbol": "score",
+   "area": "backend/curated",
+   "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
+   "consumers": 20,
+   "lines": 39
+  },
+  {
    "name": "StoredVersion",
    "kind": "class",
    "path": "backend/app/curated/facts/types.py",
@@ -2376,16 +2386,6 @@
    "purpose": "State one `PictureFacts` from its parts; the measured first failure wins if unset.",
    "consumers": 19,
    "lines": 49
-  },
-  {
-   "name": "score",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rhythm.py",
-   "symbol": "score",
-   "area": "backend/curated",
-   "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
-   "consumers": 19,
-   "lines": 39
   },
   {
    "name": "contrast_ratio",
@@ -3718,6 +3718,16 @@
    "lines": 11
   },
   {
+   "name": "spreads_of",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rhythm.py",
+   "symbol": "spreads_of",
+   "area": "backend/curated",
+   "purpose": "The measured spreads, in page order.",
+   "consumers": 5,
+   "lines": 3
+  },
+  {
    "name": "stack",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page.py",
@@ -4396,16 +4406,6 @@
    "purpose": "The one shape verdict, computed from a capacity when no shape was stated.",
    "consumers": 4,
    "lines": 31
-  },
-  {
-   "name": "spreads_of",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rhythm.py",
-   "symbol": "spreads_of",
-   "area": "backend/curated",
-   "purpose": "The measured spreads, in page order.",
-   "consumers": 4,
-   "lines": 3
   },
   {
    "name": "state_breaks",
@@ -8944,7 +8944,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 30,
+   "consumers": 31,
    "lines": 7
   },
   {
