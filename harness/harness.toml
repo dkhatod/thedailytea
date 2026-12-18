@@ -289,6 +289,14 @@ tests = [
 ]
 why = "alembic executes env.py by config when the migration DB tests run `alembic upgrade head`; no import names it"
 
+[[visibility.data_edges]]
+glob = "backend/vulture_whitelist.py"
+tests = [
+  "scripts/tests/test_vulture_ratchet.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "the vulture ratchet passes the whitelist on vulture's argv; test_vulture_ratchet pins that argv and the suppression mechanisms, and no pytest imports the file"
+
 [seam_warn]
 enabled = true
 warn_paths = [
