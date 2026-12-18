@@ -1032,7 +1032,7 @@
   "backend/tests/test_onboarding_catalog.py": 35,
   "backend/tests/test_onboarding_db.py": 337,
   "backend/tests/test_onboarding_defaults_unit.py": 57,
-  "backend/tests/test_onboarding_first_db.py": 93,
+  "backend/tests/test_onboarding_first_db.py": 90,
   "backend/tests/test_onboarding_selection.py": 86,
   "backend/tests/test_onboarding_suggestions.py": 58,
   "backend/tests/test_openapi_edition_fields.py": 92,
