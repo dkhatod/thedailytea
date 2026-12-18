@@ -128,6 +128,7 @@
    "prints": 2,
    "targets": [
     "tip-audit",
+    "verify-static-changed",
     "view",
     "walls-refresh"
    ],
@@ -146,7 +147,7 @@
     "registry",
     "tip_stamps"
    ],
-   "lines": 613,
+   "lines": 592,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -155,10 +156,11 @@
    "module": "scripts/tip_stamps.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 16,
+   "prints": 19,
    "targets": [
     "land-train",
     "tip-audit",
+    "verify-static-changed",
     "walls-refresh"
    ],
    "importers": [
@@ -169,7 +171,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 357,
+   "lines": 520,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -1402,6 +1404,7 @@
    "targets": [
     "sabotage",
     "tip-audit",
+    "verify-static-changed",
     "walls-refresh"
    ],
    "importers": [
@@ -2160,10 +2163,10 @@
    ]
   },
   "tip-audit": {
-   "total": 151,
+   "total": 152,
    "code": 29,
    "docs": 4,
-   "tests": 17,
+   "tests": 18,
    "records": 101,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2213,7 +2216,8 @@
     "scripts/tests/test_tip_inputs.py",
     "scripts/tests/test_tip_stamps.py",
     "scripts/tests/test_trial_report.py",
-    "scripts/tests/test_view.py"
+    "scripts/tests/test_view.py",
+    "scripts/tests/test_wall_signal.py"
    ]
   },
   "scorecard": {
