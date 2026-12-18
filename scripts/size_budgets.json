@@ -1565,7 +1565,7 @@
   "scripts/edition_reel/tests/test_release_checks.py": 168,
   "scripts/edition_reel/tests/test_routes_fired.py": 138,
   "scripts/edition_reel/tests/test_showcase_vocabulary.py": 292,
-  "scripts/edition_reel/tests/test_stages.py": 153,
+  "scripts/edition_reel/tests/test_stages.py": 100,
   "scripts/edition_reel/tests/test_verdict_draft.py": 105,
   "scripts/edition_reel/verdict_draft.py": 147,
   "scripts/edition_reel/verdict_server.py": 120,
