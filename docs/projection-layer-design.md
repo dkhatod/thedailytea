@@ -372,8 +372,8 @@ floor):
 
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
-The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 38,
-parameter-proofs 69, scenarios 123, parity 40 paths. A change to any file in a wall's set makes that
+The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 40,
+parameter-proofs 73, scenarios 128, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
@@ -427,7 +427,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   classes 23 view / 27 one-off / 42 different, `unclassified: 0`, `views_without_ir: 0`;
   the 13-view grouping; four tools' shapes and measured page bytes; 26 `--json` flags, no
   `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1093 logic / 422 overhead); 1 800 foldable lines before byte-identity; live wall-input
-  membership (34 of the 100 universe modules are in a wall input set; `Makefile` and
+  membership (35 of the 100 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
   the old 36 cross 50 %, and on 88 each flip is 1.1 points; no view's `--brief` was written or

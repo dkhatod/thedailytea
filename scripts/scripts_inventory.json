@@ -330,7 +330,7 @@
         "state": "live",
         "via": "make verify-static"
       },
-      "last_change": null
+      "last_change": "2026-12-17"
     },
     "check_perf_rules": {
       "role": "library",
@@ -353,7 +353,7 @@
         "state": "live",
         "via": "import from scripts/check_perf.py"
       },
-      "last_change": null
+      "last_change": "2026-12-17"
     },
     "check_read_cut": {
       "role": "gate",
@@ -462,7 +462,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "check_sizes_base": {
       "role": "library",
@@ -585,7 +585,7 @@
         "state": "live",
         "via": "import from scripts/check_sizes.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "claim_kit": {
       "role": "library",
@@ -1225,7 +1225,7 @@
         "state": "live",
         "via": "import from scripts/explain_gates.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "explain_gate_selfaudit": {
       "role": "library",
@@ -1311,7 +1311,7 @@
         "state": "live",
         "via": "import from scripts/verdict_answer.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "explain_non_gates": {
       "role": "library",
@@ -1378,7 +1378,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": null
+      "last_change": "2026-12-17"
     },
     "explain_provenance": {
       "role": "library",
@@ -1422,7 +1422,7 @@
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
       },
-      "last_change": null
+      "last_change": "2026-12-17"
     },
     "explain_provenance_rows": {
       "role": "library",
@@ -1512,7 +1512,7 @@
         "state": "live",
         "via": "import from scripts/explain_shape_steps.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-17"
     },
     "explain_shape_setup": {
       "role": "library",
@@ -3944,7 +3944,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue_gates.py"
       },
-      "last_change": null
+      "last_change": "2026-12-17"
     },
     "sabotage_discovery": {
       "role": "library",
@@ -5151,7 +5151,7 @@
         "state": "live",
         "via": ".github/workflows/nightly.yml"
       },
-      "last_change": null
+      "last_change": "2026-12-16"
     },
     "worktree_provision": {
       "role": "library",
