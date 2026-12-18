@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-18T20:33:11Z",
+ "as_of": "2026-12-18T20:36:55Z",
  "as_of_date": "2026-12-18",
  "instrument": "workflow_eval",
  "metrics": {
@@ -26,10 +26,10 @@
    "post_receipt_fixes": 36
   },
   "hygiene": {
-   "branches": 1018,
-   "free_disk_gb": 44.9,
-   "lane_branches": 863,
-   "worktrees": 262
+   "branches": 1021,
+   "free_disk_gb": 44.4,
+   "lane_branches": 866,
+   "worktrees": 264
   },
   "landing": {
    "batch_size_mean": 6.33,

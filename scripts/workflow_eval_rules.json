@@ -166,7 +166,7 @@
       "metric": "hygiene.worktrees",
       "direction": "max",
       "limit": 450.0,
-      "why": "floor measured 262 git worktrees in the shared clone at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
+      "why": "floor measured 264 git worktrees in the shared clone at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
       "floor_metrics": [
         "hygiene.worktrees"
       ],
@@ -177,7 +177,7 @@
       "metric": "hygiene.branches",
       "direction": "max",
       "limit": 1000.0,
-      "why": "floor measured 1018 local branches (863 lane/*) at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
+      "why": "floor measured 1021 local branches (866 lane/*) at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
       "floor_metrics": [
         "hygiene.branches",
         "hygiene.lane_branches"
@@ -189,7 +189,7 @@
       "metric": "hygiene.free_disk_gb",
       "direction": "min",
       "limit": 15.0,
-      "why": "floor measured 44.9 GB free on the shared APFS volume at 2026-12-18; policy: sanitation alarm for a full disk, informational and kept out of top rot risks",
+      "why": "floor measured 44.4 GB free on the shared APFS volume at 2026-12-18; policy: sanitation alarm for a full disk, informational and kept out of top rot risks",
       "floor_metrics": [
         "hygiene.free_disk_gb"
       ],
