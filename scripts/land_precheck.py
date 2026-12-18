@@ -17,6 +17,13 @@ wall seconds:
   (e) `owning-tests`  the tests attributable to the diff, through `verify_changed`'s own selector
   (f) `derived-pins`  `rederive --pins-only` then prove the tree did not move
 
+A stage that ran nothing on purpose — a fallback selection, more than `MAX_TEST_FILES` test files,
+or `owning-tests` killed at its own `STAGE_TIMEOUT` budget (exit 124) — prints `skipped — …` and
+does **not** red the precheck: a bounded stage's budget is not a defect in the tree. The child
+pytest inherits `LAND_PRECHECK_DEPTH=1`, so `scripts/tests/test_land_precheck.py` skips its own
+scratch-worktree cases when the landing diff selects that file (a nested precheck would otherwise
+spawn five more trees inside one and burn the stage budget).
+
 **Reuse, not a second opinion.** The touched files come from `scripts/static_changed.py`, the
 linters are the Makefile's `SCOPED_STATIC` trio word for word, the owning tests are
 `scripts/impact.select` + `verify_changed.route` (the same call `verify_changed.py --base` makes),
@@ -36,13 +43,14 @@ uv run python scripts/land_precheck.py --base <pre-merge sha>
 make land-check BASE=<pre-merge sha> ARGS=--precheck
 ```
 
-Exit: 0 all six stages green (a skipped stage is printed as `skipped`), 1 the first red, 2 NOT
-MEASURED (no base, or a base that is not a commit sha in this repo).
+Exit: 0 all six stages green or skipped (a skipped stage is printed as `skipped`), 1 the first
+red, 2 NOT MEASURED (no base, or a base that is not a commit sha in this repo).
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import time
@@ -80,17 +88,38 @@ RED_NODEIDS = 8
 MAX_TEST_FILES = 25
 #: A stage that ran nothing on purpose says so in this prefix, so the closing line can count it.
 SKIP = "skipped — "
+#: pytest's "no tests were collected": every selected test skipped itself (e.g. under
+#: `LAND_PRECHECK_DEPTH`), which is a skip of the stage, not a defect in the tree.
+PYTEST_NO_TESTS = 5
 #: A lint or type location. ruff prints the rule `E501 Line too long` on the line *above* it and
 #: pyrefly prints the code in brackets after it, so the item is both lines and never the count.
 LOCATION = re.compile(r"\.py:\d+")
 #: What else names a red in one line: a format verdict, or the tool's own `... error` line.
 ITEM = re.compile(r"would reformat|must be formatted|\berror\b", re.IGNORECASE)
+#: A colour escape from a child that ignores `NO_COLOR` (ruff under `FORCE_COLOR`): the one-line
+#: red item is read in logs and bug reports, so it must be plain text.
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+#: What a precheck owes its children (`proc.run`'s `env` replaces, so `_child_env` merges):
+#: `LAND_PRECHECK_DEPTH` makes `scripts/tests/test_land_precheck.py` skip its five scratch-worktree
+#: cases — a scratch diff that selects that file would otherwise run a precheck inside a precheck
+#: and burn the 240 s stage budget (measured 259.7 s, exit 1 on the lane's own landing diff);
+#: `NO_COLOR` keeps a linter's escapes out of the item before `ANSI` strips them anyway.
+CHILD_ENV: dict[str, str] = {"LAND_PRECHECK_DEPTH": "1", "NO_COLOR": "1"}
+
+
+def _child_env() -> dict[str, str]:
+    """The inherited environment plus `CHILD_ENV`."""
+    return {**os.environ, **CHILD_ENV}
+
+
+def _output(ran: Ran) -> str:
+    """Both child streams, colour escapes stripped: one plain text for every line this reads."""
+    return ANSI.sub("", str(ran.stdout) + "\n" + str(ran.stderr))
 
 
 def _item(ran: Ran, limit: int = 160) -> str:
     """The one line that names *what* was red — the file and the rule, not the summary count."""
-    text = str(ran.stdout) + "\n" + str(ran.stderr)
-    lines = [one.strip() for one in text.splitlines() if one.strip()]
+    lines = [one.strip() for one in _output(ran).splitlines() if one.strip()]
     for at, one in enumerate(lines):
         if LOCATION.search(one):
             rule = lines[at - 1] if at else ""
@@ -103,8 +132,7 @@ def _item(ran: Ran, limit: int = 160) -> str:
 
 def _says(ran: Ran, prefix: str, limit: int = 160) -> str:
     """The tool's own last `prefix` line — the summary it owns, never re-worded here."""
-    text = str(ran.stdout) + "\n" + str(ran.stderr)
-    said = [one.strip() for one in text.splitlines() if one.strip().startswith(prefix)]
+    said = [one.strip() for one in _output(ran).splitlines() if one.strip().startswith(prefix)]
     return said[-1][:limit] if said else _item(ran, limit)
 
 
@@ -128,7 +156,7 @@ def stage_static(base: str, root: Path = ROOT, run: Runner = proc.run) -> tuple[
     if not files:
         return 0, f"0 python file(s) changed against {base[:9]} — nothing to lint"
     for argv, label in _linters(files):
-        ran = run(argv, cwd=root, timeout=STAGE_TIMEOUT)
+        ran = run(argv, cwd=root, env=_child_env(), timeout=STAGE_TIMEOUT)
         if ran.code != 0:
             return ran.code, f"{label} red on {len(files)} file(s): {_item(ran)}"
     return 0, f"{len(files)} changed python file(s) linted (ruff check, ruff format, pyrefly)"
@@ -142,7 +170,7 @@ def stage_doc_freshness(root: Path = ROOT, run: Runner = proc.run) -> tuple[int,
         return 0, summary
     named = [
         one.strip()
-        for one in (str(ran.stdout) + "\n" + str(ran.stderr)).splitlines()
+        for one in _output(ran).splitlines()
         if "EXPIRED" in one or "no longer in this tree" in one
     ]
     return (ran.code, f"{named[0][:120]} · {summary}" if named else summary)
@@ -193,17 +221,21 @@ def stage_owning_tests(base: str, root: Path = ROOT, run: Runner = proc.run) -> 
             f"than this precheck's {MAX_TEST_FILES}; `make land-suite` owns a selection that big"
         )
     argv = (sys.executable, "-m", "pytest", *found.tests, "-q", "-x", *DIST_FLAGS)
-    ran = run(argv, cwd=root, timeout=STAGE_TIMEOUT)
+    ran = run(argv, cwd=root, env=_child_env(), timeout=STAGE_TIMEOUT)
     if ran.code == TIMEOUT:
-        return ran.code, (
-            f"killed at the {STAGE_TIMEOUT:.0f} s stage budget on {len(found.tests)} test file(s)"
-            " — too slow for a precheck; `make land-suite` owns it"
+        return 0, (
+            f"{SKIP}owning tests exceeded the {STAGE_TIMEOUT:.0f} s precheck budget on "
+            f"{len(found.tests)} test file(s); `make land-suite` owns them"
+        )
+    if ran.code == PYTEST_NO_TESTS:
+        return 0, (
+            f"{SKIP}pytest collected no tests in the {len(found.tests)} selected file(s) — a "
+            "selected test that skips itself inside the precheck does not red it; "
+            "`make land-suite` owns them"
         )
     if ran.code != 0:
         ids = [
-            one.strip()
-            for one in (str(ran.stdout) + "\n" + str(ran.stderr)).splitlines()
-            if one.strip().startswith("FAILED ")
+            one.strip() for one in _output(ran).splitlines() if one.strip().startswith("FAILED ")
         ]
         red = "; ".join(one[:120] for one in ids[:RED_NODEIDS]) or _item(ran)
         return ran.code, f"{len(found.tests)} test file(s) attributable: {red}"

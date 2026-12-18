@@ -56,7 +56,7 @@ ratchet — I read it to decide between a target and a mode, and the answer (a n
   may only shrink; `land_check.py` already hosts three modes and "owns the argv". Cost to reverse:
   one argparse flag.
 - **The stage logic in `scripts/land_precheck.py`** (registered row + dated `[[raise]]`), because
-  `land_check.py` is 613 lines against a 700 ceiling and `rederive.py` is at 214/214.
+  `land_check.py` is 616 lines against a 700 ceiling and `rederive.py` is at 214/214.
 - **`sys.executable -m ruff|pyrefly`** instead of `uv run ruff`: same binary out of the same venv,
   0.03 s against 0.3 s, and the only form that works in a scratch worktree.
 - **The pins stage reuses `land_check.pins(pins_only=True)`** so the clean-tree refusal and the
@@ -104,18 +104,20 @@ dict. If you touch a script the precheck imports, a scratch case's selection wil
 - Precheck on the land-75 merged diff (100 `.py` files): 0.5 + 1.3 + 9.0 + 0.3 + 17.0 = **28.1 s** to
   the sixth stage; green on six stages in **41.5 s** on a 1-file landing with its pins re-derived.
 - Red latency: E501 0.1 s · expired page 4 s · failing owning test 23 s · stale pin 65 s.
-- `land_precheck.py` 328 lines, `land_check.py` 586 → 613 (ceiling 700), `rederive.py` 214 → 214.
+- `land_precheck.py` 360 lines (328 before the pass2 followups), `land_check.py` 586 → 616
+  (ceiling 700; no budget raise), `rederive.py` 214 → 214.
+- `log-lint`: base 08386e4eb carries **1** red (`verify-changed-plugin-edges-1.md`), not 6; this
+  log's §10 is now the row block (pass2), so the lane adds no red of its own.
 - Scaffolding: 1 new gate script, 1 register row, 1 dated raise row, 1 test file, 1 doc section.
 - Not measured: the peak RSS of a precheck run (a landing precheck is one pytest process, not
   `-n auto`); the effect on land-suite's first-try pass rate (that needs land-76's numbers).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
-- `make find` — `git grep -rn precheck` answered it in one call (no such verb existed).
-- `make cost` — the run I priced was the *existing* `rederive`/`static_delta` (already in the lake);
-  I timed them instead of estimating. `make explain ARGS=land-check` — read the source.
-- `make verdict`, `make reds` — the lane never ran a wide gate, so there was no inherited red to
-  attribute.
-- `make lanes CLAIM=` — no other lane was editing these files (single-file lane, no shared edits).
-- `habit` — the five commands are for a lane meeting an unknown tree; this lane's unknowns were all
-  inside `scripts/land_check.py` and `scripts/verify_changed.py`, which it read.
+- `make find` — `not_used`: `git grep -rn precheck` answered it in one call (no such verb existed).
+- `make explain` — `not_used`: read `scripts/land_check.py` and `scripts/verify_changed.py` at source.
+- `make cost` — `not_used`: timed the existing `rederive` and `static_delta` instead of estimating.
+- `make verdict` — `not_run`: the lane never ran a wide gate, so there was no inherited red.
+- `make lanes` — `not_used`: single-lane worktree, no shared edits.
+- `habit` — `not_run`: the five kit verbs answer an unknown tree; these unknowns were inside two
+  scripts the lane read.

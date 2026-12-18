@@ -89,9 +89,13 @@ def scratch_tree(tmp_path: Path, name: str) -> Iterator[tuple[Path, str]]:
 
 
 def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
-    """Run the precheck as a lander does — the verb itself, not its internals."""
+    """Run the precheck as a lander does — no `LAND_PRECHECK_DEPTH` in the environment.
+
+    The precheck itself owes that variable to its `owning-tests` child; a test that set it here
+    would hide the exact defect this pass fixes (a scratch diff selecting `test_land_precheck.py`
+    running these worktree cases from inside one).
+    """
     env = {key: value for key, value in os.environ.items() if key != "UV_PROJECT_ENVIRONMENT"}
-    env[DEPTH_ENV] = "1"
     started = time.monotonic()
     ran = proc.run(
         (sys.executable, "scripts/land_precheck.py", "--base", base),
@@ -233,7 +237,7 @@ def test_a_selection_past_the_precheck_cap_is_skipped(
     assert f"{len(tests)} of 900 test file(s)" in detail
 
 
-def test_a_killed_test_stage_is_named_as_a_stage_budget_not_a_test_failure(
+def test_a_budget_kill_in_owning_tests_is_skipped_not_a_red_defect(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from scripts import impact
@@ -242,8 +246,99 @@ def test_a_killed_test_stage_is_named_as_a_stage_budget_not_a_test_failure(
     code, detail = land_precheck.stage_owning_tests(
         "0" * 40, tmp_path, run=lambda *a, **k: Ran(code=TIMEOUT, stdout="", stderr="")
     )
-    assert code == TIMEOUT
-    assert "stage budget" in detail and "land-suite" in detail
+    assert code == 0 and detail.startswith(land_precheck.SKIP)
+    assert "precheck budget" in detail and "make land-suite" in detail
+    assert "owns" in detail
+
+
+def test_a_budget_kill_leaves_the_precheck_green_with_one_skipped_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exit 124 from the stage's own budget is a skip, not exit 1: the precheck stays green."""
+    from scripts import impact
+
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection())
+    for name, attr in _ATTR.items():
+        if name != "owning-tests":
+            monkeypatch.setattr(land_precheck, attr, lambda *a, **k: (0, "green"))
+
+    def run(argv: tuple[str, ...], **_kwargs: object) -> Ran:
+        if argv[:2] == ("git", "rev-parse"):
+            return _green(0, "0" * 40)
+        assert argv[1:4] == ("-m", "pytest", "scripts/tests/test_a.py"), argv
+        return Ran(code=TIMEOUT, stdout="", stderr="")
+
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=run) == 0
+    out = capsys.readouterr().out
+    owning = [one for one in out.splitlines() if one.startswith("land-precheck: owning-tests")]
+    assert owning and "exit 0" in owning[0] and "skipped —" in owning[0]
+    assert "red —" not in out
+    assert "green — 6 of 6" in out and "1 skipped" in out
+
+
+def test_owning_tests_child_gets_the_precheck_depth_and_no_colour_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import impact
+
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection())
+    seen: list[dict[str, object]] = []
+
+    def run(argv: tuple[str, ...], **kwargs: object) -> Ran:
+        seen.append(kwargs)
+        return _green()
+
+    assert land_precheck.stage_owning_tests("0" * 40, tmp_path, run=run)[0] == 0
+    env = seen[0].get("env")
+    assert isinstance(env, dict)
+    assert env.get("LAND_PRECHECK_DEPTH") == "1", "a nested precheck would rerun its scratch trees"
+    assert env.get("NO_COLOR") == "1"
+    assert "PATH" in env, "the child inherits the environment, not a bare dict"
+
+
+def test_the_scoped_linters_child_gets_no_colour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(land_precheck.static_changed, "changed_python", lambda base, root: ["a.py"])
+    seen: list[dict[str, object]] = []
+
+    def run(argv: tuple[str, ...], **kwargs: object) -> Ran:
+        seen.append(kwargs)
+        return _green()
+
+    assert land_precheck.stage_static("0" * 40, tmp_path, run=run)[0] == 0
+    env = seen[0].get("env")
+    assert isinstance(env, dict) and env.get("NO_COLOR") == "1"
+
+
+def test_the_one_line_red_item_has_no_colour_escapes() -> None:
+    says = Ran(
+        code=1,
+        stdout="\x1b[1m\x1b[91mE501\x1b[0m Line too long (120 > 100)\n"
+        "\x1b[1mscripts/zz_precheck_probe.py:3:101\x1b[0m E501\n",
+        stderr="",
+    )
+    item = land_precheck._item(says)
+    said = land_precheck._says(says, "static_delta:")
+    assert "\x1b" not in item and "\x1b" not in said
+    assert "E501" in item and "zz_precheck_probe.py:3" in item
+
+
+def test_owning_tests_that_all_skip_inside_the_precheck_are_skipped_not_red(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import impact
+
+    monkeypatch.setattr(impact, "select", lambda root, base: _selection())
+    ran = Ran(
+        code=5,
+        stdout="SKIPPED [1] scripts/tests/test_land_precheck.py:30: inside a scratch tree's run\n"
+        "1 skipped in 0.08s\n",
+        stderr="",
+    )
+    code, detail = land_precheck.stage_owning_tests("0" * 40, tmp_path, run=lambda *a, **k: ran)
+    assert code == 0 and detail.startswith(land_precheck.SKIP)
+    assert "collected no tests" in detail and "make land-suite" in detail
 
 
 def test_a_failing_owning_test_is_named_in_the_line(
@@ -431,3 +526,23 @@ def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
             assert _stage_line(ran, name).split("·")[1].strip() == "exit 0"
         assert "pins match this tree" in _stage_line(ran, "derived-pins")
         assert took < 90, f"a clean precheck took {took:.1f} s"
+
+
+def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Path) -> None:
+    """The precheck's child owes `LAND_PRECHECK_DEPTH=1`: without it a scratch diff that selects
+    `test_land_precheck.py` runs these worktree cases from inside one and burns the 240 s budget
+    (measured 259.7 s, exit 1 on the lane's own landing diff)."""
+    with scratch_tree(tmp_path, "depth") as (tree, base):
+        probe = tree / "scripts" / "tests" / "test_land_precheck.py"
+        probe.write_text(
+            probe.read_text(encoding="utf-8") + "\n\n# probe: a moved test file\n", encoding="utf-8"
+        )
+        _commit(tree, "probe: a test file the selector runs itself")
+        _rederive(tree)
+        _commit(tree, "chore(derived): re-derive the pins before the precheck")
+        ran, took = _precheck(tree, base)
+        assert ran.code == 0, _says(ran)
+        line = _stage_line(ran, "owning-tests")
+        assert line.split("·")[1].strip() == "exit 0", line
+        assert "skipped —" in line or "attributable, green" in line, line
+        assert took < 90, f"the nested precheck tests ran inside the precheck: {took:.1f} s"

@@ -45,7 +45,7 @@ window, a stale derived row, the owning tests of a file whose conflict was hand-
 whole suite. So after the merge and the re-derivation, **before** the suite:
 
 ```
-make land-check BASE=<pre-merge sha> ARGS=--precheck      # same verb, a seventh mode
+make land-check BASE=<pre-merge sha> ARGS=--precheck      # same verb, a fourth mode
 uv run python scripts/land_precheck.py --base <pre-merge sha>
 ```
 
@@ -53,17 +53,24 @@ Six stages, in this order, **stopping at the first red**, one line each with its
 `static` (ruff check · ruff format · pyrefly on the touched `.py` files, from `scripts/static_changed.py`) ·
 `doc-freshness` (`scripts/check_doc_freshness.py`) · `static-delta` (`scripts/static_delta.py --base`) ·
 `sizes` (`scripts/check_sizes.py --changed`) · `owning-tests` (`scripts/impact.select` +
-`verify_changed.route` — the selector `verify-changed` itself uses) · `derived-pins`
-(`land_check.pins(pins_only=True)`: census, `EXPECTED`, reachable; the report page and the wall stamps are
-still the lander's next step). Measured on the land-75 merged diff (100 touched `.py` files, 18 Dec):
-0.5 + 1.3 + 9.0 + 0.3 + 17.0 s, **41.5 s green on six stages**; a 1-line E501 is named in 0.1 s, a failing
-owning test in 23 s.
+`verify_changed.route` — the selector `verify-changed` itself uses; the child pytest gets
+`LAND_PRECHECK_DEPTH=1` so `test_land_precheck.py` skips its scratch trees when the diff selects
+it) · `derived-pins` (`land_check.pins(pins_only=True)`: census, `EXPECTED`, reachable; the report
+page and the wall stamps are still the lander's next step). Measured on the land-75 merged diff (100
+touched `.py` files, 18 Dec): static 0.5 + doc-freshness 1.3 + static-delta 9.0 + sizes 0.3 +
+owning-tests `skipped` at the 25-file cap + derived-pins 17.0 = **28.1 s to the sixth stage**; a
+1-file landing with its pins re-derived is **green on six stages in 41.5 s** (owning-tests 11.3–13.9 s,
+review-measured). A 1-line E501 is named in 0.1 s, a failing owning test in 23 s.
+**A stage-budget kill (exit 124) is not a defect:** `owning-tests` stops at its 240 s budget and
+prints `skipped — owning tests exceeded the 240 s precheck budget on N test file(s); make land-suite
+owns them`; the run exits **0** with `1 skipped` — a slow selection is the suite's job, never a red
+tree.
 
 **It is a precheck, never a gate.** `make land-check`'s six steps, its 900 s cap and `make land-suite`'s
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
 report page (commit-pinned, 150–280 s — the lander's refresh step), the whole suite when the selector falls
-back or attributes more than 25 test files (it prints `skipped` and names the count), sabotage, and the
-frontend suites. **Order matters:** commit the resolution, *then* re-derive, because a pin derived from an
+back, attributes more than 25 test files, or exceeds the 240 s owning-tests stage budget (it prints
+`skipped` and names the count or the budget), sabotage, and the frontend suites. **Order matters:** commit the resolution, *then* re-derive, because a pin derived from an
 uncommitted edit records the day before the commit and drifts the moment it lands.
 
 ## What the lander owes back

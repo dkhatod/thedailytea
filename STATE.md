@@ -1,39 +1,34 @@
-# STATE — lane/land-precheck-merged-1 (rot #4: fast merged-tree precheck)
+# STATE — lane/land-precheck-merged-1-pass2 (close the 5 review followups)
 
-**State: done at 2d829920f (tree clean, walls fresh at bd7de3139, every pin derived).**
+**State: in progress at the first pass2 commit (worktree /tmp/wt-lpm1p2, base 84aaa43c9 + floor
+08386e4eb).**
 
-## What this lane adds
+## What this pass adds
 
-- `scripts/land_precheck.py` (new, 328 lines) — six ordered bounded stages, stop at the first red,
-  one line each with exit + seconds: `static` · `doc-freshness` · `static-delta` · `sizes` ·
-  `owning-tests` · `derived-pins`. `--base <pre-merge sha>` required (exit 2 NOT MEASURED).
-- `scripts/land_check.py` — a fourth mode `--precheck` (`make land-check BASE=<pre-merge sha>
-  ARGS=--precheck`) and `pins(root, run, pins_only=True)`. Its six steps, its 900 s cap and
-  `make land-suite` are **untouched**.
-- `harness/scripts.toml` row + dated `[[raise]]`; census, scripts inventory, projection quotes and
-  size pins re-derived at the tip.
-- `scripts/tests/test_land_precheck.py` — 23 tests: injected-runner, one mutation per stage, and
-  five real scratch-worktree cases.
-- `docs/harness/LANDING.md` — "The merged-tree precheck, before the suite".
-- `evidence/worklogs/lanes/land-precheck-merged-1.md` — the work log (## LOG + §1–§10).
+- `scripts/land_precheck.py` — `owning-tests` passes `LAND_PRECHECK_DEPTH=1` and `NO_COLOR=1` to
+  its child pytest/linters; a stage-budget kill (exit 124) and pytest's exit 5 (`no tests
+  collected`) report `skipped — …` and the precheck exits 0 with "1 skipped" — not a red defect;
+  `_output` strips ANSI from every one-line red item.
+- `scripts/tests/test_land_precheck.py` — red-first unit tests for the budget kill, the child env,
+  ANSI, exit 5, plus a scratch-tree case proving a diff selecting `test_land_precheck.py` skips it
+  inside the precheck (no nested 240 s precheck).
+- `docs/harness/LANDING.md` — `--precheck` is a **fourth** mode; six stage timings incl.
+  owning-tests; budget-kill semantics.
+- `evidence/worklogs/lanes/land-precheck-merged-1.md` — §10 is the row block; `land_check.py` is
+  616 lines (586 → 616); true pre-existing log-lint red count is 1, not 6.
 
 ## Next command
 
-`make land-check BASE=<pre-merge sha> ARGS=--precheck` after the merge **and** the re-derivation;
-then `make land-suite` for the receipt. Nothing is left running.
+`uv run python -m pytest scripts/tests/test_land_precheck.py -q -p no:randomly`; then
+`scripts/rederive.py`, `verify-changed BASE=08386e4eb`, sizes/static delta/seam, `tip_audit`.
 
 ## Open questions
 
-- The five scratch-worktree cases add ~3 min to `make land-suite` (95 + 65 + 23 + 4 + 3 s). A
-  later lane could share one worktree across the four red cases.
-- On a landing whose diff is as wide as this lane's own (23 test files attributed), the
-  `owning-tests` stage is killed at its 240 s budget and says so: measured 421 s serial and 450 s
-  with the suite's own `-n auto --dist loadfile`, so the width did not buy the time and the flags
-  were reverted. `MAX_TEST_FILES = 25` is the other half of that bound.
+- The lane's own 14-file landing diff now runs `owning-tests` on 23 files with
+  `test_land_precheck.py` skipped by depth (~172 s, under the 240 s budget) — the next precheck
+  run measures it.
 
 ## Last thing that worked
 
-`uv run python scripts/verify_changed.py --base 08386e4eb` → green (static 19.7 s + tests
-421.7 s, 23 test file(s)); `scripts/rederive.py` → every pin matches this tree; `tip_audit
---require-tip` → 86/87, 0 of 4 walls STALE (the one red is the land-suite receipt, which a lane
-must not write).
+Red-first: 6 new unit tests failed before the `land_precheck.py` edit and pass after it;
+`worklog_lint.py` reports 1 red (pre-existing `verify-changed-plugin-edges-1.md`), own log green.
