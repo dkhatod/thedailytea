@@ -770,7 +770,7 @@
     "context_map": {
       "role": "view",
       "owner": "harness",
-      "lines": 525,
+      "lines": 530,
       "callers": {
         "make": [],
         "scripts": [
@@ -779,7 +779,9 @@
         "tests": [
           "scripts/tests/test_context_map.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/testing-and-deployment.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -788,7 +790,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_context_map.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "corpus_guard": {
       "role": "gate",
