@@ -45,7 +45,8 @@ the output cannot disagree:
 
 1. ``imports`` -- the reverse closure of the changed files. A deletion seeds the
    same closure from the statements still naming the path and the files that named
-   it at `base`: ``deletion (N importer(s) named it / K base-tree importer(s))``;
+   it at `base`: ``deletion (N importer(s) named it / K base-tree importer(s))``. A
+   rename maps old -> new: the new path is in `changed()` and old-path namers seed too:
 2. ``pytest`` -- the change is loaded rather than imported, and the clause names
    the loading: ``pytest (conftest covers N test file(s) under it)``,
    ``pytest (N changed test file(s) run themselves)``, ``pytest (a test helper in a
@@ -470,7 +471,7 @@ def select(root: Path, base: str) -> Selection:
     # A deletion is read *before* `not touched`: the ACMR diff above cannot see a removal, so a
     # branch that only deletes arrives here with an empty change set and would otherwise read as
     # "no python changed" -- the one answer a removal makes false.
-    removed = impact_deletion.deletions(root, base)
+    removed, renamed = impact_deletion.gone(root, base)
     edges = data_edges(root)
     matched = changed_data(root, base, edges)
     declared = declared_tests(matched, edges)
@@ -483,6 +484,10 @@ def select(root: Path, base: str) -> Selection:
     # the tree name some, and the base tree names the rest that this commit edited away.
     naming = tuple(sorted({hit for path in removed for hit in graph.importers_naming(path)}))
     base_naming = impact_deletion.base_importers(root, base, removed, graph, naming, touched)
+    deletion = ""
+    if removed and not naming and not base_naming:
+        deletion = impact_deletion.deletion_sentence(removed, naming, base_naming, MAX_LIST)
+    naming = impact_deletion.with_moved_naming(naming, graph, renamed)
     seeds = tuple(touched) + naming + base_naming
     closure = graph.reverse_closure(seeds)
     reached = {path for path in candidates if closure.reach(path) is not None}
@@ -521,14 +526,8 @@ def select(root: Path, base: str) -> Selection:
                 " tree, not about the change"
             ),
         )
-    if removed and not naming and not base_naming:
-        return replace(
-            selection,
-            fallback=(
-                f"deletion: {', '.join(removed[:MAX_LIST])} is gone and no import statement names"
-                " it, so nothing here reaches it"
-            ),
-        )
+    if deletion:
+        return replace(selection, fallback=deletion)
     # A load site a declared data edge names is attributed by that row, not handed back: the plugin
     # packages are path-opened *and* declared (`plugins/<id>/**` -> the tests that load them), and
     # this rung ran first so declaring the edge selected nothing. An undeclared one still refuses.
@@ -540,7 +539,7 @@ def select(root: Path, base: str) -> Selection:
             selection,
             fallback=f"load site: {', '.join(loaded[:MAX_LIST])} is opened by path, not imported",
         )
-    clauses: list[str] = []
+    clauses = [f"rename ({len(renamed)} moved path(s))"] if renamed else []
     if naming:
         clauses.append(f"deletion ({len(naming)} importer(s) named it)")
     if base_naming:

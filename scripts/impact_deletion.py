@@ -16,9 +16,11 @@ every graph file is a candidate. Each text is parsed by `selector_closure.import
 matched with the same `module_file_candidates` rule `importers_naming` uses -- the same question
 asked of yesterday's bytes. A tree with no deleted python file pays nothing: no git runs.
 
-**What it cannot see.** A rename is not inferred: a renamed file's old path is gone at HEAD, so a
-test renamed in the same commit as the deletion names nothing surviving and stays on the fallback,
-where it is unknowable rather than guessed. A changed layout only widens the candidates.
+**What it cannot see.** A move is mapped, not guessed: `renames()` reads git's own rename
+detection (`-M`) so a moved path's old name is still searched for stale importers while the new
+path is in `changed()`. A renamed *test* whose old path nothing names survives only through the new
+path's closure; a true removal with no namer still stays on the fallback. A changed layout only
+widens the candidates.
 """
 
 from __future__ import annotations
@@ -43,11 +45,65 @@ from tdt_test_visibility.selector_closure import (  # noqa: E402
 
 
 def deletions(root: Path, base: str) -> list[str]:
-    """The `.py` files this tree deleted against `base`: a removal changes who is reachable."""
-    argv = ("git", "diff", "--name-status", "--diff-filter=D", base, "--", "*.py")
+    """The `.py` files this tree deleted against `base`: a removal changes who is reachable.
+
+    `-M` makes rename detection explicit rather than a git-config default: a moved path is `R`
+    (see `renames()`) and never a `D`, so the two rungs cannot both answer for one file.
+    """
+    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=D", base, "--", "*.py")
     done = proc.run(argv, cwd=root)
     status = done.stdout if done.code == 0 else ""
     return sorted(line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line)
+
+
+def renames(root: Path, base: str) -> list[tuple[str, str]]:
+    """The `.py` files this tree moved against `base` as `(old, new)`, git's rename detection.
+
+    A move is invisible to the deletion rung: git classifies it `R`, so `--diff-filter=D` returns
+    nothing and a surviving file that still imports the old path is never searched. The map keeps
+    both names: the new path is in `changed()` (ACMR) and selects its own importers, and the old
+    path's namers are seeded beside it. A true removal has no entry here and keeps its fallback.
+    """
+    argv = ("git", "diff", "-M", "--name-status", "--diff-filter=R", base, "--", "*.py")
+    done = proc.run(argv, cwd=root)
+    status = done.stdout if done.code == 0 else ""
+    found: list[tuple[str, str]] = []
+    for line in status.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].startswith("R"):
+            found.append((parts[1], parts[2]))
+    return sorted(found)
+
+
+def gone(root: Path, base: str) -> tuple[list[str], list[tuple[str, str]]]:
+    """The `.py` paths this tree lost against `base`: true deletions and renames old -> new."""
+    return deletions(root, base), renames(root, base)
+
+
+def with_moved_naming(
+    naming: tuple[str, ...], graph: ModuleGraph, renamed: list[tuple[str, str]]
+) -> tuple[str, ...]:
+    """The importers still naming a moved-away path, beside the deleted paths' own namers.
+
+    Kept apart from `naming` until the deletion sentence is decided: a stale importer of a
+    renamed module must not answer for a true removal that nothing names.
+    """
+    if not renamed:
+        return naming
+    moved = {hit for old, _new in renamed for hit in graph.importers_naming(old)}
+    return tuple(sorted({*naming, *moved}))
+
+
+def deletion_sentence(
+    removed: list[str], naming: tuple[str, ...], base_naming: tuple[str, ...], limit: int
+) -> str:
+    """The unattributable-deletion sentence, or `""` when a namer answers for the removal."""
+    if not removed or naming or base_naming:
+        return ""
+    return (
+        f"deletion: {', '.join(removed[:limit])} is gone and no import statement names it, so"
+        " nothing here reaches it"
+    )
 
 
 def _git_bytes(root: Path, *args: str, input: bytes | None = None) -> bytes:
