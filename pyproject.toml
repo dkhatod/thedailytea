@@ -390,8 +390,6 @@ forbidden_modules = [
   "app.repositories",
   "app.models",
   "app.api",
-  "app.composition",
-  "app.rankers",
   "app.core",
   "app.features",
   "app.db",
@@ -447,17 +445,13 @@ type = "forbidden"
 source_modules = ["app.curated.contracts"]
 forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typeset", "app.curated.flow", "app.curated.critic"]
 
-# The new engine never leans on the direction the owner expired (design §13).
-[[tool.importlinter.contracts]]
-name = "The curated engine does not import the legacy composers"
-type = "forbidden"
-source_modules = ["app.curated"]
-forbidden_modules = ["app.composition", "app.rankers"]
-
 # The engine's stages reach no app layer. `app.curated.dev` is deliberately not a source module:
 # the dev fixtures read `app.config` and `app.db` (`backend/app/curated/dev/outcomes.py`), the one
 # documented exception. The three `app.core` edges are the flow's measured imports, named so a new
 # edge reds; the private names among them are pinned in `backend/tests/test_curated_naming.py`.
+# `app.curated.fanout` reads `Settings.compose_workers` lazily (the `TDT_COMPOSE_WORKERS` width
+# setting declared in `app.config`); that one edge is named here and in the editor and flow
+# contracts so no other curated module can reach `app.config`.
 [[tool.importlinter.contracts]]
 name = "The curated engine imports no app layer"
 type = "forbidden"
@@ -486,6 +480,7 @@ ignore_imports = [
   "app.curated.flow.accent -> app.core.picture_quality",
   "app.curated.flow.draw -> app.core.subject_mask",
   "app.curated.flow.furniture.end -> app.core.schedule",
+  "app.curated.fanout -> app.config",
 ]
 
 # The editor reads facts and contracts and states the editorial plan, nothing else: it knows no
@@ -511,6 +506,9 @@ forbidden_modules = [
   "app.curated.flow",
   "app.curated.critic",
   "app.curated.styles",
+]
+ignore_imports = [
+  "app.curated.fanout -> app.config",
 ]
 
 # The facts builder reads a stored payload and states the contracts, nothing
@@ -625,6 +623,7 @@ ignore_imports = [
   "app.curated.flow.accent -> app.core.picture_quality",
   "app.curated.flow.draw -> app.core.subject_mask",
   "app.curated.flow.furniture.end -> app.core.schedule",
+  "app.curated.fanout -> app.config",
 ]
 
 # The compose job's recorders are bound at the entry points (`worker.py`, `main.py`,
@@ -640,11 +639,9 @@ type = "forbidden"
 allow_indirect_imports = false
 source_modules = [
   "app.api",
-  "app.composition",
   "app.core",
   "app.curated",
   "app.features",
-  "app.rankers",
   "app.repositories",
   "app.services",
 ]

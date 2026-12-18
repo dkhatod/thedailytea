@@ -30,6 +30,9 @@
 {"t": "2026-12-18T08:04:02-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "pins re-derived 26.76 s; walls re-read at 2af81a331 47.24 s (scenarios 49, parity 76 passed)"}
 {"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_check_examples.py::test_the_text_this_tool_prints_does_not_change_with_json scripts/tests/test_receipt_lane.py::test_a_refused_run_records_the_wait_it_spent_before_refusing (fresh clone at d2c28fb3b)", "exit": 0, "why": "GREEN: 2 passed, 1.45 s (both RED in the floor land-suite)"}
 {"t": null, "stamp": "none", "cmd": "make log-lint (lane tree)", "exit": 0, "why": "GREEN: 0 §10 red, 0 LOG red (this block included)"}
+{"t": null, "stamp": "none", "cmd": "NO_COLOR=1 uv run lint-imports --no-logo", "exit": 0, "why": "GREEN after contract fix: Contracts: 14 kept, 0 broken (floor: Module app.composition does not exist)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_naming.py backend/tests/test_architecture.py -q", "exit": 0, "why": "GREEN: 26 passed (floor: test_duplicate_module_stems_are_a_shrink_only_ratchet red on 'cuts' 2)"}
+{"t": null, "stamp": "none", "cmd": "make land-suite (fresh clone at 90510b788)", "exit": 0, "why": "GREEN: 2282 passed, 6 skipped in 962.9 s (2 workers); digest 3838fb28997f"}
 ```
 
 ## 1. Where I started, and why there
@@ -53,6 +56,9 @@ CI run 50290626044 (PR, BASE db5085eb) and 50290616313 (push, BASE 08386e4eb) at
 - **memguard wait_s**: the shell stamped `QUEUED_AT` only after it saw `capacity=pending`; under load it could sample the plan after the helper had already rewritten it `refused`, so the row's `wait_s` was 0. The helper now writes its own whole-second wait to the plan and the shell prefers it.
 - **receipt_lane holder**: held 3 s; under load the guard process could start after the holder released, so the test now holds 30 s (killed in `finally`).
 - **ADR 0197 filename**: left as recorded (ADR is a record); licensed the old path in `scripts/doc_path_ledger.json` rather than editing a wall input.
+
+- **lint-imports (backend job)**: land-76 deleted `backend/app/composition` and `backend/app/rankers` but `[tool.importlinter]` still named them (raw `NO_COLOR=1 uv run lint-imports --no-logo` exited 1 "Module 'app.composition' does not exist"). Dropped the deleted names from the plugin forbidden list and the telemetry source list, deleted the now-empty "curated engine does not import the legacy composers" contract, and applied the reviewed-clean `lint-imports-gate-redo-1` fanout ignores (`app.curated.fanout -> app.config` in the no-app-layer, editor and flow contracts) because that lane is not on the floor. Result: `Contracts: 14 kept, 0 broken.` exit 0.
+- **duplicate module stem (backend fast tests)**: `backend/app/curated/flow/cuts.py` (added 17 Dec) collided with `critic/rules/cuts.py`; `test_duplicate_module_stems_are_a_shrink_only_ratchet` failed at the floor. Renamed it `flow/cut_tables.py` and updated the one importer (`flow/book.py`) instead of raising the allow-list.
 
 ## 4. Dead ends, with their price
 
