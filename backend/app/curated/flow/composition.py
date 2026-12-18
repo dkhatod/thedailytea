@@ -36,7 +36,7 @@ from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import Arrangement, arrange, house_night
 from .form_primitives import _desk, _floors, _groups, band_height
-from .plan import desk_of_group, palette_for_look
+from .plan_assemble import desk_of_group, palette_for_look
 from .shape_layout import ShapeResult
 
 

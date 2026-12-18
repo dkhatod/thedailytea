@@ -1,6 +1,6 @@
 """The spread rhythm over the review station's bundles: one table, one score per edition.
 
-`uv run python -m app.curated.dev.rhythm` measures every edition the station holds — the
+`uv run python -m app.curated.probes.rhythm` measures every edition the station holds — the
 fixture editions, the legacy plan of a real day, and its desk paper — with
 `app.curated.critic.rhythm`, and prints the score, the failing spreads with their page
 numbers, and the pacing series. It reads the station's own bundles

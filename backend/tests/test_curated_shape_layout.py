@@ -10,7 +10,7 @@ import pytest
 from app.curated.contracts.block_language import Block, Primitive
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.shape_layout import solve
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans

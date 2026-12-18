@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTION = ROOT / "backend/app/curated/editor/direction.py"
-PLAN = ROOT / "backend/app/curated/editor/plan.py"
+PLAN = ROOT / "backend/app/curated/editor/edition_plan.py"
 WORDS = ROOT / "backend/app/curated/styles/magazine/words.json"
 
 

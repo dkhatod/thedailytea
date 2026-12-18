@@ -19,7 +19,7 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_route import FormIds
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, legacy_picture
 

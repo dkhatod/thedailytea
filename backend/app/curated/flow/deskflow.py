@@ -22,7 +22,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
 
-from . import program, templates
+from . import page_templates, screening_room
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
@@ -300,7 +300,7 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     belongs. A desk with one item prints the marquee and no slate.
     """
     width = state.frame_width
-    lead = program.marquee(
+    lead = screening_room.marquee(
         state.style,
         state.facts,
         ids,
@@ -333,7 +333,7 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     _append_rows(
         state,
         desk,
-        program.slate(
+        screening_room.slate(
             state.style,
             state.facts,
             shown,
@@ -510,7 +510,7 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
         cuts=state.cuts,
         facts=state.facts,
         ids=tuple(ids),
-        template=templates.TEMPLATES[0],
+        template=page_templates.TEMPLATES[0],
         content_px=state.frame_width,
         column_px=state.column_width,
         gutter_px=state.gutter_px,
@@ -525,11 +525,11 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
     # A band that fills more than nine tenths of the page cannot share it with its cast, so a
     # template that opens on one is not a page this department can print (§15 rule 3).
     body_px = _body_px(state)
-    if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
+    if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
         # The crowned pass (arrange._search_crowned) asks this department to crown the lead of
         # its first-fit page: the base template is chosen exactly as it would be without the
         # sentinel, and the filler only changes the opener page's first band.
-        options = [one for one in options if one.name != templates.CROWNED_CAST]
+        options = [one for one in options if one.name != page_templates.CROWNED_CAST]
     chosen = next(
         (
             (one, height)
@@ -540,12 +540,12 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
     )
     if chosen[0] is not filler.template:
         filler = replace(filler, template=chosen[0])
-    if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
+    if state.templates.get(desk.desk_id) == page_templates.CROWNED_CAST:
         return CrownedFiller.from_filler(filler, crowns=state.crowns), chosen[1]
     return filler, chosen[1]
 
 
-def _options(state: Built, desk: DeskPlan) -> list[templates.Template]:
+def _options(state: Built, desk: DeskPlan) -> list[page_templates.Template]:
     """The templates this department's format offers, the searched one first.
 
     The search (`arrange.walked`) hands its winner in by desk id; it leads, so a template that
@@ -556,7 +556,7 @@ def _options(state: Built, desk: DeskPlan) -> list[templates.Template]:
     named = state.templates.get(desk.desk_id)
     order = [named] if named else []
     order += [one for one in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",)) if one != named]
-    return [one for name in order if (one := templates.by_name(name)) is not None]
+    return [one for name in order if (one := page_templates.by_name(name)) is not None]
 
 
 def _append_pages(
@@ -590,7 +590,7 @@ def _body_px(state: Built) -> int:
     return frame.height_px - frame.margin_top_px - frame.margin_bottom_px
 
 
-def template_reason(template: templates.Template, height_px: int, body_px: int) -> Reason | None:
+def template_reason(template: page_templates.Template, height: int, body_px: int) -> Reason | None:
     """The layout reason a department's template leaves: its name and the band's own measure.
 
     `score` is the share of the page's body box the opening band fills — what the engine measured
@@ -602,7 +602,7 @@ def template_reason(template: templates.Template, height_px: int, body_px: int) 
     return Reason(
         kind="layout",
         code="page.template",
-        params={"name": template.name, "score": round(height_px / body_px, 3)},
+        params={"name": template.name, "score": round(height / body_px, 3)},
     )
 
 

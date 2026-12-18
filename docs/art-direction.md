@@ -356,13 +356,13 @@ readings below are pointers to the modules that own them, never a second home fo
 | # | axis | 0 | 2 | 5 | what the machine reads today |
 |---:|---|---|---|---|---|
 | 1 | **Truth & completeness** (`truth_completeness`) | a number, page, item or reason contradicts the ledger or edition (once twice, wrong folio, wrong count, cut contradicts editor) | one soft disagreement (a reason misplaced, a label it does not own) | every item once in order; every number names its quantity and agrees; every reason belongs to its item | measured -- the structural rules (`critic/rules/`) and their report (`critic/report.py`); sentences in `styles/magazine/words.json` |
-| 2 | **Fit-to-story** (`fit_to_story`) | a shopping list or a thin item leads; the significant story is buried in a row | the lead is defensible but the second story is mis-sized | the lead is the day's most consequential story and the page's size and position prove it; the runner-up is clearly second | partial -- the lead facts (`critic/checks.py`); "consequential" is the editor's and owner's (`editor/score.py`, `verdicts.json`) |
+| 2 | **Fit-to-story** (`fit_to_story`) | a shopping list or a thin item leads; the significant story is buried in a row | the lead is defensible but the second story is mis-sized | the lead is the day's most consequential story and the page's size and position prove it; the runner-up is clearly second | partial -- the lead facts (`critic/checks.py`); "consequential" is the editor's and owner's (`editor/taste_score.py`, `verdicts.json`) |
 | 3 | **Hierarchy & entry** (`hierarchy_entry`) | two entry points (contested entry, two equal stills) or a flat cast of equals; no entry | one entry, but a rival title or still competes, or the cast is one size | one unmistakable entry, nothing contests it, supporting cast in at least two sizes, the eye knows where to go in 0.5 s | largely -- the rhythm reader (`critic/rhythm.py`); the correctness of the hierarchy is human (`critic.axis_score`) |
 | 4 | **Legibility & comfort** (`legibility_comfort`) | unreadable type (below floor), contrast below floor, a heading orphaned, words breaking | readable flatness: text at the floor, cramped measure, few orphans | every run clears its floor with margin, measure, leading and paragraph colour are comfortable, no orphan, no touch, texture even | partly -- type floor, contrast and art legibility (`critic/rules/text.py`, `critic/contrast.py`, `critic/art/legible.py`); the printed measure is stated by `critic.measure_off` (`critic/rules/measure.py::measure_off`, range in `styles/magazine/tokens.json`); leading and paragraph colour are not measured yet |
 | 5 | **Balance & use of space** (`balance_space`) | overflow (a box outside the frame, past the foot), a hole, slack past the limit | a hole or air that reads as accidental, columns uneven at the foot | ink balanced around the page's centre, air planned (not leftover), every column ends cleanly | largely -- space, fill, grid, air and off-page readers (`critic/rules/space.py`, `critic/fill.py`, `critic/grid.py`, `critic/art/ma.py`, `critic/art/off_page.py`); whether the air is composed is human |
 | 6 | **Variety & rhythm across the paper** (`variety_rhythm`) | the same shape or signature repeated; flat pacing (never a peak, or three) | one repeated spread or one dominant signature; pacing almost flat | alternating loud and quiet, distinct shapes, at most two peaks, no adjacent peak, every spread has its own move | partly -- neighbour repeat and the sequence reader (`critic/rules/rhythm_variety.py`, `critic/sequence.py`); the cross-issue distance is stated by `critic.variety_distance` (`critic/variety.py`) |
 | 7 | **Restraint & the house hand** (`restraint_house_hand`) | the signature everywhere (numeral, native title or dominant over-rationed), untraceable colour, decoration | a signature or a colour used once too often | one numeral a spread, one native title a page, one dominant a page, every fill traced to the palette, no decoration it cannot justify, no more of a story's quotes printed large than the cap | largely -- the art rules (`critic/art/`) and membership rules (`critic/rules/membership.py`); restraint across a whole paper is only partly read |
-| 8 | **Surprise & the picture's fit** (`surprise_picture_fit`) | passes every rule and is inert; a picture irrelevant to its story | it does its job, nothing is remembered | it stops the reader; the page surprises; the picture is the one that belongs to that story and shows its subject whole | none -- out of reach of the rules (§10-11); the honest measure is a blind panel on this axis alone (`dev/pairwise.py`) |
+| 8 | **Surprise & the picture's fit** (`surprise_picture_fit`) | passes every rule and is inert; a picture irrelevant to its story | it does its job, nothing is remembered | it stops the reader; the page surprises; the picture is the one that belongs to that story and shows its subject whole | none -- out of reach of the rules (§10-11); the honest measure is a blind panel on this axis alone (`probes/pairwise.py`) |
 
 ### What is machine-measurable now, and what needs a human or a judge
 
@@ -375,8 +375,8 @@ readings below are pointers to the modules that own them, never a second home fo
 | paragraph badness and typographic colour | not measured yet | plan line boxes and type metrics (`contracts/page_plan.py`, `contracts/type_spec.py`) | considered, not built (`critic.paragraph_badness`, `critic.typographic_colour`) |
 | hierarchy correctness (entry is the editor's lead) | partly | `critic/checks.py` lead facts beside `critic/rhythm.py` entry | considered, not built (`critic.hierarchy_match`) |
 | picture-to-story semantic fit | not measurable from facts | blind person or model judge, never derived | `critic.axis_score` on `surprise_picture_fit` |
-| surprise / "does this page stop you" | not measurable from facts | blind pairwise panel (`dev/pairwise.py`) | `critic.axis_score` on `surprise_picture_fit`; the pairwise record |
-| lead is the day's consequential story | not measurable from facts | editor reasons and the owner's verdicts | `critic.axis_score` on `fit_to_story`; owner marks (`editor/score.py`) |
+| surprise / "does this page stop you" | not measurable from facts | blind pairwise panel (`probes/pairwise.py`) | `critic.axis_score` on `surprise_picture_fit`; the pairwise record |
+| lead is the day's consequential story | not measurable from facts | editor reasons and the owner's verdicts | `critic.axis_score` on `fit_to_story`; owner marks (`editor/taste_score.py`) |
 
 ### Recording a score, and the guard that is not an objective
 
@@ -388,17 +388,17 @@ readings below are pointers to the modules that own them, never a second home fo
 - **Stated means never charged.** `critic.measure_off`, `critic.variety_distance` and
   `critic.axis_score` are stated readings: they appear in `Report.stated`, never in
   `Report.findings`, and never move `critic.badness`. Nothing new enters the walk's rank
-  (`flow/search.py::rank`), and `PROVISIONAL_WEIGHTS` stays what it is.
+  (`flow/candidate_walk.py::rank`), and `PROVISIONAL_WEIGHTS` stays what it is.
 - **`critic.badness_floor`** is a guard, not an objective. `flow/compose_settle.py::settle_winner`
   refuses a settling candidate whose badness exceeds the style's `fit.badness_floor`; the
   incumbent is kept and the refusal is stated as `critic.badness_floor` with `{badness, floor}`.
   The floor is style data and is unset until `critic-calibration-1` states the number, so the
   guard is inert until then. The walk's rank tuple has no badness key and never reads this
   guard.
-- **The calibration tool** is `dev/pairwise.py`: blind counterbalanced pairs, Bradley-Terry
+- **The calibration tool** is `probes/pairwise.py`: blind counterbalanced pairs, Bradley-Terry
   ratings with intervals, Cohen's kappa and Krippendorff's alpha, rank correlation against
   badness and each walk key, and per-rule predictiveness, proved on fixture data in
   `tests/test_curated_pairwise.py`. The calibration run itself is `critic-calibration-1`.
-- The 0-2 checklist in `dev/editors_read.py` is the editor's defect read, not this rubric; it
+- The 0-2 checklist in `probes/editors_read.py` is the editor's defect read, not this rubric; it
   stays where it is. Known false alarms and blindness are owned by
   `docs/curated-edition-page-kit.md` §11 and `docs/curated-edition-design.md` §15.

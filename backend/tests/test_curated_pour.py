@@ -17,7 +17,7 @@ from app.curated.contracts.page_plan import TextLine
 from app.curated.flow.blocks import Part
 from app.curated.flow.columns import Item
 from app.curated.flow.pieces import box_of, gap
-from app.curated.flow.plan import Edition
+from app.curated.flow.plan_assemble import Edition
 from app.curated.flow.pour import Poured, pour
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style

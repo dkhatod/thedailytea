@@ -1520,7 +1520,7 @@
   {
    "name": "make_plan",
    "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "make_plan",
    "area": "backend/curated",
    "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
@@ -1620,7 +1620,7 @@
   {
    "name": "real_day_plans",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "real_day_plans",
    "area": "backend/curated",
    "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
@@ -1790,7 +1790,7 @@
   {
    "name": "one_day_edition",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_edition",
    "area": "backend/curated",
    "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
@@ -2000,7 +2000,7 @@
   {
    "name": "_real_days",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "_real_days",
    "area": "backend/curated",
    "purpose": "Each captured day as the legacy plan, poured through the facts builder and the editor.",
@@ -2120,7 +2120,7 @@
   {
    "name": "Edition",
    "kind": "class",
-   "path": "backend/app/curated/flow/plan.py",
+   "path": "backend/app/curated/flow/plan_assemble.py",
    "symbol": "Edition",
    "area": "backend/curated",
    "purpose": "What the plan needs to name itself: the edition, its section and its item.",
@@ -2540,7 +2540,7 @@
   {
    "name": "fixture_editions",
    "kind": "function",
-   "path": "backend/app/curated/dev/fixture_inputs.py",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
    "symbol": "fixture_editions",
    "area": "backend/curated",
    "purpose": "The mockup's editorial plans, prepared for a new composition.",
@@ -2550,7 +2550,7 @@
   {
    "name": "fixture_facts",
    "kind": "function",
-   "path": "backend/app/curated/dev/fixture_inputs.py",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
    "symbol": "fixture_facts",
    "area": "backend/curated",
    "purpose": "Every item in the converted mockup, keyed by its item id.",
@@ -2590,7 +2590,7 @@
   {
    "name": "item_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "item_primitives",
    "area": "backend/curated",
    "purpose": "An unbreakable item's parts as primitives, named the way the plan names it.",
@@ -2840,7 +2840,7 @@
   {
    "name": "column_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "column_primitives",
    "area": "backend/curated",
    "purpose": "One column's primitives, and the deepest y they reach.",
@@ -3290,7 +3290,7 @@
   {
    "name": "_pixel",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "_pixel",
    "area": "backend/curated",
    "purpose": "A page coordinate as the plan states it: a whole pixel, never a half.",
@@ -3520,7 +3520,7 @@
   {
    "name": "page_plan",
    "kind": "function",
-   "path": "backend/app/curated/flow/plan.py",
+   "path": "backend/app/curated/flow/plan_assemble.py",
    "symbol": "page_plan",
    "area": "backend/curated",
    "purpose": "The plan around the pages: its provenance, its palette and its reading order.",
@@ -3530,7 +3530,7 @@
   {
    "name": "parts_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "parts_primitives",
    "area": "backend/curated",
    "purpose": "A block's parts as primitives, at the places the block measured them.",
@@ -4020,7 +4020,7 @@
   {
    "name": "PlanSet",
    "kind": "class",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "PlanSet",
    "area": "backend/curated",
    "purpose": "The incumbent and every alternate form and lead of one edition.",
@@ -4030,7 +4030,7 @@
   {
    "name": "PlanVariant",
    "kind": "class",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "PlanVariant",
    "area": "backend/curated",
    "purpose": "One whole paper the judge may choose, with the decision that made it.",
@@ -4120,7 +4120,7 @@
   {
    "name": "Spine",
    "kind": "class",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "Spine",
    "area": "backend/curated",
    "purpose": "Two columns filled independently to one bottom datum.",
@@ -4160,7 +4160,7 @@
   {
    "name": "Template",
    "kind": "class",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "Template",
    "area": "backend/curated",
    "purpose": "One page's shape: the bands that open it, and the bands that fill it.",
@@ -4370,7 +4370,7 @@
   {
    "name": "build_fixture_bundles",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "build_fixture_bundles",
    "area": "backend/curated",
    "purpose": "Every fixture edition's bundle, by edition id: the committed artifacts' content.",
@@ -4380,7 +4380,7 @@
   {
    "name": "by_name",
    "kind": "function",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "by_name",
    "area": "backend/curated",
    "purpose": "The template the plan names, or None when the style has no template by that name.",
@@ -4480,7 +4480,7 @@
   {
    "name": "desk_of_group",
    "kind": "function",
-   "path": "backend/app/curated/flow/plan.py",
+   "path": "backend/app/curated/flow/plan_assemble.py",
    "symbol": "desk_of_group",
    "area": "backend/curated",
    "purpose": "The desk a primitive's group names, or empty when it names none.",
@@ -4500,7 +4500,7 @@
   {
    "name": "editors_read",
    "kind": "function",
-   "path": "backend/app/curated/dev/editors_read.py",
+   "path": "backend/app/curated/probes/editors_read.py",
    "symbol": "editors_read",
    "area": "backend/curated",
    "purpose": "Return structured, content-free findings for defects visible in *plan*.",
@@ -4630,7 +4630,7 @@
   {
    "name": "head_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "head_primitives",
    "area": "backend/curated",
    "purpose": "The head's parts, at the content's left edge, each where its block put it.",
@@ -4840,7 +4840,7 @@
   {
    "name": "one_day_plans",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_plans",
    "area": "backend/curated",
    "purpose": "The station's one-day shape, for callers that only need plan and facts.",
@@ -5610,7 +5610,7 @@
   {
    "name": "Zone",
    "kind": "class",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "Zone",
    "area": "backend/curated",
    "purpose": "One zone of a band: the block that prints it, its span, and what it needs.",
@@ -5820,7 +5820,7 @@
   {
    "name": "_placed",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "_placed",
    "area": "backend/curated",
    "purpose": "Every item id the plan accounts for.",
@@ -5830,7 +5830,7 @@
   {
    "name": "_placements",
    "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "_placements",
    "area": "backend/curated",
    "purpose": "The printed features back in the selector's shape, for the lead emitter.",
@@ -5890,7 +5890,7 @@
   {
    "name": "accepts",
    "kind": "function",
-   "path": "backend/app/curated/flow/search.py",
+   "path": "backend/app/curated/flow/candidate_walk.py",
    "symbol": "accepts",
    "area": "backend/curated",
    "purpose": "D3: no first-tier key worsens, own key improves, edition cost within +10%.",
@@ -5930,7 +5930,7 @@
   {
    "name": "answer_key",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "answer_key",
    "area": "backend/curated",
    "purpose": "The owner's lead and picks per captured day, by day name.",
@@ -6730,7 +6730,7 @@
   {
    "name": "index_of",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "index_of",
    "area": "backend/curated",
    "purpose": "What the station's index needs from every bundle, without the pages.",
@@ -6790,7 +6790,7 @@
   {
    "name": "items_by_id",
    "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "items_by_id",
    "area": "backend/curated",
    "purpose": "The pool, keyed the way the rest of the engine names items.",
@@ -7160,7 +7160,7 @@
   {
    "name": "outer_edges",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "outer_edges",
    "area": "backend/curated",
    "purpose": "The trim edges column `number` (1-based) of `count` stands against.",
@@ -7570,7 +7570,7 @@
   {
    "name": "room_page_palette",
    "kind": "function",
-   "path": "backend/app/curated/flow/beat/room.py",
+   "path": "backend/app/curated/flow/beat/dark_room.py",
    "symbol": "room_page_palette",
    "area": "backend/curated",
    "purpose": "The room's page palette: the plan's own colours on the room's ground.",
@@ -7630,7 +7630,7 @@
   {
    "name": "rule_primitive",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "rule_primitive",
    "area": "backend/curated",
    "purpose": "The rule between two sections on one page (§7.2).",
@@ -7680,7 +7680,7 @@
   {
    "name": "score_verdicts",
    "kind": "function",
-   "path": "backend/app/curated/editor/score.py",
+   "path": "backend/app/curated/editor/taste_score.py",
    "symbol": "score_verdicts",
    "area": "backend/curated",
    "purpose": "Score one cut against the owner's verdicts, keyed by the items of that edition.",
@@ -7980,7 +7980,7 @@
   {
    "name": "wash_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/beat/room.py",
+   "path": "backend/app/curated/flow/beat/dark_room.py",
    "symbol": "wash_pages",
    "area": "backend/curated",
    "purpose": "The page after a room takes the room's colour at the style's wash share.",

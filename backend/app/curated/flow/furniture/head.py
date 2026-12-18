@@ -26,7 +26,7 @@ from app.curated.typeset import Cut
 from ..blocks import Part
 from ..errors import FlowError
 from ..keyed import Keyed
-from ..write import parts_primitives
+from ..page_primitives import parts_primitives
 from .page import render
 from .words import edition_words
 

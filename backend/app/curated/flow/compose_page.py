@@ -5,7 +5,7 @@ column after another and leaves the last column short, so a page ends on air (th
 cause of 23 failing spreads on the live day). This module composes a page the way a make-up
 editor draws a dummy instead:
 
-1. a template (`flow/templates.py`) gives the bands of the page and what each zone takes;
+1. a template (`flow/page_templates.py`) gives the bands of the page and what each zone takes;
 2. an item is chosen for each zone from the day's material, in the plan's reading order;
 3. every band is measured, and bands are stacked while the page has room;
 4. the foot is closed by copyfitting: the standfirst of a closing row keeps as many of the
@@ -35,11 +35,11 @@ from .block_layout import height_of, render
 from .blocks import Part, Slots
 from .columns import Item
 from .desks import has_still
+from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 from .pieces import box_of, item_words, picture_aspect, quote_of, src_key
 from .row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .row import _sentences as sentences_of
 from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved, without_tail_rule
-from .templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 
 #: A page is full when both its columns reach this share of the body box, and an empty band
 #: taller than this many body lines is a defect (`critic.rhythm`, the owner's numbers).

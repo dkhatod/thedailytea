@@ -8,7 +8,7 @@ from dataclasses import replace
 from .block_layout import height_of
 from .blocks import Part
 from .errors import FlowError
-from .write import _pixel
+from .page_primitives import _pixel
 
 
 def head_pages(

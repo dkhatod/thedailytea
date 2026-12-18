@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow import book, cuts_for
+from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.compose_cache import day_page
 

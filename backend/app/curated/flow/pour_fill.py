@@ -14,9 +14,9 @@ from . import compose_page
 from .blocks import Part
 from .columns import Item, fill_column, spans_columns
 from .fits import share_gaps, share_px
+from .page_primitives import column_primitives, outer_edges
 from .pour_membership import _feature_printed, _rundown_row_id, own_end
 from .pour_state import _PourState, _Taken
-from .write import column_primitives, outer_edges
 
 
 class _PourFill(_PourState):

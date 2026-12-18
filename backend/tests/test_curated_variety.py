@@ -14,8 +14,8 @@ import pytest
 
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.critic.variety import Signature, distance, matrix, parts, signature
-from app.curated.dev.review import CORPUS
-from app.curated.dev.variety import Composed, corpus, day_pairs
+from app.curated.probes.review import CORPUS
+from app.curated.probes.variety import Composed, corpus, day_pairs
 from tests.test_curated_critic_fixture import page, picture, plan_of, text
 
 # --- a small world, so the distance is proved by two plans and not by a composition ---

@@ -17,7 +17,7 @@ import pytest
 from app.curated.contracts.facts import Picture
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import PictureStretch, Style
-from app.curated.dev.review import CORPUS, build_real_bundles
+from app.curated.probes.review import CORPUS, build_real_bundles
 from app.curated.styles import load_style
 
 #: The day the manager reviewed, which has pictures with and without facts' shapes.
@@ -44,7 +44,7 @@ def real_days() -> list:
 
     The tests read the plans and pool; the unsized case copies the facts it changes.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     return list(_real_days())
 

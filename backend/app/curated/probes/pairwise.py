@@ -21,7 +21,7 @@ check it by hand:
 
 Run it with two JSON files:
 
-    uv run python -m app.curated.dev.pairwise --items items.json --verdicts verdicts.json
+    uv run python -m app.curated.probes.pairwise --items items.json --verdicts verdicts.json
 
 `items.json` is a list of `{"id", "badness", "rank": {key: value}, "findings": [code...]}`;
 `verdicts.json` is a list of `{"rater", "left", "right", "choice": "left|right|tie"}`.

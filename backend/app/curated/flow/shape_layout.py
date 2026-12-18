@@ -26,7 +26,7 @@ from .blocks import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
 from .errors import FlowError
-from .plan import palette_for_look
+from .plan_assemble import palette_for_look
 from .type_column import (
     crop_findings,
     entry_of,

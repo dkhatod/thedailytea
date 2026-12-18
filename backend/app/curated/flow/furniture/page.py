@@ -20,7 +20,7 @@ from ..block_layout import height_of
 from ..block_layout import render as render_block
 from ..blocks import BlockContext, Part
 from ..keyed import Keyed
-from ..write import parts_primitives
+from ..page_primitives import parts_primitives
 
 
 def render(

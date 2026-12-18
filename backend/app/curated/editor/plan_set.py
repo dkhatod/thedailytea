@@ -1,6 +1,6 @@
 """The incumbent and one whole plan per admissible form and lead, in the editor's order.
 
-Split out of `editor/plan.py` (which sat at its recorded budget) so the alternate batch and
+Split out of `editor/edition_plan.py` (which sat at its recorded budget) so the alternate batch and
 its order stay one small module; `plan.py` imports `make_plan_set` back.
 """
 
@@ -13,8 +13,7 @@ from app.curated.contracts.style import Style
 from app.curated.fanout import Executor
 
 from .direction import printed_items
-from .lead import eligible_leads
-from .plan import (
+from .edition_plan import (
     PlanSet,
     PlanVariant,
     _lead_reason,
@@ -22,6 +21,7 @@ from .plan import (
     items_by_id,
     make_plan,
 )
+from .lead import eligible_leads
 from .route import select_routes
 from .types import Edition
 

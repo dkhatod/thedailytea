@@ -153,7 +153,7 @@ def test_a_duplicate_stem_is_reported_with_both_paths() -> None:
     """The failure message names where the two files live, not only the stem."""
     stems = _duplicate_stems()
     assert "plan" in stems, "the measurement is looking at the wrong directory"
-    assert stems["plan"] == ["editor/plan.py", "flow/plan.py"]
+    assert stems["plan"] == ["editor/edition_plan.py", "flow/plan_assemble.py"]
     assert all(where for where in stems.values()), "a duplicate with no path is not actionable"
 
 

@@ -75,7 +75,7 @@ nothing there.
 
 - `LongRead.quotes` keeps its meaning and now reads `editor.quotes.quote_blocks`, so the paced read
   and the cap can never disagree about how many quotations a story holds.
-- `flow/write.py` stamps a box item's `kind` and `block_index` on its text primitive, as a line run
+- `flow/page_primitives.py` stamps a box item's `kind` and `block_index` on its text primitive, as a line run
   already did. The plan grows in truth, not in shape: no new field, and the reader ignores both.
 
 ## Alternatives considered

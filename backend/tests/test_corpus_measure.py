@@ -137,7 +137,7 @@ async def test_the_tool_measures_every_item_and_its_picture() -> None:
 
 
 async def test_the_tool_writes_through_dev_measured_and_will_not_replace(tmp_path: Path) -> None:
-    from app.curated.dev import measured as measured_module
+    from app.curated.probes import measured as measured_module
 
     tool = _tool()
     document, _stats = await tool.measure_day(

@@ -4,8 +4,8 @@
 later model is checked against. `item_reads` is the record; this is the read over it, joining
 each edition's frozen `composer_plan` to the opens:
 
-    uv run python -m app.curated.dev.outcomes --user dkat
-    uv run python -m app.curated.dev.outcomes --user dkat --editions 30
+    uv run python -m app.curated.probes.outcomes --user dkat
+    uv run python -m app.curated.probes.outcomes --user dkat --editions 30
 
 Evidence tooling, not product code: it starts no route, writes no file, holds no state, and
 prints counts and ids only. No title, deck, body or url is read, and nothing logs an item.

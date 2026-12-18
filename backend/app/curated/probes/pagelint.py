@@ -6,7 +6,7 @@ a lane that shoots a sheet carrying one has spent the owner's eye review on a bu
 machine could have caught. The rules are the critic's (this module judges nothing); this
 is the gate that turns their findings into a verdict:
 
-    uv run --project backend python -m app.curated.dev.pagelint
+    uv run --project backend python -m app.curated.probes.pagelint
 
 It composes exactly what the review station shoots — every fixture edition and every
 corpus day, as the legacy paper and as the desk paper, in every frame the style declares,
@@ -31,10 +31,10 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 from app.curated.critic import check
 from app.curated.critic.rhythm import score as rhythm_score
-from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
-from app.curated.dev.review import _corpus_plans, _placed, _station_goodbye
 from app.curated.errors import Refusal
 from app.curated.flow import FlowError, compose, cuts_for
+from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
+from app.curated.probes.review import _corpus_plans, _placed, _station_goodbye
 from app.curated.styles import load_style
 
 #: The debt file travels with the code: a row is counted only when it is still true.
@@ -188,7 +188,7 @@ def _editions(style: Style) -> list[tuple[str, EditorialPlan, dict[str, ItemFact
 
 def _real_days(style: Style) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     """Each captured day as the legacy paper and as the desk paper, when the corpus exists."""
-    from app.curated.dev.review import CORPUS
+    from app.curated.probes.review import CORPUS
 
     if not CORPUS.is_dir():
         return []

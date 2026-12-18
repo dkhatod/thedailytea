@@ -10,7 +10,7 @@ Relevant code: `backend/app/curated/flow/`
 - Style rows are designer data under `backend/app/curated/styles/`, not code (`AGENTS.md`).
 
 ## Call/data flow
-- `backend/app/services/curated_compose.py` owns the product path: `backend/app/curated/editor/` -> `backend/app/curated/flow/book.py::compose` per frame -> `backend/app/curated/critic/`; `backend/app/curated/dev/` holds fixtures, not shipping code.
+- `backend/app/services/curated_compose.py` owns the product path: `backend/app/curated/editor/` -> `backend/app/curated/flow/book.py::compose` per frame -> `backend/app/curated/critic/`; `backend/app/curated/probes/` holds fixtures, not shipping code.
 
 ## Tests and commands
 - `uv run lint-imports` — the curated import contracts.

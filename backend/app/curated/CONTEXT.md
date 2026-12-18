@@ -10,7 +10,7 @@ Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `ba
 - `pyproject.toml` `[tool.importlinter]` owns this directory's boundaries; `harness/harness.toml` owns the gated doc trigger.
 
 ## Call/data flow
-- `backend/app/services/curated_compose.py` owns the path: pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` -> `critic.critique` -> `edition_writer`; `backend/app/curated/dev/` holds review fixtures.
+- `backend/app/services/curated_compose.py` owns the path: pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` -> `critic.critique` -> `edition_writer`; `backend/app/curated/probes/` holds review fixtures.
 
 ## Tests and commands
 - `uv run lint-imports`

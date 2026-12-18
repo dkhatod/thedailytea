@@ -23,8 +23,8 @@ from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .exhibit_shots import printable
+from .page_primitives import item_primitives
 from .pieces import body_items, src_key
-from .write import item_primitives
 
 #: The groups a story's own ink rides on a reading page.
 OWN_GROUPS = ("body:", "pull:", "caption:")

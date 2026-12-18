@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.space import OVERLAP_PX
-from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
 from app.curated.flow.columns import Item, Kind, fill_column
+from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.styles import load_style
 
 STYLE = load_style()

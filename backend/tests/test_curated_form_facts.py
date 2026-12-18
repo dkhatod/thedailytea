@@ -17,8 +17,8 @@ from pydantic import ValidationError
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 from app.curated.contracts.tokens import TokenSheet
-from app.curated.dev.review import CORPUS as _REAL_CORPUS
 from app.curated.facts import StoredVersion, build_facts
+from app.curated.probes.review import CORPUS as _REAL_CORPUS
 from app.curated.styles import load_style, style_document
 
 ROOT = Path(__file__).resolve().parents[2]

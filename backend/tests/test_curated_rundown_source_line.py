@@ -24,8 +24,8 @@ pytestmark = pytest.mark.slow
 
 def _live_panel() -> tuple[str, EditorialPlan, dict[str, ItemFacts]]:
     """The live day's end panel: the printed text and the facts, or nothing without a corpus."""
-    from app.curated.dev.review import _real_days
     from app.curated.flow import book
+    from app.curated.probes.review import _real_days
 
     style = load_style()
     live = next((day for day in _real_days() if day[0].startswith("live")), None)
@@ -49,7 +49,7 @@ def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
     line a source — `BBC News, 24 more` — so every item stays reachable. The panel carries them,
     each line grouped by its printed source name (one row for the three AniList feeds).
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     if not any(day[0].startswith("live") for day in _real_days()):
         return  # the open corpus is private and absent
@@ -79,7 +79,7 @@ def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
     only pointer to 22 items. The host is the source's own statement (ADR-0095), so the row
     prints `theverge.com, 10 more` and never a name the paper invented.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     if not any(day[0].startswith("live") for day in _real_days()):
         return  # the open corpus is private and absent
@@ -104,8 +104,8 @@ def test_the_phone_back_cover_keeps_air_between_its_head_and_its_first_source_ro
     The back form gives the rows 24 px of air below the head. Keep2 briefly spent that
     air on the folio; the room now comes from the rows that M1 merges instead.
     """
-    from app.curated.dev.review import _real_days
     from app.curated.flow import book
+    from app.curated.probes.review import _real_days
 
     live = next((day for day in _real_days() if day[0].startswith("live")), None)
     if live is None:
@@ -146,8 +146,8 @@ def test_the_phone_back_cover_keeps_its_last_source_row_clear_of_the_folio() -> 
     a host name across two. The rows may be closer together, but the paper's own number must
     stay readable. Ids only: no source text or item content leaves the process.
     """
-    from app.curated.dev.review import _real_days
     from app.curated.flow import book
+    from app.curated.probes.review import _real_days
 
     live = next((day for day in _real_days() if day[0].startswith("live")), None)
     if live is None:

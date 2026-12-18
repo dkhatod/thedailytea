@@ -8,12 +8,12 @@
 - **Related:** `harness-local/agent-workflow/records/studies/curated-prune-2026-12-16.md` (probe,
   data and the re-run at `8c4d8e04f` under `after/`); `docs/decisions.md` (14 December 2026: "a
   budget is an input, never a percentage of work performed"); `docs/composition-engine.md` §3;
-  `backend/app/curated/flow/arrange.py`, `flow/search.py`, `flow/deskflow.py`.
+  `backend/app/curated/flow/arrange.py`, `flow/candidate_walk.py`, `flow/deskflow.py`.
 
 ## Context
 
 Amendment 16 §1 makes the template family one of the candidates the curated walk composes:
-`search.templates` in `flow/search.py`, called once from `arrange.walked`. The study
+`search.templates` in `flow/candidate_walk.py`, called once from `arrange.walked`. The study
 `curated-prune-2026-12-16` measured it over five warm 16-source issues (pool 199,
 `composer='curated'`), and a re-run at base `8c4d8e04f` on a fresh scratch DB reproduced every
 number:
@@ -79,7 +79,7 @@ number:
 
 ## Alternatives considered
 
-- **Delete the template machinery entirely** (`flow/templates.py`, `TEMPLATE_ORDER`, first fit):
+- **Delete the template machinery entirely** (`flow/page_templates.py`, `TEMPLATE_ORDER`, first fit):
   rejected — departments still print first-fit templates and state `page.template`; only the
   whole-paper search over them is the dead cost.
 - **Skip the family and drop its composes from `composed_calls`** (control: budget 10 → 2, 8 of 10

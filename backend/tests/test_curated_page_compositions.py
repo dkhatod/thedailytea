@@ -24,12 +24,12 @@ import pytest
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
-from app.curated.dev import review
-from app.curated.dev.day_source import MEASURED as CORPUS
-from app.curated.dev.review import one_day_edition
 from app.curated.flow.desk_compositions import (
     CHOSEN,
 )
+from app.curated.probes import review
+from app.curated.probes.day_source import MEASURED as CORPUS
+from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
 

@@ -194,7 +194,7 @@ Flow reads the record in four places, and each place takes one value:
 | move | flow reads it at | what changes |
 |---|---|---|
 | `poster_cover` | `flow/furniture/covers.py:140` `choose_cover` | a seventh `CoverLayout`, `poster-lead`, tried first when the move is on |
-| `day_accent` | `flow/plan.py::page_plan` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
+| `day_accent` | `flow/plan_assemble.py::page_plan` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
 | `breathing_page` | `flow/sections.py` `build`, then `flow/pour.py` | one head-only `Section` at the recorded slot |
 | `quote_spread` | `flow/sections.py` opener head | the opener prints the quote above the title |
 
@@ -414,7 +414,7 @@ one before it.
 **Phase 1 — the record, with every move off.** Scope: the type, the builder, the reason kind,
 the plan field. No page changes.
 Files: `contracts/common.py` (`"art"`), `contracts/editorial.py` (`ArtMove`,
-`ArtDirection`, `EditorialPlan.art`), `editor/direction.py`, `editor/plan.py` (call it).
+`ArtDirection`, `EditorialPlan.art`), `editor/direction.py`, `editor/edition_plan.py` (call it).
 Tests, red first: `backend/tests/test_curated_direction.py` — two moves of one code are
 refused; all four codes are present on a plan; a rundown edition states four refusals; the
 same plan gives the same record twice; **and the strongest test: every stored corpus plan
@@ -422,7 +422,7 @@ composes to a byte-identical `PagePlan` with the record attached**, because all 
 are off.
 
 **Phase 2 — flow reads the record.** Scope: four readers, each behind a move that is off.
-Files: `flow/furniture/covers.py` (`poster-lead`), `flow/plan.py` (`palette(style, art)`),
+Files: `flow/furniture/covers.py` (`poster-lead`), `flow/plan_assemble.py` (`palette(style, art)`),
 `flow/sections.py` (the breath section, the quote opener), `flow/pour.py` (the slot).
 Tests, red first: `backend/tests/test_curated_covers.py` gains a poster case and a
 "no poster on a portrait still" case; `backend/tests/test_curated_direction.py` gains the

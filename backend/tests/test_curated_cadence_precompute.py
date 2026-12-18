@@ -20,7 +20,7 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor import plan as editor_plan
+from app.curated.editor import edition_plan as editor_plan
 from app.curated.editor import select as editor_select
 from app.curated.editor import signals
 from app.curated.editor.select import select

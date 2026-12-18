@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.editor.types import Edition
 from app.curated.flow.book import compose
 from app.curated.flow.lead import compose_lead

@@ -40,7 +40,7 @@ from typing import Any
 
 import httpx
 
-from app.curated.dev import measured
+from app.curated.probes import measured
 from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget
 from app.services.picture_sizes import (
     Decoded,

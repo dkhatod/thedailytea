@@ -59,8 +59,8 @@ Three consequences hold everywhere below:
 | # | Stage | Entry point | It decides |
 |---|---|---|---|
 | 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
-| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py::make_plan`) | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/edition_plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
+| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/edition_plan.py::make_plan`) | The incumbent plan and every admissible form and lead of the day, as variants. |
 | 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
 | 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
 | 6 | Pour | `flow.pour.pour` (`flow/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
@@ -73,7 +73,7 @@ Three consequences hold everywhere below:
 | 13 | Page end | `flow.page_end_mark.mark_cut_stories` (`flow/page_end_mark.py::mark_cut_stories`), `flow.page_end.fill_last_page` (`flow/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
 | 15 | Colophon | `flow.book._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
-| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.page_names.align_folios` (`flow/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
+| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.page_names.align_folios` (`flow/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan_assemble.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
 
@@ -122,7 +122,7 @@ carries (for example the poster-cover margin) are still code constants in `edito
 ## 3. The plan set and the walk
 
 `make_plan_set` builds the incumbent and every admissible variant: another form, another lead
-(`editor/plan.py:595`). The book then composes each candidate at every scale step:
+(`editor/edition_plan.py:595`). The book then composes each candidate at every scale step:
 
 - `compose` walks `style.fit.scale_steps` (`flow/book.py:71-96`), composes one candidate at one step
   through `_compose_at` (`flow/book.py:324`), and keeps the cheapest edition by `_cost`
@@ -130,7 +130,7 @@ carries (for example the poster-cover margin) are still code constants in `edito
   the end panel needs, weighted by the style. A strictly cheaper step has to beat the incumbent;
   `scale_step` records the winner on the plan.
 - Per desk the walk asks `arrange.walked` (`flow/arrange.py:129`) for its arrangement and
-  `flow.search.rank` (`flow/search.py:315`) for the ranked candidates. The judge is the critic's
+  `flow.search.rank` (`flow/candidate_walk.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
@@ -268,7 +268,7 @@ of pouring the row past the foot of its column.
 
 The editorial plan owns a ledger of every number the paper prints (`contracts/editorial.py`). The book
 adds the figures its own pages measured (`ledger_with`), the colophon's figures join it additively, and
-`flow/plan.py` stamps the numbers a page's text actually prints back into the plan. A page's count
+`flow/plan_assemble.py` stamps the numbers a page's text actually prints back into the plan. A page's count
 reads the ledger, never its own words (ADR-0088 amendment 10 §1).
 
 The critic is an outside judge: it reads a `PagePlan` and the style, and states structured findings,

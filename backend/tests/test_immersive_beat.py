@@ -310,7 +310,7 @@ def test_the_wash_follows_the_room_at_the_styles_own_share() -> None:
     """
     from app.curated.contracts.common import mix
     from app.curated.contracts.page_plan import Page
-    from app.curated.flow.beat.room import room_page_palette, wash_pages
+    from app.curated.flow.beat.dark_room import room_page_palette, wash_pages
     from app.curated.styles import load_style
 
     style = load_style("magazine")

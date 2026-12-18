@@ -20,13 +20,13 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Primitive as PagePrimitive
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
-from app.curated.dev.review import one_day_edition
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow import compose
 from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
+from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 from tests.test_curated_editor_corpus import requires_corpus

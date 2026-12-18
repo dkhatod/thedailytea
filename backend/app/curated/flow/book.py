@@ -61,7 +61,7 @@ from .page_names import (
     align_folios,
 )
 from .pieces import src_key
-from .plan import page_plan
+from .plan_assemble import page_plan
 from .pour import pour
 from .sections import build, lead_on_cover
 from .settlement import settled_plan
@@ -285,13 +285,13 @@ def compose(
         costs one composition, where searching for it again cost the whole walk (measured 86%
         of an edition's work). The search's own reasons ride along unchanged.
         """
-        from . import arrange, search
+        from . import arrange, candidate_walk
 
         chosen = first.settled(settled)
         if chosen is None:  # pragma: no cover - `again` only calls this when a choice exists
             raise FlowError("the settled paper has no choice to recompose")
         chosen = arrange.scored(style, chosen, settled, facts)
-        paper, _at = search.rank(
+        paper, _at = candidate_walk.rank(
             style,
             settled,
             facts,
@@ -490,7 +490,7 @@ def _compose_at(
     body = list(poured.pages)
     # The room's lingering: the page a dark room leaves behind takes the room's own colour at the
     # wash share (beat.json `wash_mix`), and fades — the next page is paper.
-    from .beat.room import wash_pages
+    from .beat.dark_room import wash_pages
 
     body = wash_pages(style, body)
     recipe = RecipePass.start(

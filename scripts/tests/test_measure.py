@@ -74,7 +74,7 @@ def test_the_map_is_derived_from_the_tree_not_written_by_hand(tmp_path: Path) ->
 
 
 def test_a_number_printed_by_a_helper_counts_as_the_reporter_printing_it(tmp_path: Path) -> None:
-    """`dev/rhythm.py` prints `join(report(...))`: the numbers are one function away, and real."""
+    """`probes/rhythm.py` prints `join(report(...))`: numbers one call away, and real."""
     rows = measure.scored(measure.build(_tree(tmp_path)), "widget")
     assert [row.kind for row in rows if row.path == "scripts/widget_census.py"] == ["reporter"]
 
@@ -96,9 +96,9 @@ def test_the_test_that_pins_a_number_is_a_row_and_says_what_it_pins(tmp_path: Pa
 def test_spreads_names_the_reporter_and_a_command_that_runs_with_no_input() -> None:
     rows = measure.scored(measure.build(ROOT), "spreads")
     best = rows[0]
-    assert best.path == "backend/app/curated/dev/rhythm.py"
+    assert best.path == "backend/app/curated/probes/rhythm.py"
     assert best.kind == "reporter"
-    assert best.command == "uv run python -m app.curated.dev.rhythm"
+    assert best.command == "uv run python -m app.curated.probes.rhythm"
     assert " <" not in best.command, "a lane must be able to type this line and get the number"
     assert best.line > 0
 

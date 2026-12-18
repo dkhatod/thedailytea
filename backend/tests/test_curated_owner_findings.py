@@ -23,7 +23,7 @@ def _pages() -> list[dict]:
     if not BUNDLE.exists():
         pytest.skip(
             "the local review bundle is not in this checkout; rebuild it with "
-            "python -m app.curated.dev.review to run the owner's evidence checks"
+            "python -m app.curated.probes.review to run the owner's evidence checks"
         )
     bundle = json.loads(BUNDLE.read_text())
     return next(

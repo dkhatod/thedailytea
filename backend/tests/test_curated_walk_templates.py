@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.flow import arrange, arrangement_offer, axes, search
+from app.curated.flow import arrange, arrangement_offer, axes, candidate_walk
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
@@ -38,7 +38,7 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
 
     counts: Counter[str] = Counter()
     allowance: list[int] = []
-    real_templates = search.templates
+    real_templates = candidate_walk.templates
     real_trials = axes.trials
 
     @wraps(real_templates)
@@ -62,7 +62,7 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
     def judge(one: Any, _frame: Any) -> tuple[float, ...]:
         return (1.0, 1.0, 1.0, 0.0, 1.0)
 
-    monkeypatch.setattr(search, "templates", counting_templates)
+    monkeypatch.setattr(candidate_walk, "templates", counting_templates)
     monkeypatch.setattr(axes, "trials", counting_trials)
     arrange.walked(
         style=style,
@@ -75,8 +75,8 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
         cost=cost,
         judge=judge,
     )
-    family = sum(len(names) for names in search.templates_for(plan).values())
-    arrangements = len(search.candidates(plan, style))
+    family = sum(len(names) for names in candidate_walk.templates_for(plan).values())
+    arrangements = len(candidate_walk.candidates(plan, style))
     declined = len(arrangement_offer.arrangement_offers(plan, style)) - arrangements
     expected = int((arrangements + declined + family) * len(steps) * 0.10)
     assert counts["template_calls"] == 0, "the walk spent a template candidate"

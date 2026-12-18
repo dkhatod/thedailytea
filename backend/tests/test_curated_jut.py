@@ -19,8 +19,8 @@ from app.curated.flow.beat import BeatPool, negotiate_beat
 from app.curated.flow.beat.jut import apply_jut
 from app.curated.flow.blocks import Part
 from app.curated.flow.columns import Item
+from app.curated.flow.page_primitives import column_primitives, outer_edges
 from app.curated.flow.section_types import Section
-from app.curated.flow.write import column_primitives, outer_edges
 from tests.test_immersive_beat import beat_style, frame, measured, still
 
 TRIM = (794, 1123)

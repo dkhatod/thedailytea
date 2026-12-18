@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.curated.contracts.common import Reason
-from app.curated.flow import budget, compose_settle, fill_ladder, search, settle_ends
+from app.curated.flow import budget, candidate_walk, compose_settle, fill_ladder, settle_ends
 from app.curated.flow.book import compose as compose_book
 from app.curated.flow.choices import Candidate, Composed
 from app.curated.styles import load_style
@@ -142,9 +142,11 @@ def test_the_arrangement_walk_stops_at_the_budget(monkeypatch: Any) -> None:
         composed.append(step)
         return paper
 
-    monkeypatch.setattr(search, "candidates", lambda _plan, _style: [{"news": "a"}, {"news": "b"}])
+    monkeypatch.setattr(
+        candidate_walk, "candidates", lambda _plan, _style: [{"news": "a"}, {"news": "b"}]
+    )
     with budget.use(0.0, clock=lambda: 0.0) as active:
-        _best, tried = search.arrangements(
+        _best, tried = candidate_walk.arrangements(
             style, plan, facts, {}, frame, [1.0], compose_at, lambda *_a: 0.0, None
         )
     assert active is not None
@@ -165,9 +167,9 @@ def test_the_template_walk_stops_at_the_budget(monkeypatch: Any) -> None:
         composed.append(step)
         return paper
 
-    monkeypatch.setattr(search, "templates_for", lambda _plan: {"news": ("a", "b")})
+    monkeypatch.setattr(candidate_walk, "templates_for", lambda _plan: {"news": ("a", "b")})
     with budget.use(0.0, clock=lambda: 0.0) as active:
-        chosen, out, _rank = search.templates(
+        chosen, out, _rank = candidate_walk.templates(
             style,
             plan,
             facts,
@@ -200,7 +202,7 @@ def test_the_crowned_walk_stops_at_its_loop_head_on_the_budget() -> None:
 
     judge = Judge()
     with budget.use(0.0, clock=lambda: 0.0) as active:
-        chosen, out, _rank = search.crowns(
+        chosen, out, _rank = candidate_walk.crowns(
             style,
             plan,
             facts,
@@ -234,7 +236,7 @@ def test_each_crown_trial_is_guarded_at_the_loop_head() -> None:
         return 0.5
 
     with budget.use(0.0, clock=lambda: 0.0) as active:
-        found = search.crown_one_page(
+        found = candidate_walk.crown_one_page(
             style,
             plan,
             facts,
@@ -272,7 +274,7 @@ def test_the_scale_walk_stops_at_the_budget() -> None:
         return paper
 
     with budget.use(0.0, clock=lambda: 0.0) as active:
-        out, step = search.best_at(
+        out, step = candidate_walk.best_at(
             style, plan, facts, {}, frame, [1.0, 2.0], candidate, compose_at, lambda *_a: 0.0
         )
     assert active is not None

@@ -272,11 +272,11 @@ def test_a_video_lead_prints_on_the_cover_alone() -> None:
     what is left of that lead is its reasons' notes and its pairing line. The `watch` block
     still serves a video that is not the lead, which the style names per section.
     """
-    from app.curated.dev.review import CORPUS, _real_days
     from app.curated.flow import book
     from app.curated.flow.book import cuts_for
     from app.curated.flow.desk_words import head_name
     from app.curated.flow.section_types import SECTION_LEAD
+    from app.curated.probes.review import CORPUS, _real_days
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")

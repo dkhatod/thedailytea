@@ -2,8 +2,8 @@
 
 Reports only; it moves nothing. A family is two or more members sharing the last word of their
 name — components by CamelCase (`Card`: `ReaderCard.svelte`, `SourceCard.svelte`) and Python
-modules by the last `_`-separated word of the filename stem (`plan`: `composition/plan.py`,
-`curated/editor/plan.py`, `curated/flow/plan.py`; `memo`: `breaks_memo.py`, `render_memo.py`). A
+modules by the last `_`-separated word of the filename stem (`band`: `facts/band.py`,
+`flow/band.py`). A
 shared word is the question "does this already exist?" that `make find TERM=<term>` cannot be
 asked until a lane knows the word.
 

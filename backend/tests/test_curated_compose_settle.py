@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 
 from app.curated.critic.rhythm import score as rhythm_score
-from app.curated.dev import review
 from app.curated.flow import arrange, book
+from app.curated.probes import review
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 

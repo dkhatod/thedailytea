@@ -3,7 +3,7 @@
 The walk is greedy: arrangements, then the editorial variants (form and lead), then cover
 layouts, then the crown last because it reacts to the final plan. The template family is not
 composed: it never beat the incumbent arrangement in the measured walk (ADR-0088 amendment 38).
-`flow/search.py` owns the bounded search bodies; this module orchestrates the axes and keeps
+`flow/candidate_walk.py` owns the bounded search bodies; this module orchestrates the axes and keeps
 thin aliases for callers that learned the helpers here. Nothing draws, and the critic is never
 imported: the caller hands in a judge, a cost and (for the whole-paper contour) its reason
 builder.
@@ -22,10 +22,10 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import axes, axes_batch, compose_batch, paper_shape, search
+from . import axes, axes_batch, candidate_walk, compose_batch, paper_shape
 from . import budget as compose_budget
+from . import flatplan_predict as score_flow
 from . import memo as memo_mod
-from . import score as score_flow
 from .arrange_compat import (
     ComposeAt,
     Judge,
@@ -46,8 +46,8 @@ from .arrangement_offer import CHOSEN, declined_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .errors import FlowError
+from .page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 from .stage_timer import OnStage, timed
-from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 from .walk_reasons import _comparison as _comparison
 
 __all__ = [
@@ -177,7 +177,7 @@ def walked(
     reused_steps: list[int] = []
 
     with timed(on_stage, "compose.arrangements"):
-        best, tried = search.arrangements(
+        best, tried = candidate_walk.arrangements(
             style,
             seed,
             facts,
@@ -194,7 +194,7 @@ def walked(
     composed_calls += declined_offers(seed, style) * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     with timed(on_stage, "compose.crowns"):
-        candidate, composed, rank = search.crowns(
+        candidate, composed, rank = candidate_walk.crowns(
             style,
             seed,
             facts,
@@ -220,11 +220,11 @@ def walked(
         budgeted, notes = axes.trials(
             variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
         )
-        initial_rank = rank
+        anchor = rank
 
         def rank_trial(index: int) -> tuple[int, tuple[float, ...], PagePlan | None]:
             trial, axis = budgeted[index]
-            paper, trial_rank = search.rank(
+            paper, trial_rank = candidate_walk.rank(
                 style,
                 seed,
                 facts,
@@ -237,7 +237,7 @@ def walked(
                 trial,
                 pinned_step=pinned,
             )
-            kept = paper if search.accepts(initial_rank, trial_rank, slot=axis.slot) else None
+            kept = paper if candidate_walk.accepts(anchor, trial_rank, slot=axis.slot) else None
             return index, trial_rank, kept
 
         precomputed = axes_batch.precompute_ranks(
@@ -251,15 +251,15 @@ def walked(
                 break
             if paper_shape.declines_trial(candidate, trial, style, facts, tried):
                 continue
-            if index in precomputed and rank == initial_rank:
+            if index in precomputed and rank == anchor:
                 trial_rank, paper = precomputed[index]
                 composed_calls += 1
                 bucket = step_costs.setdefault(identity_of(trial), {})
                 bucket[pinned] = -trial_rank[1]
-                if paper is None and search.accepts(rank, trial_rank, slot=axis.slot):
+                if paper is None and candidate_walk.accepts(rank, trial_rank, slot=axis.slot):
                     raise FlowError("fan-out rank lost the paper of an accepted trial")
             else:
-                paper, trial_rank = search.rank(
+                paper, trial_rank = candidate_walk.rank(
                     style,
                     seed,
                     facts,
@@ -272,7 +272,7 @@ def walked(
                     trial,
                     pinned_step=pinned,
                 )
-            if not search.accepts(rank, trial_rank, slot=axis.slot):
+            if not candidate_walk.accepts(rank, trial_rank, slot=axis.slot):
                 continue
             if paper is None:  # pragma: no cover - the precomputed rank keeps the paper
                 raise FlowError("the axis trial that won has no paper")

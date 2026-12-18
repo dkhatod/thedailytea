@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.facts import BodyBlock
-from app.curated.dev.review import CORPUS
 from app.curated.facts.body import (
     Body,
     _list_removal,
@@ -27,6 +26,7 @@ from app.curated.facts.body import (
 )
 from app.curated.facts.body_chrome import page_chrome
 from app.curated.facts.body_summary import BRIEF_LABELS
+from app.curated.probes.review import CORPUS
 from tests.curated_editor_fixtures import legacy_picture
 
 ROOT = Path(__file__).resolve().parents[2]

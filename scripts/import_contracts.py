@@ -196,7 +196,7 @@ def contracted_paths(root: Path = ROOT) -> tuple[tuple[str, ...], bool]:
 def contracted_packages(root: Path = ROOT) -> tuple[tuple[str, ...], bool]:
     """Directories of the top-level packages holding the modules a contract names.
 
-    A contract forbids an import chain, not one file: `app.curated.dev.outcomes -> app.config ->
+    A contract forbids an import chain, not one file: `app.curated.probes.outcomes -> app.config ->
     app.composition` broke the curated-composers contract when only `backend/app/config.py`
     changed, and the file-scoped prefixes above could not see it. Every module the chain can pass
     through lives under the contracted module's top-level package (`backend/app/` here), so a

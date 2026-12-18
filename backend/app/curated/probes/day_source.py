@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from app.curated.dev import measured as measured_overlay
+from app.curated.probes import measured as measured_overlay
 
 ROOT = Path(__file__).resolve().parents[4]
 

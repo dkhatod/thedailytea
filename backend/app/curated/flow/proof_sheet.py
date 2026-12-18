@@ -42,7 +42,7 @@ from .blocks import BlockContext, Part
 from .feature_page import strongest
 from .film_words import _channel_line, _edge_word, _fact_line_short, _frame_width  # noqa: F401
 from .form_primitives import _lines, _text
-from .write import _pixel, parts_primitives
+from .page_primitives import _pixel, parts_primitives
 
 #: The two blocks a sheet is drawn from: a frame (its still and its edge print) and the words
 #: on paper under the strip.

@@ -32,7 +32,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.dev.review import (
+from app.curated.probes.review import (
     CORPUS,
     INDEX_NAME,
     build_fixture_bundles,

@@ -66,7 +66,7 @@ _ = next_page_url  # unused function (backend/app/plugins/feedpages.py:14)
 # calls it and the calibration lane runs it, while vulture scans `backend/app` only.
 # Test/consumer-facing API false positive (same mechanism as `law_share`).
 blind_pairs = None
-_ = blind_pairs  # unused function (backend/app/curated/dev/pairwise.py:102)
+_ = blind_pairs  # unused function (backend/app/curated/probes/pairwise.py:102)
 
 # `paper_summary` / `probe_debt` / `probe_scorecard` / `result_record` — the completeness
 # service's public readings; `scripts/probes/grab_probe.py` and the DB tests call them from

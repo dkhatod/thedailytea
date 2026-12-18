@@ -90,9 +90,9 @@ def test_a_night_cover_leaves_no_hole_at_its_foot() -> None:
     band 14 px and left the rest as a hole. The paper's own furniture page is the measure: a
     cover's last band stands no higher than the contents' by more than `FOOT_HOLE_PX`.
     """
-    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow import compose
     from app.curated.flow.book import cuts_for
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")
@@ -141,7 +141,7 @@ def test_a_composed_cover_never_parts_a_row(monkeypatch: pytest.MonkeyPatch) -> 
     The fixture bundle composes every mockup edition in both frames, so this walks the covers
     the style actually makes rather than a hand-built page.
     """
-    from app.curated.dev.review import build_fixture_bundles
+    from app.curated.probes.review import build_fixture_bundles
 
     calls = _spread_calls(monkeypatch, build_fixture_bundles)
     assert calls, "no cover spread its air: the fixture states no cover"
@@ -217,7 +217,7 @@ def _flush_contacts(page: Page) -> list[tuple[Primitive, Primitive]]:
 def _desk_pages() -> Iterator[tuple[str, str, Page]]:
     """Every page of every captured desk day, in both frames, composed now."""
     from app.curated.critic.rhythm import score
-    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")

@@ -28,7 +28,7 @@ from app.curated.editor import (
 from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
 from app.curated.editor.modes import mode_of, ways_in
 from app.curated.editor.order import rundown
-from app.curated.editor.score import score_verdicts
+from app.curated.editor.taste_score import score_verdicts
 from tests.curated_editor_fixtures import (
     DAY,
     WHEN,

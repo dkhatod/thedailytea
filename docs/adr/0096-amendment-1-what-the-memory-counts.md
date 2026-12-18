@@ -302,7 +302,7 @@ opens on the paper's history; this amendment splits the two values by the questi
 `source_cadence`), `Memory` is **what the reader did** (opened, finished, passed, dismissed, series
 read). One fact keeps one home (rule 4). The move is free: ADR-0096 phase 2 has not landed
 (`contracts/common.py:17`), and the two consumers are `select.eligible`
-(`editor/select.py:66-70`) and `dev/outcomes.py`.
+(`editor/select.py:66-70`) and `probes/outcomes.py`.
 
 ### 5.2 Where the editor reads it
 
@@ -663,7 +663,7 @@ Recommendation first in each answer. Q1 changes phase 4 and the code list in §6
   `backend/app/curated/editor/stories.py:63-131`, `backend/app/curated/editor/ledger.py:126-140`,
   `backend/app/curated/contracts/editorial.py:131-156,220-266,337-383`,
   `backend/app/curated/contracts/common.py:17,44-70`, `backend/app/curated/contracts/page_plan.py:255`,
-  `backend/app/curated/dev/outcomes.py:1-63`,
+  `backend/app/curated/probes/outcomes.py:1-63`,
   `backend/migrations/versions/20261022_0900_0010_item_reads.py:24-56`,
   `frontend/src/lib/reader/state.svelte.ts:601-640`,
   `frontend/src/lib/reader/ArticleReader.svelte:487-497,645-660`,

@@ -16,7 +16,7 @@ from app.curated.contracts.facts import recorded_refusal
 from app.curated.contracts.page_plan import Primitive
 
 from .compose_page import DOMINANT_SHARE, PageFiller
-from .write import item_primitives
+from .page_primitives import item_primitives
 
 
 def carries_a_dominant(parts: Sequence[Primitive], content_px: int, body_px: int) -> bool:

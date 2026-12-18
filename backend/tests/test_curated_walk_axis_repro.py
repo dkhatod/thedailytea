@@ -18,7 +18,7 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import AxisSpec
-from app.curated.flow import arrange, axes, search
+from app.curated.flow import arrange, axes, candidate_walk
 from app.curated.flow.choices import Candidate
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
@@ -179,7 +179,7 @@ def test_printed_shape_names_every_candidate_field() -> None:
     day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})
     plan = make_plan(day, cut_rule=style.body_cut, style=style)
     facts = {item.item_id: item for item in day.pool}
-    offers = search.candidates(plan, style)
+    offers = candidate_walk.candidates(plan, style)
     incumbent = Candidate(dict(offers[0]), {}, {}, plan)
 
     def alike(trial: Candidate) -> bool:

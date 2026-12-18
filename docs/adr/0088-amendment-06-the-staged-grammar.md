@@ -4,8 +4,8 @@
 - **Related:** ADR-0088 (the curated engine), ADR-0088 amendment 05 (the crowned cast, and the
   stated-not-failed precedent), `docs/curated-edition-design.md` §12.4 (space and the heft law),
   §12.9 (the reader's path), §15 (the spread grammar, the staged grammar, the judges, the round's
-  judge), `backend/app/curated/flow/templates.py` (`Spine`, `TILE_SPINE`, `CELL_SPINE`,
-  `BRIEF_SPINE`), `flow/spine.py` (`SPINE_HOLE_PX`, `MAX_FILL_ROWS`), `flow/program.py`,
+  judge), `backend/app/curated/flow/page_templates.py` (`Spine`, `TILE_SPINE`, `CELL_SPINE`,
+  `BRIEF_SPINE`), `flow/spine.py` (`SPINE_HOLE_PX`, `MAX_FILL_ROWS`), `flow/screening_room.py`,
   `flow/exhibit.py`, `flow/arrange.py` (the crowd floor's acceptance test), `critic/fill.py`
   (`CELL_HOLE_PX`, `cell_holes`, `checkerboards`, `counterpoint`), `critic/piece.py` (`group_id`,
   `COMPOUND_STEMS`), `critic/rhythm.py` (`STATED_CODES`, `CAST_CODE`),

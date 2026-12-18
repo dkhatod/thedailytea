@@ -141,7 +141,7 @@ def test_the_conventions_table_measures_an_emoji_and_a_cjk_ideograph() -> None:
 
 
 #: The kana a Japanese title sets: the gojuon in both scripts. A cut whose id names the
-#: `kana` coverage (`typeset/coverage.py`) is the native title's face, so its alphabet is
+#: `kana` coverage (`typeset/glyph_coverage.py`) is the native title's face, so its alphabet is
 #: printable ASCII and these kana — never the curls and accents of an English sentence.
 GOJUON = (
     "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"
@@ -156,7 +156,7 @@ def test_each_table_covers_what_the_paper_prints() -> None:
     """A character with no advance would be measured as zero, not printed.
 
     The alphabet is the cut's own: a `latin` cut sets every character the page kit prints,
-    and a `-kana-` cut (the native title's face, `typeset/coverage.py`) sets printable
+    and a `-kana-` cut (the native title's face, `typeset/glyph_coverage.py`) sets printable
     ASCII and the gojuon. The letters an English page prints must be in the house and the
     movement's latin cuts, which the first branch holds every one of them to.
     """

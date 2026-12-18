@@ -25,7 +25,7 @@ from app.curated.contracts.facts import Entry, EntryTitles
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import cuts_for

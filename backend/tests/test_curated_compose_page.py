@@ -23,10 +23,10 @@ from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import BAND_LINES, PageFiller
 from app.curated.flow.desks import has_still
 from app.curated.flow.notices import Notices
+from app.curated.flow.page_primitives import item_primitives
+from app.curated.flow.page_templates import TEMPLATES, Template, by_name
 from app.curated.flow.paging import carries_a_dominant, sheet_carries_a_dominant
 from app.curated.flow.pieces import item_words, src_key
-from app.curated.flow.templates import TEMPLATES, Template, by_name
-from app.curated.flow.write import item_primitives
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
 

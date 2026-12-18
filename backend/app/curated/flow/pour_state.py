@@ -17,7 +17,7 @@ from app.curated.typeset import Cut
 from .blocks import Part
 from .columns import Item
 from .fits import Growable
-from .plan import Edition
+from .plan_assemble import Edition
 from .section_types import Section
 
 

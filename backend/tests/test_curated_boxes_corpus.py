@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.dev.review import CORPUS, MEASURED
+from app.curated.probes.review import CORPUS, MEASURED
 from app.curated.styles import load_style
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

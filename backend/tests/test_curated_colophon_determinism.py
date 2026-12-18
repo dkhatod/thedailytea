@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.dev.review import CORPUS
+from app.curated.probes.review import CORPUS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,7 +28,7 @@ requires_corpus = pytest.mark.skipif(
 
 PROBE = """
 import hashlib
-from app.curated.dev.review import one_day_edition
+from app.curated.probes.review import one_day_edition
 from app.curated.flow import compose, cuts_for
 from app.curated.styles import load_style
 

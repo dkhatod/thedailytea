@@ -601,7 +601,7 @@ def test_a_body_picture_carries_its_source() -> None:
     fits the picture inside it (`object-fit: cover`), so the plan states the box and the url.
     """
     from app.curated.contracts.facts import BodyBlock
-    from app.curated.flow.write import item_primitives
+    from app.curated.flow.page_primitives import item_primitives
 
     style = load_style()
     facts = next(iter(load_facts().values()))

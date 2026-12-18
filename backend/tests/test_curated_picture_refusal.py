@@ -17,7 +17,7 @@ from app.curated.contracts.facts import VOID_CONTRAST_AT as CONTRACT_VOID_CONTRA
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.desks import has_still
-from app.curated.flow.templates import TEMPLATES, by_name
+from app.curated.flow.page_templates import TEMPLATES, by_name
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
 from tests.test_curated_covers import first_cover

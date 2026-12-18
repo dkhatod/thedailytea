@@ -3,7 +3,7 @@
 This module deliberately reports only defects it can establish from the primitives. It is
 not a completeness certificate: the checks not yet implemented must not be treated as passing.
 
-Run from the repository root: ``uv run python -m app.curated.dev.editors_read --out PATH``.
+Run from the repository root: ``uv run python -m app.curated.probes.editors_read --out PATH``.
 Pass ``--judge-only`` to recheck cached plans without composing them again.
 """
 
@@ -539,8 +539,8 @@ def main() -> None:
     from datetime import UTC, datetime
     from pathlib import Path
 
-    from app.curated.dev import review
     from app.curated.flow import cuts_for
+    from app.curated.probes import review
     from app.curated.styles import load_style
 
     parser = argparse.ArgumentParser(description=main.__doc__)

@@ -190,7 +190,7 @@ def test_a_non_reading_desk_spends_no_sitting_minutes() -> None:
 
 
 def _captured_days():
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")

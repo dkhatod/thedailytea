@@ -21,7 +21,7 @@ from unittest.mock import AsyncMock, MagicMock
 from app.compose_families import FAMILIES
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import Reason
-from app.curated.editor.plan import PlanSet, PlanVariant, make_plan
+from app.curated.editor.edition_plan import PlanSet, PlanVariant, make_plan
 from app.services import curated_compose
 from app.telemetry import PerformanceRecorder
 from app.telemetry_cli import query_report

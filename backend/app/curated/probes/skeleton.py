@@ -1,6 +1,6 @@
 """The dev fixture the reader's development route draws (plan step 1, interface item 6).
 
-`uv run python -m app.curated.dev.skeleton` writes one page plan to
+`uv run python -m app.curated.probes.skeleton` writes one page plan to
 `frontend/src/lib/curated/fixtures/lead.json`, and the reader's dev route reads that
 file. It exists because step 1 has no facts builder yet: the material is the converted
 mockup in `backend/tests/curated_fixture/`, and step 3 replaces that with real facts.
@@ -18,8 +18,8 @@ from typing import Any
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.flow import compose_lead, cuts_for
+from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.styles import load_style
 from app.curated.typeset import load_cut
 

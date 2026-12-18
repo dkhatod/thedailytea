@@ -1,6 +1,6 @@
 """The review station's data: every edition it can compose, in every frame, one command.
 
-`uv run python -m app.curated.dev.review` writes what the owner reads when he judges the
+`uv run python -m app.curated.probes.review` writes what the owner reads when he judges the
 paper (`docs/curated-edition-implementation-plan.md` §6 item 4) and what the team opens
 after every composer change. One directory, `harness-local/review/`, and never a commit:
 
@@ -46,19 +46,6 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
-from app.curated.dev import bundle_facts, bundle_snapshot
-from app.curated.dev.day_source import (  # noqa: F401 - `measured_state` is the station's own surface
-    MEASURED,
-    measured_day,
-    measured_state,
-)
-from app.curated.dev.desk_provenance import (
-    day_source_desks,
-    unstated_reason,
-)
-from app.curated.dev.fixture_inputs import fixture_editions as _fixture_editions
-from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
-from app.curated.dev.real_cache import build_real_bundles, cached_plans, style_hash
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
@@ -67,6 +54,19 @@ from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError, compose, cuts_for
 from app.curated.flow.errors import ExhibitPlateTooTall
 from app.curated.flow.furniture.end import goodbye_words
+from app.curated.probes import bundle_facts, bundle_snapshot
+from app.curated.probes.day_source import (  # noqa: F401 - `measured_state` is the station's own surface
+    MEASURED,
+    measured_day,
+    measured_state,
+)
+from app.curated.probes.desk_provenance import (
+    day_source_desks,
+    unstated_reason,
+)
+from app.curated.probes.fixture_inputs import fixture_editions as _fixture_editions
+from app.curated.probes.fixture_inputs import fixture_facts as _fixture_facts
+from app.curated.probes.real_cache import build_real_bundles, cached_plans, style_hash
 from app.curated.styles import load_style
 
 #: The bundle shape the review route reads.
@@ -97,7 +97,7 @@ REFETCHED = Path(
 #: Measured copies of the captured days: a capture predates ingest's picture desk, so this
 #: directory holds the same days after a run measured their pictures (`contrast`, the file's
 #: own size). `TDT_MEASURED_CORPUS` points somewhere else. Untracked, and possibly absent.
-#: The day file's own reader lives in `dev/day_source.py` (one responsibility).
+#: The day file's own reader lives in `probes/day_source.py` (one responsibility).
 
 #: The owner's answer key, when he has saved one.
 ANSWER_KEY = ROOT / "harness-local" / "answer-key" / "answers.json"

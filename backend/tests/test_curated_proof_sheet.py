@@ -21,7 +21,7 @@ from app.curated.contracts.facts import Length
 from app.curated.contracts.minutes import format_minutes
 from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.book import cuts_for
 from app.curated.flow.continuation import with_continuation
 from app.curated.styles import load_style, style_document

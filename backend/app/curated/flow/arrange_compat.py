@@ -17,14 +17,14 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import search
+from . import candidate_walk
 from .choices import Candidate
-from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
+from .page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
-Score = search.Score
-Rank = search.Rank
-Judge = search.Judge
-ComposeAt = search.ComposeAt
+Score = candidate_walk.Score
+Rank = candidate_walk.Rank
+Judge = candidate_walk.Judge
+ComposeAt = candidate_walk.ComposeAt
 
 #: The old callback shape, kept for tests and callers that pass arrangements explicitly.
 OldComposeAt = Callable[
@@ -45,11 +45,11 @@ SequenceReason = Callable[[PagePlan], Reason]
 
 
 def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    return search.candidates(plan, style)
+    return candidate_walk.candidates(plan, style)
 
 
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
-    return search.templates_for(plan)
+    return candidate_walk.templates_for(plan)
 
 
 def _candidate_compose(compose_at: OldComposeAt) -> ComposeAt:
@@ -93,7 +93,7 @@ def _search_crowned(
     candidate = (
         first if isinstance(first, Candidate) else Candidate(dict(arrangements), {}, {}, plan)
     )
-    chosen, paper, rank = search.crowns(
+    chosen, paper, rank = candidate_walk.crowns(
         style,
         plan,
         facts,
@@ -110,11 +110,11 @@ def _search_crowned(
 
 
 def _stated_a_crown(paper: PagePlan, page: int) -> bool:
-    return search.stated_a_crown(paper, page)
+    return candidate_walk.stated_a_crown(paper, page)
 
 
 def _crown_pins(paper: PagePlan, pages: Sequence[int]) -> dict[int, str]:
-    return search.crown_pins(paper, pages)
+    return candidate_walk.crown_pins(paper, pages)
 
 
 def _rank(
@@ -135,7 +135,7 @@ def _rank(
 ) -> tuple[PagePlan, Rank]:
     """Compatibility wrapper: one candidate, old explicit-axis signature."""
     candidate = Candidate(dict(arrangements), dict(templates), dict(crowns or {}), plan)
-    return search.rank(
+    return candidate_walk.rank(
         style,
         plan,
         facts,

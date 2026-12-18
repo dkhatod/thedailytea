@@ -51,7 +51,7 @@ from app.curated.editor import (
     edit,
 )
 from app.curated.editor.desks import desk_items, stated_rooms
-from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
+from app.curated.editor.edition_plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts

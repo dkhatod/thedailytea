@@ -69,7 +69,7 @@ switch moved **no size**.
 ### 4. The rule tones are data (D12)
 
 `Tone` gains `hair`, `mid`, `head`; `Palette` gains the six slots (each tone on the sheet and on
-the stock); `flow/plan.py` resolves each as one sRGB step from the page's own type over its own
+the stock); `flow/plan_assemble.py` resolves each as one sRGB step from the page's own type over its own
 ground; `Page.svelte` picks the ground's slot and `Primitive.svelte` draws it unchanged. A
 mockup's ground override is one pair of declarations (`--type`/`--ground`), not a tone.
 

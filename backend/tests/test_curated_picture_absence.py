@@ -27,9 +27,9 @@ from app.curated.contracts.absence import stem, withdraw
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.dev.day_source import MEASURED
-from app.curated.dev.review import compose, one_day_edition, rhythm_score
 from app.curated.flow.book import cuts_for
+from app.curated.probes.day_source import MEASURED
+from app.curated.probes.review import compose, one_day_edition, rhythm_score
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
 

@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.dev import measured, review
 from app.curated.facts.pictures import sized
+from app.curated.probes import measured, review
 
 #: A stored measurement as a *newer* build writes it: one key this contract does not declare.
 FUTURE = {

@@ -351,7 +351,7 @@ plan (OpenAPI regenerated) that the reader reads to drop the hairline on the cla
 ### GAP-25 · A suite stood in one arrangement whatever room its page had — **resolved 5 Dec (DK0554)**
 
 **Symptom.** 2 Dec a4 p19 (Veritasium suite): the lead beside one sub cell, the third story shed, 329 px of
-page empty. **Misdiagnosis recorded.** I first blamed `flow/templates.py` (Python constants): wrong for this page,
+page empty. **Misdiagnosis recorded.** I first blamed `flow/page_templates.py` (Python constants): wrong for this page,
 which is `flow/suite_row.py`, already style data (`suite.lead.share`). Templates stay code (still a gap for
 other desks) but did not cause this hole. **Seam.** `suite.arrangement` (`across|over`) and `suite.room_share`
 (words.json): the row offers the lead over its cast first and keeps it only when it fits the share of the body
@@ -646,7 +646,7 @@ On the mid and quiet nights (M5) every band of the room is partly covered, so th
 
 ### GAP-68 · A kept-out story's reason words do not vary by cause — **open** (corrected 6 December)
 
-A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `dev/review.py`, with one lookup helper both call.
+A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `probes/review.py`, with one lookup helper both call.
 
 ### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **answered 6 December**
 

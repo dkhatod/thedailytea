@@ -314,7 +314,7 @@ def test_a_method_shaped_day_prints_a_shelf_on_the_composed_page() -> None:
     """The route must draw the real page, not merely select the board in the editor."""
     from app.curated.contracts.body_cut import HOUSE_RULE
     from app.curated.contracts.editorial import Preset
-    from app.curated.editor.plan import make_plan
+    from app.curated.editor.edition_plan import make_plan
     from app.curated.facts import StoredVersion, build_facts
     from app.services.curated_compose import compose_plans
     from tests.curated_editor_fixtures import edition, with_a_stated_break

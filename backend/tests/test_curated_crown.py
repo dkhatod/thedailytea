@@ -14,8 +14,8 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.critic.rhythm import blocks_of, rhythm, score
-from app.curated.dev.review import CORPUS, real_day_plans
-from app.curated.flow import arrange, compose, cuts_for, search
+from app.curated.flow import arrange, candidate_walk, compose, cuts_for
+from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.test_curated_rhythm import FRAME
 
@@ -127,10 +127,10 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
         return _compose_at(style, plan, facts, cuts, frame, step, arrangements, templates, crowns)
 
     callback = arrange._candidate_compose(composed_at)
-    (candidate, incumbent, rank), _ = search.arrangements(
+    (candidate, incumbent, rank), _ = candidate_walk.arrangements(
         style, plan, facts, cuts, FRAME, steps, callback, _cost, score
     )
-    candidate, incumbent, rank = search.templates(
+    candidate, incumbent, rank = candidate_walk.templates(
         style,
         plan,
         facts,
@@ -340,7 +340,7 @@ def test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost(monkeypatch
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 178.0 if paper is crowned else 100.0
 
-    monkeypatch.setattr(search, "templates_for", lambda *_: {"news": ("still_hero",)})  # owner seam
+    monkeypatch.setattr(candidate_walk, "templates_for", lambda *_: {"news": ("still_hero",)})
     _, composed, rank = arrange._search_crowned(
         STYLE,
         edition,

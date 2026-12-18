@@ -92,10 +92,10 @@ def cached_bundle(
     `desks_of` states the source desks the day file carries, so a cached bundle keeps the
     reader's own choice instead of the editor's guess.
     """
-    from app.curated.dev.review import bundle_of
+    from app.curated.probes.review import bundle_of
 
     def compose_bundle() -> dict[str, Any]:
-        from app.curated.dev import measured as measured_overlay
+        from app.curated.probes import measured as measured_overlay
 
         desks, stated = desks_of(name) if desks_of is not None else (None, True)
         return bundle_of(
@@ -161,8 +161,8 @@ def station_bundles(
 
 def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
     """The stated desks of one captured day, from the day's own file."""
-    from app.curated.dev.desk_provenance import named_source_desks
-    from app.curated.dev.review import CORPUS, REFETCHED
+    from app.curated.probes.desk_provenance import named_source_desks
+    from app.curated.probes.review import CORPUS, REFETCHED
 
     return named_source_desks(name, (REFETCHED, CORPUS))
 
@@ -186,14 +186,14 @@ def build_real_bundles(
     """
     from copy import deepcopy
 
-    from app.curated.dev.review import (
+    from app.curated.flow.book import cuts_for
+    from app.curated.probes.review import (
         CORPUS,
         MEASURED,
         REFETCHED,
         answer_key,
         real_day_plans,
     )
-    from app.curated.flow.book import cuts_for
     from app.curated.styles import load_style
 
     global _house

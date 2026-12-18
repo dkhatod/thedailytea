@@ -41,7 +41,7 @@ ENTRIES: dict[str, tuple[str, ...]] = {
 
 #: The station and its fixtures: a *consumer* of the engine, never an input to a compose, so it is
 #: the one package a stage does not bind.
-NON_STAGE_PACKAGES: tuple[str, ...] = ("app.curated.dev",)
+NON_STAGE_PACKAGES: tuple[str, ...] = ("app.curated.probes",)
 
 #: Data sits beside the code that reads it, except the style (its content is the explicit style
 #: key) and `dev/` (the station, not the engine).

@@ -26,7 +26,6 @@ import pytest
 
 from app.curated.contracts.editorial import ArtMove, Reason, TextRun
 from app.curated.contracts.facts import BodyBlock, ItemFacts
-from app.curated.dev.review import read_house_bundles, real_day_plans
 from app.curated.editor import PRESETS
 from app.curated.editor.direction import earn_breathing_page, printable_form, text_run
 from app.curated.flow.block_layout import render
@@ -36,6 +35,7 @@ from app.curated.flow.furniture.breather import OPENER, SECTION, breather, opene
 from app.curated.flow.furniture.head import RUNNING_HEAD_GROUP
 from app.curated.flow.pieces import item_words
 from app.curated.flow.section_types import Section
+from app.curated.probes.review import read_house_bundles, real_day_plans
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture

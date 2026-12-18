@@ -266,7 +266,7 @@ def test_every_phone_cover_ends_above_its_folio() -> None:
     The fixtures, the four real days and the rundown fixture, which is the one that printed
     its rows and its statement on a page too short for them.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     style = load_style()
     facts = load_facts()

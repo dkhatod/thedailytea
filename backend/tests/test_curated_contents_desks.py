@@ -298,7 +298,7 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
 
 
 def _live_days():
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")

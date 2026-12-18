@@ -32,10 +32,10 @@ import pytest
 from app.curated.contracts.absence import stem
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.dev.day_source import MEASURED
-from app.curated.dev.review import compose, one_day_edition, rhythm_score
 from app.curated.flow.blocks import Part
 from app.curated.flow.book import cuts_for
+from app.curated.probes.day_source import MEASURED
+from app.curated.probes.review import compose, one_day_edition, rhythm_score
 from app.curated.styles import load_style
 
 DAY = "day-2026-12-01"

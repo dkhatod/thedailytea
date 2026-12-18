@@ -31,7 +31,7 @@ from .blocks import Part
 from .draw import filter_of, transform_of
 from .errors import FlowError
 from .form_method import art_contrast, chord_of, house_night
-from .plan import palette_for_look
+from .plan_assemble import palette_for_look
 
 
 def _fallback_ink(

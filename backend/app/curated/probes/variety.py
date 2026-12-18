@@ -5,14 +5,14 @@ edition is from another. This command composes every edition the tree can compos
 fixture editions, then the owner's private days when `harness-local/corpus/real/` is
 here — and prints what the measure reads:
 
-    uv run python -m app.curated.dev.variety
+    uv run python -m app.curated.probes.variety
 
 One frame, because a signature is about what the edition says, not which box draws it.
 The table of repeats is the useful half: "the same cover shape on 9 of 14 days" is a
 sentence the owner can act on, where one distance number is not. Nothing here is written
 to disk and nothing is committed.
 
-The fixture material and the private days are read with `app.curated.dev.review`'s own
+The fixture material and the private days are read with `app.curated.probes.review`'s own
 loaders: one way to load the corpus, or the two would drift. `corpus` is also what the
 test uses, so the pinned baseline and this printout measure the same editions.
 """
@@ -33,9 +33,9 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.critic.variety import Signature, distance, matrix, parts, signature
-from app.curated.dev.review import _fixture_editions, _fixture_facts, _placed, _real_days
 from app.curated.errors import Refusal
 from app.curated.flow import FlowError, compose, cuts_for
+from app.curated.probes.review import _fixture_editions, _fixture_facts, _placed, _real_days
 from app.curated.styles import load_style
 
 #: Which corpus an edition came from: the committed fixtures, or the owner's private days.

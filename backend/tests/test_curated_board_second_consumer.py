@@ -5,7 +5,7 @@ from copy import deepcopy
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import Preset
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.styles import style_document
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts, with_a_stated_break

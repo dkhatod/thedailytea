@@ -7,7 +7,7 @@ reader's plan route)
 
 A stored page plan is the whole artifact: `ledger`, `findings`, `score`, `printed_bodies`,
 `provenance`, `badness`, `scale_step` and each page's fit records are read by the judge, the critic
-and the review station (`app.curated.critic`, `app.curated.dev.review`). The reader draws none of
+and the review station (`app.curated.critic`, `app.curated.probes.review`). The reader draws none of
 them. Measured on the dev database (`a4`, gzip-9 mtime 0) with `reader_plan.wire_artifacts()` and
 `reader_plan.json_bytes` (canonical sorted-key JSON — the bytes the route actually serves; the
 scout's insertion-order `json.dumps` gzip differs by <3 %):

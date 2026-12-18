@@ -90,7 +90,7 @@ disagreement loud and diagnosable:
 ## References
 
 - `backend/app/curated/editor/route.py` (`held_by`, `fallback_reason`)
-- `backend/app/curated/editor/direction.py`, `backend/app/curated/editor/plan.py`
+- `backend/app/curated/editor/direction.py`, `backend/app/curated/editor/edition_plan.py`
   (`_partition`)
 - `backend/app/curated/styles/magazine/forms.json` (`anime.grid.desk_id`)
 - `backend/tests/test_curated_anime_route.py`, `backend/tests/test_curated_j5_judge.py`

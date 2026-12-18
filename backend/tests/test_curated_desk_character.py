@@ -18,8 +18,8 @@ from typing import Any
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
-from app.curated.editor.plan import make_plan
-from app.curated.flow.plan import palette_for_look
+from app.curated.editor.edition_plan import make_plan
+from app.curated.flow.plan_assemble import palette_for_look
 from app.curated.styles import style_document
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import drawn_picture, edition, facts

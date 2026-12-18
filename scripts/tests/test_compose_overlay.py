@@ -1,6 +1,6 @@
 """One writer, one name: the overlay a day's compose reads is the one the engine writes.
 
-`app.curated.dev.measured.write` lands a day's overlay as `<day>@<shape>.json` and reads back the
+`app.curated.probes.measured.write` lands a day's overlay as `<day>@<shape>.json` and reads back the
 two older names it lists. The reel guessed `<day>.json`, so the nightly measured
 `day-2026-12-01@9ed1b0c1027d.json` and then composed from the previous shape's file: the pass that
 says "the overlay moved the compose key" moved nothing (NX2).
@@ -20,7 +20,7 @@ from compose_days import measured_overlay  # pyrefly: ignore[missing-import]
 
 class MeasuredOverlayTest(unittest.TestCase):
     def test_the_stamped_overlay_the_engine_writes_is_the_one_read(self) -> None:
-        from app.curated.dev.measured import digest
+        from app.curated.probes.measured import digest
 
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)

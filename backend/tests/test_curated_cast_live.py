@@ -54,7 +54,7 @@ def test_the_crown_ends_the_live_days_cast_of_equals() -> None:
     standing there, every item still printed. `evidence/merge/probe_crown.py` prints the equal
     and crowned papers on either tree; the old material's answer was the refusal.
     """
-    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")
@@ -129,7 +129,7 @@ def test_the_live_day_answers_every_judged_cast_it_can() -> None:
     so the pass is live on one frame and refused on the other: both are measured answers.
     """
     from app.curated.critic.rhythm import cast_pages
-    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")

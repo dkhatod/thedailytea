@@ -15,9 +15,9 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic import sequence
 from app.curated.critic.rhythm import flatness, rhythm, score
-from app.curated.dev.review import CORPUS, _day_of, _real_pool, measured_day
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.flow import compose, cuts_for
+from app.curated.probes.review import CORPUS, _day_of, _real_pool, measured_day
 from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import page, plan_of, text
 

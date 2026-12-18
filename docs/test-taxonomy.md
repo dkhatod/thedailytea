@@ -223,7 +223,7 @@ magnitude — an estimate would be wrong for whichever one an owner picked first
 
 **The baseline gate is the importers' runtime, not only their count.** On 16 Dec: 59 importers
 (`config.py`) baselined green in 27 s; 70, 85, 132 and 185 (`pictures.py`, `composition.py`,
-`editor/plan.py`, `blocks.py`) timed out past 65 s, and `contents.py` (6 importers) also timed out —
+`editor/edition_plan.py`, `blocks.py`) timed out past 65 s, and `contents.py` (6 importers) also timed out —
 so few importers are necessary and not sufficient. `main.py`'s map was built `source=importers`: the
 shared lake held only the six synthetic `t::one` / `[1, 2]` fixture rows for it, so the probe read a
 fixture-free copy of the lake (shared lake untouched) rather than mapping 0 files.

@@ -28,9 +28,9 @@ from served import unserved  # noqa: E402  (the reel's own module: what this run
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
 from app.curated.critic.sequence import reason as sequence_reason  # noqa: E402
-from app.curated.dev import review  # noqa: E402
-from app.curated.editor.plan import make_plan_set  # noqa: E402
+from app.curated.editor.edition_plan import make_plan_set  # noqa: E402
 from app.curated.flow import cuts_for  # noqa: E402
+from app.curated.probes import review  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
 
 
@@ -45,7 +45,7 @@ def style_sha256() -> str:
 def measured_overlay(measured_dir: Path, day: str) -> Path | None:
     """The overlay a day's compose reads, named by the module that writes it.
 
-    One writer, one name: `app.curated.dev.measured.write` lands a day's overlay as
+    One writer, one name: `app.curated.probes.measured.write` lands a day's overlay as
     `<day>@<shape>.json` (and keeps reading the two older names it lists), so a reader that
     guessed `<day>.json` saw the overlay only when nobody had stamped a shape. The nightly
     measured `day-2026-12-01@9ed1b0c1027d.json` and then composed from the *previous* shape's
@@ -53,7 +53,7 @@ def measured_overlay(measured_dir: Path, day: str) -> Path | None:
     """
     if not measured_dir.is_dir():
         return None
-    from app.curated.dev.measured import overlay
+    from app.curated.probes.measured import overlay
 
     return overlay(measured_dir, f"{day}.json")
 

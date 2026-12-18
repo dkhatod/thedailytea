@@ -22,7 +22,7 @@ from .arrangement_offer import candidates
 from .choices import Candidate
 from .crown_rules import cast_desks, crown_pins, stated_a_crown
 from .deskflow import TEMPLATE_ORDER
-from .templates import CROWNED_CAST
+from .page_templates import CROWNED_CAST
 
 Score = float | tuple[float, ...]
 Rank = tuple[float, ...]

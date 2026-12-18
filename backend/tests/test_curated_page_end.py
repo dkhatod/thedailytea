@@ -16,12 +16,12 @@ from pydantic import ValidationError
 from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
-from app.curated.dev.review import one_day_plans
 from app.curated.flow import book, page_end
 from app.curated.flow.book import cuts_for
 from app.curated.flow.page_offers import own_picture
+from app.curated.flow.page_primitives import column_primitives
 from app.curated.flow.pieces import body_items
-from app.curated.flow.write import column_primitives
+from app.curated.probes.review import one_day_plans
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_fixture import load_editions, load_facts

@@ -28,7 +28,7 @@ import kill_map  # noqa: E402  # pyrefly: ignore[missing-import]
 import mutation_probe as probe  # noqa: E402  # pyrefly: ignore[missing-import]
 import value_signals  # noqa: E402  # pyrefly: ignore[missing-import]
 
-EDITOR = "backend/app/curated/editor/plan.py"
+EDITOR = "backend/app/curated/editor/edition_plan.py"
 REPORT = "backend/app/curated/report/plan.py"
 
 
@@ -57,12 +57,12 @@ def _written(root: Path, target: Path, name: str) -> dict:
 
 
 def test_two_modules_with_one_stem_are_two_documents(tmp_path: Path) -> None:
-    """`editor/plan.py` and `report/plan.py` are different modules; one path is not enough."""
+    """`editor/edition_plan.py` and `report/plan.py` are two modules; one path is not enough."""
     maps = tmp_path / "kill-map"
     first = kill_map.path_for(maps, _module(tmp_path, EDITOR), root=tmp_path)
     second = kill_map.path_for(maps, _module(tmp_path, REPORT), root=tmp_path)
     assert first != second, "the old stem key turned both modules into `plan.json`"
-    assert first == maps / "backend/app/curated/editor/plan.json", first
+    assert first == maps / "backend/app/curated/editor/edition_plan.json", first
     assert second == maps / "backend/app/curated/report/plan.json", second
 
 
@@ -73,7 +73,7 @@ def test_the_second_module_does_not_overwrite_the_first(tmp_path: Path) -> None:
     _written(tmp_path, maps, REPORT)
     written = sorted(path.relative_to(maps).as_posix() for path in maps.rglob("*.json"))
     assert written == [
-        "backend/app/curated/editor/plan.json",
+        "backend/app/curated/editor/edition_plan.json",
         "backend/app/curated/report/plan.json",
     ]
     named = {json.loads((maps / one).read_text())["module"] for one in written}
@@ -112,7 +112,7 @@ def test_a_stem_keyed_map_is_read_once_and_named(tmp_path: Path) -> None:
     """Both keys exist for one module: read the path-keyed one, and say the other is legacy."""
     cache = tmp_path / "kill-map"
     legacy = _stored(cache, "plan.json", EDITOR)
-    current = _stored(cache, "backend/app/curated/editor/plan.json", EDITOR)
+    current = _stored(cache, "backend/app/curated/editor/edition_plan.json", EDITOR)
     assert kill_map.maps(cache) == [current], "two names for one module is one row, not two"
     assert kill_map.is_legacy(cache, legacy, _map(EDITOR)) is True
     assert kill_map.is_legacy(cache, current, _map(EDITOR)) is False
@@ -129,7 +129,7 @@ def test_the_value_report_finds_a_map_under_the_module_path(tmp_path: Path) -> N
     """The second caller, named: `make test-value` reads the same directory. A nested map that
     one reader cannot see is a module reported as "no kill map" while its map sits on disk."""
     cache = tmp_path / "kill-map"
-    current = _stored(cache, "backend/app/curated/editor/plan.json", EDITOR)
+    current = _stored(cache, "backend/app/curated/editor/edition_plan.json", EDITOR)
     assert value_signals.kill_maps_in(cache) == [current]
 
 
@@ -137,5 +137,5 @@ def test_the_value_report_counts_one_module_once_with_both_keys(tmp_path: Path) 
     """The day after this change, the cache holds both; a module counted twice halves its share."""
     cache = tmp_path / "kill-map"
     _stored(cache, "plan.json", EDITOR)
-    current = _stored(cache, "backend/app/curated/editor/plan.json", EDITOR)
+    current = _stored(cache, "backend/app/curated/editor/edition_plan.json", EDITOR)
     assert value_signals.kill_maps_in(cache) == [current]

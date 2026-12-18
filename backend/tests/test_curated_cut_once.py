@@ -23,7 +23,7 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.cut import body_words, choose_cut, paragraphs
-from app.curated.editor.plan import make_plan_set
+from app.curated.editor.edition_plan import make_plan_set
 from app.curated.facts import body_chrome, body_text
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import body_of, edition, facts

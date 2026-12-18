@@ -42,9 +42,9 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
-from app.curated.dev import real_cache, review
-from app.curated.dev.review import CORPUS, MEASURED, REFETCHED
 from app.curated.flow import book
+from app.curated.probes import real_cache, review
+from app.curated.probes.review import CORPUS, MEASURED, REFETCHED
 
 #: A `real_day_plans()` entry: the day's name, its settled plan and its immutable fact pool.
 Entry = tuple[str, EditorialPlan, Sequence[ItemFacts]]
