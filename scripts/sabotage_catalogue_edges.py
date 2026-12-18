@@ -109,7 +109,7 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
 )
 
 RENAME_ENTRIES: tuple[Entry, ...] = (
-    # --- renames old -> new (lane ci-owner-tests-timeout-1, 18 Dec) ----------------------------
+    # why: one mutation row per new rename guard in test_impact_base.py · ci-owner-tests-timeout-1
     Entry(
         name="impact-rename-ignored",
         guard=f"{IMPACT_TESTS}::test_a_pure_rename_is_mapped_old_to_new_and_not_a_deletion",
