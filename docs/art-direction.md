@@ -126,8 +126,8 @@ Rules:
   running head after (§13, masthead on the cover only).
 
 *Check:* `movements.stock_breaks` (a page of a movement on another ground) and
-`movements.interrupted` (another movement's page inside the run). Density alternation has no
-check in `backend/app` today; `rhythm.density_alternates` is proposed, not built.
+`movements.interrupted` (another movement's page inside the run); `rhythm.density_alternates`
+still measures the pacing.
 
 ## 5. Every picture earns its size
 
@@ -326,7 +326,7 @@ PRINT or NOT, and that mark wins.
 | Colour lineage | palettes as picture facts; section tokens | `lineage` (`critic/art/lineage.py`) |
 | The readable run | the one sampler, `contracts/type_ground.py` | `legible` (`critic/art/legible.py`) |
 | The signature numeral | one building block | `numeral` (`critic/art/ration.py`) |
-| Movements | the edition plan's order and stock per section | `movements` (`critic/art/movements.py`: `movements.stock_breaks`, `movements.interrupted`); `rhythm.density_alternates` is proposed, not built |
+| Movements | the edition plan's order and stock per section | `movements` (`critic/art/movements.py`), `rhythm.density_alternates` |
 | Picture earns its size | picture facts and kind; per-kind floors; fit scoring across candidates | the picture floor rows, `stills`, `hidden` (`critic/art/subject.py`) |
 | The page is a structure | shape regions on the one grid | `ma` (`critic/art/ma.py`), `dominant`, column foot |
 | The picture lends its accent | two tones per picture and one accent resolver (ADR-0113) | `accent.*` reasons, the folio states the source |
@@ -334,7 +334,7 @@ PRINT or NOT, and that mark wins.
 | Pages differ | a shape signature per page (ADR-0113) | `rhythm.repeat` |
 | A night chooses its form | candidate forms per count band (ADR-0114) | `form.chosen`, `form.needs_unmet`, `form.recent` |
 | A crop is a shot | the shot list a picture offers (ADR-0116) | `crop.subject`, `crop.subject_untrusted`, `crop.fit_whole`, `art.picture.whole_fit` (built: SC1, SC1b; the shot list itself is SH1) |
-| The edition holds | one check of the whole edition, last (ADR-0117, proposed — `flow/invariants.py` is not built) | only `edition.folio_mismatch` exists (`flow/folios.py`); proposed: `edition.item_twice`, `edition.reading_page_foreign`, `edition.picture_missing`, `edition.dead_page`, `edition.glyph_overlap`, `edition.word_cut` (the typesetter's word cut is `fit.word_wider_than_measure`, `typeset/lines.py`) |
+| The edition holds | one check of the whole edition, last (ADR-0117, accepted — the check is unbuilt: `flow/invariants.py` is absent) | only `edition.folio_mismatch` exists (`flow/folios.py`); proposed: `edition.item_twice`, `edition.reading_page_foreign`, `edition.picture_missing`, `edition.dead_page`, `edition.glyph_overlap`, `edition.word_cut` (the typesetter's word cut is `fit.word_wider_than_measure`, `typeset/lines.py`) |
 
 Every built check above is one rule in the module its row names, run by the critic (the flow,
 for `edition.folio_mismatch`) and stated as a structured reason. Its limits are style rows
