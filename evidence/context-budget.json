@@ -120,7 +120,7 @@
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1454167,
+      "measured_bytes": 1454168,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
@@ -194,7 +194,7 @@
       "adr_readme_links": 0,
       "adr_total": 239,
       "documents": 592,
-      "orphan_bytes": 3648037,
+      "orphan_bytes": 3648038,
       "orphan_docs": 439,
       "reachable_from_entries": 120
     },
@@ -205,7 +205,7 @@
       "with_tldr": 36
     },
     "red_gates": {
-      "concepts_check": 1,
+      "concepts_check": 0,
       "harness_docs": 0
     },
     "task_linked_bytes": {
@@ -218,7 +218,7 @@
       "T2": 45026,
       "T3": 47780
     },
-    "tracked_doc_bytes": 5552154,
+    "tracked_doc_bytes": 5552155,
     "tracked_doc_files": 592,
     "unverified_pages": 577,
     "verified_pages": 15
@@ -413,7 +413,7 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5552154,
+    "bytes": 5552155,
     "files": 592,
     "lines": 80383,
     "present_files": 592
