@@ -60,7 +60,9 @@ page and the wall stamps are still the lander's next step). Measured on the land
 touched `.py` files, 18 Dec): static 0.5 + doc-freshness 1.3 + static-delta 9.0 + sizes 0.3 +
 owning-tests `skipped` at the 25-file cap + derived-pins 17.0 = **28.1 s to the sixth stage**; a
 1-file landing with its pins re-derived is **green on six stages in 41.5 s** (owning-tests 11.3–13.9 s,
-review-measured). A 1-line E501 is named in 0.1 s, a failing owning test in 23 s.
+review-measured); on a 23-file selection owning-tests was killed at the 240 s budget and reported
+`skipped` in 244.5 s (this lane's own 14-file diff, 18 Dec). A 1-line E501 is named in 0.1 s, a
+failing owning test in 23 s.
 **A stage-budget kill (exit 124) is not a defect:** `owning-tests` stops at its 240 s budget and
 prints `skipped — owning tests exceeded the 240 s precheck budget on N test file(s); make land-suite
 owns them`; the run exits **0** with `1 skipped` — a slow selection is the suite's job, never a red
