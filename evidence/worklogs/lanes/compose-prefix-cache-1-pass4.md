@@ -89,6 +89,13 @@ conflicts), `size_budgets.json`, `vulture_baseline.txt` / `vulture_whitelist.py`
   back to the whole suite until `backend/vulture_whitelist.py` got a `[[visibility.data_edges]]`
   row and the stale blind pin was dropped; changing `blind_pins.json` also required updating the
   blind-pin sabotage mutation so the wall still has a BITE.
+- **The land-train fixture requires STATE.md to name the audit tool:** its census counts
+  root `STATE.md` as a doc consumer; a floor whose STATE lacks `tip-audit` lets the train add the
+  word and stale the census inside the fixture (`test_projection_census` red). Our final STATE
+  names `tip-audit --require-tip` so the count is stable.
+- **Census is a derived sabotage wall input:** changing `census.json` moves the sabotage stamp
+  (via `tip_inputs.wall_inputs`), so the wall was re-read after the census settled; worklog/STATE
+  edits alone do not move it.
 - **Next three lines:** (1) the merged tree still carries land-72's triaged vulture findings,
   so a base-side cleanup would shrink this patch; (2) `arrange.py` is the lane's newer walk with
   final5's declined-offers extraction and inherits prefix-cache followups; (3) keep size raises
