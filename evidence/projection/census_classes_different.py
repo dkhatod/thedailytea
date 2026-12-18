@@ -2,7 +2,7 @@
 
 Split out of `evidence/projection/census_classes.py` when the 167-line recorded budget met the
 land-train and grab-probe rows: data, not an algorithm. `census_classes.CLASSES` merges this map
-with the view/one-off rows; the criterion is `census.CRITERION`.
+with `census_classes_perf.PERF_CLASSES` and the view/one-off rows; criterion `census.CRITERION`.
 """
 
 from __future__ import annotations

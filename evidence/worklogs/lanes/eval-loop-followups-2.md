@@ -1,0 +1,89 @@
+# eval-loop-followups-2 — work log
+
+**Wall clock:** 2026-12-18T01:57:13-05:00 → (open)   **Commands:** 1   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** 9c079cb3b   **Files touched:** 0
+
+## LOG
+
+```jsonl
+{"t": "2026-12-18T01:57:13-05:00", "stamp": "observed", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git fetch origin; git coworktree add -b lane/eval-loop-followups-2 /tmp/wt-elf2 origin/land/final5", "exit": 0, "why": "worktree"}
+{"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor 6b8577f6a 9c079cb3b; git branch --contains 6b8577f6a", "exit": 1, "why": "premise check: followups-1 not on final5"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/probes/eval.py --bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --json", "exit": 0, "why": "dry-run snapshot provenance"}
+{"t": "~01:58", "stamp": "derived", "why": "between lane start 01:57:13 and the 01:59 clock reading", "cmd": "make eval ARGS=\"--bench-json harness/perf/bench.json --perf-dir /tmp/oee1-eval-perf-clean --journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json --record\"", "exit": 0, "why": "re-record eval.json with explicit journey-json"}
+{"t": "~01:59", "stamp": "derived", "why": "between lane start 01:57:13 and the 01:59 clock reading", "cmd": "make check-perf", "exit": 0, "why": "gate green after re-record"}
+```
+
+## 1. Where I started, and why there
+
+Origin/land/final5 @ 9c079cb3b (lane/eval-loop-followups-1 is NOT in it — see §5). Read the
+brief, its review, brief eval-loop-followups-1, PERF.md, eval.py / eval_sources.py / eval_readers.py,
+eval_render.py, test_eval*.py, census_classes*.py, harness/perf/eval.json and perf_baseline.json.
+
+## 2. The recon that paid, and the recon that did not
+
+- **Paid:** `git merge-base --is-ancestor 6b8577f6a 9c079cb3b` + `git branch --contains 6b8577f6a`
+  proved residual 3's test is on the unlanded lane branch only (local lane/land-75), not final5.
+- **Paid:** a dry-run `eval.py --json` against both /tmp/oee1-eval-perf and /tmp/oee1-eval-perf-clean
+  showed only the clean dir matches the reviewed rows (detail 13.1 ms n=20, web 29.0 ms n=20,
+  plan_api 22.5 ms n=10); base's committed snapshot still carried the pooled n=44/44/23.
+- **Did not pay:** reading the full HEAD/HOWTO pages first; the three residuals are docs/data-only
+  and the relevant rules were the brief itself.
+
+## 3. Decisions, and what decided them
+
+- Recorded command adds `--journey-json harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json`
+  (repo-relative, matching PERF.md's documented path) and points at the reviewed clean telemetry
+  dir; PERF.md names the shared-records requirement and the fresh-checkout NOT MEASURED n=0 failure.
+- Docstring edit keeps census_classes_different.py at 88/88 lines (budget): replaced the sentence
+  in place instead of adding a line.
+- Residual 3 is blocked, not done: the named test and its renderer change are absent on base;
+  porting either would duplicate unlanded lane/eval-loop-followups-1 work.
+
+## 4. Dead ends, with their price
+
+- Considered replaying the committed record command with the old /tmp/oee1-eval-perf dir; rejected
+  because it re-records the known pooled span n (detail 44) instead of the reviewed clean run.
+- Considered adding a production-snapshot leaderboard test to base; rejected because base's
+  leaderboard mixes units and prints parent share for parentless rows, so the test would pin the
+  old behavior and conflict with followups-1's renderer fix when both land.
+
+## 5. What I could not find
+
+- `scripts/tests/test_eval.py::test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent`
+  on origin/land/final5: absent (git diff 6b8577f6a..9c079cb3b deletes it; followups-1 added it).
+  Also absent: `test_open_edition_fixture_note_is_data_and_printed_on_row_and_ladder`,
+  `test_committed_snapshot_carries_the_open_edition_pin_and_targets` and the `fixture` row field.
+
+## 6. Where I waited
+
+- No long waits; `make eval` reused harness/perf/bench.json (no bench rerun), all commands < 2 s.
+
+## 7. What I would delete, and what I would keep
+
+- **Keep:** the explicit `--journey-json` in eval.json.command and the PERF.md shared-records
+  sentence; the clean telemetry dir provenance.
+- **Delete:** nothing new; the stale census_classes_different.py sentence is gone.
+
+## 8. What I would tell the next lane, in three lines
+
+1. origin/land/final5 @ 9c079cb3b does not contain lane/eval-loop-followups-1 (6b8577f6a); its
+   leaderboard test and followups 2/3/4/5 changes are not on this tree.
+2. After followups-1 lands, rewrite `test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent`
+   to build its doc from `eval_sources.measure()/snapshot()` or the committed harness/perf/eval.json.
+3. Re-recording the browser rows needs the shared records file present; pass `--journey-json`
+   explicitly and use a clean telemetry dir.
+
+## Estimates
+
+- Time spent so far: ~3 min (evidenced by lane-start 01:57:13 and clock readings).
+- Re-record + docs/docstring: ~2 min (evidenced).
+- Checks/rederive/commit: unevidenced at writing (see STATE).
+
+## 10. Tools I did not use, and why
+
+- `make find` — `not_needed`: the brief named the exact review, followups and files
+- `make explain` — `not_needed`: no red gate needed an explanation
+- `make cost` — `not_needed`: every command was seconds or reused harness/perf/bench.json
+- `make verdict` — `not_needed`: owning tests and static_delta attributed the diff directly
+- `make lanes` — `not_needed`: one lane; no contested shared file claim in this checkout
