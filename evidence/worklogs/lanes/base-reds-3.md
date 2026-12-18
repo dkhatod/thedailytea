@@ -1,7 +1,8 @@
 # base-reds-3 — work log
 
-**Wall clock:** 2026-12-17T21:07:00-05:00 → 2026-12-17T22:05:00-05:00 (~58 min)   **Commands:** ~60
-**Tip at start:** dc03238a2 (origin/land/final5)   **Tip at end:** see HEAD   **Files touched:** 15
+**Wall clock:** 2026-12-17T21:07:00-05:00 → 2026-12-17T22:52:00-05:00 (~105 min)   **Commands:** ~80
+**Tip at start:** dc03238a2 (origin/land/final5)   **Floor merged:** 9c079cb3b (a889c2a00)
+**Tip at end:** see HEAD   **Files touched:** 18
 
 ## LOG
 
@@ -16,15 +17,24 @@
 {"t": "2026-12-17T21:50:00-05:00", "stamp": "derived", "cmd": "uv run python scripts/docs_dupes.py --check", "exit": 1, "why": "reproduce: new restatement of verify_fast at STATE.md:13"}
 {"t": "2026-12-17T22:00:00-05:00", "stamp": "observed", "cmd": "make check-sizes-changed BASE=dc03238a2", "exit": 0, "why": "sizes: 12 changed files, 0 over budget, 0 over ceiling after the splits"}
 {"t": "2026-12-17T22:02:00-05:00", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base dc03238a2", "exit": 0, "why": "seam: no seam touches detected"}
-{"t": "2026-12-17T22:03:00-05:00", "stamp": "observed", "cmd": "npx playwright test src/routes/papers/settings.v5.e2e.ts", "exit": 0, "why": "settings e2e 6 passed after the UI/API/bar fixes"}
-{"t": "2026-12-17T22:04:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_cast_live.py", "exit": 0, "why": "cast live-day file: 2 skipped with measured reasons, synthetic cast tests green"}
+{"t": "2026-12-17T22:04:00-05:00", "stamp": "observed", "cmd": "npx playwright test src/routes/papers/settings.v5.e2e.ts", "exit": 0, "why": "settings e2e 6 passed after the UI/API/bar fixes"}
+{"t": "2026-12-17T22:05:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_cast_live.py", "exit": 0, "why": "cast live-day file: 2 skipped with measured reasons, synthetic cast tests green"}
+{"t": "2026-12-17T22:22:00-05:00", "stamp": "observed", "cmd": "git fetch origin && git merge --no-edit origin/land/final5", "exit": 0, "why": "merge the moved floor 9c079cb3b; only STATE.md conflicted (kept ours, a889c2a00)"}
+{"t": "2026-12-17T22:34:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "rederive: pins re-derived at the merged tree, refreshed parameter-proofs and scenarios wall stamps"}
+{"t": "2026-12-17T22:40:00-05:00", "stamp": "observed", "cmd": "PREVIEW_PORT=4377 FAKE_API_PORT=4384 npx playwright test src/routes/papers/settings.v5.e2e.ts", "exit": 0, "why": "settings e2e 6 passed on the merged floor"}
+{"t": "2026-12-17T22:46:00-05:00", "stamp": "observed", "cmd": "TEST_DATABASE_URL=<fresh br3_sched> uv run pytest backend/tests/test_scheduler_db.py::test_ingest_skips_a_source_fetched_inside_the_lead_window", "exit": 1, "why": "verify-changed failure reproduced on a fresh database"}
+{"t": "2026-12-17T22:48:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_scheduler_db.py backend/tests/test_worker_payload.py backend/tests/test_worker_ingest_telemetry.py", "exit": 0, "why": "30 passed after defaulting an ingest job's missing trigger to schedule"}
+{"t": "2026-12-17T22:49:00-05:00", "stamp": "observed", "cmd": "for i in 1..4: uv run pytest test_migration_curated_page_plans.py test_migration_edition_status.py test_migration_source_names.py", "exit": 0, "why": "migration teardown stress on merged floor: 10 passed each, 0 errors"}
+{"t": "2026-12-17T22:50:00-05:00", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_crown.py", "exit": 0, "why": "4 passed in 135.8 s on the merged floor (phone live day 60.0 s standalone)"}
 ```
 
 ## 1. Where I started, and why there
 
 Started at the caller: the floor `origin/land/final5 @ dc03238a2` in a fresh coworktree with
 `harness-local` linked and a fresh `br3_test` database migrated to head 0043. Every item in the
-brief was reproduced before any edit; the reproduction logs are above.
+brief was reproduced before any edit; the reproduction logs are above. The floor later moved to
+`9c079cb3b` (land-74 landed 9 lanes); merged it in `a889c2a00` (STATE.md conflicted; kept the
+lane's state) and re-derived all pins.
 
 ## 2. The recon that paid, and the recon that did not
 
@@ -43,6 +53,13 @@ curated composer (migration 0042); a curated edition detail deliberately omits i
 (ADR-0090/0089 §7). Pinning those cases to `composer='legacy'` keeps the tests asserting what they
 name.
 
+Paid: the first verify-changed run at 9c079cb3b surfaced a pre-existing base red not in the brief:
+`test_scheduler_db::test_ingest_skips_a_source_fetched_inside_the_lead_window` failed on a fresh
+database. Root cause was one line: the scheduler enqueues ingest jobs with only the profile, and
+`worker._job` defaulted a missing trigger to `manual`, which passes `fresh_since=None` and
+refetches every source. Ingest now defaults its missing trigger to `schedule`; the 30 scheduler
+and worker payload tests pass.
+
 Did not pay: assuming the settings e2e failures were pure test drift. Two were stale expectations,
 but the no-JS case exposed two real defects: the Save bar was translated off-screen unless JS
 marked the form dirty, and the fake API answered 404 to the desks write the save action sends on
@@ -60,6 +77,7 @@ every paper-view save.
   `arrange_compat`; patch the owner module.
 - Keep the save bar reachable without scripting with the `@media (scripting: none)` rule folded
   onto the existing bar rule line, so the page stays at its budget with no flash under JS.
+- Fix the scheduler freshness red at the source (worker trigger default), not by editing the test.
 
 ## 4. Dead ends, with their price
 
@@ -70,12 +88,20 @@ every paper-view save.
   CSS and the missing fake-API desks route.
 - First fix pass grew six files past their exact budgets; `make check-sizes-changed` priced the
   rework (~1 min) and five small splits brought every file back under budget.
+- Killing an interrupted rederive mid-`make sabotage` left a mutated Makefile; restored it from
+  HEAD and re-ran rederive on a clean tree before claiming the pins. Walls refresh took 65 s
+  (parameter-proofs) + 6 s (scenarios) + 196 s (sabotage, earlier).
 
 ## 5. What I could not find
 
 No recorded owner ruling covering casts on the live day's back/reading pages (pages 21/25/27),
 which is why those two cases carry explicit skip reasons and a reversal instead of a new green
 expectation. The root of the live-day drift is engine composition change, not the corpus.
+
+Unrelated floor observation: the merged floor tracks `frontend/node_modules` as an absolute
+symlink to `/private/tmp/wt-ad2/frontend/node_modules` (added by a landed merge), which is dangling
+in a fresh worktree; the lane supplied that target locally to run Playwright and left the tracked
+symlink untouched.
 
 ## 6. The one deletion I believe in
 
@@ -92,11 +118,12 @@ one owner for the shared behavior.
 
 ## 8. Estimates
 
-- Time to reproduce all nine reds: ~35 min (evidenced by the session timestamps and logs).
-- Settings e2e runtime after warm build: 16.6 s (evidenced: Playwright output, 6 passed).
-- Live-day cast file runtime warm: ~45 s (evidenced: pytest durations, 4 passed 2 skipped).
-- Full `verify-changed`: un-evidenced at the time of writing; the detached run is recorded in the
-  lane report.
+- Time to reproduce all nine brief reds: ~35 min (evidenced by the session timestamps and logs).
+- Settings e2e runtime after warm build: 16.6–20.2 s (evidenced: Playwright output, 6 passed).
+- Live-day cast file runtime warm: 209.6 s cold plan cache, then 2 skipped (evidenced: pytest).
+- Crown file runtime: 135.8 s (evidenced: pytest output, 4 passed).
+- Full `verify-changed` at 9c079cb3b: 248 s, 1352 passed / 2 skipped / 1 failed (pre-fix log);
+  the final re-run is recorded in the lane report.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find` — not_used (the brief named the files; read them directly)
