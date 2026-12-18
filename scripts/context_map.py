@@ -363,6 +363,13 @@ def describe(root: Path, query: str) -> dict[str, Any]:
     query = query.strip().strip("/")
     if query.startswith("./"):
         query = query[2:]
+    known = bool(query) and (
+        (root / query).exists()
+        or query in tracked_set
+        or any(one.startswith(query + "/") for one in tracked)
+    )
+    if not known:
+        raise Unmeasurable(f"no such path: {query or '(empty)'}")
     is_dir = (root / query).is_dir() or any(one.startswith(query + "/") for one in tracked)
     docs = [path for path in tracked if path.endswith(".md")]
     governing = _governing(root, docs)

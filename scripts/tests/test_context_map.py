@@ -155,6 +155,16 @@ def test_unmapped_page_says_unmapped_and_context_absent(tmp_path: Path) -> None:
     assert len(text.encode("utf-8")) <= 2048
 
 
+def test_missing_path_is_refused_with_exit_two(tmp_path: Path, capsys: Any) -> None:
+    """`make where REL=<absent>` refuses with exit 2 and names the absent path, never a `(file)`."""
+    root = repo(tmp_path)
+    assert cmap.main(["--root", str(root), "backend/app/nope.py"]) == 2
+    captured = capsys.readouterr()
+    assert "no such path: backend/app/nope.py" in captured.out
+    assert "(file)" not in captured.out
+    assert cmap.main(["--root", str(root), "backend/app/nope-dir"]) == 2
+
+
 def test_output_over_the_cap_is_truncated_with_a_marker_and_the_cap_holds() -> None:
     """The 2 KB cap is a contract, not an aside: a large record loses its tail and says so.
 
