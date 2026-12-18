@@ -2253,9 +2253,9 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
-   "code": 36,
-   "docs": 5,
+   "total": 67,
+   "code": 37,
+   "docs": 6,
    "tests": 23,
    "records": 1,
    "code_files": [
@@ -2277,6 +2277,7 @@
     "scripts/land_check.py",
     "scripts/land_train.py",
     "scripts/measure.py",
+    "scripts/merge_audit.py",
     "scripts/parameter_proofs.py",
     "scripts/projection_doc.py",
     "scripts/projection_quotes.py",
