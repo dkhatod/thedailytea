@@ -11,6 +11,7 @@ stated, not fatal — a gate that is red for everything is a gate no lane reads)
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -25,16 +26,17 @@ import static_changed  # noqa: E402  # pyrefly: ignore[missing-import] - a sibli
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
-#: The one break at `8c4d8e04f`, as `<contract>|<edge>` without the line number.
-FLOW_STYLES = (
-    "The curated flow pours with the typesetter only|"
-    "app.curated.flow.page_air -> app.curated.styles"
-)
-#: The new edge `backend/app/curated/flow/zz_probe.py` adds under the same broken contract.
-FLOW_CRITIC = (
-    "The curated flow pours with the typesetter only|"
-    "app.curated.flow.zz_probe -> app.curated.critic"
-)
+#: The one break at `8c4d8e04f`, as `<contract>|<forbidden target module>`.
+FLOW_STYLES = "The curated flow pours with the typesetter only|app.curated.styles"
+#: The new edge `backend/app/curated/flow/zz_probe.py` adds: `zz_probe -> critic`.
+FLOW_CRITIC = "The curated flow pours with the typesetter only|app.curated.critic"
+
+#: The three broken contracts at floor `08386e4eb` (before the fanout ignore entries were
+#: restored), captured with `NO_COLOR=1 uv run lint-imports --no-logo`: two verdicts carry the
+#: `(N ignored imports)` suffix floor contracts' `ignore_imports` produce.
+FLOOR_ENGINE_CONFIG = "The curated engine imports no app layer|app.config"
+FLOOR_EDITOR_CONFIG = "The curated editor imports facts and contracts only|app.config"
+FLOOR_FLOW_CONFIG = "The curated flow pours with the typesetter only|app.config"
 
 #: Captured from `NO_COLOR=1 TTY_COMPATIBLE=1 uv run lint-imports --no-logo` at `668b55ca0`
 #: (one edge, and the same tree with `zz_probe.py` importing `app.curated.critic`). Rich bolds the
@@ -46,6 +48,10 @@ REAL_ONE_EDGE = (FIXTURES / "lint_imports_real_broken_one_edge.ansi.txt").read_t
 REAL_TWO_EDGES = (FIXTURES / "lint_imports_real_broken_two_edges.ansi.txt").read_text(
     encoding="utf-8"
 )
+#: Captured real output at floor `08386e4eb`: 3 broken contracts, two with `(3 ignored imports)`.
+FLOOR_BROKEN = (FIXTURES / "lint_imports_real_floor_broken.txt").read_text(encoding="utf-8")
+#: The same floor with `backend/app/curated/flow/zz_probe.py` importing `app.curated.critic`.
+FLOOR_WITH_PROBE = (FIXTURES / "lint_imports_real_floor_with_probe.txt").read_text(encoding="utf-8")
 
 
 def fixture_tree(
@@ -82,11 +88,11 @@ def fixture_tree(
 
 
 # --------------------------------------------------------------- what counts as a break
-def test_a_broken_contract_is_its_name_and_the_edge_that_broke_it() -> None:
-    """The line number is dropped: it moves with every edit above it, so it is not the break.
+def test_a_broken_contract_is_its_name_and_the_target_it_reaches() -> None:
+    """The signature is the contract and the forbidden target, never the moving chain or line.
 
     The fixture is captured real tty output (`NO_COLOR=1` keeps the bold escapes), not plain
-    text no invocation prints: the ANSI-blind parser saw `<contract>|` and lost the edge.
+    text no invocation prints: the ANSI-blind parser saw `<contract>|` and lost the target.
     """
     assert import_contracts.signatures(REAL_ONE_EDGE) == {FLOW_STYLES}
 
@@ -102,8 +108,43 @@ def test_a_new_edge_under_the_already_broken_contract_is_a_new_signature() -> No
     ) == {FLOW_CRITIC}
 
 
+def test_the_ignored_imports_suffix_is_not_part_of_the_contract_name() -> None:
+    """Floor contracts use `ignore_imports`, so a BROKEN verdict can carry `(N ignored imports)`.
+
+    A parser that anchored the verdict line at `BROKEN$` dropped those contracts from the broken
+    set, and misattributed the next contract's bullets to the preceding heading.
+    """
+    assert import_contracts.signatures(FLOOR_BROKEN) == {
+        FLOOR_ENGINE_CONFIG,
+        FLOOR_EDITOR_CONFIG,
+        FLOOR_FLOW_CONFIG,
+    }
+
+
+def test_the_floor_probe_adds_only_its_new_forbidden_target() -> None:
+    """Real floor output plus `zz_probe -> app.curated.critic` names the one introduced target."""
+    assert import_contracts.signatures(FLOOR_WITH_PROBE) - import_contracts.signatures(
+        FLOOR_BROKEN
+    ) == {FLOW_CRITIC}
+
+
+def test_a_different_representative_chain_to_the_same_target_keeps_the_signature() -> None:
+    """lint-imports reports the same pre-existing break as `flow.book` or `flow.fill_ladder`.
+
+    A chain-level signature flips between runs; the target module is what stays stable.
+    """
+    book = FLOOR_BROKEN.replace("app.curated.flow.fill_ladder", "app.curated.flow.book")
+    singular = FLOOR_BROKEN.replace("(3 ignored imports)", "(1 ignored import)")
+    assert import_contracts.signatures(book) == import_contracts.signatures(FLOOR_BROKEN)
+    assert import_contracts.signatures(singular) == import_contracts.signatures(FLOOR_BROKEN)
+
+
 def test_a_clean_run_has_no_break() -> None:
-    kept = "Plugins import only the plugin SDK KEPT\n\nContracts: 13 kept, 0 broken.\n"
+    kept = (
+        "The curated engine imports no app layer KEPT (4 ignored imports)\n"
+        "The curated flow pours with the typesetter only KEPT (4 ignored imports)\n"
+        "\nContracts: 15 kept, 0 broken.\n"
+    )
     assert import_contracts.signatures(kept) == set()
 
 
@@ -264,21 +305,33 @@ def test_a_base_that_could_not_be_measured_is_a_refusal_never_a_pass(
 
 
 # ------------------------------------------------------------------ the wiring in the stage
+def _rule_at(text: str, name: str) -> int:
+    """The offset of the exact `<name>:` rule line, never a comment that mentions it."""
+    found = re.search(rf"^{re.escape(name)}:\s*$", text, re.M)
+    assert found, f"no `{name}:` rule in the Makefile"
+    return found.start()
+
+
 def test_the_static_stage_runs_the_contract_row_in_every_arm() -> None:
     """One owner for the command: scoped, changed both arms, and quick's no-python target."""
     text = MAKEFILE.read_text(encoding="utf-8")
     assert "CONTRACT_CHECK = uv run python scripts/import_contracts.py" in text
     calls = [line for line in text.splitlines() if "$(CONTRACT_CHECK)" in line]
     assert len(calls) == 4, calls
-    changed = text[text.index("verify-static-changed:") :]
+    anchor = _rule_at(text, "verify-static-changed")
+    changed = text[anchor:]
     zero = changed[changed.index("if [ $$# -eq 0 ]") : changed.index("exit 0;")]
     assert "$(CONTRACT_CHECK) --base" in zero, zero
+    assert zero.index("$(CONTRACT_CHECK) --base") < zero.index("doc sweeps green"), zero
     nonzero = changed[changed.index('echo "verify-static-changed: checking') :]
     assert "$(CONTRACT_CHECK) --base" in nonzero, nonzero
-    contracts = text[text.index("verify-contracts:") : text.index("verify-static-changed:")]
+    assert nonzero.index("check_sizes.py --changed") < nonzero.index("$(CONTRACT_CHECK) --base")
+    contracts = text[_rule_at(text, "verify-contracts") : anchor]
     assert "$(CONTRACT_CHECK)" in contracts, contracts
-    scoped = text[text.index("verify-static:") : text.index("verify-static-delta:")]
-    assert "$(CONTRACT_CHECK)" in scoped[scoped.index("verify-static (scoped)") :], scoped
+    whole_static = text[_rule_at(text, "verify-static") : _rule_at(text, "verify-static-delta")]
+    assert "$(CONTRACT_CHECK)" in whole_static[whole_static.index("verify-static (scoped)") :], (
+        whole_static
+    )
 
 
 if __name__ == "__main__":

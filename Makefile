@@ -284,6 +284,7 @@ else
 	else \
 		echo "verify-static (scoped): vulture @60 ratchet skipped — no file in FILES is under backend/app"; \
 	fi
+	@$(CONTRACT_CHECK) $(CALLER_BASE_ARG)
 endif
 
 # The lane's own gate: the scoped form above over the python files this branch
@@ -335,6 +336,19 @@ verify-static-delta:
 # guard, not `$(BASE)`. Shared by `verify-static-changed` and `verify-changed`: one answer to "did a
 # human name a base?", because the composed gate and its static stage must not resolve it twice.
 CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+# The import-contract row of the scoped static stage, in one place for the arms that run it:
+# `verify-static FILES=` (what `make quick`'s static stage calls when python changed),
+# `verify-static-changed`'s two branches, and `verify-contracts` (what quick's static stage calls
+# when no python file changed, so a pyproject.toml-only diff still reaches the row).
+# `scripts/import_contracts.py` owns the selection (`pyproject.toml`'s contract block or a changed
+# file in a package holding a contracted module), the command (`uv run lint-imports`, as CI spells
+# it) and the attribution (only a break the base does not already have is fatal). It is not inside
+# `SCOPED_STATIC` because it takes a base, and that list is read as the lane's file-scoped linters
+# by `scripts/sabotage_discovery.py`.
+CONTRACT_CHECK = uv run python scripts/import_contracts.py
+.PHONY: verify-contracts
+verify-contracts:
+	@$(CONTRACT_CHECK) $(CALLER_BASE_ARG)
 # The scoped gate's @60 ratchet rule, in one place for both arms of verify-static-changed: the
 # ratchet is a whole-tree check (scripts/vulture_ratchet.py, 1.4 s warm, measured 16 Dec), so it
 # runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the
@@ -354,6 +368,7 @@ verify-static-changed:
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
 		uv run python scripts/check_doc_citations.py || exit $$?; \
+		$(CONTRACT_CHECK) --base "$$base" || exit $$?; \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \
@@ -363,6 +378,7 @@ verify-static-changed:
 	$(call SCOPED_STATIC,$$files) && \
 	$(VULTURE_RATCHET_SCOPED) && \
 	uv run python scripts/check_sizes.py --changed "$$base" && \
+	$(CONTRACT_CHECK) --base "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------

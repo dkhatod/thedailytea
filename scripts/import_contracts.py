@@ -24,8 +24,12 @@ no lane reads. So this row asks the question `scripts/static_delta.py` asks of r
 the contracts run here and in a throwaway worktree of the base — each tree in the environment that
 belongs to it (`static_delta_env` owns that choice: a base checkout measured in *this* venv
 resolves `app` under two names) — and only a break the base does not already have is fatal. The
-ones it has are printed as pre-existing, by name. A signature is `<contract>|<edge>`: the
-contract's own name and the import chain it printed, without `(l.N)`, which moves with every edit.
+ones it has are printed as pre-existing, by name. A signature is
+`<contract>|<forbidden module from the full chain>`: the contract's own name and the final module
+the printed chain reaches, without `(l.N)`, which moves with every edit and without the
+representative chain lint-imports picks (it reports the same pre-existing break as
+`flow.book` vs `flow.fill_ladder` across runs). What this cannot see: a new chain to an
+already-broken forbidden target under the same contract keeps the same signature.
 **The command is CI's**: `uv run lint-imports`, through the one table below. `--no-logo` is the
 only addition: the banner is 10 lines of art between a reader and the verdict lines.
 
@@ -63,7 +67,9 @@ TIMEOUT_S = 120.0
 GREEN, RED, NOT_MEASURED = 0, 1, 2
 
 #: `Plugins import only the plugin SDK KEPT` — a contract's name and its verdict, one per line.
-VERDICT = re.compile(r"^(?P<name>\S.*?) (?P<verdict>KEPT|BROKEN)$")
+#: Floor contracts use `ignore_imports`, so a verdict can carry ` (N ignored imports)` (singular
+#: for one); the suffix is not part of the contract's name.
+VERDICT = re.compile(r"^(?P<name>\S.*?) (?P<verdict>KEPT|BROKEN)(?: \(\d+ ignored imports?\))?$")
 #: The underline that turns a name into a section header in the broken-contracts detail.
 UNDERLINE = re.compile(r"^-{3,}$")
 #: `-   app.curated.flow.page_air -> app.curated.styles (l.72)` — the edge that broke it.
@@ -77,13 +83,25 @@ LINE_SUFFIX = re.compile(r"\s*\(l\.\d+\)\s*$")
 ANSI_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
 
 
+def _target_module(chain: list[str]) -> str:
+    """The final module on a printed chain: every hop joined, `(l.N)` stripped, last hop's right."""
+    hops: list[str] = []
+    for line in chain:
+        cleaned = LINE_SUFFIX.sub("", line.strip())
+        hops.extend(part.strip() for part in cleaned.split("->") if part.strip())
+    return hops[-1] if hops else ""
+
+
 def signatures(output: str) -> set[str]:
-    """`<contract>|<edge>` for every broken contract lint-imports printed.
-    The verdict lines name what broke and the bullets name the edge that broke it. A contract that
-    reads BROKEN with no bullet printed keeps a row of its own (`<contract>|`), so a contract type
-    this reader has not met is a red rather than an empty set that reads as `0 introduced`.
-    Colour and cursor escapes are stripped first: real output on a tty bolds the headings even
-    with `NO_COLOR=1`, and a parser that kept them saw no section behind BROKEN.
+    """`<contract>|<forbidden module from the full chain>` for every broken contract printed.
+    The verdict lines name what broke and the bullet chains name the forbidden target that broke
+    it. The signature stops at the target module rather than the representative chain: lint-imports
+    picks different chains for the same pre-existing break across runs (`flow.book` vs
+    `flow.fill_ladder`), so a chain-level signature is flaky while the target is stable. A
+    contract that reads BROKEN with no bullet printed keeps a row of its own (`<contract>|`), so a
+    contract type this reader has not met is a red rather than an empty set that reads as
+    `0 introduced`. Colour and cursor escapes are stripped first: real output on a tty bolds the
+    headings even with `NO_COLOR=1`, and a parser that kept them saw no section behind BROKEN.
     """
     lines = [ANSI_ESCAPE.sub("", line).rstrip() for line in output.splitlines()]
     broken = {
@@ -92,19 +110,38 @@ def signatures(output: str) -> set[str]:
         if (match := VERDICT.match(line.strip())) and match["verdict"] == "BROKEN"
     }
     found: set[str] = set()
-    headed: set[str] = set()
     current: str | None = None
+    chain: list[str] = []
+
+    def flush() -> None:
+        nonlocal chain
+        if current is not None and chain:
+            target = _target_module(chain)
+            if target:
+                found.add(f"{current}|{target}")
+        chain = []
+
     for index, line in enumerate(lines):
         stripped = line.strip()
         after = lines[index + 1].strip() if index + 1 < len(lines) else ""
         if stripped in broken and UNDERLINE.match(after):
+            flush()
             current = stripped
-            headed.add(stripped)
             continue
         bullet = BULLET.match(stripped) if current is not None else None
         if bullet:
-            found.add(f"{current}|{LINE_SUFFIX.sub('', bullet['chain'])}")
-    return found | {f"{name}|" for name in broken - headed}
+            flush()
+            chain.append(bullet["chain"])
+            continue
+        if current is not None and chain and "->" in stripped and not stripped.endswith(":"):
+            chain.append(stripped)
+            continue
+        flush()
+    flush()
+    for name in broken:
+        if not any(one.startswith(f"{name}|") for one in found):
+            found.add(f"{name}|")
+    return found
 
 
 def contracted_modules(root: Path = ROOT) -> tuple[list[str], bool]:
