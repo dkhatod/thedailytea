@@ -100,6 +100,11 @@ shipped row now has `by_sha`. Nothing to delete in this pass.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
-- `make land-suite` / `make verify-fast`: forbidden in a lane; the lander runs the suite.
-- OptMem: skipped per the brief.
-- `git merge` / `git push`: forbidden; lane left unmerged at its tip.
+- make find — not_used (known files from the brief and review)
+- make explain — not_used (no red gate to explain; owning tests are direct)
+- make cost — not_used (longest run ~43 s)
+- make verdict — not_used (no suite-wide run started; scoped checks named in the brief)
+- make lanes CLAIM — not_used (single-lane worktree; no overlapping edit)
+- make land-suite / make verify-fast — not_used (forbidden in a lane; the lander runs the suite)
+- OptMem — not_used (skipped per the brief)
+- git merge / git push — not_used (forbidden; lane left unmerged at its tip)
