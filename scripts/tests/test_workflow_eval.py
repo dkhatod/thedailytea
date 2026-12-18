@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -26,9 +27,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "tests"))
 
 from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
+from workflow_eval_evidence import _replacement_merge  # noqa: E402
 from workflow_eval_fixtures import (  # noqa: E402  # pyrefly: ignore[missing-import]
     AS_OF,
     REF,
@@ -200,6 +203,27 @@ def test_check_refuses_a_snapshot_behind_the_floor_unless_allowed(tmp_path: Path
     assert "DRIFT" in allowed.stderr
 
 
+def test_check_refuses_a_differing_non_ancestor_tip_as_stale(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    old = _written(tree)["tip"]
+    _git(tree["root"], "checkout", "-q", "--orphan", "elsewhere")
+    new = _commit(
+        tree["root"],
+        "chore(other): an unrelated floor history",
+        "2026-12-16T13:00:00+00:00",
+        {"scripts/bar.py": "y = 1\n"},
+    )
+    unrelated = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", old, new], cwd=tree["root"], timeout=60
+    )
+    assert unrelated.returncode == 1
+    _git(tree["root"], "update-ref", f"refs/remotes/{REF}", new)
+    refused = _cli(tree, "--check")
+    assert refused.code == 1
+    assert f"STALE — snapshot at {old[:9]}, floor {new[:9]} — run workflow_eval" in refused.stderr
+    assert "DRIFT" not in refused.stderr
+
+
 def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
     tmp_path: Path,
 ) -> None:
@@ -256,6 +280,57 @@ def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
     check = _cli(tree, "--check")
     assert check.code == 0, check.stderr
     assert "row 3" in check.stdout and "row 5" in check.stdout
+
+
+def test_landed_row_matches_a_land77_merge_subject_and_whole_token_status(
+    tmp_path: Path,
+) -> None:
+    tree = _tree(tmp_path)
+    for lane in ("omega-1", "landed-systemic-1"):
+        _git(tree["root"], "checkout", "-q", "-b", f"lane/{lane}", "main")
+        _commit(
+            tree["root"],
+            f"docs(lane): worklog and STATE for {lane}",
+            "2026-12-16T13:00:00+00:00",
+            {f"scripts/{lane}.py": "x = 1\n"},
+        )
+        _git(tree["root"], "checkout", "-q", "main")
+        tip = _git(tree["root"], "rev-parse", f"lane/{lane}")
+        _git(
+            tree["root"],
+            "merge",
+            "-q",
+            "--no-ff",
+            f"lane/{lane}",
+            "-m",
+            f"Merge commit '{tip}' into land/77",
+            when="2026-12-16T14:00:00+00:00",
+        )
+    _git(tree["root"], "update-ref", f"refs/remotes/{REF}", "HEAD")
+    for review in (tree["root"] / "harness-local/agent-workflow/reviews").glob("*.json"):
+        _age(review)
+    rows = [
+        "| 1 | e1 | shape one | rot one | `omega-1` (READY) | know one |",
+        "| 2 | e2 | shape two | rot two | `landed-systemic-1` tracks the fix | know two |",
+        "| 3 | e3 | shape three | rot three | landed in land-77 (`omega-1`) | know three |",
+    ]
+    path = tree["root"] / "harness-local/agent-workflow/SELF-IMPROVE.md"
+    path.write_text(
+        "# SELF-IMPROVE\n\n"
+        "| # | evidence | problem shape (reframe term) | the rot | fix (brief / landed) "
+        "| how we know |\n"
+        "|---:|---|---|---|---|---|\n" + "\n".join(rows) + "\n",
+        encoding="utf-8",
+    )
+    rot = _written(tree)["rot"]
+    assert rot["landed_drift"] == 2
+    assert [row["n"] for row in rot["landed_drift_rows"]] == [1, 2]
+    assert {row["n"]: row["named"] for row in rot["landed_drift_rows"]} == {
+        1: ["omega-1"],
+        2: ["landed-systemic-1"],
+    }
+    states = {row["n"]: row["fix_state"] for row in rot["self_improve_rows"]}
+    assert states == {1: "ready", 2: "tracked", 3: "landed"}
 
 
 def test_superseded_ledger_drops_only_git_verified_review_claims(tmp_path: Path) -> None:
@@ -480,6 +555,35 @@ def _metric_paths(node: dict[str, Any], prefix: str = "") -> list[str]:
         else:
             paths.append(dotted)
     return paths
+
+
+def test_shipped_supersession_ledger_rows_are_git_proven() -> None:
+    ledger = json.loads((ROOT / "evidence/workflow/superseded_lanes.json").read_text("utf-8"))
+    floor = str(ledger.get("measured_at", ""))
+    present = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{floor}^{{commit}}"],
+        cwd=ROOT,
+        capture_output=True,
+        timeout=60,
+    )
+    if present.returncode != 0:
+        pytest.skip(f"ledger floor {floor} is not in this clone")
+    inputs = shared_checkout(ROOT) / "harness-local" / "agent-workflow"
+    rows = {
+        str(row.get("lane", "")).removeprefix("lane/"): str(row.get("by", "")).removeprefix(
+            "lane/"
+        )
+        for row in ledger["superseded"]
+    }
+    assert rows.get("base-reds-fix-pass2") == "base-reds-fix-redo-1"
+    assert rows.get("base-reds-fix-redo-1-pass2") == "docs-art-direction-recuth-1"
+    assert "base-reds-fix" not in rows
+    unproven = [
+        f"{lane} -> {by}"
+        for lane, by in rows.items()
+        if not _replacement_merge(ROOT, inputs, by, floor)
+    ]
+    assert not unproven, unproven
 
 
 def test_floor_snapshot_copy_matches_the_shipped_shared_snapshot() -> None:

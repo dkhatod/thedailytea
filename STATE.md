@@ -1,33 +1,35 @@
-# STATE — lane/workflow-eval-truth-1
+# STATE — lane/workflow-eval-truth-1-pass2
 
 ## Done
-- `scripts/workflow_eval_evidence.py`: `derive_rot(inputs, rules, root, ref)` reports
-  `landed_drift_rows` (a fix cell naming a landed lane by whole-token ancestor-subject match, or a
-  commit sha ancestor of the floor, while the cell says neither landed / in review / superseded);
-  `derive_reviews`, `load_superseded`, `_replacement_merge` and `Unmeasured` moved here from
-  workflow_eval.py at the 700-line ceiling.
-- `scripts/workflow_eval.py`: `--check` refuses a snapshot whose tip is behind
-  `origin/land/final5` (exit 1, `snapshot at <sha>, floor <sha> — run workflow_eval`),
-  `--allow-behind` skips the refusal; loads `evidence/workflow/superseded_lanes.json` and drops a
-  blocked lane only when git proves the replacement landed; `metrics.register.landed_drift`; prints
-  landed-row drift on `--check` stdout.
-- `evidence/workflow/superseded_lanes.json`: 12 git-verified blocked->replacement pairs at
-  8b4a44baa; the base-reds-fix family and backend-reds-at-land77-1 stay counted (unproven).
-- `scripts/workflow_eval_rules.json`: floor 8b4a44baa, 17 thresholds (new
-  `register.landed_drift`), 34 `floor_metrics` paths, whys re-measured at the floor;
-  `scripts/workflow_eval_floor_snapshot.json` refreshed (as_of 2026-12-18T20:45:46Z);
-  `docs/harness/WORKFLOW-EVAL.md` updated in the same commits.
-- Fresh shared snapshot written at floor 8b4a44baa: awaiting_rereview 4 (12 superseded),
-  register.landed_drift 1 (row 8), blocker rate 49/177, walls, reds live-open 23.
-- Checks: owning tests 16 passed; verify-changed BASE=8b4a44baa green 27 passed (static 32.2 s +
-  tests 159.3 s); static_delta PASS; seam exit 0; rederive green; tip-audit 91/92 (suite receipt is
-  the lander's); log-lint 0 red; sizes 0 over; walls current.
+- `evidence/workflow/superseded_lanes.json`: +2 git-proven rows at floor `8b4a44baa` —
+  `base-reds-fix-pass2` -> `base-reds-fix-redo-1` (redo-1 brief + worklog §1 carry 3de1e22e5's
+  three doc truth fixes from the pass2 stack; tip and review sha a17500e63b3 are ancestors of the
+  floor) and `base-reds-fix-redo-1-pass2` -> `docs-art-direction-recuth-1` (recuth-1 brief and
+  worklog §1 re-cut its one surviving truth edit; tip and review sha d029e2104fe are ancestors of
+  the floor). `base-reds-fix` stays counted: its tracked diff is verified-date bumps plus
+  census/wall churn, its tip is unmerged, and no artefact names a replacement for it.
+- `scripts/workflow_eval.py`: `--check` refuses any snapshot whose `tip` differs from the floor
+  as `STALE` (behind, ahead or on another branch); `--allow-behind` still runs the comparison.
+- `scripts/workflow_eval_evidence.py`: status words and fix-state matching are whole-token
+  (`landed-systemic-1` no longer reads as `landed` and cannot suppress a drift report).
+- `scripts/tests/test_workflow_eval.py`: 3 new tests — differing non-ancestor tip refuses STALE;
+  a land-77 `Merge commit '<sha>'`-subject landed row (found through the lane's ancestor commit
+  subject) plus the `landed-systemic-1` token; the shipped ledger's rows are git-proven at its
+  `measured_at` floor.
+- Rules + floor snapshot regenerated after the manager's SELF-IMPROVE row-8 edit: shared snapshot
+  as_of 2026-12-18T21:34:50Z, tip 8b4a44baa — awaiting_rereview 3, awaiting_superseded 14,
+  awaiting_unverified_claims [], register.landed_drift 0, blocker rate 50/179 = 0.2793, rereview
+  49/118 = 0.4153; rules why numbers re-measured; `scripts/workflow_eval_floor_snapshot.json`
+  synced to that snapshot.
+- Docs: `docs/harness/WORKFLOW-EVAL.md` freshness wording (tip differs, not just behind) and
+  ledger count/names; pass-1 worklog line-count citation corrected (607 / 537 at its reviewed tip,
+  542 after this pass's whole-token helper).
 
 ## Next command
-Land the lane (no merge/push was done here); run `make land-suite` at the landed tree to sign the
-one red tip-audit row, then re-run `uv run python scripts/workflow_eval.py --write` if the landing
-moves the floor again.
+Commit the worklog/STATE, run the brief's checks (owning tests, `workflow_eval --check`,
+`verify-changed BASE=8b4a44baa`, sizes, static delta, seam, rederive, tip-audit, log-lint), then
+`context_map.py --write` + `rederive.py` at the final commit. No merge/push.
 
 ## Last thing that worked
-`make verify-changed BASE=8b4a44baa` -> exit 0, 27 passed, 196.0 s. `workflow_eval --check` -> 0,
-printing the row-8 landed-row drift and `snapshot matches this tree (as_of 2026-12-18, tip 8b4a44baa)`.
+`uv run python scripts/workflow_eval.py --check` -> 0,
+`snapshot matches this tree (as_of 2026-12-18, tip 8b4a44baa)`; owning tests 19 passed.

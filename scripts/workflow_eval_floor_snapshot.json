@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-18T20:45:46Z",
+ "as_of": "2026-12-18T21:34:50Z",
  "as_of_date": "2026-12-18",
  "instrument": "workflow_eval",
  "metrics": {
@@ -26,10 +26,10 @@
    "post_receipt_fixes": 36
   },
   "hygiene": {
-   "branches": 1018,
-   "free_disk_gb": 44.7,
-   "lane_branches": 863,
-   "worktrees": 260
+   "branches": 1024,
+   "free_disk_gb": 42.7,
+   "lane_branches": 867,
+   "worktrees": 266
   },
   "landing": {
    "batch_size_mean": 6.33,
@@ -39,19 +39,19 @@
    "landings_measured": 57
   },
   "lanes": {
-   "awaiting_rereview": 4,
-   "oldest_waiting_days": 0.2
+   "awaiting_rereview": 3,
+   "oldest_waiting_days": 0.23
   },
   "register": {
-   "landed_drift": 1
+   "landed_drift": 0
   },
   "reviews": {
-   "blocked": 49,
-   "blocker_rate": 0.2768,
-   "family_count": 117,
-   "rereview_families": 48,
-   "rereview_rate": 0.4103,
-   "total": 177
+   "blocked": 50,
+   "blocker_rate": 0.2793,
+   "family_count": 118,
+   "rereview_families": 49,
+   "rereview_rate": 0.4153,
+   "total": 179
   },
   "wall_cost": {
    "refreshes_measured": 29,

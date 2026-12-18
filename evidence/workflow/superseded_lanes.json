@@ -62,6 +62,16 @@
       "lane": "selection-cost",
       "by": "selection-cost-pass2",
       "evidence": "selection-cost-pass2 review sha d738f8433 is an ancestor of 8b4a44baa (merge 480625e49)"
+    },
+    {
+      "lane": "base-reds-fix-pass2",
+      "by": "base-reds-fix-redo-1",
+      "evidence": "base-reds-fix-redo-1 brief and worklog §1 carry only 3de1e22e5's three doc truth fixes from the base-reds-fix-pass2 stack; redo-1 branch tip and review sha a17500e63b3 (0 blockers) are ancestors of 8b4a44baa"
+    },
+    {
+      "lane": "base-reds-fix-redo-1-pass2",
+      "by": "docs-art-direction-recuth-1",
+      "evidence": "docs-art-direction-recuth-1 brief re-cuts the only surviving truth edit from base-reds-fix-redo-1-pass2 on the new floor (worklog §1 reads the pass2 review; the profiles.py and data-model edits are obsolete there); recuth-1 branch tip and review sha d029e2104fe (0 blockers) are ancestors of 8b4a44baa"
     }
   ]
 }

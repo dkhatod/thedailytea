@@ -8,7 +8,7 @@
       "metric": "reviews.blocker_rate",
       "direction": "max",
       "limit": 0.35,
-      "why": "floor measured 49/177 blocked reviews = 0.2768 blocker rate at 2026-12-18",
+      "why": "floor measured 50/179 blocked reviews = 0.2793 blocker rate at 2026-12-18",
       "floor_metrics": [
         "reviews.blocked",
         "reviews.total",
@@ -20,7 +20,7 @@
       "metric": "reviews.rereview_rate",
       "direction": "max",
       "limit": 0.5,
-      "why": "floor measured 48/117 lane families reviewed more than once = 0.4103 at 2026-12-18",
+      "why": "floor measured 49/118 lane families reviewed more than once = 0.4153 at 2026-12-18",
       "floor_metrics": [
         "reviews.rereview_families",
         "reviews.family_count",
@@ -32,7 +32,7 @@
       "metric": "lanes.oldest_waiting_days",
       "direction": "max",
       "limit": 2.0,
-      "why": "floor measured 0.2 d oldest reviewed-clean waiting lane at 2026-12-18",
+      "why": "floor measured 0.23 d oldest reviewed-clean waiting lane at 2026-12-18",
       "floor_metrics": [
         "lanes.oldest_waiting_days"
       ],
@@ -42,7 +42,7 @@
       "metric": "lanes.awaiting_rereview",
       "direction": "max",
       "limit": 4.0,
-      "why": "floor measured 4 blocked or not-yet-worth-reading reviews whose sha is off the train at 2026-12-18",
+      "why": "floor measured 3 blocked or not-yet-worth-reading reviews whose sha is off the train at 2026-12-18",
       "floor_metrics": [
         "lanes.awaiting_rereview"
       ],
@@ -156,7 +156,7 @@
       "metric": "register.landed_drift",
       "direction": "max",
       "limit": 0.0,
-      "why": "floor measured 1 SELF-IMPROVE row naming landed work without a landed/in-review/superseded cell at 2026-12-18",
+      "why": "floor measured 0 SELF-IMPROVE rows naming landed work without a landed/in-review/superseded cell at 2026-12-18",
       "floor_metrics": [
         "register.landed_drift"
       ],
@@ -166,7 +166,7 @@
       "metric": "hygiene.worktrees",
       "direction": "max",
       "limit": 450.0,
-      "why": "floor measured 260 git worktrees in the shared clone at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
+      "why": "floor measured 266 git worktrees in the shared clone at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
       "floor_metrics": [
         "hygiene.worktrees"
       ],
@@ -177,7 +177,7 @@
       "metric": "hygiene.branches",
       "direction": "max",
       "limit": 1000.0,
-      "why": "floor measured 1018 local branches (863 lane/*) at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
+      "why": "floor measured 1024 local branches (867 lane/*) at 2026-12-18; policy: sanitation alarm for runaway accumulation, informational and kept out of top rot risks",
       "floor_metrics": [
         "hygiene.branches",
         "hygiene.lane_branches"
@@ -189,7 +189,7 @@
       "metric": "hygiene.free_disk_gb",
       "direction": "min",
       "limit": 15.0,
-      "why": "floor measured 44.7 GB free on the shared APFS volume at 2026-12-18; policy: sanitation alarm for a full disk, informational and kept out of top rot risks",
+      "why": "floor measured 42.7 GB free on the shared APFS volume at 2026-12-18; policy: sanitation alarm for a full disk, informational and kept out of top rot risks",
       "floor_metrics": [
         "hygiene.free_disk_gb"
       ],

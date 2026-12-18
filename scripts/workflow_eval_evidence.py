@@ -282,6 +282,11 @@ BACKTICK_RE = re.compile(r"`([^`]+)`")
 STATUS_WORDS = ("landed", "in review", "superseded")
 
 
+def _has_word(text: str, word: str) -> bool:
+    """`word` as a whole token: a lane named `landed-systemic-1` does not say `landed`."""
+    return re.search(rf"(?<![a-z0-9-]){re.escape(word)}(?![a-z0-9-])", text.lower()) is not None
+
+
 def _landed_named(fix: str, subjects: list[str], root: Path, ref: str) -> list[str]:
     """The backticked lanes/shas in a fix cell whose work is an ancestor of `ref`.
 
@@ -289,7 +294,7 @@ def _landed_named(fix: str, subjects: list[str], root: Path, ref: str) -> list[s
     commit's subject names it as a whole token (a merge subject or the lane's own worklog commit);
     a sha counts as landed when `git merge-base --is-ancestor` says so.
     """
-    if any(word in fix.lower() for word in STATUS_WORDS):
+    if any(_has_word(fix, word) for word in STATUS_WORDS):
         return []
     named: list[str] = []
     for token in BACKTICK_RE.findall(fix):
@@ -332,9 +337,9 @@ def derive_rot(inputs: Path, rules: dict[str, Any], root: Path, ref: str) -> dic
             "ready"
             if "READY" in fix
             else "in review"
-            if "in review" in fix
+            if _has_word(fix, "in review")
             else "landed"
-            if "landed" in fix
+            if _has_word(fix, "landed")
             else "tracked"
             if "tracks" in fix
             else "unstated"

@@ -11,8 +11,8 @@ worklogs, SELF-IMPROVE rows) into the shared checkout's
 inputs default to the shared checkout's `harness-local/agent-workflow` (resolved by
 `harness.core.home.shared_checkout`), never a worktree copy. `--check` refuses drift, `--delta` prints
 what moved since the previous run, thresholds are data in `scripts/workflow_eval_rules.json`. Every
-figure carries its source; missing data prints NOT MEASURED. `--check` refuses a snapshot whose tip is behind
-the floor (`--allow-behind` for an intentional back-check), reports SELF-IMPROVE rows that name landed
+figure carries its source; missing data prints NOT MEASURED. `--check` refuses a snapshot whose tip differs
+from the floor (`--allow-behind` for an intentional back-check), reports SELF-IMPROVE rows that name landed
 work without saying landed, and drops a blocked review from the waiting queue only when
 `evidence/workflow/superseded_lanes.json` names a replacement whose merge git proves is an ancestor.
 
@@ -25,7 +25,7 @@ goes) is `PERF.md` (`make eval`, `make check-perf`).
 uv run python scripts/workflow_eval.py --write     # derive; write latest.{md,json} + snapshots/<UTC-stamp>.json
 uv run python scripts/workflow_eval.py --check     # exit 1 when the committed snapshot no longer matches the tree
 uv run python scripts/workflow_eval.py --delta     # what moved since the previous snapshot (by as_of)
-uv run python scripts/workflow_eval.py --check --allow-behind  # compare even when the snapshot tip is behind the floor
+uv run python scripts/workflow_eval.py --check --allow-behind  # compare even when the snapshot tip differs from the floor
 ```
 
 **Shared inputs, not the worktree copy.** `harness-local/` is untracked and copied per worktree, so reading
@@ -44,8 +44,8 @@ snapshot's own `as_of`: review verdicts whose file mtime is after `as_of` join t
 than reding this one (the snapshot is a point-in-time record of the shared store).
 
 **Stale snapshots are refused, not believed.** `--check` resolves the floor `origin/land/final5` and refuses
-(exit 1) when the committed snapshot's `tip` is that floor or an ancestor of it while differing from the
-floor tip today: `workflow_eval: STALE — snapshot at <snapshot-tip>, floor <floor-tip> — run workflow_eval`.
+(exit 1) whenever the committed snapshot's `tip` differs from the floor tip today — behind, ahead or on
+another branch: `workflow_eval: STALE — snapshot at <snapshot-tip>, floor <floor-tip> — run workflow_eval`.
 `--allow-behind` skips the refusal and runs the byte/metric comparison, so an intentional back-check still
 names the drift. `--check` also prints every SELF-IMPROVE landed-row drift finding (below) to stdout; it is a
 report, never a rewrite.
@@ -84,12 +84,14 @@ stem — to the lane whose merge replaced its work, each with a one-line evidenc
 drops a lane only when git proves the replacement landed: the `lane/<by>` branch tip or the replacement's
 reviewed sha in `reviews/<by>.json` is an ancestor of the floor. An unverifiable claim stays counted and is
 named in `lanes.awaiting_unverified_claims`; populate only claims provable from git or artefacts. At the
-`8b4a44baa` floor 12 blocked lanes were verified superseded (docs-truth and docs-truth-pass2 ->
+`8b4a44baa` floor 14 blocked lanes were verified superseded (docs-truth and docs-truth-pass2 ->
 docs-truth-pass3, lint-imports-gate and lint-imports-gate-pass2b -> lint-imports-gate-redo-1,
 telemetry-chain -> telemetry-chain-pass2, legacy-composer-s2-backend -> ...-pass2, and ci-calls-floor,
 demo-name-removal, demo-sample-removal, p7-night-dispatch, quick-clean-tree-sizes, selection-cost -> their
-`-pass2`); the base-reds-fix family and unmerged backend-reds-at-land77-1 stay counted because no artefact
-proves a landed replacement.
+`-pass2`; base-reds-fix-pass2 -> base-reds-fix-redo-1 which carried its three 3de1e22e5 doc truth fixes;
+base-reds-fix-redo-1-pass2 -> docs-art-direction-recuth-1 which re-cut its one surviving truth edit).
+`base-reds-fix` itself and unmerged backend-reds-at-land77-1 stay counted because no artefact proves a
+landed replacement for them.
 
 ## Thresholds are data
 

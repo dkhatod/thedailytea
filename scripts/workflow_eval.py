@@ -441,8 +441,8 @@ def check_snapshot(
         print(f"NOT MEASURED: cannot resolve the floor ref {ref}", file=sys.stderr)
         return 2
     stored_tip = str(stored.get("tip", ""))
-    behind = not stored_tip or (stored_tip != floor and _ancestor(root, stored_tip, ref))
-    if behind and not allow_behind:
+    stale = stored_tip != floor
+    if stale and not allow_behind:
         print(
             f"workflow_eval: STALE — snapshot at {stored_tip[:9] or 'unknown'}, "
             f"floor {floor[:9]} — run workflow_eval",
@@ -555,7 +555,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--allow-behind",
         action="store_true",
-        help="with --check: compare even when the snapshot tip is behind the floor (intentional)",
+        help="with --check: compare even when the snapshot tip differs from the floor (intentional)",
     )
     parser.add_argument("--now", default=None, help="as_of ISO timestamp (default: now UTC)")
     args = parser.parse_args(argv)

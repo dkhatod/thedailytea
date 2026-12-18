@@ -64,7 +64,8 @@ reviews/*.json and first-parent git history at floor 8b4a44baa. Baseline: 13 pas
   `land_check`-owned gate row (follow-up in the report).
 - **Split, not compress:** `workflow_eval.py` hit 769 lines > 700 ceiling after the additions, so
   `derive_reviews` + the ledger helpers + `Unmeasured` moved into `workflow_eval_evidence.py`
-  (611 / 543 lines). A fresh check_sizes --changed later is the receipt.
+  (607 / 537 lines at the reviewed tip, corrected in pass 2 — the earlier 611 / 543 figure was stale;
+  542 after pass 2's whole-token helper). A fresh check_sizes --changed later is the receipt.
 
 ## 4. Dead ends, with their price
 
