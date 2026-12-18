@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-18T21:34:50Z",
+ "as_of": "2026-12-18T21:51:11Z",
  "as_of_date": "2026-12-18",
  "instrument": "workflow_eval",
  "metrics": {
@@ -18,7 +18,7 @@
   },
   "docs": {
    "expired": 0,
-   "unverified": 651,
+   "unverified": 652,
    "verified_pages": 16
   },
   "escapes": {
@@ -26,10 +26,10 @@
    "post_receipt_fixes": 36
   },
   "hygiene": {
-   "branches": 1024,
-   "free_disk_gb": 42.7,
+   "branches": 1026,
+   "free_disk_gb": 42.2,
    "lane_branches": 867,
-   "worktrees": 266
+   "worktrees": 273
   },
   "landing": {
    "batch_size_mean": 6.33,
@@ -40,7 +40,7 @@
   },
   "lanes": {
    "awaiting_rereview": 3,
-   "oldest_waiting_days": 0.23
+   "oldest_waiting_days": 0.24
   },
   "register": {
    "landed_drift": 0
@@ -56,7 +56,7 @@
   "wall_cost": {
    "refreshes_measured": 29,
    "refreshes_per_landing": 0.509,
-   "seconds_total": 445.1,
+   "seconds_total": 373.3,
    "walls": {
     "sabotage": {
      "seconds": 286.9
