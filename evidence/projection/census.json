@@ -1455,7 +1455,7 @@
    "module": "scripts/static_delta.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 10,
+   "prints": 9,
    "targets": [
     "explain",
     "verify-static-delta"
@@ -1464,7 +1464,7 @@
     "scripts/explain.py"
    ],
    "ir": [],
-   "lines": 341,
+   "lines": 332,
    "tool": "",
    "cls": "different",
    "why": "runs the four checks; the page is static_delta_page.py"
@@ -2880,7 +2880,7 @@
    ]
   },
   "scenarios": {
-   "paths": 128,
+   "paths": 129,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2913,6 +2913,7 @@
     "evidence/reviews.jsonl",
     "evidence/session/aggregate.json",
     "frontend/AGENTS.md",
+    "frontend/node_modules/",
     "harness/README.md",
     "harness/__init__.py",
     "harness/bin/emails.py",
@@ -3133,7 +3134,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41635,
+  "orphan_lines": 41626,
   "views_without_ir": 0
  }
 }

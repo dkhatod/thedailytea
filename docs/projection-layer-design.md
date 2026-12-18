@@ -211,7 +211,7 @@ named patterns.
 | `scripts/repo_search.py` | 299 | printer | search | — | wraps an external search binary; not a store projection |
 | `scripts/run_drills.py` | 876 | printer | drills | — | fault-injection drill runner (test rig) |
 | `scripts/showcase_png.py` | 376 | printer | showcase-png | — | composes and shoots one showcase page (render rig) |
-| `scripts/static_delta.py` | 341 | printer | explain, verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
+| `scripts/static_delta.py` | 332 | printer | explain, verify-static-delta | — | runs the four checks; the page is static_delta_page.py |
 | `scripts/test_taxonomy.py` | 651 | printer | test-taxonomy | collected, receipts, taxonomy | measures the taxonomy; the page is test_taxonomy_report.py |
 | `scripts/test_value.py` | 674 | printer | test-health, test-taxonomy, test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 276 | printer | tests | — | runs one pytest selection under memguard; summary echo |
@@ -375,7 +375,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 40,
-parameter-proofs 73, scenarios 128, parity 40 paths. A change to any file in a wall's set makes that
+parameter-proofs 73, scenarios 129, parity 40 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
