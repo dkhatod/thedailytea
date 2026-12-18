@@ -52,3 +52,39 @@ DROPPED_PRIMITIVE_FIELDS = None
 _ = DROPPED_PRIMITIVE_FIELDS  # unused variable (backend/app/services/reader_plan.py:139)
 wire_body = None
 _ = wire_body  # unused function (backend/app/services/reader_plan.py:241)
+
+# FastAPI route handlers in the edition lookup (framework callback, as above).
+get_edition_by_number = None
+_ = get_edition_by_number  # unused function (backend/app/api/v1/edition_lookup.py:57)
+
+# Pydantic framework callbacks and schema field: pydantic invokes validators during construction,
+# and `EditionLookupResponse.has_more` is constructed by keyword (`bool(found["has_more"])`);
+# vulture sees neither registration nor keyword use.
+_reject_typoed_env_vars = None
+_ = _reject_typoed_env_vars  # unused method (backend/app/config_env.py:55)
+_kinds_are_known = None
+_ = _kinds_are_known  # unused method (backend/app/config_telemetry.py:58)
+has_more = None
+_ = has_more  # unused variable (backend/app/schemas/edition_lookup.py:17)
+
+# `next_page_url` — the RSS plugin calls it (`plugins/rss/rss/paging.py`), outside vulture's
+# backend/app scan set; the paging tests pin it. Import-boundary false positive.
+next_page_url = None
+_ = next_page_url  # unused function (backend/app/plugins/feedpages.py:14)
+
+# `result_record` / `probe_scorecard` / `probe_debt` / `paper_summary` — the grab probe
+# (`scripts/probes/grab_probe.py`) and its DB tests call these; scripts are outside vulture's
+# backend/app scan set. Import-boundary false positive.
+result_record = None
+_ = result_record  # unused function (backend/app/services/completeness.py:51)
+probe_scorecard = None
+_ = probe_scorecard  # unused function (backend/app/services/completeness.py:182)
+probe_debt = None
+_ = probe_debt  # unused function (backend/app/services/completeness.py:240)
+paper_summary = None
+_ = paper_summary  # unused function (backend/app/services/completeness.py:278)
+
+# `STATES` — the closed source-state list is exported for readers (tests and probes); vulture
+# scans `backend/app` only, so an exported constant has no caller in its scan set.
+STATES = None
+_ = STATES  # unused variable (backend/app/services/source_state.py:25)
