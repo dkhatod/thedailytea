@@ -24,6 +24,10 @@ land-suite/verify-fast/verify-full never run.
   red is 8 pre-existing NEW findings reproduced on base 9c079cb3b; stale doc citation fixed.
 - Mutations red: parser back to substring, middleware guard removed, frontend old loop.
 
+## Last thing that worked
+- `rederive.py` at commit 231c96ef7 updated concepts (1201 shared / 2737 indexed, new
+  `accepts_gzip` with 2 consumers); report/stamps skipped while the tree was dirty.
+
 ## Next command
-- Commit docs citation + worklog + STATE, run `uv run python scripts/rederive.py` at FINAL commit,
-  commit derived pins if any, then `make tip-audit ARGS=--require-tip` and `make log-lint`.
+- Commit the derived concepts pins, rerun `uv run python scripts/rederive.py` on the clean tip so
+  report/stamps re-derive, then `make tip-audit ARGS=--require-tip`; report checks and handoff.
