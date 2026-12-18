@@ -36,7 +36,8 @@ nothing (neither the table nor the pin file): a then-legit raise is a hand decis
 single-lander or pass-2 lane, never a train step. It also exits 2, writing nothing, when the
 whole-tree dry run the pin test makes would refuse (an unrecorded new file over its ceiling with
 no `scripts/size_debt_reasons.json` row, or a pin constant it cannot parse). Any write that fails
-verification is rolled back.
+verification is rolled back — a `SystemExit` from `check_sizes.lines` (an unreadable measured
+file) too: both files return to their original bytes and the exit is 2.
 
 **What it cannot see.** It compares the tree to the table; there is no base ref in the re-derive,
 so it cannot tell a new file from one of the pre-existing unrecorded files and never invents a
@@ -152,6 +153,13 @@ def _refuse(message: str) -> int:
     return REFUSED
 
 
+def _why(exc: BaseException) -> str:
+    """A rollback's reason: prose for `SystemExit("size: cannot read ...")`, else its code."""
+    if isinstance(exc, SystemExit) and not isinstance(exc.code, str):
+        return f"the verification exited {exc.code}"
+    return str(exc)
+
+
 def run(root: Path, write: bool) -> int:
     """Check or rewrite the budgets and both pins: 0 green/unchanged · 1 drift · 2 refused."""
     budgets_file, test_file = root / BUDGETS, root / TEST
@@ -229,10 +237,10 @@ def run(root: Path, write: bool) -> int:
         final = _read_pins(test_file.read_text(encoding="utf-8"))
         if left != ([], [], []) or after != post or final != pins_of(after, after_files):
             raise RuntimeError("the tree is not consistent after writing the budgets and pins")
-    except (OSError, RuntimeError, json.JSONDecodeError) as exc:
+    except (OSError, RuntimeError, json.JSONDecodeError, SystemExit) as exc:
         budgets_file.write_bytes(budgets_bytes)
         test_file.write_bytes(test_bytes)
-        return _refuse(f"{exc} — original bytes restored")
+        return _refuse(f"{_why(exc)} — original bytes restored")
     moved = [f"dropped {len(dropped)} stale row(s)"] if dropped else []
     moved += [f"lowered/re-recorded {len(written)} row(s)"] if written else []
     moved += ["re-pinned PINNED_ROWS_50 + PINNED_WRITTEN_50"] if pins_drift else []

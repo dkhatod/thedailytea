@@ -172,6 +172,45 @@ def test_a_raise_refuses_naming_the_file_and_writes_nothing(
     assert {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)} == before
 
 
+def test_a_systemexit_in_the_verifying_pass_restores_both_files_and_exits_2(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`check_sizes.lines` raises SystemExit on an unreadable file: the rollback must catch it.
+
+    Both files are written (a lowered row and a moved pin) before the verifying pass reads the
+    tree, so an uncaught SystemExit leaves the tree half-written and the exit code is its own.
+    """
+    root = _fixture(tmp_path)
+    _write(root / "backend/tests/probe.py", _lines(85, "P"))  # the write lowers this row
+    _write(root / "backend/tests/fresh.py", _lines(60, "N"))  # a new >= 50 file moves the pin
+    before = {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)}
+    victim = root / "backend/tests/probe.py"
+    victim.chmod(0)
+    try:
+        victim.read_text()
+    except OSError:
+        pass
+    else:
+        pytest.skip("this user can read a chmod 000 file, so the case cannot be built")
+    finally:
+        victim.chmod(0o644)
+    real, seen = size_pins.check_sizes.tracked_files, []
+
+    def blind_after_the_write(root: Path | None = None) -> list[tuple[str, int, int]]:
+        seen.append(root)
+        if len(seen) == 2:  # the verifying pass, not the one that planned the write
+            victim.chmod(0)
+        return real(root)
+
+    monkeypatch.setattr(size_pins.check_sizes, "tracked_files", blind_after_the_write)
+    try:
+        assert size_pins.run(root, write=True) == 2
+        assert "cannot read" in capsys.readouterr().err
+    finally:
+        victim.chmod(0o644)
+    assert {rel: (root / rel).read_bytes() for rel in (BUDGETS, TEST_REL)} == before
+
+
 def test_the_pin_hashes_move_with_a_new_ge_50_file_and_come_back(tmp_path: Path) -> None:
     root = _fixture(tmp_path)
     rows_before, written_before = _pins(root)
