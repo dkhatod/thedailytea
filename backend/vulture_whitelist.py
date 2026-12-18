@@ -111,67 +111,67 @@ _ = READ_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:25)
 IGNORED_FIELDS = None
 _ = IGNORED_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:27)
 
-# `unverified` — a PaywallCounts field serialised by the API, read by clients not this scan.
+# why: PaywallCounts field serialised by the API, read by clients · backend/app/core/paywall.py
 unverified = None
 _ = unverified  # unused variable (backend/app/core/paywall.py:88)
 
-# `content_height_px` — a beat frame field read by offer/book and the render tests.
+# why: beat frame field read by offer/book and tests · backend/app/curated/flow/beat/forms.py
 content_height_px = None
 _ = content_height_px  # unused variable (backend/app/curated/flow/beat/forms.py)
 
-# `block_end` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 block_end = None
 _ = block_end  # unused variable (backend/app/schemas/editions.py:97)
 
-# `block_start` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 block_start = None
 _ = block_start  # unused variable (backend/app/schemas/editions.py:96)
 
-# `block_key` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 block_key = None
 _ = block_key  # unused variable (backend/app/schemas/editions.py:89)
 
-# `col_span` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 col_span = None
 _ = col_span  # unused variable (backend/app/schemas/editions.py:87)
 
-# `continued_from_page` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 continued_from_page = None
 _ = continued_from_page  # unused variable (backend/app/schemas/editions.py:94)
 
-# `continues_on_page` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 continues_on_page = None
 _ = continues_on_page  # unused variable (backend/app/schemas/editions.py:93)
 
-# `held_back` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 held_back = None
 _ = held_back  # unused variable (backend/app/schemas/editions.py:152)
 
-# `paid` — a response-model field serialised dynamically, never read in code.
+# why: response-model field serialised dynamically, never read · backend/app/schemas/editions.py
 paid = None
 _ = paid  # unused variable (backend/app/schemas/editions.py:120)
 
-# `needed_mb` — an Admission field read by tests and the worker log, outside this scan set.
+# why: Admission field read by tests and the worker log · backend/app/services/picture_admission.py
 needed_mb = None
 _ = needed_mb  # unused variable (backend/app/services/picture_admission.py:30)
 
-# `record_quality` — called by picture tests and owed loop via another module import; test API.
+# why: called by picture tests and the owed loop via import · backend/app/services/picture_sizes.py
 record_quality = None
 _ = record_quality  # unused function (backend/app/services/picture_sizes.py:126)
 
-# `count_owed` — called by test_picture_owed_states.py (test-facing API).
+# why: called by test_picture_owed_states.py, a test API · backend/app/services/picture_slice.py
 count_owed = None
 _ = count_owed  # unused function (backend/app/services/picture_slice.py:206)
 
-# body_text - a response-model field serialised dynamically.
+# why: response-model field serialised dynamically · backend/app/api/v1/recipes.py
 body_text = None
 _ = body_text  # unused variable (backend/app/api/v1/recipes.py:73)
 
-# FREE - enum member carried in the @60 baseline at its pre-cutover path.
+# why: enum member carried in the @60 baseline at its old path · backend/app/core/paywall.py
 FREE = None
 _ = FREE  # unused variable (backend/app/core/paywall.py:54)
 
-# PREVIEW - enum member carried in the @60 baseline at its pre-cutover path.
+# why: enum member carried in the @60 baseline at its old path · backend/app/core/paywall.py
 PREVIEW = None
 _ = PREVIEW  # unused variable (backend/app/core/paywall.py:63)
 

@@ -231,8 +231,8 @@ TEMPLATES: tuple[Template, ...] = (
         name="crowned_cast",
         # The crowned cast: the opening band is the lead's asymmetric module beside a column of
         # briefs. A department prints it only when the judge names its opener a cast of equals
-        # (`flow/settle/arrange.py`), and the stride is the equal form's field, so the cells under
-        # the crown step down instead of repeating the crown.
+        # (`flow/settle/arrange.py`), and the stride is the equal form's own field, so the cells
+        # under the crown step down instead of repeating the crown.
         opening=(CROWN,),
         stride=(TILE_SPINE,),
     ),

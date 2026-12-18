@@ -34,6 +34,12 @@ ARGS=check-comments` is the gate's own page; a sweep deletes comments for one ar
 row with `ARGS='--write --area <name>'`. `ruff`'s `ERA`/`TD`/`FIX` remain the first layer for
 commented-out code and TODOs; this gate is the one that counts prose.
 
+The changed form is rename-aware: `git diff -M` makes a pure move add nothing, a moved file's new
+or edited comment is still flagged by its new path, and a new file is added whole. A comment block
+whose prose is unchanged at BASE once path/module references are masked and lines are rewrapped is
+*re-pointed* (listed under `repointed` in `--json`), not counted; a word changed beside a path is
+still a red.
+
 ## A skipped owning test is not a pass — `verify-changed` / `land-check` exit 2 NOT MEASURED
 
 Rot #9 (18 Dec): without `TEST_DATABASE_URL`, `make verify-changed` exited 0 and printed green —

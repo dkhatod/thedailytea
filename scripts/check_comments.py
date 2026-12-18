@@ -59,6 +59,16 @@ file with an unknown row) - and a refusal is never 1, so a caller can tell "coun
 "measured nothing". `--changed`: 1 for each unmarked comment on a line this change added, 0
 otherwise.
 
+**`--changed` is rename-aware, and a re-pointed comment is not new prose.** The diff runs with
+`git diff -M`, so a pure move adds no line at all; a moved file with a new or edited comment line
+is still named by its new path, and a file that did not exist at BASE is added whole (tracked or
+untracked). A comment block whose own prose is unchanged from the same file's version at BASE
+(following a rename to its old path) once path and module references are masked - `dev/review.py`,
+`backend/app/curated/flow/arrange.py`, `app.curated.dev`, `probes/` - and however it is rewrapped,
+is a *re-pointed* comment: a rename lane must update the paths its existing comments name, and the
+gate counts new prose, not new paths. `--json` lists those under `repointed`, and a word changed
+beside the path is still a red. Only a comment line with no same-prose block at BASE is added.
+
     python scripts/check_comments.py                  # the gate: counts against the pins
     python scripts/check_comments.py --report         # per area and the ten worst files
     python scripts/check_comments.py --json           # the same, machine-readable
@@ -486,10 +496,22 @@ def write_pins(
     return f"comments: --write lowered pin row(s): {detail}"
 
 
-def added_lines(root: Path, base: str) -> dict[str, set[int]]:
-    """Line numbers this change added per path, untracked files included whole."""
+PATH_REF = re.compile(r"\b\w[\w.-]*(?:/[\w.-]*)+|\b\w+(?:\.\w+)+\b")
+
+
+def _pathless(text: str) -> str:
+    """A comment's prose with path and module references masked, so re-pointed lines match."""
+    return " ".join(PATH_REF.sub(" ", text).split())
+
+
+def added_lines(root: Path, base: str) -> tuple[dict[str, set[int]], dict[str, str]]:
+    """Line numbers this change added per path, untracked files whole, and renames by new path.
+
+    `git diff -M` finds renames, so a pure move adds no line: a new comment line in a moved
+    file is still an added line, and a brand-new file arrives as one whole hunk.
+    """
     diff = proc.run(
-        ["git", "-C", str(root), "diff", "--unified=0", "--no-color", "--no-renames", base],
+        ["git", "-C", str(root), "diff", "--unified=0", "--no-color", "-M", base],
         cwd=root,
     )
     if diff.code != 0:
@@ -497,9 +519,16 @@ def added_lines(root: Path, base: str) -> dict[str, set[int]]:
             f"comments: cannot diff against {base!r}: {diff.stderr.strip() or 'git refused'}"
         )
     added: dict[str, set[int]] = {}
+    renames: dict[str, str] = {}
     current: str | None = None
+    renamed_from: str | None = None
     for line in diff.stdout.splitlines():
-        if line.startswith("+++ b/"):
+        if line.startswith("rename from "):
+            renamed_from = line[len("rename from ") :]
+        elif line.startswith("rename to ") and renamed_from is not None:
+            renames[line[len("rename to ") :]] = renamed_from
+            renamed_from = None
+        elif line.startswith("+++ b/"):
             current = line[6:]
         elif line.startswith("@@") and current is not None:
             match = re.search(r"\+(\d+)(?:,(\d+))?", line)
@@ -519,7 +548,60 @@ def added_lines(root: Path, base: str) -> dict[str, set[int]]:
                 added[rel] = set(range(1, len(path.read_text(encoding="utf-8").splitlines()) + 1))
             except OSError as exc:
                 raise refuse(f"comments: cannot read {rel}: {exc}") from exc
-    return added
+    return added, renames
+
+
+def _prose(raw: str) -> str:
+    """A comment line without delimiters, so `#:`, `#`, `//` and `/* */` blocks compare alike."""
+    return _body(raw.strip()).lstrip(": ").strip()
+
+
+def _blocks(comments: list[Comment]) -> list[str]:
+    """Consecutive comment lines as one block, so a rewrapped block compares as its prose."""
+    blocks: list[list[str]] = []
+    last: int | None = None
+    for comment in sorted(comments, key=lambda one: one.line):
+        if blocks and last is not None and comment.line == last + 1:
+            blocks[-1].append(_prose(comment.text))
+        else:
+            blocks.append([_prose(comment.text)])
+        last = comment.line
+    return [" ".join(block) for block in blocks]
+
+
+def _base_blocks(
+    root: Path, base: str, rel: str, renames: dict[str, str], cache: dict[str, list[str]]
+) -> list[str]:
+    """The comment blocks of this file at `base`, read at its rename source when it moved."""
+    source = renames.get(rel, rel)
+    if source in cache:
+        return cache[source]
+    shown = proc.run(["git", "-C", str(root), "show", f"{base}:{source}"], cwd=root)
+    cache[source] = (
+        _blocks(scan_text(source, shown.stdout)) if shown.code == 0 and shown.stdout else []
+    )
+    return cache[source]
+
+
+def repointed_blocks(
+    root: Path, base: str, rel: str, comments: list[Comment], renames: dict[str, str]
+) -> tuple[dict[int, str], set[str]]:
+    """Each comment line's masked block text, and the masked blocks the base file carried."""
+    cache: dict[str, list[str]] = {}
+    existing = {_pathless(block) for block in _base_blocks(root, base, rel, renames, cache)}
+    by_line: dict[int, str] = {}
+    ordered = sorted(comments, key=lambda one: one.line)
+    group: list[Comment] = []
+    for comment in [*ordered, None]:
+        if comment is not None and group and comment.line == group[-1].line + 1:
+            group.append(comment)
+            continue
+        if group:
+            masked = _pathless(" ".join(_prose(one.text) for one in group))
+            for one in group:
+                by_line[one.line] = masked
+        group = [comment] if comment is not None else []
+    return by_line, existing
 
 
 def report_lines(
@@ -561,24 +643,36 @@ def main(argv: list[str], root: Path | None = None) -> int:
     args = parse_args(argv)
 
     if args.changed is not None:
-        added = added_lines(base_root, args.changed)
+        added, renames = added_lines(base_root, args.changed)
         paths = [
             base_root / rel
             for rel in sorted(added)
             if rel.endswith(PY_SUFFIXES + JS_SUFFIXES)
             and (args.area is None or area_of(rel) == args.area)
         ]
-        comments = [
-            comment
-            for comment in scan_files(base_root, paths)
-            if comment.unmarked and comment.line in added.get(comment.rel, set())
-        ]
+        by_rel: dict[str, list[Comment]] = {}
+        for comment in scan_files(base_root, paths):
+            by_rel.setdefault(comment.rel, []).append(comment)
+        comments: list[Comment] = []
+        repointed: list[Comment] = []
+        for rel, group in by_rel.items():
+            lines, existing = repointed_blocks(base_root, args.changed, rel, group, renames)
+            for comment in group:
+                if not (comment.unmarked and comment.line in added.get(rel, set())):
+                    continue
+                if lines.get(comment.line) in existing:
+                    repointed.append(comment)
+                else:
+                    comments.append(comment)
+        comments.sort(key=lambda one: (one.rel, one.line))
+        repointed.sort(key=lambda one: (one.rel, one.line))
         if args.json:
             print(
                 json.dumps(
                     {
                         "changed": args.changed,
                         "unmarked": [comment.__dict__ for comment in comments],
+                        "repointed": [comment.__dict__ for comment in repointed],
                     }
                 )
             )

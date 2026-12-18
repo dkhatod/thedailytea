@@ -177,8 +177,9 @@ HIERARCHY_CODES = (
 #: owner's crowd floor (19 November, capture c6006dd9): a page with `MIN_EQUALS` equal-weight
 #: unranked pieces never prints. It is stated here rather than failed because the rank's first
 #: key is one number for every failure the composition can have, and a floor folded into it is a
-#: cost the greedy search pays with passing spreads (measured: dk0419). The floor is enforced
-#: where the page is chosen: `flow.settle.arrange`'s crowned pass refuses the incumbent.
+#: cost the greedy search pays with passing spreads (measured: dk0419).
+#: The floor is enforced where the page is chosen: `flow.settle.arrange`'s crowned pass refuses
+#: the incumbent that carries it.
 STATED_CODES = ("rhythm.equal_cast",)
 
 #: The code that names the crowd floor, for the callers that read it apart from the other rows.
@@ -676,6 +677,7 @@ def cast_pages(plan: PagePlan, frame: Frame | None = None) -> tuple[int, ...]:
     return tuple(spread.pages[0] for spread in rhythm(plan, frame=frame).casts)
 
 
-#: `score` carries the pages its cast is about: `flow.settle.arrange` reads the attribute off
-#: the judge it is handed (it never imports the critic), and crowns only those opener pages.
+#: `score` carries the pages its cast penalty is about: `flow.settle.arrange` reads this
+#: attribute off the judge it is handed (it never imports the critic), and crowns only those
+#: opener pages.
 score.cast_pages = cast_pages  # type: ignore[attr-defined]  # a judge carries its own reading

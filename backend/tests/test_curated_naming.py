@@ -40,8 +40,7 @@ REQUIRED_CURATED_CONTRACTS = {
     "The curated flow pours with the typesetter only",
 }
 
-#: The engine stages, in structural order. `probes/` and `runtime/` hold fixtures and per-request
-#: concerns, not stages, so they are named here only as exclusions.
+# why: probes/ and runtime/ are not engine stages · backend/tests/test_curated_naming.py
 STAGES = ("contracts", "facts", "editor", "typeset", "flow", "critic", "styles")
 NON_STAGE_DIRS = {"probes", "runtime"}
 
