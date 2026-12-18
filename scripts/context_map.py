@@ -24,6 +24,11 @@ checkout, no tracked files, or no map file to compare).
     uv run python scripts/context_map.py docs/composition-engine.md --json
     uv run python scripts/context_map.py --write                 # evidence/context-map.json
     uv run python scripts/context_map.py --check                 # stale map is red
+
+`--check` is a gate, not a habit: `MAP_CHECK` in the Makefile runs it from `verify-static`, from the
+shared `SCOPED_STATIC` chain and from `verify-static-changed`'s 0-changed arm, so a stale tracked
+map reds the lane's gate first (18 Dec; 25 of 35 `visibility.data_edges` rows were stale at
+08386e4eb with no gate reading the file). The fix is always `--write`, never a hand edit.
 """
 
 from __future__ import annotations
