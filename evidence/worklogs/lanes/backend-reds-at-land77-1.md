@@ -38,7 +38,7 @@ Fast 16:
 - `test_picture_worker_client`: `_whole_from` caught `ResponseTooLargeError` as transport; split to `picture_whole.py`, maps to `Decoded(refused=True)`.
 - `test_telemetry_defaults` + `test_worker_ingest_telemetry` ×2: stale patch `pay_owed_for_paper` -> `pay_background`; leak into `first_edition_worker` fixed by same.
 - `test_worker_compose_telemetry` ×4: fake `compose` lacked `after_plan`; added.
-- `test_plugin_parse_offload`: load flake 65 vs 60 ms; uses `to_thread`; passes isolated and after.
+- `test_plugin_parse_offload`: NOT a lane fix (correction, pass 2) — file and product unchanged from base; passes isolated at floor and tip (2 passed, 1.4-2.1 s); the baseline miss was a load flake on the 60 ms threshold. Count is 15 fixed fast reds + this flake.
 - `test_reason_coverage` ×2: ghost allowlist `page_rows`, `placed_by_block`; removed.
 - `test_the_suite_can_fail`: stale `page_ceiling`; now `migration_database`.
 - `harness test_nightly_jobs`: docs said verify-full on final; updated to nightly ruling.
@@ -57,6 +57,7 @@ Slow 19 + error:
 
 ## 4. Caveats
 `git cowworktree` is `git coworktree`. Fresh-clone fast without npm ci has one false red (vitest). Fault drills D1/D2/D4 not run (brief scope: pytest fast+slow).
+Brief premise corrected (pass 2): '`LAND_SUITE_WORKERS` override removed' has no diff in this lane — the knob exists identically at floor `8b4a44baa` and tip (pre-existing from land-suite-parallel), and this lane added no test-only env hook.
 
 ## 5. One deletion I believe in
 Deleted duplicate lead-only walker in `picture_slice.py` and local strong `_etag_body` in `editions.py`.
@@ -64,7 +65,7 @@ Deleted duplicate lead-only walker in `picture_slice.py` and local strong `_etag
 ## 6. Three lines for the next lane
 - Fresh-clone backend proof needs `npm ci` in frontend for vitest e2e, as CI does.
 - Never run two pytest suites concurrently here: plugin_parse_offload has a 60 ms threshold.
-- `lane/backend-freshclone-7-reds-1` (d922ee52b) unlanded; fixes re-implemented at floor.
+- `lane/backend-freshclone-7-reds-1` (d922ee52b) unlanded; fixes re-implemented at floor. This lane **supersedes** `lane/backend-freshclone-7-reds-1` (f05ec1bd6): its six shared files (`backend/app/services/picture_sizes.py`, `backend/app/services/picture_whole.py`, `backend/tests/source_plugin_support.py`, `backend/tests/test_source_plugin_add_db.py`, `backend/tests/test_source_plugin_add_media_db.py`, `backend/tests/test_worker_compose_telemetry.py`) are byte-identical to this lane's (`git diff --quiet` per file, pass 2); do NOT merge both.
 
 ## 7. Checks run
 - Fresh-clone after: slow **811 passed, 45 skipped, 275.29 s, exit 0**; fast **5793 passed, 226 skipped, 856 deselected, 4 xfailed, 655.86 s, exit 0**.
@@ -74,6 +75,12 @@ Deleted duplicate lead-only walker in `picture_slice.py` and local strong `_etag
 ## 8. Estimates (tagged)
 - Fast fresh-clone 10.9-18.5 min; slow 4.6-7.7 min (evidenced: 655.86/1113.66 s, 275.29/464.34 s).
 - Baseline reds vs handoff: 35 vs 16 named (evidenced: 16+19 names).
+
+## 9. Review follow-ups and pass 2
+- **Derived-pin ordering (fixed in pass 2)**: pass 1 refreshed `evidence/context-map.json` at `3cd24684f`, then edited `STATE.md` and this worklog at `eb8caebdb`, so the map was STALE at `22a024a07`; `make verify-changed BASE=8b4a44baa` exited 2 at the static stage, and `make sabotage` showed 66/69 with three lane-caused BASELINE RED rows (`verify-static-changed-target`, `doc-headings`, `context-map-check` — all gated by `make verify-static-changed BASE=HEAD`). Pass 2 makes `scripts/context_map.py --write` the last content step, commits, and re-runs verify-changed / `context_map.py --check` / verify-static-changed / sabotage / rederive / tip-audit / log-lint at the clean final sha. Guard already existed; the miss was sequencing, not a missing gate.
+- **Supersedes** `lane/backend-freshclone-7-reds-1` (f05ec1bd6): its six shared files are byte-identical to this lane's (verified `git diff --quiet` per file in pass 2); do not merge both.
+- **Gate-health follow-up (not fixed here)**: `make verify-changed` defaults to a guessed `MEM=4000` (`Makefile MEM ?= 4000` -> `scripts/tests_cmd.py`), which killed the lane's first run against measured peaks of 4.2-10.6 GB; the green run used `MEM=14000`. Owner: manager / gate owner; reversal: price MEM from the memory lake or record an owner ruling on the baseline cap (a later lane touching the cap owns the receipt).
+- **Corrections recorded, not repeated**: `test_plugin_parse_offload` is a load flake only, file/product unchanged from base (see sec 3); the brief's `LAND_SUITE_WORKERS` override removal has no diff in this lane (see sec 4).
 
 ## 10. Tools I did not use, and why
 - `make find` — not_used (brief named files; git grep faster)
