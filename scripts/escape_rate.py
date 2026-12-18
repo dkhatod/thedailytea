@@ -1,7 +1,8 @@
 """`scripts/escape_rate.py`: did the landing's shadow selection miss a test the truth run failed?
 
 The loop the study (`records/studies/escape-evaluation-2026-12-16.md`) lit: `make land-suite`
-runs the full `scripts/tests` suite through `observe run land-suite`, and the landing records its
+runs the whole Python suite (`scripts/tests`, `backend/tests`, `harness/tests`) through
+`observe run land-suite`, and the landing records its
 nodeid-level shadow selection (`observe affected --record --base <integration tip> --pr <sha>`)
 at the same clean tree. Both land in one lake at one sha, so this reader joins a recorded
 selection to the truth run at its sha with no federation.

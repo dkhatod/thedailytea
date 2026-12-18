@@ -1,13 +1,17 @@
-"""The suite worker knob and xdist flags for the landing floor and the nightly ratchet.
+"""The suite worker knob, suite paths and xdist flags for the landing floor and the nightly ratchet.
 
 Split out of scripts/land_check.py for the 700-line ceiling; land_check re-exports every
-name here so callers keep one entry point.
+name here so callers keep one entry point. `SUITE_PATHS` is the one owner of what the landing
+receipt covers: the whole Python suite (`scripts/tests`, `backend/tests`, `harness/tests`), not
+only `scripts/tests` (rot #12: a receipt named `suite_green` that ran scripts/tests alone hid
+fresh-clone backend/harness reds).
 """
 
 from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +26,26 @@ DEFAULT_WORKERS = "auto"
 #: test file's tests on one worker (a module fixture is built once), and `-p no:randomly` is the
 #: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.
 DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
+
+# why: the landing receipt must name the whole suite, not scripts/tests only · rot #12 / LANDING.md
+SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests")
+
+
+def scope_covers(scope: object) -> bool:
+    """Whether a receipt's `scope` names every directory in `SUITE_PATHS`."""
+    return (
+        isinstance(scope, list)
+        and all(isinstance(one, str) for one in scope)
+        and set(scope) >= set(SUITE_PATHS)
+    )
+
+
+def scope_refusal(receipt: str, scope: object) -> str:
+    """The tip-audit reason a narrower receipt reds with (one owner beside `scope_covers`)."""
+    return (
+        f"{receipt} does not name the whole suite's scope (scope {scope!r};"
+        f" expected {list(SUITE_PATHS)}): run `make land-suite` on a clean tree at this tree"
+    )
 
 
 class SuiteConfigError(ValueError):
@@ -74,10 +98,15 @@ def suite_argv(
     python: str,
     junit: Path | str | None = None,
     *,
-    tests: str = "scripts/tests",
+    tests: str | Sequence[str] = SUITE_PATHS,
     workers: str | None = None,
 ) -> tuple[str, ...]:
-    """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share.
+    """The one parallel whole-suite argv the landing floor and the nightly ratchet share.
+
+    `tests` defaults to `SUITE_PATHS` (scripts/tests, backend/tests, harness/tests) so the landing
+    receipt covers the whole Python suite; `known_reds` passes `tests="scripts/tests"` because its
+    frozen list is a scripts/tests ratchet. Slow tests are included (no `-m` filter): a scope that
+    left `slow` out would be a second narrower receipt under the same name.
 
     The knob text is passed through (`-n auto` by default) because `workers` in the receipt
     records the knob; `conftest.py` clamps the width at the profile rung, and `clamped_workers` is
@@ -85,11 +114,12 @@ def suite_argv(
     omits `--junitxml`: the observed truth run refuses a caller-supplied one, and its counts come
     from the run row instead.
     """
+    paths = (tests,) if isinstance(tests, str) else tuple(tests)
     argv = (
         python,
         "-m",
         "pytest",
-        tests,
+        *paths,
         "-q",
         *worker_flags(suite_workers(workers)),
     )
