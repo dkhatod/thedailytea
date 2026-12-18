@@ -37,27 +37,34 @@ export function ifNoneMatchMatches(header: string | null, etag: string): boolean
 }
 
 /**
- * Whether the client accepts gzip (RFC 9110 §12.5.3: the most specific coding wins).
+ * Whether the client accepts gzip (RFC 9110 explicit-vs-wildcard precedence).
  *
  * An explicit `gzip` entry, including `gzip;q=0`, beats the wildcard `*`; only when
- * `gzip` is unnamed does `*` decide. No header means no gzip.
+ * `gzip` is unnamed does `*` decide. Repeated codings take the most permissive quality.
+ * No header means no gzip.
  */
 export function acceptsGzip(header: string | null): boolean {
 	if (!header) return false;
 	let gzipQ: number | null = null;
 	let wildcardQ: number | null = null;
 	for (const raw of header.split(',')) {
-		const [name, ...params] = raw.trim().toLowerCase().split(';');
+		const [coding, ...params] = raw.toLowerCase().split(';');
+		const name = coding.trim();
 		if (name !== 'gzip' && name !== '*') continue;
-		const qParam = params.map((part) => part.trim()).find((part) => part.startsWith('q='));
-		const parsed = qParam === undefined ? 1 : Number(qParam.slice(2));
-		const q = Number.isFinite(parsed) ? parsed : 0;
+		const q = quality(params.map((part) => part.trim()));
 		if (name === 'gzip') gzipQ = gzipQ === null ? q : Math.max(gzipQ, q);
 		else wildcardQ = wildcardQ === null ? q : Math.max(wildcardQ, q);
 	}
 	if (gzipQ !== null) return gzipQ > 0;
 	if (wildcardQ !== null) return wildcardQ > 0;
 	return false;
+}
+
+function quality(params: string[]): number {
+	const raw = params.find((part) => part.startsWith('q='));
+	if (!raw) return 1;
+	const q = Number(raw.slice(2));
+	return Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0;
 }
 
 /** Append a token to Vary unless it is already there. */

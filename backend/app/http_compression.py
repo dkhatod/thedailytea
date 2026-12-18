@@ -9,13 +9,21 @@ from the tags that name it. The precompressed `/plan/wire` route chooses its own
 and strong ETag per request (`encoding=gzip|identity`), so middleware must not gzip its
 identity branch; and Starlette's responder appends `Vary: Accept-Encoding` to a value the
 route already set, so one `Vary` token is emitted.
+
+Starlette's `GZipMiddleware` matches the raw `gzip` substring of `Accept-Encoding`, so
+`gzip;q=0, identity` would be compressed even though the client refused gzip. The outer
+`_AcceptEncodingPreference` rewrites a refused header to `identity` first, using the same
+RFC 9110 parser (`app.http_caching.accepts_gzip`) the plan route uses.
 """
 
 from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
-from starlette.types import Message, Receive, Scope, Send
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.http_caching import accepts_gzip
 
 MIN_GZIP_BYTES = 1024
 
@@ -51,6 +59,26 @@ def _single_vary(send: Send) -> Send:
     return deduped
 
 
+class _AcceptEncodingPreference:
+    """Rewrite an `Accept-Encoding` that refuses gzip to `identity` for the gzip middleware."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            header = Headers(scope=scope).get("accept-encoding")
+            if not accepts_gzip(header):
+                headers = [
+                    (name, value)
+                    for name, value in scope["headers"]
+                    if name.lower() != b"accept-encoding"
+                ]
+                headers.append((b"accept-encoding", b"identity"))
+                scope = {**scope, "headers": headers}
+        await self.app(scope, receive, send)
+
+
 class ApiGZipMiddleware(GZipMiddleware):
     """GZip JSON answers above the threshold, leaving the plan wire and one `Vary`."""
 
@@ -64,3 +92,4 @@ class ApiGZipMiddleware(GZipMiddleware):
 def install_http_compression(app: FastAPI) -> None:
     """Compress JSON answers above the small-body threshold."""
     app.add_middleware(ApiGZipMiddleware, minimum_size=MIN_GZIP_BYTES)
+    app.add_middleware(_AcceptEncodingPreference)
