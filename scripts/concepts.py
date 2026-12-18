@@ -542,10 +542,7 @@ def _signature() -> str:
 
 
 def cached_index(surveyed: Survey | None = None) -> list[Concept]:
-    """The index, rebuilt only when a tracked file changed. A find must feel free.
-
-    A caller that already surveyed the tree passes it so a cold rebuild does not survey twice.
-    """
+    """The index, rebuilt only when a tracked file changed; `surveyed` reuses one survey."""
     signature = _signature()
     try:
         payload = json.loads(CACHE.read_text(encoding="utf-8"))

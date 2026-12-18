@@ -11,8 +11,10 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No merge, no push; the wide g
 - Migration teardown waits out a transient other-role backend (autovacuum) that FORCE cannot
   terminate for a non-superuser test role; bounded, every other error still raises.
 - Product-fact pin lowered to 47 core / 145 total, matching the measured floor.
-- Live-day curated cast tests skip-with-reason while the equal form names three non-desk cast
-  spreads; owner decision pending on back/reading pages vs crowns.
+- Live-day curated cast tests moved to `test_curated_cast_live.py` and skip-with-reason while the
+  equal form names three non-desk cast spreads; owner decision pending on back/reading pages vs
+  crowns. Shared plugin harness and DB drop policy moved to their own test modules to stay inside
+  the file budgets.
 - Settings e2e aligned to the current arrival/sections UI; the save bar is reachable with
   scripting disabled and the fake API accepts the desks write.
 
@@ -21,7 +23,8 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No merge, no push; the wide g
   reach them? Reversal: remove the two skip guards when a desk cast / crown is measured again.
 
 ## Last thing that worked
-- Migration teardown stress: 6 concurrent runs, 10 passed each, 0 errors.
+- Migration teardown stress (6 concurrent runs, 10 passed each, 0 errors); refactored plugin,
+  cast and crown tests (7 passed); settings e2e 6 passed.
 
 ## Next command
 - `cd /tmp/wt-br3/frontend && npx playwright test src/routes/papers/settings.v5.e2e.ts` (unique

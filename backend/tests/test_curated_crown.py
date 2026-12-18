@@ -234,7 +234,7 @@ def test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread() -> No
     removal) changed it again: the equal form now names one cast on page 17, and the pass's
     only trial moves it to page 23 (29 pages against 26) without stating a crown, so the floor
     refuses it and the phone day keeps the equal form. The pass is still alive on the a4 live
-    day (`test_curated_cast.py::test_the_crown_ends_the_live_days_cast_of_equals`); this case
+    day (`test_curated_cast_live.py::test_the_crown_ends_the_live_days_cast_of_equals`); this case
     holds the rank's side of the law on the material the day now gives: a stated crown stands
     on a named spread, clears it, leaves no more casts, and never buys that with a spread.
     Before/after: `evidence/merge/probe_phone_trial.py`.

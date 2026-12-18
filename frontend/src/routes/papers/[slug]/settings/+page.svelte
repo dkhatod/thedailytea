@@ -441,8 +441,7 @@ function undoForget() {
 	.memory p { max-width: 62ch; }
 	.hint { color: var(--pp-ink-2); font-size: 14px; }
 	.bar { position: fixed; z-index: 5; bottom: 22px; left: calc(50% + 124px); display: flex; align-items: center; gap: 16px; padding: 12px 14px 12px 20px; border-radius: 12px; background: var(--pp-coffee); color: var(--pp-paper); box-shadow: 0 22px 40px -18px rgb(0 0 0 / 60%); transform: translate(-50%, 140%); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
-	.bar.on { transform: translate(-50%, 0); }
-	@media (scripting: none) { .bar { transform: translate(-50%, 0); } }
+	.bar.on { transform: translate(-50%, 0); } @media (scripting: none) { .bar { transform: translate(-50%, 0); } }
 	.bar em { color: inherit; font-style: normal; }
 	.bar .btn { border-color: var(--pp-paper); background: var(--pp-paper); color: var(--pp-coffee); }
 	.bar .btn.ghost { border-color: var(--pp-paper); background: transparent; color: var(--pp-paper); }
