@@ -4811,7 +4811,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 693,
+      "lines": 698,
       "callers": {
         "make": [
           "trial-report"
@@ -4836,7 +4836,7 @@
         "state": "live",
         "via": "make trial-report"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "unclaimed": {
       "role": "library",
