@@ -101,7 +101,7 @@ It refused **12 of 12** superseded branches ("not fully merged") because their p
 ## 40 · The "stale" mass is four append-only registries
 **PROSE**
 
-`size_budgets.json` 28 conflicts · `STATE.md` 27 · `Makefile` 20 · `scripts/explain_targets.py` 14 → 95 "stale" branches are mostly
+`size_budgets.json` 28 conflicts · ~~`STATE.md`~~ 27 · `Makefile` 20 · `scripts/explain_targets.py` 14 → 95 "stale" branches are mostly
 **one-line conflicts in shared registries**. A registry every branch edits is a merge tax: generate the rows, don't resolve by hand.
 
 ## 41 · A correct refusal can hide a crash
@@ -250,7 +250,7 @@ been a **regression**: it deletes the base's `"scripts/report.py": 507` budget r
 177, 294 px`) for an older draft.
 
 **Rule:** before any merge, `git merge-tree --write-tree <base> <branch> | head -1` then `git diff --numstat <base> <tree>`. A branch whose
-merge changes only a `.md` (or only `STATE.md`) is a **content-empty** branch: an owner decision to delete, never a merge.
+merge changes only a `.md` is a **content-empty** branch: an owner decision to delete, never a merge.
 
 ## 55 · `check_sizes --changed` measures your *claim*, not the merge base
 **PROSE**

@@ -7,9 +7,9 @@ script runs the same four static checks at a base ref and in the working tree,
 compares the *failure signatures* as sets, and fails only on failures that the
 working tree introduces.
 
-    uv run python scripts/static_delta.py                    # current state only
-    uv run python scripts/static_delta.py --base origin/main  # attributed
-    make verify-static-delta BASE=origin/main
+    uv run python scripts/static_delta.py              # current state only
+    uv run python scripts/static_delta.py --base <sha> # scripts/base_refusal.py owns BASE
+    make verify-static-delta BASE=<sha>
 
 Signature shape per check (stable across the tools' cosmetic output):
 

@@ -58,9 +58,9 @@ holds the landing floor. Manager verbs are separate and off the lane card.
 
 `scripts/<role>_<object>.py`, or the role's subdir (`gates/`, `views/`, `probes/` — none exists
 yet). The first docstring line says the role; the name says *what it is for*, not a metaphor (the
-`knob` → `parameter` rename). Its test is `test_<name>.py` in `scripts/tests/`. The role and the
-owner of every top-level `scripts/*.py` are rows in `harness/scripts.toml`, not the path — until the
-subdirs land, the row is where the role lives.
+`knob` → `parameter` rename). Its tests are the ones `make impact FILE=<path>` selects — there is
+no `test_<name>.py` rule. The role and the owner of every top-level `scripts/*.py` are rows in
+`harness/scripts.toml`, not the path — until the subdirs land, the row is where the role lives.
 
 ## Where do I put a new thing?
 

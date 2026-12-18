@@ -44,8 +44,10 @@ selector answers with the fast gate's own list — `verify_tally.test_files()` x
 It prints `from the manifest (N), not from the lake (0 covered)`, because a fallback that reads
 like a measurement is the defect this whole page exists to name.
 
-Usage: `uv run python scripts/quick_affected.py --base 1084f1eaa [--json]` (or `import` and call
-`select`, which is what `scripts/quick.py` does).
+Usage: `uv run python scripts/quick_affected.py --base <sha> [--json]` (or `import` and call
+`select`, which is what `scripts/quick.py` does). With no `--base`, the default is
+`base_refusal.start_sha()` (the upstream merge-base); a branch with no upstream refuses exit 2
+(`NOT MEASURED`, `pass BASE=<sha>`), never a stale `origin/main` fallback.
 """
 
 from __future__ import annotations
@@ -463,10 +465,26 @@ def _fallback(root: Path, read: Read, changed: list[str], *, covered: int) -> Re
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base", default="1084f1eaa")
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="the sha the lane started from; default: base_refusal.start_sha() (the upstream "
+        "merge-base); refuses exit 2 when git cannot name one",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    read = select(ROOT, base=args.base)
+    if args.base:
+        base = args.base
+    else:
+        import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
+
+        base = base_refusal.start_sha()
+        if not base:
+            print(
+                f"quick-affected: exit 2 — NOT MEASURED: {base_refusal.no_start()}", file=sys.stderr
+            )
+            return 2
+    read = select(ROOT, base=base)
     if args.json:
         print(
             json.dumps(

@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import explain_gates  # pyrefly: ignore[missing-import]
 import explain_targets  # pyrefly: ignore[missing-import]
 import reader_floor  # pyrefly: ignore[missing-import]
 from explain_targets import Provenance  # pyrefly: ignore[missing-import]
@@ -77,9 +78,27 @@ def command(row: Provenance) -> str:
     return f"make {row.target}" + (f" {row.call}" if row.call else "")
 
 
+def cost(row: Provenance) -> str:
+    """The row's cost, from the explain registry where it carries one (one owner for the number)."""
+    gate = next((one for one in explain_gates.GATES if one.id == row.target), None)
+    if gate is not None:
+        return gate.cost
+    alias = explain_targets.alias(row.target)
+    if alias is not None:
+        return alias.cost
+    non_gate = explain_targets.non_gate(row.target)
+    return non_gate.cost if non_gate is not None else ""
+
+
 def line(row: Provenance) -> str:
-    """One card row, in the shape `parsed` reads back: `- question → `command``."""
-    return f"- {row.question} → `{command(row)}`"
+    """One card row, in the shape `parsed` reads back: `- question → `command``.
+
+    Another command the same row names and the registry's cost follow, so the question a lane asks
+    still has one line and the line carries what running it costs.
+    """
+    extra = "".join(f", `{other}`" for other in row.also)
+    priced = f" — {cost(row)}" if cost(row) else ""
+    return f"- {row.question} → `{command(row)}`{extra}{priced}"
 
 
 #: The row shape `line` writes. The reader lives here so the pair cannot drift.
