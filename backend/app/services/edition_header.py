@@ -13,8 +13,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
-from app.core.item_ref import ItemRef
-from app.core.schedule import parse_timezone
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.services.edition_counts import FRESH_WINDOW as FRESH_WINDOW
 from app.services.edition_counts import frozen_sources

@@ -26,7 +26,7 @@ from app.core.connections import ProviderApp
 from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
-from app.services.jobs import COMPOSE, INGEST
+from app.services.jobs import INGEST
 from app.services.picture_owed import pay_background, pay_first_edition
 from app.services.picture_page_need import page_need_hook
 from app.services.worker_refresh import (
@@ -79,7 +79,6 @@ __all__ = [
 ]
 
 
-
 async def _pool_is_empty(
     session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
 ) -> bool:
@@ -111,7 +110,6 @@ async def _queue_ingest(
         run_at=now,
         payload={"trigger": "manual"},
     )
-
 
 
 async def work_tick(

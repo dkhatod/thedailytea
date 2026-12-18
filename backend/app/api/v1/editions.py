@@ -379,7 +379,6 @@ async def get_edition(
     drop = {"items": {"__all__": curated_preview.LEGACY_ROW_FIELDS}}
     return await etag_body(request, body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
-
 @router.get("/editions/{edition_id}/cuts")
 async def get_edition_cuts(
     edition_id: uuid.UUID,
