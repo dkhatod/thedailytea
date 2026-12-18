@@ -185,7 +185,8 @@
    "importers": [
     "harness/core/registry.py",
     "harness/core/selftest_page.py",
-    "scripts/parameter_inputs.py"
+    "scripts/parameter_inputs.py",
+    "scripts/scripts_inventory.py"
    ],
    "ir": [
     "registry"
@@ -1223,6 +1224,7 @@
    ],
    "importers": [
     "scripts/rederive.py",
+    "scripts/scripts_inventory.py",
     "scripts/tip_audit.py"
    ],
    "ir": [
@@ -1949,14 +1951,15 @@
  ],
  "consumers": {
   "explain": {
-   "total": 104,
-   "code": 43,
+   "total": 108,
+   "code": 46,
    "docs": 15,
    "tests": 21,
-   "records": 25,
+   "records": 26,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
+    "harness/scripts.toml",
     "harness/selftest.toml",
     "scripts/check_doc_citations.py",
     "scripts/check_examples.py",
@@ -1990,6 +1993,8 @@
     "scripts/reachable_graph.py",
     "scripts/report_facts.py",
     "scripts/sabotage_catalogue_gates.py",
+    "scripts/scripts_inventory.json",
+    "scripts/scripts_inventory.py",
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
@@ -2024,8 +2029,8 @@
    ]
   },
   "selftest": {
-   "total": 89,
-   "code": 32,
+   "total": 90,
+   "code": 33,
    "docs": 9,
    "tests": 23,
    "records": 25,
@@ -2057,6 +2062,7 @@
     "scripts/quick.py",
     "scripts/reachable_graph.py",
     "scripts/sabotage_discovery.py",
+    "scripts/scripts_inventory.py",
     "scripts/static_changed.py",
     "scripts/toolbelt_card.py",
     "scripts/trial_report.py",
@@ -2090,15 +2096,16 @@
    ]
   },
   "tip-audit": {
-   "total": 121,
-   "code": 29,
-   "docs": 5,
+   "total": 123,
+   "code": 31,
+   "docs": 4,
    "tests": 17,
-   "records": 70,
+   "records": 71,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
     "harness/core/selftest.py",
+    "harness/scripts.toml",
     "harness/selftest.toml",
     "pyproject.toml",
     "scripts/brief_check.py",
@@ -2119,6 +2126,7 @@
     "scripts/rederive.py",
     "scripts/sabotage_catalogue_gates.py",
     "scripts/sabotage_discovery.py",
+    "scripts/scripts_inventory.json",
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
@@ -2147,8 +2155,8 @@
    ]
   },
   "scorecard": {
-   "total": 46,
-   "code": 20,
+   "total": 47,
+   "code": 21,
    "docs": 11,
    "tests": 2,
    "records": 13,
@@ -2172,6 +2180,7 @@
     "scripts/projection_quotes.py",
     "scripts/reachable_pins.json",
     "scripts/report.py",
+    "scripts/scripts_inventory.json",
     "scripts/trial_report.py"
    ],
    "test_files": [
@@ -2996,7 +3005,7 @@
   "universe_in_any": 34
  },
  "flags": {
-  "json": 24,
+  "json": 25,
   "brief": 0
  },
  "byte_baselines": {
