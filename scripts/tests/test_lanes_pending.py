@@ -19,7 +19,8 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS.parent))
-sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared fixture, not a package
+# why: the shared fixture is not a package · scripts/tests
+sys.path.insert(0, str(SCRIPTS / "tests"))
 
 import lanes_ledger as ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]

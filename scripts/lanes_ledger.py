@@ -275,19 +275,19 @@ def stale_reason(claim: Claim, ttl: float) -> str | None:
     return None
 
 
-# --- pending lane branches ---------------------------------------------------
+# why: pending lane branches are git/ref resolution beside the claim rows · scripts/lanes_ledger.py
 
-#: The ref whose history is "landed": a lane branch whose tip is an ancestor of it has landed.
+# why: a lane tip that is an ancestor of this ref has landed · scripts/lanes_ledger.py
 PENDING_BASE = "origin/land/final5"
-#: How many unlanded lane candidates one claim scans, recency-first — one `git diff` each. A
-#: bounded answer names its cap so it never reads as a complete one.
+# why: one claim scans this many candidates, one git diff each · scripts/lanes_ledger.py
+# why: a bounded answer names its cap instead of reading as complete · scripts/lanes_ledger.py
 PENDING_CAP = 20
-#: Changed files named per matching lane row; the rest are counted, never silently dropped.
+# why: each matching row names this many files and counts the rest · scripts/lanes_ledger.py
 PENDING_FILES_SHOWN = 8
-#: Reviews live in the shared checkout's harness-local/, not in a worktree's copy of it.
+# why: reviews live in the shared checkout, never a worktree copy · scripts/lanes_ledger.py
 PENDING_REVIEWS = ("harness-local", "agent-workflow", "reviews")
 
-#: (lane, ref, source, recency epoch): source is "reviewed" or "ref".
+# why: (lane, resolved commit, source, epoch): reviewed or ref · scripts/lanes_ledger.py
 Candidate = tuple[str, str, str, float]
 
 
@@ -311,7 +311,8 @@ def _reviews_dir() -> tuple[Path | None, str]:
         shared = evidence.shared_checkout(  # pyrefly: ignore[missing-attribute] - a sibling script
             ROOT
         )
-    except Exception as error:  # a wrong import must never hide the claim answer
+    except Exception as error:
+        # why: a wrong import must never hide the claim answer · scripts/lanes_ledger.py
         return None, f"reviews NOT MEASURED ({type(error).__name__}: {error})"
     where = shared.joinpath(*PENDING_REVIEWS)
     if not where.is_dir():
