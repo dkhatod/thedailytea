@@ -122,8 +122,9 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   worktree before the first test: `uv run` there builds its own `.venv`, while the main
   checkout's editable install points at the main tree — a worktree that borrows it silently
   derives 0 routes from `load_app()` and fails four route tests that are not broken.
-- **Where the full Playwright suite runs.** Run `make verify-full` on the final
-  revision before integration. On CI, pushes and PRs run only the cases tagged
+- **Where the full Playwright suite runs.** The full verification runs nightly on
+  `main` (`nightly.yml`); `make verify-full` is the local equivalent, not a step before
+  every integration. On CI, pushes and PRs run only the cases tagged
   `@smoke` (one flow per surface, ten today) in the `e2e`
   job of `verify.yml`, for a fail-fast signal; `nightly.yml` runs the whole
   CI-eligible suite on `main` every night, and on demand. A nightly failure is a

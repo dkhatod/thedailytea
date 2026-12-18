@@ -345,7 +345,6 @@ def by_area(sites: dict[str, list[Site]]) -> dict[str, list[str]]:
 #: that would remove the line, because "uncovered" alone is not a plan.
 ALLOWLIST: dict[str, str] = {
     # -- composition: the contract that refuses to publish an unprintable plan ----------
-    "page_rows": "a snapshot below the contract's own minimum of rows per page",
     # -- curated.contracts ------------------------------------------------------------------
     "no_address": "a PictureRefusal member a form states through a variable",
     "style.furniture_role_in_a_block": "a furniture role inside a block; needs a block-rows case",
@@ -450,7 +449,6 @@ ALLOWLIST: dict[str, str] = {
     "yt.letterbox_trimmed": "a letterboxed still trimmed; needs a banded-frame sheet",
     # -- services: what the API and the composer state to a caller ---------------------------
     "invalid": "an API config error's field code; needs a connections test reading the detail",
-    "placed_by_block": "the composer's 'placed by block' reason; needs a compose test reading it",
 }
 
 

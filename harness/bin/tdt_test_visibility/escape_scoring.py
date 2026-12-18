@@ -23,10 +23,10 @@ from .selector_common import (
     is_flaky,
 )
 
-#: The stage the landing's truth run writes: `scripts/land_check.py::run_suite` runs the full
-#: `scripts/tests` suite through `observe run land-suite -- ...`, so this stage is the full
+#: The stage the landing's truth run writes: the landing check's suite runs the full
+#: landing test suite through `observe run land-suite -- ...`, so this stage is the full
 #: universe at the landed sha. Another observed stage at the same sha (a partial fast run, e.g.
-#: `ci-backend-fast`) is NOT a truth run: tests it never executed would read as "no escapes".
+#: the CI fast job) is NOT a truth run: tests it never executed would read as "no escapes".
 TRUTH_STAGE = "land-suite"
 
 

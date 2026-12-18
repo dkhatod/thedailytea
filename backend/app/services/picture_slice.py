@@ -154,8 +154,7 @@ async def owed_rows(
             if only is not None and address not in only:
                 continue
             if address in seen:
-                # A stock picture shared by twelve items is one address and one decode: the debt
-                # is per address, so the slice does not spend its allowance on the same file twice.
+                # why: one address is one decode, so one slice never pays a shared stock twice · ADR-0127
                 continue
             seen.add(address)
             stored = facts.read(address)

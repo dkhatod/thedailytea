@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.papers import DEFAULT_PAPER_NAME
 from tests.feeds import sign_up
 from tests.test_onboarding_db import EXPECTED_FEEDS, EXPECTED_STARTER_NAMES
 
@@ -33,7 +34,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         (
             await session.execute(
                 text(
-                    "SELECT user_id, layout, schedule, next_compose_at, composer"
+                    "SELECT user_id, name, schedule, next_compose_at"
                     " FROM profiles WHERE id = :p"
                 ),
                 {"p": profile_id},
@@ -43,11 +44,10 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         .one()
     )
     assert profile["user_id"] == user_id
-    assert profile["composer"] == "curated"
+    assert profile["name"] == DEFAULT_PAPER_NAME
     # The scheduler owns the slot from here on (TASK-U0003): the paper starts
     # with its next one, not NULL.
     assert profile["next_compose_at"] is not None
-    assert profile["layout"]["name"] == "Front page"
     assert profile["schedule"] == {
         "schema": 1,
         "days": [1, 2, 3, 4, 5],
