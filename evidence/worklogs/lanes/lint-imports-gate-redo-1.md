@@ -53,15 +53,16 @@ The brief's "surface stays 112 — no new make target" premise conflicted with i
 - No test pins `explain_provenance.py` to row count; the split module is discovered only by reading `explain_provenance.py`.
 
 ## 6. Where I waited
-- `make walls-refresh` detached: sabotage 427.9 s, parameter-proofs 124.6 s, scenarios 11.9 s, parity 15.9 s under shared load (baseline 230 s); the first synchronous run hit the 120 s tool ceiling and the first detached run refused to record on a dirty tree because the worklog was created mid-run. The clean final run is the one that signs `scripts/tip_stamps.json`.
+- `make walls-refresh` detached: under shared load the clean run read sabotage 328.8 s, parameter-proofs 106.6 s, scenarios 13.8 s, parity 18.2 s (baseline 230 s). The first synchronous run hit the 120 s tool ceiling; the first detached run refused to record on a dirty tree because the worklog was created mid-run. A later census commit moved `evidence/projection/census.json`, which IS a sabotage wall input, so sabotage was re-read once more (green 465.9 s at e4ba98700) before the stamps were final.
 - `make verify-static-changed BASE=08386e4eb` with the probe and clean-tree run ~30 s each (doc sweeps + pytest).
 
 ## 7. What I would delete, and what I would keep
-- Delete: hand-borrowed timings copied into docs from another tree; measured them at this tree instead (0.32 s / 1.14 s / 7.03 s).
+- Delete: hand-borrowed timings copied into docs from another tree; measured them at this tree instead (0.32 s / 1.14 s / 7.03 s). Keep: `scripts/import_contracts.py` registered in `harness/scripts.toml` with a dated [[raise]] row — the 700/700 scripts ceiling is a separate ratchet from `test_script_cli_imports.EXPECTED`; a new top-level script reds both.
 - Keep: `LINE_REF` stripping and the floor captured fixtures; they capture real output (ANSI, ignored suffix, wrapped line numbers) no fabricated fixture printed.
 
 ## 8. What I would tell the next lane, in three lines
 - Run `NO_COLOR=1 uv run lint-imports --no-logo` before trusting any floor green: three curated contracts were broken by 43d3dc461's dropped fanout ignore entries.
+- A new top-level script needs three pins: `harness/scripts.toml` row + `[[raise]]` + ceiling bump, `scripts/scripts_inventory.py --write`, and `EXPECTED` in `test_script_cli_imports`.
 - A new script in `scripts/` reds `test_script_cli_imports` EXPECTED and `reachable_pins`; `rederive.py` fixes both, but wall stamps need `make walls-refresh` detached (> 230 s).
 - `test_explain_targets.SURFACE_PINS` must move with any added make target; the floor's ratchet message owns that rule.
 
