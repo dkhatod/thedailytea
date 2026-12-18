@@ -243,7 +243,7 @@ def test_the_summary_names_the_tool_and_its_exit_code(
 ) -> None:
     """`format: 0 failing` hid a parser that matched nothing. `(ruff format exit 1)` cannot."""
     monkeypatch.setattr(
-        static_delta, "CHECKS", {"fake": ("fake tool", lambda _cwd, _base: (set(), 2))}
+        static_delta, "CHECKS", {"fake": ("fake tool", lambda _cwd, _base: (set(), 1))}
     )
     assert static_delta.main([]) == 0
-    assert "fake tool exit 2" in capsys.readouterr().out
+    assert "fake tool exit 1" in capsys.readouterr().out

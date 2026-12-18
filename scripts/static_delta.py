@@ -57,6 +57,9 @@ if str(_TOOL_DIR) not in sys.path:
 # third: `static_delta_env` owns which venv measures which checkout, and it exists because a
 # borrowed venv manufactured 14 phantom rows at the base (see that module).
 from static_delta_env import tool_env, uv_prefix  # noqa: E402  # pyrefly: ignore[missing-import]
+from static_delta_guard import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    refuse_unmeasured,
+)
 from static_delta_page import (  # noqa: E402  # pyrefly: ignore[missing-import]  # scripts/ is a path import
     MAX_LISTED,
     ONE_SIDED,
@@ -258,6 +261,8 @@ def main(argv: list[str]) -> int:
 
     checks = {n: c for n, c in CHECKS.items() if not args.only or n in args.only}
     current = {name: check(ROOT, args.base) for name, (_tool, check) in checks.items()}
+    if (code := refuse_unmeasured("current", current)) is not None:
+        return code
     if args.base is None:
         total = sum(len(items) for items, _code in current.values())
         for name, (items, code) in current.items():
@@ -299,22 +304,8 @@ def main(argv: list[str]) -> int:
         )
         shutil.rmtree(worktree, ignore_errors=True)
 
-    # A base checkout is now measured in its own venv, synced from its own lock: that is what makes
-    # the two sides comparable, and it is the one new way the base side can fail to run at all (a
-    # ref whose `uv.lock` is missing or stale wants a resolve, which wants the network). The tools
-    # answer 0 or 1; 2 is `uv` refusing, so nothing was measured and an empty base set would read as
-    # "this tree introduced all twelve of its pre-existing failures". Say what happened instead.
-    unmeasured = sorted(
-        name for name in checks if name not in ONE_SIDED and base.get(name, (set(), None))[1] == 2
-    )
-    if unmeasured:
-        print(
-            f"static_delta: the base side of {', '.join(unmeasured)} at {args.base} could not run"
-            " (its environment failed, uv exit 2) — nothing is attributed, so this is not a"
-            " verdict on the diff",
-            file=sys.stderr,
-        )
-        return 2
+    if (code := refuse_unmeasured("base", base, args.base)) is not None:
+        return code
 
     introduced_total = 0
     preexisting_total = 0
