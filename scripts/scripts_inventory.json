@@ -2302,7 +2302,7 @@
     "lanes_claims": {
       "role": "library",
       "owner": "harness",
-      "lines": 692,
+      "lines": 694,
       "callers": {
         "make": [],
         "scripts": [
@@ -2322,7 +2322,7 @@
         "state": "live",
         "via": "import from scripts/lanes.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "lanes_content": {
       "role": "library",
@@ -2549,7 +2549,7 @@
     "life_sources": {
       "role": "library",
       "owner": "harness",
-      "lines": 445,
+      "lines": 448,
       "callers": {
         "make": [],
         "scripts": [
@@ -2571,7 +2571,7 @@
         "state": "live",
         "via": "import from harness/tests/test_life_coverage.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "makefile_census": {
       "role": "library",
