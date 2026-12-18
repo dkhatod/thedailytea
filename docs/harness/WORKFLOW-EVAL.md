@@ -80,10 +80,13 @@ prose is never rewritten.
 ## Supersession ledger, one owner
 
 `evidence/workflow/superseded_lanes.json` (tracked) maps a blocked review lane — its `reviews/<lane>.json`
-stem — to the lane whose merge replaced its work, each with a one-line evidence note. `awaiting_rereview`
-drops a lane only when git proves the replacement landed: the `lane/<by>` branch tip or the replacement's
-reviewed sha in `reviews/<by>.json` is an ancestor of the floor. An unverifiable claim stays counted and is
-named in `lanes.awaiting_unverified_claims`; populate only claims provable from git or artefacts. At the
+stem — to the lane whose merge replaced its work, each with `by_sha` (the replacement's reviewed sha) and a
+one-line evidence note. `awaiting_rereview` drops a lane only when git proves the recorded `by_sha` is an
+ancestor of the floor (`git merge-base --is-ancestor <by_sha> <measured_at>`), so a fresh clone or CI with
+no lane refs and no `harness-local` proves every row from tracked data; rows without `by_sha` fall back to
+the `lane/<by>` branch tip or `reviews/<by>.json`, and a wrong recorded sha fails instead of falling back.
+An unverifiable claim stays counted and is named in `lanes.awaiting_unverified_claims`; populate only claims
+provable from git or artefacts. At the
 `8b4a44baa` floor 14 blocked lanes were verified superseded (docs-truth and docs-truth-pass2 ->
 docs-truth-pass3, lint-imports-gate and lint-imports-gate-pass2b -> lint-imports-gate-redo-1,
 telemetry-chain -> telemetry-chain-pass2, legacy-composer-s2-backend -> ...-pass2, and ci-calls-floor,

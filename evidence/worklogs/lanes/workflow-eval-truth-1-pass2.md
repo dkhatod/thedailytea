@@ -46,8 +46,8 @@ Did not pay: trying to find a replacement for `base-reds-fix` through `git log -
   (different pass2->redo-1), so `base-reds-fix-redo-1-pass2` -> `docs-art-direction-recuth-1` is in.
   `base-reds-fix` is out: unmerged tip, no artefact names a carrier, its data-model/verified bumps
   are the false claims other lanes fixed.
-- **Counts at the live shared store.** At the review's review set (177 reviews) the rows move
-  awaiting_rereview 4 -> 3, awaiting_superseded 12 -> 14, unverified 0. Two more review JSONs
+- **Counts at the live shared store.** At the review's 177-review set with the 14-row ledger the
+  rows move awaiting_rereview 4 -> 2, awaiting_superseded 12 -> 14, unverified 0. Two more review JSONs
   landed in the shared store while I ran (`workflow-eval-truth-1.json` at 21:22Z and
   `backend-reds-at-land77-1-pass2.json` at 21:31Z), so the final 21:51:11Z snapshot derives
   awaiting_rereview 3 (of 5 blocked off-train kept) / awaiting_superseded 14 / unverified 0,

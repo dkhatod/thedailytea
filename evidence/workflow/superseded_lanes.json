@@ -1,76 +1,90 @@
 {
   "schema": 1,
-  "note": "Blocked review lanes superseded by a lane whose merge landed. Keys are review file stems (reviews/<lane>.json). Read by scripts/workflow_eval.py: a lane leaves awaiting_rereview only when the replacement lane's branch tip or reviewed sha is an ancestor of the floor (git); an unverifiable claim stays counted and is named. Populate only claims provable from git or artefacts; leave the rest out.",
+  "note": "Blocked review lanes superseded by a lane whose merge landed. Keys are review file stems (reviews/<lane>.json). Each row carries by_sha, the replacement's reviewed sha; git proves it with merge-base --is-ancestor <by_sha> <measured_at> against the floor, so a fresh clone or CI with no lane refs and no harness-local reviews proves every row from tracked data. A wrong or missing recorded sha leaves the claim counted and named; rows without by_sha fall back to the merged lane/<by> tip or reviews/<by>.json. Populate only claims provable from git or artefacts; leave the rest out.",
   "measured_at": "8b4a44baa",
   "superseded": [
     {
       "lane": "docs-truth",
       "by": "docs-truth-pass3",
+      "by_sha": "9436a19a0fa14bdd482fdff9ecbc069eada1dcef",
       "evidence": "docs-truth-pass3 worklog: git cherry-pick 7d95332c6..lane/docs-truth-pass2 onto pdd-pass2; pass3 review sha 9436a19a0 is an ancestor of 8b4a44baa"
     },
     {
       "lane": "docs-truth-pass2",
       "by": "docs-truth-pass3",
+      "by_sha": "9436a19a0fa14bdd482fdff9ecbc069eada1dcef",
       "evidence": "docs-truth-pass3 worklog line 12 cherry-picked lane/docs-truth-pass2's commits; pass3 review sha 9436a19a0 is an ancestor of 8b4a44baa"
     },
     {
       "lane": "lint-imports-gate",
       "by": "lint-imports-gate-redo-1",
+      "by_sha": "8df09e31cf392a1f8934b0b450912c807895e568",
       "evidence": "lint-imports-gate-redo-1 worklog reads the blocked pass2b review and redos it; redo-1 review sha 8df09e31c is an ancestor of 8b4a44baa"
     },
     {
       "lane": "lint-imports-gate-pass2b",
       "by": "lint-imports-gate-redo-1",
+      "by_sha": "8df09e31cf392a1f8934b0b450912c807895e568",
       "evidence": "lint-imports-gate-redo-1 worklog: brief from the pass2b review (4 blockers, REDO-FRESH gap); redo-1 sha 8df09e31c is an ancestor of 8b4a44baa"
     },
     {
       "lane": "telemetry-chain",
       "by": "telemetry-chain-pass2",
+      "by_sha": "d2f6fc44df3ed4300fd95aa4baaede7cb9a00774",
       "evidence": "telemetry-chain-pass2 review sha d2f6fc44d is an ancestor of 8b4a44baa (branch tip merged; pass2 is the next pass of the same lane)"
     },
     {
       "lane": "legacy-composer-s2-backend",
       "by": "legacy-composer-s2-backend-pass2",
+      "by_sha": "0b9c59888fb06e211d22da579f915973b132e21f",
       "evidence": "legacy-composer-s2-backend-pass2 review sha 0b9c59888 is an ancestor of 8b4a44baa; S3 cutover worklog follows"
     },
     {
       "lane": "ci-calls-floor",
       "by": "ci-calls-floor-pass2",
+      "by_sha": "102cb490faec363b18ae6371ce04edab248ed309",
       "evidence": "ci-calls-floor-pass2 review sha 102cb490f is an ancestor of 8b4a44baa (merge 8ed86c438)"
     },
     {
       "lane": "demo-name-removal",
       "by": "demo-name-removal-pass2",
+      "by_sha": "624f7ed18881215c862472aacbd664cb50ca8596",
       "evidence": "demo-name-removal-pass2 review sha 624f7ed18 is an ancestor of 8b4a44baa (merge 9a4d79121)"
     },
     {
       "lane": "demo-sample-removal",
       "by": "demo-sample-removal-pass2",
+      "by_sha": "945a819b9fa77e3faac5507ded219815eb8b9692",
       "evidence": "demo-sample-removal-pass2 review sha 945a819b9 is an ancestor of 8b4a44baa (merge d40c03c0e)"
     },
     {
       "lane": "p7-night-dispatch",
       "by": "p7-night-dispatch-pass2",
+      "by_sha": "694a07d8c7ee18ba58dd5104de11c766e428342a",
       "evidence": "p7-night-dispatch-pass2 review sha 694a07d8c is an ancestor of 8b4a44baa (merge b85809462)"
     },
     {
       "lane": "quick-clean-tree-sizes",
       "by": "quick-clean-tree-sizes-pass2",
+      "by_sha": "5b7a9682ef77c93539c1dfc1330ae0765cb6f78d",
       "evidence": "quick-clean-tree-sizes-pass2 review sha 5b7a9682e is an ancestor of 8b4a44baa (merge 610eae54f)"
     },
     {
       "lane": "selection-cost",
       "by": "selection-cost-pass2",
+      "by_sha": "d738f843383776e45fcfee8f86d0a25ba9fce06c",
       "evidence": "selection-cost-pass2 review sha d738f8433 is an ancestor of 8b4a44baa (merge 480625e49)"
     },
     {
       "lane": "base-reds-fix-pass2",
       "by": "base-reds-fix-redo-1",
+      "by_sha": "a17500e63b30756637001e471fdbf914e9e6df01",
       "evidence": "base-reds-fix-redo-1 brief and worklog §1 carry only 3de1e22e5's three doc truth fixes from the base-reds-fix-pass2 stack; redo-1 branch tip and review sha a17500e63b3 (0 blockers) are ancestors of 8b4a44baa"
     },
     {
       "lane": "base-reds-fix-redo-1-pass2",
       "by": "docs-art-direction-recuth-1",
+      "by_sha": "d029e2104fe00e13b669b94799df16cba7ab6df0",
       "evidence": "docs-art-direction-recuth-1 brief re-cuts the only surviving truth edit from base-reds-fix-redo-1-pass2 on the new floor (worklog §1 reads the pass2 review; the profiles.py and data-model edits are obsolete there); recuth-1 branch tip and review sha d029e2104fe (0 blockers) are ancestors of 8b4a44baa"
     }
   ]

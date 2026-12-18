@@ -566,19 +566,58 @@ def test_shipped_supersession_ledger_rows_are_git_proven() -> None:
     if present.code != 0:
         pytest.skip(f"ledger floor {floor} is not in this clone")
     inputs = shared_checkout(ROOT) / "harness-local" / "agent-workflow"
-    rows = {
-        str(row.get("lane", "")).removeprefix("lane/"): str(row.get("by", "")).removeprefix("lane/")
-        for row in ledger["superseded"]
-    }
-    assert rows.get("base-reds-fix-pass2") == "base-reds-fix-redo-1"
-    assert rows.get("base-reds-fix-redo-1-pass2") == "docs-art-direction-recuth-1"
+    rows = {str(row.get("lane", "")).removeprefix("lane/"): row for row in ledger["superseded"]}
+    assert rows["base-reds-fix-pass2"].get("by") == "base-reds-fix-redo-1"
+    assert rows["base-reds-fix-redo-1-pass2"].get("by") == "docs-art-direction-recuth-1"
     assert "base-reds-fix" not in rows
+    missing = [lane for lane, row in rows.items() if not str(row.get("by_sha", "")).strip()]
+    assert not missing, f"ledger rows without a recorded by_sha: {missing}"
     unproven = [
-        f"{lane} -> {by}"
-        for lane, by in rows.items()
-        if not workflow_eval_evidence._replacement_merge(ROOT, inputs, by, floor)
+        f"{lane} -> {row.get('by')} @ {row.get('by_sha')}"
+        for lane, row in rows.items()
+        if not workflow_eval_evidence._replacement_merge(
+            ROOT,
+            inputs,
+            str(row.get("by", "")).removeprefix("lane/"),
+            floor,
+            str(row.get("by_sha", "")).strip(),
+        )
     ]
     assert not unproven, unproven
+
+
+def test_superseded_ledger_proves_a_recorded_by_sha_without_refs_or_reviews(
+    tmp_path: Path,
+) -> None:
+    tree = _tree(tmp_path)
+    inputs = tree["root"] / "harness-local" / "agent-workflow"
+    ledger = tree["root"] / "evidence/workflow/superseded_lanes.json"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "superseded": [
+                    {"lane": "theta", "by": "alpha-copy", "by_sha": tree["a1"]},
+                    {"lane": "iota", "by": "alpha", "by_sha": tree["b2"]},
+                    {"lane": "kappa", "by": "beta-pass2", "by_sha": "f" * 40},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    lanes = workflow_eval_evidence.load_superseded(tree["root"], inputs, REF)
+    assert sorted(lanes["verified"]) == ["theta"]
+    assert lanes["verified"]["theta"]["merge"] == tree["a1"]
+    assert lanes["unverified"] == ["iota", "kappa"]
+
+
+def test_has_word_does_not_read_a_landed_name_with_an_underscore() -> None:
+    has_word = workflow_eval_evidence._has_word
+    assert has_word("landed-systemic-1 tracks the fix", "landed") is False
+    assert has_word("landed_systemic-1 tracks the fix", "landed") is False
+    assert has_word("landed in land-77", "landed") is True
+    assert has_word("superseded_1 is named", "superseded") is False
 
 
 def test_floor_snapshot_copy_matches_the_shipped_shared_snapshot() -> None:

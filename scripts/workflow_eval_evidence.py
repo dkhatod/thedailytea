@@ -283,8 +283,10 @@ STATUS_WORDS = ("landed", "in review", "superseded")
 
 
 def _has_word(text: str, word: str) -> bool:
-    """`word` as a whole token: a lane named `landed-systemic-1` does not say `landed`."""
-    return re.search(rf"(?<![a-z0-9-]){re.escape(word)}(?![a-z0-9-])", text.lower()) is not None
+    """`word` as a whole token: `landed-systemic-1` or `landed_foo` does not say `landed`."""
+    return (
+        re.search(rf"(?<![a-z0-9_-]){re.escape(word)}(?![a-z0-9_-])", text.lower()) is not None
+    )
 
 
 def _landed_named(fix: str, subjects: list[str], root: Path, ref: str) -> list[str]:
@@ -300,7 +302,7 @@ def _landed_named(fix: str, subjects: list[str], root: Path, ref: str) -> list[s
     for token in BACKTICK_RE.findall(fix):
         token = token.strip()
         if LANE_TOKEN_RE.match(token):
-            pattern = re.compile(rf"(?<![a-z0-9-]){re.escape(token)}(?![a-z0-9-])")
+            pattern = re.compile(rf"(?<![a-z0-9_-]){re.escape(token)}(?![a-z0-9_-])")
             if any(pattern.search(subject) for subject in subjects) and token not in named:
                 named.append(token)
         elif SHA_TOKEN_RE.match(token) and token not in named:
@@ -385,12 +387,19 @@ def derive_hygiene(root: Path) -> dict[str, Any]:
     }
 
 
-def _replacement_merge(root: Path, inputs: Path, by: str, ref: str) -> str:
-    """The merge sha proving `by` landed in `ref`, or "" when git cannot prove it.
+def _replacement_merge(root: Path, inputs: Path, by: str, ref: str, by_sha: str = "") -> str:
+    """The sha proving `by` landed in `ref`, or "" when git cannot prove it.
 
-    Reads the lane branch tip first (a merged `lane/<by>` ref is an ancestor of the floor), then
-    the replacement's reviewed sha in `reviews/<by>.json`. No proof -> the claim stays counted.
+    A recorded `by_sha` is the proof when present: it must resolve and be an ancestor of `ref`,
+    and a wrong recorded sha returns "" instead of falling back to a ref (so the ledger row fails
+    loudly). This is the only evidence a fresh clone or CI has, where no lane refs or shared
+    `harness-local` reviews exist. Rows without a recorded sha fall back to the lane branch tip
+    (a merged `lane/<by>` ref is an ancestor of the floor) and then the replacement's reviewed sha
+    in `reviews/<by>.json`. No proof -> the claim stays counted.
     """
+    if by_sha:
+        full = _git(root, "rev-parse", f"{by_sha}^{{commit}}")
+        return full if full and _ancestor(root, full, ref) else ""
     for name in (f"refs/heads/lane/{by}", f"refs/remotes/origin/lane/{by}"):
         tip = _git(root, "rev-parse", "--verify", name)
         if tip and _ancestor(root, tip, ref):
@@ -406,8 +415,9 @@ def _replacement_merge(root: Path, inputs: Path, by: str, ref: str) -> str:
 def load_superseded(root: Path, inputs: Path, ref: str) -> dict[str, Any]:
     """Read `evidence/workflow/superseded_lanes.json` and verify every claim with git.
 
-    A claim (`lane` -> `by`) excludes a waiting review only when `by`'s merge is an ancestor of
-    `ref`; an unverifiable claim is named and stays counted. The file is tracked data, one owner.
+    A claim (`lane` -> `by`) excludes a waiting review only when its recorded `by_sha` (or,
+    without one, `by`'s merged branch tip or reviewed sha) is an ancestor of `ref`; an
+    unverifiable claim is named and stays counted. The file is tracked data, one owner.
     """
     data = _json(root / SUPERSEDED_REL)
     if not isinstance(data, dict) or not isinstance(data.get("superseded"), list):
@@ -427,7 +437,9 @@ def load_superseded(root: Path, inputs: Path, ref: str) -> dict[str, Any]:
         by = str(claim.get("by", "")).strip().removeprefix("lane/")
         if not lane or not by:
             continue
-        merge = _replacement_merge(root, inputs, by, ref)
+        merge = _replacement_merge(
+            root, inputs, by, ref, str(claim.get("by_sha", "")).strip()
+        )
         if merge:
             verified[lane] = {
                 "by": by,
