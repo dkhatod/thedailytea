@@ -27,7 +27,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from scripts import impact, verify_changed  # noqa: E402
+from scripts import impact, impact_deletion, verify_changed  # noqa: E402
 
 MAKEFILE = "selftest:\n\t@echo ok\n"
 MODULE = "VALUE = 1\n"
@@ -364,6 +364,119 @@ def test_a_renamed_test_that_still_names_the_deleted_path_is_selected(tmp_path: 
     assert found.tests == ("scripts/tests/test_renamed.py",), found.tests
 
 
+# why: rename detection reports R not D, so old-path namers still seed · ci-owner-tests-timeout-1
+
+
+def test_a_pure_rename_is_mapped_old_to_new_and_not_a_deletion(tmp_path: Path) -> None:
+    """`git mv` is `R100`: the deletion rung must be told the move, not left reading no path."""
+    root = _committed(tmp_path)
+    _git(root, "mv", "scripts/mod.py", "scripts/mod2.py")
+    _write(
+        root,
+        "scripts/tests/test_mod.py",
+        "from scripts.mod2 import VALUE\n\n\ndef test_value():\n    assert VALUE == 1\n",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "rename scripts/mod.py -> scripts/mod2.py")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    assert impact_deletion.deletions(root, base) == []
+    assert impact_deletion.renames(root, base) == [("scripts/mod.py", "scripts/mod2.py")]
+
+
+def test_a_pure_rename_selects_the_new_path_and_falls_back_to_no_one(tmp_path: Path) -> None:
+    """A move whose importer follows it is attributed through the new path, not the old closure."""
+    root = _committed(tmp_path)
+    _git(root, "mv", "scripts/mod.py", "scripts/mod2.py")
+    _write(
+        root,
+        "scripts/tests/test_mod.py",
+        "from scripts.mod2 import VALUE\n\n\ndef test_value():\n    assert VALUE == 1\n",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "rename with its importer updated")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    found = impact.select(root, base)
+    assert found.fallback == "", found.fallback
+    assert found.tests == ("scripts/tests/test_mod.py",), found.tests
+    assert "rename (1 moved path(s))" in found.rule, found.rule
+
+
+def test_a_renamed_module_still_selects_a_test_that_names_its_old_path(tmp_path: Path) -> None:
+    """A rename hides the old path from `--diff-filter=D`; a stale importer is still broken."""
+    root = _committed(
+        tmp_path,
+        **{
+            "scripts/user.py": "from scripts.mod import VALUE\n\nDOUBLED = VALUE * 2\n",
+            "scripts/tests/test_user.py": (
+                "from scripts.user import DOUBLED\n\n\ndef test_doubled() -> None:\n"
+                "    assert DOUBLED == 2\n"
+            ),
+            "scripts/tests/test_old.py": (
+                "from scripts.mod import VALUE\n\n\ndef test_old() -> None:\n"
+                "    assert VALUE == 1\n"
+            ),
+        },
+    )
+    _git(root, "mv", "scripts/mod.py", "scripts/mod2.py")
+    _write(root, "scripts/user.py", "from scripts.mod2 import VALUE\n\nDOUBLED = VALUE * 2\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "rename mod -> mod2; test_mod and test_old still name mod")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    found = impact.select(root, base)
+    assert found.fallback == "", found.fallback
+    assert found.tests == (
+        "scripts/tests/test_mod.py",
+        "scripts/tests/test_old.py",
+        "scripts/tests/test_user.py",
+    ), found.tests
+    assert "rename (1 moved path(s))" in found.rule, found.rule
+
+
+def test_a_rename_does_not_mask_a_true_deletion_with_no_namer(tmp_path: Path) -> None:
+    """The rename mapping answers for itself only: a real removal with no namer still falls back."""
+    root = _committed(tmp_path, **{"scripts/unused.py": "VALUE = 1\n"})
+    _git(root, "mv", "scripts/mod.py", "scripts/mod2.py")
+    _write(
+        root,
+        "scripts/tests/test_mod.py",
+        "from scripts.mod2 import VALUE\n\n\ndef test_value():\n    assert VALUE == 1\n",
+    )
+    (root / "scripts" / "unused.py").unlink()
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "rename mod, delete an unused module")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    found = impact.select(root, base)
+    assert found.fallback.startswith("deletion:"), found.fallback
+    assert "scripts/unused.py" in found.fallback
+
+
+def test_a_rename_importer_does_not_answer_for_a_true_deletion(tmp_path: Path) -> None:
+    """A stale namer of the moved path is not a namer of a module that was actually removed."""
+    root = _committed(
+        tmp_path,
+        **{
+            "scripts/unused.py": "VALUE = 1\n",
+            "scripts/tests/test_old.py": (
+                "from scripts.mod import VALUE\n\n\ndef test_old() -> None:\n"
+                "    assert VALUE == 1\n"
+            ),
+        },
+    )
+    _git(root, "mv", "scripts/mod.py", "scripts/mod2.py")
+    _write(
+        root,
+        "scripts/tests/test_mod.py",
+        "from scripts.mod2 import VALUE\n\n\ndef test_value():\n    assert VALUE == 1\n",
+    )
+    (root / "scripts" / "unused.py").unlink()
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "rename mod, delete unused, leave test_old naming mod")
+    base = _git(root, "rev-parse", "HEAD~1").strip()
+    found = impact.select(root, base)
+    assert found.fallback.startswith("deletion:"), found.fallback
+    assert "scripts/unused.py" in found.fallback
+
+
 # --- declared plugin load sites: the mapping exists, the undeclared fallback stays loud ---------
 
 # The fixture layout a plugin tree needs: `plugins/` is a path root and a scan root, because the
@@ -461,6 +574,7 @@ def test_the_plugin_loader_is_attributed_by_imports_not_a_load_site_fallback(
     assert found.rule == "imports", found.rule
     assert host not in impact.load_site_files(root)
     assert PLUGIN_INIT in impact.load_site_files(root)
+
 
 # --- a data file a test opens by path: declared, because no import names it ------------------
 
