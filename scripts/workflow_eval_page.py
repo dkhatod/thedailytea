@@ -9,6 +9,7 @@ the committed page from the committed JSON and refuses byte drift.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -56,29 +57,57 @@ def moves(previous: dict[str, Any], current: dict[str, Any]) -> list[dict[str, A
 
 
 def top_risks(snapshot: dict[str, Any], limit: int = 3) -> list[dict[str, Any]]:
-    scored = [row for row in snapshot.get("alerts", []) if row["state"] in ("breach", "near")]
+    scored = [
+        row
+        for row in snapshot.get("alerts", [])
+        if row["state"] in ("breach", "near") and not row.get("informational")
+    ]
     scored.sort(
         key=lambda row: (row["state"] != "breach", -float(row.get("ratio", 0.0)), row["metric"])
     )
     return scored[:limit]
 
 
-def previous_snapshot(records: Path, as_of_date: str) -> tuple[str, dict[str, Any]] | None:
-    """The newest dated snapshot strictly older than `as_of_date`, or None."""
-    folder = records / "snapshots"
-    if not folder.is_dir():
-        return None
-    older = sorted(
-        (path for path in folder.glob("*.json") if path.stem < as_of_date),
-        key=lambda path: path.stem,
-    )
-    if not older:
+def _when(stamp: str, fallback: str = "") -> datetime | None:
+    """Parse an ISO timestamp, a date, or a `YYYY-MM-DDTHHMMSSZ` snapshot stem."""
+    text = stamp.strip() or fallback.strip()
+    if not text:
         return None
     try:
-        data = json.loads(older[-1].read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        for pattern in ("%Y-%m-%dT%H%M%SZ", "%Y-%m-%d"):
+            try:
+                parsed = datetime.strptime(text, pattern)
+            except ValueError:
+                continue
+            break
+        else:
+            return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def previous_snapshot(records: Path, as_of: str) -> tuple[str, dict[str, Any]] | None:
+    """The newest snapshot whose own `as_of` is strictly before `as_of`, or None."""
+    folder = records / "snapshots"
+    cutoff = _when(as_of)
+    if not folder.is_dir() or cutoff is None:
         return None
-    return (older[-1].stem, data) if isinstance(data, dict) else None
+    older: list[tuple[datetime, str, dict[str, Any]]] = []
+    for path in folder.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        when = _when(str(data.get("as_of") or ""), path.stem)
+        if when is not None and when < cutoff:
+            older.append((when, path.stem, data))
+    if not older:
+        return None
+    older.sort(key=lambda row: (row[0], row[1]))
+    return (older[-1][1], older[-1][2])
 
 
 def moved_lines(

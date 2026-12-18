@@ -1,14 +1,17 @@
 ---
-governs: scripts/workflow_eval.py scripts/workflow_eval_page.py scripts/workflow_eval_rules.json
+governs: scripts/workflow_eval.py scripts/workflow_eval_evidence.py scripts/workflow_eval_page.py scripts/workflow_eval_rules.json
 verified: 2026-12-18
 ---
 # WORKFLOW-EVAL — the process eval: is the machine running well, and what moved?
 
 **TL;DR:** `uv run python scripts/workflow_eval.py --write` derives the machine's scorecard from real
 artefacts (reviews, git landings/receipts, tip_stamps seconds, suite_green, census, reds,
-worklogs, SELF-IMPROVE rows) into `harness-local/agent-workflow/records/workflow-eval/latest.{md,json}`
-plus dated snapshots; `--check` refuses drift, `--delta` prints what moved, thresholds are data in
-`scripts/workflow_eval_rules.json`. Every figure carries its source; missing data prints NOT MEASURED.
+worklogs, SELF-IMPROVE rows) into the shared checkout's
+`harness-local/agent-workflow/records/workflow-eval/latest.{md,json}` plus UTC-timestamped snapshots;
+inputs default to the shared checkout's `harness-local/agent-workflow` (resolved by
+`harness.core.home.shared_checkout`), never a worktree copy. `--check` refuses drift, `--delta` prints
+what moved since the previous run, thresholds are data in `scripts/workflow_eval_rules.json`. Every
+figure carries its source; missing data prints NOT MEASURED.
 
 This is the **process** eval (how the workflow runs). The **product** eval (where the reader's wait
 goes) is `PERF.md` (`make eval`, `make check-perf`).
@@ -16,14 +19,23 @@ goes) is `PERF.md` (`make eval`, `make check-perf`).
 ## Run it
 
 ```
-uv run python scripts/workflow_eval.py --write     # derive; write latest.{md,json} + snapshots/<date>.json
+uv run python scripts/workflow_eval.py --write     # derive; write latest.{md,json} + snapshots/<UTC-stamp>.json
 uv run python scripts/workflow_eval.py --check     # exit 1 when the committed snapshot no longer matches the tree
-uv run python scripts/workflow_eval.py --delta     # what moved since the previous dated snapshot
+uv run python scripts/workflow_eval.py --delta     # what moved since the previous snapshot (by as_of)
 ```
 
-In a **lane worktree** pass `--records /Users/.../thedailytea/harness-local/agent-workflow/records/workflow-eval`
-(the records store is shared with the main clone; `harness-local/` is untracked and copied per worktree).
-`--root`, `--ref` (default `origin/land/final5`), `--rules` and `--now` exist for tests and re-runs.
+**Shared inputs, not the worktree copy.** `harness-local/` is untracked and copied per worktree, so reading
+this checkout's copy silently freezes the scorecard against whatever the worktree held when it was created
+(review `workflow-eval-1`: 150 reviews in the snapshot vs 154 in the shared store). The input root defaults
+to `harness.core.home.shared_checkout()/harness-local/agent-workflow`; that owner reads
+`<git-dir>/tea-shared-checkout` (registered by the first checkout with a lake) and falls back to the clone
+root. On this machine it resolves to `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow` —
+the git main worktree `thedailytea` has no lake and only a stub store, so `git worktree list` /
+`--git-common-dir` alone would pick the wrong checkout. `--root <checkout>` names the checkout whose
+tracked artefacts and git history are measured (default: this worktree); `--inputs <agent-workflow dir>`
+overrides the shared input root for scratch runs and is refused (exit 2) when it points at a linked
+worktree's local copy; `--records` defaults to `<inputs>/records/workflow-eval`. `--ref` (default
+`origin/land/final5`), `--rules` and `--now` exist for tests and re-runs.
 
 ## What it measures, and from where
 
@@ -42,15 +54,21 @@ In a **lane worktree** pass `--records /Users/.../thedailytea/harness-local/agen
 | hygiene | branches, lane branches, worktrees, free disk | live `git` + disk at write time |
 
 Outputs: `latest.md` (the scoreboard, deltas vs the previous snapshot, top 3 rot risks from
-`alerts`), `latest.json` (the same figures as data), `snapshots/<DATE>.json` (one per run, so the
-trend survives). The rot section reads `SELF-IMPROVE.md`'s rows and repeats each row's own fix cell;
-it never claims a row is fixed that does not say so.
+`alerts`), `latest.json` (the same figures as data), `snapshots/<UTC-timestamp>.json` (one per run, so
+same-day runs both survive and `--delta` compares to the previous run by `as_of`). The rot section reads
+`SELF-IMPROVE.md`'s rows and repeats each row's own fix cell; it never claims a row is fixed that does not
+say so.
 
 ## Thresholds are data
 
 `scripts/workflow_eval_rules.json` holds every threshold (`metric`, `direction`, `limit`, `why` beside
-the measured floor value, `brief` = the recommended rot brief) and the rot-row -> metric map. A breach
-or a near-miss (ratio >= 0.8) ranks into the top 3. Moving a limit is a rot brief, not a quiet edit.
+the measured floor value, `floor_metrics` = the snapshot paths `why` cites, `brief` = the recommended rot
+brief) and the rot-row -> metric map. `test_workflow_eval.py` fails when any number in `why` no longer
+matches the shipped snapshot at its printed precision, so a floor value cannot drift. A breach or a
+near-miss (ratio >= 0.8) ranks into the top 3; a zero-limit target reports a breach with ratio capped at
+1.0 so it cannot mask a proportional breach, and `hygiene.*` rows are `informational` sanitation alarms
+(policy stated in `why`) excluded from the top-3 rot risks. Moving a limit is a rot brief, not a quiet
+edit.
 
 ## What it cannot see
 
@@ -58,11 +76,15 @@ A lane that failed and left no review or worklog; a defect fixed inside a lane b
 gate fallback/cap cost (no artefact records it); reviewer time; whether a `trustworthy` verdict was
 earned. The `hygiene` block is a live reading at write time: `--check` compares the artefact-derived
 metrics (and `latest.md` bytes) and excludes `hygiene` by name. The escape figure is a proxy: a
-post-receipt `fix(...)` commit is work that reopened a tree the land-suite had called green.
+post-receipt `fix(...)` commit is work that reopened a tree the land-suite had called green. The
+instrument's own red-first run is recorded in `evidence/worklogs/lanes/workflow-eval-1.md` but cannot be
+replayed from git: the test and the scripts landed in one commit (`f649970b7`), so only the worklog LOG
+claims the pre-script failure — an honest provenance gap, never counted as verification.
 
 ## The second user
 
 The page has two consumers today: the manager reads `latest.md` after a landing batch, and
 `--delta` is the one command for "what changed since yesterday". A second caller can reuse
-`derive()` (data) or `scoreboard()` (page) without re-deriving a number; a new metric is one
-function in `scripts/workflow_eval.py` plus one threshold row in the rules file.
+`derive()` (data) or `scoreboard()` (page) without re-deriving a number; a new metric is one derive
+function in `scripts/workflow_eval_evidence.py` (or `scripts/workflow_eval.py`), one row in
+`scoreboard()`'s `_sections` (`scripts/workflow_eval_page.py`) and one threshold row in the rules file.

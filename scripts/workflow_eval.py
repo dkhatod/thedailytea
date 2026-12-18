@@ -10,18 +10,26 @@ worktree/branch/disk counts and `SELF-IMPROVE.md`'s rows -- and writes one page 
 
     <records>/latest.md              scoreboard, deltas vs the previous snapshot, top 3 rot risks
     <records>/latest.json            the figures as data, every figure with its source
-    <records>/snapshots/<DATE>.json  one dated snapshot per run, so the trend survives
+    <records>/snapshots/<STAMP>.json one UTC-timestamped snapshot per run, so same-day runs survive
+
+`harness-local/agent-workflow` is a per-worktree copy: the reviews, SELF-IMPROVE, pre-existing
+issues, recon table and default records are read from the **shared checkout** resolved by
+`harness.core.home.shared_checkout` (the `<git-dir>/tea-shared-checkout` pointer / lake test),
+never from this worktree's copy. `--inputs <agent-workflow dir>` overrides it for scratch runs and
+is refused (exit 2) when it points at a linked worktree's local copy; `--root` names the checkout
+whose tracked artefacts and git history are measured.
 
 `--check` re-derives at the snapshot's own `as_of` and refuses drift (exit 1, naming the metric);
 the live `hygiene` block (branches, worktrees, free disk) is not compared. `--delta` prints what
-moved since the previous dated snapshot. Thresholds and the rot-row -> metric map are data
-(`scripts/workflow_eval_rules.json`); rendering is `scripts/workflow_eval_page.py`.
+moved since the previous snapshot by `as_of`, so two runs on the same day compare to each other.
+Thresholds and the rot-row -> metric map are data (`scripts/workflow_eval_rules.json`); rendering is
+`scripts/workflow_eval_page.py`.
 
 | exit | means |
 | ---- | ----- |
 | 0 | written, checked clean, or delta printed |
 | 1 | `--check` drift: a derived metric or latest.md no longer matches this tree |
-| 2 | NOT MEASURED: no reviews tree, no receipt at the ref, no snapshot, no rules |
+| 2 | NOT MEASURED: no reviews tree, no receipt at the ref, no snapshot, no rules, or `--inputs` names a worktree-local copy |
 
 **What it cannot see.** A lane that failed and left no review/worklog; a defect fixed inside a lane
 branch before landing; gate fallback/cap costs (nothing persists `land_check`'s stage output -- the
@@ -50,11 +58,11 @@ for _path in (str(ROOT), str(SCRIPTS)):
 import workflow_eval_evidence as evidence  # noqa: E402  # pyrefly: ignore[missing-import]
 import workflow_eval_page as page  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
 
 LOCAL = Path("harness-local/agent-workflow")
 DEFAULT_REF = "origin/land/final5"
 DEFAULT_RULES = SCRIPTS / "workflow_eval_rules.json"
-DEFAULT_RECORDS = LOCAL / "records" / "workflow-eval"
 LANDABLE = ("trustworthy", "trustworthy with the stated gap")
 LANE_RE = re.compile(r"^Merge (?:branch ')?lane/([^ ']+)")
 RECEIPT_RE = re.compile(r"^chore\(receipt\)")
@@ -99,8 +107,31 @@ def _lane(subject: str) -> str:
     return hit.group(1) if hit else ""
 
 
-def derive_reviews(root: Path, ref: str, as_of: datetime) -> tuple[dict[str, Any], dict[str, Any]]:
-    folder = root / LOCAL / "reviews"
+def inputs_root(root: Path, explicit: Path | None) -> tuple[Path, str]:
+    """The shared `agent-workflow` input root (never a worktree-local copy) and how it resolved."""
+    shared = shared_checkout(root).resolve()
+    default = (shared / LOCAL).resolve()
+    if explicit is None:
+        if (root / ".git").is_file() and shared == root.resolve():
+            raise Unmeasured(
+                f"NOT MEASURED: shared checkout resolved to this linked worktree ({root}); "
+                "register the shared store in <git-dir>/tea-shared-checkout or pass --inputs"
+            )
+        return default, "shared checkout"
+    chosen = explicit.resolve()
+    checkout = next((p for p in (chosen, *chosen.parents) if (p / ".git").exists()), None)
+    if checkout is not None and (checkout / ".git").is_file() and checkout.resolve() != shared:
+        raise Unmeasured(
+            f"NOT MEASURED: --inputs {chosen} is a worktree-local copy; "
+            f"the shared store is {default} (omit --inputs to use it)"
+        )
+    return chosen, "explicit --inputs"
+
+
+def derive_reviews(
+    root: Path, inputs: Path, ref: str, as_of: datetime
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    folder = inputs / "reviews"
     if not folder.is_dir():
         raise Unmeasured(f"NOT MEASURED: no reviews tree at {folder}")
     files = sorted(folder.glob("*.json"))
@@ -325,6 +356,7 @@ def derive_alerts(metrics: dict[str, Any], rules: dict[str, Any]) -> list[dict[s
             "limit": limit,
             "why": row.get("why", ""),
             "brief": row.get("brief", ""),
+            "informational": bool(row.get("informational", False)),
         }
         numeric = (
             isinstance(value, (int, float))
@@ -339,16 +371,23 @@ def derive_alerts(metrics: dict[str, Any], rules: dict[str, Any]) -> list[dict[s
             ratio = round(limit / value, 3) if value > 0 else (2.0 if breach else 0.0)
         else:
             breach = value > limit
-            ratio = (
-                round(value / limit, 3) if limit else (round(1 + value, 3) if value > 0 else 0.0)
-            )
+            # A zero-limit target has no meaningful multiple: any positive count breaches, but its
+            # ratio is capped at 1.0 so it cannot mask a proportional breach elsewhere.
+            ratio = (1.0 if value > 0 else 0.0) if limit == 0 else round(value / limit, 3)
         state = "breach" if breach else ("near" if ratio >= 0.8 else "ok")
         alerts.append({**base, "value": value, "ratio": ratio, "state": state})
     return alerts
 
 
-def derive(root: Path, ref: str, as_of: datetime, rules: dict[str, Any]) -> dict[str, Any]:
-    reviews, lane_reviews = derive_reviews(root, ref, as_of)
+def derive(
+    root: Path,
+    inputs: Path,
+    ref: str,
+    as_of: datetime,
+    rules: dict[str, Any],
+    how: str = "shared checkout",
+) -> dict[str, Any]:
+    reviews, lane_reviews = derive_reviews(root, inputs, ref, as_of)
     git_info = derive_git(root, ref)
     walls = derive_walls(root, git_info)
     suite_data = _json(root / "evidence" / "suite_green.json")
@@ -365,10 +404,10 @@ def derive(root: Path, ref: str, as_of: datetime, rules: dict[str, Any]) -> dict
         "when": str(suite_data.get("when", "")),
         "sha_is_ancestor_of_ref": bool(suite_sha) and _ancestor(root, suite_sha, ref),
     }
-    debt = evidence.derive_debt(root, as_of.date())
+    debt = evidence.derive_debt(root, as_of.date(), inputs)
     docs = evidence.derive_docs(root, as_of.date())
     worklogs = evidence.derive_worklogs(root, git_info["landed_lanes"])
-    conflicts = evidence.derive_conflicts(root)
+    conflicts = evidence.derive_conflicts(inputs)
     metrics = {
         "lanes": {
             "landed_git": git_info["landed_unique"],
@@ -401,6 +440,7 @@ def derive(root: Path, ref: str, as_of: datetime, rules: dict[str, Any]) -> dict
         "hygiene": evidence.derive_hygiene(root),
     }
     sources = {
+        "inputs": {"agent_workflow": str(inputs), "resolved": how},
         "reviews": {"path": str(LOCAL / "reviews"), "files": reviews["total"]},
         "git": {"ref": ref, "tip": git_info["tip_sha"]},
         "tip_stamps": {"path": "scripts/tip_stamps.json", "walls": len(walls["walls"])},
@@ -424,15 +464,26 @@ def derive(root: Path, ref: str, as_of: datetime, rules: dict[str, Any]) -> dict
         "sources": sources,
         "metrics": metrics,
         "alerts": derive_alerts(metrics, rules),
-        "rot": evidence.derive_rot(root, rules),
+        "rot": evidence.derive_rot(inputs, rules),
     }
 
 
+def _stamp(as_of: str) -> str:
+    """UTC snapshot filename stem: `YYYY-MM-DDTHHMMSSZ`, sortable and collision-free per second."""
+    return as_of.replace(":", "")
+
+
 def write_snapshot(
-    root: Path, records: Path, ref: str, rules: dict[str, Any], as_of: datetime
+    root: Path,
+    inputs: Path,
+    records: Path,
+    ref: str,
+    rules: dict[str, Any],
+    as_of: datetime,
+    how: str = "shared checkout",
 ) -> dict[str, Any]:
-    snapshot = derive(root, ref, as_of, rules)
-    previous = page.previous_snapshot(records, snapshot["as_of_date"])
+    snapshot = derive(root, inputs, ref, as_of, rules, how)
+    previous = page.previous_snapshot(records, snapshot["as_of"])
     text = page.scoreboard(
         snapshot, previous[1] if previous else None, previous[0] if previous else ""
     )
@@ -440,12 +491,21 @@ def write_snapshot(
     (records / "snapshots").mkdir(exist_ok=True)
     body = json.dumps(snapshot, indent=1) + "\n"
     (records / "latest.json").write_text(body, encoding="utf-8")
-    (records / "snapshots" / f"{snapshot['as_of_date']}.json").write_text(body, encoding="utf-8")
+    (records / "snapshots" / f"{_stamp(snapshot['as_of'])}.json").write_text(
+        body, encoding="utf-8"
+    )
     (records / "latest.md").write_text(text, encoding="utf-8")
     return snapshot
 
 
-def check_snapshot(root: Path, records: Path, ref: str, rules: dict[str, Any]) -> int:
+def check_snapshot(
+    root: Path,
+    inputs: Path,
+    records: Path,
+    ref: str,
+    rules: dict[str, Any],
+    how: str = "shared checkout",
+) -> int:
     stored = _json(records / "latest.json")
     if not isinstance(stored, dict):
         print(
@@ -458,9 +518,9 @@ def check_snapshot(root: Path, records: Path, ref: str, rules: dict[str, Any]) -
     except (KeyError, ValueError):
         print("NOT MEASURED: snapshot has no usable as_of", file=sys.stderr)
         return 2
-    fresh = derive(root, ref, as_of, rules)
+    fresh = derive(root, inputs, ref, as_of, rules, how)
     problems = page.diff(page.checked(stored), page.checked(fresh))
-    previous = page.previous_snapshot(records, stored.get("as_of_date", ""))
+    previous = page.previous_snapshot(records, str(stored.get("as_of", "")))
     rendered = page.scoreboard(
         stored, previous[1] if previous else None, previous[0] if previous else ""
     )
@@ -493,9 +553,10 @@ def delta_view(records: Path) -> int:
             file=sys.stderr,
         )
         return 2
-    previous = page.previous_snapshot(records, str(stored.get("as_of_date", "")))
+    previous = page.previous_snapshot(records, str(stored.get("as_of", "")))
     print(
-        f"workflow_eval delta — {stored['as_of_date']}" + (f" vs {previous[0]}" if previous else "")
+        f"workflow_eval delta — {stored.get('as_of', stored.get('as_of_date'))}"
+        + (f" vs {previous[0]}" if previous else "")
     )
     for line in page.moved_lines(previous[1] if previous else None, stored, cap=200):
         print(line)
@@ -517,13 +578,25 @@ def main(argv: list[str] | None = None) -> int:
         "--delta", action="store_true", help="print what moved since the previous snapshot"
     )
     parser.add_argument(
-        "--root", type=Path, default=ROOT, help="checkout to derive from (default: this repo)"
+        "--root",
+        type=Path,
+        default=ROOT,
+        help="checkout whose tracked artefacts and git history are measured (default: this repo)",
+    )
+    parser.add_argument(
+        "--inputs",
+        type=Path,
+        default=None,
+        help=(
+            "agent-workflow input dir with reviews/ and SELF-IMPROVE.md "
+            "(default: shared checkout's harness-local/agent-workflow)"
+        ),
     )
     parser.add_argument(
         "--records",
         type=Path,
         default=None,
-        help="records dir (default: <root>/.../records/workflow-eval)",
+        help="records dir (default: <inputs>/records/workflow-eval)",
     )
     parser.add_argument(
         "--rules",
@@ -537,7 +610,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--now", default=None, help="as_of ISO timestamp (default: now UTC)")
     args = parser.parse_args(argv)
     root = args.root.resolve()
-    records = (args.records or (root / DEFAULT_RECORDS)).resolve()
+    try:
+        inputs, how = inputs_root(root, args.inputs)
+    except Unmeasured as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    records = (args.records or (inputs / "records" / "workflow-eval")).resolve()
     rules_path = (args.rules or (root / DEFAULT_RULES.relative_to(ROOT))).resolve()
     rules = _json(rules_path)
     if not isinstance(rules, dict):
@@ -547,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
         return delta_view(records)
     if args.check:
         try:
-            return check_snapshot(root, records, args.ref, rules)
+            return check_snapshot(root, inputs, records, args.ref, rules, how)
         except Unmeasured as exc:
             print(str(exc), file=sys.stderr)
             return 2
@@ -561,14 +639,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         as_of = datetime.now(UTC)
     try:
-        snapshot = write_snapshot(root, records, args.ref, rules, as_of)
+        snapshot = write_snapshot(root, inputs, records, args.ref, rules, as_of, how)
     except Unmeasured as exc:
         print(str(exc), file=sys.stderr)
         return 2
     print(
         f"workflow_eval: wrote {records / 'latest.md'} + latest.json + "
-        f"snapshots/{snapshot['as_of_date']}.json "
-        f"(as_of {snapshot['as_of']}, tip {snapshot['tip'][:9]})"
+        f"snapshots/{_stamp(snapshot['as_of'])}.json "
+        f"(as_of {snapshot['as_of']}, tip {snapshot['tip'][:9]}, inputs {inputs})"
     )
     return 0
 

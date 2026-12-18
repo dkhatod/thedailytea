@@ -18,16 +18,20 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "workflow_eval.py"
 sys.path.insert(0, str(ROOT))
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.home import shared_checkout  # noqa: E402  # pyrefly: ignore[missing-import]
 
 AS_OF = "2026-12-18T12:00:00Z"
 NEXT_DAY = "2026-12-19T12:00:00Z"
@@ -494,12 +498,14 @@ def test_thresholds_are_data_and_breaches_become_top_risks(tmp_path: Path) -> No
     alerts = {row["metric"]: row for row in doc["alerts"]}
     assert alerts["reviews.blocker_rate"]["state"] == "breach"
     assert alerts["debt.reds.live_open"]["state"] == "breach"
-    assert alerts["debt.reds.live_open"]["ratio"] == 3.0
+    # A zero-limit target is capped at ratio 1.0 (policy: any positive count breaches, but the
+    # ratio may not mask a proportional breach such as blocker_rate 1.429).
+    assert alerts["debt.reds.live_open"]["ratio"] == 1.0
     assert alerts["landing.first_try_rate"]["state"] == "near"
     assert alerts["hygiene.worktrees"]["state"] == "ok"
     page = (tree["records"] / "latest.md").read_text(encoding="utf-8")
     assert "brief-two" in page and "brief-one" in page
-    assert page.index("brief-two") < page.index("brief-one")
+    assert page.index("brief-one") < page.index("brief-two")
 
 
 def test_write_check_is_idempotent_and_detects_drift(tmp_path: Path) -> None:
@@ -508,7 +514,7 @@ def test_write_check_is_idempotent_and_detects_drift(tmp_path: Path) -> None:
     for _ in range(2):
         done = _cli(tree, "--check")
         assert done.code == 0, done.stdout + done.stderr
-    assert (tree["records"] / "snapshots" / "2026-12-18.json").exists()
+    assert (tree["records"] / "snapshots" / "2026-12-18T120000Z.json").exists()
     review = tree["root"] / "harness-local/agent-workflow/reviews/gamma.json"
     original = review.read_text(encoding="utf-8")
     review.write_text(_review("gamma", tree["g1"], "trustworthy"), encoding="utf-8")
@@ -531,10 +537,14 @@ def test_delta_names_what_moved_and_first_snapshot_says_so(tmp_path: Path) -> No
     assert "first snapshot" in first.stdout
     extra = tree["root"] / "harness-local/agent-workflow/reviews/alpha-pass2.json"
     extra.write_text(_review("alpha-pass2", tree["a1"], "trustworthy"), encoding="utf-8")
-    _assert_written = _cli(tree, "--write", now=NEXT_DAY)
+    # Same UTC day: a timestamped second snapshot must survive and --delta must see the first.
+    _assert_written = _cli(tree, "--write", now="2026-12-18T12:30:00Z")
     assert _assert_written.code == 0, _assert_written.stderr
+    snapshots = sorted(p.name for p in (tree["records"] / "snapshots").glob("*.json"))
+    assert snapshots == ["2026-12-18T120000Z.json", "2026-12-18T123000Z.json"]
     delta = _cli(tree, "--delta")
     assert delta.code == 0
+    assert "first snapshot" not in delta.stdout
     assert "reviews.total: 7 -> 8" in delta.stdout
     assert "lanes" in delta.stdout
 
@@ -554,3 +564,122 @@ def test_an_expired_doc_is_measured_at_as_of(tmp_path: Path) -> None:
     doc = _written(tree, now="2027-01-05T12:00:00Z")
     assert doc["metrics"]["docs"]["expired"] == 1
     assert doc["metrics"]["docs"]["expired_docs"] == ["docs/guide.md"]
+
+
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _lookup(metrics: dict[str, Any], dotted: str) -> Any:
+    node: Any = metrics
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def test_shared_inputs_ignore_a_worktree_local_copy(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    worktree = tmp_path / "wt"
+    _git(tree["root"], "worktree", "add", "--detach", str(worktree))
+    stale = worktree / "harness-local/agent-workflow"
+    reviews = stale / "reviews"
+    reviews.mkdir(parents=True)
+    (reviews / "only.json").write_text(_review("alpha", tree["a1"], "trustworthy"), encoding="utf-8")
+    (stale / "SELF-IMPROVE.md").write_text(SELF_IMPROVE.split("| 2 |")[0] + "\n", encoding="utf-8")
+    done = _run(
+        "--write",
+        "--root",
+        str(worktree),
+        "--records",
+        str(tree["records"]),
+        "--rules",
+        str(tree["rules"]),
+        "--ref",
+        REF,
+        "--now",
+        AS_OF,
+    )
+    assert done.code == 0, done.stderr + done.stdout
+    doc = json.loads((tree["records"] / "latest.json").read_text(encoding="utf-8"))
+    assert doc["metrics"]["reviews"]["total"] == 7
+    assert len(doc["rot"]["self_improve_rows"]) == 2
+    assert Path(doc["sources"]["inputs"]["agent_workflow"]).resolve() == (
+        tree["root"] / "harness-local/agent-workflow"
+    ).resolve()
+    refused = _run(
+        "--write",
+        "--root",
+        str(worktree),
+        "--inputs",
+        str(stale),
+        "--records",
+        str(tree["records"]),
+        "--rules",
+        str(tree["rules"]),
+        "--ref",
+        REF,
+        "--now",
+        AS_OF,
+    )
+    assert refused.code == 2
+    assert "worktree-local copy" in refused.stderr
+
+
+def test_informational_zero_limit_thresholds_never_hold_the_top_risk(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    data = json.loads(tree["rules"].read_text(encoding="utf-8"))
+    for row in data["thresholds"]:
+        if row["metric"] == "hygiene.worktrees":
+            row.update({"limit": 0, "informational": True})
+    tree["rules"].write_text(json.dumps(data), encoding="utf-8")
+    doc = _written(tree)
+    alerts = {row["metric"]: row for row in doc["alerts"]}
+    assert alerts["hygiene.worktrees"]["state"] == "breach"
+    assert alerts["hygiene.worktrees"]["ratio"] == 1.0
+    assert alerts["hygiene.worktrees"]["informational"] is True
+    page = (tree["records"] / "latest.md").read_text(encoding="utf-8")
+    assert "brief-four" not in page
+    assert "brief-one" in page
+
+
+def test_every_why_names_the_shipped_snapshot_floor() -> None:
+    snapshot_path = (
+        shared_checkout(ROOT)
+        / "harness-local"
+        / "agent-workflow"
+        / "records"
+        / "workflow-eval"
+        / "latest.json"
+    )
+    if not snapshot_path.is_file():
+        pytest.skip(f"no shared workflow-eval snapshot on this machine ({snapshot_path})")
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    rules = json.loads((ROOT / "scripts" / "workflow_eval_rules.json").read_text("utf-8"))
+    metrics = snapshot.get("metrics", {})
+    problems: list[str] = []
+    for row in rules.get("thresholds", []):
+        metric = str(row.get("metric", ""))
+        refs = row.get("floor_metrics")
+        if not isinstance(refs, list) or not refs:
+            problems.append(f"{metric}: no floor_metrics list to check its why against")
+            continue
+        values: list[float] = []
+        for ref in refs:
+            value = _lookup(metrics, str(ref))
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                problems.append(
+                    f"{metric}: floor_metrics names {ref!r} but the snapshot has no number"
+                )
+            else:
+                values.append(float(value))
+        why = _ISO_DATE.sub("", str(row.get("why", "")))
+        for token in _NUMBER.findall(why):
+            digits = len(token.split(".")[1]) if "." in token else 0
+            if not any(round(value, digits) == float(token) for value in values):
+                problems.append(
+                    f"{metric}: why names {token} but the shipped snapshot has "
+                    + ", ".join(f"{ref}={_lookup(metrics, str(ref))}" for ref in refs)
+                )
+    assert not problems, "\n".join(problems)

@@ -27,7 +27,6 @@ for _path in (str(ROOT), str(SCRIPTS)):
 
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
-LOCAL = Path("harness-local/agent-workflow")
 EXPECTED_RE = re.compile(r"^EXPECTED\s*=\s*(\d+)", re.MULTILINE)
 
 
@@ -49,7 +48,7 @@ def _git(root: Path, *args: str) -> str:
     return done.stdout.strip() if done.code == 0 else ""
 
 
-def derive_debt(root: Path, as_of_date: date) -> dict[str, Any]:
+def derive_debt(root: Path, as_of_date: date, inputs: Path) -> dict[str, Any]:
     import check_sizes  # pyrefly: ignore[missing-import] - a sibling script
 
     budgets = _json(root / "scripts" / "size_budgets.json") or {}
@@ -95,7 +94,7 @@ def derive_debt(root: Path, as_of_date: date) -> dict[str, Any]:
             "accepted_expired": expired,
             "live_open": open_count + expired,
         }
-    issues = root / LOCAL / "PREEXISTING-ISSUES.md"
+    issues = inputs / "PREEXISTING-ISSUES.md"
     preexisting: dict[str, Any] = {
         "state": "not measured",
         "why": "PREEXISTING-ISSUES.md is absent",
@@ -240,8 +239,8 @@ def derive_worklogs(root: Path, landed: list[str]) -> dict[str, Any]:
     }
 
 
-def derive_conflicts(root: Path) -> dict[str, Any]:
-    data = _json(root / LOCAL / "records" / "data" / "land-76-recon.json")
+def derive_conflicts(inputs: Path) -> dict[str, Any]:
+    data = _json(inputs / "records" / "data" / "land-76-recon.json")
     if not isinstance(data, dict):
         return {"state": "not measured", "why": "records/data/land-76-recon.json is absent"}
     counts = data.get("counts_current_floor") or {}
@@ -262,8 +261,8 @@ def derive_conflicts(root: Path) -> dict[str, Any]:
     }
 
 
-def derive_rot(root: Path, rules: dict[str, Any]) -> dict[str, Any]:
-    path = root / LOCAL / "SELF-IMPROVE.md"
+def derive_rot(inputs: Path, rules: dict[str, Any]) -> dict[str, Any]:
+    path = inputs / "SELF-IMPROVE.md"
     if not path.is_file():
         return {
             "state": "not measured",
