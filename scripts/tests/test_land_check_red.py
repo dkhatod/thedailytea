@@ -6,6 +6,7 @@ over its 700-line ceiling.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -16,6 +17,10 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    lake,
+)
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -104,3 +109,158 @@ def test_a_red_suite_prints_its_failing_nodeids_from_the_output_or_the_junit(
     assert land_check.run_suite(root=junit_root, run=red_junit, python="py") == 1
     said = capsys.readouterr().out
     assert "red: scripts.tests.test_escapes::test_y" in said, said
+
+
+def test_failed_nodeids_reads_failed_and_error_rows_from_the_lake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The observer captures pytest's FAILED lines: the lake rows own the red nodeids."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    conn = lake.connect()
+    try:
+        for run_id, nodeid, outcome in (
+            ("run-1", "b/tests/test_b.py::test_b", "failed"),
+            ("run-1", "a/tests/test_a.py::test_a", "error"),
+            ("run-1", "c/tests/test_c.py::test_c", "passed"),
+            ("run-1", "d/tests/test_d.py::test_d", "skipped"),
+            ("run-2", "z/tests/test_z.py::test_z", "failed"),
+        ):
+            conn.execute(
+                "INSERT INTO test_results (run_id, nodeid, outcome) VALUES (?, ?, ?)",
+                [run_id, nodeid, outcome],
+            )
+    finally:
+        conn.close()
+    assert land_rows.failed_nodeids("run-1") == [
+        "a/tests/test_a.py::test_a",
+        "b/tests/test_b.py::test_b",
+    ]
+    assert land_rows.failed_nodeids("run-1", limit=1) == ["a/tests/test_a.py::test_a"]
+    assert land_rows.failed_nodeids("missing-run") == []
+    assert land_rows.failed_nodeids(None) == []
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "empty" / "runs"))
+    assert land_rows.failed_nodeids("run-1") == [], "no lake reads as no nodeids, never a crash"
+
+
+def test_a_red_observed_suite_prints_the_lakes_nodeids_and_not_the_ingest_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CI printed the observer's ingest line as the summary and named no failing test."""
+    root = _repo(tmp_path / "out")
+    run_id = "20261218T000000-abcdefabcd"
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    conn = lake.connect()
+    try:
+        for nodeid in (
+            "scripts/tests/test_red.py::test_one",
+            "scripts/tests/test_red.py::test_two",
+        ):
+            conn.execute(
+                "INSERT INTO test_results (run_id, nodeid, outcome) VALUES (?, ?, ?)",
+                [run_id, nodeid, "failed"],
+            )
+    finally:
+        conn.close()
+
+    def red_observer(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        assert env is not None, "the observer run is handed the caller's run-id sink"
+        Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
+            json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
+        )
+        return Ran(
+            1,
+            f"{run_id} failed 4200ms blobs: 0 recorded (clean tree)\n",
+            "observer: 2 receipt(s) folded into the lake\n",
+            argv,
+        )
+
+    assert land_check.run_suite(root=root, run=red_observer, python="py") == 1
+    said = capsys.readouterr().out
+    assert "red: scripts/tests/test_red.py::test_one" in said, said
+    assert "red: scripts/tests/test_red.py::test_two" in said, said
+    assert "receipt(s) folded into the lake" not in said, said
+
+
+def test_a_red_observed_suite_falls_back_to_the_observers_native_pytest_junit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """When the lake has no rows for the run, the observer's own junit still names the red."""
+    root = _repo(tmp_path / "out")
+    run_id = "20261218T000001-abcdefabcd"
+    home = tmp_path / "vis" / "runs"
+    monkeypatch.setenv("VISIBILITY_HOME", str(home))
+    junit = home / run_id / "native" / "pytest.xml"
+    junit.parent.mkdir(parents=True)
+    junit.write_text(
+        '<testsuites><testsuite tests="1" failures="1">'
+        '<testcase classname="scripts.tests.test_red" name="test_lake_down" time="0.1">'
+        '<failure message="boom">trace</failure></testcase></testsuite></testsuites>\n',
+        encoding="utf-8",
+    )
+
+    def red_observer(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        assert env is not None, "the observer run is handed the caller's run-id sink"
+        Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
+            json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
+        )
+        return Ran(
+            1,
+            f"{run_id} failed 4200ms blobs: 0 recorded (clean tree)\n",
+            "observer: 2 receipt(s) folded into the lake\n",
+            argv,
+        )
+
+    assert land_check.run_suite(root=root, run=red_observer, python="py") == 1
+    said = capsys.readouterr().out
+    assert "red: scripts.tests.test_red::test_lake_down" in said, said
+    assert "receipt(s) folded into the lake" not in said, said
+
+
+def test_a_green_observed_suite_still_writes_its_receipt_without_red_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The summary filter must not disturb the observed green receipt path."""
+    root = _repo(tmp_path / "out")
+    run_id = "20261218T000002-abcdefabcd"
+    head = land_check.head_sha(root)
+
+    def green_observer(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        assert env is not None, "the observer run is handed the caller's run-id sink"
+        Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
+            json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
+        )
+        return Ran(
+            0,
+            f"{run_id} green 4200ms blobs: 0 recorded (clean tree)\n",
+            "observer: 2 receipt(s) folded into the lake\n",
+            argv,
+        )
+
+    row = {
+        "stage": "land-suite",
+        "exit_code": 0,
+        "verdict": "green",
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "sha": head,
+        "dirty": False,
+    }
+    monkeypatch.setattr(land_check, "run_row", lambda _run_id: row)
+    monkeypatch.setattr(land_check, "skip_refusal", lambda _run_id: "")
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    assert land_check.run_suite(root=root, run=green_observer, python="py") == 0
+    said = capsys.readouterr().out
+    assert "red:" not in said, said
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert (receipt["passed"], receipt["failed"]) == (3, 0)
