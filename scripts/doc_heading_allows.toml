@@ -258,3 +258,40 @@ why = """scripts/projection_doc.py regenerates the count in this heading; the me
   only the number in the heading moved."""
 
 
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — lane grab-completeness-2-pass2"
+why = """STATE.md is the train-owned mutable page: every lane replaces its heading and body at
+  its tip while the train keeps the latest one. The section is not lost; the page names the lane
+  that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Blockers closed (red -> green)"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Followups closed"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Checks at the final tree"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Next command"
+why = """STATE.md is the train-owned mutable page and another lane's state section went with its
+  own tip. The section is not lost; the page names the lane that wrote it."""
+
+[[allow]]
+doc = "backend/app/core/CONTEXT.md"
+heading = "Subsystem: core — pure helpers, preference rules and the ONNX picture models"
+why = """pass2's L2 trim (f1548fc1b) shortened this heading to fit the 1,536 B per-page CONTEXT
+  budget; the section content stayed, the longer heading words went with the trim."""

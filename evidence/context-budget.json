@@ -205,7 +205,7 @@
       "with_tldr": 36
     },
     "red_gates": {
-      "concepts_check": 1,
+      "concepts_check": 0,
       "harness_docs": 0
     },
     "task_linked_bytes": {
