@@ -17,11 +17,12 @@
   subject) plus the `landed-systemic-1` token; the shipped ledger's rows are git-proven at its
   `measured_at` floor.
 - Shared snapshot + rules + floor snapshot regenerated at the manager's row-8 SELF-IMPROVE edit:
-  as_of 2026-12-18T21:51:11Z, tip 8b4a44baa — awaiting_rereview 3, awaiting_superseded 14,
-  awaiting_unverified_claims [], register.landed_drift 0, blocker rate 50/179 = 0.2793, rereview
-  49/118 = 0.4153, wall_cost 373.3 s (after this lane's wall re-read), 652 unverified docs (the new
+  as_of 2026-12-18T21:59:50Z, tip 8b4a44baa — awaiting_rereview 4, awaiting_superseded 14,
+  awaiting_unverified_claims [], register.landed_drift 0, blocker rate 51/181 = 0.2818, rereview
+  49/120 = 0.4083, wall_cost 376.5 s (after this lane's wall re-reads), 652 unverified docs (the new
   worklog page); `scripts/workflow_eval_floor_snapshot.json` synced to that snapshot; rules why
-  numbers re-measured.
+  numbers re-measured. The shared store moved while this lane ran (179 -> 181 reviews), so the
+  review-time counts were 3/14/0 and the shipped snapshot is 4/14/0.
 - Docs: `docs/harness/WORKFLOW-EVAL.md` freshness wording (tip differs, not just behind) and
   ledger count/names; pass-1 worklog line-count citation corrected (607 / 537 at its reviewed tip,
   542 after this pass's whole-token helper).
@@ -31,8 +32,8 @@
 - Owning tests: `uv run pytest scripts/tests/test_workflow_eval.py -q` — 19 passed.
 - `uv run python scripts/workflow_eval.py --check` — exit 0, `snapshot matches this tree (as_of
   2026-12-18, tip 8b4a44baa)`.
-- `make verify-changed BASE=8b4a44baa` — green: 30 passed, 0 failed, 0 skipped (static 25.6 s +
-  tests 104.8 s = 133.6 s; 4 test files selected).
+- `make verify-changed BASE=8b4a44baa` — green: 30 passed, 0 failed, 0 skipped (4 test files
+  selected: test_workflow_eval.py + three declared by the change).
 - `uv run python scripts/static_delta.py --base 8b4a44baa` — PASS (0 introduced).
 - `uv run python scripts/check_sizes.py --changed --base 8b4a44baa` — 4 changed, 0 over budget,
   0 over ceiling.
