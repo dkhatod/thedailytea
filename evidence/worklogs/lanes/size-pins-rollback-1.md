@@ -22,10 +22,11 @@
 {"t": "02:04", "stamp": "observed", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "audit"}
 {"t": "02:05", "stamp": "observed", "cmd": "make flake-test FLAKE_ARGS='--files scripts/tests/test_size_pins.py --runs 10'", "exit": 0, "why": "flake"}
 {"t": "02:08", "stamp": "observed", "cmd": "make verify-changed BASE=9c079cb3b  # final, at ebf6c13b5", "exit": 0, "why": "verify"}
-{"t": "02:09", "stamp": "observed", "cmd": "make log-lint", "exit": 0, "why": "lint"}
+{"t": "02:09", "stamp": "observed", "cmd": "make log-lint", "exit": 2, "why": "lint"}
+{"t": "02:14", "stamp": "observed", "cmd": "make walls-refresh  # sabotage 60/60, 182.0 s, recorded at 86a89f1bb", "exit": 0, "why": "walls"}
 ```
 
-**Wall clock:** 2026-12-18T01:59:20-05:00 → ~02:12 (13 min)   **Commands:** 20   **Guarded seconds:** unknown
+**Wall clock:** 2026-12-18T01:59:20-05:00 → ~02:26 (27 min)   **Commands:** 21   **Guarded seconds:** unknown
 **Tip at start:** 9c079cb3b   **Tip at end:** this commit (+ the rederive commit after it)   **Files touched:** 6
 
 ## 1. Where I started, and why there
@@ -98,6 +99,15 @@ branch is still unlanded, so its two conflicts were not touched.
   docstring line (102 > 100).** A green that carries an error line is the trap: I read the stage
   output rather than the summary, shortened the line, re-ran `make verify-static-changed` green,
   amended. ~2 min; the lesson is the report's, not the code's.
+
+- **`make log-lint` exits 2 on the floor, and it is not mine.** 31 of 145 tracked logs are red
+  (missing `## LOG` / no `lane start` row / a bare `## 10`); all 31 exist at `9c079cb3b`
+  (`git cat-file -e 9c079cb3b:evidence/worklogs/lanes/<f>` for each), and
+  `size-pins-rollback-1.md` is not among them. Pre-existing; fixed nothing.
+- **A wall refresh killed at its 120 s tool limit loses its recording, not its work.** The
+  `make walls-refresh` that `rederive` started in the foreground was cut at the tool's cap after
+  `make sabotage` had run: the child finished green, the recorder never ran, and the wall stayed
+  STALE for the *next* 196 s read. Re-run it detached (`nohup … &`); 182.0 s, 60/60 guards bit.
 
 ## 5. What I could not find
 

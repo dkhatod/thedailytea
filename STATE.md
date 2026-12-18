@@ -51,7 +51,10 @@ and exiting 1 instead of 2.
   node-runs, 0 unstable, 107 s.
 - `uv run python scripts/tip_audit.py --require-tip` → 82/83 pass, 0 of 4 walls STALE; the one red
   is the suite receipt (the lander's — a lane cannot run `land-suite`).
-- `make log-lint` → see the worklog's ## LOG; exit 0.
+- `make log-lint` → exit 2 on the floor: 31 of 145 tracked logs red, all 31 present at
+  `9c079cb3b` (pre-existing); `size-pins-rollback-1.md` is not one of them.
+- `make walls-refresh` → sabotage 60/60 guards bit (60 BITE), 60 files touched and restored,
+  tree unchanged, 182.0 s, recorded at `86a89f1bb`.
 
 ## Open question
 None. `lane/land-train-derive-budgets` @ `5b0d5f305` is **not** an ancestor of the floor and was
