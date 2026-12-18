@@ -930,9 +930,12 @@ tip-audit:
 # anything runs: a stamp names a commit, so commit the change that moved the input, refresh, then
 # commit the stamp.
 #   make walls-refresh                            # re-read the stale walls, sign those that reported
+#   make walls-refresh ARGS=--detach              # same in a new session: prints the log path in
+#                                                 #   this worktree's git dir and returns; one refresh
+#                                                 #   at a time via `.git/walls-refresh.lock`
 # Exit 0 every stale wall was read and signed, with the verdict it printed in `state` · 2 a wall
-# printed no verdict (a crash, a timeout, a usage error) or the tree is dirty -- nothing is signed
-# for a wall that did not report.
+# printed no verdict (a crash, a timeout, a usage error), another refresh is already running, or
+# the tree is dirty / moved while the walls ran -- nothing is signed for a wall that did not report.
 # A red wall that *printed its verdict* is signed `state: red`, not refused: `make sabotage` exits 1
 # on its coverage pin and `make parameter-proofs` exits 2 on a registry row no proof names, and both ran
 # and reported. Refusing them called "the gate ran and said red" "nobody read it", which is `rg`
@@ -942,7 +945,7 @@ tip-audit:
 # `tip_audit.py` -- the split exists now, so the target does.
 .PHONY: walls-refresh
 walls-refresh:
-	uv run python scripts/tip_stamps.py --refresh
+	uv run python scripts/tip_stamps.py --refresh $(ARGS)
 
 # --- The landing floor: one command a lander runs (`scripts/land_check.py`) ---------------
 # `make land-check BASE=<sha>` sequences the existing verbs -- the owner tests by the diff, the

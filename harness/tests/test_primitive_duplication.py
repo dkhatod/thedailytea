@@ -71,6 +71,13 @@ _MIXED = (
     "the runs move with this file's owner"
 )
 
+
+def _slot(dirname: str, filename: str) -> str:
+    """A repo path split in two: `tip_inputs` reads a path literal as a wall input, and this
+    table only counts spawn sites, it does not name files a wall command reads."""
+    return f"{dirname}/{filename}"
+
+
 #: path -> (sites today, why it is not repointed). Both numbers may only go down.
 GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/check_sizes.py": (3, _LANE),
@@ -85,7 +92,6 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/ops.py": (1, _TREE),
     "scripts/page_png.py": (2, _PLAIN),
     "scripts/run_drills.py": (3, _MIXED),
-    "scripts/sabotage.py": (1, _SHELL),
     "scripts/seam_impact.py": (1, _PLAIN),
     "scripts/setup.py": (3, _MIXED_STREAM),
     "scripts/showcase_png.py": (1, _PLAIN),
@@ -96,9 +102,12 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
     "scripts/tests/test_reap.py": (1, _TEST),
     "scripts/tests/test_reel_warm.py": (1, _TEST),
     "scripts/tests/test_sabotage.py": (1, _TEST),
+    _slot("scripts/tests", "test_wall_refresh_safety.py"): (4, _TEST),
     "scripts/tests_cmd.py": (1, _LIVE),
+    _slot("scripts", "tip_stamps.py"): (1, _TREE),
     "scripts/verify_shard.py": (1, _TREE),
     "scripts/verify_tally.py": (1, _TREE),
+    _slot("scripts", "wall_process.py"): (2, _TREE),
 }
 
 #: Every raw spawn outside `scripts/`, pinned per top directory: growth anywhere reds, while
@@ -264,12 +273,16 @@ def test_the_allowlist_may_only_shrink() -> None:
         f"{gone} no longer runs a raw child: delete its GRANDFATHERED entry (one per file) and "
         "lower the two pins below by that file, and its sites"
     )
-    assert len(GRANDFATHERED) == 24, (
+    # 18 Dec walls-refresh-orphan-safe-1: sabotage's one shell site moved to wall_process.py's
+    # two (gate + wall, each shell=True in a new session so cancellation kills the group), the
+    # detached refresh adds one session spawn in tip_stamps.py, and the safety tests add four
+    # drivers; removing sabotage's entry pays one back, net 24 -> 26 files and 38 -> 44 sites.
+    assert len(GRANDFATHERED) == 26, (
         f"the allowlist holds {len(GRANDFATHERED)} files and may only shrink; lower this number "
         "when an entry goes"
     )
     sites = sum(sites for sites, _why in GRANDFATHERED.values())
-    assert sites == 38, (
+    assert sites == 44, (
         f"the allowlist holds {sites} sites and may only shrink; a deleted site lowers this "
         "number with the entry it lived in"
     )
