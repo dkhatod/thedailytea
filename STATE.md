@@ -1,60 +1,42 @@
-# STATE — lane grab-completeness-2-pass2
+# STATE — lane compose-prefix-cache-1-pass4 (FINAL)
 
-**Status: complete on branch `lane/grab-completeness-2-pass2` (no merge, no push).**
-Base: origin/land/final5 @ 0d0687fbb; stack merges lane/refresh-decisions-1-pass2 @ 409fb8a28
-(the lane tip; brief named ee407d52b, three derived/sabotage commits landed after it) and
-lane/grab-completeness-2 @ 5c1748eef. Worktree: /tmp/wt-gc2b.
-Brief: harness-local/agent-workflow/briefs/grab-completeness-2-pass2.md.
-Spec: harness-local/agent-workflow/reviews/grab-completeness-2.json.
+Base `origin/land/final5` @ `d07086b32` merged onto `lane/compose-prefix-cache-1-pass3`
+@ `103229ee7`; worktree `/tmp/wt-cpc1p4`; branch `lane/compose-prefix-cache-1-pass4`.
+**No merge, no push.**
 
-## Blockers closed (red -> green)
-1. **Stale census**: worklog + STATE written first, then `rederive.py` on the clean FINAL commit,
-   then the derived commit; `test_the_committed_census_is_what_the_script_prints_now` passes
-   (live 97 universe / 89 orphans; the census matches the committed file at HEAD).
-2. **Broken doc citations**: `docs/concepts.md` regenerated (`PoolCandidate` -> `edition_pool.py`,
-   `IngestResult` -> `ingest_result.py`); `docs/projection-layer-design.md` restored from pass2 and
-   re-quoted (`explain_provenance_rows.py:606`); `check_doc_citations.py` exit 0; sabotage wall
-   re-read 47/47 BITE.
-3. **Probe deferral fields**: `completeness.source_completeness` takes `next_fetch_at`;
-   `probe_debt` returns `next_fetch_of` from `source_state.next_fetch_at`; `probe_scorecard` feeds
-   it and falls back to the plugin's next_check_at. Unit test red (`state ok` vs `deferred`) then
-   green; DB proof in `test_grab_completeness_db.py` (cut source -> deferred, deferred_s 299).
-4. **Telemetry test**: patches `app.services.refresh_batch.run_ingest`; the fake repository answers
-   `next_fetch_at_map` + `recent_published`; file stays 70 lines == budget; 1 passed.
+## Done
 
-## Followups closed
-- **M3b**: no-cursor archive makes exactly one archive request (verified red under a guessed
-  `&offset=25` mutation); `next_offset` and string `next` cursor forms covered (5 passed).
-- **Story cap**: two-run oldest-expiring test with distinct `expires_at` (verified red under
-  idx-order mutation); bounded re-cut delay `min(300, window/2)` = 60 s for 120 s and the 5 s floor
-  pinned in `test_refresh_defer_window.py`.
-- **Ratchet**: `FROZEN_OUT_OF_SCOPE_TYPE_IGNORES` 385 -> 380 (pass2 removed the 5 ignores);
-  parity 22 passed; docstrings follow.
-- **Merge hygiene**: `test_refresh_defer_db.py` patch also repointed to `refresh_batch.run_ingest`;
-  `size_budgets.json` reconciled to merged actual sizes (fullstory 556, substack 385, lowered split
-  rows, `edition_header` dropped under 50) and both >=50 pins re-derived;
-  `test_projection_quotes` and `test_land_train_derived_docs` read the explain-map baseline from
-  the census instead of a hardcoded number; `docs/data-model.md`, `docs/postgres-architecture.md`,
-  `docs/user-flows.md` re-read and verified 2026-12-17 after `repositories/` and `worker.py` moved.
-
-## Checks at the final tree
-- Owning fast tests: 185 passed (21.4 s, 29 files); slow Postgres proofs: 11 passed (7.8 s,
-  5 files, fresh scratch DB `dailytea_gc2b_test` with `alembic upgrade head`); doc freshness green.
-- `scripts/tests/test_projection_census.py`, `test_concepts.py`, `test_projection_quotes.py`,
-  `test_grab_probe.py`, `test_check_sizes_write_tree.py`, `test_static_argv_parity.py`: 70 passed.
-- `check_doc_citations.py`: exit 0 (0 bad citations); `sabotage --strict-coverage`: 47/47 BITE
-  (read by rederive at 36ff04791); parameter-proofs 17/17; scenarios 49; parity 76.
-- `check_sizes --changed --base 0d0687fbb`: 74 changed, 0 over budget, 0 over ceiling.
-- `static_delta --base 0d0687fbb`: PASS (ruff 0, format 0, pyrefly 0 introduced).
-- Seam gate `harness.py check --fail-on-seam --base origin/land/final5`: passed, 3 checks
-  (plugins, schema).
-- `tip-audit --require-tip`: 69/70 · 1 red · 0/4 walls STALE — only RED is the lander's suite
-  receipt at `evidence/suite_green.json`.
-- `log-lint`: `grab-completeness-2-pass2.md` clean.
-- `make verify-changed BASE=0d0687fbb`: NOT run — plugin paths fall back to whole-suite
-  `verify-fast` (forbidden in a lane); owning tests + static + sizes + seam run instead.
-- `rederive.py`: run clean at the final code commit; every pin matches this tree.
+- **Merged the reviewed pass3 onto the moved tip.** The fetched tip was `682f0295c` at lane start,
+  then another fetch showed land-72 moved `origin/land/final5` to `d07086b32`; the merge is
+  against `d07086b32` (21 conflicts, not 20: the newer tip also conflicted on
+  `arrange.py`, `test_telemetry_stages.py`, `docs/decisions.md`,
+  `scripts/size_budgets.json` and `scripts/tests/test_check_sizes_write_tree.py`).
+- **`backend/app/worker.py` (genuine)** — resolved to final5's merged shape: `worker_boot` split,
+  `services.worker_refresh` (the pool-as-it-stands rule) and `JobTelemetry` spans together;
+  **76 worker/telemetry tests pass** at the merged tree.
+- **`Makefile`** both `bench` and `grab-probe`. **`harness/harness.toml`** final5's
+  census-class edges. **`explain_provenance.py`** final5's door; the lane's `bench` row restored
+  into `explain_provenance_rows.py`. **`rederive_docs.py`** final5's 4-step STEPS plus the lane's
+  `flags` fix; same-tree-source test restored. **`arrange.py`** lane's newer curated walk kept.
+- **Census class union:** final5's `census_classes*.py` split already has the `compose_bench.py`
+  "different" row in `census_classes_perf.py`; all 89 lane keys match final5's 94. Budget 88
+  unchanged (no 88->92 raise needed on this tip).
+- **`docs/decisions.md` / `pyproject.toml` union:** ADR-0196 + telemetry entries and the
+  `app.curated.fanout -> app.config` Provisional edge kept; `lint-imports` **15 kept, 0 broken**.
+- **Budgets:** hand-raised five merged-over files (config 347, arrange 319, book 653,
+  curated_compose 683, explain_provenance_rows 684); `size_pins.py --write` lowered 12 stale rows,
+  dropped 1, re-pinned both >=50 hashes. **0 over budget, 0 over ceiling.**
+- **Vulture @60:** base red from land-72's 10 findings + 4 lane findings triaged (2 baseline rows
+  moved, dead `source_state.STATES` deleted, 11 proven false positives whitelisted, 5 stale rows
+  dropped): ratchet **454 current / 0 new / 0 removed**, @100 green.
+- **`verify-changed`:** after declaring the vulture-whitelist data edge it selects 613 test files
+  (6715 tests) and ran at 2 workers (90 s: 219/6715 under shared capacity); stopped per the brief's
+  memguard fallback — owning tests + static delta stand in.
+- **Rederive at the final commit:** size pins, ADR index, concepts, census **100 in universe**,
+  projection quotes, **EXPECTED 190**, reachable **338 live / 9 manual / 1 one-shot / 0 orphan**,
+  report page, stamps; walls re-read **sabotage 59/59, parameter-proofs 17/17, scenarios 49**
+  (green at `ce4026e2f`; parity kept). **0 of 4 walls stale.**
 
 ## Next command
-Lander: review (gated: ADR-0091 am.04, refresh_defer window bound), merge, `make land-suite` at the
-merge tree for the suite receipt, then `make rederive` for the stamps at that tree.
+
+Final commit checks and report; lander merges `lane/compose-prefix-cache-1-pass4`.
