@@ -26,7 +26,7 @@
 ```
 
 **Wall clock:** ~03:42 → ~04:55 (~73 min)   **Commands:** ~80   **Guarded seconds:** 224.1 s (final verify-changed) + 417 s (walls refresh)
-**Tip at start:** 08386e4eb   **Tip at end:** bf35735cb + the worklog commit   **Files touched:** 12 (main lane) + 2 (cache branch) + 2 (shallow branch)
+**Tip at start:** 08386e4eb   **Tip at end:** de335d8ce + this worklog commit   **Files touched:** 12 (main lane) + 2 (cache branch) + 2 (shallow branch)
 
 ## 1. Where I started, and why there
 The brief's first premise held for one fix of three. At **08386e4eb** (origin/land/final5 tip):
@@ -148,6 +148,10 @@ branches, and only one of the three code sites existed at the floor.
 - Three detours the gates named on the way: the new Makefile line was UNCOVERED by the sabotage
   catalogue (a row was added), and the tracked map staled twice after rederive moved a doc (each
   reds the lane gate as designed).
+- At de335d8ce (after the wall re-read): verify-changed BASE=08386e4eb = static 17.8 s + tests
+  158.9 s = **181.2 s**, exit 0 (run 20261218T100450-b13003f8b5); tip-audit 87/88 with 0 of 4 walls
+  STALE and the one red the land receipt; static_delta PASS; seam \"no seam touches detected\";
+  check_sizes --changed 08386e4eb: 4 files, 0 over budget, 0 over ceiling.
 - Fix 3 before: 7 tests red (review fresh-clone-corpus-red-1, evidenced by a review file; my own run
   with HEAD's guard showed "F" before the alarm). After: 8 skipped in 0.86 s (evidenced, this lane).
 - Time lost to the false premise (fixes 1 and 3 not at the floor): ~10 min (unevidenced).
