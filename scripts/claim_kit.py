@@ -14,10 +14,10 @@ before its first edit — `make lanes CLAIM="<paths>"` — one header per claime
       near    2 concept(s) of 2430 concept(s) indexed — Facts · …/facts.py::Facts (this file)
 
 **And the verbs, which is the part the record says was missing.** The claim kit is run by **4 of
-4** lanes and named none of the verbs they then needed (`ADOPTION.md`: the concept lookup 4 `not_known`,
-`make explain` 3, `make cost` 4) — presence was never the problem. So the same command ends with
-up to three commands chosen by the class of path the lane claimed, each with the question it
-answers:
+4** lanes and named none of the verbs they then needed (`ADOPTION.md`: the concept lookup 4
+`not_known`, `make explain` 3, `make cost` 4) — presence was never the problem. So the same
+command ends with up to three commands chosen by the class of path the lane claimed, each with the
+question it answers:
 
       next    make explain ARGS=<gate> — scripts/harness: what does the gate that owns this prove?
 

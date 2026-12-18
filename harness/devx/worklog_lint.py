@@ -126,13 +126,15 @@ _BARE_VERB = re.compile(r"\b(verify-fast|verify-full|static_delta|check_sizes)\b
 _BULLET = re.compile(r"^\s*[-*+] |^\s*\|")
 #: One line that stands for the rows: `none needed: <why>`, and the markdown around it is not the
 #: reason. A colon, dash or em dash joins the claim to its why; `none needed` alone has no why.
-_NONE_NEEDED = re.compile(r"\bnone\s+needed\b\s*[:—–-]\s*\S", re.IGNORECASE)
+_NONE_NEEDED = re.compile(r"\bnone\s+needed\b\s*[:\u2014\u2013-]\s*\S", re.IGNORECASE)
 _MARKUP = re.compile(r"[*`_]")
 
 
 def _says_none_needed(line: str) -> bool:
     """Whether one line is `none needed: <why>`, with any markdown emphasis taken off."""
     return bool(_NONE_NEEDED.search(_MARKUP.sub("", line)))
+
+
 #: A marked token: what a row points at. Verbs and values are written in code or bold.
 _CODE = re.compile(r"`([^`]+)`")
 _BOLD = re.compile(r"\*\*([^*]+)\*\*")
