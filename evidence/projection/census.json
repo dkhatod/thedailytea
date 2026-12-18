@@ -2019,11 +2019,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 118,
+   "total": 86,
    "code": 48,
    "docs": 13,
    "tests": 21,
-   "records": 36,
+   "records": 4,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2099,11 +2099,11 @@
    ]
   },
   "selftest": {
-   "total": 91,
+   "total": 75,
    "code": 33,
    "docs": 9,
-   "tests": 24,
-   "records": 25,
+   "tests": 25,
+   "records": 8,
    "code_files": [
     ".github/workflows/nightly.yml",
     "Makefile",
@@ -2159,6 +2159,7 @@
     "scripts/tests/test_explain_provenance.py",
     "scripts/tests/test_kit_receipts.py",
     "scripts/tests/test_piped.py",
+    "scripts/tests/test_projection_census_consumers.py",
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_trial_report.py",
     "scripts/tests/test_verify_stages.py",
@@ -2167,11 +2168,11 @@
    ]
   },
   "tip-audit": {
-   "total": 174,
+   "total": 56,
    "code": 31,
-   "docs": 4,
-   "tests": 18,
-   "records": 121,
+   "docs": 5,
+   "tests": 19,
+   "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2215,6 +2216,7 @@
     "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_parameter_proofs.py",
+    "scripts/tests/test_projection_census_consumers.py",
     "scripts/tests/test_projection_quotes.py",
     "scripts/tests/test_rederive_docs_tip_audit_pin.py",
     "scripts/tests/test_script_cli_imports.py",
@@ -2227,11 +2229,11 @@
    ]
   },
   "scorecard": {
-   "total": 47,
+   "total": 44,
    "code": 21,
    "docs": 11,
-   "tests": 2,
-   "records": 13,
+   "tests": 3,
+   "records": 9,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2257,7 +2259,8 @@
    ],
    "test_files": [
     "harness/tests/test_ops_verdicts.py",
-    "harness/tests/test_scorecard.py"
+    "harness/tests/test_scorecard.py",
+    "scripts/tests/test_projection_census_consumers.py"
    ]
   }
  },
