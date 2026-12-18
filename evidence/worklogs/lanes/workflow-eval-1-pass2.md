@@ -43,11 +43,12 @@ three workflow_eval modules, rules, tests and WORKFLOW-EVAL.md.
 - **Live shared counts differ from the review's numbers, and kept moving during the lane.** The first
   shared write (10:11:45Z) saw **157** JSON verdicts, **44** blocked (rate 0.2803), oldest waiting
   **1.66 d**, awaiting re-review **24**, rereview families **41/104** and SELF-IMPROVE **10** rows
-  (worktree copy: 150 / 9). At the final write (10:55:21Z) the store had **158** reviews, **45**
-  blocked (rate **0.2848**), oldest waiting **1.69 d**, awaiting re-review **25**, rereview families
-  **42/104** (0.4038), worklogs **179** files, SELF-IMPROVE **11** rows (row 11 arrived mid-lane), and
-  live hygiene 402 worktrees / 974 branches / 12.8 GB free. Every figure was recomputed from the shared
-  store, never copied from the review.
+  (worktree copy: 150 / 9). The shipped snapshot (as_of **11:15:58Z**) has **159** reviews, **45**
+  blocked (rate **0.283**), oldest waiting **1.70 d**, awaiting re-review **25**, rereview families
+  **43/104** (0.4135), worklogs **179** files, SELF-IMPROVE **11** rows (row 11 arrived mid-lane), and
+  live hygiene 410 worktrees / 980 branches / 12.9 GB free. Every figure was recomputed from the
+  shared store, never copied from the review (interim writes at 10:55 and 11:13 saw 158/11 and
+  159/11; --check stayed green after each because later reviews are excluded by mtime).
 - **`--records` was only half the rot.** Default records now follow `<inputs>/records/workflow-eval`,
   so `--write` from a lane worktree needs no flags and cannot write into the worktree copy. Explicit
   `--inputs` pointing at a linked worktree's `harness-local/agent-workflow` exits 2 naming the shared
@@ -120,15 +121,19 @@ runs; timestamped snapshots plus removal keep the trend honest.
 - `uv run harness/bin/harness.py check --fail-on-seam --base 08386e4eb` — **no seam touches**, exit 0.
 - `uv run python scripts/verify_changed.py --base 08386e4eb` — **green: 67 passed, 1 skipped, 0 failed, 7 selected files, 239.7 s** (static 18.4 s + tests 218.0 s; detached behind capacity guard).
 - `uv run python scripts/workflow_eval.py --write|--check|--delta` on a scratch store and the shared
-  store — write/check green (snapshot `as_of 2026-12-18T10:55:21Z`, 158 reviews, 11 SELF-IMPROVE rows,
-  inputs `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow`), same-day delta
-  `2026-12-18T12:30:00Z vs 2026-12-18T10:00:00Z` showed
-  `lanes.oldest_waiting_days: 1.65 -> 1.76 (+0.11)`; shared delta compared
-  `10:55:21Z vs 10:54:45Z` (`hygiene.worktrees: 403 -> 402`).
-- `uv run python scripts/rederive.py` at `a1b0c607d` — **every pin matches this tree**, 0 of 4 walls
-  to re-read, report --check green.
-- `uv run python scripts/tip_audit.py --require-tip` — **86/87**, sole red the lander's
-  `evidence/suite_green.json` receipt (read at `279863bc7d35`), 0 of 4 walls STALE.
+  store — write/check green (shipped snapshot `as_of 2026-12-18T11:15:58Z`, 159 reviews, 11
+  SELF-IMPROVE rows, inputs `/Users/dkat/Documents/cs/tea-pgstack/harness-local/agent-workflow`),
+  same-day delta `2026-12-18T12:30:00Z vs 2026-12-18T10:00:00Z` showed
+  `lanes.oldest_waiting_days: 1.65 -> 1.76 (+0.11)`; shared delta compared same-day timestamps
+  (`10:55:21Z vs 10:54:45Z` showed `hygiene.worktrees: 403 -> 402`; final pair printed
+  `nothing moved since the previous snapshot`).
+- `uv run python scripts/rederive.py` — after the fixture split moved `evidence/projection/census.json`,
+  rederive refreshed census/projection quotes/size pin and marked the sabotage wall stale (census is one
+  of its 41 inputs); `make sabotage` re-read **64/64 guards bit in 409.7 s** at `9d510b206`, committed
+  as `41722c761`; rederive at `41722c761`: **every pin matches this tree**, 0 of 4 walls to re-read,
+  report --check green. Wall total is now 547.3 s (sabotage 409.7 s).
+- `uv run python scripts/tip_audit.py --require-tip` — 0 of 4 walls STALE at `41722c761`; the tree's
+  only wall/suite red is the lander's `evidence/suite_green.json` receipt (read at `279863bc7d35`).
 - Line counts at final tree: `workflow_eval.py` 654, `workflow_eval_evidence.py` 325,
   `workflow_eval_page.py` 471, `test_workflow_eval.py` 337 + `workflow_eval_fixtures.py` 398 (all under
   the 700-line ceiling; the test fixture module was split out when the test file reached 703).
