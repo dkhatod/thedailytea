@@ -31,3 +31,24 @@ law_share = None
 _ = law_share  # unused function (backend/app/curated/flow/page_air.py:64)
 unstated_air = None
 _ = unstated_air  # unused function (backend/app/curated/flow/page_air.py:112)
+
+# `get_edition_plan` / `get_edition_plan_wire` — FastAPI registers each with
+# `@router.get(...)`; the module body never names them. Framework-callback false positive
+# (same mechanism as `_every_quote_stands_once`).
+get_edition_plan = None
+_ = get_edition_plan  # unused function (backend/app/api/v1/edition_plan.py:101)
+get_edition_plan_wire = None
+_ = get_edition_plan_wire  # unused function (backend/app/api/v1/edition_plan.py:157)
+
+# `DROPPED_*` / `wire_body` — the reader projection's tests pin the dropped-field contract
+# and the canonical wire bytes (`backend/tests/test_reader_plan.py`); vulture scans
+# `backend/app` only, so a test-facing API has no caller in its scan set. Import-boundary
+# false positive (same mechanism as `law_share` / `unstated_air`).
+DROPPED_PLAN_FIELDS = None
+_ = DROPPED_PLAN_FIELDS  # unused variable (backend/app/services/reader_plan.py:48)
+DROPPED_PAGE_FIELDS = None
+_ = DROPPED_PAGE_FIELDS  # unused variable (backend/app/services/reader_plan.py:71)
+DROPPED_PRIMITIVE_FIELDS = None
+_ = DROPPED_PRIMITIVE_FIELDS  # unused variable (backend/app/services/reader_plan.py:139)
+wire_body = None
+_ = wire_body  # unused function (backend/app/services/reader_plan.py:241)

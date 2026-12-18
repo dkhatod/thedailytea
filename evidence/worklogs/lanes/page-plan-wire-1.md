@@ -311,6 +311,14 @@ EXPECTED 184, reachable 321 live/9 manual/1 one-shot/0 orphan) and **0/4 walls s
 **55/55 guards bit**, parameter-proofs 17/17, scenarios 49, parity 76 passed; `tip_audit --require-tip` 77/78, sole red
 = the lander's `evidence/suite_green.json` receipt (read at 219ba1e75cca), 0/4 walls STALE; census test
 `scripts/tests/test_projection_census.py` 10 passed; `make log-lint` own log not among the red lanes;
-`make verify-changed BASE=682f0295c` **green**: static 9.7 s, pytest **840 passed / 0 failed / 0 error / 513 skipped**
-(168.5 s), vitest 26 files / **259 passed**, Playwright `read-path.e2e.ts` **3 passed**. The pass-2 note about two
-pre-existing source-plugin failures + a migration teardown error did not recur in this selection (0 failed, 0 error).
+`make verify-changed BASE=682f0295c` ran with **`TEST_DATABASE_URL` unset**: static 9.7 s, pytest **840 passed /
+0 failed / 0 error / 513 skipped** (168.5 s) — the 513 skips are the database-backed population, so that run proves
+the non-DB selection only, not that the pass-2 DB failures stopped. With a fresh database migrated to head 0043 and
+`TEST_DATABASE_URL` set, the same selection (130 of 872 files, 1353 tests) reports **1347 passed / 4 failed (3 FAILED
++ 1 ERROR) / 2 skipped**: `test_scheduler_db::test_ingest_skips_a_source_fetched_inside_the_lead_window`,
+`test_source_plugin_add_db::test_an_anilist_user_is_added_and_prints_in_the_paper`,
+`test_source_plugin_add_media_db::test_a_google_news_search_is_added_and_its_headlines_print` fail, and
+`test_migration_edition_status::test_history_repair_does_not_convert_sources[000000000015]` errors (passes
+standalone). All 3 failures reproduce on base `682f0295c` with its own fresh DB — pre-existing, not lane-caused; the
+owning backend 11 files / 83 passed ran with a DB. Vitest 26 files / **259 passed**, Playwright `read-path.e2e.ts`
+**3 passed**.
