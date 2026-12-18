@@ -41,6 +41,12 @@ because two of two reinstated lanes never ran `make find` before designing. The
 answers come from `scripts/claim_kit.py`; a claim whose answers cannot be measured still
 succeeds and says `NOT MEASURED`.
 
+**Pending is the claim's second question.** `make lanes CLAIM=<path> LANE=<lane>` also names the
+unlanded lane branches — reviewed shas in the shared `reviews/*.json` and `lane/*` refs not
+ancestors of `origin/land/final5` — whose diff touches the claimed path, with lane, sha, source
+and changed file set; read-only, capped at 20 candidates (newest first) and honest when refs,
+reviews or a sha are missing. `--check` keeps its one-line free/held answer.
+
 **And up to three verbs, which is the half the record says was missing.** A tool that arrives with
 the block is one a lane reads; a tool it must remember is one it never runs. So the same claim ends
 with the commands that fit what was claimed — at most three, one line each, and none of them a

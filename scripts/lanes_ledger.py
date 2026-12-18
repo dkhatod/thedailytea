@@ -273,3 +273,178 @@ def stale_reason(claim: Claim, ttl: float) -> str | None:
     if claim.get("host") == HOST and not alive(claim["pid"]):
         return f"pid {claim['pid']} gone"
     return None
+
+
+# --- pending lane branches ---------------------------------------------------
+
+#: The ref whose history is "landed": a lane branch whose tip is an ancestor of it has landed.
+PENDING_BASE = "origin/land/final5"
+#: How many unlanded lane candidates one claim scans, recency-first — one `git diff` each. A
+#: bounded answer names its cap so it never reads as a complete one.
+PENDING_CAP = 20
+#: Changed files named per matching lane row; the rest are counted, never silently dropped.
+PENDING_FILES_SHOWN = 8
+#: Reviews live in the shared checkout's harness-local/, not in a worktree's copy of it.
+PENDING_REVIEWS = ("harness-local", "agent-workflow", "reviews")
+
+#: (lane, ref, source, recency epoch): source is "reviewed" or "ref".
+Candidate = tuple[str, str, str, float]
+
+
+def _git(*args: str) -> tuple[int, str, str]:
+    """git's exit code and streams about `ROOT` without a shell or inherited GIT_DIR."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
+    result = proc.run(["git", "-C", str(ROOT), *args], env=env)
+    return result.code, result.stdout, result.stderr
+
+
+def _reviews_dir() -> tuple[Path | None, str]:
+    """The shared checkout's reviews/ directory, or the reason it cannot be read.
+
+    The shared-checkout owner is `evidence.shared_checkout` (the same fact `make lanes` prints
+    for the evidence dir), never a re-derived path: a worktree's copy of harness-local is not
+    where the other lanes' verdicts land.
+    """
+    try:
+        import evidence  # pyrefly: ignore[missing-import] - a sibling script
+
+        shared = evidence.shared_checkout(  # pyrefly: ignore[missing-attribute] - a sibling script
+            ROOT
+        )
+    except Exception as error:  # a wrong import must never hide the claim answer
+        return None, f"reviews NOT MEASURED ({type(error).__name__}: {error})"
+    where = shared.joinpath(*PENDING_REVIEWS)
+    if not where.is_dir():
+        return None, f"reviews absent at {where}"
+    return where, ""
+
+
+def _review_candidates(where: Path | None) -> tuple[list[Candidate], int]:
+    """(lane, reviewed sha) from every readable review JSON, plus a count of unreadable ones."""
+    if where is None:
+        return [], 0
+    found: list[Candidate] = []
+    unreadable = 0
+    for path in sorted(where.glob("*.json")):
+        try:
+            row = json.loads(path.read_text(encoding="utf-8"))
+            lane, sha = row.get("lane"), row.get("sha")
+            if not isinstance(lane, str) or not isinstance(sha, str) or not lane or not sha:
+                raise ValueError("missing lane or sha")
+            when = path.stat().st_mtime
+        except (OSError, ValueError, TypeError, AttributeError):
+            unreadable += 1
+            continue
+        found.append((lane, sha, "reviewed", when))
+    return found, unreadable
+
+
+def _ref_candidates() -> tuple[list[Candidate], str]:
+    """(lane, tip sha) from lane/* refs, local or origin's, or the reason git could not tell."""
+    code, out, err = _git(
+        "for-each-ref",
+        "--format=%(refname) %(objectname) %(committerdate:unix)",
+        "refs/heads/lane/*",
+        "refs/remotes/origin/lane/*",
+    )
+    if code != 0:
+        detail = err.strip().splitlines()[-1] if err.strip() else "git failed"
+        return [], f"lane refs NOT MEASURED ({detail})"
+    found: list[Candidate] = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        ref, sha = parts[0], parts[1]
+        if ref.startswith("refs/remotes/origin/"):
+            lane = ref[len("refs/remotes/origin/") :]
+        elif ref.startswith("refs/heads/"):
+            lane = ref[len("refs/heads/") :]
+        else:
+            lane = ref
+        when = float(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0.0
+        found.append((lane, sha, "ref", when))
+    note = f"lane refs: {err.strip().splitlines()[-1]}" if err.strip() else ""
+    return found, note
+
+
+def _changed_files(base: str, sha: str) -> list[str] | None:
+    """The files a branch changed since its merge base with *base*, or None for an odd ref."""
+    code, out, _ = _git("-c", "core.quotepath=false", "diff", "--name-only", f"{base}...{sha}")
+    if code != 0:
+        return None
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def pending(paths: list[str]) -> int:
+    """Print which unlanded lane branches touch *paths*: read-only, bounded, always exit 0.
+
+    Candidates are the reviewed shas in the shared reviews/*.json and every lane/* ref that is
+    not an ancestor of `origin/land/final5`; a candidate whose sha git cannot diff is reported
+    as unmeasured, never a traceback. When the base ref, git, or reviews are absent the line
+    says so instead of pretending the answer is empty.
+    """
+    if not paths:
+        return 0
+    reviews_where, reviews_note = _reviews_dir()
+    reviewed, unreadable = _review_candidates(reviews_where)
+    refs, refs_note = _ref_candidates()
+    notes = [note for note in (reviews_note, refs_note) if note]
+    if unreadable:
+        notes.append(f"{unreadable} unreadable review file(s) in {reviews_where}")
+
+    code, base_out, _ = _git("rev-parse", "--verify", f"{PENDING_BASE}^{{commit}}")
+    base = base_out.strip() if code == 0 else ""
+    if not base:
+        print(
+            f"pending  NOT MEASURED: {PENDING_BASE} is not a ref in this clone "
+            "(landed vs unlanded cannot be told)"
+        )
+        return 0
+    code, anc_out, _ = _git("rev-list", base)
+    if code != 0:
+        print(f"pending  NOT MEASURED: git could not list {PENDING_BASE}'s ancestors")
+        return 0
+    ancestors = {line.strip() for line in anc_out.splitlines() if line.strip()}
+
+    seen: set[tuple[str, str]] = set()
+    candidates: list[Candidate] = []
+    for lane, sha, source, when in reviewed + refs:
+        if sha in ancestors or (lane, sha) in seen:
+            continue
+        seen.add((lane, sha))
+        candidates.append((lane, sha, source, when))
+    total = len(candidates)
+    candidates.sort(key=lambda c: (-c[3], c[0], c[1]))
+    scanned = candidates[: max(0, int(PENDING_CAP))]
+    counts = (
+        f"{sum(1 for c in candidates if c[2] == 'reviewed')} review(s), "
+        f"{sum(1 for c in candidates if c[2] == 'ref')} lane ref(s)"
+    )
+    cap_note = f"CAPPED at {PENDING_CAP}" if total > len(scanned) else f"cap {PENDING_CAP}"
+    n = len(scanned)
+    print(f"pending  scanned {n} of {total} unlanded candidate(s) ({counts}; {cap_note})")
+    for note in notes:
+        print(f"pending  {note}")
+
+    changes: list[tuple[str, str, str, list[str]]] = []
+    for lane, sha, source, _ in scanned:
+        files = _changed_files(base, sha)
+        if files is None:
+            print(f"pending  unmeasured  {lane}  {sha[:12]}  not a commit git diff can read")
+            continue
+        changes.append((lane, sha, source, files))
+
+    for path in paths:
+        hits = [item for item in changes if path in item[3]]
+        if not hits:
+            print(f"pending  {path}: no unlanded lane branch touches it")
+            continue
+        print(f"pending  {path}: {len(hits)} unlanded lane branch(es) touch it")
+        for lane, sha, source, files in hits:
+            shown = ", ".join(files[:PENDING_FILES_SHOWN])
+            more = len(files) - PENDING_FILES_SHOWN
+            if more > 0:
+                shown += f", +{more} more"
+            print(f"  {lane}  {sha[:12]}  {source}  changed {len(files)} file(s): {shown}")
+    return 0

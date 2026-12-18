@@ -176,12 +176,16 @@ def test_a_missing_or_odd_ref_is_reported_not_crashed(
     ghost = "0" * 40
     write_review(root, "ghost", {"lane": "lane/ghost", "sha": ghost})
     write_review(root, "broken", "{not json")
+    lane_refs = root / ".git" / "refs" / "heads" / "lane"
+    lane_refs.mkdir(parents=True)
+    (lane_refs / "broken").write_text("0" * 40 + "\n", encoding="utf-8")
 
     code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
 
     assert code == 0
     assert "lane/ghost" in out and ghost[:12] in out
     assert "not a commit" in out
+    assert "broken ref" in out, "a broken lane ref is reported, not a crash"
     assert "unreadable" in out, "a malformed review file is counted, not a traceback"
     assert "claimed 1 path(s) as lane-me" in out
 
