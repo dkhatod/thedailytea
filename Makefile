@@ -1605,17 +1605,10 @@ capacity-report:
 # REPORT=receipt-adoption`), computed from the verdict the ingest stored: two stores, one
 # classifier, so agreement is a fact about the lake and a disagreement names a defect in it.
 # Registered as an `[[instrument]]` in harness/selftest.toml.
-.PHONY: adoption lake
+.PHONY: adoption
 ADOPTION_LEGEND ?= 0 the rate is printed; 2 NOT MEASURED: no readable lake, or no session in it
 adoption:
 	@uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "adoption: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
-
-# `make lake` is `make adoption` under the name the audit uses, plus the one thing `adoption`
-# leaves implicit: the window this fraction is over, stated by the caller or by the data, never
-# assumed. One printer, two names, so a reviewer who asks "what does the lake say" and a manager
-# who asks "did my brief route anyone" cannot be shown two different numbers.
-lake:
-	@uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "lake: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
 # --- Session telemetry: what this repo can say about turns without owning a harness ---
 # The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
 # plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two

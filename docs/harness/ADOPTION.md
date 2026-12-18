@@ -49,8 +49,8 @@ none of these is a fleet rate. `make adoption` therefore names the population in
 ("among the 34 sessions that used the guard at all, 7 of 34 (21%) — a self-selected population, not
 a fleet") and prints the ladder under it.
 
-**The lake is now auditable, and this page's denominator is stated with it.** `make adoption` (and
-its audit name, `make lake`) prints the fraction with its denominator for a stated window — sessions,
+**The lake is now auditable, and this page's denominator is stated with it.** `make adoption` prints
+the fraction with its denominator for a stated window — sessions,
 sessions with a corroborated guarded run, sessions that used a scoped command, and the **unparsed**
 line count. The same fraction is computed a second time from `visibility.duckdb` as the
 `receipt-adoption` report, from the verdict the ingest stored, so the raw record and its index are
@@ -69,7 +69,7 @@ bounds; a bad or reversed bound is exit 2), the lever is `VISIBILITY_HOME` — t
 placeholder hashes) for reproducing the page without a real one:
 
 ```sh
-VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"
+VISIBILITY_HOME=evidence/adoption-sample make adoption ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"
 ```
 
 That prints `adoption: 1 of 3 sessions used a scoped command (33%)`, all four fractions with their
@@ -121,7 +121,7 @@ We have been building as if engineering quality were sufficient (and it *is* suf
 
 **That is the reflexivity deficit, stated precisely:** the builder validates with the tool it is building, not with the tool that
 already exists. The fix is a rule, not a culture: **before reporting, run one prior instrument against your own output** — `make fact`
-on every path you cite, `make find` on the problem you solved, `make reviews --check` on the review you wrote.
+on every path you cite, `make search` on the problem you solved, `make reviews --check` on the review you wrote.
 
 ## The protocol (cheap, measurable, three parts)
 
@@ -132,8 +132,8 @@ on every path you cite, `make find` on the problem you solved, `make reviews --c
 3. **Ship metric = `adoption within 3 lanes`** — of the next three lanes after a landing, how many used the new instrument at least
    once? `0 of 3` is not a failure of the instrument; it is a failure of naming or presence, and the record says which.
 
-**And the honest target:** we are not trying to raise `make find` from 4 to 40. We are trying to make sure that when a lane needs
-*the answer `find` holds*, it does not pay 53 KB to re-derive it. **Adoption of the right verb at the right moment** — that is the
+**And the honest target:** we are not trying to raise `make search` from 4 to 40. We are trying to make sure that when a lane needs
+*the answer the concept ledger holds*, it does not pay 53 KB to re-derive it. **Adoption of the right verb at the right moment** — that is the
 number, and it is measurable per lane class.
 
 ## The four cells, not two (owner's refinement): unused is a defect only in one of them

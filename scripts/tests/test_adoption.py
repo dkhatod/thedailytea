@@ -414,7 +414,7 @@ def test_the_adoption_page_documents_the_sample_command_and_the_missing_lake() -
     sample and the command cannot drift apart."""
     page = (SCRIPTS.parent / "docs" / "harness" / "ADOPTION.md").read_text(encoding="utf-8")
     assert (
-        'VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since '
+        'VISIBILITY_HOME=evidence/adoption-sample make adoption ADOPTION_ARGS="--since '
         '2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"'
     ) in page, "the page must carry the literal one-command sample reproduction"
     assert "a fresh clone has no `receipts.jsonl`" in page

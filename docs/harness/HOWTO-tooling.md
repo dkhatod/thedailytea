@@ -218,6 +218,25 @@ only** — a screenshot, not data.
 directory is a pool"* — it is hand-maintained and untracked (gitignored with all of `harness-local/`), so it is a map of
 *this* machine. Measured 16 Dec: three blind lanes spent 10–20 minutes each finding the table above.
 
+## A fresh clone, CI-like — five commands, no new target
+
+`harness-local/` (corpus, cache, review), `frontend/node_modules/` and `.env` are gitignored, so a fresh
+clone has none of them: the private-material tests skip green (the `requires_private_material`
+reason above) and the lake reports `NOT MEASURED`. That is CI's path too (`.github/workflows/verify.yml`
+runs `make land-check BASE=…` from a checkout with none of those). Five commands, no `make fresh-clone`:
+
+```sh
+git clone https://github.com/dkhatod/thedailytea.git && cd thedailytea
+python3 scripts/fetch_core_models.py              # the three pinned ONNX models, SHA-256 checked
+make setup ARGS='--no-input --db local --test-db docker'   # or '--db none --test-db skip' without Docker
+make verify-changed BASE=origin/main              # the tests your diff touches, on this clone
+make land-check BASE=origin/main                  # CI's floor: the same verb CI runs
+```
+
+`make setup` is the whole bootstrap (`scripts/setup.py`): uv, Node and the pinned Python, `uv sync`, `.env`
+with a fresh `SECRETS_KEY`, the database you named, and a verification run. It is safe to repeat and
+doubles as the health check; `make setup-check` reports what is missing and changes nothing.
+
 ## `uv run python scripts/rederive.py` - the generated pins, one command in one order
 
 Eleven pins move when a script or a scope moves, and each already had its own writer: the projection census

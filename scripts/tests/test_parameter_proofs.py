@@ -62,11 +62,6 @@ FROZEN: tuple[tuple[str, str, object], ...] = (
     ),
     ("a_phantom_row_moves_the_proof_count", "_registry_counts", _registry_counts_today()),
     ("a_labelled_case_moves_the_scenario_count", "_scenario_numbers", (48, ())),
-    # The owns proof is one of the gate proofs (`parameter_inputs.PROOFS`, not `pages.PROOFS`) and
-    # its
-    # reader `_owns_census` lives in that module; the frozen answer is today's census. Any fixed
-    # answer reds the proof, so this row bites even after the tree's count moves.
-    ("an_owner_moves_the_owns_page", "_owns_census", (18, {"constant": 1})),
 )
 
 

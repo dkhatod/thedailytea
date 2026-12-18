@@ -370,13 +370,13 @@ That is what "maintained" means here: *invoked, consumed, and proven able to ref
 
 Right now every brief names the tools. **That is a temporary scaffold, not the design.** The target state is a lane that receives
 a *problem* and a *verification contract* — what would prove it — and must discover the commands itself, with
-`docs/harness/README.md`'s question router, `make explain ARGS=--map` and `make find` as the only index and the work log
+`docs/harness/README.md`'s question router, `make explain ARGS=--map` and `make search` as the only index and the work log
 recording what it could not find. The measured justification: `not_known` is the largest skip
 class (10 rows), so discovery is already the failure mode; making lanes blind without fixing that would just multiply it.
 
 **Order of operations:** (1) the routed index must answer the twenty real questions in ≤ 2 KB (the étude says 53 KB today);
 (2) `make selftest` must exist so a blind lane can verify its own work without being told the commands; (3) only then drop the
-five-command list from briefs to a single line (`start with: make find TERM=<your problem>`). **A blind lane in a low-visibility
+five-command list from briefs to a single line (`start with: make search TERM=<your problem>`). **A blind lane in a low-visibility
 repo is a lost lane; a blind lane in a high-visibility repo is the self-improvement we are actually building.**
 
 ## Break-first: no compatibility shims in a high-speed phase (owner ruling, 14 Dec)

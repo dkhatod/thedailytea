@@ -270,16 +270,6 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("land-suite", "the suite-green receipt it writes", 1, "ci:verify.yml"),
     Provenance("land-train", "the suite-green receipt it lands at the train tip", 1, "manual"),
     Provenance(
-        "lake",
-        "none",
-        0,
-        "manual",
-        declared="one printer, two names: the recipe is `adoption`'s verbatim, and the "
-        "`[[instrument]]` row in harness/selftest.toml that invokes and grades it runs `make "
-        "adoption` - `gate:selftest` is that row's cell, not this name's. Its reader is the "
-        "audit's reviewer asking what the lake says, not code this tree can count",
-    ),
-    Provenance(
         "lane-start",
         "the work log's `## LOG` header and the lane's sidecar",
         1,

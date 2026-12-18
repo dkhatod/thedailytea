@@ -79,7 +79,7 @@ so the registry cannot quietly drift from the page.
 4. **Discloses its blindness**: one sentence a stranger can act on — *"it costs a read, so it can only tell you about a
    paper that already exists"* (`make cover`'s own limits, in six lines).
 
-Plus the performance clause: a page a lane will not run is not an instrument. **Scorecard < 5 s, `make find` < 0.5 s,
+Plus the performance clause: a page a lane will not run is not an instrument. **Scorecard < 5 s,
 `make cover` ≈ 1.3 s** — measured, best of 3, printed on the page.
 
 ## 5. Recursive self-improvement — three edges and one guard

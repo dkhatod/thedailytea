@@ -88,7 +88,7 @@ LIVE_HARNESS = (
 
 #: Read-only commands this sweep may run. Everything else is refused, even when it looks safe.
 RUNNABLE: tuple[re.Pattern[str], ...] = (
-    re.compile(r"^make (?:find|explain|verdict|lanes|mttc|concepts|visibility-report)\b"),
+    re.compile(r"^make (?:search|explain|verdict|lanes|mttc|concepts|visibility-report)\b"),
     re.compile(r"^make cost\b.*--cap\b"),
     re.compile(r"^(?:uv run python )?(?:harness/bin/)?observe (?:report|show|sql|resume|brief)\b"),
     re.compile(r"^(?:uv run python )?scripts/(?:check_\w+|static_delta)\.py\b"),

@@ -117,7 +117,7 @@ def test_the_order_is_the_tables_not_the_number_of_paths_in_each_class() -> None
     """
     printed = hints(["docs/one.md", "scripts/a.py", "scripts/b.py", "scripts/c.py"])
 
-    assert [target_of(line) for line in printed] == ["explain", "fact", "find"]
+    assert [target_of(line) for line in printed] == ["explain", "fact", "search"]
 
 
 # --- 3. silence is legal -----------------------------------------------------
@@ -167,7 +167,7 @@ def test_a_hint_never_names_a_target_this_makefile_does_not_have() -> None:
         ["docs/harness/HEAD.md", "scripts/claim_kit.py", "backend/app/main.py"], root=REPO
     )
 
-    assert printed, "this tree declares find, explain, verdict and cost"
+    assert printed, "this tree declares search, explain, verdict and cost"
     named = {target_of(line) for line in printed}
     assert named <= real, f"hints name targets the Makefile does not declare: {named - real}"
 
@@ -217,14 +217,14 @@ def test_a_declared_unlanded_verb_the_base_carries_prints_and_the_row_is_stale(
 
     A row that outlives its truth hides a verb every lane can run, so it has to red in its own
     test (`test_the_unlanded_list_only_holds_targets_this_tree_lacks`) instead of keeping the
-    line suppressed for another month. `find` is really declared here, which is the point.
+    line suppressed for another month. `search` is really declared here, which is the point.
     """
     real = claim_kit.targets((REPO / "Makefile").read_text(encoding="utf-8"))
-    monkeypatch.setattr(claim_kit, "UNLANDED", {"find": "a row older than its truth"})
+    monkeypatch.setattr(claim_kit, "UNLANDED", {"search": "a row older than its truth"})
 
     printed = claim_kit.next_lines(["docs/one.md"], available=real, base=real)
 
-    assert [target_of(line) for line in printed] == ["fact", "find"], printed
+    assert [target_of(line) for line in printed] == ["fact", "search"], printed
 
 
 def test_the_base_is_the_ref_make_was_told_not_a_second_parameter(
@@ -237,7 +237,7 @@ def test_the_base_is_the_ref_make_was_told_not_a_second_parameter(
     a conservative silence, never a hint nothing backs (§47: a missing tool is not a crash).
     """
     monkeypatch.setenv(claim_kit.BASE_ENV, "HEAD")
-    assert "find" in claim_kit.base_makefile(REPO), "HEAD declares the verbs this tree prints"
+    assert "search" in claim_kit.base_makefile(REPO), "HEAD declares the verbs this tree prints"
 
     monkeypatch.setenv(claim_kit.BASE_ENV, "no-such-ref-for-this-test")
     assert claim_kit.base_makefile(REPO) == frozenset()
@@ -289,7 +289,7 @@ def test_a_refusal_costs_the_absent_path_and_not_the_claim() -> None:
 
     assert printed[0] == "no hint: scripts/nope.py is not in this tree", printed
     named = [target_of(line) for line in printed if line.startswith("  next    ")]
-    assert named == ["explain", "fact", "find"], printed
+    assert named == ["explain", "fact", "search"], printed
 
 
 def test_the_dry_run_refuses_an_absent_path_and_names_no_verb(
@@ -331,7 +331,7 @@ def test_a_claim_prints_the_verbs_after_the_four_answers(
 def test_the_hint_comes_from_the_claimed_checkout_not_this_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A scratch tree declares `find` only, so a doc claim there prints one line, not two."""
+    """A scratch tree declares `search` only, so a doc claim there prints one line, not two."""
     root = repo(tmp_path, monkeypatch)
     (root / "docs").mkdir()
     (root / "docs" / "one.md").write_text("", encoding="utf-8")
@@ -639,7 +639,7 @@ def test_an_inserted_log_row_buys_one_witness_and_never_two(
 def test_a_verb_with_no_guard_can_never_be_corroborated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`find` is the trial's most-routed verb and has no `KIT_GUARD`: no receipt can ever arrive.
+    """`search` has no `KIT_GUARD`, so no receipt that corroborates it can ever arrive.
 
     A receipt that names it anyway is a label over a command that ran `true`, so the row must not
     be promoted to `log+receipt` -- it says the witness cannot exist, which is a different fact.

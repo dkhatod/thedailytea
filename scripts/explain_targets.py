@@ -142,18 +142,4 @@ ALIASES: tuple[Alias, ...] = (
             "reach; `make verify-changed BASE=<ref>` runs that same selection"
         ),
     ),
-    Alias(
-        target="lake",
-        composes=("adoption",),
-        proves=(
-            "nothing of its own: the recipe is `adoption`'s verbatim - `scripts/adoption.py` over "
-            "<runs>/receipts.jsonl - and only the legend it echoes on stderr differs; "
-            "`adoption`'s own row says why the rate is not a status"
-        ),
-        cost="seconds: the same one read of the receipts lake that `adoption` does",
-        when=(
-            'when the question is what the lake says - the name the audit uses, so "did my '
-            'brief route anyone" and `make adoption` cannot resolve to two printers'
-        ),
-    ),
 )

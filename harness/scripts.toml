@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 209
+ceiling = 205
 measured = "2026-12-18"
 
 [scripts]
