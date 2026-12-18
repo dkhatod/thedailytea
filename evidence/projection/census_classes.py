@@ -1,11 +1,11 @@
-"""The hand adjudication of the view, one-off and different page-orphans: class and reason.
+"""The census's hand adjudication table: class and reason per page-orphan.
 
-Split out of `evidence/projection/census.py` (recorded at its 929-line budget) and split again
-when the line budget met the perf/probe rows: the views live in `census_classes_views.py`, the
-different rows in `census_classes_different.py` and their perf/probe part in
-`census_classes_perf.py`; this module merges them with the one-off rows. Data, not an
-algorithm: the census module owns the derivation and the page; this module is only the table it
-reads (`census.CRITERION` names the classes).
+Split out of `evidence/projection/census.py` when its 929-line budget took a new entry, then
+split again when the table's own budget was met: the view rows live in
+`census_classes_views.py`, the different rows in `census_classes_different.py`, and that
+file's perf/probe rows in `census_classes_perf.py`; this module merges the three maps with the
+one-off rows. Data, not an algorithm: `census.py` owns the derivation and the page and its
+`CRITERION` names the classes; this module is only the table it reads.
 """
 
 from __future__ import annotations

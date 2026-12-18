@@ -20,6 +20,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "probes"))
 
 import eval as eval_cli  # noqa: E402  # pyrefly: ignore[missing-import]
+import eval_render  # noqa: E402  # pyrefly: ignore[missing-import]
 import eval_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 
 POOL = "a" * 64
@@ -310,3 +311,48 @@ def test_cli_refuses_a_missing_bench_json(
 ) -> None:
     assert eval_cli.main(["--bench-json", str(tmp_path / "absent.json")]) == 2
     assert "NOT MEASURED" in capsys.readouterr().err
+
+
+def test_leaderboard_ranks_per_unit_and_prints_share_only_with_a_parent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    doc = {
+        "rows": [
+            {
+                "id": "slow",
+                "label": "slow ms",
+                "unit": "ms",
+                "p50_ms": 500.0,
+                "share_pct": 100.0,
+                "parent": "",
+                "measured": True,
+            },
+            {
+                "id": "fast",
+                "label": "fast ms",
+                "unit": "ms",
+                "p50_ms": 100.0,
+                "share_pct": 20.0,
+                "parent": "slow",
+                "measured": True,
+            },
+            {
+                "id": "bytes",
+                "label": "plan bytes",
+                "unit": "bytes",
+                "p50_bytes": 13301.0,
+                "share_pct": 100.0,
+                "parent": "",
+                "measured": True,
+            },
+        ]
+    }
+    eval_render.print_leaderboard(doc)
+    out = capsys.readouterr().out
+    assert "  ms:" in out and "  bytes:" in out
+    ms_block, bytes_block = out.split("  bytes:", 1)
+    assert "1. slow ms" in ms_block and "2. fast ms" in ms_block
+    assert "plan bytes" not in ms_block
+    assert "1. plan bytes" in bytes_block
+    assert "of parent" not in bytes_block
+    assert "20.0 % of parent" in ms_block

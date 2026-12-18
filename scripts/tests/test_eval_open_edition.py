@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "probes"))
 
+import eval_render  # noqa: E402  # pyrefly: ignore[missing-import]
 import eval_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 
 EMPTY_BENCH = {"n": 5, "compose_p50_ms": 3000.0, "compose_ms": [], "families": {}}
@@ -172,3 +174,86 @@ def test_registry_open_edition_names_real_routes_not_cuts() -> None:
     assert by_id["open_edition.web"]["route"] == "/papers/[slug]/editions/[number]"
     for row in registry["row"]:
         assert "/cuts" not in str(row.get("route", ""))
+
+
+def _warm_samples(plan_gzip: int = 13301) -> list[dict]:
+    return [
+        {
+            "kind": "warm",
+            "status": 200,
+            "ttfb_ms": 33.8,
+            "first_sheet_ms": 120.0,
+            "lcp_ms": 114.0,
+            "plan_ms": 0.7,
+            "plan_gzip_bytes": plan_gzip,
+            "dom_nodes": 938,
+        },
+        {
+            "kind": "warm",
+            "status": 200,
+            "ttfb_ms": 33.8,
+            "first_sheet_ms": 120.0,
+            "lcp_ms": 114.0,
+            "plan_ms": 0.7,
+            "plan_gzip_bytes": plan_gzip,
+            "dom_nodes": 938,
+        },
+    ]
+
+
+def test_open_edition_fixture_note_is_data_and_printed_on_row_and_ladder(
+    capsys,
+) -> None:
+    registry = eval_sources.load_registry()
+    rows = eval_sources.measure(
+        registry["row"], EMPTY_BENCH, eval_sources.Spans([], [], journeys=_warm_samples())
+    )
+    pin = {
+        "journeys": {"open_edition_p50_ms": 120.0},
+        "bytes": {"open_edition_plan_gzip_bytes": 13301.0},
+    }
+    doc = eval_sources.snapshot(
+        rows=rows,
+        bench=EMPTY_BENCH,
+        registry=registry,
+        pin=pin,
+        commit="c" * 40,
+        command="make eval",
+    )
+    by_id = {row["id"]: row for row in doc["rows"]}
+    assert by_id["open_edition"]["fixture"] == "7-page / 8-item edition"
+    assert "60-item frame" in by_id["open_edition.plan_bytes"]["fixture"]
+    eval_render.print_scorecard(doc)
+    scorecard = capsys.readouterr().out
+    eval_render.print_ladder(doc)
+    ladder = capsys.readouterr().out
+    assert "measured on 7-page / 8-item edition" in scorecard
+    assert "measured on 7-page / 8-item edition (target is the 60-item frame)" in scorecard
+    assert "measured on 7-page / 8-item edition" in ladder
+    assert (
+        "target ≤ 45,000 B · measured on 7-page / 8-item edition (target is the 60-item frame)"
+        in ladder
+    )
+
+
+def test_committed_snapshot_carries_the_open_edition_pin_and_targets(capsys) -> None:
+    root = Path(__file__).resolve().parents[2]
+    doc = json.loads((root / "harness" / "perf" / "eval.json").read_text(encoding="utf-8"))
+    pin = json.loads(
+        (root / "scripts" / "perf_baseline.json").read_text(encoding="utf-8")
+    )
+    by_id = {row["id"]: row for row in doc["rows"]}
+    oe = by_id["open_edition"]
+    assert oe["baseline_ms"] == pin["journeys"]["open_edition_p50_ms"]
+    assert oe["x_baseline"] == 1.0
+    assert oe["x_10x"] == 10.0
+    assert oe["status"] == "baseline"
+    pb = by_id["open_edition.plan_bytes"]
+    assert pb["baseline_bytes"] == pin["bytes"]["open_edition_plan_gzip_bytes"]
+    assert pb["status"] == "baseline"
+    eval_render.print_ladder(doc)
+    ladder = capsys.readouterr().out
+    assert "open-edition baseline 120 ms" in ladder
+    assert "target ≤ 1,000 ms" in ladder
+    assert "open-edition plan bytes baseline 13,301 B" in ladder
+    assert "target ≤ 45,000 B" in ladder

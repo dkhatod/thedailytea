@@ -95,8 +95,13 @@ API on a disposable Postgres, one curated 7-page edition, 8 items; warm open, n=
 `--kind both` also collected 10 cold opens): `open_edition_p50_ms 120` (warm first-sheet p50;
 TTFB p50 33.8 ms, LCP p50 114 ms, DOM 938 nodes, plan p50 0.7 ms cached), and
 `bytes.open_edition_plan_gzip_bytes 13 301` (224 355 B decoded; warm transfer 0 from memory cache,
-cold transfer 13 601 B). API/SQL per load: 9 calls / 22 statements warm (10 / 24 cold), 6 distinct
-FastAPI routes. Raw samples: `harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json`.
+cold transfer 13 601 B). API/SQL per load: 9 calls / 22 statements warm (10 / 24 cold), 9 distinct
+FastAPI routes warm / 10 cold (one request per route; cold adds `/v1/editions/{edition_id}/plan`).
+The snapshot's open-edition span rows were recorded from a telemetry dir holding only the measured
+probe run (20 opens: 10 warm, 10 cold; the warm-up and earlier failed runs excluded), so
+`open_edition.detail` / `.web` n=20 and `.plan_api` n=10; `make eval` reads every `*.duckdb`
+segment and `web_spans*.jsonl` in `--perf-dir`, so a pooled dir pools those rows. Raw samples:
+`harness-local/agent-workflow/records/studies/data/open-edition-eval-1/samples.json`.
 
 ## Read-path targets (the target row of the ladder)
 
@@ -110,6 +115,11 @@ ladder line (`… → 10x … · target ≤ …`). They are the row's own unit, 
 | plan wire, first page of a 60-item edition | ≤ 5 KB gzip | `scripts/probes/open_edition_probe.py` plan bytes; a first-page slice is the `page-plan-wire-1` output — not yet a separate probe metric |
 | plan wire, 60-item frame | ≤ 45 KB gzip | `open_edition.plan_bytes` (`target 45000`, pin `open_edition_plan_gzip_bytes`) |
 
+The targeted open-edition rows carry a `fixture` field so a scorecard or ladder reader does not
+take the target as met on the wrong page: the row line and the ladder line print
+`measured on 7-page / 8-item edition` (the plan-bytes row adds `(target is the 60-item frame)`)
+until `open_edition_probe.py` runs against a 60-item edition.
+
 ## How a later lane adds a row (data, not prose)
 
 Edit `harness/perf/journeys.toml`: add a `[[row]]` with `id`, `label`, `kind`
@@ -120,8 +130,10 @@ pin key or `""`), `why`, and for the new kinds `metric`/`mode` (browser_journey)
 (web_span), plus optional `unit` (`ms` default or `bytes`; a bytes pin lives in the baseline
 `bytes` map) and `target` (the read-path target in the row's unit).
 `scripts/tests/test_eval.py` fails if a listed row has no known source or no NOT MEASURED reason;
-every row is either measured or says why. A brand-new measurement kind (a pictures stage, a grab
-per-source table with names) is one reader branch in `eval_sources.py` plus that row.
+every row is either measured or says why. Optional `fixture` names the page a target was measured
+on; the scorecard row and ladder line print it beside that row. A brand-new measurement kind (a
+pictures stage, a grab per-source table with names) is one reader branch in `eval_sources.py`
+plus that row.
 
 ## Honesty rules (ecosystem-scout §E/§(b))
 

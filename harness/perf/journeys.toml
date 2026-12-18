@@ -20,6 +20,7 @@
 #   mode      browser_journey sample kind (cold|warm), else ""
 #   unit      ms (default) or bytes; a bytes row pins under the baseline bytes map
 #   target    the read-path target for this row in its unit, optional
+#   fixture   the measurement fixture named on the row/target until the target is measured on it, optional
 #   pin       the pin key this row is gated by: a journeys key or a compose.<family> key, or ""
 #   why       printed beside NOT MEASURED when the tree cannot measure this row
 #
@@ -78,6 +79,7 @@ mode = "warm"
 stage = ""
 pin = "open_edition_p50_ms"
 target = 1000
+fixture = "7-page / 8-item edition"
 why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
 
 [[row]]
@@ -92,6 +94,7 @@ stage = ""
 pin = "open_edition_plan_gzip_bytes"
 unit = "bytes"
 target = 45000
+fixture = "7-page / 8-item edition (target is the 60-item frame)"
 why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
 
 [[row]]
@@ -105,6 +108,7 @@ mode = "warm"
 stage = ""
 pin = ""
 target = 200
+fixture = "7-page / 8-item edition"
 why = "no browser_journey samples (run scripts/probes/open_edition_probe.py against a local stack)"
 
 [[row]]
