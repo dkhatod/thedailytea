@@ -1,7 +1,7 @@
 # stale-wall-stamp-signal-1 — work log
 
 **Wall clock:** 2026-12-17T23:40-05:00 → (close)   **Commands:** see LOG   **Guarded seconds:** 279.3 s walls-refresh (measured), 0.86 s signal
-**Tip at start:** 9c079cb3b   **Tip at end:** 761f6e656 (code + certificates); the census re-derive and the final sabotage refresh follow in the next two commits   **Files touched:** Makefile, scripts/tip_stamps.py, scripts/tip_audit.py, scripts/tests/test_wall_signal.py, docs/harness/HOWTO-tooling.md, AGENTS.md, docs/README.md, docs/testing-and-deployment.md, scripts/size_budgets.json, scripts/tests/test_check_sizes_write_tree.py, evidence/projection/census.json, docs/projection-layer-design.md, scripts/tip_stamps.json, STATE.md, this worklog
+**Tip at start:** 9c079cb3b   **Tip at end:** 1529c1f79 (code + refreshed certificates; the worklog word update is the commit after it)   **Files touched:** Makefile, scripts/tip_stamps.py, scripts/tip_audit.py, scripts/tests/test_wall_signal.py, docs/harness/HOWTO-tooling.md, AGENTS.md, docs/README.md, docs/testing-and-deployment.md, scripts/size_budgets.json, scripts/tests/test_check_sizes_write_tree.py, evidence/projection/census.json, docs/projection-layer-design.md, scripts/tip_stamps.json, STATE.md, this worklog
 
 ## LOG
 
@@ -146,8 +146,11 @@ while `scripts/tip_audit.py` is 613/613 (no headroom at all) and `test_tip_stamp
 - Walls refresh (evidenced, stamp `seconds`): first complete run at `ee3488f56` was
   **red** (159.2 + 44.8 + 4.9 + 8.5 s; sabotage signed red because the signal was still inside
   `verify-static-changed`); the all-green run at `a3cec4414` took 190.5 + 62.9 + 6.5 + 10.0 =
-  **269.9 s**; the last refresh (sabotage only, `b5deb9071`) took **186.9 s**. `walls-refresh`
-  printed 279.3 s as its estimate before the first spend.
+  **269.9 s**; sabotage-only refreshes took 186.9 s at `b5deb9071`, then 186.9 s at
+  `761f6e656`'s parent and **148.0 s** at `7ff7512aa` after the worklog moved the census input.
+  `walls-refresh` printed 279.3 s as its estimate before the first spend.
+- Total wall-read time this lane paid: 159.2 + 44.8 + 4.9 + 8.5 + 190.5 + 62.9 + 6.5 + 10.0 +
+  186.9 + 148.0 = **~822 s** (evidenced, stamp `seconds`).
 - Red-first at 9c079cb3b (final test file copied into a detached worktree): **10 failed, 1 passed
   in 1.73 s** (the 1 pass is the negative guard that verify-static-changed carries no signal).
   Mutations: removing the recipe line 0.13 s; reverting the sha check 0.83 s; reading the worktree
