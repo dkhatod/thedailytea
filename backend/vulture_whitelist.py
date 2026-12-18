@@ -175,7 +175,5 @@ _ = FREE  # unused variable (backend/app/core/paywall.py:54)
 PREVIEW = None
 _ = PREVIEW  # unused variable (backend/app/core/paywall.py:63)
 
-# lazy flow subpackages resolve their modules through module `__getattr__` (PEP 562); vulture
-# does not follow dynamic attribute names.
 __getattr__ = None
-_ = __getattr__  # why: flow subpackages resolve modules lazily · backend/app/curated/flow
+_ = __getattr__  # why: lazy flow subpackages resolve modules · backend/app/curated/flow
