@@ -7,9 +7,9 @@
       "state": "green"
     },
     "parity": {
-      "inputs": "d8ffa332a7190791",
-      "seconds": 17.9,
-      "sha": "1fcd7329d",
+      "inputs": "298da5ec0c778537",
+      "seconds": 12.0,
+      "sha": "2af81a331",
       "state": "green"
     },
     "sabotage": {
@@ -19,9 +19,9 @@
       "state": "green"
     },
     "scenarios": {
-      "inputs": "034d2f255a75526e",
-      "seconds": 13.1,
-      "sha": "63bad2e3f",
+      "inputs": "a3b3158a2c661e16",
+      "seconds": 8.2,
+      "sha": "2af81a331",
       "state": "green"
     }
   }
