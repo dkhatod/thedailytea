@@ -165,3 +165,43 @@ def test_a_base_side_that_could_not_run_is_an_environment_error_not_a_verdict(
     captured = capsys.readouterr()
     assert "could not run" in captured.err, captured.err
     assert "new:" not in captured.out, captured.out
+
+
+def test_a_current_side_that_could_not_run_is_not_measured_never_pass(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A bare worktree's current `uv run --no-sync` exits 2; its empty sets are not a PASS.
+
+    Measured: without a synced `.venv`, `uv run --no-sync --project . ruff check` exits 2 (it
+    creates an empty venv, then cannot spawn ruff). The guard checked only the base side, so the
+    current side's empty sets read as a clean tree and the delta printed PASS with
+    `0 introduced, 0 pre-existing` — the tools never ran.
+    """
+
+    def fake_run(args: list[str], cwd: Path) -> tuple[int, str]:
+        del args
+        return (2, "error: Failed to spawn: ruff\n") if cwd == static_delta.ROOT else (0, "")
+
+    monkeypatch.setattr(static_delta, "run", fake_run)
+    monkeypatch.setattr(
+        static_delta.subprocess,
+        "run",
+        lambda *_a, **_k: types.SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+    assert static_delta.main(["--base", "origin/main"]) == 2
+    captured = capsys.readouterr()
+    assert "NOT-MEASURED" in captured.err, captured.err
+    assert "could not run" in captured.err, captured.err
+    assert "PASS" not in captured.out, captured.out
+    assert "introduced" not in captured.out, captured.out
+
+
+def test_without_a_base_a_current_side_that_could_not_run_still_exits_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No-base mode measures the current side too: a failed environment is never `0 failing`."""
+    monkeypatch.setattr(static_delta, "run", lambda _args, _cwd: (2, "error: Failed to spawn"))
+    assert static_delta.main([]) == 2
+    captured = capsys.readouterr()
+    assert "NOT-MEASURED" in captured.err, captured.err
+    assert "failing" not in captured.out, captured.out
