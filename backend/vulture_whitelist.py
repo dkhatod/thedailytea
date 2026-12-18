@@ -79,3 +79,35 @@ probe_scorecard = None
 _ = probe_scorecard  # unused function (backend/app/services/completeness.py:182)
 result_record = None
 _ = result_record  # unused function (backend/app/services/completeness.py:51)
+
+# `get_edition_plan` / `get_edition_plan_wire` — FastAPI's `@router.get` registers both
+# handlers on the plan router, which `api/v1/editions.py` includes under `/v1`; CPython never
+# names either function again. Framework-route false positive (same mechanism as
+# `get_edition_by_number`).
+get_edition_plan = None
+_ = get_edition_plan  # unused function (backend/app/api/v1/edition_plan.py:97)
+get_edition_plan_wire = None
+_ = get_edition_plan_wire  # unused function (backend/app/api/v1/edition_plan.py:144)
+
+# `READ_FIELDS` / `IGNORED_FIELDS` — the walk-axis contract's declaration of what
+# `book._compose_at` reads and what it refuses; `backend/tests/test_curated_walk_axis_repro.py`
+# asserts every field is in one of them, and ADR-0088 amendment 40 names IGNORED_FIELDS.
+# Test-facing API false positive (same mechanism as `law_share`).
+READ_FIELDS = None
+_ = READ_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:25)
+IGNORED_FIELDS = None
+_ = IGNORED_FIELDS  # unused variable (backend/app/curated/flow/paper_shape.py:27)
+
+# `DROPPED_PLAN_FIELDS` / `DROPPED_PAGE_FIELDS` / `DROPPED_PRIMITIVE_FIELDS` / `wire_body` —
+# the reader projection's declared drop-list and one-slice encoder; `test_reader_plan.py` and
+# `test_edition_plan_wire.py` assert the projection drops exactly those fields and that
+# `wire_body`'s bytes match the precompressed artifact. They have no caller inside vulture's
+# `backend/app` scan set. Test-facing API false positive (same mechanism as `law_share`).
+DROPPED_PLAN_FIELDS = None
+_ = DROPPED_PLAN_FIELDS  # unused variable (backend/app/services/reader_plan.py:48)
+DROPPED_PAGE_FIELDS = None
+_ = DROPPED_PAGE_FIELDS  # unused variable (backend/app/services/reader_plan.py:71)
+DROPPED_PRIMITIVE_FIELDS = None
+_ = DROPPED_PRIMITIVE_FIELDS  # unused variable (backend/app/services/reader_plan.py:139)
+wire_body = None
+_ = wire_body  # unused function (backend/app/services/reader_plan.py:241)
