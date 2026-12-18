@@ -37,3 +37,13 @@ def arrangement_offers(plan: EditorialPlan, style: Style) -> list[dict[str, str]
 def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
     """The one arrangement map the walk composes: each printed desk's declared default."""
     return arrangement_offers(plan, style)[:1]
+
+
+def declined_offers(plan: EditorialPlan, style: Style) -> int:
+    """The arrangement maps the walk offers and declines; the allowance still counts them.
+
+    A cheaper walk must never shrink the editorial axes' bound
+    (`layout.candidate_budget`, docs/decisions.md, 14 December 2026): the options beside each
+    desk's default keep their place in the denominator of `arrange.walked`'s budget.
+    """
+    return len(arrangement_offers(plan, style)) - 1

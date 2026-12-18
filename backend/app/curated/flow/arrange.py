@@ -38,7 +38,7 @@ from .arrange_compat import (
     candidates,
     templates_for,
 )
-from .arrangement_offer import arrangement_offers
+from .arrangement_offer import declined_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .stage_timer import timed
@@ -142,11 +142,8 @@ def walked(
             reasons=reasons,
         )
     candidate, composed, rank = best
-    # The offers the walk declines still count in the allowance's denominator, so a cheaper walk
-    # never shrinks the editorial axes' bound (docs/decisions.md, 14 December 2026): the
-    # arrangement options beside each desk's default (amendment 39) and the template family (38).
-    declined = len(arrangement_offers(seed, style)) - len(candidates(seed, style))
-    composed_calls += declined * len(steps)
+    # Declined offers keep their place in the allowance's denominator (arrangement_offer).
+    composed_calls += declined_offers(seed, style) * len(steps)
     composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     with timed(on_stage, "compose.crowns"):
         candidate, composed, rank = search.crowns(
