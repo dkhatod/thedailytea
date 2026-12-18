@@ -39,6 +39,10 @@ VIEW_CLASSES: dict[str, tuple[str, str]] = {
     ),
     "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
     "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
+    "scripts/worktree_prune.py": (
+        "view",
+        "git worktree list + refs -> one row per worktree and its prune decision",
+    ),
     "scripts/view.py": (
         "view",
         "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "

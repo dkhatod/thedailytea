@@ -628,6 +628,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "pressure, and `--record` alone certifies walls nobody read",
     ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+    Provenance("worktrees", "none", 0, "manual"),
     Provenance(
         "obligations",
         "none",

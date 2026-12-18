@@ -138,17 +138,22 @@ IR: dict[str, str] = {
     "escalation": r"escalation_paths\.json|verdict_sources",
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
+    "worktrees": r"worktree list --porcelain",
 }
 
 from evidence.projection.census_classes import CLASSES  # noqa: E402
 
-#: The §4 grouping: the 23 view-orphans and the 4 page tools fall into 13 named views, each a query
+#: The §4 grouping: the 24 view-orphans and the 4 page tools fall into 14 named views, each a query
 #: over one store (or one index the tree already owns). `reads` are the tokens the doc's Reads
 #: column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
 VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
     "walls": {
         "reads": ["tip_stamps.json", "parameter_proofs.toml", "selftest.toml"],
         "modules": ["scripts/parameter_proofs.py", "scripts/tip_audit.py"],
+    },
+    "worktrees": {
+        "reads": ["git worktree list", "refs/heads"],
+        "modules": ["scripts/worktree_prune.py"],
     },
     "config": {"reads": ["backend/app/config.py"], "modules": ["scripts/config_explain.py"]},
     "census": {

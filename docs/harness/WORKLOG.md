@@ -51,6 +51,12 @@ against the verb you were routed to.
 `grep -c '## LOG'` counts lines of prose too, so a sentence about the block can inflate a count. The
 rule is the lint's, not the grep's.
 
+**A `LOG` row naming a file is a census consumer input.** Rows live under `evidence/`, which
+`evidence/projection/census.json` counts in its `records` bucket by `git grep -l`, so a row naming a
+file that a tool grep matches moves that tool's consumer count: write the log and every other prose
+edit first, run `uv run python scripts/rederive.py`, commit the derived files last —
+`scripts/tests/test_projection_census.py` reds whenever the census predates the log.
+
 ## The shape (fixed headings, so 20 of them can be counted instead of read)
 
 ````md

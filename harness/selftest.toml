@@ -791,3 +791,10 @@ unmarked comment above the area's pin, which `make check-comments` and `make ver
 Its refusal proofs are `scripts/tests/test_check_comments.py` on a scratch tree, where a pin and a
 comment are one line each; a selftest row would need that same fixture tree and would re-count
 the whole checkout it exists to stay clear of."""
+
+[[registered]]
+entry = "scripts/worktree_prune.py"
+why = """`make worktrees` - the worktree table and the merged-clean pruner. Registered rather than
+judged: its input is this clone's real worktree set (ambient, machine-specific) and its `--apply`
+arm removes directories and branches, nothing a 90 s gate may do; its fixture tests are
+`scripts/tests/test_worktree_prune.py`."""
