@@ -1557,7 +1557,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 62,
+      "lines": 63,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2462,7 +2462,7 @@
     "lanes_claims": {
       "role": "library",
       "owner": "harness",
-      "lines": 694,
+      "lines": 696,
       "callers": {
         "make": [],
         "scripts": [
@@ -2713,7 +2713,7 @@
     "life_sources": {
       "role": "library",
       "owner": "harness",
-      "lines": 445,
+      "lines": 448,
       "callers": {
         "make": [],
         "scripts": [
@@ -2735,7 +2735,7 @@
         "state": "live",
         "via": "import from scripts/land_gate.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "makefile_census": {
       "role": "library",
@@ -4332,6 +4332,7 @@
         ],
         "scripts": [],
         "tests": [
+          "scripts/edition_reel/tests/test_showcase_grain.py",
           "scripts/edition_reel/tests/test_showcase_vocabulary.py"
         ],
         "docs": [

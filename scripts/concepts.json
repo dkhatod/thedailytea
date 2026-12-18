@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1140,
-  "inline": 1496,
-  "total": 2636
+  "shared": 1142,
+  "inline": 1495,
+  "total": 2637
  },
  "concepts": [
   {
@@ -204,6 +204,16 @@
    "symbol": "assert_direct_connection",
    "area": "backend",
    "purpose": "Warn when the direct URL looks like a transaction pooler (§13).",
+   "consumers": 2,
+   "lines": 15
+  },
+  {
+   "name": "compose_workers",
+   "kind": "function",
+   "path": "backend/app/compose_families.py",
+   "symbol": "compose_workers",
+   "area": "backend",
+   "purpose": "`Settings.compose_workers` for the curated fan-out, read in the app layer.",
    "consumers": 2,
    "lines": 15
   },
@@ -1354,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 208,
+   "consumers": 209,
    "lines": 9
   },
   {
@@ -1654,7 +1664,7 @@
    "symbol": "score",
    "area": "backend/curated",
    "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
-   "consumers": 20,
+   "consumers": 21,
    "lines": 39
   },
   {
@@ -11276,6 +11286,16 @@
    "purpose": "The cut a number was taken at: sha256 and byte size of exactly what this page read.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "events_path",
+   "kind": "function",
+   "path": "scripts/life_sources.py",
+   "symbol": "events_path",
+   "area": "scripts",
+   "purpose": "The log, beside the lake (`<visibility dir>/events.jsonl`), never in the pruned run dirs.",
+   "consumers": 2,
+   "lines": 16
   },
   {
    "name": "found_nothing",
