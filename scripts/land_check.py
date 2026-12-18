@@ -248,6 +248,12 @@ def _summary(kind: str, ran: Ran) -> str:
     return picked[:160]
 
 
+#: Owner-approved 18 Dec 2026 (rot #15 / pr-base-fallback-fit-1): the owner-tests whole-suite
+#: fallback measured ~995 s on a 4-vCPU PR-base runner (suite floor ~841–873 s + ~86 s other
+#: stages) > 900 s; 1200 s leaves ~205 s headroom. The other stages keep `_step`'s 900 s default.
+OWNER_TESTS_CAP = 1200
+
+
 def _step(kind: str, argv: Sequence[str], root: Path, run: Runner, timeout: float = 900):
     started = time.monotonic()
     ran = run(tuple(argv), cwd=root, timeout=timeout)
@@ -380,7 +386,11 @@ def run_checks(
             "owner-tests",
             lambda: _code_summary(
                 _step(
-                    "owner-tests", (python, "scripts/verify_changed.py", "--base", base), root, run
+                    "owner-tests",
+                    (python, "scripts/verify_changed.py", "--base", base),
+                    root,
+                    run,
+                    timeout=OWNER_TESTS_CAP,
                 )
             ),
         ),

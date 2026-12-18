@@ -1,20 +1,19 @@
-# STATE — lane/small-guards-1
+# STATE — lane/owner-tests-cap-1200-1
 
 ## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+- scripts/land_check.py: `OWNER_TESTS_CAP = 1200` with dated owner-approved why comment, passed only to
+  the `owner-tests` step; the other stages keep `_step`'s 900 s default.
+- docs/harness/LANDING.md sentence 900 s → 1200 s owner-tests cap; docs/decisions.md dated
+  owner-approved note; land_precheck.py docstring cap prose kept true.
+- scripts/tests/test_land_check_workers.py: red-first pin
+  `test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap` (failed 900 before, passes 1200).
+- Owning tests: 69 passed in 232.14 s (five test_land_check*.py + test_land_precheck.py).
 
-## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+## Next
+- `make verify-changed BASE=8b4a44baa`; `check_sizes --changed`; `static_delta --base 8b4a44baa`;
+  seam check; context-map LAST; `rederive.py` final; `make tip-audit ARGS=--require-tip`; log-lint;
+  worklog commit.
 
-## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+## Open question
+- None blocking. Backend job `timeout-minutes: 40` was not edited (owner approved 900 → 1200 only);
+  tightness of 40 min for the ~995 s fallback + other CI steps recorded as a follow-up in decisions.md.

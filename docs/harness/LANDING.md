@@ -72,7 +72,7 @@ skips itself (e.g. `test_land_precheck.py` under `LAND_PRECHECK_DEPTH=1`), `owni
 inside the precheck does not red it; make land-suite owns them` and the run exits **0** with
 `1 skipped` — an empty selection is never a red tree.
 
-**It is a precheck, never a gate.** `make land-check`'s six steps, its 900 s cap and `make land-suite`'s
+**It is a precheck, never a gate.** `make land-check`'s six steps, its 1200 s owner-tests cap and `make land-suite`'s
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
 report page (commit-pinned, 150–280 s — the lander's refresh step), the whole suite when the selector falls
 back, attributes more than 25 test files, or exceeds the 240 s owning-tests stage budget (it prints
