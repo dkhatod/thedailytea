@@ -31,6 +31,14 @@ if os.environ.get(DEPTH_ENV):
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "scripts"
+#: The bound on one stage line's own printed seconds (`_stage_seconds`), used by the depth case:
+#: its defect is a 240 s budget kill against a 4.7 s green stage, so 60 s keeps 12x headroom. The
+#: stale-pin and clean-tree cases assert *details* instead (no skipped stage, owning tests ran
+#: green, pins-only mode), not a wall-clock second: under load average 43 the stale-pin
+#: derived-pins stage printed 62.6 s and `_precheck` wall 90.3 s, so a seconds bound there is not
+#: contention-proof (review land-precheck-merged-1-pass2 saw the wall flake at 90 s), while a
+#: fallback, skip or full-rederive defect shows in the detail or stdout whatever the load.
+STAGE_SECONDS = 60.0
 for _path in (str(REPO), str(SCRIPTS)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
@@ -136,6 +144,11 @@ def _stage_line(ran: Ran, name: str) -> str:
     ]
     assert rows, f"no {name!r} line in:\n{ran.stdout}"
     return rows[-1]
+
+
+def _stage_seconds(ran: Ran, name: str) -> float:
+    """A stage line's own printed seconds, not `_precheck`'s wall clock around the whole run."""
+    return float(_stage_line(ran, name).rsplit("(", 1)[1].split(" s")[0])
 
 
 def _says(ran: Ran) -> str:
@@ -484,11 +497,14 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Pa
         probe = tree / "scripts" / "zz_precheck_probe.py"
         probe.write_text('"""probe: one more top-level script than EXPECTED counts."""\n')
         _commit(tree, "probe: a script the derived pins have not counted")
-        ran, took = _precheck(tree, base)
+        ran, _took = _precheck(tree, base)
         assert ran.code == 1, _says(ran)
         line = _stage_line(ran, "derived-pins")
         assert "stale pin(s) rewritten" in line and "test_script_cli_imports.py" in line
-        assert took < 90, f"the pins stage took {took:.1f} s"
+        # Load-independent: `stage_pins` runs `tree_pins` in-process (pins-only) and prints
+        # rederive's own lines; the full `rederive.py` subprocess (150-280 s) is captured and
+        # prints none of them. The stage's own seconds reached 62.6 s at load 43, so no wall bound.
+        assert "rederive: reachable" in str(ran.stdout), _says(ran)
 
 
 def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> None:
@@ -519,13 +535,19 @@ def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
         # records the day before the commit and drifts the moment it lands), then that is committed.
         _rederive(tree)
         _commit(tree, "chore(derived): re-derive the pins before the suite")
-        ran, took = _precheck(tree, base)
+        ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         assert "land-precheck: green — 6 of 6" in str(ran.stdout)
         for name in _ATTR:
-            assert _stage_line(ran, name).split("·")[1].strip() == "exit 0"
-        assert "pins match this tree" in _stage_line(ran, "derived-pins")
-        assert took < 90, f"a clean precheck took {took:.1f} s"
+            line = _stage_line(ran, name)
+            assert line.split("·")[1].strip() == "exit 0"
+            assert "skipped —" not in line, f"{name} is skipped on a clean tree: {line}"
+        # Load-independent detail checks: the clean tree actually ran its owning tests and its
+        # tree-derived pins (not a fallback, a budget kill, or the full rederive 150-280 s away).
+        assert "test file(s) attributable, green" in _stage_line(ran, "owning-tests")
+        assert "pins match this tree (rederive --pins-only byte-identical)" in _stage_line(
+            ran, "derived-pins"
+        )
 
 
 def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Path) -> None:
@@ -543,5 +565,7 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Pa
         line = _stage_line(ran, "owning-tests")
         assert line.split("·")[1].strip() == "exit 0", line
         assert "pytest collected no tests" in line, line
-        seconds = float(line.rsplit("(", 1)[1].split(" s")[0])
-        assert seconds < 60, f"the nested precheck tests ran inside the precheck: {seconds:.1f} s"
+        seconds = _stage_seconds(ran, "owning-tests")
+        assert seconds < STAGE_SECONDS, (
+            f"the nested precheck tests ran inside the precheck: {seconds:.1f} s"
+        )

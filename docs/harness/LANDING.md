@@ -66,7 +66,11 @@ failing owning test in 23 s.
 **A stage-budget kill (exit 124) is not a defect:** `owning-tests` stops at its 240 s budget and
 prints `skipped — owning tests exceeded the 240 s precheck budget on N test file(s); make land-suite
 owns them`; the run exits **0** with `1 skipped` — a slow selection is the suite's job, never a red
-tree.
+tree. **Pytest's exit 5 (`collected no tests`) is a skip as well:** when every test in the selection
+skips itself (e.g. `test_land_precheck.py` under `LAND_PRECHECK_DEPTH=1`), `owning-tests` prints
+`skipped — pytest collected no tests in the N selected file(s) — a selected test that skips itself
+inside the precheck does not red it; make land-suite owns them` and the run exits **0** with
+`1 skipped` — an empty selection is never a red tree.
 
 **It is a precheck, never a gate.** `make land-check`'s six steps, its 900 s cap and `make land-suite`'s
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
