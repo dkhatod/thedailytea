@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -37,7 +38,7 @@ NOW = datetime(2026, 10, 13, 12, 0, tzinfo=UTC)
 COOKIE = "tdt_session"
 
 
-async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> str:
+async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID):
     """Mint a session the way login does: token digest in `sessions`, raw
     token on the client's cookie jar."""
     raw, digest = tokens.new_session_token()
@@ -52,7 +53,6 @@ async def _auth_cookie(client: httpx.AsyncClient, session: AsyncSession, user_id
     )
     await session.commit()
     client.cookies.set(COOKIE, raw)
-    return raw
 
 
 async def _paper_with_item(
