@@ -16,10 +16,13 @@ The rule is narrow and data-only; the readers (`verify_changed.py` over the obse
    naming the file(s), the skip reason and the variable(s) to set. This holds whether one test or
    every test in the file skipped.
 3. **A selected file whose tests all skipped measured nothing.** That is allowed only when every
-   skip reason names absent private material (`PRIVATE_MATERIAL_MARKERS`: the
-   `harness-local/` corpus/showcase/reel/label/model assets and the measured live day — the
-   `requires_private_material` guards a fresh clone carries, from `fresh-clone-corpus-red-1`).
-   Any other whole-file skip — a missing model runtime, an unknown dependency — refuses.
+   skip reason names absent private material (`PRIVATE_MATERIAL_MARKERS`, derived from the
+   tree's actual guards: the corpus/showcase/reel/saved-day/review-bundle/taste-ledger/answer-key
+   assets, the `requires_private_material` guards a fresh clone carries from
+   `fresh-clone-corpus-red-1`, and concrete `harness-local/` asset prefixes — never the bare
+   directory token). Any other whole-file skip — a missing model runtime, an unknown dependency —
+   refuses, on a selected run and on the whole-suite fallback alike. `test_skip_guard.py` scans
+   the tree's whole-file guards so a new private guard cannot silently miss this allowlist.
 4. **A selected file with no test result rows** was not measured and refuses.
 5. **A partial skip for a non-env, non-private reason** (a dirty-wall baseline, a corpus-day
    state inside a file whose other tests ran) is reported in the counts and does not refuse.
@@ -41,9 +44,12 @@ from typing import Any
 ENV_NAME_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 
 #: Skip reasons whose absence is untracked private material: a fresh clone legitimately skips
-#: these whole files, and the brief keeps them green-allowed. An explicit allowlist, not a guess:
-#: the `requires_private_material` reasons from `fresh-clone-corpus-red-1` plus the existing
-#: `pytest.skip` corpus guards phrased in the tree.
+#: these whole files, and the brief keeps them green-allowed. An explicit allowlist derived from
+#: the tree's actual guards (`test_skip_guard.py` scans every whole-file guard and fails until a
+#: new one is classified): the `requires_private_material` reasons from
+#: `fresh-clone-corpus-red-1` plus every private-material guard phrase in the tree. The untracked
+#: directory is named only as a concrete asset prefix; bare `harness-local/` is not a marker, so
+#: an environment failure that merely mentions the directory still refuses.
 PRIVATE_MATERIAL_MARKERS = (
     "private material",
     "private corpus",
@@ -65,7 +71,20 @@ PRIVATE_MATERIAL_MARKERS = (
     "the reel is not here",
     "anilist label file",
     "the live day",
-    "harness-local/",
+    # Named private assets the tree's whole-file and private guards test for (review
+    # verify-changed-skip-blind-1 found these five missing from the allowlist).
+    "saved day is not local",
+    "saved watching day is not local",
+    "real review bundle is not local",
+    "taste ledger is not local",
+    "owner has not tapped a verdict",
+    "owner has not exported an answer key",
+    "harness-local/ is not versioned",
+    # Path-prefix shapes: a concrete asset under the untracked directory, never the bare token.
+    "harness-local/corpus",
+    "harness-local/review",
+    "harness-local/agent-workflow",
+    "harness-local/answer-key",
 )
 
 #: How many files/reasons a single refusal sentence names before it counts the rest.
@@ -226,7 +245,9 @@ def junit_refusal(root: ET.Element) -> str:
 
     Only the env rule applies here: a whole-suite run legitimately carries whole-file private
     guards and its skipped count is reported in the receipt; a skip naming a required env var is
-    the false-green shape and refuses.
+    the false-green shape and refuses. The reason is read from the `message` attribute **and**
+    the element text together: a module-level `pytest.skip(..., allow_module_level=True)` emits
+    `message="collection skipped"` with the real reason only in the child text.
     """
     skips: list[Skip] = []
     for case in root.iter("testcase"):
@@ -235,7 +256,9 @@ def junit_refusal(root: ET.Element) -> str:
             continue
         if "xfail" in str(child.get("type") or "").lower():
             continue
-        reason = child.get("message") or (child.text or "")
+        message = str(child.get("message") or "").strip()
+        text = str(child.text or "").strip()
+        reason = "; ".join(part for part in (message, text) if part)
         where = case.get("file") or case.get("classname") or case.get("name") or "(unknown)"
-        skips.append(Skip(file=str(where), reason=str(reason).strip()))
+        skips.append(Skip(file=str(where), reason=reason))
     return env_refusal(skips)

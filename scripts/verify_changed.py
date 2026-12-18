@@ -323,8 +323,23 @@ def _audit_run(found: Selection, kind: str, run_file: Path) -> skip_guard.Audit:
         )
     if rows is None:
         return skip_guard.Audit(False, 0, 0, 0, "")
-    expected = tuple(found.tests) if kind == SELECTED else ()
+    # The selected path names its files up front. The whole-suite fallback did not, and passing
+    # `expected=()` skipped the whole-file rule there; its observed files are the expected set.
+    expected = tuple(found.tests) if kind == SELECTED else tuple(rows)
     return skip_guard.audit_rows(rows, expected=expected)
+
+
+def _refusal_for(code: int, audit: skip_guard.Audit) -> str:
+    """The refusal sentence to print for a child code, or "" when a red is a counted failure.
+
+    A child exit 0 is audited for skips. The observer exits 2 when it saw a child exit 0 but its
+    observed run is not green (a one-file selection whose only test skipped is the common shape),
+    and make also collapses any failing recipe to 2: print the named NOT MEASURED sentence for
+    the former, never over a counted failure.
+    """
+    if code == 0 or (code == 2 and audit.failed == 0):
+        return audit.refusal
+    return ""
 
 
 def _counts(audit: skip_guard.Audit) -> str:
@@ -355,7 +370,7 @@ def _run_stage(
         code, seconds = _run([_suite_target(found)], run, env=_child_env(run_file))
         _record_selection(found, kind, run_file)
         audit = _audit_run(found, kind, run_file)
-        refusal = audit.refusal if code == 0 else ""
+        refusal = _refusal_for(code, audit)
         if refusal:
             code = 2
         print(
@@ -381,7 +396,7 @@ def _run_stage(
     )
     _record_selection(found, kind, run_file)
     audit = _audit_run(found, kind, run_file)
-    refusal = audit.refusal if code == 0 else ""
+    refusal = _refusal_for(code, audit)
     if refusal:
         code = 2
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the

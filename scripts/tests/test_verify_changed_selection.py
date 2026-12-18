@@ -356,6 +356,33 @@ def test_a_skipped_selected_file_is_in_the_receipt_and_missing_env_is_not_green(
             shutil.rmtree(ok_folder, ignore_errors=True)
 
 
+def test_a_single_all_skipped_db_file_surfaces_the_named_not_measured_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The observer exits 2 on a one-file selection whose only test skipped; the gate still owes
+    the reader the named NOT MEASURED sentence (file, reason, env), not just make's exit 2."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
+    rel, folder = _skip_probe(DB_SKIP_PROBE)
+    try:
+        run = RealSelectedRun()
+        code = verify_changed.main(
+            ["--base", "HEAD"],
+            run=run,
+            select_fe=_no_fe,
+            select=lambda _root, _base: _selection(tests=(rel,)),
+        )
+        out = capsys.readouterr().out
+        assert code == 2, (code, out, run.calls)
+        assert rel in out, out
+        assert "no TEST_DATABASE_URL (set it to a disposable Postgres)" in out, out
+        assert "TEST_DATABASE_URL" in out, out
+        assert "verify-changed: exit 2 — NOT MEASURED:" in out, out
+        assert "green" not in out, out
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def test_a_partial_env_skip_with_a_passing_test_is_still_not_green(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

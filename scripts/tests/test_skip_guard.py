@@ -9,9 +9,13 @@ and the junit reader land-suite shares.
 
 from __future__ import annotations
 
+import ast
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from scripts import skip_guard
+
+REPO = Path(__file__).resolve().parents[2]
 
 DB_REASON = "no TEST_DATABASE_URL (set it to a disposable Postgres)"
 PRIVATE_REASONS = (
@@ -23,7 +27,141 @@ PRIVATE_REASONS = (
     "the private corpus is absent",
     "the measured corpus is absent; harness-local/corpus/measured is not carried by a worktree",
     "the open corpus is not checked in",
+    # Every private-material guard reason present in this tree (18 Dec), including the five the
+    # review found missing from the allowlist: a whole-file skip on any of these must stay green.
+    "the private corpus is not here",
+    "the private corpus is not in this clone ({CORPUS}); harness-local/ is untracked",
+    "the private corpus is absent; harness-local/ is untracked",
+    "the private corpus and its labels are not in this clone",
+    "the AniList label file is absent",
+    "saved day is not local",
+    "saved watching day is not local",
+    "real review bundle is not local",
+    "corpus is not local",
+    "taste ledger is not local",
+    "the reel is not here",
+    "the owner has not tapped a verdict yet ({VERDICTS.name})",
+    "the owner has not exported an answer key yet",
+    "harness-local/ is not versioned: the briefs gate lives only in a manager checkout",
 )
+
+#: Whole-file guards in the tree that are *not* private material: a missing model runtime must
+#: refuse, so the tree scan below cannot turn them into an allowed guard.
+NON_PRIVATE_WHOLE_FILE_REASONS = frozenset(
+    {
+        "the text model or its runtime is not installed",
+    }
+)
+
+#: Non-private reasons the allowlist must keep refusing, even when they mention harness-local/.
+NON_PRIVATE_REASONS = (
+    "the subject model or its runtime is not installed",
+    "the text model or its runtime is not installed",
+    "the matting models are not on this machine (core/models/README.md)",
+    "the upscaler model or its runtime is absent",
+    "the subject model is not here",
+    "the text model or its runtime is not here",
+    "postgres not reachable (harness-local/)",
+    "the corpus in harness-local/ is missing (real env problem?)",
+    "No module named fitz",
+)
+
+#: The tree's whole-file guards are parsed instead of typed: a new module-level private guard must
+#: fail this test until the allowlist names it, never silently miss the allowlist.
+TEST_ROOTS = ("backend/tests", "scripts")
+
+
+def _constant_map(tree: ast.Module) -> dict[str, str]:
+    """Module-level string constants, including simple f-strings, so `reason=NAME` resolves."""
+    values: dict[str, str] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign | ast.AnnAssign) or node.value is None:
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if len(targets) != 1 or not isinstance(targets[0], ast.Name):
+            continue
+        text = _reason_text(node.value, values)
+        if text is not None:
+            values[targets[0].id] = text
+    return values
+
+
+def _reason_text(node: ast.expr, constants: dict[str, str]) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        return constants.get(node.id)
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for value in node.values:
+            if isinstance(value, ast.Constant):
+                parts.append(str(value.value))
+            elif isinstance(value, ast.FormattedValue):
+                inner = value.value
+                parts.append(
+                    constants[inner.id]
+                    if isinstance(inner, ast.Name) and inner.id in constants
+                    else "{" + ast.unparse(inner) + "}"
+                )
+        return "".join(parts)
+    return None
+
+
+def _whole_file_guard_reasons() -> list[tuple[str, str]]:
+    """Every module-scope `pytestmark` skip and `allow_module_level` skip in the test trees."""
+    roots = [REPO / root for root in TEST_ROOTS]
+    files = sorted(
+        {
+            path
+            for root in roots
+            for path in root.rglob("test_*.py")
+            if not {".venv", "node_modules", "__pycache__"} & set(path.parts)
+        }
+    )
+    found: list[tuple[str, str]] = []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        constants = _constant_map(tree)
+        for node in tree.body:
+            values = (
+                list(node.value.elts)
+                if isinstance(node, ast.Assign | ast.AnnAssign)
+                and isinstance(node.value, ast.List | ast.Tuple)
+                else [node.value]
+                if isinstance(node, ast.Assign | ast.AnnAssign)
+                else []
+            )
+            for value in values:
+                if isinstance(value, ast.Call) and getattr(value.func, "attr", None) in {
+                    "skipif",
+                    "skip",
+                }:
+                    reason = _whole_file_reason(value, constants)
+                    if reason is not None:
+                        found.append((path.relative_to(REPO).as_posix(), reason))
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
+                continue
+            module_level = any(
+                keyword.arg == "allow_module_level"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is True
+                for keyword in call.keywords
+            )
+            if getattr(call.func, "attr", None) == "skip" and module_level:
+                reason = _whole_file_reason(call, constants)
+                if reason is not None:
+                    found.append((path.relative_to(REPO).as_posix(), reason))
+    return found
+
+
+def _whole_file_reason(call: ast.Call, constants: dict[str, str]) -> str | None:
+    for keyword in call.keywords:
+        if keyword.arg == "reason":
+            return _reason_text(keyword.value, constants)
+    if call.args:
+        return _reason_text(call.args[0], constants)
+    return None
 
 
 def _row(outcome: str, reason: str = "", reason_code: str = "") -> dict[str, str]:
@@ -130,3 +268,58 @@ def test_junit_skips_name_the_env_and_leave_private_material_guards_alone() -> N
         "</testcase></testsuite>"
     )
     assert skip_guard.junit_refusal(corpus) == ""
+
+
+def test_junit_module_level_skip_reads_the_reason_from_the_child_text() -> None:
+    """A module-level `pytest.skip(..., allow_module_level=True)` emits message="collection
+    skipped" with the real reason only in the element text; the env rule must still fire."""
+    suite = ET.fromstring(  # noqa: S314 - a string literal written by this test
+        '<testsuite tests="1" failures="0" errors="0" skipped="1">'
+        '<testcase classname="scripts.tests.test_briefs_lint" name="test_x">'
+        '<skipped type="pytest.skip" message="collection skipped">'
+        "('scripts/tests/test_briefs_lint.py', 29, 'Skipped: no TEST_DATABASE_URL in the environment')"
+        "</skipped></testcase></testsuite>"
+    )
+    refusal = skip_guard.junit_refusal(suite)
+    assert "TEST_DATABASE_URL" in refusal, refusal
+    assert "test_briefs_lint" in refusal, refusal
+
+
+def test_runtime_env_and_bare_harness_local_reasons_are_not_private_material() -> None:
+    for reason in NON_PRIVATE_REASONS:
+        assert not skip_guard.is_private_material(reason), reason
+
+
+def test_an_env_named_skip_still_refuses_first_when_it_mentions_harness_local() -> None:
+    reason = "no TEST_DATABASE_URL in harness-local/.env"
+    assert not skip_guard.is_private_material(reason)
+    audit = skip_guard.audit_rows(
+        {"backend/tests/test_edition_api.py": [_row("skipped", reason)] * 2},
+        expected=("backend/tests/test_edition_api.py",),
+    )
+    assert "TEST_DATABASE_URL" in audit.refusal
+    assert "missing required environment" in audit.refusal
+
+
+def test_every_whole_file_guard_in_the_tree_is_classified_by_the_allowlist() -> None:
+    """Tree-derived guard: a new whole-file private guard cannot silently miss the allowlist.
+
+    Every module-level `pytestmark` skip or `allow_module_level` skip under backend/tests and
+    scripts must be either allowed as private material or one of the known runtime guards that
+    refuse. A new private guard whose reason the markers do not know fails here until it is named.
+    """
+    guards = _whole_file_guard_reasons()
+    assert len(guards) >= 20, guards
+    unexpected = [
+        (file_name, reason)
+        for file_name, reason in guards
+        if not skip_guard.is_private_material(reason)
+        and reason not in NON_PRIVATE_WHOLE_FILE_REASONS
+    ]
+    assert not unexpected, (
+        "whole-file guard is neither private-material allowlisted nor a known runtime guard",
+        unexpected,
+    )
+    for file_name, reason in guards:
+        if skip_guard.is_private_material(reason):
+            assert skip_guard.env_names(reason) == (), (file_name, reason)
