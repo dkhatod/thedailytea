@@ -14,7 +14,9 @@ workers change, selection and results do not.
 **A profile is a named rung in `harness/harness.toml`, not a constant here.** `[profile.<name>]`
 holds whichever keys of `[capacity]` that rung overrides -- today that is `max_njobs` alone, and the
 table is the whole mechanism: a rung that wants `cpu_budget` or `nice` too adds a key and this file
-applies it through `dataclasses.replace`, with no second code path to keep in step.
+applies it through `dataclasses.replace`, with no second code path to keep in step. **Every reader**
+uses `load_profile(...).policy` -- `conftest.py` for width and `capacity_guard.main` for admission --
+and personal `MEMGUARD_<RUNG>` env vars layer above the profile (one file read, one env parse).
 
 **Selection is deterministic, and widening is typed.** `TDTOBS_PROFILE` names a profile; then `CI=1`
 selects `ci`; then `~/.tdt/owner-active` (the hold file, CAPACITY-PROFILES.md section 3) selects
@@ -41,10 +43,14 @@ from pathlib import Path
 from typing import Any
 
 from harness.core.capacity import (  # pyrefly: ignore[missing-import]
+    ENV_RUNG_KEYS,
     POLICY_KEYS,
     POLICY_PATH,
     Policy,
-    load_policy,
+    apply_env_rungs,
+    policy_from_table,
+    policy_target,
+    read_tables,
 )
 
 __all__ = [
@@ -106,10 +112,12 @@ class Profile:
         property rather than a policy lookup on purpose: falling back to `[capacity] max_njobs`
         here would quietly turn `ci` into a clamp and make the profile table a lie.
         """
-        if "max_njobs" not in self.rungs:
-            # The rung names no width (`ci`): no clamp. This is a fact about the *key*, which is
-            # why it is read here and not from `policy` -- `policy.max_njobs` is always a number,
-            # and falling back to it would quietly turn `ci` into a two-worker clamp.
+        env_width = self.policy.origin("max_njobs") == ENV_RUNG_KEYS["max_njobs"]
+        if "max_njobs" not in self.rungs and not env_width:
+            # The rung names no width (`ci`) and no personal env rung names one either: no clamp.
+            # This is a fact about the *key*, which is why it is read here and not from `policy` --
+            # `policy.max_njobs` is always a number, and falling back to it would quietly turn
+            # `ci` into a two-worker clamp.
             return None
         # The rung names a width: `policy` was narrowed by it, and `Policy` (one owner) refused a
         # value that is not a whole number when this `Profile` was built.
@@ -124,24 +132,12 @@ class Profile:
 def _tables(path: Path | str | None) -> tuple[dict[str, Any], dict[str, Any]]:
     """`[capacity]` and `[profile]` from one read, or two empty tables when the file is unreadable.
 
-    One read rather than `load_policy`'s plus ours: the file is read on every pytest process start
-    and on every guarded run, and a reader that opens it twice can disagree with itself between the
-    two opens. Values are filtered by the caller, exactly as `load_policy` filters them.
+    Delegates to `capacity.read_tables` so the one file-read owner is shared with `load_policy`:
+    the file is read on every pytest process start and on every guarded run, and a reader that
+    opens it twice can disagree with itself between the two opens.
     """
     target = Path(path) if path is not None else POLICY_PATH
-    try:
-        import tomllib
-
-        with target.open("rb") as handle:
-            read = tomllib.load(handle)
-    except (OSError, ValueError):
-        return {}, {}
-    capacity = read.get("capacity")
-    profiles = read.get("profile")
-    return (
-        capacity if isinstance(capacity, dict) else {},
-        profiles if isinstance(profiles, dict) else {},
-    )
+    return read_tables(target)
 
 
 def select_profile(
@@ -191,19 +187,26 @@ def load_profile(
     `load_policy` makes -- a profile that quietly ignored `max_njobs = "two"` would clamp nothing
     and say nothing.
     """
-    base = load_policy(path)
-    capacity, profiles = _tables(path)
+    env = os.environ if environ is None else environ
+    target, explicit = policy_target(path, env)
+    capacity, profiles = _tables(target)
     declared = str(capacity.get("profile", "") or "")
-    chosen = select_profile(name, environ=environ, hold=hold, declared=declared)
+    chosen = select_profile(name, environ=env, hold=hold, declared=declared)
+    base = policy_from_table(capacity, target)
     table = profiles.get(chosen)
     rungs = (
         {key: value for key, value in table.items() if key in PROFILE_KEYS}
         if isinstance(table, dict)
         else {}
     )
-    narrowed = replace(base, **rungs) if rungs else base
-    source = str(path) if path is not None else str(POLICY_PATH)
-    return Profile(name=chosen, source=source, rungs=rungs, policy=narrowed)
+    if rungs:
+        origins = {**base.origins, **{key: f"profile {chosen}" for key in rungs}}
+        narrowed = replace(base, **rungs, origins=origins)
+    else:
+        narrowed = base
+    if not explicit:
+        narrowed = apply_env_rungs(narrowed, env)
+    return Profile(name=chosen, source=str(target), rungs=rungs, policy=narrowed)
 
 
 def clamp_workers(wanted: int | None, profile: Profile) -> tuple[int, bool]:

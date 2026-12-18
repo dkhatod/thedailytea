@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:  # the same insert conftest.py makes; importlib mode has no rootdir
     sys.path.insert(0, str(ROOT))
 
+from harness.core.capacity import ENV_RUNG_KEYS  # noqa: E402 - after the sys.path insert, on purpose
 from harness.core.capacity_profile import (  # noqa: E402 - after the sys.path insert, on purpose
     DEFAULT_PROFILE,
     PROFILES,
@@ -185,6 +186,134 @@ def test_a_malformed_width_is_refused_not_read_as_no_width(tmp_path: Path) -> No
 
     with pytest.raises(ValueError, match="max_njobs"):
         Policy(max_njobs="two")  # pyrefly: ignore[bad-argument-type] - the refusal is the point
+
+
+# --- personal env rungs: readable, typed, refused when wrong, and source-named -----------------
+
+#: The brief's eight owner rungs, one readable env name each, exercised as data.
+ENV_RUNGS = {
+    "cpu_budget": ("MEMGUARD_CPU_BUDGET", "5", 5),
+    "wait_s": ("MEMGUARD_WAIT_S", "60", 60.0),
+    "max_njobs": ("MEMGUARD_MAX_NJOBS", "1", 1),
+    "nice": ("MEMGUARD_NICE", "3", 3),
+    "ram_mb": ("MEMGUARD_RAM_MB", "4000", 4000),
+    "reserve_mb": ("MEMGUARD_RESERVE_MB", "1500", 1500),
+    "load_ceiling": ("MEMGUARD_LOAD_CEILING", "6.3", 6.3),
+    "gate_slots": ("MEMGUARD_GATE_SLOTS", "2", 2),
+}
+
+
+def test_the_env_rung_table_is_one_mapping_over_the_scalar_rungs() -> None:
+    assert ENV_RUNG_KEYS == {key: env for key, (env, _, _) in ENV_RUNGS.items()}
+
+
+def test_each_scalar_rung_parses_its_env_var_and_overrides_the_policy(policy: Path) -> None:
+    for key, (env, raw, want) in ENV_RUNGS.items():
+        loaded = load_profile("laptop-shared", policy, environ={env: raw})
+        assert getattr(loaded.policy, key) == want, (key, env)
+
+
+def test_an_unset_or_empty_env_rung_changes_nothing(policy: Path) -> None:
+    plain = load_profile("laptop-shared", policy, environ={})
+    for value in ("", "   "):
+        loaded = load_profile("laptop-shared", policy, environ={"MEMGUARD_CPU_BUDGET": value})
+        assert loaded.policy.cpu_budget == plain.policy.cpu_budget
+    assert plain.policy.max_njobs == 2 and plain.policy.nice == 15
+
+
+def test_a_malformed_env_rung_is_refused_naming_the_var_and_accepted_rungs(policy: Path) -> None:
+    with pytest.raises(ValueError) as caught:
+        load_profile("laptop-shared", policy, environ={"MEMGUARD_CPU_BUDGET": "five"})
+    message = str(caught.value)
+    assert "MEMGUARD_CPU_BUDGET" in message
+    assert "MEMGUARD_GATE_SLOTS" in message
+
+
+def test_an_unknown_rung_like_env_name_is_refused_naming_the_var_and_accepted_rungs(
+    policy: Path,
+) -> None:
+    with pytest.raises(ValueError) as caught:
+        load_profile("laptop-shared", policy, environ={"MEMGUARD_CPU_BUDGT": "5"})
+    message = str(caught.value)
+    assert "MEMGUARD_CPU_BUDGT" in message
+    assert "MEMGUARD_CPU_BUDGET" in message and "MEMGUARD_GATE_SLOTS" in message
+
+
+def test_the_guards_own_env_vocabulary_is_not_mistaken_for_a_rung(policy: Path) -> None:
+    env = {
+        "MEMGUARD_WEIGHT": "2",
+        "MEMGUARD_LABEL": "pytest",
+        "MEMGUARD_CAPACITY": "0",
+        "MEMGUARD_CAPACITY_NOWAIT": "1",
+        "MEMGUARD_LANE": "lane-x",
+    }
+    loaded = load_profile("laptop-shared", policy, environ=env)
+    assert loaded.policy.cpu_budget == 4 and loaded.policy.max_njobs == 2
+
+
+def test_an_env_rung_beats_the_active_profile(policy: Path) -> None:
+    env = {"TDTOBS_PROFILE": "laptop-shared", "MEMGUARD_MAX_NJOBS": "1", "MEMGUARD_NICE": "3"}
+    loaded = load_profile(path=policy, environ=env)
+    assert loaded.name == "laptop-shared"
+    assert loaded.policy.max_njobs == 1 and loaded.policy.nice == 3
+    assert loaded.width == 1
+
+
+def test_an_explicit_policy_file_wins_over_personal_env_rungs(tmp_path: Path) -> None:
+    one_off = tmp_path / "bench.toml"
+    one_off.write_text(
+        '[capacity]\ncpu_budget = 2\nwait_s = 30\nload_ceiling = 1e9\nprofile = "laptop-shared"\n',
+        encoding="utf-8",
+    )
+    env = {
+        "MEMGUARD_CAPACITY_POLICY": str(one_off),
+        "MEMGUARD_CPU_BUDGET": "7",
+        "TDTOBS_PROFILE": "laptop-shared",
+    }
+    loaded = load_profile(environ=env)
+    assert loaded.policy.cpu_budget == 2
+    assert loaded.source == str(one_off)
+
+
+def test_the_printed_policy_line_names_the_source_of_each_rung(policy: Path) -> None:
+    env = {"TDTOBS_PROFILE": "laptop-shared", "MEMGUARD_CPU_BUDGET": "5"}
+    loaded = load_profile(path=policy, environ=env)
+    line = loaded.policy.note()
+    assert "cpu_budget 5 (MEMGUARD_CPU_BUDGET)" in line, line
+    assert "nice 15 (profile laptop-shared)" in line, line
+    assert "gate_slots 1 (default)" in line, line
+
+
+def test_load_profile_reads_the_policy_file_once(policy: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    opens: list[Path] = []
+    original = Path.open
+
+    def counting(self: Path, *args: object, **kwargs: object):
+        if self.resolve() == policy.resolve():
+            opens.append(self)
+        return original(self, *args, **kwargs)  # pyrefly: ignore[bad-argument-type] - pass-through
+
+    monkeypatch.setattr(Path, "open", counting)
+    load_profile("laptop-shared", policy, environ={})
+    assert len(opens) == 1, opens
+
+
+def test_admission_and_conftest_agree_on_the_same_number_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import conftest
+    from harness.core.capacity import clamp_weight, rewrite_njobs
+
+    monkeypatch.delenv("MEMGUARD_CAPACITY_POLICY", raising=False)
+    monkeypatch.setenv("TDTOBS_PROFILE", "laptop-shared")
+    monkeypatch.setenv("MEMGUARD_CPU_BUDGET", "5")
+    monkeypatch.setenv("MEMGUARD_MAX_NJOBS", "1")
+    loaded = load_profile()
+    assert loaded.policy.cpu_budget == 5
+    assert conftest.pytest_xdist_auto_num_workers(None) == 1  # pyrefly: ignore[bad-argument-type]
+    argv, jobs, capped = rewrite_njobs(["pytest", "-n", "4", "x.py"], loaded.policy)
+    assert jobs == 1 and capped and "-n" in argv and "1" in argv
+    assert clamp_weight(4, loaded.policy) == 4
 
 
 def test_a_malformed_rung_stops_the_pytest_run_instead_of_widening_it(

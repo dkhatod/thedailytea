@@ -658,6 +658,66 @@ def test_a_lane_that_turns_the_queue_off_says_so_in_its_row(tmp_path: Path) -> N
     assert row["capacity"] == "off" and row["bypass"] is False, row
 
 
+def test_a_profile_cpu_budget_reaches_admission_so_a_weight_two_run_queues_on_a_one_core_rung(
+    tmp_path: Path,
+) -> None:
+    """Red-first: the profile's number was honoured by conftest and ignored by admission.
+
+    A profile with `cpu_budget = 1` must clamp a weight-2 run to the single slot; with a weight-1
+    holder already in that slot the run queues and refuses instead of admitting on [capacity]'s 4.
+    """
+    runs = tmp_path / "runs"
+    policy = _policy(
+        tmp_path,
+        '[capacity]\ncpu_budget = 4\nwait_s = 1\nload_ceiling = 1e9\n'
+        'profile = "laptop-shared"\n[profile.laptop-shared]\ncpu_budget = 1\n',
+    )
+    holder = _holder(runs, weight=1, label="holder", sleep_s=10, cpu_budget=1, wait_s=30)
+    try:
+        _held(holder)
+        done = _guard(
+            runs,
+            "512",
+            "30",
+            "sh",
+            "-c",
+            "exit 0",
+            extra={"MEMGUARD_CAPACITY_POLICY": policy, "MEMGUARD_WEIGHT": "2"},
+        )
+    finally:
+        _close(holder)
+    assert done.code == capacity.EXIT_UNKNOWN == 75, done.output
+    assert "refused after 1 s" in done.stderr, done.stderr
+    assert "holder=1" in done.stderr, done.stderr
+
+
+def test_a_personal_env_rung_reaches_admission_and_the_receipt_records_the_clamped_weight(
+    tmp_path: Path,
+) -> None:
+    """`MEMGUARD_CPU_BUDGET` is the personal rung: one env var, no committed file, same admission."""
+    runs = tmp_path / "runs"
+    holder = _holder(runs, weight=1, label="holder", sleep_s=10, cpu_budget=1, wait_s=30)
+    try:
+        _held(holder)
+        done = _guard(
+            runs,
+            "512",
+            "30",
+            "sh",
+            "-c",
+            "exit 0",
+            extra={
+                "MEMGUARD_CPU_BUDGET": "1",
+                "MEMGUARD_WAIT_S": "1",
+                "MEMGUARD_WEIGHT": "2",
+            },
+        )
+    finally:
+        _close(holder)
+    assert done.code == capacity.EXIT_UNKNOWN == 75, done.output
+    assert "MEMGUARD_CPU_BUDGET" in done.stderr or "refused after" in done.stderr, done.stderr
+
+
 def test_two_heavy_guarded_runs_make_the_third_wait_and_a_gate_does_not(tmp_path: Path) -> None:
     """The proof, through the real guard: the queue is where every suite already passes."""
     runs = tmp_path / "runs"

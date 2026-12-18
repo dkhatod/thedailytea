@@ -495,7 +495,7 @@ template = "docs/adr/TEMPLATE.md"
 # owner's own work, while the 2.3 GB peaks never hurt anyone -- so `ram_mb` stays a per-run guard
 # and these numbers govern admission. Every one is a rung the owner turns; none is a constant in
 # the code, and `make capacity-report` prices the command classes these rungs are set against.
-cpu_budget    = 4      # cores the fleet may hold at once; 2 while the owner works interactively
+cpu_budget    = 5      # owner rung 18 Dec: "we can up cpu to 5"; cores the fleet may hold at once
 wait_s        = 900    # queue rather than refuse, then name the holders and exit unknown (75)
 max_njobs     = 2      # `pytest -n` above this is capped, printed, and recorded as what ran
 nice          = 10     # a suite never outranks the owner's editor or build

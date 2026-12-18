@@ -443,7 +443,8 @@ Makefile sets `MEMGUARD_KIT=$@` (not `TDT_`-prefixed: `Settings` refuses unknown
 the guarded child builds the app — 16 Dec, `TDT_KIT` made the gate's suite stage uncollectable for
 every lane; the guard's own caller parameters are `MEMGUARD_LANE`, `MEMGUARD_CLASS`, `MEMGUARD_WEIGHT`,
 `MEMGUARD_LABEL`, `MEMGUARD_CAPACITY`, `MEMGUARD_CAPACITY_NOWAIT` and `MEMGUARD_CAPACITY_POLICY`
-for the same reason, so a nested guard keeps them), so the row carries **`kit`** — the target make
+for the same reason, so a nested guard keeps them — and personal policy rungs are
+`MEMGUARD_<RUNG>` env vars, tabled in [CAPACITY.md](harness/CAPACITY.md)), so the row carries **`kit`** — the target make
 actually ran, `null` for a plain guarded command — and **`lane`**, derived so that a lane never has
 to remember to name itself: `MEMGUARD_LANE` (`lane_source: env`), else the branch (`lane/<name>` → the name, any other
 branch → its own name, `lane_source: branch`), else a detached head as `detached:<short-sha>`
@@ -517,10 +518,12 @@ naming `parameters` until the next writable ingest (or delete the gitignored lak
 `VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`
 (see [ADOPTION.md](harness/ADOPTION.md)).
 
-**Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (4
-cores of 18), `wait_s`, `max_njobs`, `nice`, `gate_slots`, `gate_priority`, `load_ceiling` and
-`tier_overrides`; `harness/core/capacity.py` reads them, defaults the ones the file omits, and
-prints which file they came from. A reservation takes `flock` slot files under `<runs>/.capacity/`
+**Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (5
+cores of 18, owner rung 18 Dec), `wait_s`, `max_njobs`, `nice`, `gate_slots`, `gate_priority`,
+`load_ceiling` and `tier_overrides`; `harness/core/capacity.py` reads them, defaults the ones the
+file omits, prints which file they came from, and lets a person override any scalar rung from the
+environment (`MEMGUARD_CPU_BUDGET=5`, table and precedence in [CAPACITY.md](harness/CAPACITY.md)).
+Admission and `conftest.py` both read the active profile through `load_profile(...).policy`. A reservation takes `flock` slot files under `<runs>/.capacity/`
 and holds them for the child's life, so the kernel — never the metadata inside the file — decides
 whether a core is free, and a `kill -9` frees it. `load_ceiling` ships **off** and that is a
 measurement, not a preference: this machine measured load1 31.13 at 18 cores, so `0.35 × nproc`
