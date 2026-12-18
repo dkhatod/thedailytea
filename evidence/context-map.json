@@ -59,6 +59,12 @@
       ]
     },
     {
+      "glob": "backend/app/curated/probes/rhythm.py",
+      "tests": [
+        "scripts/tests/test_measure.py"
+      ]
+    },
+    {
       "glob": "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py",
       "tests": [
         "backend/tests/test_migration_substack.py",
@@ -638,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 240,
     "adr_unreachable": 187,
-    "documents": 667,
+    "documents": 668,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 171,
       "docs/archive": 7,
       "docs/harness": 28,
-      "other": 285
+      "other": 286
     },
-    "orphan_bytes": 4557375,
-    "orphan_docs": 515,
+    "orphan_bytes": 4568006,
+    "orphan_docs": 516,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1100,6 +1106,7 @@
       "evidence/worklogs/lanes/repo-hygiene-pass2.md",
       "evidence/worklogs/lanes/repo-hygiene.md",
       "evidence/worklogs/lanes/repo-scaffolding-1.md",
+      "evidence/worklogs/lanes/repo-scaffolding-2-renames-1-pass2.md",
       "evidence/worklogs/lanes/repo-scaffolding-2-renames-1.md",
       "evidence/worklogs/lanes/rev-code.md",
       "evidence/worklogs/lanes/rev-gates.md",
