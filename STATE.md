@@ -1,20 +1,15 @@
-# STATE — lane/small-guards-1
+# STATE — lane/pr-base-fallback-fit-1
 
 ## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+- Worktree created at floor 8b4a44baa (`git coworktree add -b lane/pr-base-fallback-fit-1 /tmp/wt-pbff1 origin/land/final5`).
+- Read HEAD/HOWTOs, brief, reviews, land_check.py, verify_changed.py, verify_stages.py, Makefile, CI verify.yml.
+- Prep: fresh clone for CI-like measurement of `verify_changed.py --base db5085eb` and `make land-check BASE=db5085eb`.
 
-## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+## Next command
+Fresh clone at 8b4a44baa + uv sync --locked + npm ci + disposable migrated test DB; run verify-changed --base db5085eb and land-check bounded, recording per-stage seconds and KIT_GUARD peak vs 6144 MB.
 
 ## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+Worktree and shared harness-local paths verified; postgres accepting connections; host load captured. No measurement yet.
+
+## Open question
+Does the PR-base whole-suite fallback fit land_check's 900 s owner-tests cap and 6144 MB KIT_GUARD? Host load at start: high (~24/62/78 on 18 cores); CI is 4 vCPU.
