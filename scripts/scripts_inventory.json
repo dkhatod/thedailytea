@@ -2256,7 +2256,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 685,
+      "lines": 695,
       "callers": {
         "make": [
           "land-check",
@@ -2279,6 +2279,7 @@
           "scripts/tests/test_land_train.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/harness/REVIEW.md",
           "docs/projection-layer-design.md",
@@ -2327,7 +2328,7 @@
     "land_precheck": {
       "role": "gate",
       "owner": "landing",
-      "lines": 360,
+      "lines": 361,
       "callers": {
         "make": [],
         "scripts": [
@@ -5267,6 +5268,7 @@
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/projection-layer-design.md"
         ],

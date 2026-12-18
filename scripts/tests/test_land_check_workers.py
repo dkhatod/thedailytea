@@ -79,8 +79,8 @@ def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
     assert "red: scripts.tests.test_x::test_y" in detail, detail
 
 
-def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap() -> None:
-    """Owner-approved 18 Dec: the whole-suite fallback measured ~995 s (> 900 s); only this step rises."""
+def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap(tmp_path: Path) -> None:
+    """Owner-approved 18 Dec: the fallback measured ~995 s (> 900 s); only this step rises."""
     sha = "a" * 40
     seen: dict[str, float | None] = {}
 
@@ -101,6 +101,6 @@ def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap() -> None:
             seen["wall-signal"] = timeout
         return Ran(0, "ok\n", "", argv)
 
-    assert land_check.run_checks(sha, root=Path("/tmp"), run=fake) == 0
+    assert land_check.run_checks(sha, root=tmp_path, run=fake) == 0
     assert seen["owner-tests"] == 1200, seen
     assert seen["wall-signal"] == 900, "the other stages keep the 900 s default"

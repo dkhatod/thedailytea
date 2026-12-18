@@ -33,7 +33,8 @@ part.
 
 **It is a precheck, never a gate.** `make land-check` and `make land-suite` (clean tree, receipt)
 are unchanged and remain the receipt gates; nothing here relaxes them, and `land_check.py`'s
-step caps (900 s default, 1200 s owner-tests) are untouched. What this cannot see, by construction: the walls and the report page
+step caps (900 s default, 1200 s owner-tests) are untouched. What this cannot see, by construction:
+the walls and the report page
 (the commit-pinned steps of `rederive` — a merged tree's stamps are the lander's next step), the
 whole suite (when the selector falls back, the stage says so and runs nothing: `route()` refuses
 to hand a partial selection back), sabotage, and the browser/frontend suites.

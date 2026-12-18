@@ -909,7 +909,7 @@
     "escalation",
     "tip_stamps"
    ],
-   "lines": 685,
+   "lines": 695,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2253,10 +2253,10 @@
    ]
   },
   "tip-audit": {
-   "total": 65,
+   "total": 66,
    "code": 36,
    "docs": 5,
-   "tests": 23,
+   "tests": 24,
    "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2303,6 +2303,7 @@
     "scripts/tests/test_arm_trace.py",
     "scripts/tests/test_brief_check.py",
     "scripts/tests/test_land_check.py",
+    "scripts/tests/test_land_check_workers.py",
     "scripts/tests/test_land_train.py",
     "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
@@ -3306,7 +3307,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44169,
+  "orphan_lines": 44179,
   "views_without_ir": 0
  }
 }
