@@ -197,9 +197,9 @@ LANE_SRC_JSON=$(json_label "$LANE_SRC")
 # ran without the queue, which is already printed and already in the row as its own state.
 CAP_STATE=unknown; CAP_GATE=false; CAP_BYPASS=false; CAP_NJOBS=null; CAP_WORKERS=null; CAP_NPROC=null; CAP_NICE=null
 CAP_WEIGHT=${MEMGUARD_WEIGHT:-2}; CAP_LABEL=${MEMGUARD_LABEL:-$(printf '%s ' "$@" | cut -c1-40)}
-# The queue's clock, kept by the shell because it is the only party in scope that sees both sides of
-# admission: null when no helper ran, else whole seconds spent watching `capacity=pending`.
-CAP_WAIT=null
+# The queue's clock: the helper's own whole seconds before admission (written in the plan), else the
+# shell's sighting of `capacity=pending`; null when no helper ran.
+CAP_WAIT=null; CAP_PLAN_WAIT=null
 CPU_S=null; LOAD_START=null; LOAD_END=null; CHILDREN_PEAK=null
 PLAN_DIR=${TMPDIR:-/tmp}/tdt-capacity-$$
 PLAN=$PLAN_DIR/plan; STATS=$PLAN_DIR/stats
@@ -212,6 +212,7 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
     case "$(kv_get gate)" in true) CAP_GATE=true ;; esac
     case "$(kv_get bypass)" in true) CAP_BYPASS=true ;; esac
     v=$(kv_get capacity); case "$v" in pending|held|gate|bypass|inert|off|refused) CAP_STATE=$v ;; esac
+    v=$(kv_get wait_s); case "$v" in ''|*[!0-9]*) : ;; *) CAP_PLAN_WAIT=$v ;; esac
     v=$(kv_get njobs); [ -n "$v" ] && CAP_NJOBS=$v
     v=$(kv_get workers); [ -n "$v" ] && CAP_WORKERS=$v
     v=$(kv_get nproc); [ -n "$v" ] && CAP_NPROC=$v
@@ -226,6 +227,7 @@ cap_read() { # merge the helper's last word into the row; never a reason to fail
 }
 record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
   cap_read
+  [ "$CAP_PLAN_WAIT" != null ] && CAP_WAIT=$CAP_PLAN_WAIT
   # `class`: what the caller said, else the one fact the guard measured about the run it just
   # watched. `lane` is the fallback and not a claim -- the page prints the class counts, so a value
   # nobody uses shows up as absent instead of being spread over `lane`.

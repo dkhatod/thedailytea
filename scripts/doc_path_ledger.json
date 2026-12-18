@@ -163,6 +163,9 @@
     ],
     "docs/adr/0096-the-paper-remembers-in-ids.md": [
       "backend/app/curated/editor/memory.py"
+    ],
+    "docs/adr/0197-the-reader-gets-a-projected-split-precompressed-plan.md": [
+      "backend/migrations/versions/20261217_1200_0043_edition_plan_wire.py"
     ]
   },
   "reason": "deleted before 16 Dec, when the whole-path rule first read it"

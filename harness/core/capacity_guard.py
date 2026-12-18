@@ -154,6 +154,7 @@ def guard(
     }
     if plan is not None:
         write_plan(plan, decided)
+    queued = time.monotonic()
     try:
         with reserve(weight, label, policy=policy, root=root, nowait=nowait) as state:
             decided.update(
@@ -161,12 +162,13 @@ def guard(
                 gate="true" if state.gate else "false",
                 bypass="true" if state.bypass else "false",
                 capacity=state.capacity,
+                wait_s=int(time.monotonic() - queued),
             )
             if plan is not None:
                 write_plan(plan, decided)
             return _spawn(command, policy=policy, stats=stats)
     except CapacityRefused:
-        decided.update(capacity="refused")
+        decided.update(capacity="refused", wait_s=int(time.monotonic() - queued))
         if plan is not None:
             write_plan(plan, decided)
         raise

@@ -666,7 +666,7 @@ def main(argv: list[str] | None = None) -> int:
     print(render(rows))
     print()
     elapsed = time.perf_counter() - started
-    print(f"{summary(rows)}  [{elapsed:.1f} s]")
+    print(summary(rows))
     if args.json:
         refused = _write_json(Path(args.json), record(rows, root=root, seconds=elapsed))
         if refused:
