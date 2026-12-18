@@ -37,6 +37,35 @@ LEFTOVER  what you did NOT do, and the one-line brief that would do it. POINT AT
 
 A pack missing `NUMBERS` or `TRAPS` is not a pack; the lander should ask for it rather than guess.
 
+## The merged-tree precheck, before the suite
+
+`make land-suite` costs 430 s and answers the whole tree. Rot #4 (`harness-local/agent-workflow/SELF-IMPROVE.md`):
+after merging N lanes the lander met six cheap, local failures *only there* — an E501, a doc page past its
+window, a stale derived row, the owning tests of a file whose conflict was hand-resolved — and each cost a
+whole suite. So after the merge and the re-derivation, **before** the suite:
+
+```
+make land-check BASE=<pre-merge sha> ARGS=--precheck      # same verb, a seventh mode
+uv run python scripts/land_precheck.py --base <pre-merge sha>
+```
+
+Six stages, in this order, **stopping at the first red**, one line each with its exit and its seconds:
+`static` (ruff check · ruff format · pyrefly on the touched `.py` files, from `scripts/static_changed.py`) ·
+`doc-freshness` (`scripts/check_doc_freshness.py`) · `static-delta` (`scripts/static_delta.py --base`) ·
+`sizes` (`scripts/check_sizes.py --changed`) · `owning-tests` (`scripts/impact.select` +
+`verify_changed.route` — the selector `verify-changed` itself uses) · `derived-pins`
+(`land_check.pins(pins_only=True)`: census, `EXPECTED`, reachable; the report page and the wall stamps are
+still the lander's next step). Measured on the land-75 merged diff (100 touched `.py` files, 18 Dec):
+0.5 + 1.3 + 9.0 + 0.3 + 17.0 s, **41.5 s green on six stages**; a 1-line E501 is named in 0.1 s, a failing
+owning test in 23 s.
+
+**It is a precheck, never a gate.** `make land-check`'s six steps, its 900 s cap and `make land-suite`'s
+receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
+report page (commit-pinned, 150–280 s — the lander's refresh step), the whole suite when the selector falls
+back or attributes more than 25 test files (it prints `skipped` and names the count), sabotage, and the
+frontend suites. **Order matters:** commit the resolution, *then* re-derive, because a pin derived from an
+uncommitted edit records the day before the commit and drifts the moment it lands.
+
 ## What the lander owes back
 
 - Re-measure **the pack's numbers** on the landed tree or in a detached worktree at the commit; a number it did
