@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 196,
+  "count": 197,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -235,6 +235,7 @@
           "docs/CONTEXT.md",
           "docs/README.md",
           "docs/agent-context/README.md",
+          "docs/harness/LANDING.md",
           "docs/projection-layer-design.md"
         ],
         "ci": []
@@ -447,6 +448,7 @@
         "docs": [
           "AGENTS.md",
           "docs/agent-context/README.md",
+          "docs/harness/LANDING.md",
           "docs/harness/LAW-QUEUE.md",
           "docs/projection-layer-design.md",
           "docs/review-rubric.md",
@@ -1331,7 +1333,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/verdict_answer.py"
+        "via": "import from scripts/check_examples.py"
       },
       "last_change": "2026-12-17"
     },
@@ -1491,7 +1493,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/explain_targets.py"
+        "via": "import from scripts/reachable_graph.py"
       },
       "last_change": "2026-12-15"
     },
@@ -1976,11 +1978,13 @@
         "scripts": [
           "harness/scenarios/observe.py",
           "scripts/impact_frontend.py",
+          "scripts/land_precheck.py",
           "scripts/verify_changed.py"
         ],
         "tests": [
           "scripts/tests/test_blind_inventory.py",
           "scripts/tests/test_impact_base.py",
+          "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_verify_changed.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
@@ -2141,7 +2145,7 @@
       "test": "scripts/tests/test_kill_map.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/mutation_probe.py"
+        "via": "import from scripts/report_facts.py"
       },
       "last_change": "2026-12-14"
     },
@@ -2174,7 +2178,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 586,
+      "lines": 616,
       "callers": {
         "make": [
           "land-check",
@@ -2182,12 +2186,14 @@
         ],
         "scripts": [
           "scripts/known_reds.py",
+          "scripts/land_precheck.py",
           "scripts/land_train.py",
           "scripts/tests_cmd.py",
           "scripts/tip_audit.py"
         ],
         "tests": [
           "scripts/tests/test_land_check.py",
+          "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_land_train.py"
         ],
         "docs": [
@@ -2205,7 +2211,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "land_gate": {
       "role": "gate",
@@ -2232,6 +2238,31 @@
         "via": "`make land-gate`"
       },
       "last_change": "2026-12-15"
+    },
+    "land_precheck": {
+      "role": "gate",
+      "owner": "landing",
+      "lines": 360,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_check.py"
+        ],
+        "tests": [
+          "scripts/tests/test_land_precheck.py"
+        ],
+        "docs": [
+          "docs/harness/LANDING.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_land_precheck.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_check.py"
+      },
+      "last_change": "2026-12-18"
     },
     "land_train": {
       "role": "gate",
@@ -2601,7 +2632,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/explain_targets.py"
+        "via": "import from scripts/reachable_graph.py"
       },
       "last_change": "2026-12-16"
     },
@@ -2770,7 +2801,7 @@
       "test": "scripts/tests/test_mutation_probe.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_test_value.py"
+        "via": "import from scripts/kill_map.py"
       },
       "last_change": "2026-12-15"
     },
@@ -3555,6 +3586,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/land_precheck.py",
           "scripts/land_train.py"
         ],
         "tests": [
@@ -3573,7 +3605,7 @@
       "test": "scripts/tests/test_rederive.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_size_pins.py"
+        "via": "import from scripts/land_precheck.py"
       },
       "last_change": "2026-12-17"
     },
@@ -3600,7 +3632,7 @@
       "test": "scripts/tests/test_rederive_docs.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_size_pins.py"
+        "via": "import from scripts/rederive.py"
       },
       "last_change": "2026-12-18"
     },
@@ -4134,6 +4166,7 @@
         "scripts": [],
         "tests": [
           "scripts/tests/test_check_sizes_write_tree.py",
+          "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_land_train_derived_docs.py",
           "scripts/tests/test_size_pins.py"
         ],
@@ -4158,11 +4191,14 @@
         "make": [
           "verify-static-changed"
         ],
-        "scripts": [],
+        "scripts": [
+          "scripts/land_precheck.py"
+        ],
         "tests": [
           "scripts/tests/test_static_changed.py"
         ],
         "docs": [
+          "docs/harness/LANDING.md",
           "docs/projection-layer-design.md"
         ],
         "ci": []
@@ -4195,6 +4231,7 @@
           "scripts/tests/test_static_delta_latent.py"
         ],
         "docs": [
+          "docs/harness/LANDING.md",
           "docs/harness/STUDIES.md",
           "docs/projection-layer-design.md",
           "docs/review-rubric.md",
@@ -4989,7 +5026,8 @@
           "verify-changed"
         ],
         "scripts": [
-          "harness/scenarios/observe.py"
+          "harness/scenarios/observe.py",
+          "scripts/land_precheck.py"
         ],
         "tests": [
           "scripts/tests/test_blind_inventory.py",

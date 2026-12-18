@@ -286,8 +286,13 @@ def _step(kind: str, argv: Sequence[str], root: Path, run: Runner, timeout: floa
     return ran, detail
 
 
-def pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
+def pins(root: Path = ROOT, run: Runner = proc.run, pins_only: bool = False) -> tuple[int, str]:
     """Re-derive the pins and prove the tree did not move: a stale pin is rewritten and red.
+
+    `pins_only` is `scripts/land_precheck.py`'s mode: the tree-derived pins (census, `EXPECTED`,
+    reachable) without `rederive`'s two commit-pinned steps (the report page and the wall stamps),
+    which a merged tree owes to the lander's next step and which cost 150-280 s here. The gate's
+    own call is unchanged and still the full re-derivation.
 
     The tree must be clean before `rederive.py` runs: a re-derivation committed mid-dirty would
     fold a lane's uncommitted edit into a pin. On a clean tree an idempotent re-derive leaves the
@@ -296,15 +301,29 @@ def pins(root: Path = ROOT, run: Runner = proc.run) -> tuple[int, str]:
     """
     if dirty(root, run):
         return 1, "tree is dirty — commit first, then re-derive the pins"
-    ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
-    if ran.code != 0:
-        tail = (ran.stdout + "\n" + ran.stderr).strip().splitlines()
-        return ran.code, tail[-1][:160] if tail else f"rederive exited {ran.code}"
+    code, said = 0, ""
+    if pins_only:
+        # `scripts/rederive.py` is at its recorded budget, so the mode lives in the caller that
+        # asked for it: `land_precheck.tree_pins` calls rederive's own three tree-derived steps.
+        import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+
+        code, said = land_precheck.tree_pins(root)
+    else:
+        ran = run((sys.executable, "scripts/rederive.py"), cwd=root, timeout=600)
+        code = ran.code
+        if code != 0:
+            tail = (str(ran.stdout) + "\n" + str(ran.stderr)).strip().splitlines()
+            said = tail[-1][:160] if tail else f"rederive exited {code}"
+    # The diff is read before the exit code: a pin the run rewrote is the answer a lander can act
+    # on (the file, named), and a hand-decision refusal is the same run's second half.
     diff = git(root, "diff", "--name-only", run=run)
-    moved = [one for one in diff.stdout.splitlines() if one.strip()]
+    moved = [one for one in str(diff.stdout).splitlines() if one.strip()]
     if moved:
         return 1, f"stale pin(s) rewritten ({', '.join(moved)}) — commit the re-derivation"
-    return 0, "pins match this tree (rederive byte-identical)"
+    if code != 0:
+        return code, said or f"rederive's tree-derived pins exited {code}"
+    mode = " --pins-only" if pins_only else ""
+    return 0, f"pins match this tree (rederive{mode} byte-identical)"
 
 
 def is_code(path: str) -> bool:
@@ -573,12 +592,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--suite", action="store_true", help="run scripts/tests and write the receipt"
     )
+    parser.add_argument(
+        "--precheck",
+        action="store_true",
+        help="the fast merged-tree precheck before the suite (scripts/land_precheck.py): six "
+        "bounded stages, stopping at the first red; --base is the pre-merge sha",
+    )
     args = parser.parse_args(argv)
-    if args.suite and args.lane:
-        print("land-check: exit 2 — NOT MEASURED: --suite and --lane are different modes")
+    modes = [on for on in (args.suite, bool(args.lane), args.precheck) if on]
+    if len(modes) > 1:
+        print("land-check: exit 2 — NOT MEASURED: --suite, --lane, --precheck differ in mode")
         return NOT_MEASURED
     if args.suite:
         return run_suite()
+    if args.precheck:
+        import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+
+        return land_precheck.run_precheck(args.base)
     return run_checks(args.base, lane=args.lane)
 
 
