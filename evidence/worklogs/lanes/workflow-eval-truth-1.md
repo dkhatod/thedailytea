@@ -3,6 +3,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-18T20:14:18Z", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git fetch origin land/final5; git rev-parse origin/land/final5", "exit": 0, "why": "floor"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/workflow-eval-truth-1 /tmp/wt-wet1 origin/land/final5", "exit": 0, "why": "lane-start"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_workflow_eval.py -q", "exit": 0, "why": "baseline"}
@@ -108,6 +109,9 @@ reviews/*.json and first-parent git history at floor 8b4a44baa. Baseline: 13 pas
    with `floor_metrics` (rules.json) and a refreshed `workflow_eval_floor_snapshot.json`.
 
 ## 9. Honest numbers
+
+**Provenance note:** the LOG block opens with the first clock reading I observed (`date -u`,
+2026-12-18T20:14:18Z); the lane itself started earlier, untimed, and no minute is invented for it.
 
 - 3 red-first tests failed before the implementation and pass after: **evidenced** (red commit
   ffc7b8181, green commit 95acd6857, 16 passed).
