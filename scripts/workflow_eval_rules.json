@@ -74,7 +74,7 @@
       "metric": "wall_cost.seconds_total",
       "direction": "max",
       "limit": 300.0,
-      "why": "floor measured 445.4 s total across the four walls (sabotage 286.9 s dominates)",
+      "why": "floor measured 448.7 s total across the four walls (sabotage 286.9 s dominates)",
       "floor_metrics": [
         "wall_cost.seconds_total",
         "wall_cost.walls.sabotage.seconds"
