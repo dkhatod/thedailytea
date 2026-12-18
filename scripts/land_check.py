@@ -664,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--precheck",
         action="store_true",
-        help="the fast merged-tree precheck before the suite (scripts/land_precheck.py): six "
+        help="the fast merged-tree precheck before the suite (scripts/land_precheck.py): seven "
         "bounded stages, stopping at the first red; --base is the pre-merge sha",
     )
     args = parser.parse_args(argv)

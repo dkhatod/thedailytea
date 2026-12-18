@@ -1,0 +1,4 @@
+{
+  "_doc": "Reasoned conflict resolutions for scripts/merge_audit.py. One row per hunk a merge dropped on purpose: branch (the lane label the audit printed), path, hunk (1-based; omit for the whole path), date, and a why a reviewer can argue with. A row without a why refuses the audit (exit 2).",
+  "overrides": []
+}
