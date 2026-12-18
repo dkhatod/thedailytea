@@ -17,12 +17,11 @@ not use (`nice`) still reaches the policy, so a future rung is data plus nothing
 
 from __future__ import annotations
 
+import fcntl
 import os
-import select
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
+from typing import BinaryIO, cast
 
 import pytest
 
@@ -43,6 +42,7 @@ def _root_conftest():
     return module
 
 
+from harness.core import proc  # noqa: E402 - after the sys.path insert
 from harness.core.capacity import ENV_RUNG_KEYS  # noqa: E402 - after the sys.path insert
 from harness.core.capacity_profile import (  # noqa: E402 - after the sys.path insert, on purpose
     DEFAULT_PROFILE,
@@ -303,48 +303,29 @@ def test_the_printed_policy_line_names_the_source_of_each_rung(policy: Path) -> 
 
 #: The real guard, so the profile/env gap is proved through admission and not only the loader.
 _GUARD = ROOT / "scripts" / "memguard.sh"
-_HOLDER = """
-import sys, time
-from pathlib import Path
-sys.path.insert(0, {repo!r})
-from harness.core.capacity import Policy, reserve
-policy = Policy(cpu_budget=1, wait_s=30, load_ceiling=1e9)
-with reserve(1, "holder", policy=policy, root=Path({root!r})) as res:
-    print("held", res.weight, flush=True)
-    time.sleep(10)
-"""
 
 
-def _holder(root: Path) -> subprocess.Popen[str]:
-    source = _HOLDER.format(repo=str(ROOT), root=str(root))
-    return subprocess.Popen(
-        [sys.executable, "-c", source],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
+def _hold_one_slot(runs: Path) -> BinaryIO:
+    """Hold slot-1 from this process: the guard is another process, so flock blocks it."""
+    slots = runs / ".capacity"
+    slots.mkdir(parents=True, exist_ok=True)
+    handle = (slots / "slot-1.lock").open("wb")
+    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return handle
 
 
-def _held(child: subprocess.Popen[str]) -> None:
-    ready = select.select([child.stdout], [], [], 20)[0] if child.stdout else []
-    line = child.stdout.readline() if ready and child.stdout else ""
-    assert line.startswith("held"), (line, child.stderr.read() if child.stderr else "")
-
-
-def _guard(runs: Path, extra: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def _guard(runs: Path, extra: dict[str, str]) -> proc.Ran:
     env = {
         "MEMGUARD_RECEIPTS": str(runs / "receipts.jsonl"),
         "MEMGUARD_QUIET": "1",
         "VISIBILITY_HOME": str(runs),
-        "HOME": os.environ.get("HOME", tempfile.gettempdir()),
+        "HOME": os.environ.get("HOME", str(runs)),
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         **extra,
     }
-    return subprocess.run(
+    return proc.run(
         ["sh", str(_GUARD), "512", "30", "sh", "-c", "exit 0"],
         env=env,
-        capture_output=True,
-        text=True,
         timeout=120,
     )
 
@@ -364,32 +345,30 @@ def test_a_profile_cpu_budget_reaches_admission_so_a_weight_two_run_queues_on_a_
         'profile = "laptop-shared"\n[profile.laptop-shared]\ncpu_budget = 1\n',
         encoding="utf-8",
     )
-    holder = _holder(runs)
+    holder = _hold_one_slot(runs)
     try:
-        _held(holder)
         done = _guard(runs, {"MEMGUARD_CAPACITY_POLICY": str(one_slot), "MEMGUARD_WEIGHT": "2"})
     finally:
-        holder.kill()
-        holder.wait(timeout=20)
-    assert done.returncode == 75, (done.returncode, done.stderr)
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        holder.close()
+    assert done.code == 75, (done.code, done.stderr)
     assert "refused after 1 s" in done.stderr, done.stderr
-    assert "holder=1" in done.stderr, done.stderr
+    assert "cpu 1/1" in done.stderr, done.stderr
 
 
 def test_a_personal_env_rung_reaches_admission_from_one_env_var(tmp_path: Path) -> None:
     """`MEMGUARD_CPU_BUDGET`: one personal env var, no committed file, same admission."""
     runs = tmp_path / "runs"
-    holder = _holder(runs)
+    holder = _hold_one_slot(runs)
     try:
-        _held(holder)
         done = _guard(
             runs,
             {"MEMGUARD_CPU_BUDGET": "1", "MEMGUARD_WAIT_S": "1", "MEMGUARD_WEIGHT": "2"},
         )
     finally:
-        holder.kill()
-        holder.wait(timeout=20)
-    assert done.returncode == 75, (done.returncode, done.stderr)
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        holder.close()
+    assert done.code == 75, (done.code, done.stderr)
     assert "refused after 1 s" in done.stderr, done.stderr
 
 
@@ -399,10 +378,10 @@ def test_load_profile_reads_the_policy_file_once(
     opens: list[Path] = []
     original = Path.open
 
-    def counting(self: Path, *args: object, **kwargs: object):
+    def counting(self: Path, mode: str = "r"):
         if self.resolve() == policy.resolve():
             opens.append(self)
-        return original(self, *args, **kwargs)  # pyrefly: ignore[no-matching-overload] - pass-through
+        return original(self, mode)
 
     monkeypatch.setattr(Path, "open", counting)
     load_profile("laptop-shared", policy, environ={})
@@ -422,7 +401,7 @@ def test_admission_and_conftest_agree_on_the_same_number_from_env(
     monkeypatch.setenv("MEMGUARD_MAX_NJOBS", "1")
     loaded = load_profile()
     assert loaded.policy.cpu_budget == 5
-    assert conftest.pytest_xdist_auto_num_workers(None) == 1  # pyrefly: ignore[bad-argument-type]
+    assert conftest.pytest_xdist_auto_num_workers(cast(pytest.Config, None)) == 1
     argv, jobs, capped = rewrite_njobs(["pytest", "-n", "4", "x.py"], loaded.policy)
     assert jobs == 1 and capped and "-n" in argv and "1" in argv
     assert clamp_weight(4, loaded.policy) == 4

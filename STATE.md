@@ -15,6 +15,12 @@
   then passed (exit 75, `refused after 1 s`, `holder=1`). Load: 1.702 ms/load plain, 1.986 ms with
   `MEMGUARD_CPU_BUDGET=5` (200 loads in one `uv run python -c`).
 
+## Wall fixes after first refresh
+- parity: moved whole() pyrefly ignore out (cast Any) and deleted its stale table row; removed new
+  test no-matching-overload ignore; replaced new raw subprocess spawns with too many count by
+  house `proc.run` + fcntl slot lock, so spawn-pins and suppression counts are unchanged.
+- parity 77 passed; parameter-proofs 17 proved 0 red; capacity tests 55 passed.
+
 ## Next command
 - `make walls-refresh ARGS=--detach` after this commit; commit only `scripts/tip_stamps.json`;
   `uv run python scripts/rederive.py`; `make tip-audit ARGS=--require-tip`; `make verify-changed

@@ -41,7 +41,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, get_type_hints
+from typing import Any, cast, get_type_hints
 
 #: The ceiling the design suggests (`0.35 x nproc`), printed beside the policy so the number the
 #: owner would set is visible rather than folklore. It is NOT the default: see the docstring.
@@ -111,7 +111,7 @@ def whole(key: str, value: object) -> int:
     clamp off with no line printed (§64). One spelling, three rungs.
     """
     try:
-        return max(1, int(value))  # pyrefly: ignore[bad-argument-type] - int() is the check
+        return max(1, int(cast(Any, value)))  # int() is the check
     except (TypeError, ValueError):
         raise ValueError(f"{key} must be a whole number, not {value!r}") from None
 
