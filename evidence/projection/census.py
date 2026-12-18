@@ -216,8 +216,10 @@ PAGE_HALVES: tuple[str, ...] = (
 EXPLAIN_GATE = "sabotage"
 
 #: Page byte baselines `census.py` does not re-run, recorded from clean worktrees at the doc's
-#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B,
-#: 83 checks) is exact where the tree is clean; **four** entries below are **observed ranges
+#: header sha: `explain` is re-measured live by `measure_pages`; only `tip-audit` (413 B) is exact
+#: where the tree is clean and its `tip-audit checks` denominator is derived live from
+#: `tip_audit.checked_count()` (the same six checks the walls page grades), never a recorded
+#: integer another lane must hand-bump; **four** entries below are **observed ranges
 #: across clean worktrees** and **two** are **path-printing** (store a constant plus a path
 #: factor). `scorecard` reads `harness-local/` worklogs (the 8 600 floor assumes a coworktree
 #: clean worktree that carries `harness-local/`; a bare `git worktree add` gives 7 904 B, below
@@ -233,12 +235,19 @@ RECORDED_BASELINES: dict[str, object] = {
     "selftest brief": {"min": 630, "max": 858},
     "selftest full": {"min": 4702, "max": 5067},
     "tip-audit": 413,
-    "tip-audit checks": 83,
     "scorecard json": {"min": 8600, "max": 8710},
     "test-taxonomy report": {"fixed": 2197, "path_factor": 2},
     "quick": {"min": 35900, "max": 36400},
     "value-report refusal": {"fixed": 442, "path_factor": 1},
 }
+
+
+class PageMeasures(TypedDict):
+    """What `measure_pages` derives live: page bytes, the explain catalogue and the walls count."""
+
+    bytes: dict[str, int]
+    explain_catalogue: dict[str, int]
+    tip_audit_checks: int
 
 
 class SplitRow(TypedDict):
@@ -460,7 +469,23 @@ def flag_count(flag: str) -> int:
     return len(ran.stdout.split())
 
 
-def measure_pages() -> dict[str, object]:
+def tip_audit_checks() -> int:
+    """The walls page's clean-tree denominator, from the page's own six checks.
+
+    `tip_audit.checked_count` runs the same checks the page grades (catalogue anchors, census
+    witnesses, agree, shared, reachability pin and suite). A lane that adds a sabotage catalogue
+    or parameter-proofs row therefore moves this pin through `rederive.py`; the census writer
+    owns the number and `projection_quotes.py` re-quotes the doc from `census.json`.
+    """
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import tip_audit  # pyrefly: ignore[missing-import]  # sibling scripts at this tree
+
+    return tip_audit.checked_count(ROOT)
+
+
+def measure_pages() -> PageMeasures:
     """Re-measure the cheap deterministic page baselines (`explain`) and its catalogue header."""
     bytes_out: dict[str, int] = {}
     brief = ""
@@ -484,7 +509,11 @@ def measure_pages() -> dict[str, object]:
     if found:
         keys = ("gates", "targets", "with_entry", "aliases", "non_gate", "unclassified")
         catalogue = dict(zip(keys, (int(g) for g in found.groups()), strict=True))
-    return {"bytes": bytes_out, "explain_catalogue": catalogue}
+    return {
+        "bytes": bytes_out,
+        "explain_catalogue": catalogue,
+        "tip_audit_checks": tip_audit_checks(),
+    }
 
 
 @dataclass
@@ -736,7 +765,11 @@ def main() -> int:
         "view_groups": view_groups(orphans),
         "wall_inputs": wall_input_counts(in_universe),
         "flags": {"json": flag_count("--json"), "brief": flag_count("--brief")},
-        "byte_baselines": {**RECORDED_BASELINES, **pages["bytes"]},  # type: ignore[dict-item]
+        "byte_baselines": {
+            **RECORDED_BASELINES,
+            **pages["bytes"],
+            "tip-audit checks": pages["tip_audit_checks"],
+        },
         "explain_catalogue": pages["explain_catalogue"],
         "counts": {
             "universe": len(found),

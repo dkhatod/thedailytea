@@ -140,7 +140,7 @@ named patterns.
 | `scripts/trial_report.py` | 694 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 579 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 490 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 406 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
+| `scripts/view.py` | 400 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
 
 ### one-offs (27)
 

@@ -146,7 +146,7 @@
     "registry",
     "tip_stamps"
    ],
-   "lines": 613,
+   "lines": 634,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -1821,7 +1821,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 406,
+   "lines": 400,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
@@ -3090,7 +3090,6 @@
    "max": 5067
   },
   "tip-audit": 413,
-  "tip-audit checks": 83,
   "scorecard json": {
    "min": 8600,
    "max": 8710
@@ -3109,7 +3108,8 @@
   },
   "explain brief": 378,
   "explain map": 20179,
-  "explain one gate": 1337
+  "explain one gate": 1337,
+  "tip-audit checks": 83
  },
  "explain_catalogue": {
   "gates": 49,
@@ -3133,7 +3133,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41635,
+  "orphan_lines": 41629,
   "views_without_ir": 0
  }
 }

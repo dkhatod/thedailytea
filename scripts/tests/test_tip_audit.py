@@ -274,6 +274,35 @@ def test_the_default_page_carries_the_pin_verdict_out_of_main(monkeypatch, capsy
     )
 
 
+def test_the_derived_check_count_sums_the_checks_and_moves_with_a_catalogue_row(
+    tmp_path, monkeypatch
+) -> None:
+    """`checked_count` is the page's clean denominator: a new catalogue row moves it by one.
+
+    Red first against the hand-recorded pin: the six checks are counted from the findings they
+    record, so `anchors` turns a seventh catalogue row into a seventh finding without anyone
+    editing the census writer. The five other checks are stubbed here; the census writer test
+    drives the real ones through a scratch tree.
+    """
+    seen: list[str] = []
+
+    def quiet(name: str):
+        def run(audit, root=tip_audit.ROOT) -> None:
+            seen.append(name)
+            audit.ok(name, "stub")
+
+        return run
+
+    for name in ("census", "agree", "shared", "reachability", "suite_green"):
+        monkeypatch.setattr(tip_audit, name, quiet(name))
+    root = _tree(tmp_path)
+    monkeypatch.setattr(tip_audit, "_catalogue", lambda: ([_row()], {}, ()))
+    assert tip_audit.checked_count(root) == 6
+    monkeypatch.setattr(tip_audit, "_catalogue", lambda: ([_row(), _row()], {}, ()))
+    assert tip_audit.checked_count(root) == 7
+    assert seen == ["census", "agree", "shared", "reachability", "suite_green"] * 2
+
+
 def test_an_argument_is_a_refusal() -> None:
     """A mode nobody audited must not print a green: the tool has one page and its two modes."""
     assert tip_audit.main(["--only", "anchors"]) == 2

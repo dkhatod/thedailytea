@@ -140,13 +140,7 @@ def _census_verdict(_root: Path = ROOT) -> int:
 
 def _audit() -> tip_audit.Audit:
     """The five checks and the staleness certificate, run the way `tip_audit.main` runs them."""
-    audit = tip_audit.Audit()
-    tip_audit.anchors(audit)
-    tip_audit.census(audit)
-    tip_audit.agree(audit)
-    tip_audit.shared(audit)
-    tip_audit.reachability(audit)
-    tip_audit.suite_green(audit)
+    audit = tip_audit.run_checks()
     tip_audit.certs(audit)
     return audit
 

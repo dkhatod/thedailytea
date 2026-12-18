@@ -548,6 +548,28 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
         )
 
 
+def run_checks(root: Path = ROOT) -> Audit:
+    """The six tree checks the walls page grades, before `certs` adds one red per stale wall.
+
+    One call site for the page (`main`), the view (`view._audit`) and the census writer
+    (`checked_count`), so a check added here moves all three and none can count a shorter list.
+    """
+    audit = Audit()
+    for check in (anchors, census, agree, shared, reachability, suite_green):
+        check(audit, root)
+    return audit
+
+
+def checked_count(root: Path = ROOT) -> int:
+    """The walls page's clean-tree denominator: how many findings those six checks record.
+
+    `evidence/projection/census.py` reads this instead of a hand-recorded count, so a new
+    sabotage catalogue or parameter-proofs row moves the pin through `rederive.py` instead of
+    leaving a recorded number stale until a clean-tree run reads the page.
+    """
+    return len(run_checks(root).findings)
+
+
 def render(audit: Audit) -> str:
     """The audit: the verdict line first, then what disagrees, then one metrology line per wall."""
     stale = sum(1 for one in audit.walls if one[3] == "STALE")
@@ -602,9 +624,8 @@ def main(argv: list[str]) -> int:
         return 2
     if argv and argv[0] in WRITING:
         return tip_stamps.main(argv)
-    audit = Audit()
-    for check in (anchors, census, agree, shared, reachability, suite_green, certs):
-        check(audit)
+    audit = run_checks()
+    certs(audit)
     print(render(audit))
     return 1 if audit.failures or not audit.staleness_checked else 0
 
