@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "instrument": "workflow_eval",
-  "as_of": "2026-12-18T11:15:58Z",
+  "as_of": "2026-12-18T14:44:34Z",
   "as_of_date": "2026-12-18",
   "ref": "origin/land/final5",
-  "tip": "08386e4eb4e1050a255c8a8462cfd3cd5adccb03",
+  "tip": "3b048f13b75ec76854f1a7ec4e139bedaf06e0a3",
   "source": "tracked floor-metrics extract of the shipped shared snapshot",
   "metrics": {
     "debt": {
@@ -14,26 +14,26 @@
         "open": 22
       },
       "sizes": {
-        "named_debt": 30,
+        "named_debt": 29,
         "over_budget": 0,
-        "over_ceiling": 30,
+        "over_ceiling": 29,
         "unrecorded_over_ceiling": 0
       }
     },
     "docs": {
       "expired": 0,
-      "unverified": 602,
+      "unverified": 645,
       "verified_pages": 16
     },
     "escapes": {
-      "per_landed_lane": 0.404,
-      "post_receipt_fixes": 23
+      "per_landed_lane": 0.544,
+      "post_receipt_fixes": 31
     },
     "hygiene": {
-      "branches": 980,
-      "free_disk_gb": 12.9,
-      "lane_branches": 833,
-      "worktrees": 410
+      "branches": 990,
+      "free_disk_gb": 68.4,
+      "lane_branches": 846,
+      "worktrees": 228
     },
     "landing": {
       "batch_size_mean": 6.33,
@@ -43,24 +43,24 @@
       "landings_measured": 57
     },
     "lanes": {
-      "awaiting_rereview": 25,
-      "oldest_waiting_days": 1.7
+      "awaiting_rereview": 18,
+      "oldest_waiting_days": 0.31
     },
     "reviews": {
-      "blocked": 45,
-      "blocker_rate": 0.283,
-      "family_count": 104,
-      "rereview_families": 43,
-      "rereview_rate": 0.4135,
-      "total": 159
+      "blocked": 48,
+      "blocker_rate": 0.2824,
+      "family_count": 111,
+      "rereview_families": 47,
+      "rereview_rate": 0.4234,
+      "total": 170
     },
     "wall_cost": {
-      "refreshes_measured": 23,
-      "refreshes_per_landing": 0.404,
-      "seconds_total": 547.3,
+      "refreshes_measured": 27,
+      "refreshes_per_landing": 0.474,
+      "seconds_total": 467.8,
       "walls": {
         "sabotage": {
-          "seconds": 409.7
+          "seconds": 302.1
         }
       }
     }

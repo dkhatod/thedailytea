@@ -66,7 +66,7 @@ say so.
 `scripts/workflow_eval_rules.json` holds every threshold (`metric`, `direction`, `limit`, `why` beside
 the measured floor value, `floor_metrics` = the snapshot paths `why` cites, `brief` = the recommended rot
 brief) and the rot-row -> metric map. `scripts/workflow_eval_floor_snapshot.json` is the tracked
-floor-metrics extract of the shipped snapshot (`as_of 2026-12-18T11:15:58Z`, 33 `floor_metrics` paths):
+floor-metrics extract of the shipped snapshot (`as_of 2026-12-18T14:44:34Z`, 33 `floor_metrics` paths):
 `test_workflow_eval.py` reads that extract so the why-drift guard runs in CI and fresh clones instead of
 skipping when the untracked shared store is absent, and it fails when any number in `why` no longer matches
 the floor snapshot at its printed precision, so a floor value cannot drift. When the shared store is
