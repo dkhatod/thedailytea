@@ -73,3 +73,20 @@ new framework: 60 lines, stdlib only.
 3. When land moves mid-lane, merge the new tip before trusting a `verify-changed` red that names a
    base-red test; reproduce it on a clean floor worktree first.
 
+## 9. Final verification at the merged tip (`9c079cb3b`)
+
+Rebased the single fix commit onto `origin/land/final5` @ `9c079cb3b` (land-74; conflicts only in
+derived pins and STATE — derived resolved to the new tip then re-derived). Red-first test re-run
+before the fix: both new tests failed with the old `PASS` rows (`0 introduced, 0 pre-existing`, exit
+2 beside all three tools). Mutation removing the current guard again made both fail in 0.05 s;
+restored clean. Real bare worktree of the lane commit with no synced `.venv`: `static_delta.py`
+exited 2 with `NOT-MEASURED — the current side of format (exit 2), pyrefly (exit 2), ruff (exit 2)
+could not run` and printed no PASS.
+
+`rederive.py` also exposed a worktree quirk: the tracked `frontend/node_modules` symlink pointed at
+another lane's `/private/tmp/wt-ad2/frontend/node_modules`; census included `frontend/node_modules/`
+only while that target resolved, so the committed census (129) disagreed with a clean HEAD worktree
+(128). Re-ran census/rederive with the target gone and committed the clean 128; all 10
+`test_projection_census.py` tests pass at the final code commit.
+
+
