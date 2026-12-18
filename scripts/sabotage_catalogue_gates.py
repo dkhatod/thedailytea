@@ -654,5 +654,18 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the old sentence: any deletion fell back whatever surviving statements named the "
         "path. A renamed test that still imports the deleted module belongs to the selection.",
     ),
+    Entry(
+        name="context-map-check",
+        guard="Makefile::SCOPED_STATIC::uv run python scripts/context_map.py --check",
+        target="evidence/context-map.json",
+        find='  "schema": 1,',
+        replace='  "schema": 99,',
+        gate="make verify-static-changed BASE=HEAD",
+        expect="context-map: STALE",
+        note="the tracked router is a fact about this tree and no gate read it: 25 of 35 "
+        "visibility.data_edges rows were stale at 08386e4eb. One drifted field in the stored map "
+        "must red the lane's gate; the 0-changed arm runs the check because a map is not a "
+        "python file.",
+    ),
     *PLUGIN_EDGE_ENTRIES,
 )

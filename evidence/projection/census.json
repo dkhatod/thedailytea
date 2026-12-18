@@ -2750,7 +2750,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 41,
+   "paths": 42,
    "universe": 6,
    "command": "make sabotage",
    "declared": [
@@ -2766,6 +2766,7 @@
     "backend/tests/test_architecture.py",
     "docs/README.md",
     "docs/extension-seams.md",
+    "evidence/context-map.json",
     "evidence/projection/census.json",
     "harness/__init__.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
@@ -3121,7 +3122,7 @@
   "explain brief": 378,
   "explain map": 20179,
   "explain one gate": 1337,
-  "tip-audit checks": 87
+  "tip-audit checks": 88
  },
  "explain_catalogue": {
   "gates": 49,

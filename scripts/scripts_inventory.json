@@ -3945,7 +3945,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 658,
+      "lines": 671,
       "callers": {
         "make": [],
         "scripts": [
