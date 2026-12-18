@@ -40,15 +40,16 @@ Worklog: `evidence/worklogs/lanes/scripts-registry-gate-1-pass2.md`.
    its test and row; pointer style kept.
 3. **HOWTO ordering sentence:** both copies name the scripts census step before `census`.
 
-## Checks at `756b2e81b` (derived pins final, tree clean)
+## Checks (measured at 756b2e81b and re-run at cf0ffba14; this STATE commit moves no code or pin)
 - `scripts_inventory.py --gate` rc 0: 192 top-level, all registered, ceiling holds, inventory
   current; register `base_ceiling 186`, `ceiling 192`, **6** dated `[[raise]]` rows (2026-12-17).
 - `scripts/tests/test_scripts_inventory.py`: **18 passed** (17 + the new base-pin test) + siblings
   `test_rederive_docs test_projection_census test_reachable test_agent_context_layers
   test_blind_inventory test_scripts_package test_explain_targets` all green.
 - `test_land_train_derived_docs.py`: 19 passed.
-- `rederive.py` exit 0 — every pin matches this tree, `walls-refresh: 0 of 4 wall(s) to re-read at
-  756b2e81b`.
+- `rederive.py` exit 0 at cf0ffba14 — every pin matches this tree, `walls-refresh: 0 of 4
+  wall(s) to re-read` (sabotage was re-read once at d91568a7b after the worklog landed: 59/59 guards
+  bit; report page unchanged).
 - `check_sizes.py --changed dc03238a2`: rc 0 — 7 files checked, **0 over budget**, 1 over ceiling
   named debt (`evidence/projection/census.py` 777/700 at its 777 budget).
 - `verify-static-changed BASE=dc03238a2`: green for 7 files.
