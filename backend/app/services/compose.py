@@ -46,13 +46,12 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Mapping
-from datetime import datetime, tzinfo
+from collections.abc import Awaitable, Callable, Mapping
+from datetime import datetime
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.compose_families import OnStage
 from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
@@ -66,20 +65,24 @@ from app.composition.pipeline import (
 from app.composition.recovery import Revised, recover
 from app.composition.release import release_duplicates
 from app.composition.sketch import sketch_pool
-from app.core.schedule import parse_timezone
 from app.repositories.editions import (
     EditionReadRepo,
     EditionWriteRepo,
     PoolCandidate,
     Profile,
 )
-from app.repositories.errors import NotFoundError
 from app.repositories.page_plans import EditionPagePlanRepo
-from app.repositories.profiles import ProfileRepository
 from app.services import curated_compose
-from app.services.compose_result import Composed as Composed
-from app.services.compose_result import evaluation_key as evaluation_key
 from app.services.compose_sections import probe_pages, quiet_notes, section_fill
+from app.services.compose_types import (
+    Composed as Composed,
+)
+from app.services.compose_types import (
+    _owner_timezone as _owner_timezone,
+)
+from app.services.compose_types import (
+    evaluation_key as evaluation_key,
+)
 from app.services.edition_header import edition_header
 from app.services.edition_rows import cut_row, item_row
 from app.services.edition_writer import write_edition
@@ -94,27 +97,12 @@ COMPOSER_VERSION = "8"
 MAX_ITEMS_PER_EDITION = 200
 
 
-async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | None:
-    """The owner's timezone, so the agenda groups by their day (design §5.6).
-
-    `users.timezone` is the authority, read through the already-scoped
-    repository. A profile's schedule copy may be stale; it is no longer read.
-    The answer is frozen with the edition: a past edition never re-groups.
-    """
-    try:
-        name = await ProfileRepository(session, user_id=profile.user_id).owner_timezone()
-        return parse_timezone(name)
-    except (NotFoundError, ValueError):
-        return None
-
-
 class ComposeService:
     """Composes one edition for one paper. The session's transaction is the
     caller's; `compose()` writes everything and returns the edition id."""
 
-    def __init__(self, session: AsyncSession, on_stage: OnStage | None = None) -> None:
+    def __init__(self, session: AsyncSession) -> None:
         self._session = session
-        self._on_stage = on_stage
         self._reads = EditionReadRepo(session)
         self._writes = EditionWriteRepo(session)
 
@@ -130,6 +118,7 @@ class ComposeService:
         now: datetime,
         trigger: str,
         request_key: str | None = None,
+        after_plan: Callable[[Composed], Awaitable[None]] | None = None,
     ) -> uuid.UUID:
         """Compose one edition and write it.
 
@@ -137,10 +126,15 @@ class ComposeService:
         id): a retry of the same act returns the prior edition instead of
         printing a second issue (slice C). Without a key, every call is its
         own act, as before.
+
+        `after_plan` runs once the plan is decided and only when this call will write an edition
+        (a retry of an already-committed act returns the prior edition without calling it). The
+        worker's page-need join point rides here: it pays the pictures the plan prints into the
+        address-keyed facts store and changes nothing about the plan, so the edition this call
+        writes is the plan that was already decided.
         """
-        return await self.persist(
-            await self.plan(profile_id, now=now, trigger=trigger), request_key=request_key
-        )
+        composed = await self.plan(profile_id, now=now, trigger=trigger)
+        return await self.persist(composed, request_key=request_key, after_plan=after_plan)
 
     async def plan(
         self,
@@ -541,7 +535,7 @@ class ComposeService:
         """
         run = await curated_compose.CuratedComposeService(
             self._session, user_id=profile.user_id
-        ).run(profile, now=now, fullest_desk=fullest_desk, on_stage=self._on_stage)
+        ).run(profile, now=now, fullest_desk=fullest_desk)
         plans = run.plans
         return Composed(
             edition_id=run.edition_id,
@@ -574,12 +568,18 @@ class ComposeService:
             evaluation_key=evaluation_key(run.frozen_layout, run.frozen_sources),
         )
 
-    async def persist(self, composed: Composed, *, request_key: str | None = None) -> uuid.UUID:
+    async def persist(
+        self,
+        composed: Composed,
+        *,
+        request_key: str | None = None,
+        after_plan: Callable[[Composed], Awaitable[None]] | None = None,
+    ) -> uuid.UUID:
         """Write a decided edition. One transaction, as before: a crash before
         the commit loses the whole edition; the caller commits or rolls back.
 
         A retry of an already-committed act (same `request_key`) returns the
-        prior edition before any write: nothing is written.
+        prior edition before any write: nothing is written, and `after_plan` is not called.
         """
         if request_key is not None:
             prior = await self._writes.find_publication(
@@ -587,6 +587,8 @@ class ComposeService:
             )
             if prior is not None:
                 return prior
+        if after_plan is not None:
+            await after_plan(composed)
         edition_id = await write_edition(
             self._writes,
             composed,

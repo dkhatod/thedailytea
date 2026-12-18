@@ -256,7 +256,7 @@ def test_the_plate_is_scaled_down_to_the_plate_ceiling(
 ) -> None:
     """`minmax@325#0`, `minmax@326#0`: `plate_w = min(width, cap)`, and the height keeps ratio."""
     tools_file([_row(_model(tmp_path, "photo.onnx"))], plate_max_px=100)
-    cut = matte.matte_of(matte.tools().rows[0], _png(400, 200))
+    cut = matte.measure_plate(matte.tools().rows[0], _png(400, 200))
     assert cut is not None
     assert (cut.px_w, cut.px_h) == (100, 50)
 
@@ -266,7 +266,7 @@ def test_a_picture_smaller_than_the_ceiling_keeps_its_own_width(
 ) -> None:
     """`minmax@325#0` the other way: below the ceiling the plate is the picture, not the cap."""
     tools_file([_row(_model(tmp_path, "photo.onnx"))], plate_max_px=100)
-    cut = matte.matte_of(matte.tools().rows[0], _png(50, 40))
+    cut = matte.measure_plate(matte.tools().rows[0], _png(50, 40))
     assert cut is not None
     assert (cut.px_w, cut.px_h) == (50, 40)
 
@@ -276,7 +276,7 @@ def test_a_plate_is_never_thinner_than_one_pixel(
 ) -> None:
     """`literal@326#0`: `max(1, round(...))` — a 400x1 picture prints, it does not round to 0."""
     tools_file([_row(_model(tmp_path, "photo.onnx"))], plate_max_px=100)
-    cut = matte.matte_of(matte.tools().rows[0], _png(400, 1))
+    cut = matte.measure_plate(matte.tools().rows[0], _png(400, 1))
     assert cut is not None
     assert (cut.px_w, cut.px_h) == (100, 1)
 
@@ -287,7 +287,7 @@ def test_a_row_whose_model_is_missing_is_never_run(
     """`early-return@316#0`: an absent model is a refusal, not a forward on a missing file."""
     tools_file([_row("not-on-this-machine.onnx")])
     monkeypatch.setattr(matte, "_alpha", lambda *args: pytest.fail("the pass must not run"))
-    assert matte.matte_of(matte.tools().rows[0], _png(20, 20)) is None
+    assert matte.measure_plate(matte.tools().rows[0], _png(20, 20)) is None
 
 
 class _NoPixels:
@@ -318,11 +318,11 @@ def test_a_picture_with_no_pixels_is_refused_not_divided_by(
     tools_file([_row(_model(tmp_path, "photo.onnx"))])
     monkeypatch.setattr(Image, "open", lambda *args, **kwargs: _NoPixels(width, height))
     monkeypatch.setattr(matte, "_alpha", lambda *args: pytest.fail("the pass must not run"))
-    assert matte.matte_of(matte.tools().rows[0], b"the decoder's own bytes") is None
+    assert matte.measure_plate(matte.tools().rows[0], b"the decoder's own bytes") is None
 
 
-def test_a_session_takes_at_most_four_threads(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`minmax@283#0`, `minmax@283#1`: the bound is `max(1, min(4, cpus))`, not the machine.
+def test_a_session_takes_at_most_eight_threads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`minmax@283#0`, `minmax@283#1`: the bound is `max(1, min(8, cpus))`, not the machine.
 
     The runtime is faked here (a stub in `sys.modules`), so this proves the bound we state to
     onnxruntime, not that onnxruntime honours it.
@@ -345,5 +345,5 @@ def test_a_session_takes_at_most_four_threads(monkeypatch: pytest.MonkeyPatch) -
         matte._session("a-model.onnx")
     finally:
         matte.release()
-    assert seen["threads"] == max(1, min(4, os.cpu_count() or 1))
+    assert seen["threads"] == max(1, min(8, os.cpu_count() or 1))
     assert seen["arena"] is False, "one matte's arena must not stack behind the next"

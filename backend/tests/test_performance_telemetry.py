@@ -116,7 +116,7 @@ async def test_first_edition_connects_source_spans_to_job(monkeypatch):
         kwargs["on_stage"](source_id, "fetch", 20, "ok")
 
     monkeypatch.setattr("app.worker._refresh", refresh)
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", AsyncMock())
+    monkeypatch.setattr("app.worker.pay_first_edition", AsyncMock())
     monkeypatch.setattr(
         "app.services.compose.ComposeService.compose", AsyncMock(return_value=uuid.uuid4())
     )

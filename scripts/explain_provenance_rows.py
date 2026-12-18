@@ -168,6 +168,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("pictures-probe", "harness-local/cache/pictures-probe", 0, "manual"),
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
     Provenance("grab-probe", "none", 0, "manual"),
     Provenance(

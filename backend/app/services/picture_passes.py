@@ -14,87 +14,22 @@ the cut-out's, made where the run is made (`services/ingest.py`) so a run states
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.core.upscale import MAX_ENLARGED_PER_RUN as MAX_ENLARGED_PER_RUN
-
-#: How many pictures one run may cost a subject pass. The model is 100 ms a picture on this machine,
-#: so the ceiling is a small fixed slice of a run, not a share of it. A picture past it states no
-#: subject: the slot is nullable, and a poster falls back to its maskless layout.
-MAX_SUBJECTS_PER_RUN = 8
-
-
-class SubjectBudget:
-    """One run's allowance of subject passes, counted so a run can say what it did not read."""
-
-    def __init__(self, max_reads: int = MAX_SUBJECTS_PER_RUN, max_enlarged: int = 4) -> None:
-        self._max = max(0, max_reads)
-        self.reads = 0
-        self._max_enlarged = max(0, max_enlarged)
-        self.enlarged = 0
-
-    def admit_enlargement(self) -> bool:
-        """Whether this run may spend one enlargement (a poster candidate costs ~1 s)."""
-        if self.enlarged >= self._max_enlarged:
-            return False
-        self.enlarged += 1
-        return True
-
-    def admit(self) -> bool:
-        """Whether this run may spend one subject pass."""
-        if self.reads >= self._max:
-            return False
-        self.reads += 1
-        return True
-
-    def stats(self) -> dict[str, int]:
-        return {"subjects": self.reads, "enlarged": self.enlarged}
-
-
-class MatteBudget:
-    """One run's allowance of cut-outs: a count per row, and the run's own seconds ceiling.
-
-    Two ceilings, both rows: a row states how many pictures of its kind one run may cut
-    (`max_per_run`: 4 for a photograph at ~11 GB, 8 for drawn art at ~2 GB) and the tools file
-    states what the run may spend in wall-clock seconds. An admission is spent on the attempt, not
-    on the success: a model that fails still cost its seconds, and a budget that forgets that is
-    not a budget. A repeat costs nothing (the digest cache answers before the budget is asked).
-    """
-
-    def __init__(self, max_seconds: float | None = None, max_per_row: int | None = None) -> None:
-        from app.core.matte import tools
-
-        self._max_seconds = tools().max_seconds if max_seconds is None else max(0.0, max_seconds)
-        # A caller that already narrowed the set to what a page prints states its own ceiling: the
-        # rows' caps are an ingest run's (one source's leads), not a printed night's (a plan's set).
-        self._cap = max_per_row
-        self._per_row: dict[str, int] = {}
-        self.seconds = 0.0
-        self.made = 0
-        self.refused = 0
-
-    def admit(self, row: Any) -> bool:
-        """Whether this run may spend one matte pass of this row's model."""
-        cap = row.max_per_run if self._cap is None else max(0, self._cap)
-        if self.seconds >= self._max_seconds or self._per_row.get(row.model, 0) >= cap:
-            self.refused += 1
-            return False
-        self._per_row[row.model] = self._per_row.get(row.model, 0) + 1
-        return True
-
-    def spend(self, seconds: float, *, made: bool = True) -> None:
-        """Record what one pass cost: a picture that failed still spent its time."""
-        self.seconds += max(0.0, float(seconds))
-        self.made += 1 if made else 0
-
-    def stats(self) -> dict[str, Any]:
-        return {
-            "cut-outs": self.made,
-            "seconds": round(self.seconds, 1),
-            "refused": self.refused,
-            "per_model": dict(self._per_row),
-        }
+from app.services.picture_budgets import (
+    MAX_ENLARGED_PER_RUN as MAX_ENLARGED_PER_RUN,
+)
+from app.services.picture_budgets import (
+    MAX_SUBJECTS_PER_RUN as MAX_SUBJECTS_PER_RUN,
+)
+from app.services.picture_budgets import (
+    MatteBudget as MatteBudget,
+)
+from app.services.picture_budgets import (
+    SubjectBudget as SubjectBudget,
+)
 
 
 @dataclass
@@ -110,6 +45,11 @@ class DecodePasses:
     subject: SubjectBudget = field(default_factory=SubjectBudget)
     matte: MatteBudget = field(default_factory=MatteBudget)
     owed_cutouts: bool = False
+    #: Whether this run may spend the matting model at all. A slice that does not owes the
+    #: cut-out still: `owes_cutout` keeps it a question until a run that spends one answers it.
+    cutouts: bool = True
+    #: Whether this run may spend the upscaler on a poster candidate.
+    enlarge: bool = True
 
     def owes_cutout(self, picture: dict[str, Any], *, lead: bool = True) -> bool:
         """Whether this picture still owes a cut-out offer or a stated reason for having none."""
@@ -123,7 +63,8 @@ class DecodePasses:
         facts = picture.get("picture_facts")
         if not isinstance(facts, dict):
             return True
-        return "cutout" not in facts and "cutout_absent" not in facts
+        # A dumped record states both keys; "no answer yet" is a null value, not a missing key.
+        return facts.get("cutout") is None and facts.get("cutout_absent") is None
 
 
 def _state_enlargement(
@@ -338,16 +279,48 @@ def _state_cutout(
     if row is None:
         _state_absence(picture, why or "not_eligible")
         return
+    if not passes.cutouts:
+        # The run does not spend the matting model: nothing stated, so the picture still owes a
+        # cut-out answer to a pass that does (D237).
+        return
     key = matting.digest(row.model, body)
     store = CutoutStore.at()
     stored = store.read(key)
     if stored is None:
+        from app.services.picture_admission import admit_peak
+        from app.services.picture_owed_state import DEFER_SECONDS, OwedStateStore, cutout_params
+
+        owed_key = url if isinstance(url, str) and url else key
+        ledger = OwedStateStore.at()
+        prior = ledger.read(owed_key, cutout_params(row.model))
+        if prior is not None and not prior.may_attempt():
+            # A deferred or failed key waits for its retry clock: the reason is already stated,
+            # and a second attempt inside the clock would burn a run for the same answer.
+            return
+        gate = admit_peak(row.peak_mb)
+        if not gate.admitted:
+            # The machine lacks the headroom this row's stated `peak_mb` budgets (12,000 MB for
+            # a photograph, measured 13.6 GB RSS): defer before the forward instead of being
+            # OOM-killed. Nothing is stated about the picture, so the cut-out stays owed and
+            # the reason is recorded on the attempt ledger with a retry clock.
+            ledger.record_deferred(
+                owed_key,
+                cutout_params(row.model),
+                gate.reason or {"kind": "picture", "code": "memory_headroom", "params": {}},
+                retry_after=time.time() + DEFER_SECONDS,
+            )
+            return
         if not passes.matte.admit(row):
             _state_absence(picture, "over_budget")
             return
         measured = matting.matte_of(row, body)
         if measured is None:
             passes.matte.spend(0.0, made=False)
+            OwedStateStore.at().record_failure(
+                owed_key,
+                cutout_params(row.model),
+                {"kind": "picture", "code": "no_subject", "params": {"model": row.model}},
+            )
             _state_absence(picture, "no_subject")
             return
         passes.matte.spend(measured.seconds)
@@ -371,6 +344,11 @@ def _state_cutout(
             _state_absence(picture, "provenance_inconsistent")
             return
     _state_offer(picture, fact)
+    from app.services.picture_owed_state import OwedStateStore, cutout_params
+
+    OwedStateStore.at().record_success(
+        url if isinstance(url, str) and url else key, cutout_params(row.model)
+    )
 
 
 def _provenance_on_hit(

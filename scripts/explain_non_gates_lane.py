@@ -13,13 +13,17 @@ The line between the tables is **what a lane reaches for beside its editor**: th
 answer "does this already exist / where is it measured / where does this string appear / what
 does this setting change" - `find`, `measure`, `search`, `config`, and `concepts`, the ledger the
 first and last of those read - the premise
-check it arrives holding (`brief-check`), and the reports over what the harness has measured
-about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`). Every
-one's answer is a table, and a non-zero
+check it arrives holding (`brief-check`), the reports over what the harness has measured
+about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`) - and
+the probes that answer with evidence on a seeded pool rather than a verdict (`pictures-probe`).
+Every one's answer is a table or a measurement, and a non-zero
 exit is a refusal or a red on its own artefact (a missing argument, a queue that would not be the
 rule), not a verdict on the product. `lake`, the other report, is an `Alias` of `adoption`'s own
 entry in `scripts/explain_targets.py`: its recipe is `adoption`'s verbatim, so it has no row of
-its own here. The product's non-gates stay next door.
+its own here. The product's non-gates stay next door (`engine-ab` is there because it measures the
+product's own compose cost). Ruling (lane/visuals-10x-2, 2026-12-18): a probe's row stays here and
+this line names probes, because `explain_non_gates.py` sits at its 700-line budget; moving
+`pictures-probe` beside `engine-ab` waits for that table's split.
 
 Nothing in this file is code: it is the declaration that `explain_targets.census()` reads through
 `explain_non_gates.NON_GATES`.
@@ -42,6 +46,17 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "a measurement, not a verdict: it needs a seeded scratch DB and the live origins, "
             "and the answer is the table it prints, never the exit code"
+        ),
+    ),
+    NonGate(
+        target="pictures-probe",
+        does=(
+            "drives one issue through the worker path on a scratch pool and prints the picture "
+            "pipeline's worst-first leaderboard: stage ms, per-model ms, decoded vs placed"
+        ),
+        because=(
+            "an evidence run on a seeded pool, not a verdict: the answer is the leaderboard and "
+            "its raw JSON, and the exit only says whether the worker job raised"
         ),
     ),
     NonGate(

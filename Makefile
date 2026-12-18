@@ -468,6 +468,21 @@ bench:
 eval:
 	uv run python scripts/probes/eval.py $(ARGS)
 
+# The picture-pipeline probe (scripts/probes/pictures_probe.py). One issue through the worker path,
+# instrumented: where the picture stage's milliseconds go (decode / subject mask / text detect /
+# matte / upscale), how many pictures were decoded against how many the composed page placed, and
+# the worst-first leaderboard. A scratch DB seeded from the dev pool is the protocol
+# (records/studies/data/visuals-10x-2026-12-17/seed.py); it refuses the dev `dailytea` database.
+#
+#   make pictures-probe                                 # a first edition on a cold scratch pool
+#   make pictures-probe ARGS="--mode first-pool"        # the frozen pool, no refresh
+#   make pictures-probe ARGS="--mode ingest"            # the scheduled ingest's background pass
+#   make pictures-probe ARGS="--json --compare BASE.json"   # raw result + base -> tip table
+PICTURES_PROBE_OUT ?= harness-local/cache/pictures-probe
+.PHONY: pictures-probe
+pictures-probe:
+	uv run python scripts/probes/pictures_probe.py --out $(PICTURES_PROBE_OUT) $(ARGS)
+
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already
 # written the answer to disk. These three read it and answer in about a second.

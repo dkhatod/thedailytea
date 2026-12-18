@@ -277,3 +277,11 @@ the ignore.
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
+**Provisional — a probe's explain row lives in the lane table, not the product table (18 December
+2026).** The review of `lane/visuals-10x-1` found `pictures-probe` classified in
+`scripts/explain_non_gates_lane.py` while its sibling probe `engine-ab` sits in
+`scripts/explain_non_gates.py`, and the lane table's own docstring drew the line at look-ups and
+reports; the row was put there because the product table sat at its 700-line budget. Ruling:
+`pictures-probe` stays in the lane table and the docstring now names evidence runs on a seeded pool;
+moving it beside `engine-ab` waits for the product table's split. **Provisional** until that split
+lands, when the two probes should sit together.

@@ -111,7 +111,12 @@ GRANDFATHERED: dict[str, tuple[int, str]] = {
 #: other in history on purpose: the five were `_TEST` sites that handed back a `CompletedProcess`
 #: their tests read, and `proc.run`'s `Ran` was the refactor that made them convertible -- so the
 #: raise bought time and this pays it, rather than the pin becoming a place to put a spawn.
-OUTSIDE_PINS: dict[str, int] = {"harness": 112, "backend": 14, "root": 0}
+#: `backend` read 14 until lane/visuals-10x-2 put the 13.6 GB `birefnet-portrait` forward in a
+#: child process (`app/core/matte_process.py::run`, one `subprocess.Popen`): a child process is the
+#: fix for a model whose memory the worker must not hold, so the site stays and the pin moves to 15
+#: in the same commit; the test that exercises it asks the child for its peak through an env file
+#: rather than spawning a second time.
+OUTSIDE_PINS: dict[str, int] = {"harness": 112, "backend": 15, "root": 0}
 
 _UNPINNED_DIRS = frozenset({"scripts", "harness-local"})
 

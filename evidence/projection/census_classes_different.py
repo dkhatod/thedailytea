@@ -35,6 +35,10 @@ DIFFERENT: dict[str, tuple[str, str]] = {
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
+    "scripts/probes/pictures_probe.py": (
+        "different",
+        "picture-pipeline probe rig: one issue through the worker, worst-first leaderboard",
+    ),
     "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
     "scripts/export_faces.py": (
         "different",

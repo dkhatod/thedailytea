@@ -64,25 +64,22 @@ async def _drive_ingest(monkeypatch: pytest.MonkeyPatch, job: _Job, pay_owed: As
 
 @pytest.mark.asyncio()
 async def test_a_scheduled_ingest_maintains_pictures_off_the_path(monkeypatch):
-    """A scheduled ingest just fed the debt: it pays a slice off the reader's path."""
-    from app.services.picture_owed import OWED_PER_INGEST
-
+    """A scheduled ingest just fed the debt: it pays the background slice off the reader's path."""
     pay_owed = AsyncMock()
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
+    monkeypatch.setattr("app.worker.pay_background", pay_owed)
     await _drive_ingest(monkeypatch, _job(1, "schedule", source=True), pay_owed)
     pay_owed.assert_awaited_once()
     call = pay_owed.await_args
     assert call is not None
-    kwargs = call.kwargs
-    assert kwargs["limit"] == OWED_PER_INGEST
-    assert kwargs["user_id"] is not None
+    assert call.kwargs["user_id"] is not None
 
 
 @pytest.mark.asyncio()
 async def test_a_manual_ingest_pays_nothing(monkeypatch):
     """A manual 'Fetch now' is the reader's request; it does not also run the background pass."""
     pay_owed = AsyncMock()
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
+    monkeypatch.setattr("app.worker.pay_background", pay_owed)
+    monkeypatch.setattr("app.worker.pay_first_edition", pay_owed)
     await _drive_ingest(monkeypatch, _job(2, "manual", source=True), pay_owed)
     pay_owed.assert_not_awaited()
 
@@ -112,23 +109,20 @@ async def _drive_compose(monkeypatch: pytest.MonkeyPatch, job: _Job, pay_owed: A
 @pytest.mark.asyncio()
 async def test_a_first_edition_compose_maintains_a_bounded_slice(monkeypatch):
     """A first edition is the one compose on the path with an empty pool, so it pays a slice."""
-    from app.services.picture_owed import OWED_PER_COMPOSE
-
     pay_owed = AsyncMock()
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
+    monkeypatch.setattr("app.worker.pay_first_edition", pay_owed)
     await _drive_compose(monkeypatch, _job(3, "manual", first_edition=True), pay_owed)
     pay_owed.assert_awaited_once()
     call = pay_owed.await_args
     assert call is not None
-    kwargs = call.kwargs
-    # The on-path allowance: the default, smaller than the background pass.
-    assert kwargs.get("limit", OWED_PER_COMPOSE) == OWED_PER_COMPOSE
+    assert call.kwargs["user_id"] is not None
 
 
 @pytest.mark.asyncio()
 async def test_a_repeat_compose_measures_nothing(monkeypatch):
     """The bloat cut: a repeat manual compose re-decodes nothing — the store is warm."""
     pay_owed = AsyncMock()
-    monkeypatch.setattr("app.worker.pay_owed_for_paper", pay_owed)
+    monkeypatch.setattr("app.worker.pay_first_edition", pay_owed)
+    monkeypatch.setattr("app.worker.pay_background", pay_owed)
     await _drive_compose(monkeypatch, _job(4, "manual"), pay_owed)
     pay_owed.assert_not_awaited()

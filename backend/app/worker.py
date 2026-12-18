@@ -29,7 +29,8 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.jobs import COMPOSE, INGEST
-from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+from app.services.picture_owed import pay_background, pay_first_edition
+from app.services.picture_page_need import page_need_hook
 from app.services.worker_refresh import (
     _fetch_one,
     _refresh,
@@ -335,7 +336,7 @@ async def _run_ingest(
     # raises for one picture, so this cannot fail the ingest.
     if job.trigger == "schedule":
         stage = time.monotonic()
-        await pay_owed_for_paper(session, user_id=user_id, http=http, limit=OWED_PER_INGEST)
+        await pay_background(session, user_id=user_id, http=http)
         rec.stage("pictures", stage, "ok")
     finished = await finish_job(
         session,
@@ -415,7 +416,7 @@ async def _run_compose(
             # A first edition is the one compose on the reader's path with an empty pool, so it
             # pays a bounded slice (ADR-0136). A repeat compose measures nothing: the store is
             # warm from the background pass that ran a lead before it (ADR-0127).
-            await pay_owed_for_paper(session, user_id=user_id, http=http)
+            await pay_first_edition(session, user_id=user_id, http=http)
             rec.stage("pictures", stage_started, "ok")
         stage = "compose"
         stage_started = time.monotonic()
@@ -424,8 +425,17 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
+        hook = (
+            page_need_hook(session, user_id=user_id, http=http, record=rec.stage)
+            if job.first_edition
+            else None
+        )
         edition_id = await ComposeService(session, on_stage=rec.sink).compose(
-            job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
+            job.profile_id,
+            now=now,
+            trigger=trigger,
+            request_key=f"job:{job.id}",
+            after_plan=hook,
         )
         rec.stage("compose", stage_started, "ok")
         rec.totals("ok")

@@ -7723,6 +7723,11 @@
             "type": "array",
             "title": "Notes"
           },
+          "owed_pictures": {
+            "type": "integer",
+            "title": "Owed Pictures",
+            "default": 0
+          },
           "page_count": {
             "anyOf": [
               {
@@ -8283,6 +8288,11 @@
             },
             "type": "array",
             "title": "Notes"
+          },
+          "owed_pictures": {
+            "type": "integer",
+            "title": "Owed Pictures",
+            "default": 0
           },
           "page_count": {
             "anyOf": [

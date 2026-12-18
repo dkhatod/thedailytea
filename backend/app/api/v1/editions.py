@@ -26,6 +26,18 @@ from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_entries import item_entry, preview_entries
 from app.api.v1.edition_lookup import router as edition_lookup_router
 from app.api.v1.edition_plan import router as edition_plan_router
+from app.api.v1.edition_http import (
+    CursorError as CursorError,
+)
+from app.api.v1.edition_http import (
+    NotFoundError as NotFoundError,
+)
+from app.api.v1.edition_http import (
+    _etag_body as _etag_body,
+)
+from app.api.v1.edition_http import (
+    _own_profile_id as _own_profile_id,
+)
 from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import edition_pages_max
 from app.core.auth import service as auth_service
@@ -56,6 +68,7 @@ from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
 from app.services.layouts import validate_layout, without_legacy_feed_keys
+from app.services.picture_page_need import printed_owed
 
 # The questions a preview answers (ADR-0047). `today` is the paper as the next
 # edition will print it; `fullest` is each section with the window and the seen
@@ -90,41 +103,6 @@ router.include_router(edition_plan_router)
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"
 _IMMUTABLE_CACHE = "private, max-age=3600, immutable"
-
-
-class CursorError(AppError):
-    """An opaque cursor that does not decode."""
-
-    code = "invalid_cursor"
-    http_status = 400
-
-
-class NotFoundError(AppError):
-    """No row, or no row for this user — deliberately the same.
-
-    404, never 403: a caller cannot probe for the existence of another
-    user's resource (docs/auth-and-api.md §3). The scope is in the WHERE
-    clause, so an unowned row is simply not found.
-    """
-
-    code = "not_found"
-    http_status = 404
-
-    def __init__(self, resource: str = "resource") -> None:
-        super().__init__(f"{resource} not found")
-        self.resource = resource
-
-
-async def _own_profile_id(session: AsyncSession, user_id: uuid.UUID, profile_id: uuid.UUID) -> str:
-    """404 (never 403) when the paper is not the caller's, and the engine that prints it."""
-    row = await session.execute(
-        text("SELECT composer FROM profiles WHERE id = :p AND user_id = :u"),
-        {"p": profile_id, "u": user_id},
-    )
-    composer = row.scalar_one_or_none()
-    if composer is None:
-        raise NotFoundError("profile")
-    return cast("str", composer)
 
 
 @router.post("/profiles/{profile_id}/editions")
@@ -404,6 +382,15 @@ async def get_edition(
     generations = {r[0]: int(r[1]) for r in generation_rows.all()}
     read_generation = generations.get("user", 0)
     paper_generation = generations.get(f"paper:{edition['profile_id']}", 0)
+    plan_rows = await session.execute(
+        text(
+            "SELECT page_plan FROM edition_page_plans"
+            " WHERE user_id = :u AND edition_id = :id ORDER BY frame_id"
+        ),
+        {"id": edition_id, "u": user.id},
+    )
+    plans: list[Any] = [edition["composer_plan"], *(row[0] for row in plan_rows.all())]
+    plans.extend({"picture": entry.image} for entry in entries if entry.image)
     body = EditionDetailResponse(
         id=str(edition_id),
         profile_id=str(edition["profile_id"]),
@@ -424,6 +411,7 @@ async def get_edition(
             edition["frozen_layout"], {entry.section_key for entry in entries}
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
+        owed_pictures=printed_owed(*plans),
         read_generation=read_generation,
         paper_generation=paper_generation,
     )
