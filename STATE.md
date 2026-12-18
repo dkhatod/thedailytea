@@ -1,41 +1,30 @@
-# STATE — lane plan-gzip-q-precedence-1 (direct API /plan honours Accept-Encoding q-values)
+# STATE — lane plan-gzip-q-precedence-1-pass2 (middleware accepts wildcard/case headers; RFC q grammar)
 
-Base = `origin/land/final5` @ `9c079cb3b` (merged into the lane after f23b7beef); branch
-`lane/plan-gzip-q-precedence-1`; worktree `/tmp/wt-pgq1`; worklog
-`evidence/worklogs/lanes/plan-gzip-q-precedence-1.md`. Skip OptMem. No merge/push;
+Base = `origin/land/final5` @ `9c079cb3b` (already ancestor of lane start); branch
+`lane/plan-gzip-q-precedence-1-pass2`; worktree `/tmp/wt-pgq1p2`; worklog
+`evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md`. Skip OptMem. No merge/push;
 land-suite/verify-fast/verify-full never run.
 
 ## Decisions
-- One Accept-Encoding parser in `backend/app/http_caching.py` (`accepts_gzip` + `_q_value`):
-  explicit `gzip` beats `*`; `gzip;q=0`, `gzip;q=0, identity`, `gzip;q=0, *` are identity;
-  `*`, `gzip;q=0.5`, `*;q=0, gzip;q=0.5` are gzip; absent header is identity.
-- `edition_plan.py` calls `accepts_gzip`; the `_wants_gzip` substring helper is gone. Strong
-  per-coding ETag + 304 rules untouched.
-- `app/http_compression.py` outer `_AcceptEncodingPreference` rewrites a refused header to
-  `identity` before stock Starlette `GZipMiddleware`, so identity plan bytes keep their identity
-  strong ETag and other JSON reads honour q=0.
-- Frontend `acceptsGzip` aligned to the same precedence (brief premise corrected) with vitest cases.
-- Docs: `docs/auth-and-api.md` q-value rule; `docs/composition-engine.md` citation
-  `edition_plan.py:147-180` after line shift.
+- `_AcceptEncodingPreference` normalises every present `Accept-Encoding` through
+  `app.http_caching.accepts_gzip`: accepted -> `gzip`, refused -> `identity`; absent stays absent.
+  Stock Starlette `GZipMiddleware` now honours `*`, `br, *`, `*;q=0, gzip;q=0.5`, `GZIP` and
+  keeps `gzip;q=0, *` identity on `GET /v1/editions/{id}`.
+- Python `_q_value` uses RFC 9110 qvalue grammar `0(.[0-9]{0,3})?` / `1(.0{0,3})?` via
+  `re.fullmatch`; frontend `quality()` uses the same regex and mirrors trim/parse. Malformed
+  `0x1`, `.5`, `0.1234`, `1.001`, `2` are identity in both.
+- Tests: middleware wildcard/case matrix + `*` proof on edition (weak shared tag) and `/plan`
+  (strong gzip tag); mirrored q-grammar cases in backend and `httpCache.test.ts`; docs sentence
+  names normalisation. Vulture floor red documented pre-existing at 9c079cb3b, not fixed.
 
 ## Last thing that worked
-- Owning tests on merged tree: 28 passed in 13.41 s (test_edition_plan_wire, test_edition_plan_api,
-  test_edition_read_path); frontend 3 files / 23 passed; sizes, static_delta, seam green; vulture
-  red is 8 pre-existing NEW findings reproduced on base 9c079cb3b; stale doc citation fixed.
-- Mutations red: parser back to substring, middleware guard removed, frontend old loop.
-
-## Last thing that worked
-- `rederive.py` at commit 231c96ef7 updated concepts (1201 shared / 2737 indexed, new
-  `accepts_gzip` with 2 consumers); report/stamps skipped while the tree was dirty.
-
-## Last thing that worked
-- `rederive.py` at 5fb0967dd re-read stale walls (parameter-proofs 80.9 s, scenarios 8.6 s) and
-  signed `scripts/tip_stamps.json` at 5fb0967dd; every other pin green.
-
-## Last thing that worked
-- `rederive.py` at 99c615c1a: every pin green; walls-refresh re-read stale sabotage 60/60 guards
-  in 248.9 s and signed `scripts/tip_stamps.json` at 99c615c1a.
+- Commit bc51e1c6f: owning backend 29 passed in 11.43 s; frontend 24 passed / 3 files in 214 ms.
+- Mutations red: middleware refusal-only (2 failed), frontend Number (1 failed), Python float
+  (1 failed). Sizes 5 changed / 0 over; static_delta PASS; seam exit 0.
+- `verify-static-changed BASE=9c079cb3b` exit 2 at vulture @60: 8 NEW + 8 stale reproduced on
+  clean floor `/tmp/pgq-base-check` (removed).
 
 ## Next command
-- Commit `scripts/tip_stamps.json`, worklog and STATE; rerun `rederive.py` on the clean tip
-  (expect no changes), then `make tip-audit ARGS=--require-tip` and report.
+- Commit worklog + STATE; run `uv run python scripts/rederive.py` at the clean tip, commit any
+  generated pins; rerun to confirm clean; run `make tip-audit ARGS=--require-tip` (expect lander
+  suite receipt red only) and `make log-lint` own; report.
