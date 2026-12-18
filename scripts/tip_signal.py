@@ -113,4 +113,3 @@ def signal(root: Path | None = None) -> int:
         "scripts/tip_stamps.json matches every wall's input digest"
     )
     return 0
-

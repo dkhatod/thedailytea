@@ -85,8 +85,8 @@ def skip_refusal(run_id: str | None) -> str:
     if not run_id:
         return ""
     try:
-        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
         import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:

@@ -72,9 +72,8 @@ CRITERION = {
 }
 
 
-from evidence.projection.census_page_tools import PAGE_TOOLS as PAGE_TOOLS
-from evidence.projection.census_page_tools import PageTool as PageTool
-
+from evidence.projection.census_page_tools import PAGE_TOOLS as PAGE_TOOLS  # noqa: E402
+from evidence.projection.census_page_tools import PageTool as PageTool  # noqa: E402
 
 #: Stored IR each page reads: store -> regex over code (quoted literal or import, not prose).
 IR: dict[str, str] = {

@@ -5,19 +5,26 @@ sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same 
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
 copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
 `check_sizes.py --changed <base> --base <base>`, the static delta, the pins re-derived from this
-tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code. Exit 0
+tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code.
+Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
 `make land-suite` (`--suite`) is the full `scripts/tests` run on a **clean tree**, recorded as
-`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, xfail, tests, seconds, workers, run, when}`
+`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, xfail, tests, seconds,
+workers, run, when}`
 where `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
 receipt file itself excluded. Committing only the receipt therefore leaves the digest identical:
-the receipt names the tree's content, not the commit date or the receipt's own existence. The suite runs through the observer (`observe run land-suite -- <pytest argv>`): its `runs` row and
-`test_results` rows land in the lake and the receipt's counts are read back from that row; `BASE=<tip>`
-also records the landing's nodeid-level shadow selection (`observe affected --record`) at this tree's
-head sha before the suite so `make escape-rate` can join the two. A failing suite writes no receipt at
-all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
+the receipt names the tree's content, not the commit date or the receipt's own existence. The suite
+runs through the observer (`observe run land-suite -- <pytest argv>`): its `runs` row and
+`test_results` rows land in the lake and the receipt's counts are read back from that row;
+`BASE=<tip>`
+also records the landing's nodeid-level shadow selection (`observe affected --record`) at this
+tree's
+head sha before the suite so `make escape-rate` can join the two. A failing suite writes no receipt
+at
+all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the
+receipt and recomputes the digest; that check is `suite_green`
 and lives here because this module owns the receipt's shape and digest rule.
 
 The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
@@ -70,16 +77,20 @@ for _path in (str(ROOT),):
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
-from land_rows import published_run_id, run_row, skip_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    published_run_id,
+    run_row,
+    skip_refusal,
+)
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
-    DEFAULT_WORKERS,
-    DIST_FLAGS,
-    WORKERS_ENV,
+    DEFAULT_WORKERS,  # noqa: F401
+    DIST_FLAGS,  # noqa: F401
+    WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
-    clamped_workers,
+    clamped_workers,  # noqa: F401
     suite_argv,
     suite_workers,
-    worker_flags,
+    worker_flags,  # noqa: F401
 )
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 

@@ -289,7 +289,7 @@
    "lines": 221,
    "tool": "",
    "cls": "different",
-   "why": "gate: ADR index proof; exit is the verdict"
+   "why": "gate: ADR index proof; exit is verdict"
   },
   {
    "module": "scripts/arm_trace.py",
@@ -340,7 +340,7 @@
    "lines": 623,
    "tool": "",
    "cls": "different",
-   "why": "gate: unmarked comments over the area pin; exit is the verdict"
+   "why": "gate: unmarked comments; exit is verdict"
   },
   {
    "module": "scripts/check_doc_citations.py",
@@ -361,7 +361,7 @@
    "lines": 412,
    "tool": "",
    "cls": "different",
-   "why": "gate: citations name code that is still there; exit is the verdict"
+   "why": "gate: dead citations; exit is verdict"
   },
   {
    "module": "scripts/check_doc_freshness.py",
@@ -397,7 +397,7 @@
    "lines": 415,
    "tool": "",
    "cls": "different",
-   "why": "gate: a doc that lost a heading; exit is the verdict"
+   "why": "gate: doc lost heading; exit is verdict"
   },
   {
    "module": "scripts/check_examples.py",
@@ -450,7 +450,7 @@
    "lines": 300,
    "tool": "",
    "cls": "different",
-   "why": "gate: three halves of a repo-wide-search check; exit is the verdict"
+   "why": "gate: search truth halves; exit is verdict"
   },
   {
    "module": "scripts/check_sizes.py",
@@ -738,7 +738,7 @@
    "lines": 145,
    "tool": "",
    "cls": "different",
-   "why": "writes the reader's @font-face blocks and face variables from the style rows"
+   "why": "writes @font-face blocks and face vars"
   },
   {
    "module": "scripts/facts.py",
@@ -908,7 +908,7 @@
     "escalation",
     "tip_stamps"
    ],
-   "lines": 674,
+   "lines": 685,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1265,7 +1265,7 @@
    "lines": 694,
    "tool": "",
    "cls": "different",
-   "why": "source-grab instrument: per-source/per-stage timing, the worker path"
+   "why": "source-grab probe timing, worker path"
   },
   {
    "module": "scripts/probes/pictures_probe.py",
@@ -3302,7 +3302,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44151,
+  "orphan_lines": 44162,
   "views_without_ir": 0
  }
 }

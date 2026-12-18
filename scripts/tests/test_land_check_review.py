@@ -140,4 +140,3 @@ def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     out = capsys.readouterr().out
     assert "review refused" in out and "did not run" in out, out
     assert calls == []
-

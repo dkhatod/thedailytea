@@ -199,7 +199,8 @@ LANE_GATES: tuple[Gate, ...] = (
         proves=(
             "seven stages at one base, one line each with its exit code: the HEAD-stamp signal "
             "(tip_stamps --signal), the owner tests by the diff (verify-changed), the parity "
-            "trio, check_sizes --changed <base> --base <base>, the static delta, the pins re-derived from this tree "
+            "trio, check_sizes --changed <base> --base <base>, the static delta, the pins "
+            "re-derived from this tree "
             "and tip-audit --require-tip; exit 0 only when all seven are green"
         ),
         cost=(
@@ -352,7 +353,8 @@ LANE_GATES: tuple[Gate, ...] = (
         cost="about 2 s whole-tree (tokenize + a JS/svelte scanner), 0.4 s on a lane's diff",
         when=(
             "inside `make verify-static` (whole tree, counts against the pins) and "
-            "`make verify-static-changed` (added lines only, `--changed <base>` paired with `--base <base>`)"
+            "`make verify-static-changed` (added lines only, `--changed <base>` paired with "
+            "`--base <base>`)"
         ),
         sha="7de0817c8",
         prevents=(

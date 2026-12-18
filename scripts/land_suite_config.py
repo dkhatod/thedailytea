@@ -94,4 +94,3 @@ def suite_argv(
         *worker_flags(suite_workers(workers)),
     )
     return argv if junit is None else (*argv, f"--junitxml={junit}")
-

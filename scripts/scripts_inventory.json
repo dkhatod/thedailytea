@@ -1284,7 +1284,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 377,
+      "lines": 379,
       "callers": {
         "make": [],
         "scripts": [
@@ -2255,7 +2255,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 674,
+      "lines": 685,
       "callers": {
         "make": [
           "land-check",
@@ -2372,7 +2372,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 97,
+      "lines": 96,
       "callers": {
         "make": [],
         "scripts": [
@@ -4874,7 +4874,7 @@
     "tip_signal": {
       "role": "library",
       "owner": "landing",
-      "lines": 116,
+      "lines": 115,
       "callers": {
         "make": [],
         "scripts": [

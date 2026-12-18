@@ -182,23 +182,23 @@ named patterns.
 | `harness/bin/harness.py` | 51 | printer | friction, verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
 | `harness/core/capacity.py` | 697 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
-| `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is the verdict |
-| `scripts/check_comments.py` | 623 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments over the area pin; exit is the verdict |
-| `scripts/check_doc_citations.py` | 412 | printer | verify-docs, verify-static-changed | concepts, explain_tables | gate: citations name code that is still there; exit is the verdict |
+| `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
+| `scripts/check_comments.py` | 623 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
+| `scripts/check_doc_citations.py` | 412 | printer | verify-docs, verify-static-changed | concepts, explain_tables | gate: dead citations; exit is verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
-| `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: a doc that lost a heading; exit is the verdict |
+| `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: doc lost heading; exit is verdict |
 | `scripts/check_perf.py` | 389 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |
-| `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: three halves of a repo-wide-search check; exit is the verdict |
+| `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: search truth halves; exit is verdict |
 | `scripts/check_sizes.py` | 431 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
 | `scripts/edition_reel/reel.py` | 503 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
 | `scripts/evidence.py` | 298 | printer | evidence, lane-start | receipts | resolves and prints an evidence path (CLI echo) |
-| `scripts/export_faces.py` | 145 | printer | faces-check | styles | writes the reader's @font-face blocks and face variables from the style rows |
+| `scripts/export_faces.py` | 145 | printer | faces-check | styles | writes @font-face blocks and face vars |
 | `scripts/gen_schema_doc.py` | 399 | renderer | schema-doc | — | regenerates the DDL block of docs/schema.md |
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 674 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, tip_stamps | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 685 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, tip_stamps | gate runner: land-check sequences the existing verbs |
 | `scripts/land_train.py` | 677 | printer | land-train | budgets, concepts, escalation, tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/obligations_check.py` | 496 | printer | obligations | — | gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict |
@@ -207,7 +207,7 @@ named patterns.
 | `scripts/probes/compose_bench.py` | 684 | printer | bench | — | compose bench: median compose ms over a frozen pool on a throwaway DB |
 | `scripts/probes/engine_ab.py` | 641 | renderer | engine-ab | — | composition A/B rig: shoots both editions |
 | `scripts/probes/eval.py` | 197 | printer | eval | — | eval loop: scorecard, leaderboard, 10x ladder |
-| `scripts/probes/grab_probe.py` | 694 | printer | grab-probe | — | source-grab instrument: per-source/per-stage timing, the worker path |
+| `scripts/probes/grab_probe.py` | 694 | printer | grab-probe | — | source-grab probe timing, worker path |
 | `scripts/probes/pictures_probe.py` | 666 | printer | pictures-probe | — | picture-pipeline probe rig: one issue through the worker, worst-first leaderboard |
 | `scripts/quarantine.py` | 316 | renderer | flake-quarantine, verdict | collected | writes a flaky test into quarantine.toml |
 | `scripts/quick.py` | 697 | printer | quick | escalation, explain_tables | driver of the quick page; the page is quick_page.py |
