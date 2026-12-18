@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 196,
+  "count": 199,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -24,7 +24,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "package of scripts/tests/test_vulture_ratchet.py"
+        "via": "package of scripts/tests/test_workflow_eval.py"
       },
       "last_change": "2026-12-13"
     },
@@ -228,7 +228,8 @@
         ],
         "scripts": [
           "scripts/context_budget.py",
-          "scripts/context_map.py"
+          "scripts/context_map.py",
+          "scripts/workflow_eval_evidence.py"
         ],
         "tests": [],
         "docs": [
@@ -430,7 +431,8 @@
           "scripts/check_sizes_write.py",
           "scripts/size_pins.py",
           "scripts/upkeep.py",
-          "scripts/verdict.py"
+          "scripts/verdict.py",
+          "scripts/workflow_eval_evidence.py"
         ],
         "tests": [
           "scripts/tests/test_check_sizes.py",
@@ -5231,6 +5233,74 @@
         "via": ".github/workflows/nightly.yml"
       },
       "last_change": "2026-12-16"
+    },
+    "workflow_eval": {
+      "role": "view",
+      "owner": "harness",
+      "lines": 571,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_workflow_eval.py"
+        ],
+        "docs": [
+          "docs/harness/README.md",
+          "docs/harness/WORKFLOW-EVAL.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_workflow_eval.py",
+      "reached": {
+        "state": "live",
+        "via": "argv from scripts/tests/test_workflow_eval.py"
+      },
+      "last_change": null
+    },
+    "workflow_eval_evidence": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 326,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/workflow_eval.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/workflow_eval.py"
+      },
+      "last_change": null
+    },
+    "workflow_eval_page": {
+      "role": "library",
+      "owner": "harness",
+      "lines": 440,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/workflow_eval.py"
+        ],
+        "tests": [],
+        "docs": [
+          "docs/harness/WORKFLOW-EVAL.md"
+        ],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/workflow_eval.py"
+      },
+      "last_change": null
     },
     "worktree_provision": {
       "role": "library",

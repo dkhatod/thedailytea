@@ -25,6 +25,7 @@ comes back, or if a page that ships still cites the old path.
 - How is a brief shaped, and how is an owner answered? → `TEMPLATE.md`, `ANSWERING.md`
 - What are the framework and the capacity limits? → `FRAMEWORK.md`, `CAPACITY.md`
 - Where does the reader's wait go, and how far are we from 10x? → `PERF.md` (`make eval`, `make check-perf`)
+- How well is the machine running, what moved, and which rot is next? → `WORKFLOW-EVAL.md` (`uv run python scripts/workflow_eval.py`)
 
 **When something is red**
 

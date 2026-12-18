@@ -39,8 +39,8 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 196
-measured = "2026-12-17"
+ceiling = 199
+measured = "2026-12-18"
 
 [scripts]
 __init__ = { role = "library", owner = "harness" }
@@ -238,6 +238,9 @@ verify_tally = { role = "gate", owner = "landing" }
 view = { role = "view", owner = "harness" }
 vocab = { role = "gate", owner = "docs" }
 vulture_ratchet = { role = "gate", owner = "product" }
+workflow_eval = { role = "view", owner = "harness" }
+workflow_eval_evidence = { role = "library", owner = "harness" }
+workflow_eval_page = { role = "library", owner = "harness" }
 worktree_provision = { role = "library", owner = "landing" }
 
 # Raised by the floor merge at 18fa51fe7, which landed six top-level scripts while this register
@@ -282,3 +285,15 @@ why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for it
 [[raise]]
 date = "2026-12-18"
 why = "the empty-run guard split out of static_delta.py (static-delta-current-side lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the process eval instrument (workflow-eval lane): reviews/git/stamps/census/reds/worklogs -> scoreboard + delta + rot"
+
+[[raise]]
+date = "2026-12-18"
+why = "the render page split out of workflow_eval.py for the 700-line budget (workflow-eval lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the evidence-file derivations split out of workflow_eval.py for the 700-line ceiling (workflow-eval lane)"
