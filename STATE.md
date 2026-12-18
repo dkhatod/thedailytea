@@ -14,8 +14,10 @@
 - Docs: `docs/harness/WORKFLOW-EVAL.md` ledger paragraph (recorded `by_sha` proof + fallback).
 - Pass-2 worklog §3 count line corrected to 4 -> 2 awaiting_rereview / 14 superseded / 0
   unverified at the 177-review set.
-- Shared snapshot resynced with `workflow_eval --write` at the final tree; hygiene alert whys
-  now carry the rules re-measure (free_disk_gb floor 42.6, worktrees floor 271).
+- Shared snapshot resynced with `workflow_eval --write` at the final tree (wrote latest.md +
+  latest.json + snapshots/2026-12-18T224604Z.json; as_of 2026-12-18T22:46:04Z, tip 8b4a44baa);
+  hygiene alert whys now carry the rules re-measure (free_disk_gb floor 42.6, worktrees floor 271;
+  live 36.4 GB / 281 worktrees at that write, excluded from `--check` by design).
 - Worklog: `evidence/worklogs/lanes/workflow-eval-truth-1-pass3.md`.
 
 ## Checks at the final tree
@@ -24,7 +26,8 @@
   shared-snapshot copy test, absent by construction).
 - Normal worktree: `pytest scripts/tests/test_workflow_eval.py -q` — 21 passed, 0 skipped.
 - `uv run python scripts/workflow_eval.py --check` — exit 0, snapshot matches this tree.
-- `make verify-changed BASE=8b4a44baa` — rerun after the context-map commit.
+- `make verify-changed BASE=8b4a44baa` — green: 32 passed, 0 failed, 0 skipped, 4 test
+  files selected (static 22.1 s + tests 55.4 s = 80.1 s).
 - `uv run python scripts/check_sizes.py --changed --base 8b4a44baa` — exit 0, 4 changed,
   0 over budget, 0 over ceiling (test_workflow_eval.py 653/700).
 - `uv run python scripts/static_delta.py --base 8b4a44baa` — PASS (0 introduced, 11
