@@ -1,6 +1,6 @@
 # STATE — lane plan-gzip-q-precedence-1 (direct API /plan honours Accept-Encoding q-values)
 
-Base = `origin/land/final5` @ `dc03238a2`; branch `lane/plan-gzip-q-precedence-1`; worktree `/tmp/wt-pgq1`;
+Base = `origin/land/final5` @ `9c079cb3b` (merged after f23b7beef; pins to re-derive at the merged tip); branch `lane/plan-gzip-q-precedence-1`; worktree `/tmp/wt-pgq1`;
 worklog `evidence/worklogs/lanes/plan-gzip-q-precedence-1.md`. Skip OptMem. No merge/push;
 land-suite/verify-fast/verify-full never run.
 

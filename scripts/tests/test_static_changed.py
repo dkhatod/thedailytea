@@ -285,3 +285,74 @@ def test_the_scoped_gate_runs_the_spawn_register_with_no_files_selected() -> Non
     # Both arms: the 0-changed arm returns early, so a line only in the other arm is never run on
     # exactly the branch that touched no python at all but added a spawn in a fixture.
     assert recipe.count(REGISTER) == 2, recipe
+
+
+# --- the doc sweeps the lane gate runs whole-tree --------------------------------------------
+CITATION_GATE = "uv run python scripts/check_doc_citations.py"
+
+
+def test_verify_static_changed_runs_the_citation_sweep_in_both_its_arms() -> None:
+    """A bad citation in a changed doc must red the lane gate, not only verify-fast/verify-docs.
+
+    Measured 17 Dec (review `extraction-probes-1-pass2` followup 2): `verify-static-changed
+    BASE=0ddc4e9c1` was green for 51 files while `check_doc_citations.py` exited 1 on a root
+    page's citation (`STATE.md:31` -> `explain_provenance.py:569`, range past the file) and
+    `test_check_doc_citations.py` was 2 failed; only `verify-docs` and the whole suite ran the
+    sweep. Both arms need it: a docs-only commit takes the 0-python arm, where the holes in a page
+    live. Parsed rather than run, for the reason the tests above give: the behaviour is the shell
+    line, so reverting either line is the mutation this has to bite.
+    """
+    text = MAKEFILE.read_text(encoding="utf-8")
+    scoped = [line for line in text.splitlines() if line.startswith("SCOPED_STATIC = ")]
+    assert len(scoped) == 1, scoped
+    assert scoped[0].count(CITATION_GATE) == 1, (
+        f"the lane gate does not run the doc-citation sweep: {scoped[0]}"
+    )
+    recipe = text.split("\nverify-static-changed:\n", 1)[1].split("\n\n", 1)[0]
+    assert "$(call SCOPED_STATIC,$$files)" in recipe, recipe
+    assert recipe.count(CITATION_GATE) == 1, (
+        f"the 0-python arm does not run the doc-citation sweep: {recipe}"
+    )
+
+
+def _load_citation_sweep():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "check_doc_citations_for_the_lane_gate", SCRIPTS / "check_doc_citations.py"
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_bad_citation_in_a_changed_doc_reds_the_sweep_and_a_clean_one_stays_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The half the Makefile line cannot prove: the sweep's own exit code through `main()`.
+
+    `main()` is what the gate runs (floor, then scan), and it reads `ROOT` through the default
+    arguments of four readers and the floor table. Pointing those at a scratch tree with one
+    changed doc is the same input the 17 Dec review measured on the real one: `path.py:1` on a
+    two-line file is green, `path.py:99` exits 1 naming the range. A test that only parsed the
+    Makefile would stay green if the sweep began returning 0 on findings.
+    """
+    check = _load_citation_sweep()
+    (tmp_path / "backend" / "app").mkdir(parents=True)
+    (tmp_path / "backend" / "app" / "thing.py").write_text(
+        "def keep():\n    return 1\n", encoding="utf-8"
+    )
+    (tmp_path / "Makefile").write_text("verify-static-changed:\n\t@true\n", encoding="utf-8")
+    page = tmp_path / "docs" / "adr" / "0001-a-record.md"
+    page.parent.mkdir(parents=True)
+    monkeypatch.setattr(check, "FLOOR_CITATIONS", {"root": 0, "docs/": 1, "scripts/": 0})
+    for reader in (check.populations, check.read, check.scan, check.seen):
+        monkeypatch.setattr(reader, "__defaults__", (tmp_path,))
+    page.write_text("# A record\n\nthe keep (`thing.py:1`)\n", encoding="utf-8")
+    assert check.main() == 0, capsys.readouterr().err
+    page.write_text("# A record\n\nthe keep (`thing.py:99`)\n", encoding="utf-8")
+    assert check.main() == 1
+    out = capsys.readouterr().out
+    assert "thing.py:99" in out and "range past the file" in out, out

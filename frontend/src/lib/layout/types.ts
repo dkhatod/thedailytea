@@ -489,8 +489,8 @@ export interface EditionPageData {
   slug: string;
   /**
    * `editions.id`, so the reader can record that an article was opened from this paper
-   * (ADR-0096 §3c). Absent on a sample edition, which no API answers for: the reader then
-   * posts nothing, because there is no edition to record against.
+   * (ADR-0096 §3c). Absent when the reader has no edition id (the Library's article view):
+   * the reader then posts nothing, because there is no edition to record against.
    */
   editionId?: string;
   edition: Edition;

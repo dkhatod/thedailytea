@@ -14,6 +14,7 @@ never an empty table with exit 0.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, cast
@@ -115,10 +116,27 @@ def test_walls_page_is_tip_audit_page_byte_for_byte() -> None:
 
 
 def test_walls_clean_page_equals_the_recorded_baseline() -> None:
-    """On a clean tree with fresh certificates the page is the pinned 413 B / 70 checks."""
+    """Clean tree with fresh certificates: the pinned 413 B / 82 checks (59 anchors)."""
     base = _baselines()
     got = _run("scripts/view.py", "walls")
     checks = int(base["tip-audit checks"])
+    # The page's denominator is the recorded clean-tree count plus one `sha` red per wall whose
+    # certificate is not ok (`certs`), so the pin is checked on *any* tree, a lane's dirty one
+    # included. It used to be checked only where the page reads `tree clean` -- and 8 catalogue
+    # rows merged under it then moved the denominator from 70 to 78 unseen until the clean-tree CI
+    # job read the page.
+    found = re.search(
+        r"tip-audit: (\d+)/(\d+) check\(s\) pass · \d+ red · (\d+) of \d+ wall\(s\) STALE"
+        r"(?: · (\d+) hand-signed \(no verdict\))?",
+        got.stdout,
+    )
+    assert found, f"the walls page has no verdict line: {got.stdout.splitlines()[:1]}"
+    total, stale, hand = int(found.group(2)), int(found.group(3)), int(found.group(4) or 0)
+    assert total == checks + stale + hand, (
+        f"the walls page runs {total} checks; the recorded pin is {checks} plus {stale} STALE and"
+        f" {hand} hand-signed wall(s): re-record `tip-audit checks` in"
+        f" evidence/projection/census.py from a clean tree"
+    )
     if not _clean_tip_audit_page(got.stdout):
         pytest.skip("tree is dirty or a wall certificate is stale: the baseline is the clean read")
     assert f"tip-audit: {checks}/{checks} check(s) pass" in got.stdout

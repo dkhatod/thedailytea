@@ -10,8 +10,10 @@ from __future__ import annotations
 import re
 
 from ..geometry import TOLERANCE_PX
-from ..reading import LIST_GROUPS, group_of, words_of
+from ..reading import LIST_GROUPS, words_of
 from .base import Context, RuleRow, _row
+from .cover_lead import leadrepeat as leadrepeat
+from .measure import measure_off as measure_off
 
 #: A heading keeps the lines after it, and the plan draws them within this many pixels
 #: (page kit §7.3: two lines of 24).
@@ -93,32 +95,6 @@ def orphan(ctx: Context) -> list[RuleRow]:
             )
             if not kept:
                 rows.append(_row("orphan.heading", page.n, y=box.y))
-    return rows
-
-
-def leadrepeat(ctx: Context) -> list[RuleRow]:
-    """`check.mjs` `leadrepeat`: the cover prints the lead once, and not in its list (§5).
-
-    A rundown edition has no lead to print (the owner's decision of 16 November): nothing to
-    repeat, so nothing to report.
-    """
-    cover = next((page for page in ctx.plan.pages if page.role == "cover"), None)
-    if cover is None:
-        return [_row("leadrepeat.no_cover")]
-    lead = ctx.editorial.lead
-    if lead is None:
-        return []
-    rows: list[RuleRow] = []
-    marked = any(
-        box.primitive is not None
-        and box.primitive.item_id == lead
-        and group_of(box.primitive) in ("cover", "contents", "")
-        for box in ctx.boxes(cover)
-    )
-    if not marked:
-        rows.append(_row("leadrepeat.not_marked", cover.n, lead=lead))
-    if lead in cover.refs:
-        rows.append(_row("leadrepeat.listed", cover.n, lead=lead))
     return rows
 
 

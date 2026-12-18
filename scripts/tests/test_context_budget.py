@@ -167,6 +167,127 @@ def test_task_read_set_over_budget_is_red(tmp_path: Path) -> None:
     assert task["over"] is True
 
 
+def over_stack_files(**overrides: str) -> dict[str, str]:
+    """A fixture whose only over-budget fact is the always-read stack (10,000 B)."""
+    files = base_files(
+        **{
+            "AGENTS.md": "x" * 4000,
+            "docs/README.md": "x" * 5000,
+            "backend/AGENTS.md": "x" * 500,
+            "frontend/AGENTS.md": "x" * 500,
+        }
+    )
+    files.update(overrides)
+    return files
+
+
+def test_check_is_green_at_the_recorded_floor(tmp_path: Path, capsys: Any) -> None:
+    root = repo(tmp_path, over_stack_files())
+    baseline = tmp_path / "baseline.json"
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    saved = json.loads(baseline.read_text(encoding="utf-8"))
+    assert saved["schema"] == 1
+    assert saved["pinned"] == 1
+    entry = saved["violations"]["always_read"]
+    assert entry["number"] == 10000
+    for field in ("identity", "measure", "reason", "owner", "reversal"):
+        assert entry[field], f"a recorded floor row carries {field}"
+    capsys.readouterr()
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 0
+    out = capsys.readouterr().out.lower()
+    assert "floor" in out and "accepted" in out
+    assert budget.main(["--root", str(root)]) == 0
+    assert "floor" in capsys.readouterr().out.lower()
+
+
+def test_check_reds_on_a_new_violation_not_in_the_floor(tmp_path: Path, capsys: Any) -> None:
+    root = repo(tmp_path, over_stack_files())
+    baseline = tmp_path / "baseline.json"
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    write(root, "docs/big.md", "# Big\n\n" + "word " * 2000)
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "new big page")
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 1
+    out = capsys.readouterr().out.lower()
+    assert "new" in out and "l3" in out
+
+
+def test_check_reds_when_a_pinned_number_grows(tmp_path: Path, capsys: Any) -> None:
+    root = repo(tmp_path, over_stack_files())
+    baseline = tmp_path / "baseline.json"
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    write(root, "docs/README.md", "x" * 5001)
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "grow the stack")
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 1
+    out = capsys.readouterr().out.lower()
+    assert "grew" in out and "10000" in out and "10001" in out
+
+
+def test_l3_count_growth_is_red(tmp_path: Path, capsys: Any) -> None:
+    root = repo(tmp_path, base_files(**{"docs/big.md": "# Big\n\n" + "word " * 2000}))
+    baseline = tmp_path / "baseline.json"
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    saved = json.loads(baseline.read_text(encoding="utf-8"))
+    assert saved["violations"]["L3"]["number"] == 1
+    write(root, "docs/bigger.md", "# Bigger\n\n" + "word " * 2000)
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "second page without TL;DR")
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 1
+    out = capsys.readouterr().out.lower()
+    assert "grew" in out and "l3" in out
+
+
+def test_trimmed_doc_is_green_and_write_baseline_lowers(tmp_path: Path, capsys: Any) -> None:
+    root = repo(tmp_path, over_stack_files())
+    baseline = tmp_path / "baseline.json"
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    before = json.loads(baseline.read_text(encoding="utf-8"))["violations"]["always_read"]
+    write(root, "docs/README.md", "x" * 4000)
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "trim the task map")
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 0
+    capsys.readouterr()
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    lowered = json.loads(baseline.read_text(encoding="utf-8"))["violations"]["always_read"]
+    assert lowered["number"] == 9000
+    for field in ("reason", "owner", "reversal", "identity"):
+        assert lowered[field] == before[field], "lowering keeps the recorded metadata"
+    write(root, "docs/README.md", "x" * 1000)
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "trim the task map under the budget")
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 0
+    capsys.readouterr()
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    saved = json.loads(baseline.read_text(encoding="utf-8"))
+    assert saved["pinned"] == 0 and saved["violations"] == {}
+
+
+def test_write_baseline_refuses_to_add_or_grow_a_row(tmp_path: Path, capsys: Any) -> None:
+    root = repo(tmp_path, over_stack_files())
+    baseline = tmp_path / "baseline.json"
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 0
+    before = baseline.read_bytes()
+    write(root, "docs/big.md", "# Big\n\n" + "word " * 2000)
+    git(root, "add", "-A")
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 1
+    assert baseline.read_bytes() == before
+    assert "refuse" in capsys.readouterr().out.lower()
+    (root / "docs/big.md").unlink()
+    write(root, "docs/README.md", "x" * 5001)
+    git(root, "add", "-A")
+    assert budget.main(["--root", str(root), "--write-baseline", "--baseline", str(baseline)]) == 1
+    assert baseline.read_bytes() == before
+    assert "refuse" in capsys.readouterr().out.lower()
+
+
+def test_unreadable_baseline_is_not_measured_exit_2(tmp_path: Path) -> None:
+    root = repo(tmp_path, base_files())
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text("not json", encoding="utf-8")
+    assert budget.main(["--root", str(root), "--check", "--baseline", str(baseline)]) == 2
+
+
 def test_not_a_git_repo_is_not_measured_exit_2(tmp_path: Path) -> None:
     plain = tmp_path / "plain"
     plain.mkdir()

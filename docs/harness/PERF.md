@@ -1,5 +1,10 @@
 # PERF — the visible evaluation loop (measure → top row → one lever → measure → gate)
 
+**TL;DR:** `make eval` prints a scorecard (journeys × stages), a bottleneck leaderboard and a
+10x ladder for the reader's wait; rows live in `harness/perf/journeys.toml` and `make check-perf`
+gates journeys, family shares and byte rows against `scripts/perf_baseline.json` (exit 2 is NOT
+MEASURED or NOT COMPARABLE, never a silent pass; a raise needs an unexpired reason row).
+
 One command, `make eval`, answers *where does the reader's wait go, and how far are we from 10x?*
 It prints a scorecard (journeys × stages), a bottleneck leaderboard (worst measured rows first), and
 the 10x ladder (baseline → 2x → 5x → 10x, ticked at the current reading). Rows live in data

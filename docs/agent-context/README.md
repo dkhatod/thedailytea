@@ -24,6 +24,11 @@ the root, so a shorthanded directory fails until it is spelled out. `scripts/tes
 holds the headings, the paths, the deny list of root-owned rules over every `CONTEXT.md` and this index,
 and the table below.
 
+`scripts/context_budget.py` measures the layer budgets, the always-read stack and the three task
+read-sets as data; `--check` enforces the recorded never-raise floor in
+`evidence/context-budget-baseline.json` (accepted violations stay visible in the printout and the
+scoreboard, and `--write-baseline` lowers only).
+
 ## Layers
 
 | Layer | Context file | Governing doc | What it owns |

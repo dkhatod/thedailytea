@@ -41,3 +41,11 @@ class Fit(CuratedModel):
         description="The edition-wide settings tried at step 3, e.g. [0, 0.5, -0.5, 1, -1].",
     )
     penalties: dict[str, int] | None = None
+    #: The critic badness a settled paper may not exceed: `flow.compose_settle` keeps the
+    #: incumbent and states `critic.badness_floor` when a candidate crosses it. Unset until
+    #: `critic-calibration-1` states the number; the guard is inert while it is None.
+    badness_floor: float | None = Field(
+        default=None,
+        ge=0,
+        description="The provisional badness ceiling the settle guard refuses a paper above.",
+    )

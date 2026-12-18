@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1197,
-  "inline": 1527,
-  "total": 2724
+  "shared": 1200,
+  "inline": 1536,
+  "total": 2736
  },
  "concepts": [
   {
@@ -2024,7 +2024,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 213,
+   "consumers": 215,
    "lines": 207
   },
   {
@@ -2034,7 +2034,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 204,
+   "consumers": 205,
    "lines": 9
   },
   {
@@ -2044,7 +2044,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 200,
+   "consumers": 204,
    "lines": 310
   },
   {
@@ -2054,7 +2054,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 196,
+   "consumers": 202,
    "lines": 32
   },
   {
@@ -2064,7 +2064,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 117,
+   "consumers": 118,
    "lines": 235
   },
   {
@@ -2078,6 +2078,16 @@
    "lines": 346
   },
   {
+   "name": "PagePlan",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "PagePlan",
+   "area": "backend/curated",
+   "purpose": "The top-level model of the page plan contract.",
+   "consumers": 89,
+   "lines": 77
+  },
+  {
    "name": "Page",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_plan.py",
@@ -2086,26 +2096,6 @@
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
    "consumers": 87,
    "lines": 45
-  },
-  {
-   "name": "PagePlan",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "PagePlan",
-   "area": "backend/curated",
-   "purpose": "The top-level model of the page plan contract.",
-   "consumers": 85,
-   "lines": 77
-  },
-  {
-   "name": "cuts_for",
-   "kind": "function",
-   "path": "backend/app/curated/flow/book.py",
-   "symbol": "cuts_for",
-   "area": "backend/curated",
-   "purpose": "Every cut the style draws, loaded from its committed table (§2.6).",
-   "consumers": 69,
-   "lines": 3
   },
   {
    "name": "Part",
@@ -2134,7 +2124,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 54,
+   "consumers": 56,
    "lines": 4
   },
   {
@@ -2158,6 +2148,16 @@
    "lines": 2
   },
   {
+   "name": "Context",
+   "kind": "class",
+   "path": "backend/app/curated/critic/rules/base.py",
+   "symbol": "Context",
+   "area": "backend/curated",
+   "purpose": "The four documents one rule reads, and the frame they were composed for.",
+   "consumers": 36,
+   "lines": 49
+  },
+  {
    "name": "Entry",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2178,16 +2178,6 @@
    "lines": 48
   },
   {
-   "name": "Context",
-   "kind": "class",
-   "path": "backend/app/curated/critic/rules/base.py",
-   "symbol": "Context",
-   "area": "backend/curated",
-   "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 33,
-   "lines": 49
-  },
-  {
    "name": "Section",
    "kind": "class",
    "path": "backend/app/curated/flow/section_types.py",
@@ -2196,6 +2186,16 @@
    "purpose": "One section of the edition: its head (if any) and the items poured after it.",
    "consumers": 31,
    "lines": 56
+  },
+  {
+   "name": "RuleRow",
+   "kind": "class",
+   "path": "backend/app/curated/critic/rules/base.py",
+   "symbol": "RuleRow",
+   "area": "backend/curated",
+   "purpose": "One finding: which rule, which page, and why — as a structured reason.",
+   "consumers": 29,
+   "lines": 25
   },
   {
    "name": "height_of",
@@ -2236,16 +2236,6 @@
    "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
    "consumers": 28,
    "lines": 165
-  },
-  {
-   "name": "RuleRow",
-   "kind": "class",
-   "path": "backend/app/curated/critic/rules/base.py",
-   "symbol": "RuleRow",
-   "area": "backend/curated",
-   "purpose": "One finding: which rule, which page, and why — as a structured reason.",
-   "consumers": 27,
-   "lines": 25
   },
   {
    "name": "Picture",
@@ -2298,6 +2288,16 @@
    "lines": 16
   },
   {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 22,
+   "lines": 119
+  },
+  {
    "name": "Palette",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_plan.py",
@@ -2326,16 +2326,6 @@
    "purpose": "Words the paper prints, and the ledger numbers those words state.",
    "consumers": 21,
    "lines": 11
-  },
-  {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 21,
-   "lines": 119
   },
   {
    "name": "PictureCapacity",
@@ -2375,7 +2365,7 @@
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 19,
-   "lines": 204
+   "lines": 207
   },
   {
    "name": "facts_for",
@@ -2568,6 +2558,16 @@
    "lines": 52
   },
   {
+   "name": "Candidate",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Candidate",
+   "area": "backend/curated",
+   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
+   "consumers": 12,
+   "lines": 58
+  },
+  {
    "name": "Creator",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2616,6 +2616,16 @@
    "purpose": "Render a style block and wrap it as one item the flow may place.",
    "consumers": 12,
    "lines": 62
+  },
+  {
+   "name": "_row",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rules/base.py",
+   "symbol": "_row",
+   "area": "backend/curated",
+   "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
+   "consumers": 11,
+   "lines": 3
   },
   {
    "name": "Box",
@@ -2688,16 +2698,6 @@
    "lines": 3
   },
   {
-   "name": "_row",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rules/base.py",
-   "symbol": "_row",
-   "area": "backend/curated",
-   "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
-   "consumers": 10,
-   "lines": 3
-  },
-  {
    "name": "compile_effects",
    "kind": "function",
    "path": "backend/app/curated/flow/composition_effects.py",
@@ -2726,16 +2726,6 @@
    "purpose": "The share of the picture's frame the reader's `cover` crop shows at its focal.",
    "consumers": 10,
    "lines": 25
-  },
-  {
-   "name": "Candidate",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Candidate",
-   "area": "backend/curated",
-   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
-   "consumers": 9,
-   "lines": 58
   },
   {
    "name": "PicturePalette",
@@ -2898,6 +2888,16 @@
    "lines": 363
   },
   {
+   "name": "covers_for",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/covers.py",
+   "symbol": "covers_for",
+   "area": "backend/curated",
+   "purpose": "Every cover the day can draw, strongest first, from the one group that answers it.",
+   "consumers": 8,
+   "lines": 39
+  },
+  {
    "name": "keyed",
    "kind": "function",
    "path": "backend/app/curated/flow/keyed.py",
@@ -2906,6 +2906,16 @@
    "purpose": "Words plus the one number they print, or plain words when the ledger has no key.",
    "consumers": 8,
    "lines": 3
+  },
+  {
+   "name": "lead_family",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/covers.py",
+   "symbol": "lead_family",
+   "area": "backend/curated",
+   "purpose": "The chosen Look's cover group, or None when the style names no Looks.",
+   "consumers": 8,
+   "lines": 4
   },
   {
    "name": "open_desks",
@@ -3008,16 +3018,6 @@
    "lines": 24
   },
   {
-   "name": "covers_for",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/covers.py",
-   "symbol": "covers_for",
-   "area": "backend/curated",
-   "purpose": "Every cover the day can draw, strongest first, from the one group that answers it.",
-   "consumers": 7,
-   "lines": 39
-  },
-  {
    "name": "floor_quarter",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -3046,16 +3046,6 @@
    "purpose": "The page's content box for its role: a body page, or a page that prints no head.",
    "consumers": 7,
    "lines": 16
-  },
-  {
-   "name": "lead_family",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/covers.py",
-   "symbol": "lead_family",
-   "area": "backend/curated",
-   "purpose": "The chosen Look's cover group, or None when the style names no Looks.",
-   "consumers": 7,
-   "lines": 4
   },
   {
    "name": "mix",
@@ -3268,6 +3258,16 @@
    "lines": 7
   },
   {
+   "name": "floor_family",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/covers.py",
+   "symbol": "floor_family",
+   "area": "backend/curated",
+   "purpose": "The family the style marked as the day's floor.",
+   "consumers": 6,
+   "lines": 3
+  },
+  {
    "name": "folio",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/head.py",
@@ -3416,6 +3416,16 @@
    "purpose": "A paragraph the builder removed from a body, and which wrapper it repeated.",
    "consumers": 5,
    "lines": 18
+  },
+  {
+   "name": "Composed",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Composed",
+   "area": "backend/curated",
+   "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
+   "consumers": 5,
+   "lines": 21
   },
   {
    "name": "EditError",
@@ -3586,16 +3596,6 @@
    "purpose": "The one verdict, from recorded facts: a style row, a form, then the picture.",
    "consumers": 5,
    "lines": 38
-  },
-  {
-   "name": "floor_family",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/covers.py",
-   "symbol": "floor_family",
-   "area": "backend/curated",
-   "purpose": "The family the style marked as the day's floor.",
-   "consumers": 5,
-   "lines": 3
   },
   {
    "name": "format_minutes",
@@ -3788,16 +3788,6 @@
    "lines": 16
   },
   {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Composed",
-   "area": "backend/curated",
-   "purpose": "One run's answer: the paper it kept, the choice that made it, and why it was kept.",
-   "consumers": 4,
-   "lines": 21
-  },
-  {
    "name": "ContractError",
    "kind": "class",
    "path": "backend/app/curated/contracts/rules.py",
@@ -3866,6 +3856,16 @@
    "purpose": "",
    "consumers": 4,
    "lines": 10
+  },
+  {
+   "name": "Judge",
+   "kind": "class",
+   "path": "backend/app/curated/critic/checks.py",
+   "symbol": "Judge",
+   "area": "backend/curated",
+   "purpose": "The one judge, with the style's axes bound: rank plus its check findings.",
+   "consumers": 4,
+   "lines": 66
   },
   {
    "name": "LedgerNumber",
@@ -4034,6 +4034,16 @@
    "symbol": "canonical_id",
    "area": "backend/curated",
    "purpose": "The parent's series id when stated, else the row's own series id.",
+   "consumers": 4,
+   "lines": 13
+  },
+  {
+   "name": "check",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rules/__init__.py",
+   "symbol": "check",
+   "area": "backend/curated",
+   "purpose": "Every finding this plan earns, in the reference judge's order.",
    "consumers": 4,
    "lines": 13
   },
@@ -4668,16 +4678,6 @@
    "lines": 9
   },
   {
-   "name": "Judge",
-   "kind": "class",
-   "path": "backend/app/curated/critic/checks.py",
-   "symbol": "Judge",
-   "area": "backend/curated",
-   "purpose": "The one judge, with the style's axes bound: rank plus its check findings.",
-   "consumers": 3,
-   "lines": 54
-  },
-  {
    "name": "Loudness",
    "kind": "class",
    "path": "backend/app/curated/contracts/score.py",
@@ -4915,7 +4915,7 @@
    "area": "backend/curated",
    "purpose": "The whole sheet: one measurement a role, one owner a value.",
    "consumers": 3,
-   "lines": 171
+   "lines": 173
   },
   {
    "name": "Transform",
@@ -5086,16 +5086,6 @@
    "purpose": "The template the plan names, or None when the style has no template by that name.",
    "consumers": 3,
    "lines": 3
-  },
-  {
-   "name": "check",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rules/__init__.py",
-   "symbol": "check",
-   "area": "backend/curated",
-   "purpose": "Every finding this plan earns, in the reference judge's order.",
-   "consumers": 3,
-   "lines": 13
   },
   {
    "name": "check_block_needs",
@@ -5928,6 +5918,16 @@
    "lines": 21
   },
   {
+   "name": "CheckPredicate",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/judge_axis.py",
+   "symbol": "CheckPredicate",
+   "area": "backend/curated",
+   "purpose": "One typed test on a page fact, reusing the route predicate's operators.",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
    "name": "Choice",
    "kind": "class",
    "path": "backend/app/curated/contracts/shots.py",
@@ -6228,6 +6228,16 @@
    "lines": 12
   },
   {
+   "name": "Report",
+   "kind": "class",
+   "path": "backend/app/curated/critic/report.py",
+   "symbol": "Report",
+   "area": "backend/curated",
+   "purpose": "One edition's critic run: what failed, where, and what it cost.",
+   "consumers": 2,
+   "lines": 26
+  },
+  {
    "name": "ScoreSpec",
    "kind": "class",
    "path": "backend/app/curated/contracts/score.py",
@@ -6286,6 +6296,16 @@
    "purpose": "One story: its members, the principal among them, and why the others joined.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "TokenError",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/tokens_error.py",
+   "symbol": "TokenError",
+   "area": "backend/curated",
+   "purpose": "A sheet or a fragment that cannot be read as one source of truth.",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "TransformRow",
@@ -7086,6 +7106,16 @@
    "purpose": "Whether a short sentence-less line is a person's name and the role printed beside it.",
    "consumers": 2,
    "lines": 24
+  },
+  {
+   "name": "critique",
+   "kind": "function",
+   "path": "backend/app/curated/critic/report.py",
+   "symbol": "critique",
+   "area": "backend/curated",
+   "purpose": "Judge a plan, tally it, and state the readings that never fail.",
+   "consumers": 2,
+   "lines": 22
   },
   {
    "name": "crop_of",
