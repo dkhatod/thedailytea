@@ -156,7 +156,7 @@ def test_a_refused_run_records_the_wait_it_spent_before_refusing(tmp_path: Path)
                 f"with reserve(1, 'holder', policy=policy, root=Path({str(tmp_path)!r}),"
                 " load1=lambda: 0.0):\n"
                 "    print('held', flush=True)\n"
-                "    time.sleep(3)\n"
+                "    time.sleep(6)\n"
             ),
         ],
         stdout=subprocess.PIPE,
@@ -164,8 +164,10 @@ def test_a_refused_run_records_the_wait_it_spent_before_refusing(tmp_path: Path)
     )
     try:
         holder.stdout.readline() if holder.stdout else ""
+        # wait_s 2, not 1: the shell times the queue in whole seconds and a loaded machine can
+        # read a 1 s wait as 0; the row still names a wait >= 1 s that it actually watched.
         (tmp_path / "policy.toml").write_text(
-            "[capacity]\ncpu_budget = 1\nwait_s = 1\nmax_njobs = 1\n", encoding="utf-8"
+            "[capacity]\ncpu_budget = 1\nwait_s = 2\nmax_njobs = 1\n", encoding="utf-8"
         )
         receipt = tmp_path / "receipt.txt"
         rc, written = run(
