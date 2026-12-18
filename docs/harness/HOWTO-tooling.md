@@ -88,6 +88,17 @@ reports "failed (exit 2)" for the red you are quoting costs a triage pass and lo
 and if it is pre-existing *and* cheap, fix it — a branch that leaves the base red is a branch the next
 person pays for. Say which it was: introduced, pre-existing, or fixed.
 
+**A wall refresh is single-flight and safe to cancel.** `make walls-refresh` holds
+`$(git rev-parse --git-dir)/walls-refresh.lock` (`{pid, start, lane}`) for its whole run: a second
+refresh refuses with the live pid and lane, a dead pid is cleared as stale, and the lock is released
+on exit. Each wall command runs in its own process group, stopped with SIGTERM then SIGKILL after a
+short grace on signal/timeout/KeyboardInterrupt so a killed parent leaves no orphan mutating tracked
+files; `sabotage` restores its in-flight mutation on SIGTERM. A refresh signs nothing when HEAD or
+the tracked tree moved while the walls ran. For a long wall do not hold a foreground tool cap:
+`make walls-refresh ARGS=--detach` (or `uv run python scripts/tip_stamps.py --refresh --detach`)
+returns at once and prints the log path under the same git dir (`walls-refresh-*.log`); follow it
+with `tail -f <log>` and read the certificate with `make tip-audit`.
+
 **Every search excludes `.venv`, `node_modules`, `.git` and `.cache`.** One lane was killed by a
 watchdog after a repo-wide command ran 45 minutes: a search that takes minutes is a harness defect,
 not diligence. `git grep` first — tracked files only, and the fastest of them.

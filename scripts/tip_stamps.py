@@ -22,7 +22,11 @@ it signs a certificate for a wall nobody re-read here. This module is the other 
   whose run printed its own verdict is signed `state: red` or `green`, and a run that printed none
   -- a crash, a timeout, a usage error -- signs nothing and keeps its old certificate byte for
   byte. Signing happens after the loop and never inside it, so a partial refresh cannot sign for a
-  wall it did not read.
+  wall it did not read. It is safe to cancel and single-flight: the owner file in the git dir
+  refuses a second live refresh, each wall command runs in its own process group which is stopped
+  (SIGTERM, short grace, SIGKILL) on signal, timeout, KeyboardInterrupt or exception, and nothing
+  is signed when HEAD or the tracked worktree moved while the walls ran. `--refresh --detach`
+  starts the same run in a new session and prints the log path under the git dir.
 - `main` -- `--record` and `--refresh`, the two modes that write. The audit's own page stays in
   `tip_audit.py`, which delegates these two here so that a documented `make tip-audit ARGS=--record`
   keeps working.
@@ -42,9 +46,13 @@ while each was green at its own sha, and a printed warning is what a manager scr
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
 from collections.abc import Mapping
+from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -54,6 +62,7 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _path)
 
 import sabotage  # noqa: E402  # pyrefly: ignore[missing-import]
+import wall_process  # noqa: E402  # pyrefly: ignore[missing-import]
 
 if TYPE_CHECKING:  # the audit is imported at call time, so its name is needed only here
     import tip_audit
@@ -68,6 +77,16 @@ STAMPS = ROOT / "scripts" / "tip_stamps.json"
 #: refresh: the cap exists so a wedged command cannot freeze the lane that typed the remedy.
 RUN_CAP = 900.0
 
+#: How long a cancelled or timed-out wall gets to put its mutation back before its process group
+#: is killed. `make sabotage` restores from its in-memory copy on SIGTERM, so this grace is the
+#: difference between a stranded mutant and a tree restored byte for byte.
+TERM_GRACE = wall_process.TERM_GRACE
+
+#: The one-refresh owner file, inside the worktree's git dir so it is never tracked and never
+#: makes the tree dirty: `{pid, start, lane}`. A second refresh refuses while `pid` is alive; a
+#: dead pid is a stale lock and is cleared.
+LOCK_NAME = "walls-refresh.lock"
+
 
 def stamps() -> dict[str, dict[str, str]]:
     """The recorded certificates, `{wall: {sha, inputs, seconds}}`; empty when unreadable."""
@@ -79,6 +98,99 @@ def stamps() -> dict[str, dict[str, str]]:
     return (
         {k: v for k, v in walls.items() if isinstance(v, dict)} if isinstance(walls, dict) else {}
     )
+
+
+def _now() -> str:
+    """One clock reading for the owner file, ISO with local offset so a reader can compare."""
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _git_dir(root: Path) -> Path:
+    """This worktree's git dir; the lock and detached log live here, never in the tracked tree."""
+    import tip_audit  # late: the audit imports this module for the certificate it grades
+
+    out = tip_audit.git("rev-parse", "--absolute-git-dir", root=root)
+    return Path(out) if out else root / ".git"
+
+
+def _lane(root: Path) -> str:
+    """Which lane owns this refresh: the `LANE` env a lane exports, else the branch name."""
+    import tip_audit
+
+    return (
+        os.environ.get("LANE")
+        or tip_audit.git("rev-parse", "--abbrev-ref", "HEAD", root=root)
+        or "unknown"
+    )
+
+
+def _pid_alive(pid: object) -> bool:
+    """Whether `pid` is a live process: `EPERM` means alive but owned by someone else."""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _owner(path: Path) -> dict[str, object]:
+    """The owner JSON, or an empty mapping when the lock is missing, corrupt or half-written."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+class _Busy(RuntimeError):
+    """Another live refresh owns the lock; its message is the refusal a second refresh prints."""
+
+
+def _hold_lock(root: Path) -> Path:
+    """Acquire the one-refresh owner file atomically, clearing a dead owner's stale lock."""
+    path = _git_dir(root) / LOCK_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            break
+        except FileExistsError:
+            held = _owner(path)
+            pid = held.get("pid")
+            if _pid_alive(pid):
+                raise _Busy(
+                    f"a wall refresh is already running (pid {pid}, lane "
+                    f"{held.get('lane', 'unknown')}, started {held.get('start', 'unknown')}) — "
+                    f"wait for it or kill it first (lock {path})"
+                ) from None
+            with suppress(FileNotFoundError):
+                path.unlink()
+            if held:
+                print(
+                    f"walls-refresh: cleared stale lock from dead pid {pid or 'unknown'} ({path})",
+                    file=sys.stderr,
+                )
+    owner = {"pid": os.getpid(), "start": _now(), "lane": _lane(root)}
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(owner, handle, sort_keys=True)
+            handle.write("\n")
+    except BaseException:
+        with suppress(FileNotFoundError):
+            path.unlink()
+        raise
+    return path
+
+
+def _release_lock(path: Path) -> None:
+    """Release the lock only when this process still owns it."""
+    with suppress(OSError, ValueError):
+        if _owner(path).get("pid") == os.getpid():
+            path.unlink()
 
 
 def _refuse_dirty() -> int:
@@ -237,6 +349,109 @@ def _verdict_line(out: str, pattern: str) -> str:
     return " ".join(said[-1].split())[:160] if said else " ".join(out.split())[-160:]
 
 
+def _tree_state(root: Path) -> tuple[str, str]:
+    """The pre/post reading that must match: HEAD and the tracked worktree's porcelain status."""
+    import tip_audit
+
+    head = tip_audit.git("rev-parse", "HEAD", root=root)
+    status = tip_audit.git("status", "--porcelain", root=root)
+    return head, status
+
+
+def _refuse_concurrent(before: tuple[str, str], after: tuple[str, str]) -> int:
+    """Refuse to sign anything when the tracked tree moved while the walls were running."""
+    detail: list[str] = []
+    if before[0] != after[0]:
+        detail.append(f"HEAD moved {before[0][:9] or '?'} -> {after[0][:9] or '?'}")
+    if before[1] != after[1]:
+        status = " | ".join(after[1].splitlines())[:160] or "clean"
+        detail.append(f"worktree changed (was clean, now {status})")
+    print(
+        "tip-audit: NOT RECORDED: tracked files changed while the walls ran ("
+        + "; ".join(detail)
+        + ") — a reading taken on one tree cannot be signed for another; nothing recorded",
+        file=sys.stderr,
+    )
+    return 2
+
+
+def _detached_argv(root: Path) -> list[str]:
+    """The command a detached refresh runs: this script at the repo root, else the library call."""
+    if root.resolve() == ROOT.resolve():
+        return [sys.executable, "-u", str(Path(__file__).resolve()), "--refresh"]
+    return [
+        sys.executable,
+        "-u",
+        "-c",
+        "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+        "import tip_stamps; raise SystemExit(tip_stamps.refresh(Path(sys.argv[2])))",
+        str(ROOT / "scripts"),
+        str(root),
+    ]
+
+
+def _popen(argv: list[str], **kwargs: object) -> subprocess.Popen[str]:
+    """The detach spawn seam: tests replace this without stubbing git's own subprocess calls."""
+    return subprocess.Popen(argv, **kwargs)  # noqa: S603 - our own interpreter and module path
+
+
+def _detached_refresh(root: Path = ROOT) -> int:
+    """Start `--refresh` in a new session with its output in the git dir's log; print the log."""
+    try:
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        log = _git_dir(root) / f"walls-refresh-{stamp}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("ab") as handle:
+            child = _popen(
+                _detached_argv(root),
+                cwd=root,
+                stdin=subprocess.DEVNULL,
+                stdout=handle,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+                close_fds=True,
+            )
+    except OSError as error:
+        print(f"walls-refresh: could not detach: {error}", file=sys.stderr)
+        return 2
+    print(f"walls-refresh: detached refresh pid {child.pid}; log: {log}")
+    print(f"walls-refresh: follow with `tail -f {log}`; the certificate is `make tip-audit`")
+    return 0
+
+
+def _read_stale(
+    root: Path,
+    stale: list[str],
+    table: dict[str, str],
+    by_name: Mapping[str, tip_audit.Wall],
+) -> tuple[dict[str, float], dict[str, str], list[tuple[str, str]]]:
+    """Run the stale walls one at a time under the cancellation-safe runner."""
+    read: dict[str, float] = {}
+    states: dict[str, str] = {}
+    red: list[tuple[str, str]] = []
+    with wall_process.WallRunner(root, RUN_CAP, TERM_GRACE) as runner:
+        for name in stale:
+            command = table.get(name)
+            if not command:
+                red.append((name, "no command says how to re-read it"))
+                continue
+            print(f"  reading {name}: {command}", flush=True)
+            kind, out, seconds = runner.run(command)
+            wall = by_name[name]
+            if not _reported(wall, kind, out):
+                said = sabotage._last_line(out) or "it printed nothing"
+                red.append((name, f"{kind} in {_secs(seconds)} with no verdict: {said}"))
+                continue
+            states[name] = "green" if kind == "green" else "red"
+            read[name] = seconds
+            print(
+                f"  {name:<12} {states[name]} in {_secs(seconds)} — "
+                f"{_verdict_line(out, wall.verdict)}",
+                flush=True,
+            )
+    return read, states, red
+
+
 def refresh(root: Path = ROOT) -> int:
     """Re-read every wall whose certificate is not current, then record -- nothing that did not run.
 
@@ -257,10 +472,38 @@ def refresh(root: Path = ROOT) -> int:
 
     Each line it runs is the wall's own `remedy`, and the digest it compares is derived from the
     wall's `command`: two facts, one row each, adjacent where a reader argues with them.
+
+    It is safe to cancel: one refresh at a time is enforced by an owner file in the worktree's git
+    dir, each wall runs in its own process group and the group is stopped on signal, timeout,
+    KeyboardInterrupt or exception, and nothing is signed when HEAD or the tracked worktree moved
+    while the walls ran.
     """
+    try:
+        lock = _hold_lock(root)
+    except _Busy as busy:
+        print(f"walls-refresh: {busy}", file=sys.stderr)
+        return 2
+    try:
+        return _refresh_locked(root)
+    except wall_process.Stopped as stop:
+        print(
+            f"walls-refresh: interrupted by signal {stop.signum} - stopped the wall's process "
+            "group and signed nothing",
+            file=sys.stderr,
+        )
+        return 128 + stop.signum
+    finally:
+        _release_lock(lock)
+
+
+def _refresh_locked(root: Path) -> int:
+    """The refresh body under the lock: read what is stale, and sign only a tree that held still."""
     import tip_audit  # late: `tip_audit` imports this module for the certificate it grades
 
     if tip_audit.tree_condition(root) != "clean":
+        return _refuse_dirty()
+    before = _tree_state(root)
+    if before[1]:
         return _refuse_dirty()
     head = tip_audit.git("rev-parse", "--short", "HEAD", root=root) or "?"
     table = {wall.name: wall.remedy for wall in tip_audit.WALLS}
@@ -287,27 +530,10 @@ def refresh(root: Path = ROOT) -> int:
         + ", then recorded"
     )
     by_name = {wall.name: wall for wall in tip_audit.WALLS}
-    read: dict[str, float] = {}
-    states: dict[str, str] = {}
-    red: list[tuple[str, str]] = []
-    for name in stale:
-        command = table.get(name)
-        if not command:
-            red.append((name, "no command says how to re-read it"))
-            continue
-        print(f"  reading {name}: {command}", flush=True)
-        kind, out, seconds = sabotage.run_gate(root, command, RUN_CAP)
-        wall = by_name[name]
-        if not _reported(wall, kind, out):
-            said = sabotage._last_line(out) or "it printed nothing"
-            red.append((name, f"{kind} in {_secs(seconds)} with no verdict: {said}"))
-            continue
-        states[name] = "green" if kind == "green" else "red"
-        read[name] = seconds
-        print(
-            f"  {name:<12} {states[name]} in {_secs(seconds)} — {_verdict_line(out, wall.verdict)}",
-            flush=True,
-        )
+    read, states, red = _read_stale(root, stale, table, by_name)
+    after = _tree_state(root)
+    if after != before:
+        return _refuse_concurrent(before, after)
     if red:
         for name, why in red:
             print(f"tip-audit: NOT RECORDED {name}: {why}", file=sys.stderr)
@@ -331,26 +557,39 @@ USAGE = (
     "       tip_stamps.py --refresh  (re-read every stale wall with its own command, sign the "
     "walls that printed their verdict -- red or green -- and record nothing else; clean tree "
     "only)\n"
+    "       tip_stamps.py --refresh --detach  (start that refresh in a new session, print the log "
+    "path under this worktree's git dir, and return)\n"
     "       (the audit itself is `scripts/tip_audit.py`, and `make tip-audit` runs it)"
 )
 
 MODES = frozenset({"--record", "--refresh"})
+FLAGS = frozenset({"--detach"})
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], root: Path = ROOT) -> int:
     """The two modes that write a certificate. An argument nobody audited must not sign anything."""
-    unknown = [one for one in argv if one not in MODES]
-    if unknown or len(set(argv)) != len(argv) or len(argv) > 1:
+    if not argv:
+        print(f"tip-stamps: no mode given - nothing recorded\n{USAGE}", file=sys.stderr)
+        return 2
+    unknown = [one for one in argv if one not in MODES and one not in FLAGS]
+    modes = [one for one in argv if one in MODES]
+    flags = [one for one in argv if one in FLAGS]
+    if unknown or len(set(argv)) != len(argv) or len(modes) != 1:
         print(
             f"tip-stamps: {unknown or argv} is not one mode of this verb - nothing recorded\n"
             f"{USAGE}",
             file=sys.stderr,
         )
         return 2
-    if not argv:
-        print(f"tip-stamps: no mode given - nothing recorded\n{USAGE}", file=sys.stderr)
+    if flags and modes != ["--refresh"]:
+        print(
+            f"tip-stamps: --detach is only for --refresh - nothing recorded\n{USAGE}",
+            file=sys.stderr,
+        )
         return 2
-    return refresh() if argv[0] == "--refresh" else record()
+    if flags:
+        return _detached_refresh(root)
+    return refresh(root) if modes[0] == "--refresh" else record(root)
 
 
 if __name__ == "__main__":  # pragma: no cover - the shell's entry point

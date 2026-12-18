@@ -52,9 +52,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
-import signal
-import subprocess
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -81,6 +78,10 @@ from sabotage_discovery import (  # noqa: E402  # pyrefly: ignore[missing-import
     coverage_parameter_proofs,
     guard_ids,
     unproved,
+)
+from wall_process import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    restore_on_terminate,
+    run_gate,
 )
 
 BITE = "BITE"
@@ -320,31 +321,6 @@ def _restore(root: Path, entry: Entry, before: str) -> tuple[bool, str]:
     return after == before, after
 
 
-# ------------------------------------------------------------------------ gate
-def run_gate(root: Path, command: str, timeout: float) -> tuple[str, str, float]:
-    """Run one gate in its own session so a timeout kills the whole child tree."""
-    started = time.monotonic()
-    process = subprocess.Popen(  # noqa: S602 - a gate is a stated shell command
-        command,
-        shell=True,
-        cwd=root,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        start_new_session=True,
-    )
-    try:
-        out, _ = process.communicate(timeout=timeout)
-        kind = "green" if process.returncode == 0 else "red"
-    except subprocess.TimeoutExpired:
-        with suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
-        with suppress(subprocess.TimeoutExpired):
-            out, _ = process.communicate(timeout=10)
-        kind = "timeout"
-    return kind, out or "", time.monotonic() - started
-
-
 def _tail(text: str, limit: int = 400) -> str:
     text = " ".join(text.split())
     return text[-limit:]
@@ -526,15 +502,16 @@ def run_catalogue(
     started = time.monotonic()
     rows: list[Row] = []
     memory: dict = {}
-    try:
-        for entry in entries:
-            row = run_entry(root, entry, timeout=timeout, memory=memory)
-            rows.append(row)
-            echo(_row_line(row))
-    finally:
-        leftover = restore_all()
-        if leftover:
-            echo(f"sabotage: could not restore: {leftover}")
+    with restore_on_terminate():
+        try:
+            for entry in entries:
+                row = run_entry(root, entry, timeout=timeout, memory=memory)
+                rows.append(row)
+                echo(_row_line(row))
+        finally:
+            leftover = restore_all()
+            if leftover:
+                echo(f"sabotage: could not restore: {leftover}")
 
     report = Report(
         rows=rows,
