@@ -145,9 +145,9 @@
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 432,
+      "files": 433,
       "id": "L4",
-      "measured_bytes": 3632364,
+      "measured_bytes": 3636231,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -174,7 +174,7 @@
     "always_read_bytes": 13441,
     "always_read_over_by": 5249,
     "duplicate_rules": {
-      "avg": 9.5,
+      "avg": 9.6,
       "in_scope_docs": 163,
       "per_rule": {
         "404_not_403": 15,
@@ -184,18 +184,18 @@
         "plugins_sdk": 1,
         "reasons_shape": 10,
         "user_id": 10,
-        "verify_fast": 18
+        "verify_fast": 19
       },
-      "restatements": 76,
+      "restatements": 77,
       "rules": 8
     },
     "orphans": {
       "adr_orphans": 169,
       "adr_readme_links": 0,
       "adr_total": 239,
-      "documents": 592,
-      "orphan_bytes": 3648038,
-      "orphan_docs": 439,
+      "documents": 593,
+      "orphan_bytes": 3651905,
+      "orphan_docs": 440,
       "reachable_from_entries": 120
     },
     "read_cut": {
@@ -218,9 +218,9 @@
       "T2": 45026,
       "T3": 47397
     },
-    "tracked_doc_bytes": 5551772,
-    "tracked_doc_files": 592,
-    "unverified_pages": 577,
+    "tracked_doc_bytes": 5555639,
+    "tracked_doc_files": 593,
+    "unverified_pages": 578,
     "verified_pages": 15
   },
   "tasks": [
@@ -413,10 +413,10 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5551772,
-    "files": 592,
-    "lines": 80379,
-    "present_files": 592
+    "bytes": 5555639,
+    "files": 593,
+    "lines": 80433,
+    "present_files": 593
   },
   "violations": [
     "L3 21 of 93 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/KNOWN-ISSUES.md, docs/art-direction.md)",
