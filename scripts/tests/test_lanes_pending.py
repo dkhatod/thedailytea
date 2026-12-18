@@ -10,6 +10,7 @@ origin/land/final5, bounded by a scan cap that says when it capped.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from lanes_harness import (  # noqa: E402  # pyrefly: ignore[missing-import]
     repo,
     run,
 )
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BASE = "origin/land/final5"
 UNTOUCHED = "scripts/untouched.py"
@@ -60,6 +62,31 @@ def write_review(root: Path, name: str, payload: object) -> Path:
 
 def lane_rows(out: str) -> list[str]:
     return [line for line in out.splitlines() if line.startswith("  lane/")]
+
+
+def dated_commit(root: Path, when: str, message: str) -> str:
+    """Commit the staged tree with a fixed committer date, so recency is deterministic."""
+    env = {**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+    done = proc.run(
+        ("git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message),
+        cwd=root,
+        env=env,
+    )
+    assert done.code == 0, done.stderr
+    return git(root, "rev-parse", "HEAD").strip()
+
+
+def commit_at(
+    root: Path, branch: str, path: str, when: str, text: str = "branch change"
+) -> str:
+    """A dated commit on a new branch from the current one, then back to where we started."""
+    start = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    git(root, "checkout", "-q", "-b", branch)
+    (root / path).write_text(text, encoding="utf-8")
+    git(root, "add", path)
+    sha = dated_commit(root, when, branch)
+    git(root, "checkout", "-q", start)
+    return sha
 
 
 def test_an_unlanded_branch_touching_x_is_named_and_one_touching_y_is_not(
@@ -208,3 +235,141 @@ def test_the_scan_is_capped_and_says_so(
     assert "scanned 1 of 2 unlanded candidate(s)" in out
     assert ("lane/one" in rows[0]) != ("lane/two" in rows[0])
     assert ("lane/one" in out) != ("lane/two" in out)
+
+
+def test_landed_abbreviated_reviews_do_not_fill_the_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    landed: list[str] = []
+    for index in range(20):
+        (root / Y).write_text(f"landed {index}\n", encoding="utf-8")
+        git(root, "add", Y)
+        landed.append(dated_commit(root, f"2026-01-{index + 1:02d}T00:00:00Z", f"land {index}"))
+    set_base(root, "HEAD")
+    touch = branch_commit(root, "lane/touch", X)
+    for index, sha in enumerate(landed):
+        review = write_review(
+            root, f"landed-{index}", {"lane": f"lane/landed-{index}", "sha": sha[:9]}
+        )
+        os.utime(review, (2_000_000_000, 2_000_000_000))
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    rows = lane_rows(out)
+    assert len(rows) == 1, f"only the unlanded touching branch may be listed: {rows!r}"
+    assert "lane/touch" in rows[0] and touch[:12] in rows[0]
+    assert "no unlanded lane branch touches it" not in out
+    assert "scanned 1 of 1 unlanded candidate(s)" in out, "landed reviews are excluded before the cap"
+    assert "0 review(s), 1 lane ref(s)" in out
+    assert "CAPPED" not in out
+
+
+def test_recency_is_commit_date_not_review_file_mtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    old = commit_at(root, "lane/old", X, "2026-01-01T00:00:00Z", "old")
+    new = commit_at(root, "lane/new", X, "2026-06-01T00:00:00Z", "new")
+    git(root, "update-ref", "-d", "refs/heads/lane/old")
+    git(root, "update-ref", "-d", "refs/heads/lane/new")
+    set_base(root)
+    old_review = write_review(root, "old", {"lane": "lane/old", "sha": old[:9]})
+    new_review = write_review(root, "new", {"lane": "lane/new", "sha": new[:9]})
+    os.utime(old_review, (2_000_000_000, 2_000_000_000))
+    os.utime(new_review, (1_000_000_000, 1_000_000_000))
+    monkeypatch.setattr(ledger, "PENDING_CAP", 1)
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    rows = lane_rows(out)
+    assert len(rows) == 1
+    assert "lane/new" in rows[0], "the newer commit wins, not the newer review file mtime"
+    assert "lane/old" not in out
+    assert "scanned 1 of 2 unlanded candidate(s)" in out and "CAPPED" in out
+
+
+def test_abbreviated_review_dedupes_with_a_lane_ref(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    sha = branch_commit(root, "lane/dup", X)
+    set_base(root)
+    write_review(root, "dup-short", {"lane": "lane/dup", "sha": sha[:9]})
+    write_review(root, "dup-full", {"lane": "lane/dup", "sha": sha})
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    rows = lane_rows(out)
+    assert len(rows) == 1, f"one resolved commit in one lane is one candidate: {rows!r}"
+    assert "lane/dup" in rows[0] and sha[:12] in rows[0]
+    assert "scanned 1 of 1 unlanded candidate(s)" in out, "dedup key is (resolved commit, lane)"
+    assert "1 review(s), 0 lane ref(s)" in out
+
+
+def test_a_landed_branch_is_excluded_before_the_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    landed = commit_at(root, "lane/landed", X, "2026-06-01T00:00:00Z", "landed")
+    touch = commit_at(root, "lane/touch", X, "2026-01-01T00:00:00Z", "touch")
+    set_base(root, landed)
+    monkeypatch.setattr(ledger, "PENDING_CAP", 1)
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    rows = lane_rows(out)
+    assert len(rows) == 1, f"the landed branch must not consume the only cap slot: {rows!r}"
+    assert "lane/touch" in rows[0] and touch[:12] in rows[0]
+    assert "scanned 1 of 1 unlanded candidate(s)" in out
+    assert "no unlanded lane branch touches it" not in out
+
+
+def test_a_missing_base_still_prints_its_degradation_notes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    lane_refs = root / ".git" / "refs" / "heads" / "lane"
+    lane_refs.mkdir(parents=True)
+    (lane_refs / "broken").write_text("0" * 40 + "\n", encoding="utf-8")
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    assert "pending  NOT MEASURED" in out
+    assert "reviews absent" in out, "the reviews note is printed before the NOT MEASURED return"
+    assert "broken ref" in out, "the broken-ref warning is printed before the NOT MEASURED return"
+
+
+def test_a_missing_base_still_prints_the_unreadable_review_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    write_review(root, "broken", "{not json")
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    assert "pending  NOT MEASURED" in out
+    assert "1 unreadable review file(s)" in out
+
+
+def test_two_broken_refs_are_counted_and_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = repo(tmp_path, monkeypatch)
+    set_base(root)
+    lane_refs = root / ".git" / "refs" / "heads" / "lane"
+    lane_refs.mkdir(parents=True)
+    (lane_refs / "broken-a").write_text("0" * 40 + "\n", encoding="utf-8")
+    (lane_refs / "broken-b").write_text("0" * 40 + "\n", encoding="utf-8")
+
+    code, out, _ = run(capsys, "--claim", X, "--lane", "lane-me")
+
+    assert code == 0
+    assert "2 warning(s)" in out, "every broken-ref stderr line is counted, not only the last"
+    assert "refs/heads/lane/broken-a" in out and "refs/heads/lane/broken-b" in out

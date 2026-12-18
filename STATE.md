@@ -1,10 +1,10 @@
-# STATE — lane/pending-lanes-path-1
+# STATE — lane/pending-lanes-path-1-pass2
 
 ## Now
-- Worklog committed at `evidence/worklogs/lanes/pending-lanes-path-1.md`; worklog_lint own log green.
-- Next command: `uv run python scripts/rederive.py` at this commit (clean tree), then final checks/report.
+- Red-first tests committed in `scripts/tests/test_lanes_pending.py` (6 red before implementation: landed-abbrev cap, recency, dedup, missing-base notes x2, two broken refs).
+- Next command: implement resolution (rev-parse --verify sha^{commit}), (resolved commit, lane) dedup, committerdate recency, notes before NOT MEASURED, broken-ref count/list in `scripts/lanes_ledger.py`.
 - Open question: none.
 
 ## Last thing that worked
-- `scripts/tests/test_lanes*.py` 101 passed; `make verify-static-delta BASE=08386e4eb` PASS; sizes 0 over; seam exit 0; rederive green at 468fe3d0a.
-- Pending probe: `pending  scanned 20 of 462 unlanded candidate(s) (70 review(s), 392 lane ref(s); CAPPED at 20)` in 0.53 s.
+- Merge of origin/land/final5 (3b048f13b) committed at 3711692fe; conflicts on derived pins resolved to floor side.
+- Baseline: `scripts/tests/test_lanes_pending.py` 9 passed / 6 failed (the new reds).
