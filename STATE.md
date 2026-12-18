@@ -23,8 +23,9 @@ land-suite/verify-fast/verify-full never run.
   (1 failed). Sizes 5 changed / 0 over; static_delta PASS; seam exit 0.
 - `verify-static-changed BASE=9c079cb3b` exit 2 at vulture @60: 8 NEW + 8 stale reproduced on
   clean floor `/tmp/pgq-base-check` (removed).
+- Rederive at d3ad54ad3: generated pins unchanged after the worklog mention commit; walls-refresh
+  re-read two walls (163.7 s + 6.0 s) and signed `scripts/tip_stamps.json` at d3ad54ad3.
 
 ## Next command
-- Commit worklog + STATE; run `uv run python scripts/rederive.py` at the clean tip, commit any
-  generated pins; rerun to confirm clean; run `make tip-audit ARGS=--require-tip` (expect lander
-  suite receipt red only) and `make log-lint` own; report.
+- Commit `scripts/tip_stamps.json` + STATE; run `make tip-audit ARGS=--require-tip` (expect
+  lander suite receipt red only) and `make log-lint` own; report.
