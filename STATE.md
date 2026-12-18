@@ -1,26 +1,22 @@
 # STATE — lane/backend-reds-at-land77-1
 
 ## Done
-- Floor 8b4a44baa. Fresh-clone baselines in /tmp/fresh-br77 (no npm ci):
-  fast 16 failed/5777 passed/226 skipped in 1113.66 s (18:33); slow 19 failed/792 passed/
-  45 skipped + 1 teardown error in 464.34 s (7:44). One fast red (vitest e2e) only needs
-  CI's `npm ci` step; after npm ci it passes (verified 1 passed in 3.28 s).
-- Fixed all 16 fast + 19 slow reds: stale `profiles.composer`/`layout` SQL, stale
-  `pin_legacy_composer`, `pay_owed_for_paper`->`pay_background`, `owed_rows` walker,
-  weak ETag/304 restored on list/detail/cuts, `readable_edition` plan guard,
-  `ComposeService.compose` request_key before plan/hook, `_whole_from` split to
-  `picture_whole.py` with `ResponseTooLargeError` refusal, fake compose signatures accept
-  `after_plan`, `test_picture_page_need` current version, stored-plan compat projection
-  assertions, ghost allowlist codes, conftest owner fixture, product-fact rewording,
-  nightly-verification doc alignment.
-- Splits/new modules: compose_key.py, edition_readable.py, picture_whole.py (all <50 lines).
-  rederive updated scripts/size_budgets.json, docs/concepts.md, scripts/concepts.json.
+- Floor 8b4a44baa. Fresh-clone baselines: fast 16 failed/5777 passed/226 skipped (1113.66 s,
+  no npm ci — vitest e2e needs CI's npm ci); slow 19 failed/792 passed/45 skipped + 1 error
+  (464.34 s). All 16 fast + 19 slow reds fixed at root (see work log §3); 35 reds vs 16
+  handoff items because the prior lane branch d922ee52b was never landed at floor.
+- Fixed fresh-clone AFTER (dailytea_br77_after, npm ci done): slow 811 passed/45 skipped
+  (275.29 s, exit 0) at 1c394de55; fast 5793 passed/226 skipped/856 deselected/4 xfailed
+  (655.86 s, exit 0) at 99d0b9916. Static delta PASS (new 0, pre-existing 9), sizes 23
+  changed/0 over, comments 0, seam clean.
+- Code commits: aca7c093f (first batch), 3fb30a169 (remaining + pins), 1c394de55 (plan wire
+  version), 99d0b9916 (static). Worklog + STATE in this commit.
 
-## Next command
-- Commit; clone HEAD to /tmp/fresh-br77-after with fresh DB, npm ci, uv sync; run slow then
-  fast suites detached; run verify-changed, sizes, static delta, seam, rederive at final,
-  tip-audit, log-lint; write worklog + review.
+## Next command (for the lander)
+- Run `make verify-changed BASE=8b4a44baa` after this commit (tip_stamps must be refreshed
+  first: run `uv run python scripts/rederive.py` and commit scripts/tip_stamps.json/report),
+  then `uv run python scripts/tip_audit.py --require-tip` (only lander receipt may be red).
 
 ## Last thing that worked
-- Worktree targeted run of 8 fixed fast/slow files: 47 passed in 24.43 s; earlier 9-file
-  targeted run 58 passed in 14.67 s; source_plugin 2 passed in 37.95 s.
+- Fresh-clone after suites green both; worklog log-lint 0 red (block + §10 rows + LOG rows);
+  worklog under 8 KB (8127 B).
