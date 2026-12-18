@@ -19,7 +19,7 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/sabotage.py --only <4 new plugin edge entries>", "exit": 0, "why": "4/4 BITE"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "pins at final commit"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "only suite_green stale (never land-suite)"}
-{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "green"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "our log green; 27 pre-existing reds unchanged from base"}
 ```
 
 ## 1. Where I started, and why there

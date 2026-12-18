@@ -45,7 +45,7 @@ verify-fast / verify-full never run.
   `test_tip_audit.py` wall stamps, cleared by `scripts/rederive.py` at the final commit.
 - `scripts/rederive.py` at the final commit: census/projection quotes/walls refreshed;
   `make tip-audit ARGS=--require-tip`: walls ok, only `suite_green.json` stale (no land-suite in a
-  lane); `make log-lint`: green.
+  lane); `make log-lint`: this lane's log green (27 pre-existing reds are other lanes, unchanged from base `dc03238a2`).
 
 ## Next command
 Nothing owed on the code; a review of this lane's diff against `dc03238a2`.
