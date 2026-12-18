@@ -32,6 +32,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 ADR_WRITER, ADR_README = "scripts/adr_index.py", "docs/adr/README.md"
 CONCEPTS_WRITER, CONCEPTS_MD = "scripts/concepts.py", "docs/concepts.md"
+CONCEPTS_JSON = "scripts/concepts.json"
 QUOTES_WRITER = "scripts/projection_quotes.py"
 SIZE_WRITER = "scripts/size_pins.py"
 SIZE_BUDGETS = "scripts/size_budgets.json"
@@ -42,6 +43,7 @@ PATHS = frozenset(
     {
         ADR_README,
         CONCEPTS_MD,
+        CONCEPTS_JSON,
         projection_quotes.DOC,
         projection_quotes.VIEW,
         SIZE_BUDGETS,
@@ -55,7 +57,7 @@ PATHS = frozenset(
 STEPS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("size pins", SIZE_WRITER, (SIZE_BUDGETS, SIZE_PINS_TEST), ()),
     ("adr index", ADR_WRITER, (ADR_README,), ()),
-    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD,), ("--worktree",)),
+    ("concepts", CONCEPTS_WRITER, (CONCEPTS_MD, CONCEPTS_JSON), ("--worktree",)),
     ("projection quotes", QUOTES_WRITER, (projection_quotes.DOC, projection_quotes.VIEW), ()),
 )
 

@@ -5,6 +5,8 @@ verified: 2026-12-17
 
 # User flows
 
+**TL;DR:** how a user action moves through web, API, worker and database; §§2–3 are historical (retired 13 Nov 2026) and current publication/reading lives in [composition-engine.md](composition-engine.md).
+
 | | |
 |---|---|
 | **Status** | Interaction sequences. §§2–3 are historical (retired 13 November 2026, [§13](curated-edition-design.md)); see [the engine](composition-engine.md) for publication and reading. |

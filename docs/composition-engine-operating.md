@@ -1,5 +1,7 @@
 # Operating the engine: commands, proofs and the tests that keep it extensible
 
+**TL;DR:** the operator's page for the composition engine — how to produce and read a paper end to end, what each command proves and cannot prove, how a corpus day resolves, and the `*parameter*` / `*second_consumer*` test convention.
+
 | | |
 |---|---|
 | **Status** | Current (2 December 2026). The commands and conventions as the tree ships them. |

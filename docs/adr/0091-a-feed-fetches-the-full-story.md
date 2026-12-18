@@ -1,5 +1,7 @@
 # ADR-0091: A feed fetches the full story
 
+**TL;DR:** accepted ADR-0091 (16 Nov 2026): a feed fetches the full story; rule 4's plugin sleep/sequential fetch and rule 7 are amended by [amendment 03](0091-amendment-03-a-fetch-layer-host-budget-defers-and-remembers.md) (fetch-layer per-host budget, durable deferral, additive `next_check_at`).
+
 - **Status:** accepted (owner, 16 November 2026)
 - **Date:** 2026-11-16
 - **Deciders:** Dhruv Khatod

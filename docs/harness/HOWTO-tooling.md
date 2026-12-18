@@ -287,10 +287,11 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 Ten pins move when a script or a scope moves, and each already had its own writer: the projection census
 (`evidence/projection/census.json`), the generated docs and size pins (`scripts/rederive_docs.py` owns the
-ADR index `docs/adr/README.md`, the concepts ledger `docs/concepts.md`, `scripts/projection_quotes.py`
-re-quoting `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines, and
-`scripts/size_pins.py` lowering stale rows of `scripts/size_budgets.json` and re-pinning both `>= 50` name
-hashes in `scripts/tests/test_check_sizes_write_tree.py`), the script-population `EXPECTED` in
+ADR index `docs/adr/README.md`, the concept ledger `scripts/concepts.json` and its short index
+`docs/concepts.md`, `scripts/projection_quotes.py` re-quoting `docs/projection-layer-design.md` plus
+`scripts/view.py`'s census baselines, and `scripts/size_pins.py` lowering stale rows of
+`scripts/size_budgets.json` and re-pinning both `>= 50` name hashes in
+`scripts/tests/test_check_sizes_write_tree.py`), the script-population `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
 page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
 `rederive.py` runs those writers in the order that keeps them true: size pins first (it refuses a raise
@@ -346,10 +347,11 @@ directory is a pool"* — it is hand-maintained and untracked (gitignored with a
 
 Ten pins move when a script or a scope moves, and each already had its own writer: the projection census
 (`evidence/projection/census.json`), the generated docs and size pins (`scripts/rederive_docs.py` owns the
-ADR index `docs/adr/README.md`, the concepts ledger `docs/concepts.md`, `scripts/projection_quotes.py`
-re-quoting `docs/projection-layer-design.md` plus `scripts/view.py`'s census baselines, and
-`scripts/size_pins.py` lowering stale rows of `scripts/size_budgets.json` and re-pinning both `>= 50` name
-hashes in `scripts/tests/test_check_sizes_write_tree.py`), the script-population `EXPECTED` in
+ADR index `docs/adr/README.md`, the concept ledger `scripts/concepts.json` and its short index
+`docs/concepts.md`, `scripts/projection_quotes.py` re-quoting `docs/projection-layer-design.md` plus
+`scripts/view.py`'s census baselines, and `scripts/size_pins.py` lowering stale rows of
+`scripts/size_budgets.json` and re-pinning both `>= 50` name hashes in
+`scripts/tests/test_check_sizes_write_tree.py`), the script-population `EXPECTED` in
 `scripts/tests/test_script_cli_imports.py`, the reachable pin (`scripts/reachable_pins.json`), the report
 page (`harness/report/report.{md,html}`) and the four wall stamps (`scripts/tip_stamps.json`).
 `rederive.py` runs those writers in the order that keeps them true: size pins first (it refuses a raise

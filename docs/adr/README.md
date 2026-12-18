@@ -1,5 +1,7 @@
 # Architecture decisions — routed by the question you are asking
 
+**TL;DR:** 231 decision records routed by question — start at the question table; a status is the first word of the page's Status bullet; a proposal is not approval.
+
 231 ADRs, one page. Start at the question, not the number: a lane that needs to know whether a
 page may refuse to place a story should not grep 231 headings, and it should not have to know that
 the answer is called "the page negotiates with its material".

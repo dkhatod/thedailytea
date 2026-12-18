@@ -27,3 +27,220 @@ heading = "The verdict file — `harness-local/agent-workflow/evidence/reviews/<
 why = """the `harness-local/agent-workflow` reorg (16 Dec) moved `evidence/reviews/` to
   `reviews/`, so the heading named a directory no clone has. The convention and the section are
   unchanged; only the path in the heading is corrected."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/api"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/composition"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/core"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/curated"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/fetch"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/onboarding"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/plugins"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/rankers"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/repositories"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/schemas"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "backend/services"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/atlas"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/curated"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/layout"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/looks"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/nav"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/notes"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/onboarding"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/paper"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/reader"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/renderers"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/settings"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "frontend/studies"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "harness"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "harness/tdt_test_visibility"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "scripts"
+why = """the concept ledger moved its rows out of markdown into data in `scripts/concepts.json`;
+  `docs/concepts.md` is now the short generated index (ADR-0190), so the per-area section headings
+  are JSON `area` values, not headings. The rows and their counts did not vanish; they moved."""
+
+[[allow]]
+doc = "docs/concepts.md"
+heading = "What this index cannot see"
+why = """the generated index retitled this section `## What the ledger cannot see`; the
+  limitations and counting rules are unchanged, only the heading words moved with the ledger."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "Lane `land-train-derive-docs` — state"
+why = """STATE.md is the train-owned mutable page: every lane replaces its `# Lane <name> — state`
+  heading and body at its tip while the train keeps the latest one. The section is not lost; the
+  page names the lane that wrote it."""
+
+[[allow]]
+doc = "docs/adr/README.md"
+heading = "Everything else (199 ADRs, by number)"
+why = """scripts/adr_index.py owns this generated heading; the ADR count moved 199 -> 200 when the
+  next ADR landed after the lane base. The section and its rows stayed; only the number in the
+  heading changed."""
+
+[[allow]]
+doc = "docs/harness/TOOLBELT.md"
+heading = "The measured load, tonight"
+why = """the stale-counts lane retitled the snapshot section to name its date and base
+  (`## The measured load — a snapshot (14 December 2026, base 1084f1eaa)`); the snapshot and
+  its numbers stayed, the undated wording died."""
+

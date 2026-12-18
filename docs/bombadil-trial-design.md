@@ -3,6 +3,8 @@ governs: scripts/e2e_observation_class.py
 verified: 2026-12-16
 ---
 # Bombadil trial design — one surface, one invariant, one falsifier
+
+**TL;DR:** one surface, one invariant, one falsifier for a ten-night trial; the method is unchanged and the surface moved to the source-settings card on `/papers/[slug]/sources` (approved 16 Dec 2026).
 **Surface revision (2026-12-16).** The owner ruled the first design's surface — the paper-settings
 v5 page — old and unused ("we dont use paper settings v5 btw, it's old… but yes we can run trials
 for other pages"). The **method** below is unchanged; the **surface** moved to a page the tree
