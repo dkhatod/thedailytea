@@ -602,17 +602,17 @@
     "adr_readme_links": 0,
     "adr_total": 239,
     "adr_unreachable": 186,
-    "documents": 615,
+    "documents": 616,
     "markdown_links": 402,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 170,
       "docs/archive": 7,
       "docs/harness": 26,
-      "other": 235
+      "other": 236
     },
-    "orphan_bytes": 3890455,
-    "orphan_docs": 462,
+    "orphan_bytes": 3898906,
+    "orphan_docs": 463,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1063,6 +1063,7 @@
       "evidence/worklogs/lanes/view-claims.md",
       "evidence/worklogs/lanes/view-failures.md",
       "evidence/worklogs/lanes/vulture-ratchet-in-land.md",
+      "evidence/worklogs/lanes/worklog-census-decouple-1.md",
       "frontend/AGENTS.md",
       "frontend/scripts/README-reader-gap.md",
       "frontend/src/lib/studies/notebook/README.md",
