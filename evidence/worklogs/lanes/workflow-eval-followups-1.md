@@ -21,7 +21,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 0a8577f81", "exit": 0, "why": "1 changed file, 0 over budget, 0 over ceiling"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0a8577f81", "exit": 0, "why": "no seam touches"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/workflow_eval.py --write|--check|--delta --records /tmp/wef1-scratch", "exit": 0, "why": "write/check/delta green (as_of 2026-12-18T11:59:22Z, tip 3b048f13b)"}
-{"t": "2026-12-18T12:07:14Z", "stamp": "observed", "cmd": "uv run python scripts/verify_changed.py --base 0a8577f81", "exit": 0, "why": "green: 13 passed, 0 skipped, 1 file, static 19.2 s + tests 65.5 s = 88.4 s (wall 89 s) at 2ba99c550 (receipt ts)"}
+{"t": "2026-12-18T12:07:14Z", "stamp": "observed", "cmd": "uv run python scripts/verify_changed.py --base 0a8577f81", "exit": 0, "why": "green at 2ba99c550: 13 passed, 0 skipped, 1 file, static 19.2 s + tests 65.5 s = 88.4 s (wall 89 s)"}
+{"t": "2026-12-18T12:30:30Z", "stamp": "observed", "cmd": "uv run python scripts/verify_changed.py --base 0a8577f81", "exit": 0, "why": "green at 71c9ffa2f: 57 passed, 1 skipped, 3 of 903 files (census change declares 2), static 19.4 s + tests 268.6 s = 292.5 s (wall 293 s)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "86/87; sole red lander suite_green.json receipt; 0 of 4 walls STALE"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census/projection unchanged after floor extract; every pin matches"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py --repo /tmp/wt-wef1", "exit": 0, "why": "own worklog lint check"}
@@ -76,7 +77,11 @@ shared snapshot at `harness.core.home.shared_checkout()` = `/Users/dkat/Document
    **67 passed, 1 skipped, 7 files, 244.2 s** (static 30.3 s + tests 208.0 s), recorded in the pass2
    worklog addendum. The brief's 251.2 s has no receipt and is not claimed. This lane's observed scoped
    run at `2ba99c550` (base `0a8577f81`) was green **13 passed, 0 skipped, 1 file, 88.4 s**
-   (static 19.2 s + tests 65.5 s; wall 89 s); the only later commit is this worklog/STATE prose.
+   (static 19.2 s + tests 65.5 s; wall 89 s). At the final tip `71c9ffa2f` (after derived census/wall
+   stamp/worklog) the same command was green **57 passed, 1 skipped, 3 of 903 files,** **292.5 s**
+   (static 19.4 s + tests 268.6 s; wall 293 s): the census change declared two upstream tests
+   (`test_projection_census.py`, `test_view.py`) beside `test_workflow_eval.py`. This last commit
+   only records that receipt in prose.
    Pass2's red-first provenance gap (`199de0dc2` tests+fix together; pass1 `f649970b7`) stays
    disclosed in §4/pass2 worklog/WORKFLOW-EVAL.md; this lane's floor guard is replayable red-first
    (`bf288df77`) and the refusal test's red proof is the logged mutation above (branch predated test).
@@ -121,8 +126,9 @@ Reverted the verbatim 549-line snapshot copy (which would have changed census/wa
 - `workflow_eval.py --write/--check/--delta --records /tmp/wef1-scratch` — all exit 0; write
   `as_of 2026-12-18T11:59:22Z`, inputs shared checkout, check green, delta first snapshot; rerun after
   the wall refresh at `12:23:35Z` write/check/delta exit 0 (tip `3b048f13b`).
-- `verify_changed.py --base 0a8577f81` — **green: 13 passed, 0 skipped, 1 of 903 files selected,
-  static 19.2 s + tests 65.5 s = 88.4 s** (wall 89 s) at `2ba99c550`.
+- `verify_changed.py --base 0a8577f81` — at `2ba99c550`: **green 13 passed, 0 skipped, 1 of 903
+  files, 88.4 s** (static 19.2 + tests 65.5; wall 89 s). At final tip `71c9ffa2f`: **green 57 passed,
+  1 skipped, 3 of 903 files (1 changed + 2 declared), 292.5 s** (static 19.4 + tests 268.6; wall 293 s).
 - `rederive.py` — after the worklog commit: census/projection updated (records consumer +1) and
   committed `1e9ebc652`; at `56b96aae0` every pin matches, census unchanged, report `--check` green,
   0 of 4 walls to re-read.
@@ -135,7 +141,8 @@ Reverted the verbatim 549-line snapshot copy (which would have changed census/wa
 
 ## 8. Estimates (tagged)
 
-- Scoped `verify_changed` at base `0a8577f81`: **88.4 s** (evidenced, observed receipt; 89 s wall).
+- Scoped `verify_changed` at base `0a8577f81`: **88.4 s** before the census change and **292.5 s** at
+  final tip (evidenced, observed receipts; 89 s / 293 s wall).
 - Targeted 3-test run: **1.96 s**; full workflow_eval file 13 tests: ~**44 s** (evidenced, observed).
 - Sabotage wall re-read after census moved: **477.6 s** paid once (evidenced, observed; the extract
   avoided a second census shift but not the worklog's records-consumer shift).
