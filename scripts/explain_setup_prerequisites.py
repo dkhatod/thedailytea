@@ -57,6 +57,9 @@ ALLOWED_BLOCKING = frozenset(
         ("verify", "e2e", "Install Chromium"),
         ("verify", "env-matrix", "Install"),
         ("verify", "land-suite", "Install"),
+        ("verify", "land-suite", "Install frontend tree (harness/tests vitest cases)"),
+        ("verify", "land-suite", "Create disposable test database"),
+        ("verify", "land-suite", "Apply migrations to the disposable test database"),
         ("verify", "land-suite", "Install ripgrep"),
         ("verify", "docker-boot", "Stack logs (on failure)"),
     }

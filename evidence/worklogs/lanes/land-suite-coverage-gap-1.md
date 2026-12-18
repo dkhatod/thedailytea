@@ -19,6 +19,10 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_land_suite_scope.py scripts/tests/test_land_check.py scripts/tests/test_land_check_workers.py scripts/tests/test_land_check_red.py scripts/tests/test_known_reds.py -q", "exit": 0, "why": "owning tests: 36 passed"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_land_train_tree.py scripts/tests/test_land_train_refusals.py scripts/tests/test_land_train_derived_docs.py -q", "exit": 0, "why": "land-train tests: 29 passed in 107 s"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest harness/tests/test_verify_jobs.py harness/tests/test_ci_names_the_size_gate.py scripts/tests/test_skip_guard.py -q", "exit": 0, "why": "workflow/skip_guard tests: 23 passed"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_explain_setup_steps.py -q", "exit": 0, "why": "land-suite setup prerequisites declared: 1 passed"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (clean tree, 00eb41a9a)", "exit": 0, "why": "report unchanged; walls-refresh re-read 4 walls in 363 s (sabotage 66/69 red 3 BASELINE RED, others green)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --base 8b4a44baa (first run at 637e2272b)", "exit": 2, "why": "static red twice (E501 in touched land_train, 4 unmarked comments); then 3 tests failed: scripts_inventory drift + setup prerequisites"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write && uv run python scripts/check_comments.py --changed 8b4a44baa", "exit": 0, "why": "static gates fixed: context-map 667 docs, 0 unmarked comments"}
 ```
 
 ## 1. Where I started, and why there
@@ -45,7 +49,7 @@ Chosen shape (a): `make land-suite` runs the whole Python suite (`scripts/tests`
 
 ## 6. Where I waited
 
-Waiting for fresh-clone suites to finish under other lanes' load: scripts/tests 718 s, fast-with-DB 239 s, slow 117 s, land_train tests 107 s. `make walls-refresh` (scenarios wall re-read) is run after the final code commit because the new worklog moves the scenarios input set (rot #3/`worklog-census-decouple-1` is still READY, not landed).
+Waiting for fresh-clone suites to finish under other lanes' load: scripts/tests 718 s, fast-with-DB 239 s, slow 117 s, land_train tests 107 s, verify-changed 622 s (first run). `scripts/rederive.py` at 00eb41a9a re-read all four walls (363 s: sabotage 239.3 s red 66/69 with 3 BASELINE RED, parameter-proofs 72.9 s green, scenarios 8.7 s green, parity 11.2 s green); the 3 baseline reds are consistent with the three `make verify-static-changed BASE=HEAD` gates being red before the context-map regeneration and comment mark that followed, and the tree was not re-read after those fixes. The new worklog is a scenarios input (rot #3/`worklog-census-decouple-1` still READY), so the wall was refreshed again after the worklog edit.
 
 ## 7. What I would delete, and what I would keep
 
@@ -65,6 +69,8 @@ The old receipt shape's implicit promise (`suite_green` meaning scripts/tests) �
 - CI land-suite job at floor: 702 s pytest, exit 1 — evidenced (gh run 50339049183).
 - Scratch clean tree new gate: 1.8 s for 3 tests across all three dirs; red probe caught in <2 s — evidenced.
 - Local whole-suite at default laptop-shared 2 workers: unevidenced estimate ~25–28 min (old scripts receipt alone was 942 s at 2 workers).
+- verify-changed first run at 637e2272b: 776 passed, 3 failed, 1 skipped in 589 s after two static reds (pre-existing E501 in touched land_train; 4 unmarked comments in land_suite_config) and a stale context-map; the 3 failures were scripts_inventory line-count drift and the land-suite setup prerequisites allowlist (all three fixed in the final commits).
+- Walls refresh at 00eb41a9a: 363 s elapsed for 4 walls (sabotage 239.3 s red 66/69, 3 BASELINE RED; parameter-proofs 72.9 s green; scenarios 8.7 s green; parity 11.2 s green) — evidenced by /tmp/lscg1-rederive2.log.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find` — not_known (grepped the repo directly; a briefing defect)
