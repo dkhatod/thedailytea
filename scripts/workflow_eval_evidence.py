@@ -58,11 +58,8 @@ class Unmeasured(Exception):
     """A source this run cannot read: exit 2, never an invented zero."""
 
 
-#: Verdicts that can land a lane without a blocker.
 LANDABLE = ("trustworthy", "trustworthy with the stated gap")
-#: A -passN review stem suffix (multi-pass families).
 PASS_RE = re.compile(r"-pass[0-9]+$")
-#: Tracked supersession ledger: blocked review lane -> the lane whose merge replaced its work.
 SUPERSEDED_REL = Path("evidence/workflow/superseded_lanes.json")
 
 
@@ -279,12 +276,9 @@ def derive_conflicts(inputs: Path) -> dict[str, Any]:
     }
 
 
-#: A backticked token that names a lane or brief: a kebab name ending in a number or passN.
 LANE_TOKEN_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:[0-9]+|pass[0-9]+)$")
-#: A backticked abbreviated commit sha (7-40 hex).
 SHA_TOKEN_RE = re.compile(r"^[0-9a-f]{7,40}$")
 BACKTICK_RE = re.compile(r"`([^`]+)`")
-#: A fix cell that names landed work must say one of these; anything else is reported drift.
 STATUS_WORDS = ("landed", "in review", "superseded")
 
 

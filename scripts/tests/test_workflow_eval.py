@@ -223,7 +223,6 @@ def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
         when="2026-12-16T14:00:00+00:00",
     )
     _git(tree["root"], "update-ref", f"refs/remotes/{REF}", "HEAD")
-    # the branch hops re-checked the untracked reviews; keep them before the fixture as_of
     for review in (tree["root"] / "harness-local/agent-workflow/reviews").glob("*.json"):
         _age(review)
     a1 = tree["a1"][:9]
@@ -252,7 +251,6 @@ def test_self_improve_rows_naming_landed_work_without_a_status_are_reported(
         3: [a1],
         5: ["omega-1"],
     }
-    # reported, never rewritten: the cell keeps its own prose
     assert "`omega-1` (READY)" in path.read_text(encoding="utf-8")
     assert doc["metrics"]["register"]["landed_drift"] == 2
     check = _cli(tree, "--check")

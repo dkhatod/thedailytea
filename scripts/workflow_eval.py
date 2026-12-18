@@ -56,7 +56,6 @@ for _path in (str(ROOT), str(SCRIPTS)):
 
 import workflow_eval_evidence as evidence  # noqa: E402  # pyrefly: ignore[missing-import]
 
-#: One refusal class for every NOT MEASURED source (owned beside the derivations it is raised in).
 Unmeasured = evidence.Unmeasured
 import workflow_eval_page as page  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
