@@ -99,7 +99,7 @@
       ]
     },
     {
-      "glob": "evidence/projection/census_classes.py",
+      "glob": "evidence/projection/census_classes*.py",
       "tests": [
         "scripts/tests/test_projection_census.py",
         "harness/tests/test_primitive_duplication.py",
@@ -383,7 +383,7 @@
         "backend/app/curated/facts/body_text.py",
         "backend/app/services/curated_compose.py"
       ],
-      "verified": "2026-12-16"
+      "verified": "2026-12-17"
     },
     "docs/data-model.md": {
       "governs": [
@@ -483,17 +483,17 @@
     "adr_readme_links": 0,
     "adr_total": 236,
     "adr_unreachable": 184,
-    "documents": 556,
-    "markdown_links": 399,
+    "documents": 571,
+    "markdown_links": 401,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 168,
       "docs/archive": 7,
-      "docs/harness": 25,
-      "other": 181
+      "docs/harness": 26,
+      "other": 194
     },
-    "orphan_bytes": 3270638,
-    "orphan_docs": 405,
+    "orphan_bytes": 3442580,
+    "orphan_docs": 419,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -712,7 +712,6 @@
       "docs/archive/uncropped-paper-design.md",
       "docs/bombadil-trial-design.md",
       "docs/composer-extensibility.md",
-      "docs/first-edition-performance-telemetry-design.md",
       "docs/harness/ANSWERING.md",
       "docs/harness/BETA.md",
       "docs/harness/CAPACITY.md",
@@ -729,6 +728,7 @@
       "docs/harness/LIFECYCLE.md",
       "docs/harness/MANAGER.md",
       "docs/harness/MAP.md",
+      "docs/harness/PERF.md",
       "docs/harness/PLACEMENT.md",
       "docs/harness/REVIEW.md",
       "docs/harness/STANDARD-CHANGELOG-2026-12-14-early.md",
@@ -796,6 +796,7 @@
       "evidence/worklogs/lanes/docstring-union.md",
       "evidence/worklogs/lanes/empty-owner.md",
       "evidence/worklogs/lanes/escape-line-semantics.md",
+      "evidence/worklogs/lanes/eval-loop-1.md",
       "evidence/worklogs/lanes/explain-step.md",
       "evidence/worklogs/lanes/fe-impact.md",
       "evidence/worklogs/lanes/followups-1.md",
@@ -846,10 +847,18 @@
       "evidence/worklogs/lanes/nightly-coverage-red.md",
       "evidence/worklogs/lanes/nightly-phantom.md",
       "evidence/worklogs/lanes/nightly-reds.md",
+      "evidence/worklogs/lanes/open-edition-eval-1.md",
       "evidence/worklogs/lanes/openapi-drift.md",
       "evidence/worklogs/lanes/org-map.md",
       "evidence/worklogs/lanes/p7-night-dispatch.md",
       "evidence/worklogs/lanes/p8-seam.md",
+      "evidence/worklogs/lanes/perf-loop-a-stages-pass2.md",
+      "evidence/worklogs/lanes/perf-loop-a-stages-pass3.md",
+      "evidence/worklogs/lanes/perf-loop-a-stages.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench-followups.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench-pass2.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench-pass3.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench.md",
       "evidence/worklogs/lanes/product-facts-red.md",
       "evidence/worklogs/lanes/prune-2.md",
       "evidence/worklogs/lanes/quick-clean-tree-sizes-pass2.md",
@@ -881,12 +890,17 @@
       "evidence/worklogs/lanes/surface-prune.md",
       "evidence/worklogs/lanes/surface-ratchet-pass2.md",
       "evidence/worklogs/lanes/surface-ratchet.md",
+      "evidence/worklogs/lanes/telemetry-chain-pass2.md",
+      "evidence/worklogs/lanes/telemetry-default-on.md",
+      "evidence/worklogs/lanes/telemetry-drop-legacy-env.md",
+      "evidence/worklogs/lanes/telemetry-followups.md",
       "evidence/worklogs/lanes/test-value-queue.md",
       "evidence/worklogs/lanes/test-window-receipts.md",
       "evidence/worklogs/lanes/verdict-seven.md",
       "evidence/worklogs/lanes/verify-changed-parallel.md",
       "evidence/worklogs/lanes/view-claims.md",
       "evidence/worklogs/lanes/view-failures.md",
+      "evidence/worklogs/lanes/vulture-ratchet-in-land.md",
       "frontend/AGENTS.md",
       "frontend/scripts/README-reader-gap.md",
       "frontend/src/lib/studies/notebook/README.md",
@@ -901,7 +915,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 118,
+    "reachable_from_entries": 119,
     "top_inbound": [
       {
         "inbound": 15,

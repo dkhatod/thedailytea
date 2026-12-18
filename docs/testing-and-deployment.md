@@ -5,6 +5,11 @@ verified: 2026-12-17
 
 # Testing, deployment, observability
 
+**TL;DR:** the CI landing floor (`make land-check`) gates every PR and `make land-suite` re-earns
+the receipt on merge candidates; tests use real Postgres and every test body must be able to fail.
+Deployment defaults to a local container, with Docker self-hosting; observability is structured
+JSON logs with request/job IDs, `/healthz` and `/readyz`, and the admin operations page.
+
 > Source of truth for: CI gates, test strategy, deployment, observability.
 
 ## 1. Testing

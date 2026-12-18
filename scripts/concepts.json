@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1180,
-  "inline": 1500,
-  "total": 2680
+  "shared": 1192,
+  "inline": 1517,
+  "total": 2709
  },
  "concepts": [
   {
@@ -24,8 +24,8 @@
    "symbol": "Settings",
    "area": "backend",
    "purpose": "Resolved instance configuration.",
-   "consumers": 31,
-   "lines": 335
+   "consumers": 33,
+   "lines": 278
   },
   {
    "name": "create_app",
@@ -34,7 +34,7 @@
    "symbol": "create_app",
    "area": "backend",
    "purpose": "",
-   "consumers": 15,
+   "consumers": 16,
    "lines": 93
   },
   {
@@ -44,18 +44,8 @@
    "symbol": "work_tick",
    "area": "backend",
    "purpose": "One worker pass: reap stale jobs, schedule due papers, then run one claimable job for every user that has one.",
-   "consumers": 11,
+   "consumers": 12,
    "lines": 128
-  },
-  {
-   "name": "load_settings",
-   "kind": "function",
-   "path": "backend/app/config.py",
-   "symbol": "load_settings",
-   "area": "backend",
-   "purpose": "Build settings from the environment.",
-   "consumers": 10,
-   "lines": 12
   },
   {
    "name": "PerformanceRecorder",
@@ -64,8 +54,38 @@
    "symbol": "PerformanceRecorder",
    "area": "backend",
    "purpose": "A best-effort recorder; errors and overload never escape to the caller.",
-   "consumers": 6,
-   "lines": 359
+   "consumers": 11,
+   "lines": 288
+  },
+  {
+   "name": "load_settings",
+   "kind": "function",
+   "path": "backend/app/config.py",
+   "symbol": "load_settings",
+   "area": "backend",
+   "purpose": "Build settings from the environment.",
+   "consumers": 11,
+   "lines": 12
+  },
+  {
+   "name": "_Job",
+   "kind": "class",
+   "path": "backend/app/worker.py",
+   "symbol": "_Job",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 9
+  },
+  {
+   "name": "_run_compose",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "_run_compose",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 5,
+   "lines": 139
   },
   {
    "name": "to_sync_url",
@@ -78,26 +98,6 @@
    "lines": 6
   },
   {
-   "name": "_Job",
-   "kind": "class",
-   "path": "backend/app/worker.py",
-   "symbol": "_Job",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 9
-  },
-  {
-   "name": "_run_compose",
-   "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "_run_compose",
-   "area": "backend",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 152
-  },
-  {
    "name": "create_sync_engine_from_settings",
    "kind": "function",
    "path": "backend/app/db.py",
@@ -106,6 +106,16 @@
    "purpose": "Build a sync engine for migrations and scripts.",
    "consumers": 4,
    "lines": 24
+  },
+  {
+   "name": "_run_ingest",
+   "kind": "function",
+   "path": "backend/app/worker.py",
+   "symbol": "_run_ingest",
+   "area": "backend",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 69
   },
   {
    "name": "alembic_config",
@@ -118,14 +128,24 @@
    "lines": 12
   },
   {
-   "name": "register_plugins",
+   "name": "parse_kinds",
    "kind": "function",
-   "path": "backend/app/worker.py",
-   "symbol": "register_plugins",
+   "path": "backend/app/telemetry_kinds.py",
+   "symbol": "parse_kinds",
    "area": "backend",
-   "purpose": "Discover plugins; log loaded and skipped.",
+   "purpose": "The kinds a comma-separated setting names; empty means every known kind.",
    "consumers": 3,
-   "lines": 12
+   "lines": 18
+  },
+  {
+   "name": "query_report",
+   "kind": "function",
+   "path": "backend/app/telemetry_cli.py",
+   "symbol": "query_report",
+   "area": "backend",
+   "purpose": "Return the fixed report for a job over the owner's local socket.",
+   "consumers": 3,
+   "lines": 21
   },
   {
    "name": "safe_exception",
@@ -136,6 +156,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 13
+  },
+  {
+   "name": "JobTelemetry",
+   "kind": "class",
+   "path": "backend/app/worker_telemetry.py",
+   "symbol": "JobTelemetry",
+   "area": "backend",
+   "purpose": "Best-effort spans for one job; errors are logged, never raised.",
+   "consumers": 2,
+   "lines": 27
   },
   {
    "name": "SignupMode",
@@ -168,6 +198,16 @@
    "lines": 25
   },
   {
+   "name": "acquire_lease",
+   "kind": "function",
+   "path": "backend/app/telemetry_retention.py",
+   "symbol": "acquire_lease",
+   "area": "backend",
+   "purpose": "Acquire a worker's lease while the caller holds the maintenance lock.",
+   "consumers": 2,
+   "lines": 11
+  },
+  {
    "name": "assert_direct_connection",
    "kind": "function",
    "path": "backend/app/migrations.py",
@@ -188,6 +228,16 @@
    "lines": 22
   },
   {
+   "name": "enable_if_configured",
+   "kind": "function",
+   "path": "backend/app/http_telemetry.py",
+   "symbol": "enable_if_configured",
+   "area": "backend",
+   "purpose": "Attach the request instrumentation when telemetry is on and has a directory.",
+   "consumers": 2,
+   "lines": 23
+  },
+  {
    "name": "etag_body",
    "kind": "function",
    "path": "backend/app/http_caching.py",
@@ -206,6 +256,16 @@
    "purpose": "The loop factory psycopg's async mode needs: a selector loop on Windows.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "maintenance_lock",
+   "kind": "function",
+   "path": "backend/app/telemetry_retention.py",
+   "symbol": "maintenance_lock",
+   "area": "backend",
+   "purpose": "Serialize cleanup and worker lease acquisition within a local volume.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "origin_only",
@@ -256,6 +316,16 @@
    "purpose": "Attach JSON formatter + redaction filter to the root logger.",
    "consumers": 2,
    "lines": 19
+  },
+  {
+   "name": "start_worker_recorder",
+   "kind": "function",
+   "path": "backend/app/telemetry_boot.py",
+   "symbol": "start_worker_recorder",
+   "area": "backend",
+   "purpose": "The recorder for this worker process, or None when off/unavailable.",
+   "consumers": 2,
+   "lines": 17
   },
   {
    "name": "get_session",
@@ -1954,7 +2024,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 211,
+   "consumers": 213,
    "lines": 207
   },
   {
@@ -1974,7 +2044,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 197,
+   "consumers": 199,
    "lines": 310
   },
   {
@@ -1984,7 +2054,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 193,
+   "consumers": 195,
    "lines": 32
   },
   {
@@ -1994,7 +2064,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 114,
+   "consumers": 116,
    "lines": 235
   },
   {
@@ -2024,7 +2094,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 84,
+   "consumers": 86,
    "lines": 77
   },
   {
@@ -2158,6 +2228,16 @@
    "lines": 39
   },
   {
+   "name": "make_plan",
+   "kind": "function",
+   "path": "backend/app/curated/editor/plan.py",
+   "symbol": "make_plan",
+   "area": "backend/curated",
+   "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
+   "consumers": 28,
+   "lines": 165
+  },
+  {
    "name": "RuleRow",
    "kind": "class",
    "path": "backend/app/curated/critic/rules/base.py",
@@ -2166,16 +2246,6 @@
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
    "consumers": 27,
    "lines": 25
-  },
-  {
-   "name": "make_plan",
-   "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
-   "symbol": "make_plan",
-   "area": "backend/curated",
-   "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
-   "consumers": 27,
-   "lines": 165
   },
   {
    "name": "Picture",
@@ -2305,7 +2375,7 @@
    "area": "backend/curated",
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 19,
-   "lines": 200
+   "lines": 204
   },
   {
    "name": "facts_for",
@@ -2658,6 +2728,16 @@
    "lines": 25
   },
   {
+   "name": "Candidate",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Candidate",
+   "area": "backend/curated",
+   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
+   "consumers": 9,
+   "lines": 58
+  },
+  {
    "name": "PicturePalette",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -2746,16 +2826,6 @@
    "purpose": "A named block: what it needs, and its parts in reading order.",
    "consumers": 8,
    "lines": 51
-  },
-  {
-   "name": "Candidate",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Candidate",
-   "area": "backend/curated",
-   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
-   "consumers": 8,
-   "lines": 58
   },
   {
    "name": "Edition",
@@ -4208,6 +4278,16 @@
    "lines": 13
   },
   {
+   "name": "printed_ids",
+   "kind": "function",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "printed_ids",
+   "area": "backend/curated",
+   "purpose": "Every item the pages really print, so More never repeats it.",
+   "consumers": 4,
+   "lines": 8
+  },
+  {
    "name": "printed_words",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -4336,6 +4416,16 @@
    "purpose": "`payload.summary` as a string: the source's own card copy, or nothing.",
    "consumers": 4,
    "lines": 4
+  },
+  {
+   "name": "timed",
+   "kind": "function",
+   "path": "backend/app/curated/flow/stage_timer.py",
+   "symbol": "timed",
+   "area": "backend/curated",
+   "purpose": "Report how long the wrapped work took; never changes what it did.",
+   "consumers": 4,
+   "lines": 10
   },
   {
    "name": "title_key",
@@ -5318,6 +5408,16 @@
    "lines": 49
   },
   {
+   "name": "ledger_with",
+   "kind": "function",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "ledger_with",
+   "area": "backend/curated",
+   "purpose": "A new ledger with the numbers a late page prints, never a replacement of one.",
+   "consumers": 3,
+   "lines": 12
+  },
+  {
    "name": "long_read_reason",
    "kind": "function",
    "path": "backend/app/curated/editor/longread.py",
@@ -5556,16 +5656,6 @@
    "purpose": "The cut a placement at this mode would print, so the budget prices what is shown.",
    "consumers": 3,
    "lines": 19
-  },
-  {
-   "name": "printed_ids",
-   "kind": "function",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "printed_ids",
-   "area": "backend/curated",
-   "purpose": "Every item the pages really print, so More never repeats it.",
-   "consumers": 3,
-   "lines": 8
   },
   {
    "name": "printed_items",
@@ -6068,6 +6158,26 @@
    "lines": 18
   },
   {
+   "name": "PlanSet",
+   "kind": "class",
+   "path": "backend/app/curated/editor/plan.py",
+   "symbol": "PlanSet",
+   "area": "backend/curated",
+   "purpose": "The incumbent and every alternate form and lead of one edition.",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
+   "name": "PlanVariant",
+   "kind": "class",
+   "path": "backend/app/curated/editor/plan.py",
+   "symbol": "PlanVariant",
+   "area": "backend/curated",
+   "purpose": "One whole paper the judge may choose, with the decision that made it.",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
    "name": "Policy",
    "kind": "class",
    "path": "backend/app/curated/facts/predates.py",
@@ -6156,6 +6266,16 @@
    "purpose": "One edition, as the five facts a variety measure compares.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "StageTotals",
+   "kind": "class",
+   "path": "backend/app/curated/flow/stage_timer.py",
+   "symbol": "StageTotals",
+   "area": "backend/curated",
+   "purpose": "Sum one compose job's family timings across calls and frames, then report each once.",
+   "consumers": 2,
+   "lines": 23
   },
   {
    "name": "Story",
@@ -7448,16 +7568,6 @@
    "lines": 5
   },
   {
-   "name": "ledger_with",
-   "kind": "function",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "ledger_with",
-   "area": "backend/curated",
-   "purpose": "A new ledger with the numbers a late page prints, never a replacement of one.",
-   "consumers": 2,
-   "lines": 12
-  },
-  {
    "name": "legal_start",
    "kind": "function",
    "path": "backend/app/curated/facts/body_text.py",
@@ -8664,7 +8774,7 @@
    "symbol": "RenderService",
    "area": "backend/fetch",
    "purpose": "One per process.",
-   "consumers": 7,
+   "consumers": 8,
    "lines": 33
   },
   {
@@ -8804,7 +8914,7 @@
    "symbol": "LoadedPlugin",
    "area": "backend/plugins",
    "purpose": "A plugin that validated and imported cleanly.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 7
   },
   {
@@ -9395,7 +9505,7 @@
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
    "consumers": 32,
-   "lines": 79
+   "lines": 86
   },
   {
    "name": "ComposeService",
@@ -9405,7 +9515,7 @@
    "area": "backend/services",
    "purpose": "Composes one edition for one paper.",
    "consumers": 23,
-   "lines": 491
+   "lines": 492
   },
   {
    "name": "run_ingest",
@@ -9446,16 +9556,6 @@
    "purpose": "Write each loaded plugin's manifest to the catalog.",
    "consumers": 8,
    "lines": 9
-  },
-  {
-   "name": "Composed",
-   "kind": "class",
-   "path": "backend/app/services/compose.py",
-   "symbol": "Composed",
-   "area": "backend/services",
-   "purpose": "Everything one compose decided, before a single row is written.",
-   "consumers": 7,
-   "lines": 64
   },
   {
    "name": "DecodePasses",
@@ -9518,6 +9618,16 @@
    "lines": 43
   },
   {
+   "name": "enqueue",
+   "kind": "function",
+   "path": "backend/app/services/jobs.py",
+   "symbol": "enqueue",
+   "area": "backend/services",
+   "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
+   "consumers": 6,
+   "lines": 30
+  },
+  {
    "name": "enqueue_compose",
    "kind": "function",
    "path": "backend/app/services/jobs.py",
@@ -9546,16 +9656,6 @@
    "purpose": "",
    "consumers": 5,
    "lines": 6
-  },
-  {
-   "name": "enqueue",
-   "kind": "function",
-   "path": "backend/app/services/jobs.py",
-   "symbol": "enqueue",
-   "area": "backend/services",
-   "purpose": "Enqueue a `kind` job for a paper's slot, or return the active one for its key.",
-   "consumers": 5,
-   "lines": 30
   },
   {
    "name": "provenance",
@@ -9726,6 +9826,16 @@
    "purpose": "The item kinds a plugin emits, as tags a section can route by.",
    "consumers": 3,
    "lines": 14
+  },
+  {
+   "name": "load_provider_apps",
+   "kind": "function",
+   "path": "backend/app/services/instance_app.py",
+   "symbol": "load_provider_apps",
+   "area": "backend/services",
+   "purpose": "The provider apps in force, for a caller that holds a session factory.",
+   "consumers": 3,
+   "lines": 11
   },
   {
    "name": "owed_addresses",
@@ -10076,16 +10186,6 @@
    "purpose": "The paper's sources with health and latest run.",
    "consumers": 2,
    "lines": 6
-  },
-  {
-   "name": "load_provider_apps",
-   "kind": "function",
-   "path": "backend/app/services/instance_app.py",
-   "symbol": "load_provider_apps",
-   "area": "backend/services",
-   "purpose": "The provider apps in force, for a caller that holds a session factory.",
-   "consumers": 2,
-   "lines": 11
   },
   {
    "name": "mark_read",
@@ -10864,7 +10964,7 @@
    "symbol": "ReportSpec",
    "area": "harness/tdt_test_visibility",
    "purpose": "One canned report: display text, SQL template, output columns, and the one policy bit.",
-   "consumers": 13,
+   "consumers": 15,
    "lines": 20
   },
   {
@@ -11008,6 +11108,16 @@
    "lines": 4
   },
   {
+   "name": "compose-stages",
+   "kind": "spec",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
+   "symbol": "REPORTS",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
+   "consumers": 4,
+   "lines": 21
+  },
+  {
    "name": "compress_lines",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/coverage_collect.py",
@@ -11136,6 +11246,16 @@
    "purpose": "Cache-stage spans by outcome (hit/miss effectiveness).",
    "consumers": 3,
    "lines": 13
+  },
+  {
+   "name": "compose-families",
+   "kind": "spec",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/families.py",
+   "symbol": "REPORTS_FAMILIES",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Per family stage over the last N compose jobs: n, median ms, p95 ms and share % of the window's compose median, worst first; nested phases, not a partition.",
+   "consumers": 3,
+   "lines": 30
   },
   {
    "name": "defect-density",
@@ -11328,16 +11448,6 @@
    "lines": 15
   },
   {
-   "name": "compose-stages",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
-   "consumers": 2,
-   "lines": 21
-  },
-  {
    "name": "compute_escapes",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/escape_scoring.py",
@@ -11450,8 +11560,8 @@
   {
    "name": "n-plus-one",
    "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/product.py",
-   "symbol": "REPORTS_PRODUCT",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/n_plus_one.py",
+   "symbol": "REPORTS_N_PLUS_ONE",
    "area": "harness/tdt_test_visibility",
    "purpose": "Routes averaging over 10 queries per request across at least 3 requests, worst first: queries_per_row near 1 is the N+1 shape, one round trip per row.",
    "consumers": 2,
@@ -11556,6 +11666,16 @@
    "purpose": "Scrub native/pytest.xml and top-level logs under ``run_path`` in place.",
    "consumers": 2,
    "lines": 17
+  },
+  {
+   "name": "statements",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/schema.py",
+   "symbol": "statements",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Every DDL statement in execution order: tables, then migrations, then indexes.",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "suite-wall",

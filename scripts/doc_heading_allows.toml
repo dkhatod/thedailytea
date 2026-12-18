@@ -234,8 +234,8 @@ why = """STATE.md is the train-owned mutable page: every lane replaces its `# La
 doc = "docs/adr/README.md"
 heading = "Everything else (199 ADRs, by number)"
 why = """scripts/adr_index.py owns this generated heading; the ADR count moved 199 -> 200 when the
-  next ADR landed after the lane base. The section and its rows stayed; only the number in the
-  heading changed."""
+  next ADR landed after the lane base, and is 203 at the merged tip. The section and its rows
+  stayed; only the number in the heading changed."""
 
 [[allow]]
 doc = "docs/harness/TOOLBELT.md"
@@ -243,4 +243,18 @@ heading = "The measured load, tonight"
 why = """the stale-counts lane retitled the snapshot section to name its date and base
   (`## The measured load — a snapshot (14 December 2026, base 1084f1eaa)`); the snapshot and
   its numbers stayed, the undated wording died."""
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "3. The 88 page-orphans — enumerated, classified, with IR"
+why = """scripts/projection_doc.py regenerates the census numbers in this heading; the merged
+  tip's census universe is 100 (was 96 at the lane base), so the page-orphans went 88 -> 92. The
+  section and its rows stayed; only the count in the heading moved."""
+
+[[allow]]
+doc = "docs/projection-layer-design.md"
+heading = "different things (38)"
+why = """scripts/projection_doc.py regenerates the count in this heading; the merged tip's census
+  puts 42 in the different-things bucket (38 at the lane base). The bucket and its rows stayed;
+  only the number in the heading moved."""
+
 
