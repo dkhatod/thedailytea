@@ -364,6 +364,17 @@ def test_every_why_names_the_shipped_snapshot_floor() -> None:
     assert not problems, "\n".join(problems)
 
 
+def _metric_paths(node: dict[str, Any], prefix: str = "") -> list[str]:
+    paths: list[str] = []
+    for key, value in node.items():
+        dotted = f"{prefix}.{key}" if prefix else key
+        if isinstance(value, dict):
+            paths.extend(_metric_paths(value, dotted))
+        else:
+            paths.append(dotted)
+    return paths
+
+
 def test_floor_snapshot_copy_matches_the_shipped_shared_snapshot() -> None:
     floor = json.loads(FLOOR_SNAPSHOT.read_text(encoding="utf-8"))
     as_of = str(floor.get("as_of", ""))
@@ -376,5 +387,22 @@ def test_floor_snapshot_copy_matches_the_shipped_shared_snapshot() -> None:
         pytest.skip(f"no shared workflow-eval snapshot on this machine ({live_path})")
     live = json.loads(live_path.read_text(encoding="utf-8"))
     if live.get("as_of") != as_of:
-        pytest.skip(f"shared snapshot is now {live.get('as_of')}; floor copy is pinned at {as_of}")
-    assert live.get("metrics") == floor.get("metrics")
+        pytest.skip(
+            f"shared snapshot is now {live.get('as_of')}; floor extract is pinned at {as_of}"
+        )
+    floor_metrics = floor.get("metrics", {})
+    live_metrics = live.get("metrics", {})
+    problems: list[str] = []
+    for ref in _metric_paths(floor_metrics):
+        actual = _lookup(floor_metrics, ref)
+        expected = _lookup(live_metrics, ref)
+        if actual != expected:
+            problems.append(f"{ref}: floor extract {actual!r} != shipped snapshot {expected!r}")
+    rules = json.loads((ROOT / "scripts" / "workflow_eval_rules.json").read_text("utf-8"))
+    for row in rules.get("thresholds", []):
+        for ref in row.get("floor_metrics", []):
+            if _lookup(floor_metrics, str(ref)) is None:
+                problems.append(
+                    f"{row.get('metric')}: floor_metrics names {ref!r} absent from the extract"
+                )
+    assert not problems, "\n".join(problems)
