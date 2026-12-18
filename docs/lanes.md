@@ -40,8 +40,7 @@ one: **widening a claim keeps the sha it started at**, or a verdict already coun
 would have the ground moved underneath, and a claim more than 20 commits behind HEAD keeps being
 the base while the block prints its distance. `cwd` is how the verdict tells two claims apart
 without guessing — ten live claims shared one process pid on 14 Dec, so host, pid and branch match
-for every lane in a session; `make verdict LANE=<name>` names one explicitly. See
-[testing-visibility](testing-visibility.md#2b-one-block-that-answers-should-i-merge-this-change-make-verdict).
+for every lane in a session; `make verdict LANE=<name>` names one explicitly.
 
 A `.md` is documentation: recorded with the rest of the claim but charged **no slot**, because a
 doc cannot collide destructively (two lanes editing one page is a merge, not a lost file) and the
@@ -390,7 +389,7 @@ module, not a raised number.
 ## What it costs
 
 A file read and, when it has to name a lane, a process-table read: **one** `ps` and one small JSON
-per claim, no daemon, no lock, no state outside the ledger. Measured on this checkout at load
+per claim. Measured on this checkout at load
 average 6.3 (30 runs, `make lanes`):
 
 | Command | Wall clock | Composition (what did not move) |
@@ -401,41 +400,20 @@ average 6.3 (30 runs, `make lanes`):
 | `make lanes CLAIM="…" LANE=…` | 119 ms | 1 `git rev-parse`, 1 `ps`, one write, **one read per claimed path** for its content record |
 | `make lanes CLAIM="<5 code paths>" LANE=…` | 401 ms | 1 `git rev-parse`, 1 `ps`, one write, plus the block: one `survey`, one `cached_index`, one `owners_of` |
 
-The block is the part worth counting. Best of 3 on five real paths (14 Dec): **0.40 s** for the
-whole claim at load average ~7, **0.71 s** at load average 32 — 89–150 ms the claim machinery the
-table above already priced, the rest the four answers. The clock nearly doubled while the
-composition did not move: one `survey` (2189 texts), one `cached_index` (2430 rows), one
-`owners_of` (671 test files) per claim, whichever the load. The first claim after any tracked file
-changes pays the concept index rebuild once (**0.91–1.21 s** measured), because that cache is keyed
-on the tree's fingerprints; `make find` pays it identically. It is also why
-`concepts.sql_concepts` now names the files behind every count: a row whose consumer count could
-not be expanded invalidated the whole cache, so every read paid a rebuild instead of a cache hit
-(0.75 s → 0.05 s for the index).
-
-The content record is the one added cost, and it does not move the clock: a claim reads each of its
-paths once (`unclaimed.blob_oid` hashes the bytes in-process, no child), and a check or a listing reads
-one claimed path and stats it only when its id differs. Measured on this clone's 9 live claims, same
-interpreter, 6 runs, wall clock min / median: `make lanes` 102/105 ms before the record and 104/105 ms
-with it; `--check <held path>` 103/105 → 104/107 ms. It is inside the run-to-run spread, which is why
-the composition column, not the clock, is the thing to read.
-
-The worktree join is the one added cost, measured on the form it has to hold: 5 paths against
-this clone's 96 worktrees cost **54–103 ms** (3 runs) for the whole join — one `git worktree list`,
-one `cat-file --batch-check` with 480 specs, one read of each copy — where one `git status` per
-worktree took 26 ms each (2.5 s serial, 0.26 s through a pool of 16). The join is about a tenth of
-that because it starts one child, not ninety-six, and it agreed with `git status` on all 96 × 5
-pairs checked, bar one transient worktree another lane created and removed mid-run.
-
-The wall clock moved ±20 % between runs at load averages 4.8–6.3 while the composition and the
-in-process numbers held, so read the composition: the rest of each clock is interpreter start (~30 ms)
-and `make` itself (~10 ms), which every target pays. The question a lane asks *before* writing — "does
-anyone hold this?" — is answered in 0.2 ms of tool work, because a free path never needs the process
-table.
-
-`ps` is 27 ms of the rest, and it is what makes a claim's pid name the lane instead of the command
-(`scripts/lanes_ledger.py::owner`). The cheaper identity — the lane name alone — would drop it to
-nothing and cost name-free `--release` (a lane could not drop the claim it made with one command),
-so it stays.
+The block is the part worth counting: best of 3 on five real paths (14 Dec), **0.40 s** for the
+whole claim at load average ~7 and **0.71 s** at load 32 — 89–150 ms the claim machinery the table
+above priced, the rest the four answers (one `survey` of 2189 texts, one `cached_index` of 2430
+rows, one `owners_of` of 671 test files, whichever the load). Read the composition, not the clock:
+wall clock moved ±20 % between runs at load averages 4.8–6.3 while the child count and the
+in-process numbers held, and a free path costs 0.2 ms of tool work because it never reads the
+process table. The first claim after a tracked file changes pays the concept index rebuild once
+(**0.91–1.21 s** measured), as `make find` does. `ps` is 27 ms of the rest and is what makes a
+claim's pid name the lane instead of the command (`scripts/lanes_ledger.py::owner`); the cheaper
+lane-name-only identity would drop it to nothing and cost name-free `--release`. The per-run
+tables behind this section — the block's timings, the content record (inside the run-to-run spread,
+with `concepts.sql_concepts` naming the files behind every count: index 0.75 s → 0.05 s) and the
+worktree join (5 paths across 96 worktrees, 54–103 ms, agreeing with `git status` on 96 × 5 pairs)
+— are archived in `evidence/worklogs/lanes/floor-docs-gates-1.md`.
 
 There is no daemon, no lock and no state outside the ledger, so the only thing a lane can lose by
 keeping it is a line in a command.
