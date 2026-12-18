@@ -136,3 +136,25 @@ would ship a claim whose loader line nobody checked.
 - Selection cost on this branch's 6 changed files: 1.95 s wall, no new network or DB read.
 - `make impact FILE=` on three real files: `harness/tests/impact_fixture.py` (fan-in 3, tests 3),
   `scripts/vocab.py` (fan-in 1, tests 1), `backend/app/curated/flow/pieces.py` (fan-in 58, tests 249).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-15T12:57:41-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=d63e5323d", "exit": 0, "why": "12 of 754 files selected, 176 tests green in 33.2 s"}
+```

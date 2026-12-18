@@ -61,13 +61,22 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 from urllib.parse import quote, urlsplit
 
 import httpx
 
 from app.plugins.feedparse import FEED_ACCEPT, http_failure, parse_feed, with_body_html
 from app.plugins.sdk import FetchResult, Item, TypedFailure
+
+from .archive import (
+    ARCHIVE_LIMIT,
+    ARCHIVE_MAX_PAGES,
+    PROFILE_PREFIX,
+    is_substack_feed,
+    parse_archive_page,
+    post_slug,
+    profile_feed,
+)
 
 # Audiences whose posts are free to read in full. Anything else — `only_paid`,
 # `founding`, or a value Substack adds later — is treated as paid.
@@ -83,23 +92,11 @@ FULL_BODY = "full"
 PREVIEW_BODY = "preview"
 UNKNOWN_BODY = "unknown"
 
-# A feed lists about 20 posts; the archive's newest 50 always covers them.
-# The host accepts at most 25 and refuses any `offset` at all (checked
-# 2026-11-07): the archive is one page now, so this is also the number of posts
-# whose audience the plugin can learn.
-ARCHIVE_LIMIT = 25
 
 # Paid posts read at once when signed in: polite to one publication's host.
 POST_CONCURRENCY = 4
 
 SESSION_COOKIE = "substack.sid"
-
-_GENERATOR = re.compile(rb"<generator>\s*Substack\s*</generator>")
-
-PROFILE_PREFIX = "https://substack.com/@"
-_PROFILE_HANDLE = re.compile(r"^[a-z0-9_][a-z0-9_-]{0,62}$")
-_PUBLICATION_HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
-_SUBDOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
 
 class _LoginRefused(Exception):
@@ -125,7 +122,9 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     failure = http_failure(response.status_code)
     if failure is not None:
         return failure
-    items = parse_feed(response.content, full_text=full_text, include_images=include_images)
+    items = await asyncio.to_thread(
+        parse_feed, response.content, full_text=full_text, include_images=include_images
+    )
     if isinstance(items, TypedFailure) or not is_substack_feed(response.content):
         # Not served by Substack (e.g. a publication that moved to Ghost but
         # was followed as a Substack): there is no Substack paywall to read.
@@ -144,90 +143,80 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
         # Off, the source keeps its promise not to store paid posts. On, they
         # are stored with their classification and the paper decides.
         kept = items if include_paid else [i for i in items if state_of(i, audiences) != PAID_STATE]
+        _state_accounting(ctx, kept, audiences)
         return [_classified(item, audiences, full=False) for item in kept]
     try:
         await _check_login(ctx, base, login)
         items, read_in_full = await _signed_in(ctx, base, items, audiences, login, include_images)
     except _LoginRefused:
         return TypedFailure("auth_required", "substack login rejected")
+    _state_accounting(ctx, items, audiences)
     return [_classified(item, audiences, full=post_slug(item) in read_in_full) for item in items]
 
 
-async def profile_feed(ctx, handle: str) -> str | TypedFailure:
-    """The feed of the publication a `substack.com/@<handle>` profile writes.
+def _state_accounting(ctx, items: list[Item], audiences: dict[str, str] | None) -> None:
+    """State how many kept posts the archive could not name (`unverified`, owed a proof).
 
-    `primaryPublication` is the profile's own answer to "which newsletter is
-    yours": its custom domain when it has one, else `<subdomain>.substack.com`.
+    An unverified post is stored and classified `unknown` (docs/adr/0070); the run's
+    accounting counts it as skipped_by_budget so the probe and the ingest state word name
+    the omission instead of an unqualified `ok`.
     """
-    if not _PROFILE_HANDLE.match(handle):
-        return TypedFailure("schema_violation", "config.url is not a Substack profile")
-    response = await ctx.http.get(
-        f"https://substack.com/api/v1/user/{quote(handle, safe='')}/public_profile",
-        headers={"Accept": "application/json"},
-    )
-    if response.status_code == 404:
-        return TypedFailure("not_found", "substack profile not found")
-    failure = http_failure(response.status_code)
-    if failure is not None:
-        return failure
-    try:
-        profile = json.loads(response.content)
-    except ValueError:
-        return TypedFailure("parse_error", "substack profile is not JSON")
-    publication = profile.get("primaryPublication") if isinstance(profile, dict) else None
-    if not isinstance(publication, dict):
-        return TypedFailure("not_found", "substack profile has no publication")
-    domain = publication.get("custom_domain")
-    if isinstance(domain, str) and _PUBLICATION_HOST.match(domain.lower()):
-        return f"https://{domain.lower()}/feed"
-    subdomain = publication.get("subdomain")
-    if isinstance(subdomain, str) and _SUBDOMAIN.match(subdomain.lower()):
-        return f"https://{subdomain.lower()}.substack.com/feed"
-    return TypedFailure("not_found", "substack profile has no publication")
+    unverified = sum(1 for item in items if state_of(item, audiences) == UNVERIFIED_STATE)
+    ctx.state["accounting"] = {"unverified": unverified, "skipped_by_budget": unverified}
 
 
 async def _audiences(ctx, base: str, items: list[Item]) -> dict[str, str] | None:
-    """`slug -> audience` for the publication's recent posts, or `None`.
+    """`slug -> audience` for the publication's posts, paging the archive when it offers one.
 
-    One request, and only when the feed holds a post whose audience could be
-    read: a feed with no post link, or with no posts at all, has nothing to ask
-    about. The archive is a single page (no `offset`, `limit` at most 25,
-    checked 2026-11-07), so this is also the most posts it can answer for.
+    Only when the feed holds a post whose audience could be read: a feed with no post link,
+    or with no posts at all, has nothing to ask about. The first page is the same request
+    the host accepts (`sort=new&limit=25`, no `offset`); when the feed lists a post that
+    page did not name and the envelope states a cursor (`next_cursor`/`cursor`/`next`) or
+    `next_offset`, the next page is read up to `ARCHIVE_MAX_PAGES`.
 
     `None` means the lookup told us nothing — the request failed, or its body is
     not the list we expect. That is a proof lost, not a source failed
     (docs/adr/0061), so the caller keeps the feed and classifies every post in
     it `unverified`: the run succeeds, and the paper refuses the unproven posts.
     """
-    if not any(post_slug(item) is not None for item in items):
+    wanted = {slug for item in items if (slug := post_slug(item)) is not None}
+    if not wanted:
         return None  # nothing the archive could classify
-    # No `offset`: the host refuses it at any value ("Invalid value", checked
+    # No `offset` guessed: the host refuses it at any value ("Invalid value", checked
     # 2026-11-07) and answered 400 for every publication, which failed five
     # sources on a fresh account while their feeds fetched perfectly.
-    try:
-        response = await ctx.http.get(
-            f"{base}/api/v1/archive?sort=new&limit={ARCHIVE_LIMIT}",
-            headers={"Accept": "application/json"},
-        )
-    except httpx.HTTPError as exc:
-        # A network failure is the same proof lost as an error status: the feed
-        # is readable and the run must not become `unreachable` (docs/adr/0061).
-        # `CancelledError` is a BaseException, so a cancelled fetch still stops.
-        ctx.log(
-            "warning",
-            "archive unreachable (%s); keeping the feed as it came",
-            type(exc).__name__,
-        )
-        return None
-    failure = http_failure(response.status_code)
-    if failure is not None:
-        ctx.log("warning", "archive answered %s; keeping the feed as it came", failure.detail)
-        return None
-    audiences = parse_archive(response.content)
-    if isinstance(audiences, TypedFailure):
-        ctx.log("warning", "archive skipped (%s); keeping the feed as it came", audiences.detail)
-        return None
-    return audiences
+    audiences: dict[str, str] = {}
+    query = f"sort=new&limit={ARCHIVE_LIMIT}"
+    for page in range(ARCHIVE_MAX_PAGES):
+        try:
+            response = await ctx.http.get(
+                f"{base}/api/v1/archive?{query}",
+                headers={"Accept": "application/json"},
+            )
+        except httpx.HTTPError as exc:
+            # A network failure is the same proof lost as an error status: the feed
+            # is readable and the run must not become `unreachable` (docs/adr/0061).
+            # `CancelledError` is a BaseException, so a cancelled fetch still stops.
+            ctx.log(
+                "warning",
+                "archive unreachable (%s); keeping the feed as it came",
+                type(exc).__name__,
+            )
+            return None if page == 0 else audiences
+        failure = http_failure(response.status_code)
+        if failure is not None:
+            ctx.log("warning", "archive answered %s; keeping the feed as it came", failure.detail)
+            return None if page == 0 else audiences
+        parsed = parse_archive_page(response.content)
+        if isinstance(parsed, TypedFailure):
+            ctx.log("warning", "archive skipped (%s); keeping the feed as it came", parsed.detail)
+            return None if page == 0 else audiences
+        posts, next_suffix = parsed
+        audiences.update(posts)
+        if wanted <= audiences.keys() or not next_suffix:
+            break
+        query = f"sort=new&limit={ARCHIVE_LIMIT}{next_suffix}"
+    return audiences or None
 
 
 async def _check_login(ctx, base: str, login: str) -> None:
@@ -276,7 +265,9 @@ async def _signed_in(
             html = await _post_html(ctx, base, slug, login)
         if not html:
             return item, None  # the preview stays, and the claim says so
-        unlocked = with_body_html(item, html, include_images=include_images)
+        unlocked = await asyncio.to_thread(
+            with_body_html, item, html, include_images=include_images
+        )
         if body_length(unlocked) <= body_length(item):
             return item, None  # the login did not unlock this post
         return unlocked, slug
@@ -392,39 +383,3 @@ def _classified(item: Item, audiences: dict[str, str] | None, *, full: bool) -> 
             PAYWALL_KEY: {"state": state, "body": body, "audience": audience_of(item, audiences)},
         },
     }
-
-
-def is_substack_feed(document: bytes) -> bool:
-    """Whether Substack generated this feed (its channel says `<generator>Substack`)."""
-    return _GENERATOR.search(document) is not None
-
-
-def parse_archive(document: bytes) -> dict[str, str] | TypedFailure:
-    """`slug -> audience` from an archive response, or a `parse_error`.
-
-    The endpoint answered a bare list until 2026-11-07 and answers
-    `{"posts": [...]}` now, so both envelopes are read: a body a host can change
-    without notice should not decide whether a source works.
-    """
-    try:
-        payload = json.loads(document)
-    except ValueError:
-        return TypedFailure("parse_error", "archive is not JSON")
-    posts = payload.get("posts") if isinstance(payload, dict) else payload
-    if not isinstance(posts, list):
-        return TypedFailure("parse_error", "archive is not a list")
-    return {
-        post["slug"]: post["audience"]
-        for post in posts
-        if isinstance(post, dict)
-        and isinstance(post.get("slug"), str)
-        and isinstance(post.get("audience"), str)
-    }
-
-
-def post_slug(item: Item) -> str | None:
-    """The `<slug>` of a `https://<host>/p/<slug>` post link, else `None`."""
-    parts = urlsplit(item.get("url", "")).path.strip("/").split("/")
-    if len(parts) == 2 and parts[0] == "p" and parts[1]:
-        return parts[1]
-    return None

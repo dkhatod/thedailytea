@@ -90,3 +90,25 @@ historical `fix:` shas and cannot represent a class that has no commit — so th
 - `class_problems()` now guards `measured: {at, base}` and ISO `since` dates (falsifiers red).
 - Owning tests 53 passed (defect_classes + defect_corpus + review_verdict); parity trio 76;
   ruff/format/pyrefly 0; check_sizes --changed 0 over; doc checks 0; scrub 3 pre-existing only.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T11:06:07-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-docs", "exit": 1, "why": "scrub red on 3 pre-existing tracked findings, not this diff"}
+```

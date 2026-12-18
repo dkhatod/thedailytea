@@ -349,7 +349,7 @@ ignore-missing-imports = [
   # 2. Imported after a runtime `sys.path.insert`, which no static checker sees: the harness entry
   #    points and the scripts add `scripts/`, `scripts/tests/` and `harness/bin` to the path before
   #    importing, so `ops`, `life`, `impact_fixture`, `lanes_claims`, `worklog_log` and
-  #    `worklog_lint` have no static module to resolve against. Twelve names.
+  #    `worklog_lint` have no static module to resolve against. Thirteen names.
   "explain_provenance",
   "impact_fixture",
   "lanes_claims",
@@ -359,6 +359,7 @@ ignore-missing-imports = [
   "reader_floor",
   "reachable_edges",
   "reachable_graph",
+  "selector_fixture",
   "tip_audit",
   "worklog_lint",
   "worklog_log",
@@ -450,11 +451,50 @@ type = "forbidden"
 source_modules = ["app.curated"]
 forbidden_modules = ["app.composition", "app.rankers"]
 
-# The editor reads facts and states the editorial plan, nothing else: it knows no
-# pixels and no style, so the composer and the reader stay the only consumers of
-# a style (design §7.1, plan §2.8).
+# The engine's stages reach no app layer. `app.curated.dev` is deliberately not a source module:
+# the dev fixtures read `app.config` and `app.db` (`backend/app/curated/dev/outcomes.py`), the one
+# documented exception. The three `app.core` edges are the flow's measured imports, named so a new
+# edge reds; the private names among them are pinned in `backend/tests/test_curated_naming.py`.
+# `app.curated.fanout` reads `Settings.compose_workers` lazily (the `TDT_COMPOSE_WORKERS` width
+# setting declared in `app.config`); that one edge is named here and in the editor and flow
+# contracts so no other curated module can reach `app.config`.
 [[tool.importlinter.contracts]]
-name = "The curated editor imports only the contracts"
+name = "The curated engine imports no app layer"
+type = "forbidden"
+source_modules = [
+  "app.curated.contracts",
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
+]
+ignore_imports = [
+  "app.curated.flow.accent -> app.core.picture_quality",
+  "app.curated.flow.draw -> app.core.subject_mask",
+  "app.curated.flow.furniture.end -> app.core.schedule",
+  "app.curated.fanout -> app.config",
+]
+
+# The editor reads facts and contracts and states the editorial plan, nothing else: it knows no
+# pixels and no style, so the composer and the reader stay the only consumers of a style
+# (design §7.1, plan §2.8). `app.curated.facts` is allowed on purpose — six editor modules read
+# the facts builders (`batches`, `cut`, `dedup`, `direction`, `longread`, `route`).
+[[tool.importlinter.contracts]]
+name = "The curated editor imports facts and contracts only"
 type = "forbidden"
 source_modules = ["app.curated.editor"]
 forbidden_modules = [
@@ -472,6 +512,9 @@ forbidden_modules = [
   "app.curated.flow",
   "app.curated.critic",
   "app.curated.styles",
+]
+ignore_imports = [
+  "app.curated.fanout -> app.config",
 ]
 
 # The facts builder reads a stored payload and states the contracts, nothing
@@ -560,14 +603,64 @@ forbidden_modules = [
 ]
 
 # §2.8: the flow pours with the typesetter. It reads the style as a validated contract,
-# never as data or code, and it never reaches facts or the editor.
+# never as data or code, and it never reaches facts, the editor or an app layer. The three
+# `app.core` edges are named exceptions on the same rule (see the engine contract above).
 [[tool.importlinter.contracts]]
 name = "The curated flow pours with the typesetter only"
 type = "forbidden"
 source_modules = ["app.curated.flow"]
 forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
   "app.curated.facts",
   "app.curated.editor",
   "app.curated.critic",
   "app.curated.styles",
+]
+ignore_imports = [
+  "app.curated.flow.accent -> app.core.picture_quality",
+  "app.curated.flow.draw -> app.core.subject_mask",
+  "app.curated.flow.furniture.end -> app.core.schedule",
+  "app.curated.fanout -> app.config",
+]
+
+# The compose job's recorders are bound at the entry points (`worker.py`, `main.py`,
+# `worker_cli.py`): the product code the composer runs never imports telemetry, directly or
+# through a chain, so no engine call can start a recorder or write a span. The composer
+# hands timings out through `on_stage(name, ms)` from `app.compose_families`, which is not
+# telemetry. `app.telemetry_kinds` is the one exception: `app.config` parses the kinds
+# setting through `app.config_telemetry`, so every module behind `app.config` reaches it
+# indirectly; it holds the kind names and no recorder.
+[[tool.importlinter.contracts]]
+name = "Product code never imports telemetry"
+type = "forbidden"
+allow_indirect_imports = false
+source_modules = [
+  "app.api",
+  "app.composition",
+  "app.core",
+  "app.curated",
+  "app.features",
+  "app.rankers",
+  "app.repositories",
+  "app.services",
+]
+forbidden_modules = [
+  "app.http_telemetry",
+  "app.telemetry",
+  "app.telemetry_boot",
+  "app.telemetry_cli",
+  "app.telemetry_report",
+  "app.telemetry_retention",
+  "app.telemetry_stages",
+  "app.worker_source_telemetry",
+  "app.worker_telemetry",
 ]

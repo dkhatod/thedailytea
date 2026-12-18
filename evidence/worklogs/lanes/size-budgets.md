@@ -7,6 +7,7 @@
 
 ```jsonl
 {"t": "2026-12-16T10:44:47-05:00", "stamp": "observed", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_check_sizes_write.py::test_a_write_dry_run_on_the_real_tree_raises_no_recorded_budget -q", "exit": 1, "why": "the brief's red reproduced: two recorded budgets stale after shrinks"}
 ```
 
 ## 1. Where I started, and why there
@@ -66,3 +67,14 @@ re-derived by a lane's own `--write` path, which the tooling already offers.
 Red before: 1 failed (`260 -> 252`, `232 -> 228`), then pin `fc0c0e25 -> 5461b3bf`. Green after: owning
 check_sizes tests 37 passed; parity trio 76 passed; ruff/format/pyrefly 0; `check_sizes --changed land/final5`
 0 over budget; walls-refresh and tip-audit green after commit.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

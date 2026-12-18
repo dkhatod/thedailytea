@@ -22,7 +22,7 @@ Read one row, not the whole directory. Start with the first link and follow the 
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
 | Change a page design | [Art direction](art-direction.md) | [Style authoring](style-authoring.md) |
 | Verify a change | [Contributor rules](../AGENTS.md) | [Tests, CI and deployment](testing-and-deployment.md) |
-| Decide whether to merge this change | [Should I merge this change?](testing-visibility.md) §2b — `make verdict` | [Contributor rules](../AGENTS.md) |
+| Decide whether to merge this change | [Should I merge this change?](testing-visibility.md) §2b — `make verdict` | [Review rubric](review-rubric.md) · [Contributor rules](../AGENTS.md) |
 | Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI and deployment](testing-and-deployment.md) |
 | Judge whether a test is worth keeping | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 names each lake table the cost comes from |
 | Judge what *kind* of test it is, and rule on the deletion queue | [Test taxonomy](test-taxonomy.md) — `make test-taxonomy` | [Test value](test-value.md) owns worth; this owns purpose |

@@ -34,7 +34,7 @@ falsifier risk is tests that mutate tracked files in the real tree.
   `verify-changed` fell back to the whole suite (timed out at 600 s serial). Moved the worktree
   helper to `scripts/tests/git_fixtures.py`, imported only by the two writer tests; plan fell to
   11 files.
-- The first serial baseline ran 1838/6/3 because `rg` was not on PATH; `/Users/dkat/.pi/agent/bin/rg`
+- The first serial baseline ran 1838/6/3 because `rg` was not on PATH; `~/.pi/agent/bin/rg`
   exists and the 6 failures were `test_check_search_truth`. Re-ran with that PATH; all 7 pass.
 - Floor receipt 1843/4 differs from a matching-receipt serial run (1844/3) by exactly one skip:
   `test_view::test_walls_clean_page_equals_the_recorded_baseline` skips when the committed receipt
@@ -88,7 +88,7 @@ installed: it is the repo's explicit guard against future order-driven flips.
 
 ## 8. What I would tell the next lane, in three lines
 
-- Put `export PATH="/Users/dkat/.pi/agent/bin:$PATH"` before any full `scripts/tests` run on this
+- Put `export PATH="$HOME/.pi/agent/bin:$PATH"` before any full `scripts/tests` run on this
   machine, or `test_check_search_truth` gives 6 false reds.
 - A clean `land-suite` needs the committed receipt stale (or matching) to be intentional: the
   `walls_clean` skip flips 1843/4 vs 1844/3 — say which state you measured.

@@ -118,8 +118,8 @@ GATES: tuple[Gate, ...] = (
         id="verify-static",
         kind="make",
         decision="commit, or fix the file the tool names before anyone else meets it",
-        proves="every python file lints, is formatted, type-checks and fits its size budget",
-        cost="about a second warm; a cold pyrefly adds roughly twenty",
+        proves="every file lints, formats, type-checks, fits its size, no new vulture @60 dead",
+        cost="~3 s warm (1.4 s vulture @60 ratchet); cold pyrefly adds ~20",
         when="before every commit; it is the first half of `make verify-fast`",
         sha="f20f41c8",
         prevents=(
@@ -141,7 +141,7 @@ GATES: tuple[Gate, ...] = (
         proves=(
             "the python files this branch changed are ruff/format/pyrefly clean, no tracked doc "
             "lost a heading against the base, and no page governs code that moved after its "
-            "`verified:` date"
+            "`verified:` date; when the diff touches backend/app, the vulture @60 ratchet runs too"
         ),
         cost="seconds",
         when="a lane's own loop, before it pays for `make verify-fast`",
@@ -153,7 +153,7 @@ GATES: tuple[Gate, ...] = (
         causes=(
             "FILES= empty falls back to the repo-wide form and blames other lanes",
             "only files inside the repository are listed: an experiment elsewhere is missed",
-            "vulture and the size budgets are skipped here (whole-tree facts)",
+            "vulture @100 and size budgets are skipped; the @60 ratchet runs on backend/app diffs",
             "a doc lost a heading: restore the section, or record the decision with "
             "`--allow <file>:<heading>` (13 Dec: a stale whole-file copy took 46 lines out of "
             "harness/README.md)",
@@ -301,7 +301,7 @@ GATES: tuple[Gate, ...] = (
         ),
         causes=(
             "BASE defaults to HEAD: `BASE=origin/main` includes branch commits",
-            "no BASE, no claim, clean tree: it refuses (exit 2), because nothing was checked",
+            "--changed (working-tree form), no claim, no --base, clean tree: refuses (exit 2)",
             "--changed is mutually exclusive with --write by design",
             "a file already this large at BASE and not grown is standing debt",
         ),
@@ -344,11 +344,11 @@ GATES: tuple[Gate, ...] = (
             "native titles' glyphs, so a new title silently re-cuts the face"
         ),
         causes=(
-            "a style row changed without regenerating the cuts: `make faces`",
+            "a style row changed without regenerating the cuts: `FACES_WRITE=1 make faces-check`",
             "a source glyph the face cannot draw is a refusal by design, not a fallback",
             "a committed cut from another lane is checked against your rows",
         ),
-        fix="`make faces`, then let faces-check say whether the regenerated files match",
+        fix="`FACES_WRITE=1 make faces-check` rebuilds the cuts and sheet, then compares them",
         reproduce="make faces-check",
     ),
     Gate(
@@ -500,7 +500,7 @@ GATES: tuple[Gate, ...] = (
         decision="delete the dead code, or extend the baseline that says it stays",
         proves="no dead code new against backend/vulture_baseline.txt at 60% confidence",
         cost="a seconds-long scan",
-        when="nightly, in its own job so a fast scan cannot extend coverage's critical path",
+        when="nightly in its own job, and at land time in verify-static + verify-static-changed",
         sha="7137ab15",
         prevents=(
             "new dead code could sit unnoticed: @60 is too noisy to gate PRs (about "
@@ -512,7 +512,7 @@ GATES: tuple[Gate, ...] = (
             "half of a spike you deleted is a new finding, and it is yours",
         ),
         fix="delete the dead code and regenerate the baseline; the @100 whitelist is for @100",
-        reproduce="uv run vulture backend/app backend/vulture_whitelist.py --min-confidence 60",
+        reproduce="uv run python scripts/vulture_ratchet.py",
     ),
     Gate(
         id="ci-deptry",
@@ -621,7 +621,7 @@ GATES: tuple[Gate, ...] = (
         cost=(
             "about 3 minutes of browser time plus a frontend build, nightly only (≤ 3 runs of 60 s)"
         ),
-        when="nightly workflow's bombadil-sources job (schedule and workflow_dispatch, never a PR)",
+        when="nightly bombadil-sources job, dispatched on land/final5 from main (never a PR)",
         sha="6f0b7ced7",
         prevents=(
             "source settings were hand-written checkboxes with no schema contract and no "

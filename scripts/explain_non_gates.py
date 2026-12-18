@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from explain_discovery_pages import DISCOVERY_PAGES  # pyrefly: ignore[missing-import]
 from explain_non_gates_lane import LANE_NON_GATES  # pyrefly: ignore[missing-import]
+from explain_non_gates_probes import PROBE_NON_GATES  # pyrefly: ignore[missing-import]
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 
 # Why each of these is not a gate. The rule is in the module docstring: the answer must be in
@@ -37,9 +38,12 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 # arrive from the census or from a red somebody blamed on the wrong thing.
 # `LANE_NON_GATES` is spliced first: the four look-up verbs moved to their own table when this one
 # reached 699 of its 700 lines, and `explain_non_gates_lane.py` says where that line is drawn.
+# `PROBE_NON_GATES` is the composition probes (`engine-ab`, `bench`), split when that ceiling
+# came back for the third time (`explain_non_gates_probes.py`).
 NON_GATES: tuple[NonGate, ...] = (
     *LANE_NON_GATES,
     *DISCOVERY_PAGES,
+    *PROBE_NON_GATES,
     NonGate(
         target="adoption",
         does=(
@@ -280,18 +284,6 @@ NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
-        target="dead-names",
-        does=(
-            "prints the composition tree's names that nothing calls, with the register row for "
-            "each, and exits 1 on one with none (scripts/check_dead_names.py, ADR-0077)"
-        ),
-        because=(
-            "the verdict is the table, not the code: the same sweep already gates inside "
-            "`verify-fast` as backend/tests/test_composition_dead_names.py, and this target is "
-            "the reader a lane opens when that test is red in a file it does not own"
-        ),
-    ),
-    NonGate(
         target="defect-replay",
         does=(
             "replays `fix:` commits' tests backwards at the fix's parent: RED caught, GREEN missed"
@@ -317,18 +309,6 @@ NON_GATES: tuple[NonGate, ...] = (
         because="a loop that never returns: there is no exit code to read as an answer",
     ),
     NonGate(
-        target="engine-ab",
-        does=(
-            "composes one day two ways, shoots every page of both, and writes the A/B row "
-            '(costs, pages differ, foot · air · hole) beside the sheets; `ARGS="--render-only"` '
-            "re-renders the row from costs.json and changes.json without composing"
-        ),
-        because=(
-            "an evidence run, not a verdict: `--expect none` exits 0 with pages that differ, and "
-            "the answer is the table it prints and the sheets beside it, never the exit code"
-        ),
-    ),
-    NonGate(
         target="reviews",
         does="reads `evidence/reviews.jsonl`; `ARGS=--due` and `--check` judge it",
         because="as `reds` does, it guards a record: 1 is a row it cannot honour (MANAGER.md)",
@@ -344,14 +324,6 @@ NON_GATES: tuple[NonGate, ...] = (
         because=(
             "it is the page about the gates; its red means the catalogue itself is broken, "
             "which the tests in scripts/tests own"
-        ),
-    ),
-    NonGate(
-        target="faces",
-        does="instances the curated font files and exports the face assets",
-        because=(
-            "the bare target writes generated assets; `make faces-check` is the gate that "
-            "compares them with the tree"
         ),
     ),
     NonGate(
@@ -589,10 +561,13 @@ NON_GATES: tuple[NonGate, ...] = (
     ),
     NonGate(
         target="reel",
-        does="runs the edition reel: renders issue days into a bundle",
+        does=(
+            "runs the edition reel: bare `run` renders issue days into a bundle, "
+            "`REEL_MODE=warm` fills the network cache and `REEL_MODE=serve` opens the latest reel"
+        ),
         because=(
             "a renderer: it produces bundles, and `make reel-tests` is the gate over the code "
-            "that does it"
+            "that does it; the modes are subcommands of one script, so one target with a knob"
         ),
     ),
     NonGate(
@@ -607,16 +582,6 @@ NON_GATES: tuple[NonGate, ...] = (
             "looks at: a style error prints a typed card beside the spread it broke instead of "
             "an exit code, and the gate over this code is `make reel-tests`"
         ),
-    ),
-    NonGate(
-        target="reel-serve",
-        does="serves the reel's verdict server",
-        because="a server: it answers requests until you stop it",
-    ),
-    NonGate(
-        target="reel-warm",
-        does="warms the reel's caches for the next render",
-        because="cache preparation: it makes a later render cheaper and decides nothing",
     ),
     NonGate(
         target="setup",

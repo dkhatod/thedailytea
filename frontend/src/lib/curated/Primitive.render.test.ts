@@ -237,6 +237,30 @@ describe("the picture's hard edges (L2.2)", () => {
   });
 });
 
+describe("the first sheet's lead picture is the high-priority one (read-path-1)", () => {
+  const lead = {
+    type: "picture" as const,
+    x_px: 0,
+    y_px: 0,
+    w_px: 397,
+    h_px: 562,
+    role: "picture" as const,
+    src: "asset://cover.jpg"
+  };
+
+  it("asks for the eager picture at high fetch priority", () => {
+    const body = render(PrimitiveView, { props: { primitive: lead, palette, eager: true } }).body;
+    expect(body).toContain('fetchpriority="high"');
+    expect(body).toContain('loading="eager"');
+  });
+
+  it("leaves later pictures lazy and without a priority hint", () => {
+    const body = render(PrimitiveView, { props: { primitive: lead, palette, eager: false } }).body;
+    expect(body).not.toContain("fetchpriority");
+    expect(body).toContain('loading="lazy"');
+  });
+});
+
 describe("the room's one moment is keyed by the plan's own group id", () => {
   const css = readFileSync(new URL("./primitives/primitive.css", import.meta.url), "utf8");
 

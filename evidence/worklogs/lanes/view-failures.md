@@ -208,3 +208,14 @@ harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q` *
 4 re-measured live at `00eb86d39`); `make walls-refresh` 0 of 4 to re-read at `00eb86d39`;
 `make tip-audit ARGS=--require-tip` **60/60, 0 red, 0 stale, page 409 B** (all four wall readings
 green: sabotage `f2d91820b`, knob-proofs `bcabb5f33`, scenarios and parity `c2263d9b0`).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

@@ -200,11 +200,20 @@ def _without_line(text: str, pattern: str) -> str:
     return "\n".join(kept)
 
 
+def _explain_map_bytes() -> int:
+    data = json.loads((REPO / CENSUS).read_text(encoding="utf-8"))
+    return int(data["byte_baselines"]["explain map"])
+
+
 @pytest.mark.parametrize(
     ("rel", "pattern", "named"),
     [
         (DOC, r"^\| explain \| \d+ \| \d+ \| \d+ \| \d+ \| \d+ \|", "§6 explain consumer row"),
-        (VIEW, r"^\s*full_budget_bytes=19861,$", "no full_budget_bytes row for view 'census'"),
+        (
+            VIEW,
+            rf"^\s*full_budget_bytes={_explain_map_bytes()},$",
+            "no full_budget_bytes row for view 'census'",
+        ),
         (DOC, r"^### named views", "§3"),
     ],
 )

@@ -161,7 +161,7 @@ try {
     await browser.close();
     if (external.size) {
       console.error(`[offline] ${external.size} uncached image request(s): ${[...external].slice(0, 8).join(', ')}`);
-      if (!allowMissing) throw new Error('offline reel needs reel-warm first; --allow-missing-pictures to shoot anyway');
+      if (!allowMissing) throw new Error('offline reel needs `make reel REEL_MODE=warm` first; --allow-missing-pictures to shoot anyway');
     }
   } catch (error) {
     kill();

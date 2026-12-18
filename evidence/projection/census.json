@@ -321,21 +321,6 @@
    "why": "argument (BRIEF=): one brief's premise rows"
   },
   {
-   "module": "scripts/check_dead_names.py",
-   "found_by": "printer",
-   "functions": [],
-   "prints": 8,
-   "targets": [
-    "dead-names"
-   ],
-   "importers": [],
-   "ir": [],
-   "lines": 528,
-   "tool": "",
-   "cls": "different",
-   "why": "gate: triage table over an AST scan, exit 1 is verdict"
-  },
-  {
    "module": "scripts/check_doc_citations.py",
    "found_by": "printer",
    "functions": [],
@@ -362,7 +347,10 @@
    "targets": [
     "verify-static-changed"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/context_budget.py",
+    "scripts/context_map.py"
+   ],
    "ir": [
     "concepts"
    ],
@@ -405,6 +393,22 @@
    "why": "gate: every documented command runs once; row list"
   },
   {
+   "module": "scripts/check_perf.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 13,
+   "targets": [
+    "check-perf",
+    "verify-static"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 389,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: perf pin vs snapshot; exit is the verdict"
+  },
+  {
    "module": "scripts/check_search_truth.py",
    "found_by": "printer",
    "functions": [],
@@ -442,6 +446,7 @@
     "scripts/check_sizes_guard.py",
     "scripts/check_sizes_paths.py",
     "scripts/check_sizes_write.py",
+    "scripts/size_pins.py",
     "scripts/upkeep.py",
     "scripts/verdict.py"
    ],
@@ -449,7 +454,7 @@
     "budgets",
     "escalation"
    ],
-   "lines": 439,
+   "lines": 435,
    "tool": "",
    "cls": "different",
    "why": "gate: over-budget rows; exit is the verdict"
@@ -475,7 +480,7 @@
    "functions": [
     "render"
    ],
-   "prints": 15,
+   "prints": 12,
    "targets": [
     "concepts",
     "find",
@@ -483,12 +488,13 @@
    ],
    "importers": [
     "scripts/claim_kit.py",
+    "scripts/concept_families.py",
     "scripts/upkeep.py"
    ],
    "ir": [
     "concepts"
    ],
-   "lines": 698,
+   "lines": 688,
    "tool": "",
    "cls": "view",
    "why": "docs/concepts.md ledger -> one row per concept"
@@ -612,9 +618,7 @@
    "prints": 2,
    "targets": [
     "reel",
-    "reel-loop",
-    "reel-serve",
-    "reel-warm"
+    "reel-loop"
    ],
    "importers": [
     "scripts/edition_reel/loop.py"
@@ -676,7 +680,6 @@
    "functions": [],
    "prints": 3,
    "targets": [
-    "faces",
     "faces-check"
    ],
    "importers": [],
@@ -789,7 +792,6 @@
    "functions": [],
    "prints": 6,
    "targets": [
-    "faces",
     "faces-check"
    ],
    "importers": [],
@@ -852,7 +854,7 @@
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 583,
+   "lines": 586,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1133,6 +1135,21 @@
    "why": "cuts three review branches and proves lossless (action)"
   },
   {
+   "module": "scripts/probes/compose_bench.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 21,
+   "targets": [
+    "bench"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 684,
+   "tool": "",
+   "cls": "different",
+   "why": "compose bench: median compose ms over a frozen pool on a throwaway DB"
+  },
+  {
    "module": "scripts/probes/engine_ab.py",
    "found_by": "renderer",
    "functions": [
@@ -1148,6 +1165,36 @@
    "tool": "",
    "cls": "different",
    "why": "composition A/B rig: shoots both editions"
+  },
+  {
+   "module": "scripts/probes/eval.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "eval"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 197,
+   "tool": "",
+   "cls": "different",
+   "why": "eval loop: scorecard, leaderboard, 10x ladder"
+  },
+  {
+   "module": "scripts/probes/grab_probe.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 3,
+   "targets": [
+    "grab-probe"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 694,
+   "tool": "",
+   "cls": "different",
+   "why": "source-grab instrument: per-source/per-stage timing, the worker path"
   },
   {
    "module": "scripts/quarantine.py",
@@ -1186,7 +1233,7 @@
     "escalation",
     "explain_tables"
    ],
-   "lines": 691,
+   "lines": 697,
    "tool": "",
    "cls": "different",
    "why": "driver of the quick page; the page is quick_page.py"
@@ -1357,6 +1404,7 @@
    "importers": [
     "scripts/sabotage_catalogue.py",
     "scripts/sabotage_catalogue_gates.py",
+    "scripts/sabotage_catalogue_perf.py",
     "scripts/sabotage_selftest.py",
     "scripts/tip_audit.py",
     "scripts/tip_stamps.py"
@@ -1473,9 +1521,10 @@
    ],
    "ir": [
     "collected",
+    "receipts",
     "taxonomy"
    ],
-   "lines": 637,
+   "lines": 647,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -1531,13 +1580,13 @@
    "module": "scripts/tests_cmd.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 8,
+   "prints": 7,
    "targets": [
     "tests"
    ],
    "importers": [],
    "ir": [],
-   "lines": 277,
+   "lines": 276,
    "tool": "",
    "cls": "different",
    "why": "runs one pytest selection under memguard; summary echo"
@@ -1794,6 +1843,21 @@
    "why": "gate: make targets named by pages exist"
   },
   {
+   "module": "scripts/vulture_ratchet.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 13,
+   "targets": [
+    "verify-static"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 173,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: vulture @60 dead-code ratchet vs baseline; exit is the verdict"
+  },
+  {
    "module": "harness/bin/claims.py",
    "found_by": "printer",
    "functions": [],
@@ -1837,11 +1901,13 @@
    "functions": [],
    "prints": 7,
    "targets": [
+    "bench",
     "capacity-report"
    ],
    "importers": [
     "harness/core/capacity_guard.py",
-    "harness/core/capacity_profile.py"
+    "harness/core/capacity_profile.py",
+    "scripts/probes/compose_bench.py"
    ],
    "ir": [
     "receipts"
@@ -1947,11 +2013,11 @@
  ],
  "consumers": {
   "explain": {
-   "total": 88,
-   "code": 42,
-   "docs": 11,
+   "total": 109,
+   "code": 45,
+   "docs": 14,
    "tests": 21,
-   "records": 14,
+   "records": 29,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -1971,7 +2037,10 @@
     "scripts/explain_gates.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_shape_ci.py",
     "scripts/explain_shape_steps.py",
@@ -2021,10 +2090,10 @@
    ]
   },
   "selftest": {
-   "total": 87,
+   "total": 90,
    "code": 32,
-   "docs": 7,
-   "tests": 23,
+   "docs": 9,
+   "tests": 24,
    "records": 25,
    "code_files": [
     ".github/workflows/nightly.yml",
@@ -2039,7 +2108,7 @@
     "scripts/explain_gate_instruments.py",
     "scripts/explain_gate_selfaudit.py",
     "scripts/explain_non_gates_lane.py",
-    "scripts/explain_provenance.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_setup_prerequisites.py",
     "scripts/explain_shape_steps.py",
@@ -2083,15 +2152,16 @@
     "scripts/tests/test_static_argv_parity.py",
     "scripts/tests/test_trial_report.py",
     "scripts/tests/test_verify_stages.py",
+    "scripts/tests/test_verify_stages_env.py",
     "scripts/tests/test_vocab.py"
    ]
   },
   "tip-audit": {
-   "total": 98,
+   "total": 134,
    "code": 29,
    "docs": 5,
    "tests": 17,
-   "records": 47,
+   "records": 83,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2103,7 +2173,7 @@
     "scripts/explain_gate_instruments.py",
     "scripts/explain_gate_lane.py",
     "scripts/explain_non_gates_lane.py",
-    "scripts/explain_provenance.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
@@ -2144,11 +2214,11 @@
    ]
   },
   "scorecard": {
-   "total": 45,
+   "total": 46,
    "code": 20,
    "docs": 11,
    "tests": 2,
-   "records": 12,
+   "records": 13,
    "code_files": [
     "Makefile",
     "harness/report/report.html",
@@ -2163,7 +2233,7 @@
     "harness/session/utilization.py",
     "scripts/blind_pins.json",
     "scripts/explain_non_gates.py",
-    "scripts/explain_provenance.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/fact_seeds.py",
     "scripts/ops.py",
     "scripts/projection_quotes.py",
@@ -2666,8 +2736,8 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 37,
-   "universe": 5,
+   "paths": 40,
+   "universe": 6,
    "command": "make sabotage",
    "declared": [
     "harness/selftest.toml",
@@ -2702,12 +2772,15 @@
     "scripts/__init__.py",
     "scripts/blind_pins.json",
     "scripts/check_doc_citations.py",
-    "scripts/explain_provenance.py",
+    "scripts/check_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/reader_floor.py",
     "scripts/sabotage.py",
     "scripts/sabotage_catalogue.py",
     "scripts/sabotage_catalogue_gates.py",
+    "scripts/sabotage_catalogue_perf.py",
     "scripts/sabotage_discovery.py",
     "scripts/sabotage_selftest.py",
     "scripts/tests/test_blind_inventory.py",
@@ -2718,7 +2791,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 68,
+   "paths": 73,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2760,6 +2833,8 @@
     "harness/devx/worklog_lint.py",
     "harness/harness.toml",
     "harness/parameter_proofs.toml",
+    "harness/perf/bench.json",
+    "harness/perf/eval.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/cases_spawn.py",
@@ -2779,7 +2854,10 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
@@ -2799,7 +2877,7 @@
    ]
   },
   "scenarios": {
-   "paths": 119,
+   "paths": 128,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -2844,6 +2922,7 @@
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/coverage_collect.py",
     "harness/bin/tdt_test_visibility/coverage_ingest.py",
+    "harness/bin/tdt_test_visibility/escape_scoring.py",
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
@@ -2856,8 +2935,10 @@
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
+    "harness/bin/tdt_test_visibility/schema_migrate.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
+    "harness/bin/tdt_test_visibility/selector_common.py",
     "harness/bin/tdt_test_visibility/selector_diff.py",
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
@@ -2868,6 +2949,8 @@
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/harness.toml",
+    "harness/perf/bench.json",
+    "harness/perf/eval.json",
     "harness/quarantine.toml",
     "harness/report/test-taxonomy-queue.json",
     "harness/scenarios/",
@@ -2896,11 +2979,15 @@
     "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
+    "scripts/explain_non_gates_probes.py",
     "scripts/explain_provenance.py",
+    "scripts/explain_provenance_perf.py",
+    "scripts/explain_provenance_rows.py",
     "scripts/explain_queue.py",
     "scripts/explain_targets.py",
     "scripts/harness_docs.py",
     "scripts/impact.py",
+    "scripts/impact_deletion.py",
     "scripts/impact_frontend.py",
     "scripts/lanes_ledger.py",
     "scripts/makefile_census.py",
@@ -2984,10 +3071,10 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 34
+  "universe_in_any": 35
  },
  "flags": {
-  "json": 21,
+  "json": 25,
   "brief": 0
  },
  "byte_baselines": {
@@ -3018,32 +3105,32 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 19861,
+  "explain map": 20175,
   "explain one gate": 1337
  },
  "explain_catalogue": {
-  "gates": 48,
+  "gates": 49,
   "targets": 112,
-  "with_entry": 35,
+  "with_entry": 36,
   "aliases": 3,
-  "non_gate": 74,
+  "non_gate": 73,
   "unclassified": 0
  },
  "counts": {
-  "universe": 96,
+  "universe": 100,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 88,
+  "orphans": 92,
   "views": 23,
   "one_off": 27,
-  "different": 38,
+  "different": 42,
   "unclassified": 0,
-  "view_share": 0.261,
+  "view_share": 0.25,
   "found_by": {
    "renderer": 34,
-   "printer": 54
+   "printer": 58
   },
-  "orphan_lines": 40044,
+  "orphan_lines": 41657,
   "views_without_ir": 0
  }
 }

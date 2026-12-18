@@ -520,11 +520,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not lanes:
         print("arm-trace: no lanes selected", file=sys.stderr)
         return 2
-    code, _ = git("rev-parse", "--verify", "--quiet", f"{opts.base}^{{commit}}")
-    if code != 0:
-        print(f"arm-trace: base {opts.base!r} is not a commit in this tree", file=sys.stderr)
-        return 2
     anchor, fallback = resolve_anchor(opts.base)
+    code, _ = git("rev-parse", "--verify", "--quiet", f"{anchor}^{{commit}}")
+    if code != 0:
+        print(f"arm-trace: base {anchor!r} is not a commit in this tree", file=sys.stderr)
+        return 2
     print(
         render(
             [trace(lane, opts.base, anchor=anchor) for lane in lanes],

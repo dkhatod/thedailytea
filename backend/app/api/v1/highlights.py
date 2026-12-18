@@ -32,7 +32,6 @@ async def list_highlights(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> HighlightList:
-    request.state.audit_user = str(user.id)
     rows = await highlight_service.list_highlights(
         session, user_id=user.id, item_version_id=item_version_id
     )
@@ -47,7 +46,6 @@ async def create_highlight(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> HighlightOut:
-    request.state.audit_user = str(user.id)
     row, created = await highlight_service.add_highlight(
         session,
         user_id=user.id,
@@ -75,7 +73,6 @@ async def edit_highlight(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> HighlightOut:
-    request.state.audit_user = str(user.id)
     row = await highlight_service.edit_highlight(
         session,
         user_id=user.id,
@@ -94,6 +91,5 @@ async def delete_highlight(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     await highlight_service.delete_highlight(session, user_id=user.id, highlight_id=highlight_id)
     await session.commit()

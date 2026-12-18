@@ -97,6 +97,84 @@ in: from a linked worktree it resolves the main checkout through `git rev-parse 
 because a worktree's `harness-local/` is a private, gitignored copy where an index nobody opens
 lands. `AB_OUT=<dir>` moves it.
 
+### `compose_bench.py` — the bench (`make bench`)
+
+```bash
+make bench ARGS=--freeze-pool                    # once: copy the 16-source dev paper's pool (read-only)
+make bench                                       # 1 warm-up + 5 issues, median compose span
+make bench ARGS="--record --label baseline"      # also write harness/perf/bench.json
+make bench ARGS="--dry-run"                      # validate the pool, create no database
+```
+
+It times the composer (`work_tick` → `ComposeService.compose`) on a **throwaway** database
+`dailytea_bench_<pid>` (created, migrated by `scripts/migrate.py`, dropped unless `--keep`) seeded
+from the frozen pool `harness-local/performance/bench/pool.sql` (gitignored; `--freeze-pool`
+copies the profile's sources, profile, items and item_versions from the dev DB in a read-only
+transaction, no secrets — the `users` row is a placeholder, see below — and no network on the
+bench run). `profile_item_seen` is cleared and `next_compose_at` parked ten years out before
+every issue (null lets `schedule_due` seed a slot and enqueue an ingest that steals the tick's
+single claim); `TDT_TELEMETRY_DIR` points at `/tmp/bench/perf` so
+bench spans never reach the lake or `compose-stages` (no `bench` label exists: job ids are
+decimal).
+
+**The clock is pinned to the pool, never raw wall time.** `load_pool` ages articles by
+`published_at` and `event` items against the clock, and the composer reads the worker tick's
+`now` (`worker.py:220`) for the edition date, freshness and the close. The pool's `snapshot_at`
+header is the newest `fetched_at` it holds (the day the material was live), and the bench pins
+the tick's `now` to it, so a pool copied from a dev DB that last fetched days ago prints the
+day it was live and two runs on different days print the same paper. (Re-dating timestamps by
+`run_now - snapshot_at` to the wall clock instead was measured flaky: two runs 15 minutes apart
+moved every `page_plan` digest and issue 1's `edition_items` hash, because a shift across a
+local-midnight boundary moves `age_days`.) A pool with no `snapshot_at` header is refused.
+
+**Flake control:** one warm-up plus `--n` measured issues (default 5), **median** compose span,
+never the mean; one bench per run; a **5 % band** (`band()`). `make bench ARGS="--record"` writes
+`harness/perf/bench.json` with `schema: tdt.bench.v2`, `compose_ms` per issue, `compose_p50_ms`,
+the eight `families` rows (a stage the tree does not record — lane A's `compose.<family>` spans —
+is written `measured: false` with the reason, never a zero or a guessed share; a measured row is
+`{measured, n, median_ms, share_pct}`, and `share_pct` is **100 × family median / compose
+median**, one decimal — `reports_sql/families.py`'s own arithmetic, so the pin's share and the
+lake's share are one number; families are nested phases, not a partition, so shares can add past
+100 %), `edition_items` (`sha256` of the printed rows in order, `rows`,
+`per_issue_sha256`), `page_plan` (`normalized_bytes`, `sha256`, `per_issue_sha256` — the plan
+with `edition_id` and edition-derived `cut_id`s replaced by content digests so equality is the
+paper's), `pool_sha`, `pool`, `n`, `warmup`, `commit`, **`profile`, `workers`, `cores`** and no
+clock-derived field at all (the run's `wall_s` lives in the per-run JSON only). `profile` is the
+capacity profile the run was on (`laptop-shared`, `laptop-solo`, `ci`); `workers` is the width
+the `auto` worker knob resolved to under that rung — every core, capped by the profile's
+`max_njobs`, the same resolution `pytest -n auto` gets — and `cores` is what it started from.
+`validate_record` refuses a record missing `n`, `pool_sha`, `profile` or `workers`, so the pin can
+never compare a hole across machines. The committed record is the input to C's pin
+(`scripts/perf_baseline.json` mirrors these keys: `compose_p50_ms`, family `share_pct`s,
+`pool_sha`, `n`, `profile`, `workers`); a changed `pool_sha` means **not comparable**, never green.
+The per-run file `harness-local/performance/bench/<label>.json` also carries the per-issue detail
+and the wall time.
+
+**What the record's page-side numbers are, said where they are read.** `edition_items.rows` and
+`page_plan.normalized_bytes` are the **last** measured issue's, not a sum or a mean:
+`per_issue_sha256` carries every issue's digest beside them, and a gate that compares `rows` is
+comparing issue N.
+
+**Measured deviations from the design (§1b), kept because they were measured:** the clock is
+pinned to the pool's `snapshot_at`, so the re-date delta is zero and `redate_sql` is a no-op in a
+bench run (exercised pure in `test_compose_bench.py`); `next_compose_at` is parked **+3650 days**
+before every issue rather than set to null (null let `schedule_due` seed a next slot and enqueue
+an ingest whose id won the tick's single claim, leaving the bench's own compose pending). Both
+are in `scripts/probes/compose_bench.py`'s docstring, which owns them.
+
+**The frozen pool carries no credential.** `--freeze-pool` reads the `users` row for its identity
+columns only (`id, timezone, role, onboarded_at` — never `username`, never `password_hash`) and
+emits a placeholder name (`tdt_bench_pool`) and a placeholder digest (`!`) that no verifier
+accepts, so the pool's `no secrets` claim is literal (`compose_bench_pool.USER_COLUMNS`).
+`pool.sql` is gitignored; re-freeze it after this change (delete the old one first — the pool
+changes with the tree's schema and with the profile's material).
+
+**Refusals (exit 2, `NOT MEASURED`):** no frozen pool (prints the exact `--freeze-pool`
+command); a pool without `snapshot_at`; `--record` with `n < 5`; and recording a summary missing
+`n`, `pool_sha`, `profile` or `workers`. It decides nothing about the tree — the answer is the
+JSON and the table — and it cannot see: frontend render time, or a difference the page-side hash
+does not carry (findings and scores are not in the `edition_items` hash).
+
 ### Set 11, reconciled
 
 The owner judged set 11, which is `changes.json` **pair index 2** (the index numbers it **3**),
@@ -136,9 +214,9 @@ make engine-ab ARGS="--render-only"       # the pair rows, foot · air · hole b
 ### The reel
 
 ```bash
-make reel-warm          # the network tier
-make reel               # the offline tier
-make reel-serve         # open the latest reel
+make reel REEL_MODE=warm   # the network tier
+make reel                  # the offline tier
+make reel REEL_MODE=serve  # open the latest reel
 ```
 
 `warm` is the explicit network command; `run` is offline and never fetches. Two tiers exist so a
@@ -217,9 +295,15 @@ svelte-check; `make verify-full` adds the slow tests, Vitest and Playwright; `ma
 the harness seam check, `scrub` and the harness tests (`Makefile::verify-docs`). CI runs the
 Playwright `@smoke` subset, so the full local suite is not covered by that job.
 
-On this tip `make verify-docs` fails at its `scrub` step with 19 findings that predate the branch (the
-same 19 reproduce at `HEAD` in a clean worktree); the seam check and the 169 harness tests pass. Read
-the finding before assuming your diff made it.
+On this tip `make verify-docs` (BASE defaults to `origin/main`) is red on findings that are
+pre-existing and not yours — read the finding before assuming your diff made it. Measured at
+`c0ca5ef29`: the seam check's `uv run lint-imports` breaks *the curated flow pours with the
+typesetter only* (`app.curated.flow` imports `app.curated.styles`); `uv run harness/bin/harness.py
+scrub` prints 6 home-path findings, all in `evidence/worklogs/lanes/` and
+`scripts/tests/test_arm_trace.py`; and `uv run pytest harness/tests -q` is 1 failed, 1087 passed,
+1 skipped — `test_product_facts.py::test_the_product_fact_count_only_falls`
+(`harness/bin/tdt_test_visibility` 99 occurrences against a pin of 96). The other steps
+(`check_doc_citations`, `adr_index --check`, `harness_docs`, `vocab`) pass.
 
 The suite is not all green on this tip. The known red tests, with node ids and the reason each is
 expected, are listed in [`composition-engine-gaps.md`](composition-engine-gaps.md) under GAP-09. Do

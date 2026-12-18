@@ -95,7 +95,7 @@ def test_the_committed_census_is_what_the_script_prints_now(tmp_path: Path) -> N
 def test_the_doc_quotes_the_counts_the_census_holds() -> None:
     data = _census()
     counts = data["counts"]
-    assert counts["unclassified"] == 0, "every page-orphan needs a class in census.py::CLASSES"
+    assert counts["unclassified"] == 0, "a page-orphan needs a class: census_classes.py::CLASSES"
     assert counts["views_without_ir"] == 0, "every view must read a named store"
     assert counts["view_share"] == round(counts["views"] / counts["orphans"], 3)
     text = _doc()
@@ -592,8 +592,8 @@ def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> N
     trap = text[text.index("**The trap") :]
     toml_lines = (ROOT / "harness" / "selftest.toml").read_text(encoding="utf-8").splitlines()
     assert toml_lines[114].strip() == 'entry = "scripts/tip_audit.py"'
-    assert toml_lines[653].strip() == 'entry = "scripts/tip_stamps.py"'
-    assert "(lines 115, 654; all four walls)" in trap
+    assert toml_lines[661].strip() == 'entry = "scripts/tip_stamps.py"'
+    assert "(lines 115, 662; all four walls)" in trap
     assert all("harness/selftest.toml" in path_sets[n] for n in names)
     trap_tokens = set(re.findall(r"`([^`]+)`", trap))
     assert {
@@ -680,9 +680,9 @@ def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
     lane = "lane/projection-design"
     branch = lane if _git("branch", "--list", lane) else "HEAD"
     tip = _git("rev-parse", "--verify", f"{branch}^{{commit}}")
-    base = _git("merge-base", branch, "land/final5")
+    base = _git("merge-base", branch, "origin/land/final5")  # CI has no local land branch
     if base == tip or branch == "HEAD":  # landed, or no lane branch: read the merge off land
-        merges = _git("log", "--merges", "--format=%P\t%s", "land/final5").splitlines()
+        merges = _git("log", "--merges", "--format=%P\t%s", "origin/land/final5").splitlines()
         named = rf"(?<![A-Za-z0-9_-]){re.escape(lane)}(?![A-Za-z0-9_-])"
         # exact parent first (tip is P2, or P1 swapped), then the lane named at a word edge
         p = next((q for q in map(str.split, reversed(merges)) if tip in q[:2]), None)

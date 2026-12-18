@@ -551,7 +551,7 @@ def test_a_corpus_with_no_day_files_fails_loudly(tmp_path: Path) -> None:
 
 
 def test_the_warm_default_reads_the_corpus_the_real_nights_live_in() -> None:
-    """`make reel-warm` names no flag, so its own default must be the measured corpus (G41)."""
+    """`make reel REEL_MODE=warm` names no flag, so its own default must be the measured corpus (G41)."""
     assert corpus_of(parser().parse_args(["warm"])) == DEFAULT_MEASURED.resolve()
     assert corpus_of(parser().parse_args(["run"])) == DEFAULT_CORPUS.resolve()
     stated = corpus_of(parser().parse_args(["warm", "--corpus", "somewhere-else"]))
