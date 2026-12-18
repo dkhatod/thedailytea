@@ -86,7 +86,7 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
         guard=f"{IMPACT_TESTS}"
         "::test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass",
         target=IMPACT,
-        find="    return tuple(path for path in files if any(Path(path).full_match(edge.glob) "
+        find="    return tuple(path for path in files if any(_matches(path, edge) "
         "for edge in edges))\n",
         replace="    return tuple(files)  # sabotaged: every changed file is a data edge\n",
         gate=f"uv run pytest {IMPACT_TESTS}"

@@ -1065,7 +1065,9 @@
       "owner": null,
       "lines": 147,
       "callers": {
-        "make": [],
+        "make": [
+          "escape-rate"
+        ],
         "scripts": [],
         "tests": [
           "scripts/tests/test_escape_rate.py",
@@ -1083,7 +1085,7 @@
       "test": "scripts/tests/test_escape_rate.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_escape_rate_json.py"
+        "via": "make escape-rate"
       },
       "last_change": "2026-12-17"
     },

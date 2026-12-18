@@ -662,7 +662,9 @@
     "render"
    ],
    "prints": 7,
-   "targets": [],
+   "targets": [
+    "escape-rate"
+   ],
    "importers": [],
    "ir": [
     "visibility_lake"
@@ -3216,10 +3218,10 @@
  },
  "explain_catalogue": {
   "gates": 50,
-  "targets": 115,
+  "targets": 116,
   "with_entry": 37,
   "aliases": 3,
-  "non_gate": 75,
+  "non_gate": 76,
   "unclassified": 0
  },
  "counts": {

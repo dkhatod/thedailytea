@@ -180,7 +180,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0088** — amendment 13: one honest editorial cut — amendment 13: one honest editorial cut
 - **ADR-0088** — amendment 14: what an event carries — amendment 14: what an event carries
 - **ADR-0088** — amendment 15: one form authority, five capabilities — amendment 15: one form authority, five capabilities
-- **ADR-0088** — amendment 16: one judge of the edition shape — amendment 16: one judge of the edition shape *(tracked)*
+- **ADR-0088** — amendment 16: one judge of the edition's shape — amendment 16: one judge of the edition's shape *(tracked)*
 - **ADR-0088** — amendment 17: every placed picture states its scale — amendment 17: every placed picture states its scale
 - **ADR-0088** — amendment 18: the art ground and one franchise identity — amendment 18: the art ground and one franchise identity
 - **ADR-0088** — amendment 19: a form contributes pages to the paper — amendment 19: a form contributes pages to the paper
