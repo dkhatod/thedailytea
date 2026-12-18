@@ -235,6 +235,7 @@
           "docs/CONTEXT.md",
           "docs/README.md",
           "docs/agent-context/README.md",
+          "docs/harness/LANDING.md",
           "docs/projection-layer-design.md"
         ],
         "ci": []
@@ -447,6 +448,7 @@
         "docs": [
           "AGENTS.md",
           "docs/agent-context/README.md",
+          "docs/harness/LANDING.md",
           "docs/harness/LAW-QUEUE.md",
           "docs/projection-layer-design.md",
           "docs/review-rubric.md",
@@ -2249,7 +2251,9 @@
         "tests": [
           "scripts/tests/test_land_precheck.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/harness/LANDING.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -4162,6 +4166,7 @@
         "scripts": [],
         "tests": [
           "scripts/tests/test_check_sizes_write_tree.py",
+          "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_land_train_derived_docs.py",
           "scripts/tests/test_size_pins.py"
         ],
@@ -4193,6 +4198,7 @@
           "scripts/tests/test_static_changed.py"
         ],
         "docs": [
+          "docs/harness/LANDING.md",
           "docs/projection-layer-design.md"
         ],
         "ci": []
@@ -4225,6 +4231,7 @@
           "scripts/tests/test_static_delta_latent.py"
         ],
         "docs": [
+          "docs/harness/LANDING.md",
           "docs/harness/STUDIES.md",
           "docs/projection-layer-design.md",
           "docs/review-rubric.md",
