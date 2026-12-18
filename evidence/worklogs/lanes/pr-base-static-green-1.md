@@ -1,7 +1,7 @@
 # pr-base-static-green-1 — work log
 
-**Wall clock:** 2026-12-18T16:25:05-05:00 → (open)   **Commands:** logged below   **Guarded seconds:** 209.7 + 7.8 (walls), 17.2 static (verify-changed)
-**Tip at start:** 8b4a44baa   **Tip at end:** (open)   **Files touched:** 10 code files + worklog + context-map + stamps + rederived pins
+**Wall clock:** 2026-12-18T16:25:05-05:00 → 2026-12-18T17:35:00-05:00   **Commands:** logged below   **Guarded seconds:** 265.5 sabotage + 94.0 parameter-proofs + 13.9 scenarios + 15.2 parity; 17.9 s static (verify-changed)
+**Tip at start:** 8b4a44baa   **Tip at end:** e27473df3   **Files touched:** 10 code files + worklog/STATE/context-map + stamps + rederived pins/report
 
 ## LOG
 
@@ -18,6 +18,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_size_pins.py::test_the_real_tree_is_green_and_a_write_is_byte_identical -q", "exit": 1, "why": "line-count drops from mechanical fixes require rederive_docs to lower size pins"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_worker_compose_telemetry.py::test_run_compose_sums_family_reports_into_one_row_each -q (also at base 8b4a44baa)", "exit": 1, "why": "same AsyncMock warning fails on base worktree — pre-existing"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_stories_phase2.py backend/tests/test_curated_page_compositions.py -q -m 'not slow'", "exit": 0, "why": "11 passed alone; selection failures were parallel/env flake"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at clean commits)", "exit": 0, "why": "size pins lowered, report refreshed, walls re-read: sabotage green 69/69, parameter-proofs green 17/17, scenarios green 49; final clean rederive 0 stale"}
+{"t": null, "stamp": "none", "cmd": "TIMEOUT=1200 make verify-changed BASE=8b4a44baa", "exit": 2, "why": "static green; tests 1143 passed, 14 failed, 439 skipped, 1203.2 s (600 s default timeout bit, 1200 s still killed on curated phase2); failures pre-existing/env at base"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_size_pins.py scripts/tests/test_skip_guard.py scripts/tests/test_land_check_workers.py scripts/tests/test_impact_base.py -q", "exit": 0, "why": "53 passed in 16.73 s; size pins green after rederive"}
 ```
 
 ## 1. Where I started, and why there
@@ -51,8 +54,11 @@ note for `test_skip_guard.py`: that reviewed branch is unlanded, so the file was
   fixed by keeping 3 lines (94/92/96 chars).
 - **Expecting `make verify-changed BASE=8b4a44baa` to be green before `rederive`:** `test_size_pins` correctly reds
   because removing unused imports lowered file line counts; `rederive_docs` lowers the pins (a write, never a raise).
-- **Re-running failing tests manually:** confirmed 5 failures are pre-existing on base or environment
+- **Re-running failing tests manually:** confirmed failures are pre-existing on base or environment
   (`node_modules` absent for Vitest, AsyncMock telemetry tests fail at base too); not mine to change in a lint lane.
+- **`verify-changed` timeout:** default TIMEOUT=600 killed the run at 603 s; retrying with TIMEOUT=1200 still
+  killed at 1226.8 s while `test_curated_stories_phase2.py::test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan`
+  stalled past 900 s. Static stage green; 14 test failures (same set as pre-rederive except size_pins cleared).
 
 ## 5. What I could not find
 No clean way to make `frontend/node_modules` exist in this worktree — the source checkout has no
@@ -60,9 +66,10 @@ No clean way to make `frontend/node_modules` exist in this worktree — the sour
 that printed the missing ignored input by name before selecting the test would stop this chase.
 
 ## 6. Where I waited
-- `make walls-refresh`: 209.7 s for sabotage and 7.8 s for scenarios (300.9 s measured budget, ~218 s actual).
-- `make verify-changed BASE=8b4a44baa`: 553 s for tests + 17.2 s static; MEM default cap 4000 MB was guessed
-  (no recorded peak), peak was 3244 MB, no kill. No other waits ≥ 30 s except tool startup.
+- Walls: sabotage 265.5 s, parameter-proofs 94.0 s, scenarios 13.9 s, parity 15.2 s; final stamps green at
+  `e27473df3` with 0 of 4 stale.
+- `make verify-changed BASE=8b4a44baa`: 603 s (TIMEOUT=600 default), then 1226.8 s with TIMEOUT=1200;
+  MEM default cap 4000 MB was guessed (no recorded peak; peaks 3244 MB and 2921 MB, no memory kill).
 
 ## 7. What I would delete, and what I would keep
 - **Delete:** long inline "Vulture scan-set false positive." tail prose when it can be one short why marker; it was
@@ -78,8 +85,8 @@ that printed the missing ignored input by name before selecting the test would s
 
 ## 9. Honest numbers
 - **Evidenced saved:** 3 format fixes recovered from one `ruff format --check --diff` run (~1 min); 16 E501 lines
-  fixed in one edit; `static_delta` confirmed 0 new in 3 s.
-- **Evidenced waited:** walls 218 s; verify-changed 575 s; total lane wall clock ~? (clock end recorded at commit).
+  fixed in one edit; `static_delta` confirmed 0 new in ~3 s; touched tests 53 passed in 16.73 s.
+- **Evidenced waited:** walls 388.6 s total across re-reads; verify-changed 603 s + 1226.8 s; lane wall clock ~70 min.
 - **Unevidenced:** time saved by fixing all 11 before the land train (not measured; do not total).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
