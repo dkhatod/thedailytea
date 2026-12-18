@@ -22,6 +22,13 @@ from pathlib import Path
 
 import pytest
 
+#: Set by `_precheck` on the child. A precheck measuring a scratch worktree whose diff reached
+#: this file would otherwise run these five worktree cases from inside one and spawn five more:
+#: the measurement would become the defect. Proven once, from the lane; this is the boundary.
+DEPTH_ENV = "LAND_PRECHECK_DEPTH"
+if os.environ.get(DEPTH_ENV):
+    pytest.skip("inside a scratch tree's precheck run", allow_module_level=True)
+
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "scripts"
 for _path in (str(REPO), str(SCRIPTS)):
@@ -84,6 +91,7 @@ def scratch_tree(tmp_path: Path, name: str) -> Iterator[tuple[Path, str]]:
 def _precheck(tree: Path, base: str) -> tuple[Ran, float]:
     """Run the precheck as a lander does — the verb itself, not its internals."""
     env = {key: value for key, value in os.environ.items() if key != "UV_PROJECT_ENVIRONMENT"}
+    env[DEPTH_ENV] = "1"
     started = time.monotonic()
     ran = proc.run(
         (sys.executable, "scripts/land_precheck.py", "--base", base),
@@ -366,9 +374,9 @@ def test_a_new_script_with_a_stale_expected_pin_reds_the_pins_stage(tmp_path: Pa
 
 def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> None:
     with scratch_tree(tmp_path, "owning") as (tree, base):
-        module = tree / "scripts" / "static_changed.py"
+        module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# probe: a moved module\n")
-        owner = tree / "scripts" / "tests" / "test_static_changed.py"
+        owner = tree / "scripts" / "tests" / "test_context_map.py"
         owner.write_text(
             owner.read_text(encoding="utf-8")
             + "\n\ndef test_probe_fails() -> None:\n    assert False, 'probe red'\n"
@@ -384,7 +392,7 @@ def test_a_failing_owning_test_reds_the_owning_tests_stage(tmp_path: Path) -> No
 
 def test_a_clean_tree_is_green_on_all_six_stages(tmp_path: Path) -> None:
     with scratch_tree(tmp_path, "clean") as (tree, base):
-        module = tree / "scripts" / "static_changed.py"
+        module = tree / "scripts" / "context_map.py"
         module.write_text(module.read_text(encoding="utf-8") + "\n# note: a comment-only change\n")
         _commit(tree, "docs(pin): a comment-only change to one module")
         ran, took = _precheck(tree, base)
