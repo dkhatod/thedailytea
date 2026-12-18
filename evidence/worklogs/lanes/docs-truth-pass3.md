@@ -113,5 +113,6 @@ did; the real receipt stays the lander's.
 - `make cost` — not_used: the wall and suite costs are recorded in `tip_stamps.json` / `suite_green.json`.
 - `make reds` — not_used: `make verdict` and `make tip-audit` answer the same question for this tree.
 - `make lanes` — not_used: one worktree, no competing lane in it.
+- `make verdict` — not_used: make verify-changed and tip-audit answered the reds.
 - `make land-suite` — not_run: 559 s wide full-suite run, the lander's receipt to sign; simulated receipt
   checked in a throwaway detached worktree instead.

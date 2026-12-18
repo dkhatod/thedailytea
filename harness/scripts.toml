@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 207
+ceiling = 209
 measured = "2026-12-18"
 
 [scripts]
@@ -127,6 +127,7 @@ judge = { role = "view", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
+land_suite_config = { role = "library", owner = "landing" }
 land_precheck = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
 land_rows = { role = "library", owner = "landing" }
@@ -222,6 +223,7 @@ tests_reds = { role = "library", owner = "lake" }
 tip_audit = { role = "gate", owner = "landing" }
 tip_inputs = { role = "library", owner = "landing" }
 tip_stamps = { role = "gate", owner = "landing" }
+tip_signal = { role = "library", owner = "landing" }
 tree_source = { role = "library", owner = "harness" }
 trial_report = { role = "probe", owner = "lake" }
 unclaimed = { role = "library", owner = "harness" }
@@ -333,3 +335,11 @@ why = "scripts/skip_guard.py the one owner of skipped-test refusals (verify-chan
 [[raise]]
 date = "2026-12-18"
 why = "the static stage's attributed import-contract row (scripts/import_contracts.py, lint-imports gate redo lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/land_suite_config.py suite worker knob and xdist flags split out of land_check.py for its 700-line ceiling (land-77 merge)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/tip_signal.py pre-push wall signal split out of tip_stamps.py for its 700-line ceiling (land-77 merge)"

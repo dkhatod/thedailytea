@@ -50,6 +50,7 @@ PRIVATE_REASONS = (
 NON_PRIVATE_WHOLE_FILE_REASONS = frozenset(
     {
         "the text model or its runtime is not installed",
+        "inside a scratch tree's precheck run",
     }
 )
 

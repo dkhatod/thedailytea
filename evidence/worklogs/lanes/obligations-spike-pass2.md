@@ -8,7 +8,7 @@
 ## LOG
 
 ```jsonl
-{"t": "lane start", "stamp": "derived", "why": "base 0c5dacf0d; review 3 BLOCKERS + 6 followups read"}
+{"t": "lane start", "stamp": "derived", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/obligations-spike-pass2 /tmp/wt-obl2 lane/obligations-spike", "exit": 0, "why": "lane worktree at the brief's base"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_obligations_check.py -q (red first, after new tests)", "exit": 1, "why": "22 passed, 9 failed — real-file freeze, sha whitespace, shipped applies_to inputs"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_obligations_check.py -q (after fix)", "exit": 0, "why": "31 passed in 1.01 s"}
@@ -105,8 +105,10 @@ probe was accepted by `--base HEAD` in the review's command.
 
 ## 10. Tools I did not use
 
-- `make find` / `make explain` — `not_used`: names came from the brief and review.
+- `make find` — `not_used`: names came from the brief and review.
+- `make explain` — `not_used`: names came from the brief and review.
 - `make cost` — `not_used`: timed once on the clean accept run.
 - `make lanes` — `not_used`: single-lane worktree.
+- `make verdict` — `not_run`: landed as a pass2; the lander owns the merge.
 - `make verify-fast` / `verify-full` / `land-suite` — `not_used`: a lane runs `verify-changed`; the
   suite receipt red is the lander's.

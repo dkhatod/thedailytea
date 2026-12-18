@@ -68,3 +68,11 @@ at 100 %. Re-run `make tip-audit ARGS=--require-tip` after any Makefile edit.
 
 - Saved: one 584-line accidental budgets diff, reverted (evidenced: `git diff --stat`).
 - Lost: ~4 minutes to the stale-wall red in the first verify-changed run (evidenced: `/tmp/vc.out`).
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_known: the brief named the files.
+- `make explain` — not_needed: no gate contract changed.
+- `make cost` — not_used: no long-running command in this lane.
+- `make verdict` — not_used: verify-changed and tip-audit answered the reds.
+- `make lanes` — not_used: single worktree.

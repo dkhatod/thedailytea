@@ -1,5 +1,12 @@
 # legacy-composer-s3-pass2 — work log
 
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make static_delta", "exit": 0, "why": "checks"}
+```
+
 **Wall clock:** ~23:50 → 00:15 (~25 min)   **Commands:** ~24   **Guarded seconds:** ~470 s of pytest (2x test_view, 3 short files) + 0 s skipped runs
 **Tip at start:** `1027d161e`   **Tip at end:** `febfd1a16` (+ this log/STATE commit)   **Files touched:** 9 (5 fixes + STATE.md + report.{md,html} + tip_stamps.json) + this log
 

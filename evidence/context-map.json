@@ -111,6 +111,7 @@
       "glob": "evidence/projection/census.py",
       "tests": [
         "scripts/tests/test_projection_census.py",
+        "scripts/tests/test_projection_census_consumers.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
       ]
@@ -384,6 +385,15 @@
         "scripts/tests/test_projection_quotes.py",
         "scripts/tests/test_land_train_derived_docs.py"
       ]
+    },
+    {
+      "glob": "scripts/workflow_eval.py",
+      "tests": [
+        "scripts/tests/test_workflow_eval.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
     }
   ],
   "doc_triggers": [
@@ -486,7 +496,7 @@
         "scripts/check_doc_citations.py",
         "scripts/check_doc_freshness.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/art-direction.md": {
       "governs": [
@@ -494,7 +504,7 @@
         "backend/app/curated/contracts/art.py",
         "backend/app/curated/contracts/type_ground.py"
       ],
-      "verified": "2026-12-16"
+      "verified": "2026-12-18"
     },
     "docs/bombadil-trial-design.md": {
       "governs": [
@@ -509,14 +519,14 @@
         "backend/app/curated/facts/body_text.py",
         "backend/app/services/curated_compose.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/data-model.md": {
       "governs": [
         "backend/migrations/versions/",
         "backend/app/repositories/"
       ],
-      "verified": "2026-12-16"
+      "verified": "2026-12-18"
     },
     "docs/extension-seams.md": {
       "governs": [
@@ -524,7 +534,17 @@
         "backend/migrations/versions/",
         "backend/app/plugins/"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
+    },
+    "docs/harness/WORKFLOW-EVAL.md": {
+      "governs": [
+        "scripts/workflow_eval.py",
+        "scripts/workflow_eval_evidence.py",
+        "scripts/workflow_eval_page.py",
+        "scripts/workflow_eval_rules.json",
+        "scripts/workflow_eval_floor_snapshot.json"
+      ],
+      "verified": "2026-12-18"
     },
     "docs/lanes.md": {
       "governs": [
@@ -541,7 +561,7 @@
         "backend/migrations/versions/",
         "backend/app/repositories/"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/review-rubric.md": {
       "governs": [
@@ -568,7 +588,7 @@
         "conftest.py",
         "scripts/verify_tally.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/testing-visibility.md": {
       "governs": [
@@ -579,7 +599,7 @@
         "scripts/verify_shard.py",
         "scripts/run_drills.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/user-flows.md": {
       "governs": [
@@ -592,7 +612,7 @@
         "backend/app/core/job_keys.py",
         "backend/app/worker.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "harness/README.md": {
       "governs": [
@@ -601,7 +621,7 @@
         "scripts/cost.py",
         "scripts/defect_replay.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     }
   },
   "link_graph": {
@@ -609,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 240,
     "adr_unreachable": 187,
-    "documents": 642,
+    "documents": 661,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 171,
       "docs/archive": 7,
-      "docs/harness": 27,
-      "other": 261
+      "docs/harness": 28,
+      "other": 279
     },
-    "orphan_bytes": 4236354,
-    "orphan_docs": 490,
+    "orphan_bytes": 4469155,
+    "orphan_docs": 509,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -866,6 +886,7 @@
       "docs/harness/STUDIES.md",
       "docs/harness/TEMPLATE.md",
       "docs/harness/TOOLBELT.md",
+      "docs/harness/WORKFLOW-EVAL.md",
       "docs/harness/WRITING.md",
       "docs/in-brief-rail-design.md",
       "docs/mockups/curated-edition/edition-1/README.md",
@@ -946,6 +967,7 @@
       "evidence/worklogs/lanes/docs-truth-pass2.md",
       "evidence/worklogs/lanes/docs-truth-pass3.md",
       "evidence/worklogs/lanes/docstring-union.md",
+      "evidence/worklogs/lanes/edition-api-leak-1.md",
       "evidence/worklogs/lanes/empty-owner.md",
       "evidence/worklogs/lanes/escape-at-landing-pass2.md",
       "evidence/worklogs/lanes/escape-at-landing-pass3.md",
@@ -953,6 +975,8 @@
       "evidence/worklogs/lanes/escape-line-semantics.md",
       "evidence/worklogs/lanes/eval-loop-1.md",
       "evidence/worklogs/lanes/eval-loop-followups-1.md",
+      "evidence/worklogs/lanes/eval-loop-followups-2-pass2.md",
+      "evidence/worklogs/lanes/eval-loop-followups-2.md",
       "evidence/worklogs/lanes/explain-step.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass2.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass3.md",
@@ -979,6 +1003,8 @@
       "evidence/worklogs/lanes/land-final.md",
       "evidence/worklogs/lanes/land-instrument.md",
       "evidence/worklogs/lanes/land-law.md",
+      "evidence/worklogs/lanes/land-precheck-merged-1-pass2.md",
+      "evidence/worklogs/lanes/land-precheck-merged-1.md",
       "evidence/worklogs/lanes/land-protect2.md",
       "evidence/worklogs/lanes/land-q53.md",
       "evidence/worklogs/lanes/land-q54.md",
@@ -1002,6 +1028,7 @@
       "evidence/worklogs/lanes/land-train-tree-provision.md",
       "evidence/worklogs/lanes/land-train.md",
       "evidence/worklogs/lanes/landing-floor.md",
+      "evidence/worklogs/lanes/lane-base-reds-fix-redo-1.md",
       "evidence/worklogs/lanes/lane-id.md",
       "evidence/worklogs/lanes/lane-p7-night-dispatch-pass2.md",
       "evidence/worklogs/lanes/law-gate.md",
@@ -1012,6 +1039,7 @@
       "evidence/worklogs/lanes/legacy-composer-s2-frontend.md",
       "evidence/worklogs/lanes/legacy-composer-s3-pass2.md",
       "evidence/worklogs/lanes/legacy-composer-s3.md",
+      "evidence/worklogs/lanes/lint-imports-gate-redo-1.md",
       "evidence/worklogs/lanes/log-instrument.md",
       "evidence/worklogs/lanes/log-lint-preexisting-1.md",
       "evidence/worklogs/lanes/log-lint-preexisting-2.md",
@@ -1036,6 +1064,7 @@
       "evidence/worklogs/lanes/perf-loop-b-bench.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
+      "evidence/worklogs/lanes/precheck-doc-bounds-1.md",
       "evidence/worklogs/lanes/product-facts-red.md",
       "evidence/worklogs/lanes/projection-doc-derived-pass2.md",
       "evidence/worklogs/lanes/projection-doc-derived.md",
@@ -1074,7 +1103,9 @@
       "evidence/worklogs/lanes/selection-shadow-dedupe.md",
       "evidence/worklogs/lanes/settle-display.md",
       "evidence/worklogs/lanes/size-budgets.md",
+      "evidence/worklogs/lanes/size-pins-rollback-1.md",
       "evidence/worklogs/lanes/size-truth.md",
+      "evidence/worklogs/lanes/small-guards-1.md",
       "evidence/worklogs/lanes/stale-wall-stamp-signal-1.md",
       "evidence/worklogs/lanes/static-delta-current-side-1.md",
       "evidence/worklogs/lanes/surface-prune.md",
@@ -1091,6 +1122,8 @@
       "evidence/worklogs/lanes/verdict-seven.md",
       "evidence/worklogs/lanes/verify-changed-parallel.md",
       "evidence/worklogs/lanes/verify-changed-plugin-edges-1.md",
+      "evidence/worklogs/lanes/verify-changed-skip-blind-1-pass2.md",
+      "evidence/worklogs/lanes/verify-changed-skip-blind-1.md",
       "evidence/worklogs/lanes/verify-full-nightly-pass2.md",
       "evidence/worklogs/lanes/verify-full-nightly.md",
       "evidence/worklogs/lanes/view-claims.md",
@@ -1098,6 +1131,12 @@
       "evidence/worklogs/lanes/visuals-10x-1.md",
       "evidence/worklogs/lanes/visuals-10x-2.md",
       "evidence/worklogs/lanes/vulture-ratchet-in-land.md",
+      "evidence/worklogs/lanes/wall-signal-followups-1.md",
+      "evidence/worklogs/lanes/walls-refresh-orphan-safe-1.md",
+      "evidence/worklogs/lanes/workflow-eval-1-pass2.md",
+      "evidence/worklogs/lanes/workflow-eval-1.md",
+      "evidence/worklogs/lanes/workflow-eval-followups-1.md",
+      "evidence/worklogs/lanes/worklog-census-decouple-1.md",
       "frontend/AGENTS.md",
       "frontend/scripts/README-reader-gap.md",
       "frontend/src/lib/studies/notebook/README.md",
@@ -1291,6 +1330,21 @@
     ],
     "scripts/verify_tally.py": [
       "docs/testing-and-deployment.md"
+    ],
+    "scripts/workflow_eval.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_evidence.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_floor_snapshot.json": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_page.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_rules.json": [
+      "docs/harness/WORKFLOW-EVAL.md"
     ]
   },
   "schema": 1,

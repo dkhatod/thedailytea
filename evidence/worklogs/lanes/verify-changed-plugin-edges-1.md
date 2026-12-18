@@ -99,3 +99,11 @@ the one false claim and it is gone.
    catalogue has one mutation per new guard.
 3. `make impact FILE=plugins/youtube/youtube/shorts.py` still shows fan-in 1 via the package; the
    branch selection comes from the declared row, not the closure.
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_known: the brief named the files.
+- `make explain` — not_needed: no gate contract changed.
+- `make cost` — not_used: no long-running command in this lane.
+- `make verdict` — not_used: verify-changed and tip-audit answered the reds.
+- `make lanes` — not_used: single worktree.

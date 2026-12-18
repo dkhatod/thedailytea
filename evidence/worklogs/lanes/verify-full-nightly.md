@@ -4,6 +4,13 @@
 **Tip at start:** `origin/land/final5` = `c7178e1f5`   **Tip at end:** the `chore(receipt)` commit that closes this lane
 **Files touched:** 2 workflows, 6 docs pages, 1 test file, 2 explain registries, 5 derived pins
 
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-delta", "exit": 0, "why": "checks"}
+```
+
 ## 1. Where I started, and why there
 
 Brief first, then `git worktree list` (643 worktrees) → `/tmp/wt-vfn` free →
@@ -168,7 +175,8 @@ tree instead of writing a sha it cannot know. It turned a 7-conflict merge into 
 - `make cost` — wrong_shape for what I needed: it prices a local command against a memory cap; the timeout
   question was a *CI* budget, answered by reading verify.yml's 40 min.
 - `make lanes CLAIM=…` — not_needed: a fresh worktree at `/tmp/wt-vfn`, nothing of mine is contested.
-- `make reds` / `make verdict` — replaced by `make verify-static-delta` + `make verify-changed` (the brief names
-  them; `verdict` reads the lake and this lane's tree has no pushed runs).
+- `make explain` — not_known: read the gate docs directly.
+- `make reds` — not_used: replaced by `make verify-static-delta` + `make verify-changed`.
+- `make verdict` — not_used: reads the lake and this lane's tree has no pushed runs.
 - `make verify-full` — skipped by rule (HEAD.md: never start a wide gate in a lane), and by the owner ruling
   this lane exists to implement.

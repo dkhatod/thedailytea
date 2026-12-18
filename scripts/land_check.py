@@ -69,9 +69,18 @@ for _path in (str(ROOT),):
 
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import published_run_id, run_row, skip_refusal  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    DEFAULT_WORKERS,
+    DIST_FLAGS,
+    WORKERS_ENV,
+    SuiteConfigError,
+    clamped_workers,
+    suite_argv,
+    suite_workers,
+    worker_flags,
+)
 from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
@@ -83,12 +92,6 @@ STAGE = "land-suite"
 OBSERVE = ROOT / "harness" / "bin" / "observe"
 #: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
-WORKERS_ENV = "LAND_SUITE_WORKERS"
-DEFAULT_WORKERS = "auto"
-#: The one spelling of the parallel pytest flags beside the width: `--dist loadfile` keeps one
-#: test file's tests on one worker (a module fixture is built once), and `-p no:randomly` is the
-#: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.
-DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
 
 #: Where the blind review's verdict file lives (docs/harness/REVIEW.md): untracked and local, one
@@ -119,78 +122,6 @@ CODE_PATTERNS = (re.compile(r"^\.github/workflows/[^/]+\.ya?ml$"),)
 
 Runner = Callable[..., Ran]
 NOT_MEASURED = 2
-
-
-class SuiteConfigError(ValueError):
-    """The suite worker knob is not a width xdist can run."""
-
-
-def suite_workers(value: str | None = None) -> str:
-    """The width knob: `auto` by default, `logical`, or a positive whole number."""
-    raw = (os.environ.get(WORKERS_ENV, DEFAULT_WORKERS) if value is None else value).strip()
-    if not raw:
-        return DEFAULT_WORKERS
-    if raw in {"auto", "logical"}:
-        return raw
-    if raw.isdigit() and int(raw) >= 1:
-        return str(int(raw))
-    raise SuiteConfigError(
-        f"{WORKERS_ENV} must be 'auto', 'logical' or a positive whole number; got {raw!r}"
-    )
-
-
-def worker_flags(width: str) -> tuple[str, ...]:
-    """The parallel pytest flags: `-n <width> --dist loadfile -p no:randomly`, one owner.
-
-    The full suite (`suite_argv`) and the selected path (`scripts/tests_cmd.py`'s child) both name
-    these flags through this function, so the two paths cannot drift apart (`-p no:randomly` is
-    the repo's standard guard: a ratchet reads a set, and a frozen test whose verdict depended on
-    which test ran before it would flip between nights, measured 16 Dec).
-    """
-    return ("-n", width, *DIST_FLAGS)
-
-
-def clamped_workers(workers: str | None = None) -> str:
-    """The `-n` width a parallel run gets: the `LAND_SUITE_WORKERS` knob at the profile clamp.
-
-    The root `conftest.py` clamps `pytest -n` at the profile's `max_njobs` after the child starts,
-    but a selected run also states the width in its argv -- so a run whose rootdir has no root
-    `conftest.py` is still bounded, and the observer's binding records the width it ran at. The
-    rungs: `laptop-shared` 2, `laptop-solo` 4, and `ci` names no width, so the knob is kept as
-    asked (`auto` stays `auto`: xdist's own one-per-core). An explicit count is clamped by
-    `capacity_profile.clamp_workers`, the same owner the pytest hook uses.
-    """
-    knob = suite_workers(workers)
-    profile = load_profile()
-    if knob in {"auto", "logical"}:
-        return str(profile.width) if profile.width is not None else knob
-    return str(clamp_workers(int(knob), profile)[0])
-
-
-def suite_argv(
-    python: str,
-    junit: Path | str | None = None,
-    *,
-    tests: str = "scripts/tests",
-    workers: str | None = None,
-) -> tuple[str, ...]:
-    """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share.
-
-    The knob text is passed through (`-n auto` by default) because `workers` in the receipt
-    records the knob; `conftest.py` clamps the width at the profile rung, and `clamped_workers` is
-    the same clamp resolved to a number when a caller wants the width in the argv. `junit=None`
-    omits `--junitxml`: the observed truth run refuses a caller-supplied one, and its counts come
-    from the run row instead.
-    """
-    argv = (
-        python,
-        "-m",
-        "pytest",
-        tests,
-        "-q",
-        *worker_flags(suite_workers(workers)),
-    )
-    return argv if junit is None else (*argv, f"--junitxml={junit}")
 
 
 def git(root: Path, *args: str, run: Runner = proc.run) -> Ran:

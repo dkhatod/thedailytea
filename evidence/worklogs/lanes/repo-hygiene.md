@@ -3,7 +3,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-16T20:22:00-05:00", "stamp": "observed", "why": "lane start; brief path /tmp/wt-rh was occupied by lane/reachable"}
+{"t": "2026-12-16T20:22:00-05:00", "stamp": "observed", "why": "lane start", "note": "brief path /tmp/wt-rh was occupied by lane/reachable"}
 {"t": "2026-12-16T20:33:41-05:00", "stamp": "observed", "cmd": "git worktree list | wc -l", "exit": 0, "why": "647 worktrees, 197 detached, 232 merged"}
 {"t": "2026-12-16T20:41:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/worktree_prune.py --apply", "exit": null, "why": "background one-off; 30 min cap killed it after 196 of 208 removals"}
 {"t": "2026-12-16T21:21:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/worktree_prune.py --apply", "exit": 0, "why": "remaining 12 removed; 0 failed; 440 worktrees left"}
@@ -118,3 +118,11 @@ looks exactly like litter except its directory mtime (the 2 h guard is the only 
 - Dead-end cost: census budget red → split `CLASSES`; ~10 min. `unevidenced` rough total.
 - Kept classes at the final read (441): detached 197, unmerged 193, queued 26, dirty 20, protected 5;
   plan `0 remove` (`/tmp/rh-plan-final.txt`). `evidenced`.
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_known: the brief named the files.
+- `make explain` — not_needed: no gate contract changed.
+- `make cost` — not_used: no long-running command in this lane.
+- `make verdict` — not_used: verify-changed and tip-audit answered the reds.
+- `make lanes` — not_used: single worktree.

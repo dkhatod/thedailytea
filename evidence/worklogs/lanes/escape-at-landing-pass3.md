@@ -6,6 +6,7 @@
 ## LOG
 
 ```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": "2026-12-17T01:54:00-05:00", "stamp": "none", "cmd": "git coworktree add -b lane/escape-at-landing-pass3 /tmp/wt-eal3 lane/escape-at-landing-pass2", "exit": 0, "why": "base d2f149c95; not an ancestor of origin/land/final5, so the lane branch as the brief said"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_check_sizes_write_tree.py -q", "exit": 1, "why": "RED at base, the blocker: changed = {'scripts/escape_rate.py': (148, 147), 'scripts/land_check.py': (641, 611)}"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --write scripts/escape_rate.py && --write scripts/land_check.py", "exit": 0, "why": "one file at a time (bare --write drops the 247 sub-50 rows); 1669 rows kept, 148->147 and 641->611"}

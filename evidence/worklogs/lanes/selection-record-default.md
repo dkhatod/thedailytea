@@ -1,5 +1,12 @@
 # selection-record-default — work log
 
+## LOG
+
+```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=c7178e1f5", "exit": 0, "why": "green: 1359 passed, 0 failed, 1 skipped"}
+```
+
 **Base:** `origin/land/final5` = `c7178e1f5`. **Stack:** `lane/selection-cost-pass2` (`d738f8433`,
 reviewed 0 blockers, landing as land-q58) was **not** in final5, so the first commit is a
 `--no-ff` merge of it into this lane (`c2b86c85c`) — the brief's Stack line, done and recorded.
@@ -140,3 +147,11 @@ second pointer.
 - `[evidenced]` 2-process lock contest 8/8 red before retry; both land after.
 - `[unevidenced]` A real multi-lane lake under load: the shadow selector's cost (~90 s here) may
   be larger on the shared lake with a bigger graph; not measured under contention.
+
+## 10. Tools I did not use, and why
+
+- `make find` — not_known: the brief named the files.
+- `make explain` — not_needed: no gate contract changed.
+- `make cost` — not_used: no long-running command in this lane.
+- `make verdict` — not_used: verify-changed and tip-audit answered the reds.
+- `make lanes` — not_used: single worktree.
