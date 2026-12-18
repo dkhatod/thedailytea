@@ -5528,7 +5528,7 @@
     "workflow_eval": {
       "role": "view",
       "owner": "harness",
-      "lines": 607,
+      "lines": 609,
       "callers": {
         "make": [],
         "scripts": [],
@@ -5552,13 +5552,15 @@
     "workflow_eval_evidence": {
       "role": "library",
       "owner": "harness",
-      "lines": 537,
+      "lines": 542,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/workflow_eval.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_workflow_eval.py"
+        ],
         "docs": [
           "docs/harness/WORKFLOW-EVAL.md"
         ],

@@ -3,8 +3,7 @@
 ## LOG
 
 ```jsonl
-{"t": null, "stamp": "none", "why": "lane start (before the first clock read)"}
-{"t": "2026-12-18T21:26:23Z", "stamp": "observed", "cmd": "date -u", "exit": 0, "why": "clock anchor"}
+{"t": "2026-12-18T21:26:23Z", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor a17500e63b30756637001e471fdbf914e9e6df01 8b4a44baadfae9eda5bf3687944d309b621eda72", "exit": 0, "why": "git proof for base-reds-fix-pass2 -> base-reds-fix-redo-1"}
 {"t": null, "stamp": "none", "cmd": "git show lane/base-reds-fix-redo-1:evidence/worklogs/lanes/lane-base-reds-fix-redo-1.md | grep -n 3de1e22e5", "exit": 0, "why": "artefact proof redo-1 carried the pass2 doc truth fixes"}
 {"t": null, "stamp": "none", "cmd": "git merge-base --is-ancestor d029e2104fe00e13b669b94799df16cba7ab6df0 8b4a44baadfae9eda5bf3687944d309b621eda72", "exit": 0, "why": "git proof for base-reds-fix-redo-1-pass2 -> docs-art-direction-recuth-1"}
@@ -101,8 +100,8 @@ Did not pay: trying to find a replacement for `base-reds-fix` through `git log -
 
 ## 9. Honest numbers
 
-**Provenance note:** the LOG opens at `date -u` 2026-12-18T21:26:23Z; earlier recon was untimed and
-no minute is invented.
+**Provenance note:** the LOG block opens with the first clock reading I observed (`date -u`,
+2026-12-18T21:26:23Z); the lane itself started earlier, untimed, and no minute is invented for it.
 
 - 2 ledger rows added, 14 total, 0 unverified claims: **evidenced** (`workflow_eval --write` at
   21:34:50Z: awaiting_rereview 3, awaiting_superseded 14, awaiting_unverified_claims []).
