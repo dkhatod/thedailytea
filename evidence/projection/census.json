@@ -155,7 +155,7 @@
    "module": "scripts/tip_stamps.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 16,
+   "prints": 24,
    "targets": [
     "land-train",
     "tip-audit",
@@ -169,7 +169,7 @@
    "ir": [
     "tip_stamps"
    ],
-   "lines": 357,
+   "lines": 596,
    "tool": "tip-audit",
    "cls": "",
    "why": ""
@@ -1419,7 +1419,7 @@
     "parameter_proofs",
     "registry"
    ],
-   "lines": 704,
+   "lines": 681,
    "tool": "",
    "cls": "one-off",
    "why": "one mutation wall run's guard table"
@@ -2167,11 +2167,11 @@
    ]
   },
   "tip-audit": {
-   "total": 174,
-   "code": 31,
+   "total": 177,
+   "code": 32,
    "docs": 4,
-   "tests": 18,
-   "records": 121,
+   "tests": 19,
+   "records": 122,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
@@ -2203,7 +2203,8 @@
     "scripts/tip_inputs.py",
     "scripts/tip_stamps.py",
     "scripts/trial_report.py",
-    "scripts/view.py"
+    "scripts/view.py",
+    "scripts/wall_process.py"
    ],
    "test_files": [
     "harness/tests/test_ci_names_the_size_gate.py",
@@ -2223,7 +2224,8 @@
     "scripts/tests/test_tip_inputs.py",
     "scripts/tests/test_tip_stamps.py",
     "scripts/tests/test_trial_report.py",
-    "scripts/tests/test_view.py"
+    "scripts/tests/test_view.py",
+    "scripts/tests/test_wall_refresh_safety.py"
    ]
   },
   "scorecard": {
@@ -2750,7 +2752,7 @@
  },
  "wall_inputs": {
   "sabotage": {
-   "paths": 41,
+   "paths": 42,
    "universe": 6,
    "command": "make sabotage",
    "declared": [
@@ -2802,7 +2804,8 @@
     "scripts/tests/test_impact_base.py",
     "scripts/tests/test_verify_changed.py",
     "scripts/verify_changed.py",
-    "scripts/verify_tally.py"
+    "scripts/verify_tally.py",
+    "scripts/wall_process.py"
    ]
   },
   "parameter-proofs": {
@@ -3145,7 +3148,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41631,
+  "orphan_lines": 41608,
   "views_without_ir": 0
  }
 }
