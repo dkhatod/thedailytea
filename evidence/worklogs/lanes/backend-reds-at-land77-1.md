@@ -29,7 +29,7 @@
 Read HEAD/HOWTOs and brief; handoff worklog `backend-freshclone-7-reds-1.md` is absent. Fresh clone at `8b4a44baa` (`git clone --shared`, `uv sync --locked`, fresh migrated DBs, `CI=true`): fast **16 failed / 5777 passed / 226 skipped** (1113.66 s); slow **19 failed / 792 passed / 45 skipped + 1 error** (464.34 s). Prior lane `d922ee52b` (local branch) was never landed; its 7 reds still red at floor and re-fixed.
 
 ## 2. Recon that paid / did not
-Paid: baseline logs; git history of `reader_plan.py` and stored-compat test (bad split lost f18ecdb4f's projection update); prior branch diff; `git log -S _etag_body` (weak contract c7045938b/58e7c2b4b lost in a merge).
+Paid: baseline logs; git history of `reader_plan.py`/stored-compat test (bad split lost f18ecdb4f's update); prior branch diff; `git log -S _etag_body` (weak contract lost in a merge).
 Did not pay: `pytest --collect-only` under load avg 26+ (120 s timeout); long sed reads of comment-heavy modules.
 
 ## 3. Causes and fixes
@@ -56,20 +56,20 @@ Slow 19 + error:
 - `test_edition_plan_wire`: stale `curated/10` exposed by plan guard; `CURRENT_VERSION`.
 
 ## 4. Caveats
-`git cowworktree` is `git coworktree`. Fresh-clone fast without npm ci has one false red (vitest). Fault drills D1/D2/D4 not run (brief scope was pytest fast+slow).
+`git cowworktree` is `git coworktree`. Fresh-clone fast without npm ci has one false red (vitest). Fault drills D1/D2/D4 not run (brief scope: pytest fast+slow).
 
 ## 5. One deletion I believe in
-Deleted duplicate lead-only walker in `picture_slice.py` and local strong `_etag_body` in `editions.py` where stale semantics hid.
+Deleted duplicate lead-only walker in `picture_slice.py` and local strong `_etag_body` in `editions.py`.
 
 ## 6. Three lines for the next lane
 - Fresh-clone backend proof needs `npm ci` in frontend for vitest e2e, as CI does.
 - Never run two pytest suites concurrently here: plugin_parse_offload has a 60 ms threshold.
-- `lane/backend-freshclone-7-reds-1` (d922ee52b) is unlanded; fixes re-implemented at floor.
+- `lane/backend-freshclone-7-reds-1` (d922ee52b) unlanded; fixes re-implemented at floor.
 
 ## 7. Checks run
 - Fresh-clone after: slow **811 passed, 45 skipped, 275.29 s, exit 0**; fast **5793 passed, 226 skipped, 856 deselected, 4 xfailed, 655.86 s, exit 0**.
-- `check_sizes`: 23 files, 0 over; `check_comments`: 0 unmarked; seam: no touches; `verify-static-delta`: PASS (new 0).
-- verify-changed / final rederive / tip-audit / log-lint in the lane report; log-lint own block was 0 red on draft.
+- `make verify-changed BASE=8b4a44baa`: green 1854 passed/1 skipped, 164/879 files, static 15.3 s + tests 373.5 s = 393.9 s, peak 8723 MB (MEM=14000; guessed 4000 cap killed at ~4.2-9.6 GB).
+- `check_sizes`: 23 files 0 over; `check_comments`: 0 unmarked; seam: no touches; `verify-static-delta`: PASS (new 0); log-lint: 0 red; tip-audit: 91/92 (lander receipt red).
 
 ## 8. Estimates (tagged)
 - Fast fresh-clone 10.9-18.5 min; slow 4.6-7.7 min (evidenced: 655.86/1113.66 s, 275.29/464.34 s).
