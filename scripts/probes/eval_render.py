@@ -76,8 +76,10 @@ def print_leaderboard(doc: Mapping[str, Any]) -> None:
         rows.sort(key=lambda row: (_p50(row) is None, -(_p50(row) or 0.0)))
         print(f"  {unit}:")
         for rank, row in enumerate(rows[:12], start=1):
+            parent = next((one for one in measured if one.get("id") == row.get("parent")), None)
+            parent_stat = f" ({_unit_stat(parent, 'p50')})" if parent is not None else ""
             share = (
-                f" · {row['share_pct']:.1f} % of parent"
+                f" · {row['share_pct']:.1f} % of parent{parent_stat}"
                 if row.get("parent") and row.get("share_pct") is not None
                 else ""
             )
