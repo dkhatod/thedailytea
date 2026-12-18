@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { FIXTURE_DETAILS } from '../../../tests/fake-api.mjs';
+import { FIXTURES } from '../server/fixtures';
+import { toEdition } from './adapt';
+import type { Edition, ItemDisplay } from './types';
+
+/**
+ * `tests/fake-api.mjs` restates `adapt.ts` in reverse by hand (`fixtureItem` / `fixtureDetail`
+ * convert the `FIXTURES` editions into DTOs). A field added to one side and forgotten on the
+ * other makes every browser spec pass on a value the API path never sends — the gap that
+ * dropped `display.label`, `brief.compact` and `presented_as` until the demo removal exposed it.
+ *
+ * `asCarried` is the fixture Edition projected onto the fields the DTO surface
+ * (`src/lib/api/editions.ts`) can carry, with the adapter's own normalizations (default
+ * `openAt: 'reader'`, `sketch: false`, `image.alt` falling back to the title, a `plate: true`
+ * default left off, optional facets sent as null dropped). The fixture-only fields the DTO has
+ * no slot for — `Item.platform`, `pullQuote`, `durationMinutes`, an image without `url` or with
+ * a `caption`, `display.facets`, layout section source fields, `geometry.marginMm` and
+ * `contract.figure` — are listed in `FOLLOWUPS.md` (stand-in mirror gaps), not asserted here.
+ */
+function asCarried(edition: Edition): unknown {
+	const display = (one: ItemDisplay): ItemDisplay => {
+		const copy: Record<string, unknown> = { ...one };
+		delete copy.facets;
+		if (copy.plate !== false) delete copy.plate;
+		return copy as ItemDisplay;
+	};
+	const facets = (one: Record<string, unknown> | undefined) =>
+		one
+			? Object.fromEntries(
+					Object.entries(one).filter(([, value]) => value !== null && value !== undefined)
+				)
+			: undefined;
+	return {
+		...edition,
+		layout: {
+			schema: edition.layout.schema,
+			name: edition.layout.name,
+			sections: edition.layout.sections.map((one) => ({
+				key: one.key,
+				title: one.title,
+				span: one.span,
+				style: one.style,
+				...(one.empty !== undefined ? { empty: one.empty } : {}),
+				...(one.blocks
+					? { blocks: one.blocks.map((block) => ({ key: block.key, style: block.style })) }
+					: {})
+			}))
+		},
+		geometry: edition.geometry
+			? {
+					page: edition.geometry.page,
+					columns: edition.geometry.columns,
+					gutterPx: edition.geometry.gutterPx,
+					widthPx: edition.geometry.widthPx,
+					heightPx: edition.geometry.heightPx,
+					contentWidthPx: edition.geometry.contentWidthPx,
+					contentHeightPx: edition.geometry.contentHeightPx,
+					...(edition.geometry.contract
+						? {
+								contract: {
+									mastheadRows: edition.geometry.contract.mastheadRows,
+									sectionBandRows: edition.geometry.contract.sectionBandRows,
+									sharedLabelRows: edition.geometry.contract.sharedLabelRows,
+									panelHeaderRows: edition.geometry.contract.panelHeaderRows,
+									panelFooterRows: edition.geometry.contract.panelFooterRows,
+									entryMax: edition.geometry.contract.entryMax,
+									typePx: edition.geometry.contract.typePx,
+									typeLadder: edition.geometry.contract.typeLadder,
+									textColumnsMinSpan: edition.geometry.contract.textColumnsMinSpan,
+									plateAspect: edition.geometry.contract.plateAspect,
+									brief: edition.geometry.contract.brief
+								}
+							}
+						: {})
+				}
+			: undefined,
+		items: edition.items.map((item) => {
+			const carried: Record<string, unknown> = {
+				...item,
+				openAt: item.openAt ?? 'reader',
+				sketch: item.sketch === true
+			};
+			delete carried.platform;
+			delete carried.pullQuote;
+			delete carried.durationMinutes;
+			if (item.image?.url) {
+				carried.image = {
+					url: item.image.url,
+					alt: item.image.alt ?? item.title ?? 'Photograph'
+				};
+			} else {
+				delete carried.image;
+			}
+			if (item.display) carried.display = display(item.display);
+			if (item.facets) {
+				carried.facets = facets(item.facets as unknown as Record<string, unknown>);
+			}
+			if (item.placement) {
+				carried.placement = {
+					...item.placement,
+					sectionKey: item.placement.sectionKey ?? item.sectionKey
+				};
+			}
+			return carried;
+		})
+	};
+}
+
+describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
+	const slugs = Object.keys(FIXTURES);
+
+	it('serves a detail for every fixture slug the specs open', () => {
+		expect(slugs).toEqual(
+			expect.arrayContaining(['placed', 'contract', 'columns', 'compact', 'looks', 'wideline'])
+		);
+		expect(Object.keys(FIXTURE_DETAILS).sort()).toEqual([...slugs].sort());
+	});
+
+	it.each(slugs)('round-trips %s through fixtureDetail -> toEdition', (slug) => {
+		const edition = FIXTURES[slug];
+		const detail = FIXTURE_DETAILS[slug];
+		expect(detail.id).toBe(`fixture-${slug}`);
+		expect(
+			toEdition(detail, { paperName: edition.paperName, timezone: edition.timezone })
+		).toEqual(asCarried(edition));
+	});
+});

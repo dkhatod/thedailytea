@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { CONTRACT_EDITION, DEMO } from '../server/fixtures';
+import { CONTRACT_EDITION, PLACED } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
 import ReaderChrome from './ReaderChrome.svelte';
@@ -22,7 +22,7 @@ function item(over: Partial<EditionItem> & Pick<EditionItem, 'position' | 'title
 }
 
 const SPLIT: Edition = {
-	...DEMO,
+	...PLACED,
 	pageCount: 2,
 	geometry: {
 		page: 'a4',
@@ -273,7 +273,7 @@ describe('the magazine cover', () => {
 	function cover(count: number) {
 		const pages = Array.from({ length: count }, (_, index) => blankPage(`A${index + 1}`));
 		return render(CoverPage, {
-			props: { edition: DEMO, pages, pageSize: PAGE, grid: GRID, onOpen: () => {} }
+			props: { edition: PLACED, pages, pageSize: PAGE, grid: GRID, onOpen: () => {} }
 		}).body;
 	}
 
@@ -328,7 +328,7 @@ describe('the placed sheets', () => {
 				],
 				pages,
 				pageIndex: (key: string) => pages.findIndex((page) => page.key === key),
-				edition: DEMO,
+				edition: PLACED,
 				grid: GRID,
 				focus: false,
 				activeKeys: [],
@@ -357,10 +357,10 @@ describe('the edition without JavaScript', () => {
 	it('still renders every story on the server', () => {
 		const markup = render(Reader, {
 			props: {
-				data: { slug: 'demo', edition: DEMO, previous: null, next: null, editions: [], hasMore: false }
+				data: { slug: 'demo', edition: PLACED, previous: null, next: null, editions: [], hasMore: false }
 			}
 		}).body;
-		const titles = DEMO.items.map((entry) => entry.title).filter((title): title is string => !!title);
+		const titles = PLACED.items.map((entry) => entry.title).filter((title): title is string => !!title);
 		expect(titles.length).toBeGreaterThan(0);
 		for (const title of titles) expect(markup).toContain(title);
 	});
