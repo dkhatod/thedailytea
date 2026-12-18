@@ -444,3 +444,41 @@ def test_escape_scoring_ignores_file_level_verify_rows(tmp_path: Path) -> None:
     finally:
         conn.close()
     assert report["selections"] == 1, report
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected_code", "named"),
+    [
+        ("No module named fitz", 2, ("NOT MEASURED", "backend/tests/b.py", "No module named fitz")),
+        ("the private corpus is not here", 0, ("whole suite green",)),
+    ],
+    ids=("runtime-dependency", "private-material"),
+)
+def test_the_whole_suite_fallback_applies_the_whole_file_rule(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    reason: str,
+    expected_code: int,
+    named: tuple[str, ...],
+) -> None:
+    """WHOLE_SUITE rows once passed `expected=()`, so a whole-file non-private skip was counted
+    and green. A file whose tests all skipped for a runtime reason must refuse on fallback too."""
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    rows = {
+        "backend/tests/a.py": [{"outcome": "passed", "reason_code": "ok", "skip_reason": None}],
+        "backend/tests/b.py": [
+            {"outcome": "skipped", "reason_code": "skip", "skip_reason": reason},
+            {"outcome": "skipped", "reason_code": "skip", "skip_reason": reason},
+        ],
+    }
+    monkeypatch.setattr(verify_changed, "_run_rows", lambda _run_file: rows)
+    run = FakeRunner()
+    fallback = _selection(tests=(), fallback="no importer: nothing static reaches scripts/mod.py")
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: fallback
+    )
+    out = capsys.readouterr().out
+    assert code == expected_code, (code, out, run.calls)
+    for text in named:
+        assert text in out, (text, out)
