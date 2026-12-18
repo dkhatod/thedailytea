@@ -51,7 +51,8 @@ def print_scorecard(doc: Mapping[str, Any]) -> None:
             f"{row['label']:<24}{row['kind']:<9}{row['n']:>3}  {_unit_stat(row, 'p50'):>10}"
             f"  {_unit_stat(row, 'p95'):>10}  {share:>7}  {baseline_text:>10}"
             f"  {target_text:>10}"
-            f"  {_ratio(row['x_baseline']):>6}  {_ratio(row['x_10x']):>6}  {row['status']}{fixture_text}"
+            f"  {_ratio(row['x_baseline']):>6}  {_ratio(row['x_10x']):>6}"
+            f"  {row['status']}{fixture_text}"
         )
     for row in doc.get("rows", []):
         if not row["measured"]:
