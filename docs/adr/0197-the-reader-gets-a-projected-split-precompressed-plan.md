@@ -79,5 +79,5 @@ ETagged at publish; the stored plan remains the judge/critic view.**
 ## References
 
 - `harness-local/agent-workflow/records/studies/read-path-scout-2026-12-17.md` §4.5–4.6, §8 A3/A4/C2
-- `backend/app/services/reader_plan.py`, `backend/migrations/versions/20261217_1200_0044_edition_plan_wire.py`
+- `backend/app/services/reader_plan.py`, `backend/migrations/versions/20261217_1200_0043_edition_plan_wire.py`
 - `frontend/src/lib/curated/wire-identity.render.test.ts` (DOM equality), `backend/tests/test_edition_plan_wire.py`
