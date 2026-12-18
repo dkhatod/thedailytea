@@ -1549,7 +1549,7 @@
     "explain_setup_prerequisites": {
       "role": "library",
       "owner": "harness",
-      "lines": 59,
+      "lines": 62,
       "callers": {
         "make": [],
         "scripts": [],
@@ -2288,8 +2288,8 @@
       "last_change": "2026-12-17"
     },
     "land_rows": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "landing",
       "lines": 84,
       "callers": {
         "make": [],
@@ -3186,8 +3186,8 @@
       "last_change": "2026-12-16"
     },
     "parameter_inputs_escape_rate": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 137,
       "callers": {
         "make": [],
@@ -4496,7 +4496,7 @@
     "test_taxonomy": {
       "role": "view",
       "owner": "lake",
-      "lines": 651,
+      "lines": 653,
       "callers": {
         "make": [
           "test-taxonomy"

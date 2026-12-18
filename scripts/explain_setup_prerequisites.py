@@ -35,6 +35,9 @@ ALLOWED_BLOCKING = frozenset(
         ("nightly", "guards", "Instrument registry (make selftest)"),
         ("nightly", "deps", "Install"),
         ("nightly", "scripts-tests", "Install"),
+        ("nightly", "slow-tests", "Install"),
+        ("nightly", "slow-tests", "Create disposable test database"),
+        ("nightly", "slow-tests", "Apply migrations to the disposable test database"),
         ("nightly", "nightly-lake-gc", "Delete all but the newest three nightly-lake artifacts"),
         ("verify", "backend", "Install"),
         (

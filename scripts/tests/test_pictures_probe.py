@@ -148,7 +148,7 @@ def test_registered_as_a_non_gate_verb() -> None:
     assert 'entry = "scripts/probes/pictures_probe.py"' in selftest
     non_gates = (SCRIPTS / "explain_non_gates_lane.py").read_text()
     assert 'target="pictures-probe"' in non_gates
-    provenance = (SCRIPTS / "explain_provenance.py").read_text()
+    provenance = (SCRIPTS / "explain_provenance_rows.py").read_text()
     assert '"pictures-probe"' in provenance
 
 

@@ -102,7 +102,7 @@ check-comments:
 # PR gate must still see the whole tree. With no base and nothing uncommitted the tool refuses and
 # exits 2 rather than print a green it did not earn: it measured nothing, so a lane has no verdict.
 check-sizes-changed:
-	uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',)
+	uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',) $(if $(filter command line,$(origin BASE)),--base '$(BASE)',)
 
 # A lane's number as a table, without the gate: for the changed files only, `now N  budget B
 # ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second

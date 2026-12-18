@@ -1608,7 +1608,7 @@
     "receipts",
     "taxonomy"
    ],
-   "lines": 651,
+   "lines": 653,
    "tool": "",
    "cls": "different",
    "why": "measures the taxonomy; the page is test_taxonomy_report.py"
@@ -3212,7 +3212,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20603,
+  "explain map": 20654,
   "explain one gate": 1337,
   "tip-audit checks": 91
  },
@@ -3238,7 +3238,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44091,
+  "orphan_lines": 44093,
   "views_without_ir": 0
  }
 }

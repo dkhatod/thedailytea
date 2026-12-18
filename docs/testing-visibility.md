@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-17
+verified: 2026-12-18
 ---
 
 # Test visibility — query the lake before rerunning suites

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.edition_sources import Source
 from app.repositories.editions import PoolCandidate, Profile
 from app.services.edition_header import edition_header
@@ -73,7 +73,6 @@ async def test_the_edition_names_a_source_whose_stories_are_queued() -> None:
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
         name="Paper",
-        layout={},
         schedule={"timezone": "UTC"},
     )
     pool = [
@@ -99,7 +98,6 @@ async def test_the_edition_names_a_source_inside_its_deferral_window() -> None:
         id=uuid.uuid4(),
         user_id=uuid.uuid4(),
         name="Paper",
-        layout={},
         schedule={"timezone": "UTC"},
     )
     now = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)

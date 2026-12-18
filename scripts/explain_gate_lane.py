@@ -152,7 +152,7 @@ LANE_GATES: tuple[Gate, ...] = (
         decision="merge on the floor's six stages, or read the one that reds against your base",
         proves=(
             "six stages at one base, one line each with its exit code: the owner tests by the "
-            "diff (verify-changed), the parity trio, check_sizes --changed, the static delta, "
+            "diff (verify-changed), the parity trio, check_sizes --changed <base> --base <base>, the static delta, "
             "the pins re-derived from this tree and tip-audit --require-tip; exit 0 only when "
             "all six are green"
         ),
@@ -306,7 +306,7 @@ LANE_GATES: tuple[Gate, ...] = (
         cost="about 2 s whole-tree (tokenize + a JS/svelte scanner), 0.4 s on a lane's diff",
         when=(
             "inside `make verify-static` (whole tree, counts against the pins) and "
-            "`make verify-static-changed` (added lines only, `--changed BASE`)"
+            "`make verify-static-changed` (added lines only, `--changed <base>` paired with `--base <base>`)"
         ),
         sha="7de0817c8",
         prevents=(

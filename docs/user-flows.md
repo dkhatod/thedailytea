@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py backend/app/services/jobs.py backend/app/core/job_keys.py backend/app/worker.py
-verified: 2026-12-17
+verified: 2026-12-18
 ---
 
 # User flows

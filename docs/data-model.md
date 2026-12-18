@@ -1,6 +1,6 @@
 ---
 governs: backend/migrations/versions/ backend/app/repositories/
-verified: 2026-12-16
+verified: 2026-12-18
 ---
 
 # Data model

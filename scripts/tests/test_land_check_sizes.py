@@ -36,6 +36,7 @@ from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import
 GATE_FILES = (
     "scripts/check_sizes.py",
     "scripts/check_sizes_paths.py",
+    "scripts/base_refusal.py",
     "scripts/check_sizes_base.py",
     "scripts/verdict_base.py",
     "scripts/lanes_ledger.py",
@@ -163,8 +164,12 @@ def test_the_other_size_gate_callers_pair_changed_with_the_same_base(
 def test_the_makefile_size_callers_pair_changed_with_the_same_base() -> None:
     """The same q67 refusal hit `make check-sizes-changed` and `verify-static-changed`."""
     recipe = (SCRIPTS.parent / "Makefile").read_text(encoding="utf-8")
-    assert "check_sizes.py --changed $(BASE) $(if $(BASE),--base $(BASE))" in recipe, (
-        "check-sizes-changed must pass BASE as both floor and change set"
+    assert (
+        "check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',)"
+        " $(if $(filter command line,$(origin BASE)),--base '$(BASE)',)" in recipe
+    ), (
+        "check-sizes-changed must pass a command-line BASE as both floor and change set, "
+        "and never a guessed default"
     )
     assert 'check_sizes.py --changed "$$base" --base "$$base"' in recipe, (
         "verify-static-changed must pass its resolved base as both floor and change set"
