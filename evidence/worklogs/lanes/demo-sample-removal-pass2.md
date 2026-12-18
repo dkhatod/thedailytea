@@ -6,6 +6,7 @@ rebased onto the floor tip `origin/land/final5` (see below).
 ## LOG
 
 ```jsonl
+{"t": "2026-12-16T16:31:39-05:00", "stamp": "derived", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_measure_cells.py backend/tests/test_curated_page_air.py backend/tests/test_curated_page_air_measured.py -q", "exit": 0, "why": "after restoring plan_demo.json + plan_artpaper.json: 13 passed (was 8 failed, 5 passed)"}
 {"t": null, "stamp": "none", "cmd": "PREVIEW_PORT=4393 FAKE_API_PORT=4390 npx playwright test (11 fixture-slug specs)", "exit": 1, "why": "107 passed, 4 failed, 1 skipped (same 4 at base 8c4d8e04f)"}
 {"t": null, "stamp": "none", "cmd": "PREVIEW_PORT=4493 FAKE_API_PORT=4490 npx playwright test (11 fixture-slug specs) at 8c4d8e04f", "exit": 1, "why": "106 passed, 5 failed, 1 skipped: the same 4 reds + magazine-motion:99 load flake (12 passed alone)"}
@@ -109,3 +110,15 @@ Not caused by the lane, but the lane's "59 passed and 2 base-red" was wrong; cor
   reader.e2e tests (`:108` momentum, `:1045` Memory2).
 - `fixture-roundtrip.test.ts` pins the fake-api ↔ adapt mirror for DTO-carried fields; extending the DTO means
   extending `fixtureItem` and that test.
+
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

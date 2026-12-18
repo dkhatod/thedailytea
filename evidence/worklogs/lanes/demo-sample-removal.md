@@ -5,6 +5,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-16T15:19:02-05:00", "stamp": "derived", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "npx vitest --run EditionPage.render.test.ts editions.test.ts brief-rail.render.test.ts reader.render.test.ts", "exit": 0, "why": "baseline 4 files / 79 tests"}
 {"t": null, "stamp": "none", "cmd": "npx playwright test src/routes/papers/edition.e2e.ts src/routes/papers/edition.api.e2e.ts", "exit": 0, "why": "baseline 35 passed (13.9 s)"}
 {"t": null, "stamp": "none", "cmd": "npx playwright test (11 fixture-slug specs)", "exit": 1, "why": "CORRECTED in pass2: the full 11-spec run is 107 passed, 4 failed, 1 skipped; the same 4 fail at 8c4d8e04f (not 59 passed / 2 base-red)"}
@@ -86,3 +87,15 @@ check_sizes, rederive, tip-audit). `make bombadil-sources` (Makefile:652 edit) w
 - A fixture edit is one source: `fixtures.ts` — the stand-in converts it; keep `adapt.ts:displayFrom`
   able to round-trip any field you add (it now carries label/compact/presented_as).
 - `fixtures.ts`'s JSON imports use `with { type: "json" }` so plain Node 26 can import it; keep that.
+
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

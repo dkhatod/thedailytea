@@ -132,5 +132,5 @@ remembered clock; the command row is stamped `none` because the log records no c
 
 ```jsonl
 {"t": "2026-12-16T15:48:23-05:00", "stamp": "derived", "why": "lane start"}
-{"t": null, "stamp": "none", "cmd": "make land-suite", "exit": 0, "why": "ran three times before it wrote a green receipt: 1847 passed, 4 skipped, 657-693 s"}
+{"t": null, "stamp": "none", "cmd": "make land-suite", "why": "ran three times before it wrote a green receipt: 1847 passed, 4 skipped, 657-693 s"}
 ```

@@ -11,6 +11,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T01:28:02-05:00", "stamp": "derived", "why": "lane start"}
 {"t": "~00:57", "stamp": "derived", "cmd": "git coworktree add -b lane/curated-prune-axes-trials /tmp/wt-cpa lane/curated-prune-levers-2 (git fetch origin lane/... failed: not a remote ref)", "exit": 0, "why": "worktree created", "anchor": "first commit 01:10:54"}
 {"t": "01:10:54", "stamp": "observed", "cmd": "git commit wip(lane): curated-prune-axes-trials state", "exit": 0, "why": "commit inside ten minutes (e09c6d6fa)", "anchor": "commit time"}
 {"t": "~01:11", "stamp": "derived", "cmd": "createdb -O dailytea dailytea_cpa_1217; DATABASE_DIRECT_URL=... scripts/migrate.py; SOURCE_DB_URL=dev /tmp/cpa/seed.py", "exit": 0, "why": "scratch DB migrated 000000000042, seeded 16 sources profile 269b2808", "anchor": "issue_0 mtime 01:11:55"}
@@ -146,3 +147,15 @@ identity names a trial while shape names a paper.
   **evidenced** (baseline issues 1..5 probe JSON in `axes_trials.json`).
 - Cross-day/cross-profile saves and any non-default cover/score win — **unevidenced** (one profile,
   five warm issues, one layout).
+
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `blocked`: ran `make verdict BASE=b2e14d5ce` → exit 2 UNKNOWN (working tree differed from HEAD; no lake runs at this unlanded state)
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

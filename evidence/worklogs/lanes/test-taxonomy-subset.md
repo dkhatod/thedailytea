@@ -92,3 +92,27 @@ row's break. Price of checking this from the raw maps: ~2 min in Python, no prob
 - Recollection in this worktree: **evidenced** 183.3 s / 9 224 nodeids (run).
 - Queue regeneration + report: **evidenced** ~25 s wall (`test-taxonomy --queue`).
 - Remaining generic-mutant read for a human owner: **unevidenced** ~30-60 min / 134 rows.
+
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T13:53:15-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "pytest scripts/tests/test_taxonomy.py scripts/tests/test_test_value.py scripts/tests/test_value_report.py scripts/tests/test_script_cli_imports.py -q", "why": "69 passed (Checks section of this log)"}
+```

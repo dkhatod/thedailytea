@@ -108,5 +108,5 @@ remembered clock; the command row is stamped `none` because the log records no c
 
 ```jsonl
 {"t": "2026-12-16T17:00:29-05:00", "stamp": "derived", "why": "lane start"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=1e8175ecd", "exit": 0, "why": "green at the temp VISIBILITY_HOME"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=1e8175ecd", "why": "green at the temp VISIBILITY_HOME"}
 ```

@@ -146,5 +146,5 @@ remembered clock; the command row is stamped `none` because the log records no c
 
 ```jsonl
 {"t": "2026-12-17T02:49:37-05:00", "stamp": "derived", "why": "lane start"}
-{"t": null, "stamp": "none", "cmd": "make --version", "exit": 0, "why": "macOS GNU Make 3.81, so the banner red cannot be seen locally"}
+{"t": null, "stamp": "none", "cmd": "make --version", "why": "macOS GNU Make 3.81, so the banner red cannot be seen locally"}
 ```

@@ -89,5 +89,5 @@ remembered clock; the command row is stamped `none` because the log records no c
 
 ```jsonl
 {"t": "2026-12-16T14:06:14-05:00", "stamp": "derived", "why": "lane start"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=ab50e2f81", "exit": 0, "why": "runtime measured 186.4 s (static 10.8 s + 170.7 s tests), 175 test files, 1409 passed, 0 failed, 804 skipped"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=ab50e2f81", "why": "runtime measured 186.4 s (static 10.8 s + 170.7 s tests), 175 test files, 1409 passed, 0 failed, 804 skipped"}
 ```
