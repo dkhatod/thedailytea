@@ -14,11 +14,13 @@
 - `ae205a2b9` chore(lane): refresh report page from rederive.
 - `4589f6374` chore(lane): refresh wall stamps and context map at final tree.
 - `e27473df3` chore(lane): sign green sabotage wall at final tree.
+- `9573f5461` docs(lane): record final checks, wall stamps and work log.
+- `955ec0364` chore(lane): sign green scenarios wall at final docs tree.
 
 ## Next command (for the lander)
 Land this branch; the suite receipt (evidence/suite_green.json) is yours. Final clean rederive at
-`e27473df3`: every pin matches, 0 of 4 walls stale (sabotage green 69/69 at 4589f6374,
-parameter-proofs green 17/17 at ae205a2b9, scenarios green 49 at ae205a2b9, parity green at 36fe6abfc).
+`955ec0364`: every pin matches, 0 of 4 walls stale (sabotage green 69/69 at 4589f6374,
+parameter-proofs green 17/17 at ae205a2b9, scenarios green 49 at 9573f5461, parity green at 36fe6abfc).
 Never merge/push from this lane.
 
 ## Open questions / base reds
@@ -33,5 +35,5 @@ Never merge/push from this lane.
 - `make tip-audit ARGS=--require-tip`: 91/92 checks pass; the one red is the suite receipt (lander's).
 
 ## Last thing that worked
-`uv run python scripts/rederive.py` at clean `e27473df3` → done, 0 of 4 walls stale; rederive clean.
+`uv run python scripts/rederive.py` at clean `955ec0364` → done, 0 of 4 walls stale; rederive clean.
 `make log-lint` green; `uv run pytest` touched scripts tests 53 passed in 16.73 s.
