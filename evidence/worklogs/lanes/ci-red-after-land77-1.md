@@ -9,24 +9,25 @@
 {"t": null, "stamp": "none", "cmd": "uv run ruff check + format --check scripts/tests/test_skip_guard.py; uv run pytest scripts/tests/test_skip_guard.py scripts/tests/test_static_changed.py -q -p no:randomly", "exit": 0, "why": "E501 fix green, 29 passed"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 3b048f13b (clean 8b4a44baa clone)", "exit": 1, "why": "before: ruff 1 introduced scripts/tests/test_skip_guard.py|E501"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 3b048f13b (after E501 fix)", "exit": 0, "why": "PASS new 0 pre-existing 10"}
-{"t": null, "stamp": "none", "cmd": "make land-suite CI-like fresh clone 4 workers", "exit": 0, "why": "green 2407 passed/10 skipped 545.0 s"}
-{"t": null, "stamp": "none", "cmd": "make land-suite CI-like fresh clone 2 workers", "exit": 0, "why": "green 2407 passed/10 skipped 963.7 s"}
+{"t": null, "stamp": "none", "cmd": "make land-suite CI-like fresh clone 4 workers (8b4a44baa)", "exit": 0, "why": "green 2407 passed/10 skipped 545.0 s"}
+{"t": null, "stamp": "none", "cmd": "make land-suite CI-like fresh clone 2 workers (8b4a44baa)", "exit": 0, "why": "green 2407 passed/10 skipped 963.7 s"}
 {"t": null, "stamp": "none", "cmd": "80 CPU hogs + nice 19 uv run pytest scripts/tests/test_receipt_lane.py -k queued_run", "exit": 1, "why": "before fix: wait_s 0 < 2"}
 {"t": null, "stamp": "none", "cmd": "120 CPU hogs + nice 19 uv run pytest scripts/tests/test_receipt_lane.py -k refused_run (at 2ab395b45)", "exit": 1, "why": "before fix: assert 0 == 75"}
 {"t": null, "stamp": "none", "cmd": "120 CPU hogs + nice 19 uv run pytest scripts/tests/test_receipt_lane.py -k 'queued_run or refused_run' (fixed)", "exit": 0, "why": "after fix: 2 passed in 40.10 s"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 2, "why": "wall-signal red: scenarios and parity stamps stale after test edit; rederive refreshes"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "refresh derived pins, report and stale wall stamps at the final prose commit"}
+{"t": null, "stamp": "none", "cmd": "make land-suite CI-like fresh clone (intermediate 2ab395b45)", "exit": 1, "why": "9 failed: stale derived context-map/report/stamps + pyrefly missing-attribute before refresh"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (three rounds at fixed points)", "exit": 0, "why": "report refreshed; scenarios 49 and parity 77 re-read at 289c198d4; then 0 walls stale"}
+{"t": null, "stamp": "none", "cmd": "make land-suite CI-like fresh clone 4 workers (fixed tree 43430e171)", "exit": 0, "why": "green 2406 passed/11 skipped 684.0 s (test_view clean baseline skipped: lander receipt stale at lane tree)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 0, "why": "green: 2 files, 21 passed 84.9 s"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 8b4a44baa", "exit": 0, "why": "PASS new 0 pre-existing 10"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=8b4a44baa", "exit": 0, "why": "green for 2 files"}
-{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 0, "why": "owning selection green after stamps"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 8b4a44baa", "exit": 0, "why": "no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 8b4a44baa --quiet", "exit": 0, "why": "0 over budget/ceiling"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "only red is the lander's stale evidence/suite_green.json at the moved tree"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "91/92: only lander suite receipt stale at this tree; 0 of 4 walls STALE"}
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "own worklog green"}
 ```
 
-**Wall clock:** 2026-12-18T17:07Z → 2026-12-18T19:10Z (~123 min)   **Commands:** 20 logged · **Guarded seconds:** unknown
-**Tip at start:** 8b4a44baa   **Tip at end:** 17db22764 + derived/STATE commit   **Files touched:** 2 code files + log + STATE + derived pins/stamps
+**Wall clock:** 2026-12-18T17:07Z → 2026-12-18T19:35Z (~148 min)   **Commands:** 22 logged · **Guarded seconds:** unknown
+**Tip at start:** 8b4a44baa   **Tip at end:** final commit on lane/ci-red-after-land77-1 (parent 43430e171)   **Files touched:** 2 test files + worklog + STATE + derived report/stamps/context-map
 
 ## 1. Where I started, and why there
 I started at the CI logs for `8b4a44baa` (push run 50339049183): `static delta exit 1` named one introduced ruff
@@ -53,6 +54,9 @@ failing nodeids.
 - **Paid:** under 80/120 CPU hogs + nice 19 the two holder tests fail at the tip: queued test read `wait_s 0` (< 2),
   refused test asserted `0 == 75` (holder released before the guard refused). After the marker handshake both
   pass under the same load.
+- **Paid:** an intermediate after-fix fresh clone at `2ab395b45` failed 9 tests (context-map, report, wall
+  stamps, tip-audit, static_delta_base_env) because that intermediate commit predated the context-map/report/stamp
+  refresh and the pyrefly type fix — a clean reminder that derived files are committed last at a fixed point.
 - **Did not pay:** scanning for Linux-only tool differences (dash, GNU make 4.3 banners, ripgrep version, git
   version) — fresh-clone runs were green, and the wall-refresh safety file (11 tests) stayed green for 100.85 s
   under the same 80-hog load; no further failure reproduced.
@@ -66,6 +70,8 @@ failing nodeids.
   caller sees a new `waiting-*.json` in `tmp_path/.capacity` (the guard's own `reserve()` marker) plus 2.3 s
   for a whole-second `wait_s` of 2, or until killed in `finally` for the refused test. Rejected: restoring 30 s
   only — it hides the refused race but leaves the queued test's 2.5 s window untouched.
+- **Type the holder as `subprocess.Popen[str]`** — pyrefly flagged `object` at `holder.kill()/wait()`; the
+  annotation is the honest contract, not a suppression.
 - **No land_check.py edit** — land_check is near its 700-line ceiling and the brief scopes this lane to the E501
   and the failing tests; the missing red nodeids are recorded as a finding below for the owner.
 
@@ -79,6 +85,9 @@ failing nodeids.
   ambient LAND_SUITE_WORKERS (not a CI failure; CI does not set it).
 - Searching the CI log for FAILED lines: none exist — observer hides the child log and land_check's junit path
   does not match the observer's native/pytest.xml. Cost ~10 min; the fallback summary line was the tell.
+- Treating `2ab395b45` as an after-fix fresh-clone tip before committing the context-map/report/stamps and the
+  pyrefly type fix: cost one 8.5-minute suite run that failed 9 derived-file tests, and the lesson that added
+  context-map/rederive rounds at fixed points.
 
 ## 5. What I could not find
 The exact two test nodeids CI failed at 8b4a44baa: the run log prints neither counts nor nodeids (see §1), the
@@ -90,7 +99,8 @@ failing nodeids from its run dir or summary so the CI log names them.
 ## 6. Where I waited
 - Fresh-clone 4-worker land-suite: 545.0 s (green, 8b4a44baa).
 - Fresh-clone 2-worker land-suite: 963.7 s (green, 8b4a44baa).
-- After-fix fresh-clone 4-worker land-suite: see final report (expected ~9 min).
+- Intermediate after-fix fresh-clone: 514.6 s (red, 9 derived-file failures at 2ab395b45).
+- Final after-fix fresh-clone 4-worker at 43430e171: 684.0 s (green, 2406 passed/11 skipped).
 - Load reproductions: 8–40 s each under 80–120 CPU hogs (bounded, killed in the same command).
 
 ## 7. What I would delete, and what I would keep
@@ -103,15 +113,17 @@ failing nodeids from its run dir or summary so the CI log names them.
   `.cache/tdt-visibility/runs/<id>/native/pytest.xml` if you need nodeids, and know that the CI log does not carry it.
 - A fresh-clone suite green on this Mac does not rule out a load flake: reproduce timing tests under CPU hogs
   (80–120 busy loops + nice 19) before blaming the environment.
-- Run `rederive.py` after any test edit: scenarios and parity wall stamps hash test files and go stale.
+- Run `rederive.py` and `context_map.py --write` AFTER committing new docs/worklogs and test edits, commit the
+  derived files together, and re-run until every check says unchanged; scenarios and parity hashes test files.
 
 ## 9. Honest numbers
 - E501 static delta: 1 introduced → 0 introduced; pre-existing 10 both sides (**evidenced**, static_delta logs).
 - Holder regression: 30 s fix in d2c28fb3b reverted to 6 s in the land-77 merge (**evidenced**, git diff).
 - Load proof: queued test wait_s 0 before / passes after; refused test 0 == 75 before / passes after under the
   same 120 hogs + nice 19 (**evidenced**, logs in harness-local/agent-workflow/evidence/ci-red-after-land77-1/).
-- Fresh-clone CI-like on this Mac: green 2407 passed/10 skipped 545.0 s (4 workers) and 963.7 s (2 workers)
-  (**evidenced**). CI red is load-dependent — estimated 2 timing windows, **evidenced** by reproduction.
+- Fresh-clone CI-like on this Mac at 8b4a44baa: green 2407 passed/10 skipped 545.0 s (4 workers) and 963.7 s
+  (2 workers); after fix at 43430e171: green 2406 passed/11 skipped 684.0 s (**evidenced**). CI red is
+  load-dependent — estimated 2 timing windows, **evidenced** by reproduction.
 
 ## 10. Tools I did not use, and why
 - `make find` — `not_used`: the brief named the failing line and test file; `git show efa9139ce` was direct.
