@@ -89,7 +89,13 @@ block by name rather than storing a number that is true for one minute.
 - `uv run pytest scripts/tests/test_scripts_inventory.py scripts/tests/test_explain_targets.py scripts/tests/test_tool_inventory.py scripts/tests/test_reachable.py scripts/tests/test_blind_inventory.py -q` — green.
 - `uv run python harness/devx/worklog_lint.py --repo /tmp/wt-wfe1` — own log green (1 pre-existing red: `verify-changed-plugin-edges-1.md`, untouched by this diff).
 - `uv run python scripts/workflow_eval.py --check --records <shared>` — green twice (idempotent); `--delta` prints "first snapshot — no previous to compare" (the shared store has only today's snapshot; delta with a previous snapshot is proved in `test_delta_names_what_moved_and_first_snapshot_says_so` and on a temp store).
-- `uv run python scripts/rederive.py` at the final commit — run after the worklog commit; refreshes the stale sabotage stamp (census moved) and reports every pin matching this tree; `tip-audit --require-tip` leaves only the lander's suite receipt red.
+- `uv run python scripts/rederive.py` at the clean commit `ce80a9d44` — re-read all four walls green at that tree (sabotage 64/64 in 346.7 s, parameter-proofs 107.8 s, parity 18.9 s, scenarios 10.9 s; wall total 484.3 s under shared-machine load), wrote `scripts/tip_stamps.json`, committed as `dc5721590`; re-run at `dc5721590`: "every pin matches this tree", walls 0 of 4 to re-read, report --check green.
+- `uv run python scripts/tip_audit.py --require-tip` at `dc5721590` — 86/87 checks pass, 1 red = the lander's suite receipt (`evidence/suite_green.json` read at `279863bc7d35`), 0 of 4 walls STALE.
+- `uv run python scripts/check_sizes.py --changed 08386e4eb` — 6 changed files, 0 over budget, 0 over ceiling (at the final commit).
+- `uv run python scripts/static_delta.py --base 08386e4eb` — PASS at the final commit (0 introduced).
+- `uv run harness/bin/harness.py check --fail-on-seam --base 08386e4eb` — no seam touches detected, exit 0.
+- `uv run python scripts/workflow_eval.py --write|--check --records <shared>` at the final commit — wrote `latest.{md,json}` + `snapshots/2026-12-18.json`; `--check` green (twice). Delta view proved with two dated snapshots on a temp store: `lanes.oldest_waiting_days: 0.74 -> 1.74 (+1)`, `hygiene.worktrees: 393 -> 394 (+1)`.
+- Derivation mutations (restored after each, tree clean): `blocker_rate` sum(counts)/total -> `test_review_derivations_count_lanes_and_cycles` red; `first_try` True -> `test_landing_batches_first_try_and_escapes` red; previous-snapshot `<=` -> `test_write_check_is_idempotent_and_detects_drift` red.
 
 ## 8. Estimates (tagged)
 
