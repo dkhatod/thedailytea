@@ -27,7 +27,7 @@
 ```
 
 **Wall clock:** 2026-12-18T17:07Z → 2026-12-18T19:35Z (~148 min)   **Commands:** 22 logged · **Guarded seconds:** unknown
-**Tip at start:** 8b4a44baa   **Tip at end:** final commit on lane/ci-red-after-land77-1 (parent 43430e171)   **Files touched:** 2 test files + worklog + STATE + derived report/stamps/context-map
+**Tip at start:** 8b4a44baa   **Tip at end:** the final commit of lane/ci-red-after-land77-1 (HEAD; the report names the sha)   **Files touched:** 2 test files + worklog + STATE + derived report/stamps/context-map
 
 ## 1. Where I started, and why there
 I started at the CI logs for `8b4a44baa` (push run 50339049183): `static delta exit 1` named one introduced ruff
