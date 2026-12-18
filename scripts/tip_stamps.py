@@ -54,7 +54,7 @@ from collections.abc import Mapping
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
@@ -390,7 +390,7 @@ def _detached_argv(root: Path) -> list[str]:
     ]
 
 
-def _popen(argv: list[str], **kwargs: object) -> subprocess.Popen[str]:
+def _popen(argv: list[str], **kwargs: Any) -> subprocess.Popen[str]:
     """The detach spawn seam: tests replace this without stubbing git's own subprocess calls."""
     return subprocess.Popen(argv, **kwargs)  # noqa: S603 - our own interpreter and module path
 

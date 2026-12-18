@@ -460,7 +460,8 @@ def test_detach_is_refresh_only_and_prints_where_the_log_went(tmp_path, monkeypa
     assert kw["start_new_session"] is True, "the detached child must outlive the shell's session"
     env = kw["env"]
     assert isinstance(env, dict) and "ARGS" not in env and "MAKEFLAGS" not in env, env
-    assert "--refresh" in launched["argv"], launched["argv"]
+    argv = launched["argv"]
+    assert isinstance(argv, list) and "--refresh" in argv, argv
     log = launched["log"]
     assert isinstance(log, Path) and log.parent == root / ".git" and log.suffix == ".log"
     assert str(log) in out and "detached refresh pid 4242" in out, out
