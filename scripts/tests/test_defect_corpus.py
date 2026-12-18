@@ -58,8 +58,8 @@ def test_an_empty_corpus_is_a_problem_not_a_pass(tmp_path: Path) -> None:
 # may stop being blind. These are the falsifiers for the two ways that happens, each built from a
 # real pair in this repository's history so the guard is checked against the shape it will meet.
 
-#: A real pair: the later fix brought `backend/tests/test_curated_head_carry.py`; the path is the
-#: one only that later fix touches after the earlier sha, so this stays a single-supersession fixture.
+#: A real pair: the later fix brought `backend/tests/test_curated_head_carry.py`; the path is
+#: the one only that later fix touches after the earlier sha, so the fixture stays single-commit.
 EARLIER, LATER = (
     "adebf2cf292115f23a58a8853eb332b4726a98b3",
     "3714bb0d565e6997c0400bf816ae669245bc789d",

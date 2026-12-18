@@ -71,7 +71,7 @@ def _step(
     paths: tuple[str, ...],
     flags: tuple[str, ...] = (),
 ) -> int:
-    """`--check` first, `--write` on drift, then `--check`; `flags` reach all three; refusals are 2."""
+    """`--check` first, `--write` on drift, then `--check`; `flags` reach all three."""
     checked = proc.run([sys.executable, script, "--check", *flags], cwd=root, timeout=300)
     if checked.code == 0:
         say(name, f"{', '.join(paths)} unchanged (--check green)")

@@ -72,7 +72,6 @@ __all__ = [
 ]
 
 
-
 def scored(
     style: Style, candidate: Candidate, seed: EditorialPlan, facts: Mapping[str, ItemFacts]
 ) -> Candidate:

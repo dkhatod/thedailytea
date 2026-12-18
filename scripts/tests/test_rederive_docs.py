@@ -1,8 +1,7 @@
 """`rederive_docs`: check first, write only on drift, verify, and refuse loudly.
 
-The seam is `_step(root, say, name, script, paths, verify)` with a fake writer recording its argv:
-green check runs nothing else; drift runs write then a verify check; a refusing check, a failed
-writer and a still-drifted file each return 2 and name why. `PATHS` is what the train derives.
+The seam is `_step(root, say, name, script, paths, flags)` with a fake writer recording its argv:
+green check runs nothing else; drift runs write then a verify check; refusals and drift return 2.
 """
 
 from __future__ import annotations
@@ -23,6 +22,7 @@ import rederive  # noqa: E402  # pyrefly: ignore[missing-import]
 import rederive_docs  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
+
 def _writer(root: Path, check: int, write: int, verify: int) -> str:
     """`scripts/fake_writer.py`: logs its argv and exits with the code for the mode."""
     script = root / "scripts" / "fake_writer.py"
@@ -33,8 +33,8 @@ def _writer(root: Path, check: int, write: int, verify: int) -> str:
         "seen = log.read_text(encoding='utf-8').splitlines() if log.exists() else []\n"
         "with log.open('a', encoding='utf-8') as handle:\n"
         "    handle.write(' '.join(args) + '\\n')\n"
-        "codes = " + repr(write) + " if '--write' in args else "
-        + repr(verify) + " if any('--write' in one for one in seen) else " + repr(check) + "\n"
+        f"codes = {write!r} if '--write' in args else "
+        f"{verify!r} if any('--write' in one for one in seen) else {check!r}\n"
         "raise SystemExit(codes)\n",
         encoding="utf-8",
     )
