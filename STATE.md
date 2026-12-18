@@ -26,8 +26,8 @@
 **Checks.** Owning backend 11 files / 86 passed (fresh DB head 0043); vitest 5 + identity/Print 2 files / 60
 passed; `read-path.e2e.ts` 3 passed; `npm run check` 0 errors / 3 pre-existing warnings; sizes 0 over;
 static delta PASS; verify-static-changed green; seam gate 4 checks passed; rederive clean every pin matches and
-0/4 walls stale (sabotage 59/59, parameter-proofs 17/17, scenarios 49, parity 76); tip-audit 77/78 (sole red =
-lander's `suite_green.json`); log-lint own green; `verify-changed BASE=d07086b32` with fresh DB: pytest
+0/4 walls stale (sabotage 59/59, parameter-proofs 17/17, scenarios 49, parity 76); tip-audit 81/82 checks pass
+(1 red = lander's `suite_green.json` receipt, 0/4 walls stale); log-lint own green; `verify-changed BASE=d07086b32` with fresh DB: pytest
 1411 passed / 3 pre-existing failures (base-reproduced) / 2 skipped, vitest 26 files / 264 passed, Playwright 3 passed.
 
 **Next command.** Re-review `page-plan-wire-1-pass4`. No merge/push done.

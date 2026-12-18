@@ -377,8 +377,9 @@ broken and the seam gate 4 checks passed (api, schema).
 `make verify-static-delta BASE=d07086b32` **PASS** (ruff/format/pyrefly 0 introduced, 0 pre-existing);
 `verify-static-changed BASE=d07086b32` green (10.0 s static stage in verify-changed); seam gate 4 checks passed
 (api, schema; `lint-imports` 15 kept); `rederive.py` on the clean tree: every pin matches, **0/4 walls stale**,
-sabotage 59/59 guards bit, parameter-proofs 17/17, scenarios 49, parity 76 passed; `tip-audit --require-tip` 77/78
-(sole red = lander's `evidence/suite_green.json`); `make log-lint` own log green; `make verify-changed
+sabotage 59/59 guards bit, parameter-proofs 17/17, scenarios 49, parity 76 passed; `tip-audit --require-tip` 81/82
+checks pass, 1 red (sole red = the lander's `evidence/suite_green.json` receipt, read at `b27bf566c657`), 0/4 walls
+STALE; `make log-lint` own log green; `make verify-changed
 BASE=d07086b32` with `TEST_DATABASE_URL=postgresql://…/dailytea_test_ppw1p4` (fresh DB migrated to head 0043):
 static 10.0 s, pytest **1411 passed / 3 failed / 0 error / 2 skipped** (304.6 s, peak 1273 MB) — the 3 failures are
 `test_scheduler_db::test_ingest_skips_a_source_fetched_inside_the_lead_window`,
