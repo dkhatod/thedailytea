@@ -18,7 +18,6 @@ if str(SCRIPTS) not in sys.path:
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
-
 # --- one owner for the worker flags and the profile clamp -----------------------------------------
 #
 # The selected path (`tests_cmd.child`) and the full suite (`suite_argv`) both run pytest in
