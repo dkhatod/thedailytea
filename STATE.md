@@ -27,5 +27,5 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No merge, no push; the wide g
   cast and crown tests (7 passed); settings e2e 6 passed.
 
 ## Next command
-- `cd /tmp/wt-br3/frontend && npx playwright test src/routes/papers/settings.v5.e2e.ts` (unique
-  `PREVIEW_PORT` / `FAKE_API_PORT` when other lanes run).
+- `make verify-changed BASE=dc03238a2` then `uv run python scripts/rederive.py` on the final commit;
+  `uv run python scripts/tip_audit.py --require-tip` after the worklog commit.
