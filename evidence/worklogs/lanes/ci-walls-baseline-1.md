@@ -42,6 +42,11 @@ tree: lane trees are dirty, the test skipped, and the first clean reader (CI) fa
 - Re-ran `rederive.py` clean: pins matched, report updated (static delta 0 introduced), then
   `walls-refresh` re-read all four walls (sabotage, parameter-proofs, scenarios, parity) at the
   merged tree and recorded the stamps; final rederive clean reaches 0/4 stale.
+- The floor moved twice while the lane ran: 18fa51fe7, then dc03238a2 (land-73-continue). Re-merged
+  both; conflicts stayed in derived `census.json` / projection quotes and `scripts/tip_stamps.json`.
+  Re-regenerated census at dc03238a2 (tip-audit 142 mentions / 92 records); the pin remained 82
+  checks / 59 anchors. Re-read all four walls at 115f25663 (sabotage 59/59, proofs 17/17,
+  scenarios 49, parity 76) and committed stamps 1a97aee2e; rederive clean 0/4 walls.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find` — not_used: searched with grep directly.
@@ -61,4 +66,5 @@ tree: lane trees are dirty, the test skipped, and the first clean reader (CI) fa
 {"t": null, "stamp": "none", "cmd": "scripts/view.py walls (clean merged tree d4b983a9f)", "exit": 1, "why": "81/86 check(s) pass, 5 red, 4/4 stale: total 86 = pin 82 + 4 stale"}
 {"t": null, "stamp": "none", "cmd": "evidence/projection/census.py", "exit": 0, "why": "census.json regenerated with tip-audit checks 82"}
 {"t": null, "stamp": "none", "cmd": "scripts/rederive.py", "exit": 0, "why": "pins matched, report updated, four walls re-read and stamps recorded"}
+{"t": null, "stamp": "none", "cmd": "git merge origin/land/final5 (dc03238a2); census.py; rederive.py", "exit": 0, "why": "pin remained 82 checks / 59 anchors; walls re-read green at 115f25663; rederive 0/4 stale"}
 ```
