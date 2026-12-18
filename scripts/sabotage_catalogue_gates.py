@@ -13,6 +13,11 @@ Split from `scripts/sabotage_catalogue.py` because that file reached its size bu
 from __future__ import annotations
 
 from sabotage import Entry  # pyrefly: ignore[missing-import]
+from sabotage_catalogue_edges import (  # pyrefly: ignore[missing-import]
+    IMPACT,
+    IMPACT_TESTS,
+    PLUGIN_EDGE_ENTRIES,
+)
 from sabotage_catalogue_perf import PERF_ENTRIES  # pyrefly: ignore[missing-import]
 
 #: The guard files whose *every* test must have a mutation here. A new `def test_` in one of
@@ -37,8 +42,6 @@ ANCHOR = "from __future__ import annotations"
 # `make card`, the selftest registry, the spawn pin or the docstring-phantom sweep, so a
 # green run said "sixteen old guards bite" while tonight's gates were never asked.
 ARCH_TESTS = "backend/tests/test_architecture.py"
-IMPACT = "scripts/impact.py"
-IMPACT_TESTS = "scripts/tests/test_impact_base.py"
 VERIFY_CHANGED = "scripts/verify_changed.py"
 VERIFY_CHANGED_TESTS = "scripts/tests/test_verify_changed.py"
 #: `impact`'s selection line. A lane refactored it from a tuple comprehension to
@@ -651,4 +654,5 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the old sentence: any deletion fell back whatever surviving statements named the "
         "path. A renamed test that still imports the deleted module belongs to the selection.",
     ),
+    *PLUGIN_EDGE_ENTRIES,
 )

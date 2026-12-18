@@ -189,6 +189,7 @@ reviews = { role = "view", owner = "harness" }
 run_drills = { role = "gate", owner = "product" }
 sabotage = { role = "gate", owner = "harness" }
 sabotage_catalogue = { role = "library", owner = "harness" }
+sabotage_catalogue_edges = { role = "library", owner = "harness" }
 sabotage_catalogue_gates = { role = "library", owner = "harness" }
 sabotage_catalogue_perf = { role = "library", owner = "harness" }
 sabotage_discovery = { role = "library", owner = "harness" }
