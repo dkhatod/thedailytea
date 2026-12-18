@@ -705,11 +705,13 @@
         ],
         "ci": []
       },
-      "selftest": [],
+      "selftest": [
+        "instrument"
+      ],
       "test": "scripts/tests/test_concepts.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/claim_kit.py"
+        "via": "make concepts"
       },
       "last_change": "2026-12-18"
     },
@@ -4849,7 +4851,7 @@
       "test": "scripts/tests/test_tree_source.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/concepts.py"
+        "via": "import from scripts/tests/test_tree_source.py"
       },
       "last_change": "2026-12-14"
     },
