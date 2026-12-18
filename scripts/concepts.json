@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1137,
-  "inline": 1496,
-  "total": 2633
+  "shared": 1140,
+  "inline": 1502,
+  "total": 2642
  },
  "concepts": [
   {
@@ -11288,6 +11288,26 @@
    "lines": 3
   },
   {
+   "name": "git",
+   "kind": "function",
+   "path": "scripts/tip_audit.py",
+   "symbol": "git",
+   "area": "scripts",
+   "purpose": "One git question through the repo's one subprocess seam; empty when git cannot answer.",
+   "consumers": 2,
+   "lines": 4
+  },
+  {
+   "name": "inputs_digest",
+   "kind": "function",
+   "path": "scripts/tip_audit.py",
+   "symbol": "inputs_digest",
+   "area": "scripts",
+   "purpose": "The wall's input set as one number: `git ls-tree` of exactly those paths at `ref`.",
+   "consumers": 2,
+   "lines": 10
+  },
+  {
    "name": "modules",
    "kind": "function",
    "path": "scripts/reachable_graph.py",
@@ -11376,6 +11396,16 @@
    "purpose": "The environment a tool runs in for `cwd`, with the venv pinned when the tree owns one.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "wall_paths",
+   "kind": "function",
+   "path": "scripts/tip_audit.py",
+   "symbol": "wall_paths",
+   "area": "scripts",
+   "purpose": "The files whose change invalidates this wall's certificate: declared, united with derived.",
+   "consumers": 2,
+   "lines": 8
   }
  ]
 }

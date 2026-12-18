@@ -135,6 +135,7 @@
    "importers": [
     "evidence/projection/census.py",
     "scripts/rederive.py",
+    "scripts/tip_signal.py",
     "scripts/tip_stamps.py",
     "scripts/view.py"
    ],
@@ -166,7 +167,8 @@
    "importers": [
     "scripts/land_train.py",
     "scripts/rederive.py",
-    "scripts/tip_audit.py"
+    "scripts/tip_audit.py",
+    "scripts/tip_signal.py"
    ],
    "ir": [
     "tip_stamps"
@@ -2250,8 +2252,8 @@
    ]
   },
   "tip-audit": {
-   "total": 63,
-   "code": 34,
+   "total": 65,
+   "code": 36,
    "docs": 5,
    "tests": 23,
    "records": 1,
@@ -2264,6 +2266,7 @@
     "pyproject.toml",
     "scripts/brief_check.py",
     "scripts/check_doc_citations.py",
+    "scripts/concepts.json",
     "scripts/explain_gate_instruments.py",
     "scripts/explain_gate_lane.py",
     "scripts/explain_non_gates_lane.py",
@@ -2284,6 +2287,7 @@
     "scripts/size_budgets.json",
     "scripts/tip_audit.py",
     "scripts/tip_inputs.py",
+    "scripts/tip_signal.py",
     "scripts/tip_stamps.py",
     "scripts/trial_report.py",
     "scripts/view.py",
@@ -3278,8 +3282,8 @@
  },
  "explain_catalogue": {
   "gates": 51,
-  "targets": 116,
-  "with_entry": 37,
+  "targets": 117,
+  "with_entry": 38,
   "aliases": 3,
   "non_gate": 76,
   "unclassified": 0

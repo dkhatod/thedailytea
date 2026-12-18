@@ -165,9 +165,9 @@ def _whole_file_reason(call: ast.Call, constants: dict[str, str]) -> str | None:
     return None
 
 
-def _row(outcome: str, reason: str = "", reason_code: str = "") -> dict[str, str]:
+def _row(outcome: str, reason: str = "", reason_code: str = "") -> dict[str, object]:
     code = reason_code or ("skip" if outcome == "skipped" else "ok")
-    return {"outcome": outcome, "reason_code": code, "skip_reason": reason or None}  # type: ignore[dict-item]
+    return {"outcome": outcome, "reason_code": code, "skip_reason": reason or None}
 
 
 def test_the_env_name_is_read_out_of_the_reason() -> None:

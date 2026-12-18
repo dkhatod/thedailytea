@@ -19,6 +19,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -214,7 +215,7 @@ def test_a_red_static_line_names_the_file_and_the_rule(
 def _selection(**overrides: object) -> object:
     from scripts import impact
 
-    fields: dict[str, object] = {
+    fields: dict[str, Any] = {
         "base": "0" * 40,
         "changed": ("a.py",),
         "tests": ("scripts/tests/test_a.py",),
@@ -223,7 +224,7 @@ def _selection(**overrides: object) -> object:
         "rule": "imports",
     }
     fields.update(overrides)
-    return impact.Selection(**fields)  # type: ignore[arg-type]
+    return impact.Selection(**fields)
 
 
 def test_a_fallback_selection_runs_no_test_and_says_why(

@@ -329,6 +329,19 @@ verify-static-delta:
 # `missing-import` errors at base on 16 Dec), and a tree fact behind it is a tree fact no lane
 # reads. The pair is one process either way, so the move costs no seconds — only the order of a
 # red. `scripts/tests/test_static_argv_parity.py` pins it.
+# The import-contract row of the scoped static stage, in one place for the arms that run it:
+# `verify-static FILES=` (what `make quick`'s static stage calls when python changed),
+# `verify-static-changed`'s two branches, and `verify-contracts` (what quick's static stage calls
+# when no python file changed, so a pyproject.toml-only diff still reaches the row).
+# `scripts/import_contracts.py` owns the selection (`pyproject.toml`'s contract block or a changed
+# file in a package holding a contracted module), the command (`uv run lint-imports`, as CI spells
+# it) and the attribution (only a break the base does not already have is fatal). It is not inside
+# `SCOPED_STATIC` because it takes a base, and that list is read as the lane's file-scoped linters
+# by `scripts/sabotage_discovery.py`.
+CONTRACT_CHECK = uv run python scripts/import_contracts.py
+.PHONY: verify-contracts
+verify-contracts:
+	@$(CONTRACT_CHECK) $(CALLER_BASE_ARG)
 # The scoped gate's @60 ratchet rule, in one place for both arms of verify-static-changed: the
 # ratchet is a whole-tree check (scripts/vulture_ratchet.py, 1.4 s warm, measured 16 Dec), so it
 # runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the

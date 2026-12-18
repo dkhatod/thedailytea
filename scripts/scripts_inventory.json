@@ -2388,7 +2388,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": null
+      "last_change": "2026-12-18"
     },
     "land_train": {
       "role": "gate",
@@ -4890,7 +4890,7 @@
         "state": "live",
         "via": "import from scripts/tip_stamps.py"
       },
-      "last_change": null
+      "last_change": "2026-12-18"
     },
     "tip_stamps": {
       "role": "gate",
