@@ -1,7 +1,7 @@
 # fresh-clone-corpus-red-1 — work log
 
-**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T00:57:00-05:00   **Commands:** 32   **Guarded seconds:** unknown
-**Tip at start:** 9c079cb3b   **Tip at end:** 4d7d5cfb5 + this worklog commit   **Files touched:** 12
+**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T01:08:00-05:00   **Commands:** 36   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** eaeee6618 + this worklog commit   **Files touched:** 14
 
 ## LOG
 
@@ -30,6 +30,11 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at 4d7d5cfb5)", "exit": 0, "why": "rederive"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "tip-audit"}
 {"t": null, "stamp": "none", "cmd": "make log-lint / worklog_lint.py --verbose", "exit": 1, "why": "lint"}
+{"t": "2026-12-18T00:56:54-05:00", "stamp": "observed", "cmd": "git commit -q -m 'docs(lane): record final checks in fresh-clone-corpus-red-1 worklog and STATE'", "exit": 0, "why": "commit"}
+{"t": "2026-12-18T00:57:47-05:00", "stamp": "observed", "cmd": "git commit -q -m 'chore(rederive): tip-audit mention census +1 from the lane worklog'", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (sabotage wall re-read at 73725367e)", "exit": 0, "why": "rederive"}
+{"t": "2026-12-18T01:06:06-05:00", "stamp": "observed", "cmd": "git commit -q -m 'chore(rederive): sabotage wall re-read at 73725367e'", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at eaeee6618)", "exit": 0, "why": "rederive"}
 ```
 
 ## 1. Where I started, and why there
@@ -86,6 +91,9 @@ The premise that the failure was unique to `test_stages.py` was the first thing 
 - Left the showcase symlink in place for the first `make verify-changed`: it ran the six specimen tests and failed
   on the same pre-existing 2 (17 passed, 2 failed in 180 s). Removed the untracked symlink; the normal worktree
   skips them.
+- The first `rederive.py` at 73725367e triggered a sabotage wall re-read (234 s) and hit the command timeout at
+  120 s mid-write; `make sabotage` kept running and restored `Makefile` itself. Waited for it, then reran
+  `rederive.py` with a 420 s timeout: 60/60 guards bit, tree unchanged, stamp recorded.
 
 ## 5. What I could not find
 
@@ -125,7 +133,10 @@ call instead of a symlink probe and a base-file replay.
 - 2 pre-existing showcase material reds when definitions are present (evidenced: base-file run 2 failed in 30.6 s).
 - verify-changed scoped green: 13 passed, 6 skipped, 0 failed, static 10.6 s + tests 171.1 s = 183.7 s (evidenced: log).
 - static_delta --base 9c079cb3b PASS: 0 introduced, 0 pre-existing, 0 fixed (evidenced: /tmp/static_delta.log).
-- rederive.py at 4d7d5cfb5: exit 0, every pin matches, 0 of 4 walls to re-read (evidenced: rederive run).
+- rederive.py at eaeee6618: exit 0, every pin matches, 0 of 4 walls to re-read (evidenced: rederive run).
+- Derived pins from this lane: size pins in bf884599b; parameter-proofs/scenarios/parity stamps at
+  bf884599b in 4d7d5cfb5; the tracked worklog added one tip-audit mention file (151 -> 152 mentions,
+  101 -> 102 records) in 73725367e; sabotage re-read 60/60 bit, 234.2 s, in eaeee6618.
 - tip-audit --require-tip: 82/83, 1 red (suite receipt stale at this tree, lander's land-suite), 0 of 4 walls
   STALE, tree clean (evidenced: exit 1, expected).
 - Own worklog: section10_defects [], log_defects [], 24 rows (evidenced: worklog_lint functions on the file).

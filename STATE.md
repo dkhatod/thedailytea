@@ -30,18 +30,19 @@ Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
 - `make verify-changed BASE=9c079cb3b`: green, 13 passed, 6 skipped, 0 failed; static 10.6 s +
   tests 171.1 s = 183.7 s, run 20261218T054852-9e994edeba.
 - `make verify-static-changed BASE=9c079cb3b`: green for 6 files.
-- `check_sizes --changed 9c079cb3b`: exit 0, 0 over budget.
+- `check_sizes --changed 9c079cb3b`: exit 0, 0 over budget (7 changed python files).
 - `static_delta --base 9c079cb3b`: PASS, 0 introduced, 0 pre-existing, 0 fixed.
 - `harness.py check --fail-on-seam --base 9c079cb3b`: exit 0, no seam touches.
-- `rederive.py` at 4d7d5cfb5: exit 0, every pin matches, 0 of 4 walls to re-read; size pins and
-  three wall stamps committed in bf884599b / 4d7d5cfb5.
-- `tip-audit --require-tip` at 4d7d5cfb5: `82/83 check(s) pass · 1 red · 0 of 4 wall(s) STALE ·
-  staleness checked · tree clean`; the red is the lander's stale `suite` receipt.
-- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 24 rows (pre-existing other logs red).
+- `rederive.py` at eaeee6618: exit 0, every pin matches, 0 of 4 walls to re-read. Derived commits:
+  size pins bf884599b; parameter-proofs/scenarios/parity stamps 4d7d5cfb5; tip-audit mention census
+  151->152 files in 73725367e; sabotage wall re-read 60/60, 234.2 s in eaeee6618.
+- `tip-audit --require-tip`: 82/83, 1 red (lander's stale `suite` receipt), 0 of 4 walls STALE,
+  tree clean.
+- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 28 rows (pre-existing other logs red).
 
 ## Next command
 - Lander: run `make land-suite` at the landed tree (the only tip-audit red is the suite receipt);
   then re-run `uv run python scripts/rederive.py`.
 
 ## Last thing that worked
-- `uv run python scripts/rederive.py` clean at 4d7d5cfb5: exit 0, 0 of 4 walls to re-read, tree clean.
+- `uv run python scripts/rederive.py` clean at eaeee6618: exit 0, 0 of 4 walls to re-read, tree clean.
