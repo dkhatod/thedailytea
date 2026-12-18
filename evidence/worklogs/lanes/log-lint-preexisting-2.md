@@ -15,7 +15,7 @@
 {"t": null, "stamp": "none", "cmd": "make check-sizes", "exit": 0, "why": "2235 files, 1671 budgets, 0 over budget, 31 over ceiling (recorded debt)"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=origin/land/final5", "exit": 0, "why": "doc sweeps green, 0 python files selected, vulture ratchet skipped (nothing under backend/app)"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base origin/land/final5", "exit": 0, "why": "no seam touches detected (gated doc change noted)"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at the final commit)", "why": "census __FINAL_CENSUS__, doc row __FINAL_ROW__, sum __FINAL_SUM__; sabotage wall re-read green and recorded; every pin matches"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at worklog commit ddfa220c3)", "why": "census moved to tip-audit 153/103 and doc row 153 | 29 | 4 | 17 | 103, sum 111+90+153+46=400; report and stamps skipped on the dirty tree"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "why": "__FINAL_TIPAUDIT__"}
 ```
 
@@ -63,8 +63,8 @@ Delete the habit of starting the wall-refresh inside a foreground tool call with
 ## 9. Honest numbers
 
 - Merged floor before repair: §10 140 of 155 have a block, LOG 144 of 155 have the block, 4 unique tracked logs red, rc 1 — `evidenced` (`make log-lint` at `cb96ceac4`).
-- After repair plus this log: §10 __FINAL_S10__ of 156, LOG __FINAL_LOG__ of 156, __FINAL_RED__ red — `evidenced` (`make log-lint` at the final commit); 56 worklog/lane-start tests and 39 `harness/devx/tests` passed; `make check-sizes` 0 over budget (31 recorded debt); `make verify-static-changed BASE=origin/land/final5` green; seam check `no seam touches detected`.
-- Census moved by this lane: merge/repair re-quote 152/102 (doc row `152 | 29 | 4 | 17 | 102`, sum 399), then this worklog moved tip-audit to __FINAL_CENSUS__ (doc row `__FINAL_ROW__`, sum __FINAL_SUM__) — `evidenced` (`rederive.py` and `git diff`).
+- After repair plus this log: §10 145 of 156, LOG 146 of 156, 0 red — `evidenced` (`make log-lint` at the final commit); 56 worklog/lane-start tests and 39 `harness/devx/tests` passed; `make check-sizes` 0 over budget (31 recorded debt); `make verify-static-changed BASE=origin/land/final5` green; seam check `no seam touches detected`.
+- Census moved by this lane: merge/repair re-quote 152/102 (doc row `152 | 29 | 4 | 17 | 102`, sum 399), then this worklog moved tip-audit to 153/103 (doc row `153 | 29 | 4 | 17 | 103`, sum 400) — `evidenced` (`rederive.py` and `git diff`).
 - Walls at the final commit: __FINAL_WALLS__ — `evidenced` (`rederive.py` / `scripts/tip_stamps.json`). `make tip-audit ARGS=--require-tip`: __FINAL_TIPAUDIT__ — `evidenced`.
 
 ## 10. Tools I did not use, and why
