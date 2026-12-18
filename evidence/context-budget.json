@@ -120,7 +120,7 @@
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1454168,
+      "measured_bytes": 1453785,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
@@ -216,9 +216,9 @@
     "task_minimal_bytes": {
       "T1": 74547,
       "T2": 45026,
-      "T3": 47780
+      "T3": 47397
     },
-    "tracked_doc_bytes": 5552155,
+    "tracked_doc_bytes": 5551772,
     "tracked_doc_files": 592,
     "unverified_pages": 577,
     "verified_pages": 15
@@ -393,7 +393,7 @@
           "present": true
         },
         {
-          "bytes": 17800,
+          "bytes": 17417,
           "path": "docs/testing-and-deployment.md",
           "present": true
         },
@@ -403,19 +403,19 @@
           "present": true
         }
       ],
-      "minimal_bytes": 47780,
+      "minimal_bytes": 47397,
       "minimal_missing": [],
-      "minimal_tokens_approx": 11945,
+      "minimal_tokens_approx": 11849,
       "name": "Add a review gate",
       "over": true,
-      "over_by": 15012
+      "over_by": 14629
     }
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 5552155,
+    "bytes": 5551772,
     "files": 592,
-    "lines": 80383,
+    "lines": 80379,
     "present_files": 592
   },
   "violations": [
@@ -423,6 +423,6 @@
     "always-read stack is 13441 B, over the 8192 B budget by 5249 B",
     "T1 Change a composition stage minimal routed set is 74547 B, over the 32768 B first ratchet by 41779 B",
     "T2 Add a source plugin minimal routed set is 45026 B, over the 32768 B first ratchet by 12258 B",
-    "T3 Add a review gate minimal routed set is 47780 B, over the 32768 B first ratchet by 15012 B"
+    "T3 Add a review gate minimal routed set is 47397 B, over the 32768 B first ratchet by 14629 B"
   ]
 }
