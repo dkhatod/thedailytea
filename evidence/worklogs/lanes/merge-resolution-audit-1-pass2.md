@@ -9,6 +9,7 @@ this worklog (+ derived pins if rederive rewrites them).
 ## LOG
 
 ```jsonl
+{"t": "2026-12-18T17:14:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/merge-resolution-audit-1-pass2 /tmp/wt-mra1p2 lane/merge-resolution-audit-1", "exit": 0, "why": "worktree at 7e1623f90"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 6462a4e --tip 9891e39 --root /tmp/mra1-sc3", "exit": 1, "why": "red before fix: DROPPED lane/a x.txt hunk 1"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 7254fef --tip 967727b --root /tmp/mra1-sc4", "exit": 1, "why": "red before fix: DROPPED lane/a f.txt hunk 1 — -two"}
@@ -107,7 +108,15 @@ already stated in ADR 0198 / LANDING.md.
   (evidenced).
 - Whole two-file pytest wall: see section 10 below (evidenced once the background run completes).
 
-## 10. Checks (filled at commit time)
+## 10. Tools I did not use, and why (an enum, not a feeling)
 
-- pending: `verify-changed BASE=8b4a44baa`, sizes, static delta after lint fix, seam, context-map,
-  rederive, tip-audit, log-lint.
+- `make find` — not_used (the brief named the two scripts and the review JSON).
+- `make explain` — not_used (no gate red of mine to explain; seam printed only gated-doc note).
+- `make cost` — not_needed (the only heavy run was pytest on the two test files, ~280 s known).
+- `make verdict` — not_used (static_delta answered the introduced-failure question directly).
+- `make lanes` — not_used (single lane in this worktree, no shared files).
+- `make log-lint` — run on own worklog (see checks).
+
+## 11. Checks (filled at commit time)
+
+- pending: `verify-changed BASE=8b4a44baa`, context-map, rederive, tip-audit, pytest wall.
