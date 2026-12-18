@@ -284,9 +284,7 @@ STATUS_WORDS = ("landed", "in review", "superseded")
 
 def _has_word(text: str, word: str) -> bool:
     """`word` as a whole token: `landed-systemic-1` or `landed_foo` does not say `landed`."""
-    return (
-        re.search(rf"(?<![a-z0-9_-]){re.escape(word)}(?![a-z0-9_-])", text.lower()) is not None
-    )
+    return re.search(rf"(?<![a-z0-9_-]){re.escape(word)}(?![a-z0-9_-])", text.lower()) is not None
 
 
 def _landed_named(fix: str, subjects: list[str], root: Path, ref: str) -> list[str]:
@@ -437,9 +435,7 @@ def load_superseded(root: Path, inputs: Path, ref: str) -> dict[str, Any]:
         by = str(claim.get("by", "")).strip().removeprefix("lane/")
         if not lane or not by:
             continue
-        merge = _replacement_merge(
-            root, inputs, by, ref, str(claim.get("by_sha", "")).strip()
-        )
+        merge = _replacement_merge(root, inputs, by, ref, str(claim.get("by_sha", "")).strip())
         if merge:
             verified[lane] = {
                 "by": by,
