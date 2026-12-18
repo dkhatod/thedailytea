@@ -538,8 +538,6 @@ def test_a_diff_that_selects_this_file_skips_it_inside_the_precheck(tmp_path: Pa
             probe.read_text(encoding="utf-8") + "\n\n# probe: a moved test file\n", encoding="utf-8"
         )
         _commit(tree, "probe: a test file the selector runs itself")
-        _rederive(tree)
-        _commit(tree, "chore(derived): re-derive the pins before the precheck")
         ran, _took = _precheck(tree, base)
         assert ran.code == 0, _says(ran)
         line = _stage_line(ran, "owning-tests")
