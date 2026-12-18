@@ -34,7 +34,7 @@ from .compose_settle import settle_winner, with_critique
 from .composition import render_composition, will_render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
-from .cuts import cuts_for
+from .cut_tables import cuts_for
 from .desk_more_count import restated_details
 from .errors import FlowError
 from .findings import layout_findings
