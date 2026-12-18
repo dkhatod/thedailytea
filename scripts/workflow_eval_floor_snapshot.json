@@ -1,68 +1,71 @@
 {
-  "schema": 1,
-  "instrument": "workflow_eval",
-  "as_of": "2026-12-18T14:44:34Z",
-  "as_of_date": "2026-12-18",
-  "ref": "origin/land/final5",
-  "tip": "3b048f13b75ec76854f1a7ec4e139bedaf06e0a3",
-  "source": "tracked floor-metrics extract of the shipped shared snapshot",
-  "metrics": {
-    "debt": {
-      "reds": {
-        "accepted_expired": 1,
-        "live_open": 23,
-        "open": 22
-      },
-      "sizes": {
-        "named_debt": 29,
-        "over_budget": 0,
-        "over_ceiling": 29,
-        "unrecorded_over_ceiling": 0
-      }
-    },
-    "docs": {
-      "expired": 0,
-      "unverified": 645,
-      "verified_pages": 16
-    },
-    "escapes": {
-      "per_landed_lane": 0.544,
-      "post_receipt_fixes": 31
-    },
-    "hygiene": {
-      "branches": 990,
-      "free_disk_gb": 68.4,
-      "lane_branches": 846,
-      "worktrees": 228
-    },
-    "landing": {
-      "batch_size_mean": 6.33,
-      "batches_measured": 9,
-      "first_try_batches": 1,
-      "first_try_rate": 0.1111,
-      "landings_measured": 57
-    },
-    "lanes": {
-      "awaiting_rereview": 18,
-      "oldest_waiting_days": 0.31
-    },
-    "reviews": {
-      "blocked": 48,
-      "blocker_rate": 0.2824,
-      "family_count": 111,
-      "rereview_families": 47,
-      "rereview_rate": 0.4234,
-      "total": 170
-    },
-    "wall_cost": {
-      "refreshes_measured": 27,
-      "refreshes_per_landing": 0.474,
-      "seconds_total": 467.8,
-      "walls": {
-        "sabotage": {
-          "seconds": 302.1
-        }
-      }
+ "as_of": "2026-12-18T20:33:11Z",
+ "as_of_date": "2026-12-18",
+ "instrument": "workflow_eval",
+ "metrics": {
+  "debt": {
+   "reds": {
+    "accepted_expired": 1,
+    "live_open": 23,
+    "open": 22
+   },
+   "sizes": {
+    "named_debt": 29,
+    "over_budget": 0,
+    "over_ceiling": 29,
+    "unrecorded_over_ceiling": 0
+   }
+  },
+  "docs": {
+   "expired": 0,
+   "unverified": 651,
+   "verified_pages": 16
+  },
+  "escapes": {
+   "per_landed_lane": 0.632,
+   "post_receipt_fixes": 36
+  },
+  "hygiene": {
+   "branches": 1018,
+   "free_disk_gb": 44.9,
+   "lane_branches": 863,
+   "worktrees": 262
+  },
+  "landing": {
+   "batch_size_mean": 6.33,
+   "batches_measured": 9,
+   "first_try_batches": 1,
+   "first_try_rate": 0.1111,
+   "landings_measured": 57
+  },
+  "lanes": {
+   "awaiting_rereview": 4,
+   "oldest_waiting_days": 0.19
+  },
+  "register": {
+   "landed_drift": 1
+  },
+  "reviews": {
+   "blocked": 49,
+   "blocker_rate": 0.2768,
+   "family_count": 117,
+   "rereview_families": 48,
+   "rereview_rate": 0.4103,
+   "total": 177
+  },
+  "wall_cost": {
+   "refreshes_measured": 29,
+   "refreshes_per_landing": 0.509,
+   "seconds_total": 448.7,
+   "walls": {
+    "sabotage": {
+     "seconds": 286.9
     }
+   }
   }
+ },
+ "ref": "origin/land/final5",
+ "schema": 1,
+ "source": "tracked floor-metrics extract of the shipped shared snapshot",
+ "tip": "8b4a44baadfae9eda5bf3687944d309b621eda72"
 }
