@@ -6,7 +6,6 @@ corpus = "harness/corpus"
 [domain_paths]
 # Display names for protected paths. The executable proof is per path.
 plugins     = ["backend/app/plugins/"]
-composition = ["backend/app/composition/"]
 curated     = ["backend/app/curated/"]
 api         = ["openapi.json"]
 schema      = ["backend/app/repositories/", "backend/migrations/"]
@@ -21,7 +20,7 @@ schema      = ["backend/app/repositories/", "backend/migrations/"]
 #
 # `path_roots` is every directory that is a `sys.path` root -- `backend/` for the app,
 # `harness/bin/` for the tool, `scripts/` because the scripts import each other by bare name,
-# `scripts/probes/` because the composition A/B rig adds its own directory to `sys.path` (so
+# `scripts/probes/` because the edition A/B rig adds its own directory to `sys.path` (so
 # `import engine_ab_compose` in a probe resolves the same way a gate's bare import does),
 # `harness/devx/` and `scripts/edition_reel/` because their tests add those directories to
 # `sys.path` (the same rule: `import worklog_lint`, `import loop`, `import pages`,
@@ -46,6 +45,21 @@ scan_roots = ["backend", "harness", "scripts", "plugins"]
 # these rows, `scripts/impact.py` adds the `declared` rung, and
 # `scripts/tests/test_blind_inventory.py` fails if a row names a missing test or a glob matching
 # no tracked file (or if a new blind python file is neither declared nor pinned).
+[[visibility.data_edges]]
+glob = "backend/app/core/matte_worker.py"
+tests = [
+  "backend/tests/test_matte_process.py",
+  "harness/tests/test_primitive_duplication.py",
+]
+why = "launched as `python -m app.core.matte_worker` by app/core/matte_process.py; no import statement names the child entry point, and the child-process tests drive it"
+
+[[visibility.data_edges]]
+glob = "evidence/projection/census_page_tools.py"
+tests = [
+  "scripts/tests/test_projection_census.py",
+]
+why = "imported by evidence/projection/census.py, which the test launches by argv; evidence/ is outside the scan roots so no static importer reaches it"
+
 [[visibility.data_edges]]
 glob = "evidence/projection/census.py"
 tests = [
@@ -433,7 +447,6 @@ enabled = true
 warn_paths = [
   "backend/app/plugins/",
   "backend/app/repositories/",
-  "backend/app/composition/",
   "backend/app/curated/",
   "backend/migrations/",
   "openapi.json",
@@ -450,7 +463,6 @@ warn_paths = [
   "uv run lint-imports",
   "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10",
 ]
-"backend/app/composition/" = ["uv run pytest backend/tests/test_composition_pipeline.py -q --durations=10"]
 "backend/app/curated/" = [
   "uv run lint-imports",
   "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q --durations=10",
@@ -518,7 +530,7 @@ tier  = "auto"
 note  = "Migration digest regenerates. Schema *decision*? Draft an ADR in docs/adr/."
 
 [[doc_triggers.rule]]
-paths = ["backend/app/composition/", "backend/app/rankers/"]
+paths = ["backend/app/rankers/"]
 tier  = "gated"
 note  = "New reason code or ranker → contract test + reason-code appendix. Draft an ADR."
 

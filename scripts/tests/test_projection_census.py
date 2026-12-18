@@ -177,7 +177,7 @@ def test_the_doc_groups_the_views_the_census_groups() -> None:
     text = _doc()
     groups = data["view_groups"]
     counts = data["counts"]
-    assert groups["count"] == 13
+    assert groups["count"] == 15
     heading = re.search(r"^## 4\. The named views they really are \((\d+)\)", text, re.M)
     assert heading, "§4's heading is gone or reworded"
     assert int(heading.group(1)) == groups["count"]
@@ -592,8 +592,8 @@ def test_the_doc_quotes_the_wall_input_counts_and_matrix_the_census_holds() -> N
     trap = text[text.index("**The trap") :]
     toml_lines = (ROOT / "harness" / "selftest.toml").read_text(encoding="utf-8").splitlines()
     assert toml_lines[114].strip() == 'entry = "scripts/tip_audit.py"'
-    assert toml_lines[661].strip() == 'entry = "scripts/tip_stamps.py"'
-    assert "(lines 115, 662; all four walls)" in trap
+    assert toml_lines[665].strip() == 'entry = "scripts/tip_stamps.py"'
+    assert "(lines 115, 666; all four walls)" in trap
     assert all("harness/selftest.toml" in path_sets[n] for n in names)
     trap_tokens = set(re.findall(r"`([^`]+)`", trap))
     assert {
@@ -649,12 +649,12 @@ def test_the_doc_restates_the_counts_it_pins() -> None:
         for c in data["orphans"]
         if c["cls"] == "view" and c["found_by"] == "printer"
     )
-    assert len(printer_views) == 6
+    assert len(printer_views) == 5
     phrase = r",\s+".join(
-        f"`{name}`" for name in ("reds", "reviews", "claims", "lanes", "reachable", "toolbelt_card")
+        f"`{name}`" for name in ("reds", "reviews", "claims", "lanes", "reachable")
     )
-    assert re.search(rf"6 views \({phrase}\) are found by the printer leg", text)
-    assert printer_views == ["claims", "lanes", "reachable", "reds", "reviews", "toolbelt_card"]
+    assert re.search(rf"5 views \({phrase}\) are found by the printer leg", text)
+    assert printer_views == ["claims", "lanes", "reachable", "reds", "reviews"]
     assert f"**{counts['one_off']} one-offs** keep their own" in text
     assert f"The **{counts['different']} different** modules are untouched" in text
     assert f"explain's today is {base['explain brief']} B" in text

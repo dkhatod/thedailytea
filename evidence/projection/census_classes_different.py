@@ -9,37 +9,33 @@ from __future__ import annotations
 
 DIFFERENT: dict[str, tuple[str, str]] = {
     # --- different: not a reader's report of a data population ------------------------------
-    "scripts/probes/grab_probe.py": (
-        "different",
-        "source-grab instrument: per-source/per-stage timing, the worker path",
-    ),
+    "scripts/probes/grab_probe.py": ("different", "source-grab instrument: per-source/per-stage timing, the worker path"),
     "scripts/adr_index.py": ("different", "gate: ADR index proof; exit is the verdict"),
-    "scripts/check_dead_names.py": (
-        "different",
-        "gate: triage table over an AST scan, exit 1 is verdict",
-    ),
-    "scripts/check_doc_citations.py": (
-        "different",
-        "gate: citations name code that is still there; exit is the verdict",
-    ),
+    "scripts/check_doc_citations.py": ("different", "gate: citations name code that is still there; exit is the verdict"),
     "scripts/check_doc_freshness.py": ("different", "gate: stale-doc list; exit is the verdict"),
     "scripts/check_doc_headings.py": (
         "different",
         "gate: a doc that lost a heading; exit is the verdict",
     ),
-    "scripts/check_search_truth.py": (
-        "different",
-        "gate: three halves of a repo-wide-search check; exit is the verdict",
-    ),
+    "scripts/check_search_truth.py": ("different", "gate: three halves of a repo-wide-search check; exit is the verdict"),
     "scripts/check_sizes.py": ("different", "gate: over-budget rows; exit is the verdict"),
+    "scripts/check_comments.py": (
+        "different",
+        "gate: unmarked comments over the area pin; exit is the verdict",
+    ),
+    "scripts/obligations_check.py": (
+        "different",
+        "gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict",
+    ),
     "scripts/edition_reel/loop.py": ("different", "renders the edition reel (browser pages)"),
     "scripts/edition_reel/reel.py": ("different", "builds, serves and warms the edition reel"),
     "scripts/probes/engine_ab.py": ("different", "composition A/B rig: shoots both editions"),
-    "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
-    "scripts/export_faces.py": (
+    "scripts/probes/pictures_probe.py": (
         "different",
-        "writes the reader's @font-face blocks and face variables from the style rows",
+        "picture-pipeline probe rig: one issue through the worker, worst-first leaderboard",
     ),
+    "scripts/evidence.py": ("different", "resolves and prints an evidence path (CLI echo)"),
+    "scripts/export_faces.py": ("different", "writes the reader's @font-face blocks and face variables from the style rows"),
     "evidence/tier/counts.py": (
         "different",
         "gate: re-derives the tier counts and refuses a mismatch",

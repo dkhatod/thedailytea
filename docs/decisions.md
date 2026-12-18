@@ -171,8 +171,9 @@ base's recorded results. `scripts/escalation_paths.json` declares the five famil
 auth, concurrency, the composition core, the lake) whose change means the gate cannot answer and
 `make verify-fast` must. `verify-fast` is demoted from merge prerequisite to advisory. What does
 **not** change: `verify.yml` still runs the observed backend cut on a pull request and on a push to
-`main`, the nightly job runs
-`backend/tests`, and the weekly soak runs `make verify-full` — *advisory is about blocking a merge,
+`main`, and the full verification runs nightly (`nightly.yml`: the slow Python lane, the
+CI-eligible browser suite, Vitest — the 16 Dec ruling, with `make verify-full` as the local
+equivalent) — *advisory is about blocking a merge,
 not about running*. Nothing is deleted; the debloat of superseded docs is its own pass.
 [docs/testing-visibility.md](testing-visibility.md) §2b owns the clauses and the exit codes.
 
@@ -273,6 +274,28 @@ width read into `app/services/curated_compose.py` re-opens the exception; change
 the ignore.
 **Provisional — `context_budget --check` accepts five recorded violations as a never-raise floor (18 December 2026).** On the owner's delegation the manager accepted the remaining `scripts/context_budget.py --check` violations as a recorded floor in `evidence/context-budget-baseline.json` rather than a gate red by design: the L3 pages over 8,192 B without a TL;DR (already pinned individually by `evidence/read-cut-baseline.json`), the always-read stack (the four pages a lane reads before its first command, deliberately kept), and the T1/T2/T3 minimal task read-sets against the 32,768 B first ratchet. `--check` is green while today's violations are a subset of these rows and no recorded number grows, red on a new violation or a grown number (including the L3 count); `--write-baseline` lowers only and refuses to add a row or raise a number, and `violations()` is unchanged. The numbers recorded at the base tip (`dc03238a2`) were L3 24 of 93 L3 pages, always-read 13,441 B, T1 74,547 B, T2 45,026 B, T3 47,397 B; the earlier 23 of 92 and 65,724 B / 45,025 B / 46,896 B came from the stale evidence snapshot. **Provisional** until the trims resume: each row lowers or drops when its page or route shrinks, and `--write-baseline` re-records the lower numbers; what would change this is a new decision to re-budget the task read-sets or trim the always-read stack below 8 KB.
 
+**Confirmed — the legacy composer, its columns and its stored editions are deleted (16 December
+2026).** Owner decisions recorded in ADR-0088 amendment 38: migration 0043 drops
+`profiles.composer` (+ CHECK), `profiles.layout` (+ its generated `layout_schema`),
+`editions.composer_reasons` and `editions.layout_schema`, and deletes every edition whose
+`composer_version` is not the current `curated/` + `SCHEMA_VERSION` (`curated/13`) with its
+`edition_page_plans`, `edition_items` and `edition_cuts`; `item_versions` stay. **Destructive and
+irreversible:** the deleted rows cannot be restored by a downgrade or by the old code; only a
+pre-migration backup holds them. The other three edition columns the brief called legacy
+(`frozen_layout`, `composer_plan`, `composer_version`) are curated-owned and were kept. A stored
+edition the reader cannot render is a plain 404 (no `unsupported_edition` contract). **Provisional**
+that the next edition a reader could want for a deleted day is a fresh compose rather than
+history: if a product need for old editions returns, it needs a restored backup and a reader
+contract, not a column back.
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
+**Provisional — a probe's explain row lives in the lane table, not the product table (18 December
+2026).** The review of `lane/visuals-10x-1` found `pictures-probe` classified in
+`scripts/explain_non_gates_lane.py` while its sibling probe `engine-ab` sits in
+`scripts/explain_non_gates.py`, and the lane table's own docstring drew the line at look-ups and
+reports; the row was put there because the product table sat at its 700-line budget. Ruling:
+`pictures-probe` stays in the lane table and the docstring now names evidence runs on a seeded pool;
+moving it beside `engine-ab` waits for the product table's split. **Provisional** until that split
+lands, when the two probes should sit together.

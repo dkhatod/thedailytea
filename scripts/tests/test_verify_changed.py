@@ -221,7 +221,7 @@ def test_a_guessed_base_far_behind_head_refuses_before_any_child(
     out = capsys.readouterr().out
     assert "NOT MEASURED" in out, out
     assert f"{verdict_base.STALE_COMMITS + 1} commits behind HEAD" in out, out
-    assert "BASE=<the commit this lane started from>" in out, out
+    assert "BASE = the sha your lane started from" in out, out
 
 
 def test_the_receipt_names_the_base_and_why_it_was_chosen(
@@ -315,6 +315,38 @@ def test_a_doc_only_change_runs_no_suite_and_says_so(capsys: pytest.CaptureFixtu
     assert code == 0
     assert run.calls == [("make", "verify-static-changed BASE=HEAD")], run.calls
     assert "no python changed against the base" in capsys.readouterr().out
+
+
+def test_a_declared_data_change_runs_its_test_and_is_not_doc_only(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A declared data file's own rung is a selection: no python changed, a test still runs.
+
+    The doc-only branch is `not changed and not removed`; a census-only branch arrives with both
+    empty and a test in `tests`. Reading `changed` alone would print "no python changed — the
+    suite is not run" and exit 0 over the guard the data move reds -- the exact green-without-
+    looking that reviews/p7-night-dispatch.json recorded.
+    """
+    census = _selection(
+        changed=(),
+        data=("evidence/projection/census.json",),
+        tests=("scripts/tests/test_projection_census.py",),
+        rule="data (1 changed data file(s), 1 declared test(s))",
+        universe=817,
+        importers=0,
+    )
+    run = Recorder(0, 0)
+    code = verify_changed.main(
+        ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _root, _base: census
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "no python changed against the base" not in out, out
+    assert run.calls == [
+        ("make", "verify-static-changed BASE=HEAD"),
+        ("make", "tests FILES=scripts/tests/test_projection_census.py"),
+    ], run.calls
+    assert "selected by data" in out, out
 
 
 # --- the plan: what the gate says it will run, after it ran it -------------------------------

@@ -551,14 +551,14 @@ def _doc_rewrites(rw: Rewrite, data: dict[str, Any], root: Path) -> None:
     rw.text = wall_matrix(data, rw.text, rw.misses)
     rw.text = also_line(data, rw.text, rw.misses)
     # §5 and §7 — the restated counts the doc repeats for a reader who lands mid-page.
+    _view_order = ["reds", "reviews", "claims", "lanes", "reachable"]
+    _named_views = [stem for stem in _view_order if stem in {Path(n).stem for n in printer_views}]
+    _named_views += [Path(n).stem for n in printer_views if Path(n).stem not in _named_views]
     rw.sub(
         "§1 printer-leg sentence",
-        r"\d+ views \(`reds`, `reviews`, `claims`,(\s+)`lanes`, `reachable`, `toolbelt_card`\) "
-        r"are found by the printer leg",
-        lambda m: (
-            f"{len(printer_views)} views (`reds`, `reviews`, `claims`,{m.group(1)}`lanes`, "
-            "`reachable`, `toolbelt_card`) are found by the printer leg"
-        ),
+        r"\d+ views \([^)]*\) are found by the printer leg",
+        f"{len(printer_views)} views ({', '.join(f'`{stem}`' for stem in _named_views)}) "
+        "are found by the printer leg",
     )
     rw.sub(
         "§5 one-offs",

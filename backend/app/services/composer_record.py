@@ -8,8 +8,8 @@ old one is the same defect wearing a version string.
 
 So the rule lives here, once, and `write_edition` enforces it at the boundary:
 
-- a version that names an engine which stores a plan (`intent/<schema>`,
-  `curated/<schema>`) is written only when that engine's plan is stored on the same row;
+- a version that names the curated engine (`curated/<schema>`) is written only
+  when that engine's plan is stored on the same row;
 - a legacy version is written only when no plan is stored.
 
 Which engine stores a plan is one table (`PLAN_PREFIXES`), not a chain of `startswith`
@@ -26,17 +26,17 @@ from collections.abc import Mapping
 
 from app.curated.contracts.common import SCHEMA_VERSION
 
-INTENT_PREFIX = "intent/"
-"""The prefix a version carries when the intent engine composed the edition."""
-
 CURATED_PREFIX = "curated/"
 """The prefix a version carries when the curated engine composed the edition (ADR-0089)."""
 
-PLAN_PREFIXES = (INTENT_PREFIX, CURATED_PREFIX)
-"""The engines that store a plan on the edition row, and so earn a version naming them."""
+CURRENT_VERSION = f"{CURATED_PREFIX}{SCHEMA_VERSION}"
+"""The version the curated composer writes today: the one a stored edition must carry to be read
+(`api/v1/editions.py` answers a plain 404 for any other, ADR-0088 am.38)."""
 
-FELL_BACK = "fell-back"
-"""The new engine refused and the legacy path printed the paper."""
+PLAN_PREFIXES = (CURATED_PREFIX,)
+"""The engines that store a plan on the edition row, and so earn a version naming them."""
+REASON_KIND = "composer"
+"""`{kind, code, params}`: every reason about *which engine decided* uses this."""
 
 
 class ComposerBindingError(ValueError):

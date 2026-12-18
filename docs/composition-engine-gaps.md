@@ -461,8 +461,8 @@ Do not read a document that omits them as claiming they exist.
   the rule is design only (`editor/__init__.py:1-10`, design §7.3).
 - **The body picture-set redesign.** A featured story's pictures still become one plate (GAP-03).
 - **A mask that holds print size.** The break-out waits for it (GAP-06).
-- **Debloat of `backend/app/composition/`.** The old pipeline still has live callers for legacy
-  editions. It is not dead; [`composition.md`](composition.md) covers it and is marked partly expired.
+- **Debloat of `backend/app/composition/`.** Closed: the legacy pipeline and its design page are
+  deleted (ADR-0088 amendment 38, migration 0043); the curated engine is the one path.
 
 ## What this file cannot tell you
 

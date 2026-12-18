@@ -95,6 +95,8 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("config", ("make config",)),
     ("view", ("make view",)),
     ("escapes", ("make escapes",)),
+    ("escape-rate", ("make escape-rate",)),
+    ("worktrees", ("make worktrees",)),
     ("impact", ("make impact", "make impact-base")),
     ("verify-changed", ("make verify-changed",)),
     ("verify-static-changed", ("make verify-static-changed",)),
@@ -113,7 +115,6 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("adoption", ("make adoption",)),
     ("reviews", ("make reviews",)),
     ("life", ("make life",)),
-    ("card", ("make card",)),
     ("scorecard", ("make scorecard",)),
     ("report", ("make report",)),
     ("test-value", ("make test-value",)),
@@ -137,6 +138,7 @@ TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
 NOT_A_TOOL: frozenset[str] = frozenset(
     {
         # Gates: the exit code is the answer, already the coarse set or a verifier.
+        "check-comments",
         "check-perf",
         "check-sizes",
         "docs-validate",
@@ -161,6 +163,8 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "engine-ab",
         "eval",
         "grab-probe",
+        "obligations",
+        "pictures-probe",
         "faces-check",
         "judge",
         "mutation-score",

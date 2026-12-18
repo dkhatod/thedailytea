@@ -1,0 +1,144 @@
+# The obligations registry — `uv run python scripts/obligations_check.py` reads this file and nothing else.
+#
+# An **obligation** is a plain-English acceptance criterion that names an EXISTING owned checker
+# command (never a second copy of a rule) and a **witness**: the planted violation that makes the
+# checker fail. A `sabotage:<row-id>` is a row in `scripts/sabotage_catalogue*.py`; a
+# `fixture:<path>` is a fixture on this tree. A rule with no witness is refused, and a witness
+# whose row id or path is not on the tree is refused too — a rule nobody can prove can lose is
+# prose. The English is the title; the checker is the law.
+#
+#   [frozen]        version + sha256 of the canonical text of this file (the sha256 value itself
+#                   blanked). A hand edit moves the digest and the next run refuses with exit 2,
+#                   "the rule set moved under the run". The one writer is
+#                   `--freeze --version <N>`, and N must be greater than `version`: the digest moves
+#                   only together with a version bump (the owner's action).
+#   [[obligation]]
+#     id            kebab-case rule id, printed on every run and named on a reject
+#     rule          one plain-English acceptance criterion
+#     applies_to    repo-relative globs (`Path.full_match`); with `--base <ref>` only rules whose
+#                   glob matches a changed path run, or `--all` / no base runs every rule
+#     severity      blocker | advisory (recorded for the follow-on gate; this spike rejects on
+#                   any VIOLATED)
+#     checker       argv words of an existing owned command (no shell), run from the repo root
+#     owner         the file or gate that owns the rule the checker measures
+#     witness       sabotage:<row-id> in the catalogue, or fixture:<repo-relative path>
+#     checker_digest  optional: 64 lowercase hex chars where the checker's owner publishes one
+#                     (none does today; `--verify-witnesses` checks the witness, not a hash)
+#
+# The eight rules below are this week's review blockers, each with a checker already owned by the
+# floor and a real sabotage row that makes it fail. The four blockers whose checkers have no
+# catalogue row or fixture on this tip (census-matches-script, receipt-covers-the-tree,
+# docs-numbers-derived, product-fact-count-only-falls) are deliberately absent: a rule with no
+# witness is refused, and inventing one would be the second home this registry exists to prevent.
+
+[frozen]
+version = 3
+sha256 = "ad42063a318b64872896ec83e116d50ed8f0a3591ab718402ec7b4643f539bf0"
+[[obligation]]
+id = "blind-inventory-pinned"
+rule = "Every blind python file is pinned or declared, and the pin ceiling only falls."
+applies_to = [
+  "**/*.py",
+  "harness/harness.toml",
+  "scripts/blind_pins.json",
+  "evidence/projection/census.json",
+]
+severity = "blocker"
+checker = "uv run pytest scripts/tests/test_blind_inventory.py -q"
+owner = "scripts/tests/test_blind_inventory.py"
+witness = "sabotage:blind-inventory-unpinned-file"
+
+[[obligation]]
+id = "size-budgets-never-raised"
+rule = "No changed code file grows past its recorded size budget, and a ceiling is never raised to hide growth."
+applies_to = [
+  "backend/**/*.py",
+  "frontend/src/**/*.svelte",
+  "harness/**/*.py",
+  "plugins/**/*.py",
+  "scripts/**/*.py",
+  "evidence/**/*.py",
+  "scripts/size_budgets.json",
+]
+severity = "blocker"
+checker = "uv run python scripts/check_sizes.py"
+owner = "scripts/check_sizes.py"
+witness = "sabotage:verify-static-size-changed"
+
+[[obligation]]
+id = "lint-imports-clean"
+rule = "The import-linter contracts in pyproject.toml are all kept and no layer imports across its boundary."
+applies_to = [
+  "pyproject.toml",
+  "backend/**/*.py",
+]
+severity = "blocker"
+checker = "uv run lint-imports"
+owner = "pyproject.toml [tool.importlinter]"
+witness = "sabotage:arch-source-modules"
+
+[[obligation]]
+id = "parameter-guards-hold"
+rule = "No ceiling-bound oracle is added without an allowlist reason, and the allowlist stays exact and live."
+applies_to = [
+  "harness/tests/test_parameter_guards.py",
+  "harness/**/*.py",
+  "scripts/**/*.py",
+  "backend/tests/**/*.py",
+]
+severity = "blocker"
+checker = "uv run pytest harness/tests/test_parameter_guards.py -q"
+owner = "harness/tests/test_parameter_guards.py"
+witness = "sabotage:parameter-allowlist-erased"
+
+[[obligation]]
+id = "doc-citations-resolve"
+rule = "Every code citation in docs/ resolves to a real file, line range and symbol, and every Makefile citation names a real target."
+applies_to = [
+  "docs/**/*.md",
+  "docs/**/*.html",
+  "docs/**/*.txt",
+  "scripts/**/*.md",
+  "*.md",
+  "Makefile",
+  "scripts/doc_path_ledger.json",
+  "**/*.py",
+]
+severity = "blocker"
+checker = "uv run python scripts/check_doc_citations.py"
+owner = "scripts/check_doc_citations.py"
+witness = "sabotage:doc-citation-symbol"
+
+[[obligation]]
+id = "impact-depth-bounded"
+rule = "The impact selection is bounded at MAX_TEST_DEPTH edges with the boundary inclusive and one edge past it reported as cap_hit."
+applies_to = [
+  "scripts/impact.py",
+  "harness/bin/tdt_test_visibility/**/*.py",
+  "harness/core/**/*.py",
+  "harness/harness.toml",
+  "scripts/tests/test_impact_base.py",
+]
+severity = "blocker"
+checker = "uv run pytest scripts/tests/test_impact_base.py -q"
+owner = "scripts/tests/test_impact_base.py"
+witness = "sabotage:impact-depth-boundary"
+
+[[obligation]]
+id = "vocab-no-phantom-target"
+rule = "A docstring or page may not promise a make target the Makefile does not define."
+applies_to = [
+  "Makefile",
+  "scripts/**/*.py",
+  "harness/**/*.py",
+  "docs/**/*.md",
+  "briefs/**/*.md",
+  "*.md",
+  "*/AGENTS.md",
+  "*/*/AGENTS.md",
+  "harness/README.md",
+]
+severity = "blocker"
+checker = "uv run python scripts/vocab.py"
+owner = "scripts/vocab.py"
+witness = "sabotage:docstring-phantom-target"

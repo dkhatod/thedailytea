@@ -32,8 +32,8 @@ class Provenance:
     target `gate:selftest` with `readers` at least 1. `gate:<target>` means "another make target
     runs it", gate or not: `capacity-report` and `explain` are `gate:selftest` and `reap` is
     `gate:ops`, though `selftest` and `ops` are declared non-gates. A non-comment `run:` line in
-    `.github/workflows/` makes it `ci:<workflow>`. Five rows predate this convention and still
-    disagree with it -- `impact-base`, `card`, `find`, `impact`, `vocabulary` -- listed rather than
+    `.github/workflows/` makes it `ci:<workflow>`. Four rows predate this convention and still
+    disagree with it -- `impact-base`, `find`, `impact`, `vocabulary` -- listed rather than
     rewritten, because they belong to other lanes. The queue does not trust any of this alone: it
     re-derives the two mechanical halves (`derived_invokers`) and refuses to print a row the tree
     runs, so a stale declaration cannot offer to delete something a gate executes.
@@ -45,19 +45,10 @@ class Provenance:
     invoker: str  # "ci:<workflow>" | "gate:<target>" | "alias:<targets>" | "manual"
     declared: str = ""  # why a cell here is declared and not re-derivable from the tree
     unaudited: str = ""  # why nobody has filled this row in yet; empty means the row was audited
-    question: str = ""  # the row's line on `make card`; empty = not on the card
-    call: str = ""  # the words after `make <target>` on the card, placeholders in <angle>s
 
 
 #: The bar, one row per target. The three cells and the invoker/reader convention are in
 #: `Provenance`'s docstring - one owner for that rule, so a lane cannot have to choose between two.
-#:
-#: Two renderings read this one table, so the short one cannot disagree with the long one: `make
-#: explain` prints every row, and `make card` prints the rows whose `question` is filled in - one
-#: line per row, the lane's own words and the command that answers it, generated into
-#: `docs/harness/HEAD.md` and kept current by `scripts/tests/test_toolbelt_card.py`. An empty
-#: `question` means "not on the card", which is the default: the card is a selection, never a copy.
-#:
 #: A row that nobody has audited yet carries `unaudited="<why>"` and is legal: a target other lanes
 #: land after this table was cut is "not audited yet", not "the tree is wrong" (STANDARD-CHANGELOG
 #: 19), and `make explain` prints the count. What is never legal is a target with no row at all -
@@ -104,27 +95,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "`make adoption --path <fixture lake>` on three sessions and requires a line carrying "
         "the rate (valid) and an exit 2 when there is no lake (invalid), so `make selftest` is "
         "the invoker and its grading is the code reader. Every reader that matters is a lane "
-        "reading the top line before its next command, which is not code this tree can count. "
-        "No card row: the card is the day-one questions, and 'did I reach for the old form' is "
-        "asked after the first grep, not before",
-    ),
-    Provenance(
-        "card",
-        "docs/harness/HEAD.md's TOOLBELT-CARD block",
-        2,
-        "gate:selftest",
-        declared="read by `scripts/toolbelt_card.py --write`, the only writer of the block, and "
-        "by the currency test that fails when the committed block differs from a fresh render; "
-        "the reader that matters is a lane before its first grep, which is not code",
+        "reading the top line before its next command, which is not code this tree can count",
     ),
     Provenance("check-sizes", "none", 3, "gate:verify-static"),
+    Provenance("check-comments", "none", 2, "gate:verify-static"),
     Provenance(
         "check-sizes-changed",
         "none",
         2,
         "gate:verify-static",
-        question="is my change small enough?",
-        call="BASE=HEAD~3",
     ),
     Provenance("check-sizes-delta", "none", 1, "manual"),
     Provenance(
@@ -135,9 +114,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make parameter-proofs` for "
         "its valid probe and reads a row of numbers (the party count), so that row is both "
         "invoker and reader; a refusal (`--only no-such-row`) is the invalid probe. The reader "
-        "that matters is a lane about to quote one of its numbers, which is not code. No card "
-        "row: the card answers the day-one questions, and 'has this number been moved' is not "
-        "one a stranger asks before their first grep",
+        "that matters is a lane about to quote one of its numbers, which is not code",
     ),
     Provenance("concepts", "docs/concepts.md", 2, "manual"),
     Provenance("config", "none", 1, "gate:selftest"),
@@ -160,8 +137,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         2,
         "ci:nightly.yml",
-        question="will this run kill the machine?",
-        call="CMD='pytest -q' ARGS='--cap 2048'",
     ),
     Provenance("cover", "evidence/page-coverage", 1, "manual"),
     Provenance(
@@ -193,6 +168,7 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("docs-openapi", "openapi.json, frontend client", 2, "gate:docs"),
     Provenance("docs-validate", "none", 1, "gate:docs"),
     Provenance("drills", "none", 0, "ci:nightly.yml"),
+    Provenance("pictures-probe", "harness-local/cache/pictures-probe", 0, "manual"),
     Provenance("engine-ab", "evidence/engine-ab", 1, "manual"),
     Provenance("grab-probe", "none", 0, "manual"),
     Provenance(
@@ -213,9 +189,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "`ARGS=--since 2099-01-01` (invalid), so `make selftest` is the invoker and its grading "
         "is the code reader. It is no gate itself - it measures the ledgers and git rather than "
         "judging the product, and stays a declared non-gate in the census; exits 2 when nothing "
-        "it read was decidable. No card row: the card is the day-one questions, and 'has a class "
-        "of defect outrun its gate' is asked after the gates have landed, not before the first "
-        "grep",
+        "it read was decidable",
     ),
     Provenance(
         "explain",
@@ -226,8 +200,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "`make explain` and requires a catalogue page carrying a count and a refusal on an unknown "
         "id. The same row's own `invoker` still says no recipe runs it, which was true until that "
         "row became a reader - the census counts the consumer, not the prose about the consumer",
-        question="what does this red gate prove, and how do I fix it?",
-        call="ARGS=verify-fast",
     ),
     Provenance("faces-check", "none", 1, "gate:verify-fast"),
     Provenance(
@@ -253,8 +225,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         1,
         "gate:selftest",
-        question="does this already exist?",
-        call="TERM=capacity",
     ),
     Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
     Provenance("flake-test", "none", 1, "ci:nightly.yml"),
@@ -272,17 +242,15 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         0,
         "manual",
-        declared="it prints the card and one pointer to `make explain`; `scripts/toolbelt_card.py` "
-        "renders it, so the tool is not a reader of its own output, and no gate or workflow "
-        "invokes `make help` - the row shows in the deletion queue",
+        declared="it prints a static six-line echo of the four agent verbs, the `make explain "
+        "ARGS=--map` inventory pointer and `docs/harness/README.md`; no script reads it and no "
+        "gate or workflow invokes `make help` - the row shows in the deletion queue",
     ),
     Provenance(
         "impact",
         "none",
         2,
         "gate:selftest",
-        question="does my change break anything?",
-        call="FILE=scripts/explain_targets.py",
     ),
     Provenance(
         "impact-base",
@@ -331,8 +299,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "the lane ledger (git-common-dir/tea-lanes)",
         3,
         "ci:nightly.yml",
-        question="is someone else editing this file?",
-        call='CLAIM="scripts/toolbelt_card.py" LANE=belt-card',
     ),
     Provenance(
         "law-check",
@@ -341,8 +307,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "gate:verify-fast",
         unaudited="landed by the law-gate lanes after this table was cut; the row is a row so "
         "the target is decided about, and the audit is the law-gate owner's",
-        question="are my claims true?",
-        call="",
     ),
     Provenance(
         "life",
@@ -452,8 +416,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "(`reds_facts`) reads the open count off its page into the night's rows - the code reader "
         "this cell denied. 'The landing pass's rule is a decision, not a reader' is true of the "
         "ledger's rows and false of the answer the loop folds",
-        question="what is red, and where?",
-        call="",
     ),
     Provenance("reel", "evidence/reel", 0, "manual"),
     Provenance(
@@ -485,9 +447,8 @@ PROVENANCE: tuple[Provenance, ...] = (
         declared="`harness/selftest.toml`'s `[[instrument]]` row is the invoker and the reader: it "
         "runs `TERM=single cost rule` for text and no `TERM` at all for the usage refusal. It "
         "records nothing - `scripts/repo_search.py` prints its hits and leaves no file behind - "
-        "and it is deliberately **not** on `make card`: the card is capped at 15 lines and its 13 "
-        "rows are other lanes', so the one line a lane needs lives in `AGENTS.md`'s search rule "
-        "instead of evicting a row a second reader depends on",
+        "and it is deliberately not on `make help`: the door names the four agent verbs and the "
+        "routers, so the one line a lane needs lives in `AGENTS.md`'s search rule instead",
     ),
     Provenance(
         "search-selftest",
@@ -542,8 +503,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "its own `UNREGISTERED (new)` and its stale `who` row went red for four days unnoticed. "
         "readers stays 0: it consumes other instruments' answers and prints its own page, and no "
         "code reads that page - its invoker is what keeps it, not a reader",
-        question="is the tree sound at all?",
-        call="",
     ),
     Provenance(
         "session-report",
@@ -593,7 +552,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "none",
         1,
         "ci:verify.yml",
-        question="are the four walls still describing this tree?",
         declared="`harness/selftest.toml` registers it under `[[registered]]` (named, not run), "
         "and `.github/workflows/verify.yml:111-112` runs `uv run python scripts/tip_audit.py "
         "--require-tip`, so the workflow is the invoker; the receipt it folds is the catalogue's, "
@@ -640,21 +598,12 @@ PROVENANCE: tuple[Provenance, ...] = (
         "receipt",
         1,
         "ci:verify.yml",
-        question="are my docs and links true?",
-        call="BASE=HEAD~3",
     ),
     Provenance("verify-fast", "receipt + lake run row", 4, "ci:verify.yml"),
     Provenance("verify-full", "receipt + lake run row", 2, "ci:nightly.yml"),
     Provenance("verify-static", "receipt", 2, "gate:verify-fast"),
     Provenance("verify-static-changed", "none", 2, "manual"),
-    Provenance(
-        "verify-static-delta",
-        "none",
-        2,
-        "manual",
-        question="which lint and type findings did I add?",
-        call="BASE=HEAD~3",
-    ),
+    Provenance("verify-static-delta", "none", 2, "manual"),
     Provenance("verify-tally", "none", 1, "manual"),
     Provenance("visibility-ingest", "the visibility lake", 1, "manual"),
     Provenance("visibility-report", "none", 0, "manual"),
@@ -680,4 +629,25 @@ PROVENANCE: tuple[Provenance, ...] = (
         "pressure, and `--record` alone certifies walls nobody read",
     ),
     Provenance("warm-compose", "none", 2, "gate:verify-fast"),
+    Provenance("worktrees", "none", 0, "manual"),
+    Provenance(
+        "obligations",
+        "none",
+        0,
+        "manual",
+        declared="the frozen obligations spike (`harness/obligations.toml` + its runner): a "
+        "declared non-gate until a review decides whether it joins verify-static; no workflow "
+        "or gate calls it, and the reader is the lane that typed `make obligations`",
+    ),
+    Provenance(
+        "escape-rate",
+        "none",
+        1,
+        "gate:selftest",
+        declared="the `[[instrument]]` row in harness/selftest.toml runs `make escape-rate` "
+        "and grades a row / a refusal, so selftest is its invoker and that grading the code "
+        "reader. No gate itself: it reads the lake's recorded selections and their `land-suite` "
+        "truth runs and prints the rate rather than judging the product, and stays a declared "
+        "non-gate in census; exit 2 only refuses an argument it cannot honour",
+    ),
 )

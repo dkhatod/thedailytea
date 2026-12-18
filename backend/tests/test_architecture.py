@@ -25,7 +25,6 @@ BACKEND = ROOT / "backend"
 # Layers from §5 and the Foundation plan. Adding one is a deliberate act.
 EXPECTED_LAYERS = {
     "api",
-    "composition",
     "core",
     "curated",
     "features",
@@ -33,7 +32,6 @@ EXPECTED_LAYERS = {
     "models",
     "onboarding",
     "plugins",
-    "rankers",
     "repositories",
     "schemas",
     "services",

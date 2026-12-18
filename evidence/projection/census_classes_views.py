@@ -13,6 +13,10 @@ VIEW_CLASSES: dict[str, tuple[str, str]] = {
     "scripts/concepts.py": ("view", "scripts/concepts.json ledger -> one row per concept"),
     "scripts/config_explain.py": ("view", "backend/app/config.py Settings -> one row per key"),
     "scripts/denominator.py": ("view", "instrument registry -> rate/population census"),
+    "scripts/escape_rate.py": (
+        "view",
+        "selection_runs + land-suite truth runs -> the landing's escape rate",
+    ),
     "scripts/escapes.py": (
         "view",
         "reds + reviews ledgers and git -> the escapes-per-landed-gate reading",
@@ -39,7 +43,10 @@ VIEW_CLASSES: dict[str, tuple[str, str]] = {
     ),
     "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
     "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
-    "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
+    "scripts/worktree_prune.py": (
+        "view",
+        "git worktree list + refs -> one row per worktree and its prune decision",
+    ),
     "scripts/view.py": (
         "view",
         "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "

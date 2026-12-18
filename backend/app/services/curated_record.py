@@ -52,10 +52,8 @@ def composer_plan(
 def frozen_style(style: Style) -> dict[str, object]:
     """What `editions.frozen_layout` holds for a curated edition: the style it was cut on.
 
-    A legacy edition freezes its layout; a curated edition has no layout to freeze, so it
-    freezes the style and the frames that drew it. The record carries no `schema` key, so
-    the generated `layout_schema` column stays NULL: a curated edition has no legacy
-    layout, and a number there would claim one.
+    The field keeps its legacy name; its content is the curated style and the frames that
+    drew it, never a placed layout.
     """
     return {
         "engine": _terms().CURATED,

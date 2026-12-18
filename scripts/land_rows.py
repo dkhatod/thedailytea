@@ -1,0 +1,84 @@
+"""The landing floor's read of the observed truth run: its id, its counts, its tree.
+
+`land_check.py::run_suite` runs `observe run land-suite` and must certify the receipt from what
+the observer recorded, never from a parsed log: the run id the observer publishes to the
+caller's private file (`published_run_id`), and the `runs` row joined to its `git_snapshots`
+row (`run_row`). Both are read-only, fail-soft (`None` when a row is missing, never a crash),
+and re-exported from `land_check.py` where `run_suite` and its tests read them.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from contextlib import suppress
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def _count(value: object) -> int:
+    """An informational count column as an int: NULL (no count recorded) reads as zero.
+
+    `skipped` and `xfail` do not decide the verdict, so a run recorded before the column, or
+    without one, reads as zero the way `xfail` always has; the receipt writes an integer.
+    `passed`/`failed` stay raw: `run_suite`'s green-truth-run guard refuses a row with no
+    integer there rather than reading a missing failure count as zero.
+    """
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def run_row(run_id: str | None) -> dict[str, object] | None:
+    """The observed run row the receipt's counts come from, or ``None`` when there is none.
+
+    One read-only lake question (fail-soft: a missing lake or table reads as no row, never a
+    crash): the counts are the observer's own for the truth run, not a parsed log or junit file.
+    The row's `git_snapshots` join (`sha`, `dirty`; both ``None`` without a snapshot row) lets
+    `run_suite` refuse a receipt for a tree other than the one the run measured.
+    """
+    if not run_id:
+        return None
+    try:
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+        conn = lake.connect(read_only=True)
+    except Exception:
+        return None
+    try:
+        row = conn.execute(
+            "SELECT r.stage, r.exit_code, r.verdict, r.passed, r.failed, r.skipped, r.xfail,"
+            " g.sha, g.dirty FROM runs r LEFT JOIN git_snapshots g ON g.run_id = r.run_id"
+            " WHERE r.run_id = ?",
+            [run_id],
+        ).fetchone()
+    except Exception:
+        return None
+    finally:
+        with suppress(Exception):
+            conn.close()
+    if not row:
+        return None
+    stage, exit_code, verdict, passed, failed, skipped, xfail, snapshot_sha, snapshot_dirty = row
+    return {
+        "stage": stage,
+        "exit_code": exit_code,
+        "verdict": verdict,
+        "passed": passed,
+        "failed": failed,
+        "skipped": _count(skipped),
+        "xfail": _count(xfail),
+        "sha": snapshot_sha,
+        "dirty": snapshot_dirty,
+    }
+
+
+def published_run_id(path: Path) -> str | None:
+    """The run id `observe run` published to the caller's private file, or ``None``."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    run_id = data.get("run") if isinstance(data, dict) else None
+    return run_id if isinstance(run_id, str) and run_id else None

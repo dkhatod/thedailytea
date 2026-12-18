@@ -250,7 +250,7 @@ been a **regression**: it deletes the base's `"scripts/report.py": 507` budget r
 177, 294 px`) for an older draft.
 
 **Rule:** before any merge, `git merge-tree --write-tree <base> <branch> | head -1` then `git diff --numstat <base> <tree>`. A branch whose
-merge changes only a `.md` (or only `STATE.md`) is a **content-empty** branch: an owner decision to delete, never a merge.
+merge changes only a `.md` is a **content-empty** branch: an owner decision to delete, never a merge.
 
 ## 55 · `check_sizes --changed` measures your *claim*, not the merge base
 **PROSE**

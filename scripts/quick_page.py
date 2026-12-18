@@ -83,3 +83,10 @@ def crash_line(exc: BaseException) -> str:
     """
     summary = traceback.format_exception_only(type(exc), exc)[-1].strip().splitlines()[0]
     return f"quick: exit {BROKEN_EXIT} — broken: {summary[:160]}"
+
+
+def last_line(output: str) -> str:
+    for line in reversed(output.splitlines()):
+        if line.strip():
+            return line.strip()[:200]
+    return ""

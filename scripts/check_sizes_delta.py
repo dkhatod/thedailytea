@@ -11,8 +11,8 @@ This is a **reader**, not a second opinion: the rules are `check_sizes.py`'s and
 it, never restated here. The only fact it adds is the delta against a base ref, which it asks git
 for; it walks no scope root.
 
-    make check-sizes-delta BASE=origin/main
-    uv run python scripts/check_sizes_delta.py --base origin/main
+    make check-sizes-delta BASE=<sha>
+    uv run python scripts/check_sizes_delta.py --base <sha>
 
     backend/tests/mine.py  now 712  budget 700  ceiling 700  (grown by 12 since BASE)  OVER budget
     scripts/book.py  now 740  budget 700  ceiling 700  (unchanged since BASE)  debt, unchanged
@@ -26,8 +26,10 @@ bare `2` teaches nothing.
 What it cannot see: a file under 50 lines has no budget signal (printed `budget —`); a file over
 its *ceiling* at its recorded budget is the gate's `named debt` and carries no label here, so read
 its `now` against `ceiling`; a base ref that does not resolve is exit 2 and named; and the gate's
-named exemptions are skipped by the same `code_like` it uses. It reads the tree and the recorded
-budgets; it never writes them.
+named exemptions are skipped by the same `code_like` it uses. With no `--base`, the default is
+`base_refusal.start_sha()` (the merge-base with the branch's upstream `@{upstream}`); a branch with
+no upstream refuses exit 2 (`NOT MEASURED`, `pass BASE=<sha>`), never a stale `origin/main`
+fallback. It reads the tree and the recorded budgets; it never writes them.
 """
 
 from __future__ import annotations
@@ -45,9 +47,6 @@ for entry in (str(SCRIPTS), str(ROOT)):
 
 import check_sizes  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
-
-#: The integration ref, the same default the other lane-sized tools use.
-DEFAULT_BASE = "origin/main"
 
 GREEN, OVER, NOTHING = 0, 1, 2
 
@@ -177,9 +176,22 @@ def main(argv: list[str]) -> int:
         description="The size table for the files this branch changed, and the delta since BASE.",
     )
     parser.add_argument(
-        "--base", default=DEFAULT_BASE, metavar="REF", help=f"base ref (default {DEFAULT_BASE})"
+        "--base",
+        default=None,
+        metavar="REF",
+        help="base ref (default: base_refusal.start_sha(), the upstream merge-base; refuses exit 2 "
+        "when the branch has no upstream)",
     )
-    return report(parser.parse_args(argv).base)
+    args = parser.parse_args(argv)
+    base = args.base
+    if not base:
+        import base_refusal  # pyrefly: ignore[missing-import] - a sibling script
+
+        base = base_refusal.start_sha()
+        if not base:
+            print(f"delta: NOT MEASURED — {base_refusal.no_start()}")
+            return NOTHING
+    return report(base)
 
 
 if __name__ == "__main__":

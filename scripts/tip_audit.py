@@ -441,14 +441,15 @@ def reachability(audit: Audit, root: Path = ROOT) -> None:
 
 
 # --- the sha a wall's number is true at -------------------------------------------------
-def inputs_digest(paths: tuple[str, ...], root: Path = ROOT) -> str:
-    """The wall's input set as one number: `git ls-tree` of exactly those paths at `HEAD`.
+def inputs_digest(paths: tuple[str, ...], root: Path = ROOT, ref: str = "HEAD") -> str:
+    """The wall's input set as one number: `git ls-tree` of exactly those paths at `ref`.
 
     Tree objects, not history: it answers in a depth-1 clone, and a revert to the same bytes is
     honestly the same input. Empty when those paths are not in this tree at all, which is never
-    a certificate -- a wall whose subject has gone cannot be `ok`.
+    a certificate -- a wall whose subject has gone cannot be `ok`. `ref` is `HEAD` for freshness
+    and the stamp's own `sha` for the provenance cross-check in `tip_stamps.current`.
     """
-    listing = git("ls-tree", "-r", "--full-tree", "HEAD", "--", *paths, root=root)
+    listing = git("ls-tree", "-r", "--full-tree", ref, "--", *paths, root=root)
     return hashlib.sha256(listing.encode()).hexdigest()[:16] if listing else ""
 
 
@@ -481,33 +482,11 @@ def walls(root: Path = ROOT) -> list[tuple[str, str, str, str, str]]:
         sha = str(stamp.get("sha") or "") or (
             git("log", "-1", "--format=%h", "--abbrev=9", "--", *paths, root=root) or head
         )
-        fresh = bool(stamp.get("inputs")) and stamp["inputs"] == inputs_digest(paths, root)
+        fresh = tip_stamps.current(stamp, paths, root)
         read = str(stamp.get("state") or "")
         signed = (OK if read else UNSIGNED) if fresh else "STALE"
         out.append((name, wall.number, sha, signed, read))
     return out
-
-
-def _moved(paths: tuple[str, ...], sha: str, root: Path = ROOT) -> list[str] | None:
-    """Which of a wall's inputs differ between the stamped tree and `HEAD`, or `None` if unknown.
-
-    `git diff` and not a second digest: the refusal has to say *how many* and *which*, because
-    "the files that make its number have moved" cannot tell a reader whether to re-read one wall or
-    all four. A stamp whose sha this checkout does not have returns `None` -- the sentence then
-    reports the input count it does know rather than a count of zero it does not.
-    """
-    if not paths or not git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", root=root):
-        return None
-    listing = git("diff", "--name-only", sha, "HEAD", "--", *paths, root=root)
-    return [one for one in listing.split("\n") if one]
-
-
-def _moved_clause(moved: list[str] | None, paths: tuple[str, ...]) -> str:
-    """`3 of 44 inputs have changed since (a, b, +1 more)` -- the accusation, quantified."""
-    if not moved:
-        return f"its input set is not the one recorded ({len(paths)} input(s) at this tree)"
-    shown = ", ".join(moved[:3]) + (f", +{len(moved) - 3} more" if len(moved) > 3 else "")
-    return f"{len(moved)} of {len(paths)} input(s) have changed since ({shown})"
 
 
 def certs(audit: Audit, root: Path = ROOT) -> None:
@@ -536,7 +515,7 @@ def certs(audit: Audit, root: Path = ROOT) -> None:
             f"hand-signed at {sha} with no verdict: its inputs match and nothing was read"
             if state == UNSIGNED
             else f"its certificate was read at {sha} and this tree is {head}: "
-            f"{_moved_clause(_moved(paths, sha, root), paths)}"
+            f"{tip_stamps.clause(recorded.get(name, {}), sha, paths, root)}"
             if recorded.get(name)
             else f"no certificate is recorded and this tree is {head}: nobody has read it here"
         )

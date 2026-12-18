@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { CONTRACT_EDITION, PLACED } from '../server/fixtures';
+import { DEMO } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
 import ReaderChrome from './ReaderChrome.svelte';
@@ -22,7 +22,7 @@ function item(over: Partial<EditionItem> & Pick<EditionItem, 'position' | 'title
 }
 
 const SPLIT: Edition = {
-	...PLACED,
+	...DEMO,
 	pageCount: 2,
 	geometry: {
 		page: 'a4',
@@ -273,7 +273,7 @@ describe('the magazine cover', () => {
 	function cover(count: number) {
 		const pages = Array.from({ length: count }, (_, index) => blankPage(`A${index + 1}`));
 		return render(CoverPage, {
-			props: { edition: PLACED, pages, pageSize: PAGE, grid: GRID, onOpen: () => {} }
+			props: { edition: DEMO, pages, pageSize: PAGE, grid: GRID, onOpen: () => {} }
 		}).body;
 	}
 
@@ -292,31 +292,6 @@ describe('the magazine cover', () => {
 	});
 });
 
-describe('the In Brief rail', () => {
-	it('opens with the block label the composer charged, in the rows above the rail', () => {
-		// row 6 is the seventh CSS line: the label sits in the two rows the
-		// composer reserved above the first brief, in the rail's own columns.
-		const html = sheet('A1', CONTRACT_EDITION);
-		expect(html).toContain('In Brief');
-		expect(html).toMatch(
-			/class="block-label[^"]*"[^>]*grid-row: 7 \/ span 2; grid-column: 9 \/ span 4/
-		);
-		// Only the first brief of the block carries the label.
-		expect((html.match(/block-label/g) ?? []).length).toBe(1);
-	});
-
-	it("prints each brief's source on the row the composer charged beneath its body", () => {
-		const html = sheet('A1', CONTRACT_EDITION);
-		// Two briefs on A1, each with its charged source line. The lead's own attribution is a
-		// line of the same shape now (`DK0343`: the item's source attributes every placement), and
-		// it is marked `data-attribution` so this counts the briefs' rows and not the lead's.
-		const sourceLines = html.match(
-			/<p class="font-label mt-1[^"]*"(?![^>]*data-attribution)[^>]*>Blackbird Spyplane<\/p>/g
-		);
-		expect(sourceLines?.length).toBe(2);
-	});
-});
-
 describe('the placed sheets', () => {
 	it('sit on the desk by transform, so the glide stays on the compositor', () => {
 		const pages = [blankPage('A1'), blankPage('A2')];
@@ -328,7 +303,7 @@ describe('the placed sheets', () => {
 				],
 				pages,
 				pageIndex: (key: string) => pages.findIndex((page) => page.key === key),
-				edition: PLACED,
+				edition: DEMO,
 				grid: GRID,
 				focus: false,
 				activeKeys: [],
@@ -357,10 +332,10 @@ describe('the edition without JavaScript', () => {
 	it('still renders every story on the server', () => {
 		const markup = render(Reader, {
 			props: {
-				data: { slug: 'demo', edition: PLACED, previous: null, next: null, editions: [], hasMore: false }
+				data: { slug: 'demo', edition: DEMO, previous: null, next: null, editions: [], hasMore: false }
 			}
 		}).body;
-		const titles = PLACED.items.map((entry) => entry.title).filter((title): title is string => !!title);
+		const titles = DEMO.items.map((entry) => entry.title).filter((title): title is string => !!title);
 		expect(titles.length).toBeGreaterThan(0);
 		for (const title of titles) expect(markup).toContain(title);
 	});

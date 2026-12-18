@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 
 
 @dataclass(frozen=True)

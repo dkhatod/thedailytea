@@ -24,6 +24,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the shared ink and material helpers
+from private_material import missing_day  # pyrefly: ignore[missing-import]
+from shot_ink import ink_inside, page_ground  # pyrefly: ignore[missing-import]
+
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "scripts"
 #: A real night and a page that prints words and no pictures: its ink can only be type.
@@ -31,10 +35,15 @@ DAY = "2026-11-28"
 PAGE = 2
 #: The night whose colophon page is the largest record (the section-selected falsifier's day).
 SECTION_DAY = "2026-12-01"
-#: A pixel is ink when a channel is this far from the page's own ground.
-INK_DISTANCE = 40
 #: A page of this size prints thousands of ink pixels; a lost-text shot prints none.
 FLOOR = 200
+
+sys.path.insert(0, str(SCRIPTS))
+
+import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
+
+MISSING_DAY = missing_day(page_png, DAY)
+MISSING_SECTION_DAY = missing_day(page_png, SECTION_DAY)
 
 
 def _shot(tmp_path: Path) -> tuple[Path, dict[str, object]]:
@@ -102,37 +111,6 @@ def _shot_page(tmp_path: Path, selection: list[str]) -> tuple[Path, dict[str, ob
     return shots[0], plan, int(shots[0].stem.split("-")[1])
 
 
-def _rgb(colour: object) -> tuple[int, int, int]:
-    """One pixel as three channels: an RGB image gives a tuple, a grey one a bare value."""
-    if isinstance(colour, tuple):
-        return (int(colour[0]), int(colour[1]), int(colour[2]))
-    level = int(colour) if isinstance(colour, (int, float)) else 0
-    return (level, level, level)
-
-
-def _ground(image: Image.Image) -> tuple[int, int, int]:
-    """The page's own colour: its most common pixel, which a page of ink cannot outvote."""
-    colours = image.convert("RGB").getcolors(maxcolors=1 << 24) or []
-    return _rgb(max(colours)[1])
-
-
-def _ink_inside(
-    image: Image.Image, boxes: list[tuple[int, int, int, int]], ground: tuple[int, int, int]
-) -> int:
-    """How many pixels inside these boxes differ from the page's ground: the printed ink."""
-    picture = image.convert("RGB")
-    pixels = picture.load()
-    assert pixels is not None, "a loaded Pillow image exposes its pixels"
-    found = 0
-    for x, y, w, h in boxes:
-        for py in range(max(0, y), min(picture.height, y + h)):
-            for px in range(max(0, x), min(picture.width, x + w)):
-                pixel = _rgb(pixels[px, py])
-                if max(abs(pixel[at] - ground[at]) for at in range(3)) >= INK_DISTANCE:
-                    found += 1
-    return found
-
-
 def _text_boxes(page: dict[str, object]) -> list[tuple[int, int, int, int]]:
     return [
         (one["x_px"], one["y_px"], one["w_px"], one["h_px"])
@@ -151,6 +129,7 @@ def _rule_boxes(page: dict[str, object]) -> list[tuple[int, int, int, int]]:
 
 
 @pytest.mark.slow
+@pytest.mark.skipif(MISSING_SECTION_DAY is not None, reason=MISSING_SECTION_DAY or "")
 def test_a_page_selected_by_section_draws_its_words(tmp_path: Path) -> None:
     """`--sections colophon` must draw the same page as `--pages 25` (NX3's defect, 2 Dec).
 
@@ -163,10 +142,10 @@ def test_a_page_selected_by_section_draws_its_words(tmp_path: Path) -> None:
     assert section is not None, "the night prints a colophon page"
     png, plan, page_n = section
     image = Image.open(png).convert("RGB")
-    ground = _ground(image)
+    ground = page_ground(image)
     boxes = _text_boxes(_page_of(plan, page_n))
     assert boxes, "the colophon page prints type"
-    assert _ink_inside(image, boxes, ground) >= FLOOR, (
+    assert ink_inside(image, boxes, ground) >= FLOOR, (
         f"the section-selected colophon page ({page_n}) lost its words"
     )
     direct = _shot_page(tmp_path / "direct", ["--pages", str(page_n)])
@@ -176,6 +155,7 @@ def test_a_page_selected_by_section_draws_its_words(tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.skipif(MISSING_DAY is not None, reason=MISSING_DAY or "")
 def test_a_cold_compose_shoots_a_page_that_draws_its_words(tmp_path: Path) -> None:
     """Red on a page that lost its words, green on the reader's own shot."""
     png, plan = _shot(tmp_path)
@@ -183,8 +163,8 @@ def test_a_cold_compose_shoots_a_page_that_draws_its_words(tmp_path: Path) -> No
     boxes = _text_boxes(page)
     assert boxes, "the page states text primitives to measure"
     image = Image.open(png).convert("RGB")
-    ground = _ground(image)
-    printed = _ink_inside(image, boxes, ground)
+    ground = page_ground(image)
+    printed = ink_inside(image, boxes, ground)
     assert printed >= FLOOR, (
         f"only {printed} ink pixels inside the type boxes: the words are missing"
     )
@@ -193,7 +173,7 @@ def test_a_cold_compose_shoots_a_page_that_draws_its_words(tmp_path: Path) -> No
     erased = image.copy()
     for x, y, w, h in boxes:
         erased.paste(ground, (x, y, x + w, y + h))
-    assert _ink_inside(erased, boxes, ground) == 0, "an erased page must read zero"
+    assert ink_inside(erased, boxes, ground) == 0, "an erased page must read zero"
     # A page is not blank: its rules are drawn by the same reader, so a measured zero in the
     # type boxes means the words are missing, not that the screenshot is empty.
-    assert _ink_inside(image, _rule_boxes(page), ground) > 0, "the page's rules are drawn"
+    assert ink_inside(image, _rule_boxes(page), ground) > 0, "the page's rules are drawn"

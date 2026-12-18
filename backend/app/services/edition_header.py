@@ -13,6 +13,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
+from app.core.item_ref import ItemRef
+from app.core.schedule import parse_timezone
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.services.edition_counts import FRESH_WINDOW as FRESH_WINDOW
 from app.services.edition_counts import frozen_sources
@@ -31,7 +33,7 @@ async def edition_header(
     """The edition's number, date and source snapshot. Reads only.
 
     `refused` is what the pool's paywall gate turned away, per source alias
-    (`app.composition.paywall`); `pending` counts queued stories and `owed_pictures`
+    (`app.core.paywall`); `pending` counts queued stories and `owed_pictures`
     the unmeasured ones, so an omission is named (ADR-0091 am. 03/04).
     """
     number = await reads.next_edition_number(profile.id)

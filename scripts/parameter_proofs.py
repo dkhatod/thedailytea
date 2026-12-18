@@ -66,15 +66,18 @@ for _path in (str(ROOT), str(ROOT / "scripts")):
 
 from parameter_inputs import PROOFS as GATE_PROOFS  # noqa: E402  # pyrefly: ignore[missing-import]
 from parameter_inputs import ProofFailed  # noqa: E402  # pyrefly: ignore[missing-import]
+from parameter_inputs_escape_rate import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    PROOFS as ESCAPE_RATE_PROOFS,
+)
 from parameter_inputs_pages import (  # noqa: E402  # pyrefly: ignore[missing-import]
     PROOFS as PAGE_PROOFS,
 )
 
-#: Every proof this registry can run. Two modules because the 700-line ceiling is real: the gate
-#: outputs (`parameter_inputs`) and the census pages (`parameter_inputs_pages`), merged here so a
-#: row names
+#: Every proof this registry can run. Three modules because the 700-line ceiling is real: the gate
+#: outputs (`parameter_inputs`), the census pages (`parameter_inputs_pages`) and the escape-rate
+#: lake fixture (`parameter_inputs_escape_rate`), merged here so a row names
 #: one function and the page cannot tell which module it lives in.
-PROOFS: dict[str, Any] = {**GATE_PROOFS, **PAGE_PROOFS}
+PROOFS: dict[str, Any] = {**GATE_PROOFS, **PAGE_PROOFS, **ESCAPE_RATE_PROOFS}
 
 MANIFEST = ROOT / "harness" / "parameter_proofs.toml"
 SELFTEST_MANIFEST = ROOT / "harness" / "selftest.toml"
@@ -232,12 +235,11 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     ("parameter-proofs", "row", "harness/selftest.toml", ""),
     ("scenarios", "row", "harness/selftest.toml", ""),
     ("tier-census", "row", "harness/selftest.toml", ""),
-    # The seven whose number is printed by a `make` target, computed by a module a target runs, or
+    # The six whose number is printed by a `make` target, computed by a module a target runs, or
     # pinned by the test that owns it. The needle is a fact, not a layout: the size gate's entry,
-    # the card writer, the manifest counter, the citation sweep, the two lines `impact.py` prints,
+    # the manifest counter, the citation sweep, the two lines `impact.py` prints,
     # and the pin table the spawn counter is held to.
     ("check-sizes", "text", "Makefile", "scripts/check_sizes.py"),
-    ("card", "text", "Makefile", "scripts/toolbelt_card.py"),
     ("selftest-count", "text", "Makefile", "harness.core.selftest"),
     ("doc-citation-census", "text", "Makefile", "scripts/check_doc_citations.py"),
     ("impact-fan-in", "text", "scripts/impact.py", '_list_line("fan-in"'),
@@ -255,6 +257,9 @@ WITNESSES: tuple[tuple[str, str, str, str], ...] = (
     # `make escapes` is the manifest's tenth: `make escapes` reads the reds ledger and answers
     # with a row of numbers, and the manifest declares that, not this table.
     ("escapes", "row", "harness/selftest.toml", ""),
+    # `make escape-rate` is the manifest's eleventh: it reads the lake's recorded selections and
+    # their `land-suite` truth runs and answers with a row of numbers (NOT MEASURED included).
+    ("escape-rate", "row", "harness/selftest.toml", ""),
 )
 
 

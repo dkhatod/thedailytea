@@ -73,7 +73,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (206 ADRs, by number)
+### Everything else (207 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -201,6 +201,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0088** — amendment 36 — the page's words, the publisher's name, the picture's words — amendment 36 — the page's words, the publisher's name, the picture's words *(prose)*
 - **ADR-0088** — amendment 37: a room past the floor owes an account — amendment 37: a room past the floor owes an account
 - **ADR-0088** — amendment 37 — two quotations large, the rest read in the measure — amendment 37 — two quotations large, the rest read in the measure *(prose)*
+- **ADR-0088** — amendment 38 — the legacy engine is deleted — amendment 38 — the legacy engine is deleted *(prose)*
 - **ADR-0088** — amendment 38: the curated walk does not compose the template family — amendment 38: the curated walk does not compose the template family *(tracked)*
 - **ADR-0088** — amendment 39: the walk reuses the crown's composed step and declines tie arrangements — amendment 39: the walk reuses the crown's composed step and declines tie arrangements *(tracked)*
 - **ADR-0088** — amendment 40: the walk declines axis trials that would print the incumbent — amendment 40: the walk declines axis trials that would print the incumbent *(tracked)*

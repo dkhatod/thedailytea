@@ -51,7 +51,7 @@ def test_the_edition_counts_pending_stories_and_owed_pictures_per_source() -> No
     import uuid
     from datetime import UTC, datetime
 
-    from app.composition.pipeline import ItemRef
+    from app.core.item_ref import ItemRef
     from app.repositories.editions import PoolCandidate
 
     def cand(alias: str, payload: dict[str, object]) -> PoolCandidate:

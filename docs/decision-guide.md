@@ -55,7 +55,7 @@ Search terms are in backticks. Status is the ADR header's claim, checked in the 
 ### Composition
 
 - The curated engine sets the pages; the reader draws them —
-  [ADR-0088](adr/0088-the-curated-engine.md), accepted. The [curated-only cutover](adr/0088-amendment-09-curated-only-cutover.md) is accepted direction. [Compose dispatch](../backend/app/services/compose.py) still checks the paper’s composer and any draft layout.
+  [ADR-0088](adr/0088-the-curated-engine.md), accepted. The [curated-only cutover](adr/0088-amendment-09-curated-only-cutover.md) is accepted direction. [Compose dispatch](../backend/app/services/compose.py) composes curated only (S2 backend): it ignores a stored `composer` flag until S3 drops it and refuses a draft layout or sketch with a structured reason. Old stored editions stay inert; S2b frontend and the S3 file/schema deletion remain.
 - Staged grammar; the reader's path is law —
   [amendment-06](adr/0088-amendment-06-the-staged-grammar.md), accepted.
 - The edited paper: one ledger, front and back, scored breaks —

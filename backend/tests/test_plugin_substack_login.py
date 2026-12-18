@@ -12,7 +12,7 @@ import json
 import httpx
 import pytest
 
-from app.composition.paywall import BodyState, PaywallState, Verdict, verdict
+from app.core.paywall import BodyState, PaywallState, Verdict, verdict
 from app.plugins.host import PluginHost
 from app.plugins.sdk import TypedFailure
 from tests.feeds import REPO_ROOT, feed

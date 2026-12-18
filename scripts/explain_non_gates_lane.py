@@ -13,13 +13,17 @@ The line between the tables is **what a lane reaches for beside its editor**: th
 answer "does this already exist / where is it measured / where does this string appear / what
 does this setting change" - `find`, `measure`, `search`, `config`, and `concepts`, the ledger the
 first and last of those read - the premise
-check it arrives holding (`brief-check`), and the reports over what the harness has measured
-about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`). Every
-one's answer is a table, and a non-zero
+check it arrives holding (`brief-check`), the reports over what the harness has measured
+about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`) - and
+the probes that answer with evidence on a seeded pool rather than a verdict (`pictures-probe`).
+Every one's answer is a table or a measurement, and a non-zero
 exit is a refusal or a red on its own artefact (a missing argument, a queue that would not be the
 rule), not a verdict on the product. `lake`, the other report, is an `Alias` of `adoption`'s own
 entry in `scripts/explain_targets.py`: its recipe is `adoption`'s verbatim, so it has no row of
-its own here. The product's non-gates stay next door.
+its own here. The product's non-gates stay next door (`engine-ab` is there because it measures the
+product's own compose cost). Ruling (lane/visuals-10x-2, 2026-12-18): a probe's row stays here and
+this line names probes, because `explain_non_gates.py` sits at its 700-line budget; moving
+`pictures-probe` beside `engine-ab` waits for that table's split.
 
 Nothing in this file is code: it is the declaration that `explain_targets.census()` reads through
 `explain_non_gates.NON_GATES`.
@@ -42,6 +46,17 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         because=(
             "a measurement, not a verdict: it needs a seeded scratch DB and the live origins, "
             "and the answer is the table it prints, never the exit code"
+        ),
+    ),
+    NonGate(
+        target="pictures-probe",
+        does=(
+            "drives one issue through the worker path on a scratch pool and prints the picture "
+            "pipeline's worst-first leaderboard: stage ms, per-model ms, decoded vs placed"
+        ),
+        because=(
+            "an evidence run on a seeded pool, not a verdict: the answer is the leaderboard and "
+            "its raw JSON, and the exit only says whether the worker job raised"
         ),
     ),
     NonGate(
@@ -92,8 +107,11 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="land-suite",
         does=(
-            "runs `uv run pytest scripts/tests -q --junitxml=...` on a clean tree and writes "
-            "`evidence/suite_green.json` (digest over `git ls-files -s` minus the receipt)"
+            "runs the full `scripts/tests` suite on a clean tree through `observe run land-suite` "
+            "(parallel xdist argv; the truth run's `runs`/`test_results` rows land in the lake) "
+            "and writes `evidence/suite_green.json` from that run row (digest over `git "
+            "ls-files -s` minus the receipt); with `BASE=<tip>` it first records the landing's "
+            "shadow selection at the tree's head sha (`observe affected --record`)"
         ),
         because=(
             "its exit code is pytest's own and the answer is the receipt it writes, which "
@@ -115,6 +133,21 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "it composes the existing floor verbs (`review_verdict`, `rederive`, `land_check`'s "
             "suite and floor checks) and its exit names the lane and stage in its own output; "
             "the receipt it lands is tip-audit's to grade, so it adds no measurement of its own"
+        ),
+    ),
+    NonGate(
+        target="escape-rate",
+        does=(
+            "prints the landing's escape rate over the last recorded shadow selections: "
+            "`NOT MEASURED` / `judged — 0 not-selected failure pairs` / `K of N not-selected "
+            "failure pairs`, with the excused / pre-existing split and the over-selection "
+            "(selected nodeids that passed over selected nodeids the truth run contained) — one "
+            "line per landing from `impact_numbers.escape_report` over `compute_escapes`"
+        ),
+        because=(
+            "a reading, not a gate: thresholds stay reported until ≥12 judged landings "
+            "(records/studies/escape-evaluation-2026-12-16.md), so exit 0 covers both `K of N` "
+            "and NOT MEASURED; exit 2 only refuses an argument the tool cannot honour"
         ),
     ),
     NonGate(
@@ -172,6 +205,22 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="obligations",
+        does=(
+            "runs the frozen plain-English obligations in `harness/obligations.toml` whose "
+            "`applies_to` matches the diff (or `--all`/no base), printing pass / VIOLATED / "
+            "NOT MEASURED + cost per rule; `ARGS=--verify-witnesses` checks every witness "
+            "exists, `ARGS='--freeze --version <N>'` is the owner action that bumps the version "
+            "and recomputes the digest"
+        ),
+        because=(
+            "a declared non-gate spike until a review decides whether it joins verify-static: "
+            "its exit 0 accept / 1 reject naming the broken rule ids / 2 NOT MEASURED or refused "
+            "is a verdict on the rule set, not yet a gate on the product tree; no CI workflow "
+            "runs it and its checkers are the existing owned gates, never a second copy of a rule"
+        ),
+    ),
+    NonGate(
         target="view",
         does=(
             "one read verb over the named views: brief by default (≤ 512 B), "
@@ -202,6 +251,21 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "`scripts/tests/test_taxonomy.py` in the suite, not this target; report mode's exit "
             "2 is `queue_of`'s fresh measurement finding a class and its arithmetic disagreeing "
             "- the queue would not be the rule - and it never reads the committed file"
+        ),
+    ),
+    NonGate(
+        target="worktrees",
+        does=(
+            "prints the worktree table (branch, HEAD, merged into origin/land/final5, "
+            "ahead/behind, last commit, dirty) and its prune decision; `ARGS=--dry-run` prints "
+            "the plan, `ARGS=--apply` removes merged, clean, unprotected worktrees and their "
+            "branches, `ARGS=--json` is the rows as JSONL"
+        ),
+        because=(
+            "the answer is the plan it prints and the worktrees are this machine's ambient state, "
+            "not a product invariant; its `--apply` arm removes directories and branches, which "
+            "no gate may do, and its refusals are the named KEEP lines. The tests are "
+            "`scripts/tests/test_worktree_prune.py`"
         ),
     ),
 )

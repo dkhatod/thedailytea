@@ -1,12 +1,9 @@
 """`size_pins.py`: the merged tree's size budgets and both `>= 50` name pins are mechanical.
 
-Every claim on the same fixture tree (temp dir with the real size gate scripts and the real
-`test_check_sizes_write_tree.py`): a shrink lowers the recorded row and leaves the sub-50 rows and
-every other row alone; a raise refuses (exit 2 naming the file) and writes nothing; a new `>= 50`
-file moves both pin hashes and removing it restores them; a synthetic train conflict on each of
-the two budget paths resolves mechanically and the fixture's own pin test passes; a conflict on a
-path kept out of DERIVED (`harness/harness.toml`, `evidence/projection/census.py`) still stops the
-train.
+Every claim on the same fixture tree: a shrink lowers only its row; a raise refuses (exit 2) and
+writes nothing; a new `>= 50` file moves both pin hashes and removing it restores them; a
+synthetic train conflict on each budget path resolves mechanically, while one on a path kept out of
+DERIVED (`harness/harness.toml`, `evidence/projection/census.py`) still stops the train.
 """
 
 from __future__ import annotations
@@ -38,6 +35,9 @@ SIZE_SCRIPTS = (
     "scripts/check_sizes.py",
     "scripts/check_sizes_write.py",
     "scripts/check_sizes_guard.py",
+    "scripts/base_refusal.py",
+    "scripts/verdict_base.py",
+    "scripts/lanes_ledger.py",
     "scripts/check_sizes_paths.py",
     "scripts/check_sizes_base.py",
     "scripts/size_pins.py",

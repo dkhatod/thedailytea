@@ -39,6 +39,27 @@ mechanism if a better one is there. Write the constraint you kept, the option yo
 cheapest measurement that would have told us sooner. Answering a manager's question with a better
 option than either of theirs, defended by a number, is the system working, not a deviation.
 
+## A worktree dies at landing — the lander removes its own
+
+After a merge the lander removes its worktree and its branch (`git worktree remove <path>`, never
+`--force`, then `git branch -d <branch>`); nothing else removes them at leisure. One verb covers
+the stale lane worktrees too (`scripts/worktree_prune.py`, declared non-gate in
+`scripts/explain_non_gates_lane.py`):
+
+```
+make worktrees                                 # table: branch, HEAD, merged, ahead/behind, last commit, dirty
+make worktrees ARGS=--dry-run                  # the prune plan; changes nothing
+make worktrees ARGS=--apply                    # remove eligible worktrees and their branches
+make worktrees ARGS=--json                     # the rows as JSONL
+```
+
+It removes a worktree only when its branch is an ancestor of `origin/land/final5` (merged), the
+tree is clean, the branch is not protected (`main`, `land/final5`), the path is not the main or
+current worktree, `/tmp/pi-bg` or `/tmp/wt-lf`, and the directory was not touched in the last 2 h.
+It refuses and names a dirty tree, an unmerged branch, a locked worktree, and a reviewed-clean but
+unlanded lane (`queued`: verdict file with `blockers: []`). Tests:
+`scripts/tests/test_worktree_prune.py`.
+
 ## Never `git stash` in this repo — the stash is shared across every worktree
 
 `git stash` is repository-wide, not worktree-wide. Two lanes lost work to it on 16 Dec: one lane's

@@ -19,11 +19,18 @@ This target is the composition, in one order, with one selection:
    gate records `selection_runs.run_id` as that run's id (the fallback joins the inner
    `verify-fast` run), and a stage whose observed run never started records a `sel-…` selection
    id the report shows as *not measured*. `make tests` on its own stays receipt-only.
+   **Every run also records the nodeid-level shadow selection** — once per run, default on, from
+   the same `selector.select_tests` the landing reads: the escape loop's denominator is a
+   nodeid-level row at `head_sha`, and this lights it on every lane and PR, not only at
+   landings. Recording is telemetry: a lake problem prints `selection NOT recorded: <reason>` (or
+   `shadow selection NOT recorded: <reason>`) and **never changes the gate's exit code**.
 
 **The base is the resolver's, not a default.** `scripts/verdict_base.py` owns "which commit this
-lane diffs against" — `--base`, else the sha this checkout's claim recorded, else the merge base
-with main — and this target reads that answer instead of carrying `origin/main` as its own. The
-composed gate and its static stage now refuse the same guessed base in the same words, and the
+lane diffs against" — `--base`, else the sha this checkout's claim recorded, else
+`scripts/base_refusal.py::start_sha()` (the merge-base with the branch's upstream `@{upstream}`,
+never a hard-coded `origin/main`) — and this target reads that answer instead of carrying a
+guessed ref as its own. A branch with no upstream refuses exit 2 with `pass BASE=<sha>`. The
+composed gate and its static stage refuse the same guessed base in the same words, and the
 receipt opens with the base and the clause for choosing it.
 
 **The fallback is the honesty of the whole thing.** The import graph is static and blind by
@@ -105,7 +112,8 @@ def unattributed(found: Selection) -> str:
     """Why no single test file is attributable, in the words the plan prints.
 
     Three shapes, and each is a measurement rather than a gap: the graph refused to attribute the
-    change (its own reason), the branch changed no python at all, or the graph named no test.
+    change (its own reason), the branch changed nothing the selection reads (no python, no
+    deletion, no declared data edge), or the graph named no test.
     """
     if found.fallback:
         return found.fallback
@@ -238,23 +246,25 @@ def _child_env(run_file: Path) -> dict[str, str]:
     return {RUN_ID_OUT_ENV: str(run_file), OBSERVE_ENV: OBSERVE_STAGE}
 
 
-def _record_selection(found: Selection, kind: str, run_file: Path) -> None:
-    """Log what this stage selected against the observed test-bearing run it performed.
+def _record_selection(found: Selection, kind: str, run_file: Path, pr: str) -> None:
+    """Log what this stage selected — one file-level row per stage, its own run.
 
-    `scripts/impact.py` selects test *files*, so the row's `selected_nodeids` carries them with
-    their rule as the reason, and `mode` names the route (`verify-changed:selected` or
-    `verify-changed:fallback`) so nodeid-level escape scoring never reads it. A stage whose
-    observed run never started records a `sel-…` selection id: the report shows it as *not
-    measured* and never invents a join. Recording is telemetry: a failure is printed and never
-    changes the gate's exit code.
+    `scripts/impact.py` selects test *files*, so the file-level row's `selected_nodeids` carries
+    them with their rule as the reason (empty on a fallback: the whole suite ran), and `mode`
+    names the route (`verify-changed:selected` or `verify-changed:fallback`) so nodeid-level
+    escape scoring never reads it. A stage whose observed run never started, or whose run is not
+    in the lake yet, records a `sel-…` selection id: the report shows it as *not measured* and
+    never invents a join. Recording is telemetry: a failure is printed and never changes the
+    gate's exit code. The shadow selection is **not** here: it answers one question about the
+    tree and diff, so `_record_shadow` writes it once per run from `main()`.
     """
     mode = "verify-changed:selected" if kind == SELECTED else "verify-changed:fallback"
     try:
         from tdt_test_visibility import verify_selection
 
-        run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT)
+        run_id = verify_selection.record(found, run_file, mode=mode, root=ROOT, pr=pr)
     except Exception as exc:  # telemetry may never fail the gate
-        print(f"verify-changed: selection not recorded ({type(exc).__name__}: {exc})")
+        print(f"verify-changed: selection NOT recorded: {type(exc).__name__}: {exc}")
         return
     if run_id.startswith("sel-"):
         print(
@@ -268,6 +278,29 @@ def _record_selection(found: Selection, kind: str, run_file: Path) -> None:
     )
 
 
+def _record_shadow(base: str, pr: str) -> None:
+    """Record the shadow selector's nodeid-level selection at `head_sha` — default on.
+
+    The escape loop's denominator is a nodeid-level `selection_runs` row; `observe affected
+    --record` writes one at the landing and this writes one on every `verify-changed` run.
+    Called **once per run from `main()`**, never per stage: the shadow selector reads the tree
+    and diff, so a python-plus-frontend run has one answer, and a per-stage call wrote a twin
+    row (`escape_report` then counted one run as two selections). Best-effort by contract: a
+    lake problem prints why and never reddens a green change.
+    """
+    try:
+        from tdt_test_visibility import verify_selection
+
+        row = verify_selection.record_shadow(base, root=ROOT, pr=pr)
+    except Exception as exc:  # telemetry may never fail the gate
+        print(f"verify-changed: shadow selection NOT recorded: {type(exc).__name__}: {exc}")
+        return
+    print(
+        f"verify-changed: shadow selection recorded · mode {row.mode}"
+        f" · {row.nodeids} nodeid(s) · selection id {row.run_id}"
+    )
+
+
 def _run_stage(
     found: Selection,
     kind: str,
@@ -275,6 +308,7 @@ def _run_stage(
     run: Runner,
     started: float,
     run_file: Path,
+    pr: str,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -287,7 +321,7 @@ def _run_stage(
                 " and are NOT selected: " + ", ".join(found.cap_hit[:MAX_LIST])
             )
         code, seconds = _run([_suite_target(found)], run, env=_child_env(run_file))
-        _record_selection(found, kind, run_file)
+        _record_selection(found, kind, run_file, pr)
         print(
             f"verify-changed: whole suite {verdict(code)}"
             f" · static {static_seconds:.1f} s + suite {seconds:.1f} s"
@@ -306,7 +340,7 @@ def _run_stage(
         run,
         env=_child_env(run_file),
     )
-    _record_selection(found, kind, run_file)
+    _record_selection(found, kind, run_file, pr)
     # The receipt carries the cap's cost: on a green run `depth ≤ 4 dropped 40 file(s)` is the
     # difference between "this selection is the risk" and "this selection is what a bound allowed".
     print(
@@ -333,7 +367,14 @@ def main(
         default=None,
         metavar="REV",
         help="the ref this lane is against; default: the claim this checkout recorded, else the "
-        "merge base with main (scripts/verdict_base.py owns the choice and prints the reason)",
+        "upstream merge-base via base_refusal.start_sha(); a branch with no upstream refuses "
+        "(scripts/verdict_base.py owns the claim and prints the reason)",
+    )
+    parser.add_argument(
+        "--pr",
+        default="local",
+        metavar="LABEL",
+        help="the PR/label written on the recorded selection rows (default: local)",
     )
     parser.add_argument(
         "--plan",
@@ -342,11 +383,14 @@ def main(
         "command for each -- and exit: 0 when it names one, 1 when no test is attributable",
     )
     args = parser.parse_args(argv)
-    # The base is resolved, not defaulted. `origin/main` used to be the default here while the
-    # static stage had just learned to refuse it: on this feature line that named a base 1 082
-    # commits behind HEAD, so the composed gate graded 735 files of other lanes' work and called
-    # its own static stage's refusal `static red`. One resolver, and it refuses in one voice.
+    # The base is resolved, not defaulted. A guessed default named a base 1 082 commits behind
+    # HEAD, so the composed gate graded 735 files of other lanes' work and called its own static
+    # stage's refusal `static red`. One resolver, and it refuses in one voice. When git cannot name
+    # the branch's upstream base, it refuses before any child with `pass BASE=<sha>`.
     chosen = verdict_base.resolve(args.base)
+    if not chosen.ref:
+        print(f"verify-changed: exit 2 — NOT MEASURED: {base_refusal.no_start()}")
+        return 2
     if refusal := base_refusal.stale_guess(chosen):
         print(f"verify-changed: exit 2 — NOT MEASURED: {refusal}")
         return 2
@@ -388,9 +432,13 @@ def main(
     with tempfile.TemporaryDirectory(prefix="tdt-vc-") as tmp:
         run_files = [Path(tmp) / f"run-{i}.json" for i in range(len(active))]
         codes = [
-            _run_stage(found, kind, static_seconds, run, started, run_file)
+            _run_stage(found, kind, static_seconds, run, started, run_file, args.pr)
             for (found, kind), run_file in zip(active, run_files, strict=True)
         ]
+    # One shadow row per run, after the stages: the shadow selection is a statement about the
+    # tree and the diff, which a python-plus-frontend run shares — recording it per stage wrote
+    # two twin rows and `escape_report` counted the run twice.
+    _record_shadow(base, args.pr)
     code = next((one for one in codes if one), 0)
     # After the verdict, and only where every selection actually ran: a plan printed before the run
     # would promise files, and printing one beside a whole-suite fallback would name files that

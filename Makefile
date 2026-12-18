@@ -84,14 +84,25 @@ check-sizes:
 check-perf:
 	uv run python scripts/check_perf.py $(ARGS)
 
+# An unmarked prose comment is dead weight unless it is a tool pragma or proves a constraint we
+# cannot change: `# why: <reason> · <owner or ADR>` (frontend `// why: ...`). One pin row per area
+# in `scripts/comment_pins.json` (backend/scripts/harness/evidence/frontend/other) that may only
+# fall; `--write` refuses a raise, and the changed form reds the line a lane added. The pragma
+# allow-list and the marker regex are in `scripts/check_comments.py`'s docstring. ARGS=--report
+# prints the counts and the ten worst files; ARGS='--write --area backend' records a sweep's
+# lower row.
+check-comments:
+	uv run python scripts/check_comments.py $(ARGS)
+
 # A lane's own size answer: did the files *I* touched grow past budget? Two labelled lines: the
 # files this change grew (its verdict), then the branch's counts as debt that never enters the exit
-# code. "Yours" is `--base` if you pass one, else the sha your claim recorded. Pass BASE=origin/main
-# to make the branch line the whole branch. Never add it to `verify-static`: the PR gate must still
-# see the whole tree. With no BASE and nothing uncommitted the tool refuses and exits 2 rather
-# than print a green it did not earn: it measured nothing, so a lane has no verdict to read.
+# code. "Yours" is `--base` if you pass one, else the sha your claim recorded, else the upstream
+# merge-base (`scripts/base_refusal.py::start_sha()`, the owner of "my base"). BASE=<sha> names
+# it on the command line; a bare run passes no guessed ref. Never add it to `verify-static`: the
+# PR gate must still see the whole tree. With no base and nothing uncommitted the tool refuses and
+# exits 2 rather than print a green it did not earn: it measured nothing, so a lane has no verdict.
 check-sizes-changed:
-	uv run python scripts/check_sizes.py --changed $(BASE)
+	uv run python scripts/check_sizes.py --changed $(if $(filter command line,$(origin BASE)),'$(BASE)',) $(if $(filter command line,$(origin BASE)),--base '$(BASE)',)
 
 # A lane's number as a table, without the gate: for the changed files only, `now N  budget B
 # ceiling 700  (grown by D since BASE)`. A reader over `check_sizes.py`'s rules, not a second
@@ -100,7 +111,7 @@ check-sizes-changed:
 # 1 grown past budget or outside every scope, 2 nothing to compare. `make explain
 # ARGS=check-sizes-delta` says the same to a stranger.
 check-sizes-delta:
-	uv run python scripts/check_sizes_delta.py --base $(BASE)
+	uv run python scripts/check_sizes_delta.py $(CALLER_BASE_ARG)
 
 # The maintainability ranking: headroom, churn, fan-in, owners, test contact, and a forecast that
 # prints `no trend` rather than a slope a second commit cannot prove - plus the orphan proposals.
@@ -122,15 +133,13 @@ upkeep:
 reachable:
 	uv run python scripts/reachable.py $(ARGS)
 
-# Inspect pending changes by default. Pass BASE=<ref> to include branch commits.
-# Attribution base. Defaults to the integration ref, because HEAD only
-# answers "is this red mine compared with my last commit?" and silently
-# hides failures committed earlier on the branch (a blind trial proved
-# that produced a confidently wrong answer). Override for any other ref.
-BASE ?= $(shell git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || echo main)
-BASE := origin/$(BASE)
+# The lane's own base is the sha your lane started from, never a guessed ref. No target carries a
+# default origin/main: a recipe passes BASE=<ref> only when a caller names it on the command line
+# (`CALLER_BASE_ARG`), and with no BASE the scripts resolve through `scripts/base_refusal.py::
+# start_sha()` (merge-base HEAD @{upstream}) or refuse exit 2 with `pass BASE=<sha>`.
+CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
 verify-docs:
-	uv run harness/bin/harness.py check --fail-on-seam --base "$(BASE)"
+	uv run harness/bin/harness.py check --fail-on-seam $(CALLER_BASE_ARG)
 	uv run harness/bin/harness.py scrub
 	uv run python scripts/check_doc_citations.py
 	uv run python scripts/adr_index.py --check
@@ -203,27 +212,9 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # the 0-changed arm returns early and a fixture is a file no change selects.
 SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py && uv run python scripts/check_doc_citations.py
 
-# The card's currency check, in one place for the four arms that run it: both forms of
-# `verify-static` and both branches of `verify-static-changed` (see the comment at the first call
-# site for why it is a stage and not a line in a lane's memory). 0.03 s warm, measured 16 Dec.
-#
-# The second half of the same sentence is `scripts/tests/test_explain_targets.py`, which is *not*
-# in this variable because it can ride a pytest process the stage is already paying for; a second
-# `uv run pytest` for 0.04 s of test would cost 0.78 s of startup.
-CARD_CHECK = echo "card: the <=15-line toolbelt in docs/harness/HEAD.md must render from scripts/explain_targets.py - a stale copy is how a lane loses the belt" && uv run python scripts/toolbelt_card.py --check || { echo "verify-static: RED at card - docs/harness/HEAD.md no longer renders from scripts/explain_targets.py; the fix is CARD_WRITE=1 make card"; exit 1; }
-
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
-# First, and deliberately ahead of the linters: the card is the twelve question->command rows a
-# lane holds, generated into `docs/harness/HEAD.md` by `make card` from `scripts/explain_targets.py`.
-# It is a fact about a page and a table, so no file list selects it and no linter reads it: on
-# 16 Dec a `cp` from an older checkout put an old block back over this page, `test_toolbelt_card`
-# went 3 failed, and no gate a landing runs had ever invoked it - a lane spent 35 minutes unable
-# to earn a certificate. The union test below cannot see it either: a row with the wrong text
-# still covers its target. 0.03 s, so it goes first - and ahead of pyrefly, whose red would
-# otherwise hide a page fact behind a type count.
-	@$(CARD_CHECK)
 # The inventory and census tests read this Makefile and the explain tables, so a Makefile-only
 # change cannot turn `verify-changed` red (`impact.select()` takes *.py) and without this line a
 # new target with no verdict - or the same target classified twice - is invisible to every gate.
@@ -233,7 +224,7 @@ ifeq ($(strip $(FILES)),)
 # **Ahead of the linters, and that ordering is part of the guard**: on 16 Dec this tree's pyrefly
 # was red at base (49 `missing-import` errors), so a duplicate `find`/`measure` row on the tip
 # reached a merge with `test_explain_targets` never named - the census sat behind a type count
-# that had nothing to do with it. Same reason the card check is first. A test pins this order:
+# that had nothing to do with it. A test pins this order:
 # `scripts/tests/test_static_argv_parity.py`.
 	uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q
 # The vocabulary gate ran only inside `verify-docs`, and no stage, workflow or `make quick` invokes
@@ -270,9 +261,9 @@ ifeq ($(strip $(FILES)),)
 	uv run pyrefly check . $(PYREFLY_EXCLUDES) || { echo "$$(uv run pyrefly --version 2>/dev/null) reported the errors above — read the count against that version"; exit 1; }
 	uv run python scripts/check_sizes.py
 	uv run python scripts/check_perf.py
+	uv run python scripts/check_comments.py
 else
 	@echo "verify-static (scoped): $(words $(FILES)) file(s); sizes for the files you changed: make check-sizes-changed"
-	@$(CARD_CHECK)
 	$(call SCOPED_STATIC,$(FILES))
 # The @60 ratchet is a whole-tree check (1.4 s warm, measured 16 Dec), so the scoped form runs it
 # only when a changed file is under backend/app; a docs/scripts-only lane is told it was skipped,
@@ -302,22 +293,21 @@ endif
 # target prints the whole tree's two numbers: `new:` (fatal) and `pre-existing:`
 # (stated, not fatal) — the second is the one a lane cannot get from its own scope.
 verify-static-delta:
-	@echo "verify-static-delta: comparing $(BASE) with the working tree"
-	uv run python scripts/static_delta.py --base $(BASE)
+	@echo "verify-static-delta: $(if $(filter command line,$(origin BASE)),comparing $(BASE) with the working tree,current state only — pass BASE=<sha> to attribute)"
+	uv run python scripts/static_delta.py $(CALLER_BASE_ARG)
 
 # verify-static-changed selects the branch, not the working tree: the scoped form above, over the
 # python files this lane changed - committed on the branch and not yet, tracked or untracked. The
 # base is a recorded fact, not a git query:
 # `scripts/verdict_base.py` answers it the way `make verdict` and `check_sizes.py --changed` already
 # do - the caller's `BASE=<ref>` (only when it was typed on the command line), else the sha this
-# checkout's live claim recorded, else the merge base with main - and says which of the three it
-# used, beside the file count. `BASE=HEAD` is the uncommitted-edits-only form, and it is what this
-# target used to do always: measured 15 Dec on a clean tree with two .py files committed on the
-# branch, it printed `no python changed - the linters are skipped, not passed` and then `green`,
-# exit 0. The lane commits every ~10 minutes, so that was the normal case, and four lanes read it as
-# a gate they had run. `$(BASE)` itself defaults to `origin/main`, which on a stacked branch is
-# other lanes' work (732 python files here, 12 against the parent commit), so it is deliberately
-# not this target's default: `CALLER_BASE_ARG` is empty unless a caller named a base.
+# checkout's live claim recorded, else `base_refusal.start_sha()` (the upstream merge-base) - and
+# says which of the three it used, beside the file count. `BASE=HEAD` is the
+# uncommitted-edits-only form, and it is what this target used to do always: measured 15 Dec on a
+# clean tree with two .py files committed on the branch, it printed `no python changed - the
+# linters are skipped, not passed` and then `green`, exit 0. A guessed `origin/main` was 732
+# python files of other lanes' work, so it is deliberately not this target's default:
+# `CALLER_BASE_ARG` is empty unless a caller named a base, and no upstream refuses exit 2.
 # The empty branch still runs the doc sweeps - the incidents they exist for were docs-only commits -
 # and it names the linters it did not run instead of closing with a bare `green`. A base that cannot
 # be resolved is a refusal (exit 2), never an empty pass.
@@ -329,12 +319,12 @@ verify-static-delta:
 # `missing-import` errors at base on 16 Dec), and a tree fact behind it is a tree fact no lane
 # reads. The pair is one process either way, so the move costs no seconds — only the order of a
 # red. `scripts/tests/test_static_argv_parity.py` pins it.
-# The caller's own base, and nothing when they did not name one: `$(BASE)` is a global default of
-# `origin/main` (line 109), which on a stacked branch is every sibling lane's work, so a recipe that
-# spells `--base "$(BASE)"` hands the gates a guess they must then refuse. `$(origin BASE)` is the
-# guard, not `$(BASE)`. Shared by `verify-static-changed` and `verify-changed`: one answer to "did a
-# human name a base?", because the composed gate and its static stage must not resolve it twice.
-CALLER_BASE_ARG = $(if $(filter command line,$(origin BASE)),--base '$(BASE)')
+# The caller's own base, and nothing when they did not name one: `$(BASE)` is set only when BASE=
+# was typed on the command line (there is no global origin/main default any more), so a recipe
+# that spells `--base "$(BASE)"` unconditionally would pass an empty ref or a guessed one.
+# `$(origin BASE)` is the guard, not `$(BASE)`. Shared by the size, static and composed gates: one
+# answer to "did a human name a base?", because the composed gate and its static stage must not
+# resolve it twice.
 # The scoped gate's @60 ratchet rule, in one place for both arms of verify-static-changed: the
 # ratchet is a whole-tree check (scripts/vulture_ratchet.py, 1.4 s warm, measured 16 Dec), so it
 # runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the
@@ -347,9 +337,9 @@ verify-static-changed:
 	set -- $$files; \
 	if [ $$# -eq 0 ]; then \
 		echo "verify-static-changed: the linters were NOT run, nothing to lint"; \
-		$(CARD_CHECK); \
 		uv run pytest scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py -q || exit $$?; \
 		uv run pytest harness/tests/test_primitive_duplication.py -q || exit $$?; \
+		uv run python scripts/check_comments.py --changed "$$base" || exit $$?; \
 		uv run python scripts/check_doc_headings.py || exit $$?; \
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
@@ -358,11 +348,11 @@ verify-static-changed:
 		exit 0; \
 	fi; \
 	echo "verify-static-changed: checking $$# changed python file(s) against $$base: $$*"; \
-	$(CARD_CHECK) && \
 	uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q && \
 	$(call SCOPED_STATIC,$$files) && \
 	$(VULTURE_RATCHET_SCOPED) && \
-	uv run python scripts/check_sizes.py --changed "$$base" && \
+	uv run python scripts/check_sizes.py --changed "$$base" --base "$$base" && \
+	uv run python scripts/check_comments.py --changed "$$base" && \
 	echo "verify-static-changed: green for $$# file(s) against $$base - a scoped green says nothing about the other files; the whole tree's new/pre-existing counts, and the fix, are make verify-static-delta BASE=$$base"
 
 # --- The composed scoped gate (scripts/verify_changed.py) -----------------------------------
@@ -380,9 +370,18 @@ verify-static-changed:
 # caller named one, so a bare run takes the claim, else the merge base, and refuses a guessed base
 # too far behind HEAD in the same words as its static stage. Spelling `--base "$(BASE)"` here is
 # what shipped the trap one layer up: 1 082 commits behind HEAD and 735 files of other lanes' work.
+# The stale-stamp signal, first in this target and *not* inside `verify-static-changed`: the
+# sabotage wall's own gates run `make verify-static-changed BASE=HEAD` (two catalogue rows), so a
+# HEAD-stale signal there reds their baseline before the mutation and `walls-refresh` could never
+# re-read the wall that breaks (measured: 2 BASELINE RED rows). `scripts/tip_stamps.py --signal`
+# reads the certificate at HEAD in ~0.6 s, runs no wall and never writes; it reds naming the wall,
+# the moved input and `scripts/tip_stamps.json` to commit, so a refresh left uncommitted stops
+# being a `land-check`/`test_tip_audit` red after the push. No data-only arm is needed: this runs
+# before `verify_changed.py` resolves a base or runs any child.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
@@ -468,6 +467,21 @@ bench:
 .PHONY: eval
 eval:
 	uv run python scripts/probes/eval.py $(ARGS)
+
+# The picture-pipeline probe (scripts/probes/pictures_probe.py). One issue through the worker path,
+# instrumented: where the picture stage's milliseconds go (decode / subject mask / text detect /
+# matte / upscale), how many pictures were decoded against how many the composed page placed, and
+# the worst-first leaderboard. A scratch DB seeded from the dev pool is the protocol
+# (records/studies/data/visuals-10x-2026-12-17/seed.py); it refuses the dev `dailytea` database.
+#
+#   make pictures-probe                                 # a first edition on a cold scratch pool
+#   make pictures-probe ARGS="--mode first-pool"        # the frozen pool, no refresh
+#   make pictures-probe ARGS="--mode ingest"            # the scheduled ingest's background pass
+#   make pictures-probe ARGS="--json --compare BASE.json"   # raw result + base -> tip table
+PICTURES_PROBE_OUT ?= harness-local/cache/pictures-probe
+.PHONY: pictures-probe
+pictures-probe:
+	uv run python scripts/probes/pictures_probe.py --out $(PICTURES_PROBE_OUT) $(ARGS)
 
 # --- Reading a plan that is already on disk (scripts/judge.py, scripts/cover.py, page_end.py) ---
 # A compose is 90-180 s and every art question paid another one, though the composer had already
@@ -558,8 +572,8 @@ verify-full: verify-fast
 # (measured 14 Dec 2026) is what this replaces. A reader, not a gate (`make explain
 # ARGS=verify-commit`): the verdict is in the text; the exit code only says the table was produced.
 #
-# `VC_BASE`, not `BASE`: line 73 makes `BASE` origin/-prefixed, so `BASE=origin/main` would arrive
-# as `origin/origin/main` — the trap recon records against `verify-static-delta`.
+# `VC_BASE`, not `BASE`: verify-commit attributes one merge sha against the integration ref (a
+# separate question from a lane's own base), so it carries its own default.
 VC_BASE ?= origin/main
 .PHONY: verify-commit
 verify-commit:
@@ -766,11 +780,11 @@ impact:
 # of their reverse closures, and the tests that reach them -- printed as the command to run. It is
 # the answer to "if I adjust this one thing here, what else is affected", and the selection half of
 # `make verify-changed`: that target runs the same selection, this one shows it.
-# `BASE` is line 102's, which is `origin/`-prefixed by default and *not* when you pass it (the trap
-# recon records against `verify-static-delta`): `BASE=land/final5` is a ref in this clone, and
-# `BASE=origin/main` arrives as `origin/origin/main`. Name the ref you mean, without the remote.
+# `BASE` is the caller's own ref and there is no default: pass `BASE=<sha>` (the sha your lane
+# started from), because a guessed ref is another lane's work.
 .PHONY: impact-base
 impact-base:
+	@test "$(origin BASE)" = "command line" || { echo 'usage: make impact-base BASE=<sha>'; exit 2; }
 	@uv run python scripts/impact.py --base "$(BASE)"
 
 # Visibility lake shortcuts: ingest folds observed runs into DuckDB (observed
@@ -1073,6 +1087,23 @@ reviews:
 .PHONY: escapes
 escapes:
 	uv run python scripts/escapes.py $(ARGS)
+# --- The escape rate at the landing: did the shadow selection miss a test the truth run failed? ---
+# The other escape question -- not "did the guard exist when the defect landed" (`make escapes`),
+# but "did the selector that would have run this test pick it"? `make land-suite BASE=<tip>`
+# records the landing's nodeid-level shadow selection at the tree's head sha (`observe affected
+# --record`) and runs the full suite through `observe run land-suite`; both land in one lake at
+# one sha, so this reader joins selection to truth run with no federation: NOT MEASURED / judged
+# 0 not-selected failure pairs / K of N not-selected failure pairs, plus the over-selection
+# (selected nodeids that passed over selected nodeids the run contained). One scorer, one
+# denominator (`impact_numbers.escape_report` over `escape_scoring.compute_escapes`). A reader:
+# exit 0 on every answer, NOT MEASURED included; exit 2 only for an argument it cannot honour.
+#   make escape-rate                    # the last 20 recorded selections
+#   make escape-rate ARGS="--last 5"    # a shorter window over the newest selections
+#   make escape-rate ARGS=--json        # the same facts as data
+#   make escape-rate ARGS="--from <visibility.duckdb>"  # read another lake file
+.PHONY: escape-rate
+escape-rate:
+	uv run python scripts/escape_rate.py $(ARGS)
 # --- The art critique: the review that can overrule a pixel count (scripts/reviews.py crit) ---
 # Twenty minutes on one real page at 100 %, beside a world-class reference, no code. It prints the
 # five questions -- what did you SEE FIRST · what did you SKIP · what could you not TELL · what
@@ -1126,6 +1157,18 @@ ARGS ?=
 explain:
 	uv run python scripts/explain.py $(ARGS)
 
+# --- The agent-facing gate, set up thin: frozen plain-English obligations with a checker and a ---
+# witness each (`scripts/obligations_check.py`, `harness/obligations.toml`). Not wired into
+# verify-static: the gate decision follows review of the spike (docs/harness/OBLIGATIONS.md).
+# With no ARGS every rule runs and prints its state + cost; `ARGS="--base <sha>"` runs only rules
+# whose applies_to matches the diff; `ARGS=--verify-witnesses` checks every witness exists;
+# `ARGS="--freeze --version <N>"` is the owner action that bumps the version and the digest.
+# Runner exit 0 accept · 1 reject (naming the broken rule ids) · 2 NOT MEASURED or refused.
+# GNU make itself returns 2 for any failed recipe, so the stderr legend line carries the runner's code.
+.PHONY: obligations
+obligations:
+	@uv run python scripts/obligations_check.py $(ARGS); rc=$$?; echo "obligations: runner exit $$rc — 0 accept · 1 reject · 2 NOT MEASURED or refused" >&2; exit $$rc
+
 # --- The one read verb: named views as data, brief by default, --full / --json (scripts/view.py) ---
 # `docs/projection-layer-design.md` §5: `make view ARGS="census"` prints the brief, `ARGS="census
 # --full"` today's long page byte for byte, `ARGS="census --json"` the rows as JSONL. Views today:
@@ -1134,6 +1177,18 @@ explain:
 .PHONY: view
 view:
 	uv run python scripts/view.py $(ARGS)
+
+# --- Worktree hygiene: one table and a safe pruner (scripts/worktree_prune.py) ---
+# `make worktrees` prints every worktree (branch, HEAD, merged into origin/land/final5, ahead/behind,
+# last commit, dirty) and its prune decision: `ARGS=--dry-run` prints the plan, `ARGS=--apply`
+# removes only merged, clean, unprotected worktrees and deletes their branches, `ARGS=--json`
+# prints the rows as JSONL. It refuses and names a dirty tree, unmerged branch, locked tree,
+# recent worktree (touched in 2 h) and a reviewed-clean-but-unlanded lane ("queued"); it never
+# touches the main/current worktree, /tmp/pi-bg, /tmp/wt-lf, main or land/final5. Declared
+# non-gate in scripts/explain_non_gates_lane.py: the answer is the plan it prints.
+.PHONY: worktrees
+worktrees:
+	uv run python scripts/worktree_prune.py $(ARGS)
 
 # --- Settings explain: every Settings key from the model, without starting the app ---
 # The repo rule: a setting changes a perceptible outcome, has a good default and takes one
@@ -1148,36 +1203,23 @@ view:
 config:
 	uv run python scripts/config_explain.py $(if $(KEY),--key $(KEY),)
 
-# --- The card: the same table as `explain`, in the ≤ 15 lines a lane reads first (scripts/toolbelt_card.py) ---
-# `docs/harness/TOOLBELT.md` taught the belt in 116 lines and its own table said why that failed:
-# 39 of 59 targets never ran in 85 guarded runs. So the card is one line per row -- a question a
-# lane actually asks, and the command that answers it -- and nothing else. Its rows are NOT here:
-# `scripts/explain_targets.py` owns them (the `question` field), so `make card` is a second
-# rendering of the page `make explain` prints and the two cannot disagree. The block in
-# `docs/harness/HEAD.md` is generated, because a hand-written one rots: a docstring promised
-# `make impact` from the day the target was missing, and that line is why lanes never reached it.
-#   make card                    # the card, printed
-#   make card ARGS=--check       # 1 when docs/harness/HEAD.md's block has drifted from the table
-#   CARD_WRITE=1 make card       # rewrite the block, the only writer of it
-CARD_LEGEND ?= 0 the block matches the table · 1 it drifted (CARD_WRITE=1 make card) · 2 over the 15-line cap
-.PHONY: card
-card:
-	$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py $(ARGS) $(if $(CARD_WRITE),--write); rc=$$?; echo "card: exit $$rc — $(CARD_LEGEND)" >&2; exit $$rc
-
-# --- The door: `make help` is the card plus where the rest of it is (README.md, "Working on it") ---
+# --- The door: `make help` is six static lines pointing at the four agent verbs and the routers ---
 # A cold export was walked like a developer: `make` runs `scripts/setup.sh` and stops, `make help`
 # was `No rule to make target 'help'`, and `make explain` -- the full inventory -- was announced by
-# nothing, so the door was only found by choosing to read a page. So `help` prints the card
-# (`scripts/toolbelt_card.py`, the same bytes that ship in `docs/harness/HEAD.md`, so the two
-# cannot disagree) and ONE line pointing at the inventory, and nothing else. `card` keeps its
-# arguments, its `--check`/`CARD_WRITE=1` forms and its exit-code legend; `help` has none of the
-# three, because a door that prints a verdict legend is a gate and this one decides nothing.
+# nothing, so the door was only found by choosing to read a page. The generated card that used to
+# render here was a third router and was deleted by the owner's ruling (16 Dec); this door is a
+# static echo of the four agent verbs in `docs/harness/MAP.md`, the full inventory (`make explain
+# ARGS=--map`) and the question router (`docs/harness/README.md`), and nothing else.
 # `scripts/tests/test_tool_inventory.py::test_first_minute` holds it: exit 0, three or more commands
-# in the output that `make -n` resolves, and no more lines than the card plus its one pointer.
+# in the output that `make -n` resolves, and no more lines than this static ceiling.
 .PHONY: help
 help:
-	@$(or $(wildcard .venv/bin/python),uv run python) scripts/toolbelt_card.py
-	@echo "Every target, and the decision it changes: make explain ARGS=--map"
+	@echo "recon   \`make find TERM=<thing>\` -- does it already exist?"
+	@echo "claim   \`make lanes CLAIM=\"<file>\" LANE=<lane>\` -- who is editing this file?"
+	@echo "check   \`make verify-changed BASE=<sha>\` -- tests and linters my change touches"
+	@echo "gate    \`make land-gate\` -- the final gate before integration"
+	@echo "Every target, and the decision it changes: \`make explain ARGS=--map\`"
+	@echo "The harness standard, routed by a question: docs/harness/README.md"
 
 # --- Instrument health: every declared instrument must refuse a malformed input (scripts/instruments.py) ---
 # The bar in `harness-local/agent-workflow/MANAGER.md` says an instrument is maintained when it is
@@ -1357,9 +1399,6 @@ brief-check:
 law-check:
 	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
-# --- Names nothing calls: the sweep lives in the gate, not a target (scripts/check_dead_names.py; ADR-0077) ---
-# backend/tests/test_composition_dead_names.py runs it inside `verify-fast`; run the script directly
-# when that test is red in a file you do not own.
 # --- Who owns this fact (scripts/who.py) ---
 # The question a lane asks next, once `make find` has said a thing exists: where the value comes
 
@@ -1394,9 +1433,9 @@ law-check:
 # mutation (sabotage) guard set. The base is the sha this lane's claim recorded when it
 # claimed these paths, so a lane inside a stack diffs its own work and not its siblings';
 # BASE=<ref> or LANE=<name> overrides, the way `make lanes LANE=` names a lane.
-# `$(origin BASE)` is the guard, not `$(BASE)`: a global `BASE ?=` above sets it for every
-# target, so reading it unconditionally would pass --base origin/main on a bare `make verdict`
-# and silently undo the lane's base -- the substitution this change removes.
+# `$(origin BASE)` is the guard, not `$(BASE)`: a command-line BASE sets it for every target, so
+# reading it unconditionally would pass a base on a bare `make verdict` and silently undo the
+# lane's own base -- the substitution this change removes.
 # See docs/testing-visibility.md.
 #
 # `make` returns 2 for ANY failed recipe, so `$?` cannot tell NOT SAFE (1) from UNKNOWN (2):
@@ -1418,8 +1457,8 @@ verdict:
 # reach. Every stage prints its seconds and every skip, because a silent skip is a lie with good
 # manners. A changed file with no coverage edge prints `affected: unknown (<file> — no run
 # executed it)`; with no edge anywhere it falls back to the fast gate's manifest and says so.
-# The base is the lane's claim sha, never `origin/main`: the reading is stated in the verdict
-# rule above, and `$(origin BASE)` is the same guard for the same reason.
+# The base is `base_refusal.start_sha()` (the upstream merge-base), never `origin/main`; a run
+# that cannot name one refuses exit 2 with `pass BASE=<sha>`. `$(origin BASE)` is the same guard.
 # It cannot see a logic bug, a cross-cutting change, the frontend type gate, anything under
 # `scripts/` or `harness/` (coverage_collect skips both), or a red already on your base.
 # 0 green, 1 red, 2 could not be measured (and no stage is red) -- see the named stage; a dirty

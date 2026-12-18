@@ -157,7 +157,7 @@ def _card(eid: int, date: str, title: str = "T") -> str:
 def test_select_drops_events_past_the_grace(all_events) -> None:
     # One 12 h rule for "over": the composer owns it, the plugin mirrors it
     # (ADR-0037), and the fetch never emits an event the composer would age out.
-    from app.composition.itemtime import is_current
+    from app.core.itemtime import is_current
 
     html = _card(1, "Fri, 23 Oct, 2026 - 07:00 PM") + _card(2, "Fri, 31 Oct, 2026 - 07:00 PM")
     items = all_events.module.extract_events(html, NOW)

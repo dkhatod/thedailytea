@@ -93,7 +93,7 @@ name = "find"
 entry = "scripts/concepts.py"
 command = "make find"
 timeout = 20
-invoker = "manual: the first question on `make card` and the row every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes"
+invoker = "manual: the first question on `make help` and the row every brief carries — a lane's first grep. The reader is the lane, in its first ten minutes"
 valid = { args = ["TERM=capacity"], expect = "text" }
 invalid = { args = [], expect = "refuses" }
 
@@ -141,21 +141,6 @@ invoker = "the lane asking the inverse question before it deletes something: `ma
 valid = { args = ["FILE=harness/bin/tdt_test_visibility/impact_numbers.py"], expect = "text" }
 invalid = { args = ["FILE=backend/app/curated"], expect = "refuses" }
 
-# The card is graded on the bare form, not `--check`: `--check` writes its verdict to stderr so a
-# `make card ARGS=--check` in a pipeline cannot be mistaken for the card itself, and the answer a
-# reader wants is the block. Its refusal is the flag it cannot honour — a typo'd `--chek` that
-# printed the card and exited 0 would read as "the block is current", the one lie this page cannot
-# afford. `make card ARGS=--check` is the currency call, and `scripts/tests/test_tool_inventory.py`
-# runs it with `make -n` on every row.
-[[instrument]]
-name = "card"
-entry = "scripts/toolbelt_card.py"
-command = "make card"
-timeout = 20
-invoker = "manual: the block in docs/harness/HEAD.md every brief opens with is its output; nothing runs it on a schedule, and `make card ARGS=--check` is what a lane runs when the page and scripts/explain_targets.py disagree"
-valid = { args = [], expect = "text" }
-invalid = { args = ["ARGS=--no-such-flag"], expect = "refuses" }
-
 [[instrument]]
 name = "impact-base"
 entry = "scripts/impact.py"
@@ -172,7 +157,7 @@ name = "search"
 entry = "scripts/repo_search.py"
 command = "make search"
 timeout = 30
-invoker = "manual: a lane's first text search -- `make card` carries it, so nobody has to be told by a brief. No gate runs it because exit 0 covers both `4 hits` and `a proved miss`, and exit 2 is a fact about this host's PATH"
+invoker = "manual: a lane's first text search -- `make explain ARGS=--map` carries it, so nobody has to be told by a brief. No gate runs it because exit 0 covers both `4 hits` and `a proved miss`, and exit 2 is a fact about this host's PATH"
 # The valid input is the control phrase itself: a green row proves the resolution chain reached a
 # binary that answers in this tree. The invalid one is no `TERM` at all -- the empty pattern matches
 # everything, so the usage refusal is the only honest answer.
@@ -337,6 +322,20 @@ timeout = 25
 invoker = "the second number: `make escapes` reads escapes per landed gate per week over the window the reds ledger covers, and `make selftest` (the nightly instrument step) runs this row"
 valid = { args = [], expect = "row" }
 invalid = { args = ["ARGS=--since 2099-01-01"], expect = "refuses" }
+
+# `scripts/escape_rate.py` is the landing's escape rate: `make escape-rate` joins the shadow
+# selection a landing recorded to the full `land-suite` truth run at the same clean sha. Both
+# probes answer on any tree: the valid one prints one line per recorded selection plus the
+# `escapes:` summary (NOT MEASURED, exit 0, is a legal answer — the line carries a value), and an
+# argument it cannot honour (`--nope`) exits 2 naming the argument, never a traceback.
+[[instrument]]
+name = "escape-rate"
+entry = "scripts/escape_rate.py"
+command = "make escape-rate"
+timeout = 25
+invoker = "the landing's escape rate: `make escape-rate` reads the lake's recorded selections and their `land-suite` truth runs, and `make selftest` (the nightly instrument step) runs this row"
+valid = { args = [], expect = "row" }
+invalid = { args = ["ARGS=--nope"], expect = "refuses" }
 
 # --- entry points that are not gates: named once, with why they are not a row ------------------
 
@@ -535,6 +534,11 @@ probe shape is this tool's owner's call rather than the lander's."""
 [[registered]]
 entry = "scripts/probes/engine_ab.py"
 why = """`make engine-ab` — the A/B of two engines over the same material. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
+probe shape is this tool's owner's call rather than the lander's."""
+
+[[registered]]
+entry = "scripts/probes/pictures_probe.py"
+why = """`make pictures-probe` — the picture pipeline's worst-first leaderboard on a scratch pool. Registered rather than judged: a `valid`/`invalid` pair is not written, and the
 probe shape is this tool's owner's call rather than the lander's."""
 
 [[registered]]
@@ -762,6 +766,17 @@ path with telemetry on. Registered rather than judged: it needs a seeded scratch
 origins, so it decides nothing; the answer is the table it prints (recorded in
 `records/studies/source-grab-10x-2026-12-17.md`), never the exit code."""
 
+[[registered]]
+entry = "scripts/obligations_check.py"
+why = """`make obligations` — the frozen obligations spike: plain-English rules whose checkers are the
+existing owned gates, each with a witness (`harness/obligations.toml`). Registered rather than
+judged because it is a declared non-gate until a review decides whether it joins verify-static,
+its default input is the real rule set rather than a fixture a `setup` can plant, and running all
+its checkers (about 25 s, of which `test_blind_inventory.py` is 20 s) would spend a large part of
+the 90 s selftest budget on a command CI does not run yet. Its refusals and mutations are owned by
+`scripts/tests/test_obligations_check.py`: digest mismatch, missing witness, unknown witness id,
+`--freeze` without a version bump, missing checker as NOT MEASURED, and `applies_to` scoping."""
+
 [[instrument]]
 name = "view"
 entry = "scripts/view.py"
@@ -787,3 +802,18 @@ why = """the perf pin gate (`check_perf`): its valid input is the committed pin 
 refusal is a share or journey above the pin, which `make check-perf` and `verify-static` assert.
 Its own refusal tests (`scripts/tests/test_check_perf.py`) own the fixtures, and a probe here would
 re-run the same JSON comparison under the gate that invokes it."""
+
+[[excluded]]
+glob = "scripts/check_comments*.py"
+why = """the comment gate (`check_comments`): its valid input is the tree and its refusal is an
+unmarked comment above the area's pin, which `make check-comments` and `make verify-static` assert.
+Its refusal proofs are `scripts/tests/test_check_comments.py` on a scratch tree, where a pin and a
+comment are one line each; a selftest row would need that same fixture tree and would re-count
+the whole checkout it exists to stay clear of."""
+
+[[registered]]
+entry = "scripts/worktree_prune.py"
+why = """`make worktrees` - the worktree table and the merged-clean pruner. Registered rather than
+judged: its input is this clone's real worktree set (ambient, machine-specific) and its `--apply`
+arm removes directories and branches, nothing a 90 s gate may do; its fixture tests are
+`scripts/tests/test_worktree_prune.py`."""

@@ -18,9 +18,9 @@ from datetime import datetime
 from sqlalchemy import RowMapping, distinct, func, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.itemtime import is_current, parse_event_time
-from app.composition.paywall import Tally, Verdict, classify, verdict
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
+from app.core.itemtime import is_current, parse_event_time
+from app.core.paywall import Tally, Verdict, classify, verdict
 from app.models import edition_cuts, edition_items, editions
 from app.repositories.edition_pool import PoolCandidate as PoolCandidate
 from app.repositories.edition_pool import PoolRead as PoolRead
@@ -37,7 +37,7 @@ __all__ = [
 ]
 
 
-_PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
+_PROFILE_SQL = "SELECT id, user_id, name, schedule FROM profiles WHERE id = :p"
 _PROFILE_SQL_LOCKED = f"{_PROFILE_SQL} FOR UPDATE"
 
 
@@ -48,9 +48,7 @@ class Profile:
     id: uuid.UUID
     user_id: uuid.UUID
     name: str
-    layout: dict[str, object]
     schedule: dict[str, object]
-    composer: str = "curated"  # which engine composes this paper (ADR-0088 am.09 step 1)
 
 
 class EditionReadRepo:
@@ -62,11 +60,6 @@ class EditionReadRepo:
         paper, so edition numbers stay sequential and never reused."""
         return await self._profile(profile_id, for_update=True)
 
-    async def read_profile(self, profile_id: uuid.UUID) -> Profile:
-        """The profile row without a lock: a preview must not serialise behind
-        a compose and must not hold a row lock while it draws."""
-        return await self._profile(profile_id, for_update=False)
-
     async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
         statement = _PROFILE_SQL_LOCKED if for_update else _PROFILE_SQL
         row = await self._session.execute(text(statement), {"p": profile_id})
@@ -77,9 +70,7 @@ class EditionReadRepo:
             id=record["id"],
             user_id=record["user_id"],
             name=record["name"],
-            layout=record["layout"],
             schedule=record["schedule"],
-            composer=record["composer"],
         )
 
     async def next_edition_number(self, profile_id: uuid.UUID) -> int:
@@ -131,12 +122,12 @@ class EditionReadRepo:
         An item whose own time axis is well past (an event that happened) is
         not in the pool: re-fetched listings would otherwise re-surface it
         forever. The rule is the composition layer's
-        (`app.composition.itemtime`, ADR-0037), applied here so no SQL string
+        (`app.core.itemtime`, ADR-0037), applied here so no SQL string
         owns a domain constant or a JSON payload's meaning. `now` is the
         composer's injected clock, never `now()`.
 
         An item whose body the paper cannot prove is whole is not in the pool
-        either, for the same reason: `app.composition.paywall` owns that rule,
+        either, for the same reason: `app.core.paywall` owns that rule,
         and this read is the one place it is applied (docs/adr/0070).
         """
         if not source_ids:
@@ -191,21 +182,6 @@ class EditionReadRepo:
             pool.append(candidate)
         counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
         return PoolRead(pool, refused, counts)
-
-    async def load_seen(
-        self, *, profile_id: uuid.UUID, user_id: uuid.UUID
-    ) -> tuple[frozenset[uuid.UUID], frozenset[str]]:
-        rows = await self._session.execute(
-            text(
-                "SELECT item_id, canonical_url FROM profile_item_seen"
-                " WHERE profile_id = :p AND user_id = :u"
-            ),
-            {"p": profile_id, "u": user_id},
-        )
-        seen_rows = rows.mappings().all()
-        ids = frozenset(r["item_id"] for r in seen_rows)
-        urls = frozenset(r["canonical_url"] for r in seen_rows if r["canonical_url"])
-        return ids, urls
 
     async def list_for_profile(
         self,

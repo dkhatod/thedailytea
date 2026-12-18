@@ -256,7 +256,7 @@ finding: *a rule written only here dies with this checkout.*
 must stop there. The check is one command, and the class is what decides, not the age:
 
 ```
-python3 evidence/lean/sweep_worktrees.py          # dry-run: prints every worktree, its class and its verdict
+make worktrees ARGS=--dry-run                     # prints every worktree and its prune verdict
 ```
 
 It exits without removing anything unless given `--execute`, and even then it removes only **EMPTY** and
@@ -265,9 +265,10 @@ an ancestor of the shared tip. Measured 14 Dec: **144 worktrees → 121**, 23 re
 0 failed; the 3 DIRTY-STALE printed and kept; the 9 AHEAD-IDLE (600–823 commits, product studies) and 11 OTHER-REPO-STUDY
 left to the owner.
 
-**`make worktrees` does not exist yet** — so no doc may cite it. Until it does, the scorecard's *unlanded patches* row
-plus the dry-run above are the trend line, and the target to build is one script that prints every worktree **idle > 7
-days with its class**, so the heap cannot grow silently again.
+**`make worktrees` now exists** (`scripts/worktree_prune.py`, 16 Dec): the table, `ARGS=--dry-run` the plan and
+`ARGS=--apply` the pruner (merged, clean, unprotected, not touched in 2 h; reviewed-clean-unlanded kept as `queued`);
+the lander removes its own worktree and branch after the merge (`HOWTO-change.md`). The old
+`evidence/lean/sweep_worktrees.py` is not on this tree.
 
 ## "Empty" needs three witnesses (14 Dec, after a sweep nearly deleted a live lane)
 
@@ -368,8 +369,9 @@ That is what "maintained" means here: *invoked, consumed, and proven able to ref
 ## Blind lanes are the goal, briefed lanes are the crutch (owner's intent, 14 Dec)
 
 Right now every brief names the tools. **That is a temporary scaffold, not the design.** The target state is a lane that receives
-a *problem* and a *verification contract* — what would prove it — and must discover the commands itself, with `make card` and `make find`
-as the only index and the work log recording what it could not find. The measured justification: `not_known` is the largest skip
+a *problem* and a *verification contract* — what would prove it — and must discover the commands itself, with
+`docs/harness/README.md`'s question router, `make explain ARGS=--map` and `make find` as the only index and the work log
+recording what it could not find. The measured justification: `not_known` is the largest skip
 class (10 rows), so discovery is already the failure mode; making lanes blind without fixing that would just multiply it.
 
 **Order of operations:** (1) the routed index must answer the twenty real questions in ≤ 2 KB (the étude says 53 KB today);

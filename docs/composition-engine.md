@@ -1,6 +1,6 @@
 # The composition engine as built
 
-**TL;DR:** what the curated composition engine does now — the ordered stages, what each stage decides and refuses, the contracts between them, style as data, and `PagePlan` with the reader that draws it.
+**TL;DR:** the curated composition engine as built: the run, the writer, the reader wire and its contracts.
 
 | | |
 |---|---|
@@ -13,11 +13,12 @@ The design lives in [`curated-edition-design.md`](curated-edition-design.md) and
 [`style-authoring.md`](style-authoring.md). This file answers a different question: **what does the
 code do now**.
 
-Two engines exist. `backend/app/curated/` composes a paper as **one page plan per frame**, drawn by
-the reader ([ADR-0088](adr/0088-the-curated-engine.md), [ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)).
-`backend/app/composition/` is the older pipeline. It still has live callers for legacy editions and
-[`composition.md`](composition.md) partly documents it; nothing here should be read as saying it is
-dead.
+One engine composes a paper. `backend/app/curated/` composes it as **one page plan per frame**, drawn
+by the reader ([ADR-0088](adr/0088-the-curated-engine.md),
+[ADR-0089](adr/0089-a-curated-edition-stores-its-page-plans.md)). The older `backend/app/composition/`
+pipeline and the legacy engine are deleted together with their stored editions
+([ADR-0088 amendment 38](adr/0088-amendment-38-the-legacy-engine-is-deleted.md)); there is no second
+engine and no stored edition the reader cannot render.
 
 ## The one law
 
@@ -59,7 +60,7 @@ Three consequences hold everywhere below:
 |---|---|---|---|
 | 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
 | 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan_set.py::make_plan_set`) | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py::make_plan`) | The incumbent plan and every admissible form and lead of the day, as variants. |
 | 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
 | 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
 | 6 | Pour | `flow.pour.pour` (`flow/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
@@ -71,7 +72,7 @@ Three consequences hold everywhere below:
 | 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
 | 13 | Page end | `flow.page_end_mark.mark_cut_stories` (`flow/page_end_mark.py::mark_cut_stories`), `flow.page_end.fill_last_page` (`flow/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
-| 15 | Colophon | `flow.book_furniture._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
+| 15 | Colophon | `flow.book._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
 | 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.page_names.align_folios` (`flow/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
@@ -128,31 +129,9 @@ carries (for example the poster-cover margin) are still code constants in `edito
   (`flow/arrangement_cost.py:25`): the paper's own change, its pages, the room it leaves and the room
   the end panel needs, weighted by the style. A strictly cheaper step has to beat the incumbent;
   `scale_step` records the winner on the plan.
-- Per desk the walk asks `arrange.walked` (`flow/arrange.py::walked`) for its arrangement and
-  `flow.search.rank` (`flow/search.py::rank`) for the ranked candidates. The judge is the critic's
+- Per desk the walk asks `arrange.walked` (`flow/arrange.py:129`) for its arrangement and
+  `flow.search.rank` (`flow/search.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
-- **The template family is not composed.** Study `curated-prune-2026-12-16` (re-run at base
-  `8c4d8e04f`) measured 16 template candidates / 80 composes per issue over five warm issues with
-  **0 wins in 5/5**, every template compose printing the incumbent arrangement paper byte-for-byte
-  (400/400), at 17.8 s/issue = 45.1 % of compose (the study's own base: 22.9 s = 48.2 %). The walk
-  therefore runs arrangements, crowns and the style-declared axes only; the template offer still
-  counts in the candidate-budget denominator so `layout.candidate_budget` keeps its bound and the
-  editorial axis trials stay at 10/issue (**ADR-0088 amendment 38**). A department still prints the
-  first-fit template its material opens on (`flow/deskflow.py::_composer`) and states `page.template`.
-- **Crowns reuse the composed incumbent step, and the tie arrangements are declined.** Re-measured on
-  the templates-pruned tree (five warm 16-source issues, compose p50 9.72 s): `search.crowns` walked
-  the winning candidate's scale again through `best_at` (4/5 issues, 20/20 exact `(frame, candidate,
-  step)` duplicates, 439 ms/issue) and now reads `composed.scale_step` (`flow/book.py:567`);
-  `search.candidates` composes each printed desk's first `score.desk_options` name only, because
-  `Built.arrangements` has no reader - `news:brief_columns` won 0/10 warm candidates (0/12 with
-  the cold issue 0), tied `default`'s rank 10/10 and printed its paper 50/50. Both declined offers (the arrangement options and the
-  template family) and the crown's reused step still count in the candidate-budget denominator, so
-  `layout.candidate_budget` keeps its bound and the trials stay at 10/issue (**ADR-0088 amendment
-  39**). Paired before/after: compose p50 12.61 → 10.49 s, composes 72 → 57 per issue,
-  `edition_items` identical, the only non-derived finding diff is `arrangement.chosen`'s `tried`.
-  The `+0.5`/`+1.0` scale steps were never chosen (0/30 unpinned `best_at`, 1 010 ms/issue) but
-  pruning them drops the ladder 5 → 3 and the allowance denominator with it (bound 5 → 3, trials
-  10 → 6/issue), so the prune waits on the budget-as-input design.
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.
@@ -181,7 +160,7 @@ order, every day. A busy day gives a desk more room; it never moves the desk. A 
 prints one line in the contents and no page.
 
 `desk_page` (`flow/desks.py:98`) answers the page a desk starts on — the first page any of its items
-prints on — and `flow/book_navigation.desk_pages` (`flow/book_navigation.py::desk_pages`) reads it, so the contents, the cover's
+prints on — and `flow/book.desk_pages` (`flow/book.py:610`) reads it, so the contents, the cover's
 digest and the desk's own front cannot disagree.
 
 No module names a desk. A desk's format is data: the block that prints its row, the block that prints
@@ -323,18 +302,16 @@ The reader is the only surface that draws a curated paper. Its split:
 | The page | `frontend/src/lib/curated/Page.svelte` (`CuratedPage`) | One plan page: its stock, palette, primitives and drawing order. |
 | The primitives | `frontend/src/lib/curated/primitives/*.svelte` | Text, picture, rule, marks, rows, shape; the drawing vocabulary of ADR-0122. |
 | Drawing helpers | `frontend/src/lib/curated/drawing.ts`, `picture-src.ts`, `page-plan.ts`, `reader.ts` | CSS from a primitive's clip/transform/filter; picture and cut-out addresses; the plan's own lookups. |
-| The sheet | `frontend/src/lib/reader/Sheet.svelte` | The one place the two engines meet: a curated edition draws the plan's page, a legacy edition draws `PlacedSheet`. |
+| The sheet | `frontend/src/lib/reader/Sheet.svelte` | Every stored edition draws its plan page through `CuratedPage`; a local sample fixture without a plan falls back to `PlacedSheet`. |
 | The state | `frontend/src/lib/reader/state.svelte.ts` | Which frame, which page, the camera, and the plan read. |
 | The overlay | `frontend/src/lib/reader/ReaderModalArticle.svelte` → `ArticleReader.svelte` | The article a reader opens from the page. |
 
 **The frame split.** The reader asks for one frame from one url: `width < 700` asks for `phone`, else
-`a4` (`frontend/src/lib/reader/state.svelte.ts:839`). The plan is not inlined; the edition payload
-carries only its url (`frontend/src/lib/server/editions.ts:164`), which is
-`/api/editions/<id>/plan/a4`. The first open reads `?page=1`, draws that sheet, then reads
-`?page=2..page_count` one page at a time (ADR-0197). A phone request that answers 404 falls back to
-the A4 plan with a stated notice, and a frame switch reads the whole plan so the reader's place can
-be matched; the A4 plan is also read whole for print. The 700 px breakpoint is a code constant
-today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
+`a4` (`frontend/src/lib/reader/state.svelte.ts:843`). The plan is not inlined; the edition payload
+carries only its url (`frontend/src/lib/server/editions.ts:162`), which is
+`/api/editions/<id>/plan/a4`. A phone request that answers 404 falls back to the A4 plan with a stated
+notice, and the A4 plan is also read for print (`state.svelte.ts:860-880`). The 700 px breakpoint is a
+code constant today; see [`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 **The title is a button.** A title-level text primitive whose item is known draws as a real `<button>`
 when the sheet is interactive (`frontend/src/lib/curated/primitives/Text.svelte:213-215`). The click —
@@ -349,29 +326,16 @@ The two are different, and the difference is a decision, not drift.
 - **The writer is gated by the contract.** A plan is stored as the validated model's own JSON
   (`services/curated_record.py:24`), with the schema version and the four contract versions in its
   `provenance`. A plan that does not validate is not stored.
-- **The reader wire is the projection of the stored artifact (ADR-0197).** The stored row is the
-  judge/critic view and is never re-validated (`app.services.edition_plans.page_plan`). The reader
-  fetches `GET /v1/editions/{id}/plan?frame=<frame>[&page=<n>]` (via the SvelteKit route): the
-  projection in `app.services.reader_plan`, whose field sets are pinned to `page-plan.ts` and to
-  the reader components' reads by `backend/tests/test_reader_plan.py`. `ledger`, `findings`,
-  `score`, `printed_bodies`, `provenance`, `badness`, `scale_step` and each page's fit records
-  never cross the wire; a plan stored before a field was removed still answers 200 (its stored row
-  is judged intact, and the wire drops removed fields instead of re-validating them into a 500).
-  The dev paper's removed `hard_edge` on No. 5 is the regression test.
+- **The reader trusts the stored artifact.** `GET /api/editions/{id}/plan?frame=<frame>` serves the
+  stored row **as it was written**, with no re-validation
+  (`backend/app/api/v1/editions.py:383-418`). A plan stored before a field was removed still carries
+  that field; re-validating it through today's model would turn a readable edition into a 500 (the
+  route's comment cites the dev paper's No. 5: a removed `hard_edge` on 477 primitives). The reader
+  draws what it knows and ignores the rest.
 - **The read is scoped.** The plan read takes `user_id`; another reader's edition has no plan and
   answers 404, exactly as an unknown frame does (`services/edition_plans.py:17`).
-- **The browser never calls FastAPI.** The SvelteKit route reads `/plan/wire` as the signed-in
-  reader (asking the internal hop with `Accept-Encoding: identity`) and streams the gzip-9 bytes
-  stored at publish with `Content-Encoding: gzip`, the stored strong ETag, a bodiless 304 on
-  `If-None-Match` (tag, list or `*`) and `Cache-Control: private, max-age=31536000, immutable`,
-  `Vary: Accept-Encoding` (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`). A
-  browser without gzip gets the canonical JSON bytes with their own strong ETag. The validator
-  rule is one: a strong ETag names the exact bytes of the representation sent (RFC 9110
-  §8.8.3.3), so the gzip and identity tags differ. The API's `/plan` route also names a strong
-  per-coding ETag (it compresses explicitly); generic JSON reads compressed by the gzip
-  middleware keep a weak tag shared across codings (`app/http_caching.py`). `edition_plan_wire`
-  (migration 0043) holds one row per frame (`page_n = 0`) and per page; the read never
-  compresses.
+- **The browser never calls FastAPI.** The SvelteKit route reads the internal API as the signed-in
+  reader and returns the plan gzipped (`frontend/src/routes/api/editions/[id]/plan/[frame]/+server.ts`).
 
 ## The style as data
 
@@ -423,8 +387,8 @@ reproducible:
 | The two land-gate test names | `grep -n 'parameter\|second_' harness-local/agent-workflow/land.sh` (lines 47-54) |
 | A real night's `once` findings | `harness-local/cache/compose/*/day-2026-12-02*.json` → `critic.frames.a4.by_rule.once` |
 | The shipped floors | `python -c "import json;print(json.load(open('backend/app/curated/styles/magazine/tokens.json'))['space'])"` |
-| The reader plan streams the stored gzip bytes | `backend/app/api/v1/edition_plan.py:147-180` |
-| The frame split | `frontend/src/lib/reader/state.svelte.ts:831` |
+| The plan route serves the row unchanged | `backend/app/api/v1/editions.py:383-418` |
+| The frame split | `frontend/src/lib/reader/state.svelte.ts:843` |
 
 The engine's known gaps, its deliberate omissions and the red tests on this tip are in
 [`composition-engine-gaps.md`](composition-engine-gaps.md). The commands a person runs to see a paper

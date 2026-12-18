@@ -228,18 +228,6 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "short selection instead -- the exact defect the target was written to refuse.",
     ),
     Entry(
-        name="card-currency",
-        guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_provenance_rows.py",
-        find='call="FILE=scripts/explain_targets.py",',
-        replace='call="FILE=scripts/impact.py",',
-        gate="make card ARGS=--check",
-        expect="has drifted from scripts/explain_targets.py",
-        note="the card is generated from the table, and `--check` is the only thing that says the "
-        "committed block is still that render: change one row's command and the page a lane "
-        "copies must be refused, not served stale.",
-    ),
-    Entry(
         name="spawn-pin-outside-scripts",
         guard=f"{SPAWN_PIN_TESTS}::test_no_directory_outside_scripts_gained_a_raw_runner",
         target="harness/bin/tdt_test_visibility/reason_codes.py",
@@ -538,8 +526,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="blind-inventory-pin-ratchet",
         guard="scripts/tests/test_blind_inventory.py::test_the_pinned_inventory_may_only_shrink",
         target="scripts/blind_pins.json",
-        find='"pinned": 13,',
-        replace='"pinned": 14,',
+        find='"pinned": 14,',
+        replace='"pinned": 15,',
         gate="uv run pytest scripts/tests/test_blind_inventory.py"
         "::test_the_pinned_inventory_may_only_shrink -q",
         expect="reviewed ceiling",
@@ -653,6 +641,40 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         expect="is gone and no import statement names it",
         note="the old sentence: any deletion fell back whatever surviving statements named the "
         "path. A renamed test that still imports the deleted module belongs to the selection.",
+    ),
+    # --- the declared data edge: census.json -> test_projection_census.py (16 Dec) -------------
+    #
+    # A data file a test opens by path has no import edge, so the selector could not see a
+    # census re-derive and left the guard outside `verify-changed` (two reviews recorded the red).
+    # The row lives in `harness/harness.toml` `[[visibility.data_edges]]`; these four mutations are
+    # the fourth guard file's price: four new tests, one mutation each, so the wall stays at its
+    # pin and the edge cannot rot back to an empty selection.
+    Entry(
+        name="verify-changed-data-not-doc-only",
+        guard=f"{VERIFY_CHANGED_TESTS}"
+        "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only",
+        target=VERIFY_CHANGED,
+        find="    if not found.fallback and not found.changed and not found.removed and "
+        "not found.data:\n",
+        replace="    if not found.fallback and not found.changed and not found.removed:  "
+        "# sabotaged: a data change is doc-only\n",
+        gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
+        "::test_a_declared_data_change_runs_its_test_and_is_not_doc_only -q",
+        expect="no python changed against the base",
+        note="a census-only branch arrives with `changed == ()` and a test in `tests`: reading"
+        " `changed` alone prints 'no python changed -- the suite is not run' and exits 0 over"
+        " the guard the data move reds.",
+    ),
+    Entry(
+        name="comments-changed-unmarked",
+        guard="Makefile::verify-static-changed::scripts/check_comments.py --changed",
+        target=SPAWN_PIN_TARGET,
+        find=ANCHOR,
+        replace=f"{ANCHOR}\n\n# sabotage prose comment",
+        gate="uv run python scripts/check_comments.py --changed HEAD",
+        expect="unmarked comment added",
+        note="the whole-tree pin has room for one more comment until a sweep lowers it; the "
+        "changed form is the half that names the line a lane added, and it must red on that line.",
     ),
     *PLUGIN_EDGE_ENTRIES,
 )

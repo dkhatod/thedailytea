@@ -31,12 +31,12 @@ class NativeReport:
 
 
 def junit_key(nodeid: str) -> str:
-    """Mirror pytest's mangle_test_address for JUnit classname/name matching."""
+    """Mirror pytest's mangle_test_address for JUnit keys; a class segment folds into dots."""
     path, bracket, params = nodeid.partition("[")
     names = path.split("::")
     names[0] = re.sub(r"\.py$", "", names[0].replace("/", "."))
     names[-1] += bracket + params
-    return "::".join(names)
+    return "::".join([".".join(names[:-1]), names[-1]] if len(names) > 2 else names)
 
 
 def parse_junit(path: Path) -> NativeReport:

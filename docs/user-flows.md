@@ -1,6 +1,6 @@
 ---
 governs: backend/app/api/v1/onboarding.py backend/app/api/v1/onboarding_shapes.py backend/app/services/onboarding.py backend/app/services/onboarding_prepare.py backend/app/services/onboarding_setup.py backend/app/services/jobs.py backend/app/core/job_keys.py backend/app/worker.py
-verified: 2026-12-17
+verified: 2026-12-18
 ---
 
 # User flows
@@ -61,7 +61,7 @@ sequenceDiagram
     U->>W: Open /onboarding
     W->>A: GET /v1/onboarding/paper (prepare; a GET that writes)
     A->>DB: BEGIN; SELECT user FOR UPDATE
-    A->>DB: SELECT or create first paper (My paper, front_page layout, curated composer, weekday 07:00 schedule in the user's timezone; an unconfigured paper is brought onto the same preset)
+    A->>DB: SELECT or create first paper (My paper, curated engine, weekday 07:00 schedule in the user's timezone; an unconfigured paper is brought onto the same name and schedule, its legacy layout column left inert)
     A->>DB: INSERT 6 Substack publication starters once, if the paper never had a source
     A->>DB: reconcile 8 configured defaults idempotently while onboarded_at is null (14 total)
     A->>DB: COMMIT
@@ -135,7 +135,7 @@ shows the retry action; it does not strand the user.
 The worker polls `profiles.next_compose_at`. When a paper is due, the worker
 enqueues one ingest job for the paper a lead time before compose, then runs
 the compose job at the slot. A slot missed while the worker was down gives one
-`catchup` edition, run now, and no backfill (docs/composition.md §7).
+`catchup` edition, run now, and no backfill (`docs/composition-engine.md`).
 
 ``` mermaid
 sequenceDiagram
@@ -178,7 +178,7 @@ the "fail small" principle, made concrete.
 stopped, the paper cannot be printed (with a reference), this edition failed
 (with the next slot and a link to generate now), or the paper is running late.
 A catch-up edition carries a "Late edition" note. Codes and precedence:
-docs/composition.md §5; decision: ADR-0044.
+`docs/composition-engine.md`; decision: ADR-0044.
 
 ---
 

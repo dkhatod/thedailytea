@@ -28,8 +28,10 @@ REPO = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(SCRIPTS / "tests"))  # the shared lake fixture, not a package
 
+import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick  # noqa: E402  # pyrefly: ignore[missing-import]
 import quick_affected as qa  # noqa: E402  # pyrefly: ignore[missing-import]
+import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import]
 from core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from quick_lake import drive  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -647,16 +649,41 @@ def test_a_killed_affected_run_says_the_count_it_could_not_measure(
 # ------------------------------------------ one legend, one meaning, in all three places (F7)
 
 
-def test_the_makefile_legend_does_not_call_exit_2_a_dirty_tree() -> None:
-    """`make quick`'s own banner said `2 = dirty tree`; a dirty tree is reported, never fatal.
+def test_quick_refuses_when_git_cannot_name_a_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A stacked branch with no upstream used to fall back to origin/main 1728 behind.
 
-    One sentence for both legends: `2 = could not be measured (and no stage is red) — see the
-    named stage; 1 = red`.
+    `start_sha()` returns "" there; `quick` must refuse exit 2 with `pass BASE=<sha>` before any
+    stage runs, never consult verdict_base's stale fallback.
     """
-    text = (REPO / "Makefile").read_text()
-    recipe = next(
-        line for line in text.splitlines() if "scripts/quick.py" in line and "uv run" in line
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (
+        ("init", "-q", "-b", "main"),
+        ("-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-qm", "base"),
+    ):
+        done = proc.run(("git", *args), cwd=repo)
+        assert done.ok, done.stderr
+    base = proc.run(("git", "rev-parse", "HEAD"), cwd=repo).stdout.strip()
+    assert proc.run(("git", "update-ref", "refs/remotes/origin/main", base), cwd=repo).ok
+    assert proc.run(("git", "checkout", "-qb", "lane/child"), cwd=repo).ok
+    monkeypatch.setattr(lanes_ledger, "ROOT", repo)
+    monkeypatch.setattr(
+        verdict_base,
+        "resolve",
+        lambda *_a, **_kw: pytest.fail("quick must not fall back to verdict_base"),
     )
-    assert "dirty tree" not in recipe, recipe
-    assert "could not be measured" in recipe, recipe
-    assert "1 = red" in recipe, recipe
+    for name in ("stage_shape", "stage_static", "stage_sizes", "stage_affected"):
+        monkeypatch.setattr(
+            quick,
+            name,
+            lambda *_a, _name=name, **_kw: pytest.fail(f"{_name} ran without a base"),
+        )
+
+    assert quick.main([]) == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out, out
+    assert "BASE=<sha>" in out, out
+    assert quick.base_refusal.RULE in out, out
+    assert "origin/main" not in out, out

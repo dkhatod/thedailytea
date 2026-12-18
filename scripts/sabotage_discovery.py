@@ -91,7 +91,7 @@ def makefile_guards(root: Path) -> list[str]:
             if command:
                 guards.append(f"Makefile::SCOPED_STATIC::{command}")
     if re.search(r"^verify-static-changed:", text, re.MULTILINE) and re.search(
-        r"check_sizes\.py --changed", text
+        r"check_sizes\.py --changed[^\n]*--base", text
     ):
         guards.append("Makefile::verify-static-changed::scripts/check_sizes.py --changed")
     return guards

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 MAKEFILE = ROOT / "Makefile"
 LAND_CHECK = ROOT / "scripts" / "land_check.py"
+VERDICT_SOURCES = ROOT / "scripts" / "verdict_sources.py"
 #: The floor verb, exactly as the Makefile defines the target. A paraphrase here would let the
 #: workflow call something else — or the same script with a flag that weakens it — and still pass.
 FLOOR_VERB = "make land-check"
@@ -111,9 +112,14 @@ def test_the_floor_recipe_and_its_sizes_stage_are_where_the_workflow_points() ->
         "the Makefile's land-check target no longer runs scripts/land_check.py"
     )
     floor = LAND_CHECK.read_text(encoding="utf-8")
-    assert '"scripts/check_sizes.py", "--changed"' in floor, (
-        "the floor's sizes stage no longer calls check_sizes.py --changed: the size gate would "
+    sources = VERDICT_SOURCES.read_text(encoding="utf-8")
+    assert "sizes_argv(base)" in floor, (
+        "the floor's sizes stage no longer calls verdict_sources.sizes_argv: the size gate would "
         "have no CI caller again"
+    )
+    assert "def sizes_argv(" in sources and '"--changed", base' in sources, (
+        "verdict_sources.sizes_argv no longer passes --changed: the size gate would have no CI "
+        "caller again"
     )
 
 

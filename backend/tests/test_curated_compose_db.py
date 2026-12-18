@@ -1,11 +1,11 @@
 """The curated engine in the compose path: a stored edition, its plans, and its refusal.
 
 Step 5 of `docs/curated-edition-implementation-plan.md`, against a real Postgres. What is
-proved here is the product's behaviour, not the engine's: `ComposeService` branches on
-`profiles.composer`, a curated paper stores one page plan per frame and the editorial plan
-with the critic's summary, every printed item gets a placement-less `edition_items` row, and
-a refusal fails the job with a structured reason instead of falling back to legacy
-(ADR-0089 §2, §3, §4, §5).
+proved here is the product's behaviour, not the engine's: a curated paper stores one page plan
+per frame and the editorial plan with the critic's summary, every printed item gets a
+placement-less `edition_items` row, and a refusal fails the job with a structured reason instead
+of falling back to legacy (ADR-0089 §2, §3, §4, §5). The legacy engine and the `profiles.composer`
+flag are gone (ADR-0088 amendment 38); the curated engine is the only one.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from app.curated.contracts.common import SCHEMA_VERSION
 from app.repositories.reads import ReadRepository
 from app.services.compose import ComposeService
 from app.services.composer_record import ComposerBindingError, check_binding
-from app.services.curated_compose import CURATED, CuratedFailure
+from app.services.curated_compose import CuratedFailure
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import make_user
 
@@ -51,22 +51,16 @@ async def paper(
     *,
     user_id: uuid.UUID,
     items: int = 3,
-    composer: str = CURATED,
 ) -> uuid.UUID:
-    """A paper whose one source holds `items` feed entries, composed by `composer`.
+    """A paper whose one source holds `items` feed entries.
 
-    `seed_profile` and `seed_source` state the legacy defaults, so the two values the
-    curated engine needs that no fixture names are set here: the engine, and a plugin id
-    the facts builder has an adapter for.
+    `seed_source` names a test plugin, so the one value the curated engine needs that no
+    fixture names is set here: a plugin id the facts builder has an adapter for.
     """
     profile_id = await seed_profile(session, user_id=user_id)
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     await session.execute(
         text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
-    )
-    await session.execute(
-        text("UPDATE profiles SET composer = :c WHERE id = :p"),
-        {"c": composer, "p": profile_id},
     )
     await link_source(
         session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
@@ -107,7 +101,7 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
 
     [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
     assert edition["composer_version"] == f"curated/{SCHEMA_VERSION}"
-    assert edition["layout_schema"] is None, "a curated edition has no legacy layout"
+    assert "layout_schema" not in edition, "the legacy column was dropped by 0043"
     assert edition["frozen_layout"]["engine"] == "curated"
     assert set(edition["composer_plan"]) == {"editorial", "critic", "left_out"}
     assert edition["composer_plan"]["editorial"]["edition_id"] == str(edition_id)
@@ -283,21 +277,6 @@ async def test_an_oversized_exhibit_leaves_no_partial_edition(
     assert (
         await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id) == before
     )
-
-
-async def test_a_legacy_paper_stores_no_page_plan(session: AsyncSession) -> None:
-    """The other engine is untouched by the dispatch: `8`, no plan, no page plan rows."""
-    user = await make_user(session)
-    profile_id = await paper(session, user_id=user, composer="legacy")
-    edition_id = await compose(session, profile_id)
-    [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert edition["composer_version"] == "8"
-    assert edition["composer_plan"] is None
-    assert edition["layout_schema"] == 1
-    stored = await rows(
-        session, "SELECT 1 FROM edition_page_plans WHERE edition_id = :e", e=edition_id
-    )
-    assert stored == []
 
 
 async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(

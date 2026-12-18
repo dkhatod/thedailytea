@@ -10,12 +10,10 @@ jobs from a run the operator did not mean to start.
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -29,7 +27,8 @@ from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin
 from app.services.jobs import COMPOSE, INGEST
-from app.services.picture_owed import OWED_PER_INGEST, pay_owed_for_paper
+from app.services.picture_owed import pay_background, pay_first_edition
+from app.services.picture_page_need import page_need_hook
 from app.services.worker_refresh import (
     _fetch_one,
     _refresh,
@@ -44,6 +43,8 @@ from app.worker_boot import (
     register_plugins,
     worker_id,
 )
+from app.worker_jobs import _Job as _Job
+from app.worker_jobs import _job as _job
 from app.worker_telemetry import JobTelemetry
 
 if TYPE_CHECKING:
@@ -78,17 +79,6 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True)
-class _Job:
-    id: int
-    kind: str
-    profile_id: uuid.UUID
-    trigger: str
-    slot: datetime | None
-    # Set on an `ingest` job made by "Fetch now": fetch only this source.
-    source_id: uuid.UUID | None = None
-    first_edition: bool = False
-
 
 async def _pool_is_empty(
     session: AsyncSession, *, profile_id: uuid.UUID, user_id: uuid.UUID
@@ -122,32 +112,6 @@ async def _queue_ingest(
         payload={"trigger": "manual"},
     )
 
-
-def _job(job_id: int, kind: str, payload: object) -> _Job:
-    """A claimed job's kind and payload: the paper, the trigger, the slot.
-
-    `jobs.payload` is `jsonb`, so psycopg hands it over as a `dict` already; a
-    `str` is accepted too, in case a caller or driver returns raw JSON. A
-    compose without a trigger predates the scheduler (manual); ingest without one is schedule.
-    """
-    data = json.loads(payload) if isinstance(payload, (str, bytes)) else payload
-    if not isinstance(data, dict):
-        raise TypeError("job payload is not an object")
-    if kind not in (COMPOSE, INGEST):
-        raise ValueError(f"unknown job kind: {kind}")
-    trigger = str(data.get("trigger", "schedule" if kind == INGEST else "manual"))
-    if trigger not in ("manual", "schedule", "catchup"):
-        raise ValueError(f"unknown trigger: {trigger}")
-    slot = data.get("slot")
-    return _Job(
-        id=job_id,
-        kind=kind,
-        profile_id=uuid.UUID(data["profile_id"]),
-        trigger=trigger,
-        slot=datetime.fromisoformat(slot) if isinstance(slot, str) else None,
-        source_id=uuid.UUID(data["source_id"]) if "source_id" in data else None,
-        first_edition=data.get("first_edition") is True,
-    )
 
 
 async def work_tick(
@@ -335,7 +299,7 @@ async def _run_ingest(
     # raises for one picture, so this cannot fail the ingest.
     if job.trigger == "schedule":
         stage = time.monotonic()
-        await pay_owed_for_paper(session, user_id=user_id, http=http, limit=OWED_PER_INGEST)
+        await pay_background(session, user_id=user_id, http=http)
         rec.stage("pictures", stage, "ok")
     finished = await finish_job(
         session,
@@ -415,7 +379,7 @@ async def _run_compose(
             # A first edition is the one compose on the reader's path with an empty pool, so it
             # pays a bounded slice (ADR-0136). A repeat compose measures nothing: the store is
             # warm from the background pass that ran a lead before it (ADR-0127).
-            await pay_owed_for_paper(session, user_id=user_id, http=http)
+            await pay_first_edition(session, user_id=user_id, http=http)
             rec.stage("pictures", stage_started, "ok")
         stage = "compose"
         stage_started = time.monotonic()
@@ -424,8 +388,17 @@ async def _run_compose(
         # this process dies after the edition commits but before the job is
         # finished, the reaped rerun of the same job returns the prior
         # edition instead of printing a second issue.
+        hook = (
+            page_need_hook(session, user_id=user_id, http=http, record=rec.stage)
+            if job.first_edition
+            else None
+        )
         edition_id = await ComposeService(session, on_stage=rec.sink).compose(
-            job.profile_id, now=now, trigger=trigger, request_key=f"job:{job.id}"
+            job.profile_id,
+            now=now,
+            trigger=trigger,
+            request_key=f"job:{job.id}",
+            after_plan=hook,
         )
         rec.stage("compose", stage_started, "ok")
         rec.totals("ok")

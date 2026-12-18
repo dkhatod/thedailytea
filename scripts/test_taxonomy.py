@@ -133,7 +133,7 @@ COMMITTED_MAPS = ROOT / "harness" / "report" / "sources" / "kill-map"
 #: tests are not measured today keeps no entry either -- see `PINNED_UNMEASURED`.
 PINNED: dict[str, tuple[int, str]] = {
     "backend/tests": (
-        611,
+        412,
         "THE QUEUE SIZE IS A FUNCTION OF HOW MANY MODULES ARE MAPPED, not of the suite alone."
         " Every map adds every test file that killed one of its mutants, because `detectors` is"
         " file-granular. Six maps added 16 Dec (`main`, `services/compose`, `config`, `worker`,"
@@ -160,7 +160,9 @@ PINNED: dict[str, tuple[int, str]] = {
         " inflating every share and hiding exactly the weak rows an owner needs to see first."
         " The 16 Dec subset-rule tightening moved every kill-set-shadow row from redundant to"
         " unproven (a body-identical twin is now the only redundancy warrant); both classes queue,"
-        " so the pin is unchanged and the move is class honesty, not a deletion",
+        " so the pin is unchanged and the move is class honesty, not a deletion."
+        " THE PIN FELL 611 -> 412 at land-76: the legacy-composer cutover (s3-qualifications-test)"
+        " deleted the legacy composer suites and their mirrors.",
     ),
     "scripts/tests": (
         26,

@@ -7,9 +7,9 @@ script runs the same four static checks at a base ref and in the working tree,
 compares the *failure signatures* as sets, and fails only on failures that the
 working tree introduces.
 
-    uv run python scripts/static_delta.py                    # current state only
-    uv run python scripts/static_delta.py --base origin/main  # attributed
-    make verify-static-delta BASE=origin/main
+    uv run python scripts/static_delta.py              # current state only
+    uv run python scripts/static_delta.py --base <sha> # scripts/base_refusal.py owns BASE
+    make verify-static-delta BASE=<sha>
 
 Signature shape per check (stable across the tools' cosmetic output):
 
@@ -69,6 +69,7 @@ from static_delta_page import (  # noqa: E402  # pyrefly: ignore[missing-import]
     summary,
 )
 from tdt_test_visibility.text import ANSI  # noqa: E402 - after the path line above
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 PYREFLY_EXCLUDES = (
     "--project-excludes",
@@ -224,12 +225,11 @@ def size_signatures(cwd: Path, base: str | None) -> tuple[set[str], int | None]:
         # red could never be reported as introduced: a silent pass, not an attribution. `None`
         # says "not run" rather than the `0` a clean run gives, so the summary cannot confuse them.
         return set(), None
-    delta = ["--changed", base, "--base", base] if base else []
+    delta = list(sizes_argv(base, str(script))) if base else [str(script)]
     code, out = run(
         [
             *uv_prefix(cwd, ROOT),
             "python",
-            str(script),
             *delta,
         ],
         cwd,

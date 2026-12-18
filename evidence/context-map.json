@@ -1,10 +1,6 @@
 {
   "context_files": [
     {
-      "dir": "backend/app/composition",
-      "path": "backend/app/composition/CONTEXT.md"
-    },
-    {
       "dir": "backend/app/core",
       "path": "backend/app/core/CONTEXT.md"
     },
@@ -47,6 +43,13 @@
   ],
   "data_edges": [
     {
+      "glob": "backend/app/core/matte_worker.py",
+      "tests": [
+        "backend/tests/test_matte_process.py",
+        "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
       "glob": "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py",
       "tests": [
         "backend/tests/test_migration_substack.py",
@@ -81,6 +84,20 @@
         "backend/tests/test_test_database_head_guard.py",
         "harness/tests/test_primitive_duplication.py",
         "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "backend/tests/fixtures/plugins/secretdemo/**",
+      "tests": [
+        "backend/tests/test_source_settings_db.py"
+      ]
+    },
+    {
+      "glob": "backend/vulture_whitelist.py",
+      "tests": [
+        "scripts/tests/test_vulture_ratchet.py",
+        "scripts/tests/test_static_argv_parity.py",
+        "harness/tests/test_primitive_duplication.py"
       ]
     },
     {
@@ -120,6 +137,12 @@
       ]
     },
     {
+      "glob": "evidence/projection/census_page_tools.py",
+      "tests": [
+        "scripts/tests/test_projection_census.py"
+      ]
+    },
+    {
       "glob": "harness/bin/harness.py",
       "tests": [
         "harness/tests/test_friction.py",
@@ -139,6 +162,96 @@
       "tests": [
         "harness/tests/test_p8_toy.py",
         "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
+      "glob": "plugins/all_events/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_all_events.py",
+        "backend/tests/test_plugin_all_events_live.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/anilist/**",
+      "tests": [
+        "backend/tests/test_anilist_art_fields.py",
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_anilist.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/google_news/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_google_news_topic_desks.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_google_news.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/rss/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_parse_offload.py",
+        "backend/tests/test_plugin_rss.py",
+        "backend/tests/test_plugin_rss_paging.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/spotify/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_spotify.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/substack/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_parse_offload.py",
+        "backend/tests/test_plugin_substack.py",
+        "backend/tests/test_plugin_substack_archive.py",
+        "backend/tests/test_plugin_substack_login.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/web_recipe/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_web_recipe.py",
+        "backend/tests/test_plugin_web_recipe_shape.py",
+        "backend/tests/test_plugins_catalog.py",
+        "backend/tests/test_recipes_api_db.py"
+      ]
+    },
+    {
+      "glob": "plugins/youtube/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_source_name.py",
+        "backend/tests/test_plugin_youtube.py",
+        "backend/tests/test_plugin_youtube_owed.py",
+        "backend/tests/test_plugins_catalog.py",
+        "backend/tests/test_youtube_channel_cache.py"
       ]
     },
     {
@@ -292,7 +405,6 @@
     {
       "note": "New reason code or ranker \u2192 contract test + reason-code appendix. Draft an ADR.",
       "paths": [
-        "backend/app/composition/",
         "backend/app/rankers/"
       ],
       "tier": "gated"
@@ -365,7 +477,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/README.md": {
       "governs": [
@@ -404,7 +516,7 @@
         "backend/migrations/versions/",
         "backend/app/repositories/"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-16"
     },
     "docs/extension-seams.md": {
       "governs": [
@@ -438,7 +550,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-17"
+      "verified": "2026-12-18"
     },
     "docs/test-value.md": {
       "governs": [
@@ -493,21 +605,21 @@
     }
   },
   "link_graph": {
-    "adr_orphans": 169,
+    "adr_orphans": 170,
     "adr_readme_links": 0,
-    "adr_total": 239,
-    "adr_unreachable": 186,
-    "documents": 593,
-    "markdown_links": 402,
+    "adr_total": 240,
+    "adr_unreachable": 187,
+    "documents": 642,
+    "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
-      "docs/adr": 170,
+      "docs/adr": 171,
       "docs/archive": 7,
-      "docs/harness": 26,
-      "other": 213
+      "docs/harness": 27,
+      "other": 261
     },
-    "orphan_bytes": 3651902,
-    "orphan_docs": 440,
+    "orphan_bytes": 4236354,
+    "orphan_docs": 490,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -535,7 +647,6 @@
       ".agents/skills/test-driven-development/SKILL.md",
       "STATE.md",
       "backend/AGENTS.md",
-      "backend/app/composition/CONTEXT.md",
       "backend/app/core/CONTEXT.md",
       "backend/app/core/models/README.md",
       "backend/app/curated/CONTEXT.md",
@@ -615,6 +726,7 @@
       "docs/adr/0068-source-chrome-is-not-editorial-voice.md",
       "docs/adr/0069-recipes-for-users-code-for-operators.md",
       "docs/adr/0072-amendment-04-the-grid-is-the-boxes.md",
+      "docs/adr/0073-the-printed-page-is-the-witness.md",
       "docs/adr/0076-amendment-01-two-facts-and-a-typed-payload.md",
       "docs/adr/0076-block-settings-describe-intent.md",
       "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md",
@@ -744,6 +856,7 @@
       "docs/harness/LIFECYCLE.md",
       "docs/harness/MANAGER.md",
       "docs/harness/MAP.md",
+      "docs/harness/OBLIGATIONS.md",
       "docs/harness/PERF.md",
       "docs/harness/PLACEMENT.md",
       "docs/harness/REVIEW.md",
@@ -755,11 +868,9 @@
       "docs/harness/TOOLBELT.md",
       "docs/harness/WRITING.md",
       "docs/in-brief-rail-design.md",
-      "docs/looks-and-arrangement-design.md",
       "docs/mockups/curated-edition/edition-1/README.md",
       "docs/mockups/curated-edition/references/README.md",
       "docs/onboarding/db-overview.md",
-      "docs/page-contract.md",
       "docs/paper-flow-design.md",
       "docs/projection-layer-design.md",
       "evidence/adoption-sample/README.md",
@@ -788,17 +899,28 @@
       "evidence/worklogs/lanes/agent-docs-2-trim.md",
       "evidence/worklogs/lanes/arm-b1.md",
       "evidence/worklogs/lanes/base-reds-2.md",
+      "evidence/worklogs/lanes/base-reds-3.md",
       "evidence/worklogs/lanes/blind-selection-edges-pass2.md",
       "evidence/worklogs/lanes/blind-selection-edges.md",
       "evidence/worklogs/lanes/bombadil-design.md",
       "evidence/worklogs/lanes/census-coverage.md",
       "evidence/worklogs/lanes/ci-calls-floor-pass2.md",
       "evidence/worklogs/lanes/ci-calls-floor.md",
+      "evidence/worklogs/lanes/ci-green-after-land74-1-pass2.md",
+      "evidence/worklogs/lanes/ci-green-after-land74-1.md",
       "evidence/worklogs/lanes/ci-green-code.md",
       "evidence/worklogs/lanes/ci-green-workflow.md",
       "evidence/worklogs/lanes/ci-owner-tests-red-pass2.md",
       "evidence/worklogs/lanes/ci-owner-tests-red.md",
       "evidence/worklogs/lanes/ci-walls-baseline-1.md",
+      "evidence/worklogs/lanes/comment-gate-pass2.md",
+      "evidence/worklogs/lanes/comment-gate.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass2.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass3.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass4.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1.md",
+      "evidence/worklogs/lanes/compose-walk-speed-1-pass2.md",
+      "evidence/worklogs/lanes/compose-walk-speed-1.md",
       "evidence/worklogs/lanes/config-explain.md",
       "evidence/worklogs/lanes/context-budget-floor-accept-1.md",
       "evidence/worklogs/lanes/coverage-fixture-pollution.md",
@@ -819,22 +941,35 @@
       "evidence/worklogs/lanes/devx-home.md",
       "evidence/worklogs/lanes/docs-followups-sweep-pass2.md",
       "evidence/worklogs/lanes/docs-followups-sweep.md",
+      "evidence/worklogs/lanes/docs-scrub-pre-existing-1.md",
+      "evidence/worklogs/lanes/docs-scrub-pre-existing-2.md",
+      "evidence/worklogs/lanes/docs-truth-pass2.md",
+      "evidence/worklogs/lanes/docs-truth-pass3.md",
       "evidence/worklogs/lanes/docstring-union.md",
       "evidence/worklogs/lanes/empty-owner.md",
+      "evidence/worklogs/lanes/escape-at-landing-pass2.md",
+      "evidence/worklogs/lanes/escape-at-landing-pass3.md",
+      "evidence/worklogs/lanes/escape-at-landing.md",
       "evidence/worklogs/lanes/escape-line-semantics.md",
       "evidence/worklogs/lanes/eval-loop-1.md",
+      "evidence/worklogs/lanes/eval-loop-followups-1.md",
       "evidence/worklogs/lanes/explain-step.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass2.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass3.md",
       "evidence/worklogs/lanes/extraction-probes-1-pass4.md",
       "evidence/worklogs/lanes/extraction-probes-1.md",
       "evidence/worklogs/lanes/fe-impact.md",
+      "evidence/worklogs/lanes/floor-land-check-sizes-base-pass2.md",
+      "evidence/worklogs/lanes/floor-land-check-sizes-base.md",
+      "evidence/worklogs/lanes/floor-reds-1.md",
       "evidence/worklogs/lanes/floor-reds-2.md",
       "evidence/worklogs/lanes/followups-1.md",
       "evidence/worklogs/lanes/followups-3.md",
+      "evidence/worklogs/lanes/fresh-clone-corpus-red-1.md",
       "evidence/worklogs/lanes/grab-completeness-2-pass2.md",
       "evidence/worklogs/lanes/grab-completeness-2.md",
       "evidence/worklogs/lanes/harness-audit.md",
+      "evidence/worklogs/lanes/harness-router-no-card.md",
       "evidence/worklogs/lanes/impact-deletion-selects.md",
       "evidence/worklogs/lanes/impact-prod.md",
       "evidence/worklogs/lanes/instrument-refusals.md",
@@ -873,11 +1008,19 @@
       "evidence/worklogs/lanes/law-log-reds.md",
       "evidence/worklogs/lanes/law-track.md",
       "evidence/worklogs/lanes/ledger-source.md",
+      "evidence/worklogs/lanes/legacy-composer-s2-backend.md",
+      "evidence/worklogs/lanes/legacy-composer-s2-frontend.md",
+      "evidence/worklogs/lanes/legacy-composer-s3-pass2.md",
+      "evidence/worklogs/lanes/legacy-composer-s3.md",
       "evidence/worklogs/lanes/log-instrument.md",
+      "evidence/worklogs/lanes/log-lint-preexisting-1.md",
+      "evidence/worklogs/lanes/log-lint-preexisting-2.md",
       "evidence/worklogs/lanes/merge-heads.md",
       "evidence/worklogs/lanes/nightly-coverage-red.md",
       "evidence/worklogs/lanes/nightly-phantom.md",
       "evidence/worklogs/lanes/nightly-reds.md",
+      "evidence/worklogs/lanes/obligations-spike-pass2.md",
+      "evidence/worklogs/lanes/obligations-spike.md",
       "evidence/worklogs/lanes/open-edition-eval-1.md",
       "evidence/worklogs/lanes/openapi-drift.md",
       "evidence/worklogs/lanes/org-map.md",
@@ -891,7 +1034,11 @@
       "evidence/worklogs/lanes/perf-loop-b-bench-pass2.md",
       "evidence/worklogs/lanes/perf-loop-b-bench-pass3.md",
       "evidence/worklogs/lanes/perf-loop-b-bench.md",
+      "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
+      "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
       "evidence/worklogs/lanes/product-facts-red.md",
+      "evidence/worklogs/lanes/projection-doc-derived-pass2.md",
+      "evidence/worklogs/lanes/projection-doc-derived.md",
       "evidence/worklogs/lanes/prune-2.md",
       "evidence/worklogs/lanes/quick-clean-tree-sizes-pass2.md",
       "evidence/worklogs/lanes/quick-clean-tree-sizes.md",
@@ -907,20 +1054,29 @@
       "evidence/worklogs/lanes/repo-context-layers-pass2.md",
       "evidence/worklogs/lanes/repo-context-layers-pass3.md",
       "evidence/worklogs/lanes/repo-context-layers.md",
+      "evidence/worklogs/lanes/repo-hygiene-pass2.md",
+      "evidence/worklogs/lanes/repo-hygiene.md",
       "evidence/worklogs/lanes/repo-scaffolding-1.md",
       "evidence/worklogs/lanes/rev-code.md",
       "evidence/worklogs/lanes/rev-gates.md",
       "evidence/worklogs/lanes/review-verdict.md",
+      "evidence/worklogs/lanes/s3-qualifications-test.md",
       "evidence/worklogs/lanes/sabotage-strict.md",
       "evidence/worklogs/lanes/scoped-static-citations-1-pass2.md",
       "evidence/worklogs/lanes/scoped-static-citations-1.md",
+      "evidence/worklogs/lanes/scripts-registry-gate-1-pass2.md",
+      "evidence/worklogs/lanes/scripts-registry-gate-1.md",
       "evidence/worklogs/lanes/scripts-roles.md",
       "evidence/worklogs/lanes/scrub-home-paths.md",
       "evidence/worklogs/lanes/selection-cost-pass2.md",
       "evidence/worklogs/lanes/selection-cost.md",
+      "evidence/worklogs/lanes/selection-record-default.md",
+      "evidence/worklogs/lanes/selection-shadow-dedupe.md",
       "evidence/worklogs/lanes/settle-display.md",
       "evidence/worklogs/lanes/size-budgets.md",
       "evidence/worklogs/lanes/size-truth.md",
+      "evidence/worklogs/lanes/stale-wall-stamp-signal-1.md",
+      "evidence/worklogs/lanes/static-delta-current-side-1.md",
       "evidence/worklogs/lanes/surface-prune.md",
       "evidence/worklogs/lanes/surface-ratchet-pass2.md",
       "evidence/worklogs/lanes/surface-ratchet.md",
@@ -931,10 +1087,16 @@
       "evidence/worklogs/lanes/test-taxonomy-subset.md",
       "evidence/worklogs/lanes/test-value-queue.md",
       "evidence/worklogs/lanes/test-window-receipts.md",
+      "evidence/worklogs/lanes/tip-audit-pin-auto-1.md",
       "evidence/worklogs/lanes/verdict-seven.md",
       "evidence/worklogs/lanes/verify-changed-parallel.md",
+      "evidence/worklogs/lanes/verify-changed-plugin-edges-1.md",
+      "evidence/worklogs/lanes/verify-full-nightly-pass2.md",
+      "evidence/worklogs/lanes/verify-full-nightly.md",
       "evidence/worklogs/lanes/view-claims.md",
       "evidence/worklogs/lanes/view-failures.md",
+      "evidence/worklogs/lanes/visuals-10x-1.md",
+      "evidence/worklogs/lanes/visuals-10x-2.md",
       "evidence/worklogs/lanes/vulture-ratchet-in-land.md",
       "frontend/AGENTS.md",
       "frontend/scripts/README-reader-gap.md",
@@ -950,10 +1112,10 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 120,
+    "reachable_from_entries": 119,
     "top_inbound": [
       {
-        "inbound": 15,
+        "inbound": 13,
         "path": "docs/composition-engine.md"
       },
       {
@@ -961,7 +1123,7 @@
         "path": "docs/data-model.md"
       },
       {
-        "inbound": 13,
+        "inbound": 12,
         "path": "docs/product-architecture.md"
       },
       {
@@ -1133,9 +1295,6 @@
   },
   "schema": 1,
   "seam_checks": {
-    "backend/app/composition/": [
-      "uv run pytest backend/tests/test_composition_pipeline.py -q --durations=10"
-    ],
     "backend/app/curated/": [
       "uv run lint-imports",
       "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q --durations=10"

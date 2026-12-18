@@ -50,7 +50,6 @@ async def write_edition(
         user_id=composed.user_id,
         notes=composed.notes,
         composer_plan=composed.composer_plan,
-        composer_reasons=composed.composer_reasons,
         cut_window_count=composed.window_cuts,
         cut_seen_count=composed.seen_cuts,
         page_count=composed.page_count,

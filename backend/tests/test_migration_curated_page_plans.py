@@ -17,7 +17,6 @@ import uuid
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-from sqlalchemy.exc import IntegrityError
 
 from tests.db_server import migrate, migration_database, migration_schema_templates
 
@@ -59,7 +58,7 @@ def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     assert "curated" not in composer_check(engine)
     assert page_plan_columns(engine) == []
 
-    assert migrate(url, "upgrade", "head").returncode == 0
+    assert migrate(url, "upgrade", "000000000026").returncode == 0
     check = composer_check(engine)
     assert "'curated'" in check, "a paper must be able to select the curated engine"
     assert page_plan_columns(engine) == [
@@ -91,23 +90,3 @@ def insert_profile(connection: object, user_id: uuid.UUID, composer: str) -> Non
         INSERT_PROFILE,
         {"u": user_id, "schedule": SCHEDULE, "layout": LAYOUT, "composer": composer},
     )
-
-
-@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
-def test_the_check_refuses_an_engine_nobody_defined(migration_database: URL) -> None:
-    """The CHECK is the gate: `curated` is known, a fourth name is not."""
-    url = migration_database
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        user_id = connection.execute(
-            text(
-                "INSERT INTO users (username, password_hash, role)"
-                " VALUES (:u, 'x', 'user') RETURNING id"
-            ),
-            {"u": f"u{uuid.uuid4().hex[:12]}"},
-        ).scalar_one()
-        for engine_name in ("legacy", "curated"):
-            insert_profile(connection, user_id, engine_name)
-        with pytest.raises(IntegrityError):
-            insert_profile(connection, user_id, "bogus")
-    engine.dispose()

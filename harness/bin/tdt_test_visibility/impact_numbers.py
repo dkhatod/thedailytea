@@ -107,35 +107,56 @@ def graph_line(size: dict[str, Any]) -> str:
     )
 
 
-def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = False) -> dict:
-    """Score the most recent recorded selections against the truth run at their sha.
+def escape_scores(
+    conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = False
+) -> list[dict]:
+    """The last ``limit`` recorded shadow selections, each scored by ``compute_escapes``.
 
-    A selection is *judged* only when a trusted observed run measured the same
-    clean tree (``git_snapshots.sha == selection_runs.head_sha``, ``dirty =
-    false``). ``judged`` is the rate's denominator: a selection with no truth
-    run at its sha is not measured (zero judged, zero pairs), while a judged
-    selection with no not-selected failure pair is zero escapes -- two
-    different answers the old ``scored`` counter collapsed into NOT REPORTED.
-    ``pairs`` is the not-selected failure pairs (escaped + excused +
-    pre-existing); ``selected_in_run`` / ``selected_passed`` the over-selection.
-    ``persist`` writes each judged score back onto its selection row; scoring
-    in a read-only lake is the default because that is how the command opens it.
+    One query, one scorer: ``escape_report`` sums these and ``scripts/escape_rate.py`` prints
+    them per landing, so the set of selections scored and the rule that scores each cannot
+    drift between the line and the page. The shadow selector's nodeid-level modes only:
+    `verify-changed` logs file-level selections (`verify-changed:*`), and scoring a file path
+    against failing nodeids would call every failure an escape.
     """
     run_ids = [
         str(row[0])
         for row in _rows(
             conn,
-            # The shadow selector's nodeid-level modes only: `verify-changed` logs file-level
-            # selections (`verify-changed:*`), and scoring a file path against failing nodeids
-            # would call every failure an escape.
             "SELECT run_id FROM selection_runs"
             " WHERE mode IN ('coverage', 'fallback', 'all')"
             " ORDER BY (created_at IS NULL), created_at DESC, run_id DESC LIMIT ?",
             [limit],
         )
     ]
+    return [compute_escapes(conn, run_id, persist=persist) for run_id in run_ids]
+
+
+def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = False) -> dict:
+    """Score the most recent recorded selections against the truth run at their sha.
+
+    A selection is *judged* only when a trusted observed run measured the same
+    clean tree (``git_snapshots.sha == selection_runs.head_sha``, ``dirty =
+    false``, ``stage = 'land-suite'`` -- the landing's full truth run, see
+    ``escape_scoring.TRUTH_STAGE``). ``judged`` is the rate's denominator: a selection with no
+    truth run at its sha is not measured (zero judged, zero pairs), while a judged selection
+    with no not-selected failure pair is zero escapes -- two different answers the old
+    ``scored`` counter collapsed into NOT REPORTED. ``pairs`` is the not-selected failure pairs
+    (escaped + excused + pre-existing); ``selected_in_run`` / ``selected_passed`` the
+    over-selection. ``persist`` writes each judged score back onto its selection row; scoring
+    in a read-only lake is the default because that is how the command opens it.
+    """
+    scores = escape_scores(conn, limit=limit, persist=persist)
+    return escape_totals(scores)
+
+
+def escape_totals(scores: list[dict]) -> dict:
+    """Sum scored selections (``escape_scores``) into the report ``escape_line`` prints.
+
+    Unjudged selections count in ``selections`` only: they are recorded but not measured, so
+    they change no pair, no escape and no over-selection.
+    """
     totals: dict[str, int | float] = {
-        "selections": len(run_ids),
+        "selections": len(scores),
         "judged": 0,
         "pairs": 0,
         "escaped": 0,
@@ -144,8 +165,7 @@ def escape_report(conn: Any, *, limit: int = ESCAPE_SCAN_LIMIT, persist: bool = 
         "selected_in_run": 0,
         "selected_passed": 0,
     }
-    for run_id in run_ids:
-        scored = compute_escapes(conn, run_id, persist=persist)
+    for scored in scores:
         if not scored["judged"]:
             continue
         totals["judged"] += 1

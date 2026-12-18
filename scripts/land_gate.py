@@ -15,7 +15,7 @@ landing, its sha is on a ref by construction, and the answer survives any prune.
 What it runs is the integration gate that tree defines -- not a suite substitute:
 
   1. `scripts/explain.py`                 the catalogue's own census: 0 unclassified
-  2. `scripts/check_sizes.py --changed B` no file past its budget, none over its ceiling
+  2. `scripts/check_sizes.py --changed B --base B` no file past its budget, none over its ceiling
   3. `scripts/static_delta.py --base B`   no static failure this tree introduces
 
 Each is recorded by `observe run land-gate`, which is the owner of a run row: the lake gets the
@@ -43,6 +43,7 @@ from life_sources import (  # noqa: E402  # pyrefly: ignore[missing-import]
     REACHABLE,
     reachability,
 )
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: Where a landing's checkout goes. Outside every worktree, so no source scan or `git status`
 #: sees it, and named by sha, so a rerun finds the same tree instead of a second copy.
@@ -54,7 +55,7 @@ STAGE = "land-gate"
 
 GATES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("explain", "scripts/explain.py", ()),
-    ("check_sizes", "scripts/check_sizes.py", ("--changed", "{base}")),
+    ("check_sizes", "scripts/check_sizes.py", sizes_argv("{base}")[1:]),
     ("static_delta", "scripts/static_delta.py", ("--base", "{base}")),
 )
 

@@ -39,8 +39,8 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 196
-measured = "2026-12-17"
+ceiling = 200
+measured = "2026-12-18"
 
 [scripts]
 __init__ = { role = "library", owner = "harness" }
@@ -49,7 +49,6 @@ adr_index = { role = "gate", owner = "docs" }
 arm_trace = { role = "probe", owner = "harness" }
 base_refusal = { role = "library", owner = "landing" }
 brief_check = { role = "gate", owner = "harness" }
-check_dead_names = { role = "gate", owner = "composition" }
 check_doc_citations = { role = "gate", owner = "docs" }
 check_doc_freshness = { role = "gate", owner = "docs" }
 check_doc_headings = { role = "gate", owner = "docs" }
@@ -128,6 +127,7 @@ kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
+land_rows = { role = "library", owner = "landing" }
 land_train = { role = "gate", owner = "landing" }
 lanes = { role = "view", owner = "harness" }
 lanes_claims = { role = "library", owner = "harness" }
@@ -159,6 +159,7 @@ page_end = { role = "view", owner = "composition" }
 page_hashes = { role = "probe", owner = "composition" }
 page_png = { role = "probe", owner = "composition" }
 parameter_inputs = { role = "library", owner = "harness" }
+parameter_inputs_escape_rate = { role = "library", owner = "harness" }
 parameter_inputs_pages = { role = "library", owner = "harness" }
 parameter_proofs = { role = "gate", owner = "harness" }
 peak = { role = "view", owner = "lake" }
@@ -218,7 +219,6 @@ tests_reds = { role = "library", owner = "lake" }
 tip_audit = { role = "gate", owner = "landing" }
 tip_inputs = { role = "library", owner = "landing" }
 tip_stamps = { role = "gate", owner = "landing" }
-toolbelt_card = { role = "view", owner = "harness" }
 tree_source = { role = "library", owner = "harness" }
 trial_report = { role = "probe", owner = "lake" }
 unclaimed = { role = "library", owner = "harness" }
@@ -282,3 +282,19 @@ why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for it
 [[raise]]
 date = "2026-12-18"
 why = "the empty-run guard split out of static_delta.py (static-delta-current-side lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/check_comments.py comment gate (comment-gate-pass2 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/escape_rate.py landing escape reader (escape-at-landing-pass3 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/land_rows.py and scripts/parameter_inputs_escape_rate.py helpers split out for their 700-line budgets (escape-at-landing-pass3 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/obligations_check.py frozen obligations runner (obligations-spike-pass2 lane)"

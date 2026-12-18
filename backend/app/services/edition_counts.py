@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
-from app.composition.pipeline import ItemRef
+from app.core.item_ref import ItemRef
 from app.repositories.edition_sources import Source
 from app.repositories.editions import PoolCandidate
 from app.services.picture_owed_walk import owed_addresses

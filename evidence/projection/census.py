@@ -72,48 +72,9 @@ CRITERION = {
 }
 
 
-#: The four page tools the brief names, and the .py modules each declares it owns. Data, one row per
-#: tool; a declared-owned module enters the universe only if a leg finds it.
-class PageTool(TypedDict):
-    entry: str
-    owns: list[str]
-    shape: str
+from evidence.projection.census_page_tools import PAGE_TOOLS as PAGE_TOOLS
+from evidence.projection.census_page_tools import PageTool as PageTool
 
-
-PAGE_TOOLS: dict[str, PageTool] = {
-    "explain": {
-        "entry": "scripts/explain.py",
-        "owns": ["scripts/explain.py", "scripts/explain_brief.py"],
-        "shape": "default brief, --map full, --from-log, --list; no --json",
-    },
-    "selftest": {
-        "entry": "harness/core/selftest.py",
-        "owns": ["harness/core/selftest.py", "harness/core/selftest_page.py"],
-        "shape": "default brief, --full old page (--only, --manifest, --allow-dirty); no --json",
-    },
-    "tip-audit": {
-        "entry": "scripts/tip_audit.py",
-        "owns": [
-            "scripts/tip_audit.py",
-            "scripts/tip_inputs.py",
-            "scripts/tip_stamps.py",
-            "scripts/tip_stamps.json",
-        ],
-        "shape": "one line per wall · --require-tip · --record; wall page, certificates are a wall "
-        "input",
-    },
-    "scorecard": {
-        "entry": "harness/scorecard/__init__.py",
-        "owns": [
-            "harness/scorecard/__init__.py",
-            "harness/scorecard/__main__.py",
-            "harness/scorecard/facts.py",
-            "harness/scorecard/capture.py",
-            "harness/scorecard/worktree.py",
-        ],
-        "shape": "--json, --check, --md; reuses report_facts.py Cell/Row",
-    },
-}
 
 #: Stored IR each page reads: store -> regex over code (quoted literal or import, not prose).
 IR: dict[str, str] = {
@@ -138,12 +99,13 @@ IR: dict[str, str] = {
     "escalation": r"escalation_paths\.json|verdict_sources",
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
-    "card_doc": r"HEAD_DOC\s*=",
+    "visibility_lake": r"visibility\.duckdb|escape_scores|escape_totals",
+    "worktrees": r"worktree list --porcelain",
 }
 
 from evidence.projection.census_classes import CLASSES  # noqa: E402
 
-#: The §4 grouping: the 23 view-orphans and the 4 page tools fall into 13 named views, each a query
+#: The §4 grouping: the 24 view-orphans and the 4 page tools fall into 14 named views, each a query
 #: over one store (or one index the tree already owns). `reads` are the tokens the doc's Reads
 #: column must name; `modules` are the view-orphans (plus the 4 tool entries) folded in.
 VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
@@ -151,12 +113,19 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "reads": ["tip_stamps.json", "parameter_proofs.toml", "selftest.toml"],
         "modules": ["scripts/parameter_proofs.py", "scripts/tip_audit.py"],
     },
+    "escape-rate": {
+        "reads": ["visibility.duckdb"],
+        "modules": ["scripts/escape_rate.py"],
+    },
+    "worktrees": {
+        "reads": ["git worktree list", "refs/heads"],
+        "modules": ["scripts/worktree_prune.py"],
+    },
     "config": {"reads": ["backend/app/config.py"], "modules": ["scripts/config_explain.py"]},
     "census": {
         "reads": ["Makefile", "selftest.toml", "explain_*"],
         "modules": [
             "scripts/denominator.py",
-            "scripts/toolbelt_card.py",
             "scripts/explain.py",
             "scripts/view.py",
             "harness/core/selftest.py",

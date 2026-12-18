@@ -130,6 +130,9 @@ def test_the_real_guard_writes_a_line_this_parser_reads(tmp_path: Path) -> None:
         env={
             "MEMGUARD_RECEIPT": str(receipt),
             "MEMGUARD_QUIET": "1",
+            # Do not queue for a core: this test reads the guard's receipt line, and the capacity
+            # wait is load-dependent (41 s idle; over the 30 s cap under a full land-suite run).
+            "MEMGUARD_CAPACITY": "0",
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         },
         timeout=60,

@@ -2,18 +2,21 @@
 
 `make land-check BASE=<sha>` is what a lander runs at the merged tip (or before the merge): it
 sequences the verbs the tree already owns -- `verify_changed.py` (the owner tests by the diff),
-the parity trio, `check_sizes.py --changed`, the static delta, the pins re-derived from this tree,
-and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code. Exit 0
+the parity trio, `check_sizes.py --changed <base> --base <base>`, the static delta, the pins
+re-derived from this tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step
+with its exit code. Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
 `make land-suite` (`--suite`) is the full `scripts/tests` run on a **clean tree**, recorded as
-`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, seconds, workers, junit, when}`
+`evidence/suite_green.json`: `{digest, sha, passed, failed, skipped, xfail, tests, seconds, workers, run, when}`
 where `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
 receipt file itself excluded. Committing only the receipt therefore leaves the digest identical:
-the receipt names the tree's content, not the commit date or the receipt's own existence. A
-failing suite writes no receipt at all, and a dirty tree is refused with exit 2 before pytest is
-started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
+the receipt names the tree's content, not the commit date or the receipt's own existence. The suite runs through the observer (`observe run land-suite -- <pytest argv>`): its `runs` row and
+`test_results` rows land in the lake and the receipt's counts are read back from that row; `BASE=<tip>`
+also records the landing's nodeid-level shadow selection (`observe affected --record`) at this tree's
+head sha before the suite so `make escape-rate` can join the two. A failing suite writes no receipt at
+all, and a dirty tree is refused with exit 2 before pytest is started. `tip_audit.py` reads the receipt and recomputes the digest; that check is `suite_green`
 and lives here because this module owns the receipt's shape and digest rule.
 
 The suite runs in parallel through xdist: `-n auto --dist loadfile -p no:randomly` (one owner,
@@ -43,6 +46,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
@@ -58,9 +62,18 @@ import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibli
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E402
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_rows import published_run_id, run_row  # noqa: E402  # pyrefly: ignore[missing-import]
+from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-import]
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
+#: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
+STAGE = "land-suite"
+#: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
+#: `observe affected --record`.
+OBSERVE = ROOT / "harness" / "bin" / "observe"
+#: The caller-chosen run-id sink `observe run` writes its own id to (`pointers.RUN_ID_OUT_ENV`).
+RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 WORKERS_ENV = "LAND_SUITE_WORKERS"
 DEFAULT_WORKERS = "auto"
 #: The one spelling of the parallel pytest flags beside the width: `--dist loadfile` keeps one
@@ -146,23 +159,29 @@ def clamped_workers(workers: str | None = None) -> str:
 
 
 def suite_argv(
-    python: str, junit: Path | str, *, tests: str = "scripts/tests", workers: str | None = None
+    python: str,
+    junit: Path | str | None = None,
+    *,
+    tests: str = "scripts/tests",
+    workers: str | None = None,
 ) -> tuple[str, ...]:
     """The one parallel `scripts/tests` argv the landing floor and the nightly ratchet share.
 
     The knob text is passed through (`-n auto` by default) because `workers` in the receipt
     records the knob; `conftest.py` clamps the width at the profile rung, and `clamped_workers` is
-    the same clamp resolved to a number when a caller wants the width in the argv.
+    the same clamp resolved to a number when a caller wants the width in the argv. `junit=None`
+    omits `--junitxml`: the observed truth run refuses a caller-supplied one, and its counts come
+    from the run row instead.
     """
-    return (
+    argv = (
         python,
         "-m",
         "pytest",
         tests,
         "-q",
         *worker_flags(suite_workers(workers)),
-        f"--junitxml={junit}",
     )
+    return argv if junit is None else (*argv, f"--junitxml={junit}")
 
 
 def git(root: Path, *args: str, run: Runner = proc.run) -> Ran:
@@ -409,9 +428,7 @@ def run_checks(
         ),
         (
             "sizes",
-            lambda: _code_summary(
-                _step("sizes", (python, "scripts/check_sizes.py", "--changed", base), root, run)
-            ),
+            lambda: _code_summary(_step("sizes", (python, *sizes_argv(base)), root, run)),
         ),
         (
             "static delta",
@@ -509,44 +526,133 @@ def _junit_failed(path: Path) -> list[str]:
     return ids[:RED_TAIL]
 
 
-def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = None) -> int:
-    """Run `scripts/tests` once on a clean tree and write the green receipt; exit is pytest's."""
+def record_selection(
+    base: str, root: Path = ROOT, run: Runner = proc.run, python: str | None = None
+) -> tuple[int, str]:
+    """Record this tree's nodeid-level shadow selection with `observe affected --record`.
+
+    The selection is for `base..HEAD` and its `head_sha` is this tree's head sha (`--head`),
+    the sha the observed truth run's clean `git_snapshots` row will name: one lake, one sha,
+    one join. Telemetry like every selection record -- the caller prints the line and never
+    turns it into the suite's exit code.
+    """
+    head = head_sha(root, run)
+    if not head:
+        return 1, "no head sha in this tree — selection not recorded"
+    exe = python or sys.executable
+    ran = run(
+        (
+            exe,
+            str(OBSERVE),
+            "affected",
+            "--base",
+            base,
+            "--head",
+            head,
+            "--pr",
+            head,
+            "--record",
+            "--json",
+        ),
+        cwd=root,
+        timeout=600,
+    )
+    if ran.code != 0:
+        return ran.code, f"observe affected exited {ran.code} — selection not recorded"
+    try:
+        data = json.loads(ran.stdout)
+    except ValueError:
+        return 1, "observe affected printed no JSON — selection not recorded"
+    selected = len(data.get("selected") or [])
+    return 0, (
+        f"recorded mode={data.get('mode')} · {selected} nodeid(s) at {head[:12]} (pr {head[:12]})"
+    )
+
+
+def run_suite(
+    root: Path = ROOT,
+    run: Runner = proc.run,
+    python: str | None = None,
+    base: str | None = None,
+) -> int:
+    """Run `scripts/tests` once on a clean tree through the observer; write the green receipt.
+
+    The truth run is `observe run land-suite -- <pytest argv>`: its `runs` row (`stage`,
+    `exit_code`, `verdict`, counts) and `test_results` rows land in the lake, and the receipt's
+    counts are read back from that row. ``base`` also records the landing's shadow selection at
+    this tree's head sha (`record_selection`) before the suite starts.
+    """
     if dirty(root, run):
         print("land-suite: exit 2 — NOT MEASURED: tree is dirty; commit, then run make land-suite")
         return NOT_MEASURED
     exe = python or sys.executable
     try:
         workers = suite_workers()
-        argv = suite_argv(exe, root / JUNIT, workers=workers)
+        argv = suite_argv(exe, None, workers=workers)
     except SuiteConfigError as exc:
         print(f"land-suite: exit 2 — NOT MEASURED: {exc}")
         return NOT_MEASURED
-    junit = root / JUNIT
-    junit.parent.mkdir(parents=True, exist_ok=True)
+    if base:
+        code, detail = record_selection(base, root, run, python=exe)
+        print(f"land-suite: selection · exit {code} · {detail}", flush=True)
+    else:
+        print(
+            "land-suite: selection not recorded — no BASE given (pass BASE=<integration tip>"
+            " so make escape-rate can join a truth run to a selection)",
+            flush=True,
+        )
     started = time.monotonic()
-    ran = run(argv, cwd=root, timeout=3600)
-    seconds = round(time.monotonic() - started, 1)
-    counts = _junit_counts(junit)
+    with tempfile.TemporaryDirectory(prefix="land-suite-") as tmp:
+        run_file = Path(tmp) / "run.json"
+        env = {**os.environ, RUN_ID_OUT_ENV: str(run_file)}
+        ran = run((exe, str(OBSERVE), "run", STAGE, "--", *argv), cwd=root, env=env, timeout=3600)
+        seconds = round(time.monotonic() - started, 1)
+        run_id = published_run_id(run_file)
     if ran.code != 0:
         said = _summary("parity", ran)
         print(f"land-suite: red — no green receipt written (pytest exit {ran.code}: {said})")
-        ids = _red_nodeids(ran.stdout + "\n" + ran.stderr) or _junit_failed(junit)
+        ids = _red_nodeids(ran.stdout + "\n" + ran.stderr) or _junit_failed(root / JUNIT)
         for one in ids:
             print(f"land-suite:   red: {one}")
         return ran.code
-    if counts is None:
-        print("land-suite: exit 2 — NOT MEASURED: pytest exited 0 but wrote no junit report")
+    row = run_row(run_id)
+    if row is None:
+        print(
+            "land-suite: exit 2 — NOT MEASURED: the observed run left no `runs` row in the lake"
+            f" (run id {run_id or 'unpublished'}): the receipt's counts have no owner"
+        )
         return NOT_MEASURED
-    passed, failed, skipped = counts
+    passed = row.get("passed")
+    failed = row.get("failed")
+    skipped = row.get("skipped") or 0
+    xfail = row.get("xfail") or 0
+    if row["stage"] != STAGE or failed != 0 or not isinstance(passed, int) or passed <= 0:
+        print(
+            "land-suite: exit 2 — NOT MEASURED: the run row is not a green truth run"
+            f" (stage {row['stage']!r}, verdict {row['verdict']!r}, passed {passed!r},"
+            f" failed {failed!r})"
+        )
+        return NOT_MEASURED
+    head = head_sha(root, run)
+    if row.get("sha") != head or row.get("dirty") is not False:
+        print(
+            "land-suite: exit 2 — NOT MEASURED: the truth run's git snapshot is not this clean"
+            f" tree (snapshot sha {str(row.get('sha'))[:12] or '?'}, dirty {row.get('dirty')!r};"
+            f" head {head[:12] or '?'})"
+        )
+        return NOT_MEASURED
+    tests = passed + failed + skipped + xfail
     receipt = {
         "digest": tree_digest(root, run),
-        "sha": head_sha(root, run),
+        "sha": head,
         "passed": passed,
         "failed": failed,
         "skipped": skipped,
+        "xfail": xfail,
+        "tests": tests,
         "seconds": seconds,
         "workers": workers,
-        "junit": JUNIT,
+        "run": run_id,
         "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     path = root / RECEIPT
@@ -555,7 +661,7 @@ def run_suite(root: Path = ROOT, run: Runner = proc.run, python: str | None = No
     print(
         f"land-suite: green — {passed} passed, {skipped} skipped in {seconds} s"
         f" ({workers} workers); receipt written {RECEIPT}"
-        f" (digest {receipt['digest'][:12]}, sha {receipt['sha'][:12]})"
+        f" (digest {receipt['digest'][:12]}, sha {receipt['sha'][:12]}, run {str(run_id)[:12]})"
     )
     return 0
 
@@ -578,7 +684,7 @@ def main(argv: list[str] | None = None) -> int:
         print("land-check: exit 2 — NOT MEASURED: --suite and --lane are different modes")
         return NOT_MEASURED
     if args.suite:
-        return run_suite()
+        return run_suite(base=args.base)
     return run_checks(args.base, lane=args.lane)
 
 

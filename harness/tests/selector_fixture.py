@@ -125,13 +125,20 @@ def _conn() -> Any:
     return seed_conn()
 
 
-def _seed_run(conn: Any, run_id: str, started: datetime, *, verdict: str = "green") -> None:
+def _seed_run(
+    conn: Any,
+    run_id: str,
+    started: datetime,
+    *,
+    verdict: str = "green",
+    stage: str = "verify",
+) -> None:
     insert_run(
         conn,
         run_id=run_id,
         started_at=started,
         finished_at=started,
-        stage="verify",
+        stage=stage,
         exit_code=0 if verdict == "green" else 1,
         verdict=verdict,
         passed=1,

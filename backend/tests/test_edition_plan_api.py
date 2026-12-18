@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
 from app.curated.contracts.common import SCHEMA_VERSION
+from app.repositories.page_plans import EditionPagePlanRepo
 from app.services.compose import ComposeService
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
 from tests.support import make_user
@@ -59,7 +60,6 @@ async def composed_edition(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    composer: str = "curated",
     open_at: str | None = None,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     """A paper with three feed entries, composed and committed. Returns (edition, profile)."""
@@ -67,10 +67,6 @@ async def composed_edition(
     source_id = await seed_source(session, user_id=user_id, alias="alpha")
     await session.execute(
         text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
-    )
-    await session.execute(
-        text("UPDATE profiles SET composer = :c WHERE id = :p"),
-        {"c": composer, "p": profile_id},
     )
     await link_source(
         session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
@@ -221,17 +217,6 @@ async def test_a_frame_that_was_never_composed_is_a_404(
     edition_id, _ = await composed_edition(session, user_id=user)
     await auth(client, session, user)
     response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "no-frame"})
-    assert response.status_code == 404
-
-
-async def test_a_legacy_edition_has_no_page_plan(
-    client: httpx.AsyncClient, session: AsyncSession
-) -> None:
-    """The dispatch is not a promise: a legacy paper's edition has no plan to serve."""
-    user = await make_user(session)
-    edition_id, _ = await composed_edition(session, user_id=user, composer="legacy")
-    await auth(client, session, user)
-    response = await client.get(f"/v1/editions/{edition_id}/plan")
     assert response.status_code == 404
 
 

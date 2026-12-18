@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
-verified: 2026-12-17
+verified: 2026-12-18
 ---
 
 # Documentation
@@ -57,7 +57,7 @@ Printed editions: [curated design](curated-edition-design.md), [page kit](curate
 | Reader | [Reading modes](reader-rebuild-design.md), [paper-scoped sources](adr/0140-sources-belong-to-a-paper.md), [onboarding](onboarding.md) |
 | Personal material | [Notebook discovery](notebook-source-discovery-design.md), [marks](data-model.md), [Notebook study](reading-notebook-design.md) |
 | Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md) |
-| Composition | [Picture facts](picture-facts.md), [ranker interface](composition.md) (legacy §§4–6), [comparison evidence](baseline-provenance.md) |
+| Composition | [The curated engine](composition-engine.md), [picture facts](picture-facts.md), [comparison evidence](baseline-provenance.md) |
 | Prior work | [Home](homepage-design.md), [Settings v5](paper-settings-v5-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md), [historical](decisions-log.md), [earlier](decisions.md) |
 | Issues | [Known issues](KNOWN-ISSUES.md) |
 | Find an existing concept | [Concept index](concepts.md) — `make find TERM=<term>`; [ADR 0190](adr/0190-concepts-have-homes.md) |

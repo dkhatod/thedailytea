@@ -69,4 +69,41 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
         expect="scripts/tests/test_mod.py",
         note="dropping the declared rung returns the empty selection that ran the whole suite.",
     ),
+    Entry(
+        name="impact-data-edge-rung",
+        guard=f"{IMPACT_TESTS}::test_a_declared_data_file_change_selects_the_test_that_opens_it",
+        target="harness/bin/tdt_test_visibility/selector_closure.py",
+        find="    for row in rows if isinstance(rows, list) else []:\n",
+        replace="    for row in rows if isinstance(rows, dict) else []:" + "  # rows as a table\n",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_declared_data_file_change_selects_the_test_that_opens_it -q",
+        expect="evidence/projection/census.json",
+        note="the row is a TOML array of tables; reading it as one table answers no edges, and a"
+        " census change falls back to 'nothing was measured' -- the defect this rung retires.",
+    ),
+    Entry(
+        name="impact-data-edge-not-a-wildcard",
+        guard=f"{IMPACT_TESTS}"
+        "::test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass",
+        target=IMPACT,
+        find="    return tuple(path for path in files if any(_matches(path, edge) "
+        "for edge in edges))\n",
+        replace="    return tuple(files)  # sabotaged: every changed file is a data edge\n",
+        gate=f"uv run pytest {IMPACT_TESTS}"
+        "::test_a_data_file_with_no_declared_edge_selects_nothing_and_is_not_a_pass -q",
+        expect="data/unclaimed.json",
+        note="a wrong match is worse than no match: selecting a test for an undeclared data file"
+        " makes a scoped green say nothing about the file that moved.",
+    ),
+    Entry(
+        name="checkout-declares-census-edge",
+        guard=f"{IMPACT_TESTS}::test_this_checkout_declares_the_census_data_edge",
+        target="harness/harness.toml",
+        find='glob = "evidence/projection/census.json"\n',
+        replace='glob = "evidence/projection/census.example.json"  # sabotaged: row drifts\n',
+        gate=f"uv run pytest {IMPACT_TESTS}::test_this_checkout_declares_the_census_data_edge -q",
+        expect="no [visibility] data edge claims",
+        note="a dropped or drifted row does not error -- it returns the branch to a selection"
+        " of zero for a census change, so this checkout's own row is pinned by a test.",
+    ),
 )
