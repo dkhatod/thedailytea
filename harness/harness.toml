@@ -64,6 +64,7 @@ why = "imported by evidence/projection/census.py, which the test launches by arg
 glob = "evidence/projection/census.py"
 tests = [
   "scripts/tests/test_projection_census.py",
+  "scripts/tests/test_projection_census_consumers.py",
   "harness/tests/test_primitive_duplication.py",
   "harness/tests/test_named_paths.py",
 ]

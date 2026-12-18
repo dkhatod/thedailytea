@@ -564,7 +564,7 @@ def module_hits(rel: str, recipe: list[str]) -> bool:
 
 
 def consumers(needle: str) -> dict[str, object]:
-    """Files naming `needle`, split code / docs / tests / records, by `git grep -l`."""
+    """Files naming `needle` by `git grep -l`: code/docs/tests/records, never a lane worklog."""
     ran = proc.run(["git", "grep", "-l", "-E", needle, "--", "."], cwd=ROOT)
     files = str(ran.stdout).split()
     buckets: dict[str, list[str]] = {"code": [], "docs": [], "tests": [], "records": []}
@@ -573,8 +573,8 @@ def consumers(needle: str) -> dict[str, object]:
             "docs/projection-layer-design.md",
             "STATE.md",
             "scripts/tests/test_projection_census.py",
-        ) or f.startswith("evidence/projection/"):
-            continue  # the census, its pinning test, doc and mutable STATE are not consumers
+        ) or f.startswith(("evidence/projection/", "evidence/worklogs/")):
+            continue  # census, its test/doc, mutable STATE and lane worklogs are not consumers
         if f.startswith("docs/") or (f.endswith(".md") and not f.startswith("evidence/")):
             buckets["docs"].append(f)
         elif "/tests/" in f or f.startswith("scripts/tests") or "test_" in Path(f).name:

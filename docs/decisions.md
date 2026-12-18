@@ -288,6 +288,14 @@ that the next edition a reader could want for a deleted day is a fresh compose r
 history: if a product need for old editions returns, it needs a restored backup and a reader
 contract, not a column back.
 
+**Confirmed — a census consumer *record* is shipped evidence, never a lane worklog (18 December 2026).**
+`evidence/projection/census.py::consumers` counts a tracked file as a record only under `evidence/`
+outside `evidence/projection/`; process documentation — lane worklogs in `evidence/worklogs/` and the
+mutable `STATE.md` — is excluded, so writing one moves no consumer count, no `census.json` byte, no
+projection quote and no wall input digest. At 08386e4eb → 2221cf15d: tip-audit records 121 → 1
+(the one left, `evidence/context-map.json`, lists a worklog filename), total 174 → 56; explain
+36 → 4 (118 → 86); selftest 25 → 8 (91 → 75); scorecard 13 → 9 (47 → 44).
+
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the
 decision, the ADR records the debate.
