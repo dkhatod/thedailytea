@@ -13,7 +13,7 @@
 {"t": null, "stamp": "none", "cmd": "python -m pytest scripts/tests/test_lanes_pending.py -q", "exit": 0, "why": "green: 8 passed after pending() in lanes_ledger + claim hook"}
 {"t": null, "stamp": "none", "cmd": "python -m pytest scripts/tests/test_lanes*.py -q", "exit": 0, "why": "owning set: 101 passed"}
 {"t": null, "stamp": "none", "cmd": "python scripts/scripts_inventory.py --write", "exit": 0, "why": "derived inventory lines/callers updated; no new top-level script (ceiling 196/196)"}
-{"t": null, "stamp": "none", "cmd": "python scripts/check_sizes.py --changed 08386e4eb", "exit": 0, "why": "0 over budget, 0 over ceiling; lanes_claims 694/700, lanes_ledger 448"}
+{"t": null, "stamp": "none", "cmd": "python scripts/check_sizes.py --changed 08386e4eb", "exit": 0, "why": "0 over budget, 0 over ceiling; lanes_claims 694/700, lanes_ledger 450"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=08386e4eb", "exit": 0, "why": "ruff/format/pyrefly/sizes 0 introduced (first run exit 2: pyrefly missing-attribute on evidence.shared_checkout, fixed with the tree's ignore comment)"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 08386e4eb", "exit": 0, "why": "seam exit 0; 'no seam touches detected'"}
 {"t": "2026-12-18T06:25:29-05:00", "stamp": "observed", "cmd": "git commit -qm 'feat(lanes): CLAIM names the unlanded lane branches touching the path'", "exit": 0, "why": "implementation + docs/lanes.md + docstring + tests + inventory"}
@@ -24,7 +24,7 @@
 
 ## 1. Where I started, and why there
 
-Started at the caller: `make lanes CLAIM=<path> LANE=<lane>` -> `scripts/lanes.py` -> `lanes_claims.claim` -> `discovery`. The brief said `git cowworktree add`; the installed command is `git coworktree add` (same flags), so I used that. Read HEAD.md, HOWTO-report/change/tooling, the brief, `reviews/small-guards-1.json` followup 3, and the lanes sources before editing. Two constraints shaped the work: `scripts.toml` is at its 196/196 script ceiling (a new top-level helper would need a `[[raise]]` row), and `lanes_claims.py` sits at 692/700 lines (budget 700). So the helper lives in `lanes_ledger.py` (git/ref facts, 448 lines now) and `lanes_claims.claim` gained 2 lines (694/700).
+Started at the caller: `make lanes CLAIM=<path> LANE=<lane>` -> `scripts/lanes.py` -> `lanes_claims.claim` -> `discovery`. The brief said `git cowworktree add`; the installed command is `git coworktree add` (same flags), so I used that. Read HEAD.md, HOWTO-report/change/tooling, the brief, `reviews/small-guards-1.json` followup 3, and the lanes sources before editing. Two constraints shaped the work: `scripts.toml` is at its 196/196 script ceiling (a new top-level helper would need a `[[raise]]` row), and `lanes_claims.py` sits at 692/700 lines (budget 700). So the helper lives in `lanes_ledger.py` (git/ref facts, 450 lines now) and `lanes_claims.claim` gained 2 lines (694/700).
 
 ## 2. The recon that paid, and the recon that did not
 

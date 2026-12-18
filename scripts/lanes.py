@@ -42,10 +42,11 @@ answers come from `scripts/claim_kit.py`; a claim whose answers cannot be measur
 succeeds and says `NOT MEASURED`.
 
 **Pending is the claim's second question.** `make lanes CLAIM=<path> LANE=<lane>` also names the
-unlanded lane branches — reviewed shas in the shared `reviews/*.json` and `lane/*` refs not
-ancestors of `origin/land/final5` — whose diff touches the claimed path, with lane, sha, source
-and changed file set; read-only, capped at 20 candidates (newest first) and honest when refs,
-reviews or a sha are missing. `--check` keeps its one-line free/held answer.
+unlanded lane branches — reviewed shas in the shared `reviews/*.json` (resolved to full commits)
+and `lane/*` refs not ancestors of `origin/land/final5`, deduped by (commit, lane), newest by
+commit committerdate — whose diff touches the claimed path, with lane, sha, source and changed
+file set; read-only, capped at 20 candidates and honest when refs, reviews or a sha are missing.
+`--check` keeps its one-line free/held answer.
 
 **And up to three verbs, which is the half the record says was missing.** A tool that arrives with
 the block is one a lane reads; a tool it must remember is one it never runs. So the same claim ends

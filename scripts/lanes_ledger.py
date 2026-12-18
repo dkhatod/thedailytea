@@ -319,6 +319,16 @@ def _reviews_dir() -> tuple[Path | None, str]:
     return where, ""
 
 
+def _review_stamp(at: object) -> float:
+    """The review's own timestamp when it parsed, else 0 — never the file's checkout mtime."""
+    if isinstance(at, str):
+        try:
+            return dt.datetime.fromisoformat(at).timestamp()
+        except ValueError:
+            return 0.0
+    return 0.0
+
+
 def _review_candidates(where: Path | None) -> tuple[list[Candidate], int]:
     """(lane, reviewed sha) from every readable review JSON, plus a count of unreadable ones."""
     if where is None:
@@ -331,12 +341,61 @@ def _review_candidates(where: Path | None) -> tuple[list[Candidate], int]:
             lane, sha = row.get("lane"), row.get("sha")
             if not isinstance(lane, str) or not isinstance(sha, str) or not lane or not sha:
                 raise ValueError("missing lane or sha")
-            when = path.stat().st_mtime
+            when = _review_stamp(row.get("at"))
         except (OSError, ValueError, TypeError, AttributeError):
             unreadable += 1
             continue
         found.append((lane, sha, "reviewed", when))
     return found, unreadable
+
+
+def _resolve_commit(sha: str) -> str | None:
+    """The full commit a reviewed sha names, or None when git cannot resolve it."""
+    code, out, _ = _git("rev-parse", "--verify", "--end-of-options", f"{sha}^{{commit}}")
+    commit = out.strip()
+    return commit if code == 0 and commit else None
+
+
+def _commit_times(commits: list[str]) -> dict[str, float]:
+    """Committer dates from git's objects, deterministic across clones and worktrees."""
+    unique = sorted(set(commits))
+    if not unique:
+        return {}
+    code, out, _ = _git("show", "-s", "--format=%H %ct", *unique)
+    if code != 0:
+        return {}
+    times: dict[str, float] = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].isdigit():
+            times[parts[0]] = float(parts[1])
+    return times
+
+
+def _resolve_reviews(raw: list[Candidate]) -> list[Candidate]:
+    """Resolve reviewed shas to full commits and date them by the commit, not the file.
+
+    A reviewed sha may be abbreviated: resolving first makes the ancestor filter, the
+    (commit, lane) dedup and git diff all name the same commit. A sha git cannot resolve
+    keeps its raw text so the scan can report it unmeasured, and falls back to the review's
+    own `at` timestamp, never the file mtime a fresh clone stamps at checkout time.
+    """
+    cache: dict[str, str | None] = {}
+    commits: list[str] = []
+    for _, sha, _, _ in raw:
+        if sha not in cache:
+            cache[sha] = _resolve_commit(sha)
+            if cache[sha]:
+                commits.append(cache[sha])
+    times = _commit_times(commits)
+    resolved: list[Candidate] = []
+    for lane, sha, source, fallback in raw:
+        commit = cache[sha]
+        if commit is None:
+            resolved.append((lane, sha, source, fallback))
+        else:
+            resolved.append((lane, commit, source, times.get(commit, fallback)))
+    return resolved
 
 
 def _ref_candidates() -> tuple[list[Candidate], str]:
@@ -347,8 +406,11 @@ def _ref_candidates() -> tuple[list[Candidate], str]:
         "refs/heads/lane/*",
         "refs/remotes/origin/lane/*",
     )
+    warnings = [line.strip() for line in err.splitlines() if line.strip()]
     if code != 0:
-        detail = err.strip().splitlines()[-1] if err.strip() else "git failed"
+        detail = (
+            f"{len(warnings)} warning(s): {'; '.join(warnings)}" if warnings else "git failed"
+        )
         return [], f"lane refs NOT MEASURED ({detail})"
     found: list[Candidate] = []
     for line in out.splitlines():
@@ -364,7 +426,9 @@ def _ref_candidates() -> tuple[list[Candidate], str]:
             lane = ref
         when = float(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0.0
         found.append((lane, sha, "ref", when))
-    note = f"lane refs: {err.strip().splitlines()[-1]}" if err.strip() else ""
+    note = (
+        f"lane refs: {len(warnings)} warning(s): {'; '.join(warnings)}" if warnings else ""
+    )
     return found, note
 
 
@@ -376,18 +440,27 @@ def _changed_files(base: str, sha: str) -> list[str] | None:
     return [line.strip() for line in out.splitlines() if line.strip()]
 
 
+def _print_notes(notes: list[str]) -> None:
+    """The degraded-input notes, printed on every path that has them — including early returns."""
+    for note in notes:
+        print(f"pending  {note}")
+
+
 def pending(paths: list[str]) -> int:
     """Print which unlanded lane branches touch *paths*: read-only, bounded, always exit 0.
 
-    Candidates are the reviewed shas in the shared reviews/*.json and every lane/* ref that is
-    not an ancestor of `origin/land/final5`; a candidate whose sha git cannot diff is reported
-    as unmeasured, never a traceback. When the base ref, git, or reviews are absent the line
+    Candidates are the reviewed shas in the shared reviews/*.json, each resolved to its full
+    commit, and every lane/* ref that is not an ancestor of `origin/land/final5`; dedupe is
+    by (resolved commit, lane), landed candidates are dropped before the cap, and recency is
+    the commit's committerdate. A candidate whose sha git cannot diff is reported as
+    unmeasured, never a traceback. When the base ref, git, or reviews are absent the line
     says so instead of pretending the answer is empty.
     """
     if not paths:
         return 0
     reviews_where, reviews_note = _reviews_dir()
     reviewed, unreadable = _review_candidates(reviews_where)
+    reviewed = _resolve_reviews(reviewed)
     refs, refs_note = _ref_candidates()
     notes = [note for note in (reviews_note, refs_note) if note]
     if unreadable:
@@ -400,10 +473,12 @@ def pending(paths: list[str]) -> int:
             f"pending  NOT MEASURED: {PENDING_BASE} is not a ref in this clone "
             "(landed vs unlanded cannot be told)"
         )
+        _print_notes(notes)
         return 0
     code, anc_out, _ = _git("rev-list", base)
     if code != 0:
         print(f"pending  NOT MEASURED: git could not list {PENDING_BASE}'s ancestors")
+        _print_notes(notes)
         return 0
     ancestors = {line.strip() for line in anc_out.splitlines() if line.strip()}
 
@@ -424,8 +499,7 @@ def pending(paths: list[str]) -> int:
     cap_note = f"CAPPED at {PENDING_CAP}" if total > len(scanned) else f"cap {PENDING_CAP}"
     n = len(scanned)
     print(f"pending  scanned {n} of {total} unlanded candidate(s) ({counts}; {cap_note})")
-    for note in notes:
-        print(f"pending  {note}")
+    _print_notes(notes)
 
     changes: list[tuple[str, str, str, list[str]]] = []
     for lane, sha, source, _ in scanned:

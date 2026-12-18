@@ -270,13 +270,13 @@ def test_recency_is_commit_date_not_review_file_mtime(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = repo(tmp_path, monkeypatch)
-    old = commit_at(root, "lane/old", X, "2026-01-01T00:00:00Z", "old")
-    new = commit_at(root, "lane/new", X, "2026-06-01T00:00:00Z", "new")
-    git(root, "update-ref", "-d", "refs/heads/lane/old")
-    git(root, "update-ref", "-d", "refs/heads/lane/new")
+    old = commit_at(root, "lane/a-old", X, "2026-01-01T00:00:00Z", "old")
+    new = commit_at(root, "lane/z-new", X, "2026-06-01T00:00:00Z", "new")
+    git(root, "update-ref", "-d", "refs/heads/lane/a-old")
+    git(root, "update-ref", "-d", "refs/heads/lane/z-new")
     set_base(root)
-    old_review = write_review(root, "old", {"lane": "lane/old", "sha": old[:9]})
-    new_review = write_review(root, "new", {"lane": "lane/new", "sha": new[:9]})
+    old_review = write_review(root, "old", {"lane": "lane/a-old", "sha": old[:9]})
+    new_review = write_review(root, "new", {"lane": "lane/z-new", "sha": new[:9]})
     os.utime(old_review, (2_000_000_000, 2_000_000_000))
     os.utime(new_review, (1_000_000_000, 1_000_000_000))
     monkeypatch.setattr(ledger, "PENDING_CAP", 1)
@@ -286,8 +286,8 @@ def test_recency_is_commit_date_not_review_file_mtime(
     assert code == 0
     rows = lane_rows(out)
     assert len(rows) == 1
-    assert "lane/new" in rows[0], "the newer commit wins, not the newer review file mtime"
-    assert "lane/old" not in out
+    assert "lane/z-new" in rows[0], "the newer commit wins, not the newer review file mtime"
+    assert "lane/a-old" not in out
     assert "scanned 1 of 2 unlanded candidate(s)" in out and "CAPPED" in out
 
 
