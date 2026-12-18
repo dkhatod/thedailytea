@@ -1,7 +1,7 @@
 # fresh-clone-corpus-red-1 — work log
 
-**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T00:55:00-05:00   **Commands:** 26   **Guarded seconds:** unknown
-**Tip at start:** 9c079cb3b   **Tip at end:** (this commit)   **Files touched:** 9
+**Wall clock:** 2026-12-18T00:22:49-05:00 → 2026-12-18T00:57:00-05:00   **Commands:** 32   **Guarded seconds:** unknown
+**Tip at start:** 9c079cb3b   **Tip at end:** 4d7d5cfb5 + this worklog commit   **Files touched:** 12
 
 ## LOG
 
@@ -22,6 +22,14 @@
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 2, "why": "gate"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/edition_reel/tests/base_showcase_check.py -q -k 'duotone or z_order' (base test file, scratch specimens)", "exit": 1, "why": "attribute"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9c079cb3b (showcase symlink removed)", "exit": 0, "why": "gate"}
+{"t": "2026-12-18T00:53:25-05:00", "stamp": "observed", "cmd": "git commit -q -m 'docs(lane): fresh-clone-corpus-red-1 worklog, LOG and §10; STATE'", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (size pins after the test split)", "exit": 0, "why": "rederive"}
+{"t": "2026-12-18T00:53:49-05:00", "stamp": "observed", "cmd": "git commit -q -m 'chore(rederive): size pins after the edition-reel test split'", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (walls refresh at bf884599b)", "exit": 0, "why": "rederive"}
+{"t": "2026-12-18T00:55:09-05:00", "stamp": "observed", "cmd": "git commit -q -m 'chore(rederive): wall stamps re-read at bf884599b'", "exit": 0, "why": "commit"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (at 4d7d5cfb5)", "exit": 0, "why": "rederive"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "tip-audit"}
+{"t": null, "stamp": "none", "cmd": "make log-lint / worklog_lint.py --verbose", "exit": 1, "why": "lint"}
 ```
 
 ## 1. Where I started, and why there
@@ -91,7 +99,8 @@ call instead of a symlink probe and a base-file replay.
 
 - Fresh clone `scripts/tests`: 808.98 s (13 min 29 s) — the long pole, run once in the background.
 - Corpus-present run: 254.3 s for the four changed test files; `test_stages` alone 128 s; `test_page_shots` 150 s.
-- `verify-changed`: 195-180 s per run (two runs; first with the symlink present, second without).
+- `verify-changed`: 195.1 s with the showcase symlink present (red on the 2 pre-existing specimen assertions),
+  then 183.7 s without it (green, 13 passed / 6 skipped, run 20261218T054852-9e994edeba).
 
 ## 7. What I would delete, and what I would keep
 
@@ -114,6 +123,12 @@ call instead of a symlink probe and a base-file replay.
 - 0 reds in fresh-clone `scripts/tests` (evidenced: 2122 passed / 5 skipped / 808.98 s).
 - 4 changed test files at or under budget (evidenced: check_sizes --changed 0 over).
 - 2 pre-existing showcase material reds when definitions are present (evidenced: base-file run 2 failed in 30.6 s).
+- verify-changed scoped green: 13 passed, 6 skipped, 0 failed, static 10.6 s + tests 171.1 s = 183.7 s (evidenced: log).
+- static_delta --base 9c079cb3b PASS: 0 introduced, 0 pre-existing, 0 fixed (evidenced: /tmp/static_delta.log).
+- rederive.py at 4d7d5cfb5: exit 0, every pin matches, 0 of 4 walls to re-read (evidenced: rederive run).
+- tip-audit --require-tip: 82/83, 1 red (suite receipt stale at this tree, lander's land-suite), 0 of 4 walls
+  STALE, tree clean (evidenced: exit 1, expected).
+- Own worklog: section10_defects [], log_defects [], 24 rows (evidenced: worklog_lint functions on the file).
 - Estimated 13 min saved for the next lane by not rerunning fresh-clone `scripts/tests` when only
   `scripts/edition_reel/tests` changes (unevidenced).
 

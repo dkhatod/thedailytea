@@ -1,6 +1,6 @@
 # STATE — lane fresh-clone-corpus-red-1
 
-**Status: guards committed at 60a14074e; worklog + STATE committed; rederive/tip-audit pending (no merge, no push).**
+**Status: complete on branch `lane/fresh-clone-corpus-red-1` (no merge, no push).**
 Floor: origin/land/final5 @ 9c079cb3b. Worktree /tmp/wt-fccr1.
 Brief: harness-local/agent-workflow/briefs/fresh-clone-corpus-red-1.md.
 Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
@@ -18,7 +18,7 @@ Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
 - `scripts/denominator_baseline.json`: the tracked bare-rate place in
   `test_showcase_vocabulary.py` moved from line 119 to 118 after the shared helper extraction.
 
-## Checks (at 60a14074e; worklog/STATE commit follows)
+## Checks
 - Fresh clone before guards: `10 failed, 92 passed, 12 skipped in 5.51s` (`uv run pytest
   scripts/edition_reel/tests -q` at 9c079cb3b, exit 1).
 - Fresh clone after guards: `92 passed, 22 skipped in 1.94s`, exit 0.
@@ -33,11 +33,15 @@ Review: harness-local/agent-workflow/reviews/ci-green-after-land74-1-pass2.json.
 - `check_sizes --changed 9c079cb3b`: exit 0, 0 over budget.
 - `static_delta --base 9c079cb3b`: PASS, 0 introduced, 0 pre-existing, 0 fixed.
 - `harness.py check --fail-on-seam --base 9c079cb3b`: exit 0, no seam touches.
+- `rederive.py` at 4d7d5cfb5: exit 0, every pin matches, 0 of 4 walls to re-read; size pins and
+  three wall stamps committed in bf884599b / 4d7d5cfb5.
+- `tip-audit --require-tip` at 4d7d5cfb5: `82/83 check(s) pass · 1 red · 0 of 4 wall(s) STALE ·
+  staleness checked · tree clean`; the red is the lander's stale `suite` receipt.
+- `log-lint` own worklog: 0 §10 defects, 0 LOG defects, 24 rows (pre-existing other logs red).
 
 ## Next command
-- `uv run python scripts/rederive.py` at the clean final commit, then `uv run python
-  scripts/tip_audit.py --require-tip` and `make log-lint` (own log green).
+- Lander: run `make land-suite` at the landed tree (the only tip-audit red is the suite receipt);
+  then re-run `uv run python scripts/rederive.py`.
 
 ## Last thing that worked
-- `make verify-changed BASE=9c079cb3b` green (13 passed, 6 skipped) after removing the temporary
-  showcase symlink from the worktree.
+- `uv run python scripts/rederive.py` clean at 4d7d5cfb5: exit 0, 0 of 4 walls to re-read, tree clean.
