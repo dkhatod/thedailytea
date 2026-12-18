@@ -14,6 +14,7 @@ scripts/doc_heading_allows.toml, STATE.md, this log
 {"t": "~21:34", "stamp": "derived", "cmd": "uv run python scripts/check_read_cut.py --write-baseline", "exit": 1, "why": "writer REFUSES at this tip: PERF.md new + development-setup/testing-and-deployment grown are pass3-owned floor reds; lowered the baseline to 81 rows by removing our 2 stale rows (same JSON the writer emits)"}
 {"t": "~21:36", "stamp": "derived", "cmd": ".venv/bin/python -m pytest scripts/tests/test_check_read_cut.py scripts/tests/test_check_doc_headings.py scripts/tests/test_vulture_ratchet.py scripts/tests/test_docs_dupes.py -q", "exit": 0, "why": "54 passed"}
 {"t": "~21:38", "stamp": "derived", "cmd": "uv run python scripts/check_doc_citations.py; uv run python scripts/static_delta.py --base dc03238a2; uv run harness/bin/harness.py check --fail-on-seam --base dc03238a2", "exit": 0, "why": "citations green; static PASS; seam passed (2 gated notices, no seam touches)"}
+{"t": "~21:44", "stamp": "derived", "cmd": "union simulation in /tmp/fr1-union: our tree + pass3's 3 TL;DR docs, appended whitelist block, 7 allow rows, source_state.STATES deletion; check_read_cut --write-baseline; vulture_ratchet; check_doc_headings 3 bases", "exit": 0, "why": "union green: pinned 79, read-cut 0 findings; vulture 0 new; headings 0 removed at origin/main, d07086b32, 0ddc4e9c1"}
 ```
 
 ## 1. Where I started, and why there
@@ -61,7 +62,10 @@ PERF/development-setup/testing-and-deployment here would duplicate pass3's landi
 A way to run the brief's "check_read_cut --check green / ratchet 0 new / 3-bases green" at the
 clean final5 tip: all three gates still name the 3 read-cut, 10 vulture and 7 heading rows that
 pass3's branch owns. Verified those are exactly pass3's: its diff carries those 3 TL;DRs, those 10
-names/deletion, and those 7 allow rows.
+names/deletion, and those 7 allow rows. Simulated the union in `/tmp/fr1-union` (archive of this
+commit + pass3's 3 TL;DR docs, appended whitelist block, 7 allow rows and `source_state.STATES
+deletion`, then the writer): `check_read_cut --write-baseline` pinned **79**, `--check` green; `vulture_ratchet` 0 new; `check_doc_headings` 0 removed at origin/main, `d07086b32` (34 recorded) and
+`0ddc4e9c1` (33 recorded). That is the tree the lander's union produces.
 
 ## 6. Where I waited
 
