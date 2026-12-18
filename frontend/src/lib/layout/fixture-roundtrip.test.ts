@@ -112,8 +112,7 @@ describe('the stand-in API fixture mirror (fake-api.mjs <-> adapt.ts)', () => {
 
 	it('serves a detail for every fixture slug the specs open', () => {
 		expect(slugs).toEqual(
-			// `contract` is not here: ADR-0088 am.38 deleted `page-contract-edition-no1.json` with
-			// the legacy page contract, and the specs that opened it moved to the surviving pages.
+			// why: ADR-0088 am.38 deleted the contract fixture and its specs moved to the surviving pages · ADR-0088
 			expect.arrayContaining(['placed', 'columns', 'compact', 'looks', 'wideline'])
 		);
 		expect(Object.keys(FIXTURE_DETAILS).sort()).toEqual([...slugs].sort());

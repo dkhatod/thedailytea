@@ -329,7 +329,6 @@ const paperItems: EditionItem[] = [
   ),
 ];
 
-/** The base metadata shared by the hand-built page fixtures. */
 const PAPER = {
   paperName: "My paper",
   localDate: "2026-10-12",

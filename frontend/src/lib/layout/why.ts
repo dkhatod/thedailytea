@@ -156,9 +156,7 @@ export function whyFor(item: EditionItem): WhyFacts {
 	const translated = reasons
 		.map((reason) => ({ reason, sentence: sentenceFor(reason) }))
 		.filter((one) => one.sentence !== '');
-	// The most specific stored code decides; a code outside DECIDING_ORDER still speaks
-	// when it is the only one with copy. A stored reason this module cannot translate
-	// is never reported as "no reason": the paper did record one.
+	// why: a stored reason this module cannot translate is never reported as absent · ADR-0088
 	const chosen =
 		DECIDING_ORDER.map((code) => translated.find((one) => one.reason.code === code)).find(
 			(one) => one !== undefined

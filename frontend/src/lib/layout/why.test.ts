@@ -12,7 +12,6 @@ import { FIXTURES } from '../server/fixtures';
 import { popoverOwnsEscape, sentenceFor, whyFor, windowPhrase } from './why';
 import type { EditionItem, FrozenLayout, Reason } from './types';
 
-/** Every reason code the reader fixtures store, so no fixture prints a bare code. */
 function fixtureCodes(): string[] {
 	const codes = new Set<string>();
 	for (const edition of Object.values(FIXTURES)) {
@@ -61,8 +60,7 @@ describe('the reason vocabulary', () => {
 	});
 
 	it('says a recorded reason it cannot translate is recorded, not absent', () => {
-		// The curated engine writes these codes into edition_items.reasons; its sentences
-		// live in the style and are not on the reader wire yet (ADR-0088 am.38).
+		// why: curated codes carry style sentences not on the reader wire yet · ADR-0088
 		const facts = whyFor(
 			item({
 				reasons: [

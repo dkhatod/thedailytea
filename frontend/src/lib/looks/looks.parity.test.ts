@@ -16,7 +16,6 @@ const FIXTURE = fileURLToPath(
 	new URL('../server/fixtures/looks-edition-no1.json', import.meta.url)
 );
 
-/** Every `display.look` the looks fixture prints. */
 function fixtureLookNames(): string[] {
 	const edition = JSON.parse(readFileSync(FIXTURE, 'utf8')) as {
 		items?: { display?: { look?: string } }[];
