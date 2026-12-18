@@ -1,20 +1,28 @@
-# STATE — lane/small-guards-1
+# STATE — lane/floor-docs-gates-1
 
 ## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+- Restored MILESTONES C docs gates at the floor 8b4a44baa by trimming only (no baseline raised):
+  - `docs/extension-seams.md` 8116 -> 7851 B (Summarizer and `capabilities` restatements inside the
+    page linked to their §2 owners) — T2 **45226 -> 44961** (floor 45026).
+  - `docs/testing-and-deployment.md` 18496 -> 17943 B and `harness/README.md` 19772 -> 19202 B —
+    T3 **48466 -> 47343** (floor 47397); the page also stopped saying `Run \`make verify-full\` on the
+    final revision before integration`, which turns the pre-existing red
+    `harness/tests/test_nightly_jobs.py::test_the_docs_place_the_full_verification_in_nightly` green.
+  - `docs/lanes.md` 28920 -> 27328 B ("What it costs" history archived in this lane's worklog;
+    the duplicated §2b link dropped) — read-cut baseline row lowered 27547 -> 27328.
+  - Three `docs_dupes` restatements cleared: `docs/ARCHITECTURE.md` (x2, net -2 B after a second
+    trim: 12635 B, baseline 12637 -> 12635), `docs/decisions.md`, `docs/harness/STANDARD-CHANGELOG.md`.
+- Baselines written down by the tools' own `--write-baseline` only: context-budget T2 44961,
+  T3 47343 (also picked up pre-existing slack T1 74547 -> 73822, L3 21 -> 16); read-cut
+  lanes.md 27328, ARCHITECTURE.md 12635; docs-dupes dropped 2 stale rows.
 
 ## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+Run the land suite for the receipt, then land; no push from this lane.
 
 ## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+`context_budget --check`, `check_read_cut --check`, `docs_dupes --check`, `context_map --check`,
+citations/headings/freshness/vocab/harness_docs all exit 0 at this tree; `make log-lint` 0 red.
+
+## Open question
+`harness/tests/test_product_facts.py::test_the_product_fact_count_only_falls` is red at the floor
+(`harness/bin/tdt_test_visibility` 96 pinned / 100 measured) — pre-existing, not this lane's.
