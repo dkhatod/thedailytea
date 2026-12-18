@@ -1,5 +1,7 @@
 # P4 — the projection layer: one read verb over the stores, named views as data
 
+**TL;DR:** proposed, not built — one read verb over the stores as 13 named views; measured census in evidence/projection/; changes no contract today.
+
 **Status: Proposed — not built.** This is a design lane (P4 of `recon/GAMEPLAN.md`, untracked under
 `harness-local/agent-workflow/` in this checkout); a build lane follows only if the owner approves.
 It lives at `docs/` rather than `recon/` because `recon/` is gitignored under `harness-local/` in
@@ -235,7 +237,7 @@ one index the tree already owns). The grouping is unchanged; module counts refle
 | `claims` | `claims.jsonl` (the lane ledger `tea-lanes` is not read: `make lanes` stays that page) | `claims`, `lanes` | 2 |
 | `adoption` | `<runs>/receipts.jsonl` | `adoption`, `trial_report`, `capacity_report`, `session/report`, `life` | 5 |
 | `taxonomy` | `harness/report/test-taxonomy-queue.json` | `test_taxonomy_report`, `test_health` | 2 |
-| `index` | `docs/concepts.md`, `reachable_pins.json` | `concepts`, `reachable` | 2 |
+| `index` | `scripts/concepts.json`, `reachable_pins.json` | `concepts`, `reachable` | 2 |
 | `upkeep` | git log + import graph + `size_budgets.json` | `upkeep` | 1 |
 | `facts` | `evidence/facts.jsonl` | `facts` | 1 |
 | `verdict` | `escalation_paths.json` + verdict facts | `verdict_answer` | 1 |
