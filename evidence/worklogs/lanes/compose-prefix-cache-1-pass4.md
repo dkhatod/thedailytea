@@ -9,6 +9,7 @@ conflicts), `size_budgets.json`, `vulture_baseline.txt` / `vulture_whitelist.py`
 ## LOG
 
 ```jsonl
+{"t": "2026-12-17T20:25:15-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "~19:00", "stamp": "derived", "why": "lane start; fetch showed origin/land/final5 682f0295c, then land-72 moved it to d07086b32"}
 {"t": "~19:05", "stamp": "derived", "cmd": "git coworktree add -b lane/compose-prefix-cache-1-pass4 /tmp/wt-cpc1p4 lane/compose-prefix-cache-1-pass3", "exit": 0}
 {"t": "2026-12-17T19:09:38-05:00", "stamp": "observed", "cmd": "git merge --no-edit origin/land/final5 (d07086b32, rerere disabled)", "exit": 1, "why": "21 conflicts: worker.py auto-merged to final5's worker_boot + services.worker_refresh + JobTelemetry; arrange.py kept lane; derived/docs to final5"}
