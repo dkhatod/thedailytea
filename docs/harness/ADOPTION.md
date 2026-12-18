@@ -14,7 +14,7 @@ product meets.
 
 | verb | `not_known` | `not_needed` | `blocked` | `wrong_shape` | reading |
 |---|---|---|---|---|---|
-`make find` | 4 | 9 | – | 2 | mostly **not needed**; the 4 `not_known` are **briefing** defects |
+`make find` (retired 18 Dec) | 4 | 9 | – | 2 | mostly **not needed**; the 4 `not_known` are **briefing** defects |
 `make explain` | 3 | 7 | – | 1 | same shape |
 `make cost` | 4 | 13 | – | – | the CPU question's tool, the most-skipped verb |
 `make verdict` | 1 | 11 | – | **5** | a **specialist used wrong** (`wrong_shape` 5 = interface) |

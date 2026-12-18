@@ -97,7 +97,7 @@ Plus the performance clause: a page a lane will not run is not an instrument. **
 - **Edge 2 (qualitative):** work logs → brief amendments, each naming the line that motivated it and the minutes it should
   save; reverted if the next month's dead ends do not fall.
 - **Edge 3 (structural):** a repeated obstacle becomes a *missing seam*, upgraded into the framework — not a fourth
-  workaround. (Tonight: `make find` existed because lanes re-derived counts; the interview exists because reports do not say
+  workaround. (Tonight: `make find` — since retired — existed because lanes re-derived counts; the interview exists because reports do not say
   what a lane reached for.)
 - **The guard (recursion has to stop somewhere).** *Who reviews the reviewer?* Three limits: (a) every instrument gets a
   blind review; (b) every amendment carries its own falsifier and its own expiry; (c) a metric that changes **without** a

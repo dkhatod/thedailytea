@@ -2,7 +2,7 @@
 
 Every cost we measured tonight is a cost paid **per lane**, so anything that shortens the ritual compounds across every
 lane that follows. The ritual is currently prose a manager follows and lanes ignore; that is why six lanes ran `make
-lanes` and zero ran `make find`. **Make it mechanical.**
+lanes` and zero ran `make find` (since retired). **Make it mechanical.**
 
 ## `make lane-start` — open, then `make lanes` — claim
 
