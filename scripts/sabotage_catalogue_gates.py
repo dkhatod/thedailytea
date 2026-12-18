@@ -676,5 +676,19 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         note="the whole-tree pin has room for one more comment until a sweep lowers it; the "
         "changed form is the half that names the line a lane added, and it must red on that line.",
     ),
+    Entry(
+        name="context-map-check",
+        guard="Makefile::SCOPED_STATIC::uv run python scripts/context_map.py --check",
+        target="docs/testing-and-deployment.md",
+        find="verified: 2026-12-18",
+        replace="verified: 2026-12-17",
+        gate="make verify-static-changed BASE=HEAD",
+        expect="context-map: STALE",
+        note="the tracked router is a fact about this tree and no gate read it: 25 of 35 "
+        "visibility.data_edges rows were stale at 08386e4eb. A moved verified date -- the exact "
+        "cause measured twice on 18 Dec -- must red the lane gate, not the map file be edited: a "
+        "catalogue target is a sabotage-wall input, and evidence/context-map.json moves on every "
+        "doc or worklog commit (322 s of wall per lane).",
+    ),
     *PLUGIN_EDGE_ENTRIES,
 )

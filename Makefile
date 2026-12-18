@@ -210,8 +210,16 @@ PYREFLY_EXCLUDES = --project-excludes 'harness-local/**' --project-excludes 'fro
 # exactly what an import-closure selection cannot see. Two lanes did that on 15 Dec (117 sites against
 # a pin of 115, plus one under `scripts/`) and only the whole suite said so. 2.3 s, both arms, because
 # the 0-changed arm returns early and a fixture is a file no change selects.
-SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py && uv run python scripts/check_doc_citations.py
+SCOPED_STATIC = uv run ruff check $(1) && uv run ruff format --check $(1) && uv run pyrefly check $(1) $(PYREFLY_EXCLUDES) && uv run python scripts/check_doc_headings.py && uv run python scripts/check_doc_freshness.py && uv run python scripts/vocab.py && uv run python scripts/check_doc_citations.py && uv run python scripts/context_map.py --check
 
+# The context router's stored snapshot is a tracked fact about this tree, and no gate compared it
+# with the tree: measured 18 Dec at 08386e4eb, evidence/context-map.json was stale on 25 of 35
+# `visibility.data_edges` rows and `context_map.py --check` exited 1 on the real tree while no
+# Makefile arm, workflow or harness.toml trigger ran it (review worklog-census-decouple-1). 0.21 s
+# warm, whole-tree, no test, and ahead of the linters for the card's reason: a stale map is a page
+# fact a pyrefly red would otherwise hide. `MAP_CHECK` is its own shell line wherever it stands
+# alone, never inside an `&&` chain: a wrapper's `||` after a failing linter would blame the map.
+MAP_CHECK = uv run python scripts/context_map.py --check || { echo "verify-static: RED at context-map - evidence/context-map.json no longer matches this tree; the fix is uv run python scripts/context_map.py --write"; exit 1; }
 .PHONY: verify-static verify-static-changed verify-static-delta
 verify-static:
 ifeq ($(strip $(FILES)),)
@@ -238,6 +246,7 @@ ifeq ($(strip $(FILES)),)
 # every guard we owned while no gate read its answer). Whole-tree only, like the two doc sweeps: a
 # file list cannot select it. 1.6 s (557 files parsed), no suite.
 	uv run python scripts/reachable.py --check
+	$(MAP_CHECK)
 	uv run ruff check .
 	uv run ruff format --check .
 # Vulture at 100% only: 100% means statically provable dead code (unused
@@ -330,7 +339,12 @@ verify-static-delta:
 # runs only when the diff touches backend/app — `$$*` catches added/modified/untracked files the
 # file list selected, and `git diff` catches a deletion, which the file list (existing files
 # only) cannot. Outside SCOPED_STATIC so sabotage discovery reads the linters there unchanged.
-VULTURE_RATCHET_SCOPED = touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi
+# Braced as one `{ ...; }` group, and that is a guard, not style: the snippet carries `;`, which
+# ENDS a shell `&&` list — measured 18 Dec, a stale context map (`context_map.py --check` exit 1)
+# was swallowed in the python-changed arm and the gate fell through to `check_sizes` (the only
+# exit code), so every red ahead of this snippet stopped reddening the gate. Inside braces the
+# whole snippet is one command in the chain: a red ahead of it stops it.
+VULTURE_RATCHET_SCOPED = { touched="$$(git diff --name-only "$$base" -- backend/app)"; case " $$* " in *" backend/app/"*) touched=1;; esac; if [ -n "$$touched" ]; then echo "verify-static-changed: vulture @60 ratchet (diff touches backend/app)"; uv run python scripts/vulture_ratchet.py || exit $$?; else echo "verify-static-changed: vulture @60 ratchet skipped — the diff touches nothing under backend/app"; fi; }
 verify-static-changed:
 	@base=`uv run python scripts/static_changed.py --print-base $(CALLER_BASE_ARG)` || exit $$?; \
 	files=`uv run python scripts/static_changed.py $(CALLER_BASE_ARG)` || exit $$?; \
@@ -344,6 +358,7 @@ verify-static-changed:
 		uv run python scripts/check_doc_freshness.py || exit $$?; \
 		$(VULTURE_RATCHET_SCOPED); \
 		uv run python scripts/check_doc_citations.py || exit $$?; \
+		$(MAP_CHECK); \
 		echo "verify-static-changed: doc sweeps green · 0 python file(s) selected, so no linter ran"; \
 		exit 0; \
 	fi; \

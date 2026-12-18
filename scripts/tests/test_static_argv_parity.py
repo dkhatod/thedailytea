@@ -653,3 +653,16 @@ def test_verify_static_changed_carries_the_census_in_both_its_branches() -> None
         "errors, 16 Dec) then reports a duplicate classification as nothing at all. The pair is "
         "one process either way, so this move costs no seconds - only the order of a red"
     )
+
+
+def test_the_vulture_ratchet_snippet_is_a_group_so_a_red_before_it_cannot_be_swallowed() -> None:
+    """verify-static-changed chains `SCOPED_STATIC && $(VULTURE_RATCHET_SCOPED) && check_sizes`.
+    The snippet carries `;`, which ends a shell `&&` list: measured 18 Dec, a stale context map
+    (`context_map.py --check` exit 1) was swallowed and the gate could print `green`. A `{ ...; }`
+    group is one command in that list, so a red ahead of it stops it."""
+    snippet = _makefile_variable("VULTURE_RATCHET_SCOPED")
+    assert snippet.startswith("{") and snippet.endswith("; }"), (
+        "VULTURE_RATCHET_SCOPED is not a `{ ...; }` group: its `;` terminates the && chain in "
+        "verify-static-changed, so every red ahead of it (SCOPED_STATIC, the context-map check) is "
+        "swallowed and check_sizes becomes the only exit code"
+    )

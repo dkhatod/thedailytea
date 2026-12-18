@@ -9,6 +9,7 @@ and the link-graph stats are the scoreboard's evidence. Tests use a fixture tree
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -285,6 +286,83 @@ def test_write_and_check_map_is_deterministic(tmp_path: Path, capsys: Any) -> No
     assert "stale" in capsys.readouterr().out.lower()
     assert cmap.main(["--root", str(root), "--write", "--out", str(out)]) == 0
     assert cmap.main(["--root", str(root), "--check", "--out", str(out)]) == 0
+
+
+MAKEFILE = ROOT / "Makefile"
+MAP_CHECK = "scripts/context_map.py --check"
+
+
+def _make_variable(name: str) -> str:
+    text = MAKEFILE.read_text(encoding="utf-8")
+    match = re.search(rf"^{re.escape(name)}\s*=(.*)$", text, re.MULTILINE)
+    assert match, f"{name} is not a simple `NAME = value` assignment in the Makefile"
+    return match.group(1).strip()
+
+
+def _recipe(target: str) -> list[str]:
+    """One target's tab-indented recipe lines in order, every `ifeq` arm in file order."""
+    lines = MAKEFILE.read_text(encoding="utf-8").splitlines()
+    assert f"{target}:" in lines, f"there is no `{target}:` line in the Makefile"
+    body: list[str] = []
+    for line in lines[lines.index(f"{target}:") + 1 :]:
+        if line.startswith("\t"):
+            body.append(line[1:])
+        elif line.strip() and not line.startswith(("#", "ifeq", "else", "endif")):
+            break
+    assert body, f"`{target}` has no recipe lines"
+    return body
+
+
+def test_both_static_stages_carry_the_context_map_check() -> None:
+    """The tracked map is a fact no gate read until 18 Dec: 25 of 35 `visibility.data_edges` rows
+    were stale at 08386e4eb while `--check` exited 1 on the real tree and no Makefile arm,
+    workflow or harness.toml trigger ran it (review worklog-census-decouple-1). A guard a lane can
+    delete with nothing going red is a comment, so membership is asserted at the three sites a
+    lane's gate reaches: verify-static's whole-tree arm, the shared `SCOPED_STATIC` chain (the
+    python-changed arm of both stages) and verify-static-changed's 0-changed arm.
+    """
+    assert MAP_CHECK in _make_variable("MAP_CHECK"), (
+        f"`MAP_CHECK` no longer runs `{MAP_CHECK}`: a stale evidence/context-map.json can land "
+        "unnoticed again"
+    )
+    assert MAP_CHECK in _make_variable("SCOPED_STATIC"), (
+        f"`SCOPED_STATIC` no longer runs `{MAP_CHECK}`: the python-changed arm of both "
+        "verify-static and verify-static-changed stops checking the tracked map"
+    )
+    full = _recipe("verify-static")
+    calls = [index for index, line in enumerate(full) if "$(MAP_CHECK)" in line]
+    assert len(calls) == 1, (
+        f"`verify-static` carries `$(MAP_CHECK)` on {len(calls)} recipe lines, not one (the "
+        "whole-tree arm spells it; the scoped arm reaches it through SCOPED_STATIC):\n  "
+        + "\n  ".join(full)
+    )
+    first_linter = next(index for index, line in enumerate(full) if "uv run ruff check ." in line)
+    assert calls[0] < first_linter, (
+        "the whole-tree arm of verify-static runs the context-map check after its linters: a stale "
+        "map is a page fact a type check must not hide"
+    )
+    changed = _recipe("verify-static-changed")
+    calls = [index for index, line in enumerate(changed) if "$(MAP_CHECK)" in line]
+    assert len(calls) == 1, (
+        f"the lane's gate (verify-static-changed) carries `$(MAP_CHECK)` on {len(calls)} recipe "
+        "lines, not one (the 0-changed arm spells it; the python-changed arm reaches it through "
+        "SCOPED_STATIC):\n  " + "\n  ".join(changed)
+    )
+
+
+def test_the_tracked_map_matches_this_tree(capsys: Any) -> None:
+    """`evidence/context-map.json` is tracked, and until 18 Dec no gate compared it with the tree:
+    it was stale on 25 of 35 `visibility.data_edges` rows at 08386e4eb (review
+    worklog-census-decouple-1) while `--check` exited 1 and no Makefile arm, workflow or
+    harness.toml trigger ran it. The fix for a stale map is the writer, never a hand edit:
+    `uv run python scripts/context_map.py --write`. This assertion is the fact one layer below
+    `MAP_CHECK` in verify-static / verify-static-changed: a stale map is red here too.
+    """
+    code = cmap.main(["--root", str(ROOT), "--check"])
+    assert code == 0, (
+        "evidence/context-map.json is stale for this tree - run "
+        "`uv run python scripts/context_map.py --write`:\n" + capsys.readouterr().out
+    )
 
 
 def test_check_map_without_file_is_not_measured_exit_2(tmp_path: Path) -> None:
