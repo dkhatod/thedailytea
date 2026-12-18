@@ -826,7 +826,7 @@
     "scripts/verify_changed.py"
    ],
    "ir": [],
-   "lines": 698,
+   "lines": 697,
    "tool": "",
    "cls": "one-off",
    "why": "argument (FILE/branch): reverse import closure query"
@@ -3238,7 +3238,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44098,
+  "orphan_lines": 44097,
   "views_without_ir": 0
  }
 }
