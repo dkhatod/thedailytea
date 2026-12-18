@@ -7,6 +7,15 @@
 
 ```jsonl
 {"t": "2026-12-17T22:03:47-05:00", "stamp": "observed", "why": "lane start"}
+{"t": "~22:08", "stamp": "derived", "cmd": "uv run --project . pytest -q scripts/tests/test_static_delta_base_env.py -k current_side_that_could_not_run", "exit": 1, "why": "red-first: both new tests failed with old PASS rows, exit 2 beside the tools"}
+{"t": "~22:15", "stamp": "derived", "cmd": "uv run --project . pytest -q scripts/tests/test_static_delta*.py", "exit": 0, "why": "after guard module and static_delta wiring: 29 passed"}
+{"t": "~22:18", "stamp": "derived", "cmd": "uv run --project . python scripts/rederive.py", "exit": 0, "why": "registered guard budget, census, quotes, EXPECTED and reachable pins"}
+{"t": "~22:20", "stamp": "derived", "cmd": "mutation: remove current guard then pytest -k current_side_that_could_not_run", "exit": 1, "why": "mutation restoring blind path made both new tests red; restored"}
+{"t": "~22:24", "stamp": "derived", "cmd": "git rebase origin/land/final5 (9c079cb3b) + rederive", "exit": 0, "why": "moved floor merged; derived conflicts resolved to tip then re-derived"}
+{"t": "~22:27", "stamp": "derived", "cmd": "bare worktree without .venv: static_delta.py --base 9c079cb3b", "exit": 2, "why": "real proof: NOT-MEASURED, current side format/pyrefly/ruff exit 2, no PASS"}
+{"t": "~22:31", "stamp": "derived", "cmd": "make verify-changed BASE=9c079cb3b", "exit": 0, "why": "static green; 149 passed, 1 skipped, 0 failed after clean census re-derive"}
+{"t": "~22:38", "stamp": "derived", "cmd": "rederive.py at clean final commit + four walls refresh", "exit": 0, "why": "report unchanged; all four walls green, stamps committed"}
+{"t": "~22:42", "stamp": "derived", "cmd": "tip_audit.py --require-tip", "exit": 1, "why": "82/83, 0/4 walls STALE, sole red is lander suite receipt"}
 ```
 
 ## 1. Where I started, and why there
@@ -88,5 +97,13 @@ another lane's `/private/tmp/wt-ad2/frontend/node_modules`; census included `fro
 only while that target resolved, so the committed census (129) disagreed with a clean HEAD worktree
 (128). Re-ran census/rederive with the target gone and committed the clean 128; all 10
 `test_projection_census.py` tests pass at the final code commit.
+
+## 10. Tools I did not use, and why
+
+- `make find` — `not_used`: the brief named the delta scripts, their tests and env module.
+- `make explain` — `not_used`: the guard consumers are the two calls in `static_delta.main`.
+- `make cost` — `not_run`: `verify-changed` and rederive reported their own durations.
+- `make verdict` — `not_needed`: this lane merges and pushes nothing; verdict is the lander's.
+- `make lanes` — `not_used`: one lane in its own worktree; the moved floor was named in the brief.
 
 

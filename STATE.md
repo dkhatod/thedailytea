@@ -28,10 +28,16 @@ Base at lane start = `origin/land/final5` @ `dc03238a2`; rebased onto the moved 
 - `static_delta.py --base 9c079cb3b` real venv: exit 0 PASS, 0 introduced/pre-existing/fixed,
   tools exit 0 both sides.
 - seam `harness.py check --fail-on-seam --base 9c079cb3b`: exit 0, no seam touches.
-- `verify-changed BASE=9c079cb3b`: static green; rerun after census commit (see report).
-- `rederive.py` at FINAL commit: in progress (report/stamps); then `tip-audit --require-tip`,
-  `make log-lint`.
+- `verify-changed BASE=9c079cb3b`: exit 0 green, static 12.0 s + tests 119.5 s, 149 passed,
+  1 skipped, 0 failed (14 selected test files, run 20261218T033013-8649d4e7f9).
+- `rederive.py` at FINAL clean commit `2386c9dc6`: every pin green, report unchanged, 4/4 walls
+  re-read green (sabotage 60/60, proofs 17/17, scenarios 49, parity 76), stamps committed
+  `6b8138977`.
+- `tip_audit.py --require-tip`: 82/83, 0/4 walls STALE, tree clean; sole red is the lander's
+  `evidence/suite_green.json` receipt (expected in a lane).
+- `make log-lint`: own log green; repo-wide still exit 2 on 31 pre-existing red logs (27 on the
+  old base), none ours.
 
 ## Next command / open question
-- Update worklog/STATE, commit, run `rederive.py` clean at final commit, commit any report/stamps,
-  then `verify-changed`, `tip-audit --require-tip`, `log-lint`; leave the branch clean.
+- Final commit includes worklog §10/LOG rows; rerun `rederive.py` and `log-lint` own check after it,
+  then leave branch clean for review. No merge/push.
