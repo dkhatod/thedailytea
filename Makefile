@@ -380,9 +380,18 @@ verify-static-changed:
 # caller named one, so a bare run takes the claim, else the merge base, and refuses a guessed base
 # too far behind HEAD in the same words as its static stage. Spelling `--base "$(BASE)"` here is
 # what shipped the trap one layer up: 1 082 commits behind HEAD and 735 files of other lanes' work.
+# The stale-stamp signal, first in this target and *not* inside `verify-static-changed`: the
+# sabotage wall's own gates run `make verify-static-changed BASE=HEAD` (two catalogue rows), so a
+# HEAD-stale signal there reds their baseline before the mutation and `walls-refresh` could never
+# re-read the wall that breaks (measured: 2 BASELINE RED rows). `scripts/tip_stamps.py --signal`
+# reads the certificate at HEAD in ~0.6 s, runs no wall and never writes; it reds naming the wall,
+# the moved input and `scripts/tip_stamps.json` to commit, so a refresh left uncommitted stops
+# being a `land-check`/`test_tip_audit` red after the push. No data-only arm is needed: this runs
+# before `verify_changed.py` resolves a base or runs any child.
 .PHONY: verify-changed
 verify-changed:
-	@uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
+	@uv run python scripts/tip_stamps.py --signal || exit $$?; \
+	uv run python scripts/verify_changed.py $(CALLER_BASE_ARG)
 
 # Stage-attributing, and that is a merge-gate property, not a comfort: `make verdict` reads the
 # suite's recorded run from the lake, so a gate that stops before the suite cannot be fed, and every
