@@ -782,6 +782,7 @@
    "importers": [
     "harness/scenarios/observe.py",
     "scripts/impact_frontend.py",
+    "scripts/land_precheck.py",
     "scripts/verify_changed.py"
    ],
    "ir": [],
@@ -853,12 +854,13 @@
    ],
    "importers": [
     "scripts/known_reds.py",
+    "scripts/land_precheck.py",
     "scripts/land_train.py",
     "scripts/tests_cmd.py",
     "scripts/tip_audit.py"
    ],
    "ir": [],
-   "lines": 604,
+   "lines": 616,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1447,7 +1449,9 @@
    "targets": [
     "verify-static-changed"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/land_precheck.py"
+   ],
    "ir": [],
    "lines": 130,
    "tool": "",
@@ -1737,7 +1741,8 @@
     "verify-changed"
    ],
    "importers": [
-    "harness/scenarios/observe.py"
+    "harness/scenarios/observe.py",
+    "scripts/land_precheck.py"
    ],
    "ir": [],
    "lines": 406,
@@ -3145,7 +3150,7 @@
    "renderer": 34,
    "printer": 58
   },
-  "orphan_lines": 41649,
+  "orphan_lines": 41661,
   "views_without_ir": 0
  }
 }
