@@ -99,10 +99,11 @@ def _reason_text(node: ast.expr, constants: dict[str, str]) -> str | None:
                 parts.append(str(value.value))
             elif isinstance(value, ast.FormattedValue):
                 inner = value.value
+                # why: an unresolved f-string is not an env-looking token · scripts/tests
                 parts.append(
                     constants[inner.id]
                     if isinstance(inner, ast.Name) and inner.id in constants
-                    else "<expr>"  # not an env-looking token: the f-string value is resolved at run time
+                    else "<expr>"
                 )
         return "".join(parts)
     return None

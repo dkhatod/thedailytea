@@ -1,20 +1,27 @@
-# STATE — lane/small-guards-1
+# STATE — lane/ci-red-after-land77-1
 
 ## Done
-- Fix 2 on this branch: eec9e529f (map refresh + MAP_CHECK wiring + the verify-static-changed chain
-  fix), 00c2eb14e (docs/README.md verified date + map), 672447b69 (sabotage catalogue row for the
-  map guard + rederive), 9debb2382 (inventory dates), bf35735cb (all four walls re-read green at
-  9debb2382), plus the worklog commit.
-- Fix 1 and fix 3 are NOT on origin/land/final5; they are committed on branches off the unlanded
-  reviewed lanes:
-  - lane/small-guards-1-shallow off lane/wall-signal-followups-1 (7a90a7856) -> 248e79014
-  - lane/small-guards-1-cache off lane/fresh-clone-corpus-red-1 (e44d21c29) -> 16cdc2787
+- 0953a30f8 + ff9c13ddd + 24f6073ae: wrap E501 line in scripts/tests/test_skip_guard.py:105, mark why/owner,
+  refresh context-map; static_delta --base 3b048f13b PASS (new 0, pre-existing 10).
+- 2ab395b45 + 17db22764: deterministic holder tests in scripts/tests/test_receipt_lane.py (waiter-marker
+  handshake for queued, hold-until-killed for refused; fixes merge regression of d2c28fb3b's 30 s→6 s holder;
+  type as subprocess.Popen[str]).
+- d9f0b489c + 289c198d4 + bf7bba2c4 + 43430e171 + final docs commit: worklog, STATE, report page, wall stamps
+  (scenarios 49 + parity 77 re-read at 289c198d4) and context-map at fixed points.
+
+## Proof
+- Before: 80 hogs queued test wait_s 0<2; 120 hogs refused test 0==75. After: same load both pass 40.10 s.
+- Fresh clone CI-like 8b4a44baa (mac): 4 workers 2407 passed/10 skipped 545.0 s; 2 workers 963.7 s.
+- Fresh clone CI-like after fix at 43430e171: green 2406 passed/11 skipped 684.0 s (auto=4 workers).
+- verify-changed BASE=8b4a44baa: green 2 files, 21 passed 84.9 s; static_delta --base 8b4a44baa PASS new 0
+  pre-existing 10; verify-static-changed green 2 files; seam exit 0; sizes 0 over; log-lint 0 red; rederive
+  idempotent; tip-audit 91/92 (only lander's suite receipt stale, 0/4 walls stale).
 
 ## Next command (for the lander)
-Carry the two side-branch commits when their lanes land, then land this branch; the suite receipt
-(evidence/suite_green.json) is yours.
+- Push lane/ci-red-after-land77-1, review, land; run make land-suite at the landed tip to replace the suite
+  receipt (tip-audit's only red here is that lander-owned receipt).
 
-## Last thing that worked
-Final verify-changed BASE=08386e4eb: static 24.5 s + tests 194.5 s = 224.1 s, 234 passed, 1 skipped,
-exit 0. Walls at 9debb2382: sabotage 65/65, parameter-proofs 17/17, scenarios 49, parity 77.
-tip-audit 87/88 (the one red is the land receipt). static_delta PASS, seam exit 0, sizes 0 over.
+## Open finding
+- CI land-suite log's "observer: 2 receipt(s) folded into the lake" is the auto-ingest line (2 guard receipts),
+  not a failure count; observer hides pytest stdout and land_check looks for the wrong junit path, so a red CI
+  log names no tests. Consider land_check printing observer nodeids (near 700-line ceiling).
