@@ -138,7 +138,6 @@ IR: dict[str, str] = {
     "escalation": r"escalation_paths\.json|verdict_sources",
     "lanes_ledger": r"lanes_ledger|TDT_LANES_DIR|['\"]tea-lanes['\"]",
     "pins": r"reachable_pins\.json",
-    "card_doc": r"HEAD_DOC\s*=",
 }
 
 from evidence.projection.census_classes import CLASSES  # noqa: E402
@@ -156,7 +155,6 @@ VIEW_GROUPS: dict[str, dict[str, list[str]]] = {
         "reads": ["Makefile", "selftest.toml", "explain_*"],
         "modules": [
             "scripts/denominator.py",
-            "scripts/toolbelt_card.py",
             "scripts/explain.py",
             "scripts/view.py",
             "harness/core/selftest.py",

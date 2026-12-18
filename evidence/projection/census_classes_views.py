@@ -39,7 +39,6 @@ VIEW_CLASSES: dict[str, tuple[str, str]] = {
     ),
     "scripts/reds.py": ("view", "evidence/reds.jsonl -> the failures page"),
     "scripts/reviews.py": ("view", "evidence/reviews.jsonl -> the reviews page"),
-    "scripts/toolbelt_card.py": ("view", "explain_tables PROVENANCE -> the toolbelt card"),
     "scripts/view.py": (
         "view",
         "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, "

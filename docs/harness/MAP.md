@@ -52,7 +52,7 @@ are `scripts/makefile_census.py`'s.
 
 The owner's names for the last two are `make check BASE=<sha>` and `make land-check BASE=<sha>`
 (`FULL=1` for the whole suite) — planned and not built at `9ee33fc8d`; the `landing-floor` lane
-holds the landing floor. Manager verbs are separate and off the lane card.
+holds the landing floor. Manager verbs are separate and not on the lane's question router.
 
 ## Naming
 

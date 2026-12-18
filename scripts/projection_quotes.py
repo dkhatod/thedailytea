@@ -553,12 +553,9 @@ def _doc_rewrites(rw: Rewrite, data: dict[str, Any], root: Path) -> None:
     # §5 and §7 — the restated counts the doc repeats for a reader who lands mid-page.
     rw.sub(
         "§1 printer-leg sentence",
-        r"\d+ views \(`reds`, `reviews`, `claims`,(\s+)`lanes`, `reachable`, `toolbelt_card`\) "
-        r"are found by the printer leg",
-        lambda m: (
-            f"{len(printer_views)} views (`reds`, `reviews`, `claims`,{m.group(1)}`lanes`, "
-            "`reachable`, `toolbelt_card`) are found by the printer leg"
-        ),
+        r"\d+ views \([^)]*\) are found by the printer leg",
+        f"{len(printer_views)} views ({', '.join(f'`{Path(name).stem}`' for name in printer_views)}) "
+        "are found by the printer leg",
     )
     rw.sub(
         "§5 one-offs",

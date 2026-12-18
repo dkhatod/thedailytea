@@ -228,18 +228,6 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "short selection instead -- the exact defect the target was written to refuse.",
     ),
     Entry(
-        name="card-currency",
-        guard="scripts/toolbelt_card.py::--check",
-        target="scripts/explain_provenance_rows.py",
-        find='call="FILE=scripts/explain_targets.py",',
-        replace='call="FILE=scripts/impact.py",',
-        gate="make card ARGS=--check",
-        expect="has drifted from scripts/explain_targets.py",
-        note="the card is generated from the table, and `--check` is the only thing that says the "
-        "committed block is still that render: change one row's command and the page a lane "
-        "copies must be refused, not served stale.",
-    ),
-    Entry(
         name="spawn-pin-outside-scripts",
         guard=f"{SPAWN_PIN_TESTS}::test_no_directory_outside_scripts_gained_a_raw_runner",
         target="harness/bin/tdt_test_visibility/reason_codes.py",
