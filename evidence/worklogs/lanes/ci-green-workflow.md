@@ -137,3 +137,14 @@ runner defect, untouched by this lane (brief scoped to verify.yml).
 - `make lanes CLAIM=.github/workflows/verify.yml` — `not_known` before the first edit; the batch
   command timed out on `make reds` before it ran. No other lane touched these files in this
   worktree.
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-17T02:49:37-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make --version", "exit": 0, "why": "macOS GNU Make 3.81, so the banner red cannot be seen locally"}
+```

@@ -41,3 +41,25 @@ decide keep-as-tested-api or delete with its two tests; (2) dead `request: Reque
 Estimates: `evidenced` — 23 baseline rows removed in 459-row baseline (vulture @60 run); backend
 app −211/+6 lines, frontend −116/+1 across 14 exports; `unevidenced` — runtime reader count for
 `audit_user` beyond git grep (lake `route_owners` is empty, so a zero is not measured there).
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T15:24:54-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git grep -nw <name>", "why": "probe across the whole tracked tree minus harness-local; every deleted candidate returned zero outside its own definition"}
+```

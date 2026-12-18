@@ -128,6 +128,7 @@ is exercised only by its unit tests + `--dry-run` (its own stated gap: no live e
 ## LOG
 
 ```jsonl
+{"t": "~10:22", "stamp": "derived", "why": "lane start"}
 {"t": "~10:22", "stamp": "derived", "cmd": "git merge-base --is-ancestor 8b594c1a854 origin/land/final5", "exit": 1, "why": "already-landed check: not on final5"}
 {"t": "~10:25", "stamp": "derived", "cmd": "git rebase --onto 4be8047f5 c7178e1f5 lane/land-q68", "exit": 0, "why": "20 commits -> 12 kept, 8 derived-only dropped empty"}
 {"t": "~10:30", "stamp": "derived", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "census 96, EXPECTED 173, reachable 305; report/stamps deferred on dirty tree"}

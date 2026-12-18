@@ -7,9 +7,12 @@
 **Claim:** close the two blind-review blockers on `lane/p7-night-dispatch` (stale doc rows;
 rebase onto the floor tip) and re-derive every pin at the final commit.
 
-## LOG (representative; stamps observed where a clock was read, null otherwise)
+## LOG
+
+Representative rows; stamps observed where a clock was read, null otherwise.
 
 ```jsonl
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q  # at 1a93ba17d", "exit": 1, "why": "BLOCKER 1 reproduced: 3 failed, 7 passed (doc rows vs census.json)"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/p7-night-dispatch-pass2 /tmp/wt-p7b lane/p7-night-dispatch", "exit": 0, "why": "worktree; branch off the lane tip"}
 {"t": null, "stamp": "none", "cmd": "git rebase origin/land/final5", "exit": 1, "why": "BLOCKER 2 reproduced: conflict in evidence/projection/census.json"}
@@ -75,3 +78,14 @@ rebase onto the floor tip) and re-derive every pin at the final commit.
   moves `records`/`total` and the doc's §6 row and sum must be re-quoted after writing it.
 - Run the owning test set, not just `verify-changed`: its impact selection does not include
   `test_projection_census.py` for a doc-only change.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed

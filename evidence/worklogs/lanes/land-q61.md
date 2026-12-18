@@ -96,3 +96,14 @@ I ran `make land-suite`-scale work in the wrong order: `make land-check` before 
 report page re-derived on a clean tree, so the `pins` stage was red and 296 s were spent twice. The
 owning test `test_projection_census.py` plus `rederive.py`'s "skipped on a dirty tree" line were the
 signal; committing every pin before `land-check`/`land-suite` makes the next pass one run.
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T22:55:12-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git rev-parse origin/land/final5 lane/ci-calls-floor-pass2", "exit": 0, "why": "after git fetch origin: c0ca5ef29 and 102cb490fa; merge-base 0aab0be8e (70 commits of final5 and 21 lane commits)"}
+```

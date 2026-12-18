@@ -7,6 +7,7 @@
 ## LOG
 
 ```jsonl
+{"t": "~16:00", "stamp": "derived", "why": "lane start"}
 {"t": "~16:02", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_projection_census.py -q", "exit": 1, "why": "red before at 7f4e16a67: 2 failed, 8 passed (quick.py 691 vs 697; explain 83/40/11/20/12 vs 84/40/11/20/13)"}
 {"t": "~16:03", "stamp": "observed", "cmd": "uv run pytest scripts/tests/test_check_sizes*.py scripts/tests/test_quick*.py -q", "exit": 1, "why": "red before at 7f4e16a67: 1 failed, 95 passed (prune-2 stale budget rows 337/159 vs 332/131)"}
 {"t": "~16:05", "stamp": "observed", "cmd": "git rebase origin/land/final5", "exit": 0, "why": "6 commits rebased onto 9b6d5adb5; STATE.md, tip_stamps.json, census.json conflicts resolved by taking the floor's STATE/stamps and re-deriving census"}
@@ -114,6 +115,12 @@ does not touch the projection doc.
 
 ## 10. Tools I did not use, and why
 
-- `make quick` — not run; the brief named the exact tests and the tree has other lanes' movement.
-- `make verdict` — not run (lane hands off a branch; no merge).
-- `make lanes` — not used (single worktree `/tmp/wt-qcs2`, no shared checkout edited).
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make quick` — `not_run`: the brief named the exact tests and the tree has other lanes' movement.
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_run` (lane hands off a branch; no merge).
+- `make lanes` — `not_used` (single worktree `/tmp/wt-qcs2`, no shared checkout edited).

@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "~23:29", "stamp": "observed", "why": "lane start: coworktree from land/final5 8ed86c438"}
+{"t": "~23:29", "stamp": "observed", "why": "lane start", "note": "coworktree from land/final5 8ed86c438"}
 {"t": "~23:32", "stamp": "observed", "cmd": "pytest test_product_facts.py -q", "exit": 1, "why": "base red: (96, 99) in tdt_test_visibility"}
 {"t": "~23:35", "stamp": "observed", "cmd": "python3 counter over the 3 roots", "exit": 0, "why": "48 core / 2 bin top / 99 tdt; selector_closure.py 9 of 99"}
 {"t": "~23:47", "stamp": "observed", "cmd": "pytest test_product_facts.py -q", "exit": 0, "why": "2 passed after the reword (48/2/96)"}
@@ -101,12 +101,12 @@ right (96, grown to 99).
 
 ## 10. Tools I did not use, and why
 
-- `make find` — not_found (ran; 0 concepts).
-- `make explain` — not_found (no gate id `test_product_facts`).
+- `make find` — `wrong_shape`: ran `TERM=product_fact`; 0 concepts.
+- `make explain` — `not_present`: no gate id `test_product_facts`.
 - `make cost` — not_known (ran; exit 2, memory lake empty).
 - `make verdict` — blocked (`BASE=8ed86c438` exit 2 UNKNOWN: `[lake]` list escalates to verify-fast).
 - `make reds` — blocked at first (240 s timeout); background retry exit 1, pre-existing ledger reds.
-- `make lanes` — used (claim; slashed lane name rejected).
+- `make lanes` — `wrong_shape`: used to claim; `LANE=lane/product-facts-red` rejected (exit 2, no `/` in lane names).
 - `make tip-audit` — used (69/70; the one red is the suite receipt, the lander's).
 - `make verify-changed` — used (green at final commit: 26 files, 387 passed, 1 skipped).
 - `make land-suite` — not_run (the lander's; brief forbids it in a lane).

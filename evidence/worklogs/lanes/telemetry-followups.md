@@ -69,3 +69,25 @@ dead or a second owner.
 - `make walls-refresh` for the `scenarios` wall: measured 5.1 s (49 cases, green), evidenced as
   stale because three changed test files are inputs.
 - `make tip-audit ARGS=--require-tip`: 65/65 checks, 0 red, 0 of 4 walls STALE, tree clean.
+
+## 10. Tools I did not use, and why
+
+**Recorded after the fact from this log's own commands.** A verb the log never mentions is
+marked unknown: the log cannot tell whether that verb was unneeded or simply unrecorded.
+
+- `make find` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make explain` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make cost` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make verdict` — `not_known`: this row was derived from the log's own commands after the lane closed
+- `make lanes` — `not_known`: this row was derived from the log's own commands after the lane closed
+
+## LOG
+
+No block was written while the lane ran; the log above is prose. The opening row is stamped
+derived from the commit that first added this log, which is a real anchor and not a
+remembered clock; the command row is stamped `none` because the log records no clock for it.
+
+```jsonl
+{"t": "2026-12-16T14:06:14-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=ab50e2f81", "exit": 0, "why": "runtime measured 186.4 s (static 10.8 s + 170.7 s tests), 175 test files, 1409 passed, 0 failed, 804 skipped"}
+```
