@@ -520,7 +520,7 @@
    "ir": [
     "concepts"
    ],
-   "lines": 643,
+   "lines": 641,
    "tool": "",
    "cls": "view",
    "why": "scripts/concepts.json ledger -> one row per concept"
@@ -3258,7 +3258,7 @@
    "renderer": 34,
    "printer": 60
   },
-  "orphan_lines": 43089,
+  "orphan_lines": 43087,
   "views_without_ir": 0
  }
 }

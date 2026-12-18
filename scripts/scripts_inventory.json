@@ -682,7 +682,7 @@
     "concepts": {
       "role": "view",
       "owner": "docs",
-      "lines": 643,
+      "lines": 641,
       "callers": {
         "make": [
           "concepts"

@@ -121,7 +121,7 @@ named patterns.
 | `harness/core/capacity_report.py` | 546 | renderer | capacity-report | receipts | receipts lake -> per-command-class p50/p95 |
 | `harness/session/report.py` | 398 | renderer | land-train, report, session-report | receipts | session lake -> aggregate |
 | `scripts/adoption.py` | 588 | renderer | adoption | receipts | receipts lake -> per-session adoption rate |
-| `scripts/concepts.py` | 643 | renderer | concepts, upkeep | concepts | scripts/concepts.json ledger -> one row per concept |
+| `scripts/concepts.py` | 641 | renderer | concepts, upkeep | concepts | scripts/concepts.json ledger -> one row per concept |
 | `scripts/config_explain.py` | 216 | renderer | config | settings_model | backend/app/config.py Settings -> one row per key |
 | `scripts/denominator.py` | 619 | renderer | denominator | claims, receipts, report_sources, reviews, visibility_lake | instrument registry -> rate/population census |
 | `scripts/escape_rate.py` | 147 | renderer | escape-rate | visibility_lake | selection_runs + land-suite truth runs -> the landing's escape rate |
