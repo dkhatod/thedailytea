@@ -102,7 +102,7 @@ def _reason_text(node: ast.expr, constants: dict[str, str]) -> str | None:
                 parts.append(
                     constants[inner.id]
                     if isinstance(inner, ast.Name) and inner.id in constants
-                    else "{" + ast.unparse(inner) + "}"
+                    else "<expr>"  # not an env-looking token: the f-string value is resolved at run time
                 )
         return "".join(parts)
     return None
