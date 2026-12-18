@@ -82,10 +82,7 @@ SESSION_GAP_S = 1800
 #: toolbelt; a session that only runs the coarse gate has taken the status quo. Prefixes are the
 #: command as `scripts/memguard.sh` records it, after `env` assignments are stripped.
 TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("find", ("make find",)),
     ("search", ("make search",)),
-    ("measure", ("make measure",)),
-    ("owns", ("make owns",)),
     ("brief-check", ("make brief-check",)),
     ("tips", ("make tip-audit",)),
     ("reds", ("make reds",)),

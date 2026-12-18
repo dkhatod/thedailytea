@@ -24,7 +24,7 @@ a blob-recording run exists and never touched it; and `unknown (no lake run reco
 otherwise. Unknown is never printed as zero, and never as coverage.
 
 **Fan-in** is the number of files that import a module, read from `scripts/concepts.py`'s
-tracked-text import graph (the same index `make find` and `make lanes` consult). The upkeep brief
+tracked-text import graph (the same index `make concepts` and `make lanes` consult). The upkeep brief
 points at the impact gate's graph; that branch is not on this base, so the provenance is printed
 and a page from a tree with no graph says `fan-in: NOT MEASURED` instead of ranking on a zero.
 

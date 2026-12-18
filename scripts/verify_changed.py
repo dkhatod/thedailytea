@@ -53,10 +53,10 @@ private-material skips (absent `harness-local/` corpus/showcase/reel, the fresh-
 target) the line says `skips not measured` rather than inventing a count.
 
 **The plan is the receipt's file list, and it is printed after the verdict.** The discovery layer
-(`make find`, `measure`, `owns`) was unused because nothing broke when a lane skipped it, so the
-one place every lane already stands now says what it ran: the test files attributable to the diff,
-each with the one command that runs it, and a line naming `make owns TERM=` when the change has no
-single subject. It is read off the same `Selection`, and the same `route()`, the run was given —
+(`make find`, `measure`, `owns`, since retired) was unused because nothing broke when a lane
+skipped it, so the one place every lane already stands now says what it ran: the test files
+attributable to the diff, each with the one command that runs it, and a line naming
+`make search TERM=` when the change has no single subject. It is read off the same `Selection`, and the same `route()`, the run was given —
 never off a second listing — so a plan is worth printing only where it *equals* what ran. `--plan`
 prints that block alone, for piping, and exits 1 when it names no test: when the graph cannot
 attribute the change it says so and names the suite the gate will run instead, and an empty plan
@@ -199,7 +199,7 @@ def plan_lines(found: Selection) -> list[str]:
         # for "what is this about": the domain-noun map is the right one, named so it can be used.
         lines.append(
             f"  the subject is unclear ({len(areas)} areas: {', '.join(areas)}) —"
-            " `make owns TERM=<a domain noun>` names who owns it"
+            " `make search TERM=<a domain noun>` finds where it is spelled"
         )
     return lines
 

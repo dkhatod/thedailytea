@@ -105,9 +105,9 @@ Estimated seconds saved / lost, each tagged `evidenced` (a receipt row, a run id
 
 ## Why the system keeps it
 
-1. **The scorecard shows a number moved; only the log says why.** `make find` was used twice in 84 runs — the log is where
-   a lane writes *"I grepped because I did not know `make find` existed"*, which is a briefing defect, not a discipline
-   defect.
+1. **The scorecard shows a number moved; only the log says why.** A verb used twice in 84 runs is a line in the
+   scorecard; the log is where a lane writes *"I grepped because I did not know `make lanes` existed"*, which is a
+   briefing defect, not a discipline defect.
 2. **It feeds the brief.** Once a month, one lane reads every work log and amends `HEAD.md` and the briefs: every
    "could not find" becomes a keystroke in the five-command kit, every repeated dead end becomes a trap line. **The harness
    improves itself through the logs, not through anyone's memory.**
@@ -115,7 +115,8 @@ Estimated seconds saved / lost, each tagged `evidenced` (a receipt row, a run id
    finding (DEVX-PLAN §5).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
-For each of the five kit commands and any verb you skipped, one line:
+One line per tool you considered and did not use, or one line `none needed: <why>` when the brief answered
+everything — no fixed list of verbs:
 `make cost — not_known | not_needed | blocked (error: …) | wrong_shape (ran, then I used …) | not_used | not_run | not_present | not_found`.
 **The three extra values are not sloppiness — three lanes invented them in one night.** `not_used` (the verb existed, I chose another),
 `not_run` (it was not applicable to this work), `not_present` (the target does not exist on my base). Use them rather than forcing a

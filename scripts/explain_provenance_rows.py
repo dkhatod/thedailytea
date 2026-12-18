@@ -33,7 +33,7 @@ class Provenance:
     runs it", gate or not: `capacity-report` and `explain` are `gate:selftest` and `reap` is
     `gate:ops`, though `selftest` and `ops` are declared non-gates. A non-comment `run:` line in
     `.github/workflows/` makes it `ci:<workflow>`. Four rows predate this convention and still
-    disagree with it -- `impact-base`, `find`, `impact`, `vocabulary` -- listed rather than
+    disagree with it -- `impact-base`, `impact`, `vocabulary` -- listed rather than
     rewritten, because they belong to other lanes. The queue does not trust any of this alone: it
     re-derives the two mechanical halves (`derived_invokers`) and refuses to print a row the tree
     runs, so a stale declaration cannot offer to delete something a gate executes.
@@ -220,12 +220,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "and `ARGS=--id no-such-fact` for its refusal; `make fact` reads the file through the same "
         "module, so it is not a second reader",
     ),
-    Provenance(
-        "find",
-        "none",
-        1,
-        "gate:selftest",
-    ),
     Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
     Provenance("flake-test", "none", 1, "ci:nightly.yml"),
     Provenance("friction", "the shared inbox record", 0, "manual"),
@@ -329,32 +323,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "`harness/devx/worklog_lint.py` prints it, `harness/selftest.toml` registers the entry "
         "point instead of running it, and no workflow or `verify-*` calls it (LAW-QUEUE 71) - "
         "manual with 0, so it enters the deletion queue",
-    ),
-    Provenance(
-        "measure",
-        "none",
-        1,
-        "gate:selftest",
-        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make measure TERM=spreads` "
-        "and needs a line of the table (valid) plus the exit 2 that names the topics for a noun "
-        "nothing measures (invalid), so that row is both invoker and reader. Nothing else consumes "
-        "the table: `scripts/tests/test_measure.py` reads it, which its own module and its own "
-        "tests never count. The reader that matters is a lane asking what prints a number about "
-        "a noun -- two blind lanes paid 25 and 38 minutes apiece for that answer -- and that "
-        "reader is not code this tree can count",
-    ),
-    Provenance(
-        "owns",
-        "none",
-        1,
-        "gate:selftest",
-        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make owns TERM=enlarge` and "
-        "needs a line of the table (valid) plus the exit 2 that names the words it does hold when "
-        "no TERM is given (invalid), so that row is both invoker and reader. Nothing else consumes "
-        "the table: `scripts/tests/test_owns.py` reads it, which this row's convention never "
-        "counts. The reader that matters is a lane in its first ten minutes -- four blind lanes "
-        "paid 6, 8, 20 and 25 minutes for this answer -- and that reader is not code this tree "
-        "can count",
     ),
     Provenance("mttc", "none", 1, "manual"),
     Provenance("mutation-score", "evidence/mutation", 0, "manual"),

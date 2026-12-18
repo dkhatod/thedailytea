@@ -35,7 +35,7 @@ selftest: 7 instruments · 7 answer · 7 refuse (2 manual, reasons printed) · 5
       note at `# --- Who owns this fact: DEMOTED to one line (audit 14 Dec)` and `scripts/who.py` has no
       blob there: the target mapped one fact across six indexes, nothing invoked it, nothing consumed it,
       and its 519-line test was maintained for a habit rather than a reader. The one line it stood for is
-      `git grep -n '<fact>'` plus `make find TERM=<fact>`. This row prints as NOT ON THIS TREE so the
+      `git grep -n '<fact>'` plus `make search TERM=<fact>`. This row prints as NOT ON THIS TREE so the
       absence is visible, and `validate_registry` now refuses to let a phantom come back as an instrument.
       It stays here rather than being deleted: a reader who remembers `make who` should find out why it
       cannot run, not find nothing.
@@ -65,7 +65,7 @@ selftest: 8 instruments · 8 answer · 7 refuse (3 manual, reasons printed) · 5
       note at `# --- Who owns this fact: DEMOTED to one line (audit 14 Dec)` and `scripts/who.py` has no
       blob there: the target mapped one fact across six indexes, nothing invoked it, nothing consumed it,
       and its 519-line test was maintained for a habit rather than a reader. The one line it stood for is
-      `git grep -n '<fact>'` plus `make find TERM=<fact>`. This row prints as NOT ON THIS TREE so the
+      `git grep -n '<fact>'` plus `make search TERM=<fact>`. This row prints as NOT ON THIS TREE so the
       absence is visible, and `validate_registry` now refuses to let a phantom come back as an instrument.
       It stays here rather than being deleted: a reader who remembers `make who` should find out why it
       cannot run, not find nothing.

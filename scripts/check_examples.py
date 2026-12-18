@@ -149,7 +149,6 @@ PLACEHOLDER = re.compile(r"<[^<>\s]+>|…|\[[^\]\s]*\]|\$\{?[A-Za-z_][A-Za-z0-9_
 #: green by widening this table.
 EXPECTED: tuple[tuple[str, frozenset[int], str], ...] = (
     (r"^make mttc\b", frozenset({0, 1, 2, 3}), "docs/testing-visibility.md:84 — 0/3/2/1"),
-    (r"^make find\b", frozenset({0, 2}), "Makefile — bare form prints usage and exits 2"),
     (r"^make cost\b", frozenset({0, 1, 2}), "Makefile — 1 some files unknown, 2 measured nothing"),
     (r"^make lanes\b", frozenset({0, 1, 2}), "Makefile — 0 free, 1 held, 2 usage"),
     (r"^make explain\b", frozenset({0, 1, 2, 3}), "scripts/explain_gates.py:744 EXIT_CODES"),

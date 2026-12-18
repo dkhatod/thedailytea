@@ -44,9 +44,9 @@ from lanes_harness import (  # noqa: E402  # pyrefly: ignore[missing-import]
 
 #: The five targets this base declares and the hints may print. `fact` is deliberately absent:
 #: it is on an unlanded branch, so its line must be dropped here and appear the day it lands.
-TODAY = "fact:\n\t@true\nfind:\n\t@true\nexplain:\n\t@true\nverdict:\n\t@true\ncost:\n\t@true\n"
+TODAY = "fact:\n\t@true\nsearch:\n\t@true\nexplain:\n\t@true\nverdict:\n\t@true\ncost:\n\t@true\n"
 #: A Makefile with one of the five, for the guard: what is not declared is not named.
-ONLY_FIND = ".PHONY: find\nfind:\n\t@true\n"
+ONLY_SEARCH = ".PHONY: search\nsearch:\n\t@true\n"
 
 
 def target_of(line: str) -> str:
@@ -67,7 +67,7 @@ def test_a_doc_claim_gets_the_two_verbs_a_page_needs() -> None:
     """The page you are about to write: does it exist, and does what you cite still hold?"""
     assert hints(["docs/one.md"]) == [
         "  next    make fact ID=<id> — doc: does the path or number you cite still hold?",
-        "  next    make find TERM=<term> — doc: has this page already been written?",
+        "  next    make search TERM=<term> — doc: has this page already been written?",
     ]
 
 
@@ -141,15 +141,15 @@ def test_nothing_claimed_prints_nothing() -> None:
 
 
 def test_a_target_the_makefile_does_not_declare_is_not_named() -> None:
-    """The line is dropped, not the row: `find` still prints, `fact` does not."""
-    assert hints(["docs/one.md"], ONLY_FIND) == [
-        "  next    make find TERM=<term> — doc: has this page already been written?",
+    """The line is dropped, not the row: `search` still prints, `fact` does not."""
+    assert hints(["docs/one.md"], ONLY_SEARCH) == [
+        "  next    make search TERM=<term> — doc: has this page already been written?",
     ]
 
 
 def test_removing_a_target_from_the_makefile_silences_that_hint() -> None:
-    """The falsifier: take `find:` out of a copy and the line goes with it, leaving nothing."""
-    assert hints(["docs/one.md"], ONLY_FIND)
+    """The falsifier: take `search:` out of a copy and the line goes with it, leaving nothing."""
+    assert hints(["docs/one.md"], ONLY_SEARCH)
     assert hints(["docs/one.md"], ".PHONY:\n") == []
 
 
@@ -204,7 +204,7 @@ def test_a_declared_unlanded_verb_is_dropped_even_when_this_tree_declares_it(
     """
     monkeypatch.setattr(claim_kit, "UNLANDED", {"fact": "unlanded until the base carries it"})
     printed = claim_kit.next_lines(
-        ["scripts/a.py"], available=claim_kit.targets(TODAY), base=claim_kit.targets(ONLY_FIND)
+        ["scripts/a.py"], available=claim_kit.targets(TODAY), base=claim_kit.targets(ONLY_SEARCH)
     )
 
     assert [target_of(line) for line in printed] == ["explain"], printed
@@ -335,13 +335,13 @@ def test_the_hint_comes_from_the_claimed_checkout_not_this_one(
     root = repo(tmp_path, monkeypatch)
     (root / "docs").mkdir()
     (root / "docs" / "one.md").write_text("", encoding="utf-8")
-    (root / "Makefile").write_text(ONLY_FIND, encoding="utf-8")
+    (root / "Makefile").write_text(ONLY_SEARCH, encoding="utf-8")
 
     code, out, _ = run(capsys, "--claim", "docs/one.md", "--lane", "doc")
 
     assert code == 0
     assert [line for line in out.splitlines() if line.startswith("  next    ")] == [
-        "  next    make find TERM=<term> — doc: has this page already been written?"
+        "  next    make search TERM=<term> — doc: has this page already been written?"
     ]
 
 
@@ -420,7 +420,7 @@ def test_a_widened_claim_records_the_route_for_everything_it_holds(
 
     record = json.loads((ledger_dir(root) / "fit.json").read_text(encoding="utf-8"))
     assert record["routed"][:2] == ["make explain", "make fact"], record
-    assert "make find" in record["routed"], record
+    assert "make search" in record["routed"], record
 
 
 def test_the_listing_scores_the_route_against_the_lanes_own_log(
@@ -496,7 +496,7 @@ def test_a_lane_with_no_log_row_is_unknown_never_a_mismatch(
 GUARDED = (
     "KIT_GUARD = MEMGUARD_KIT=$@ sh scripts/memguard.sh 512 20\n"
     "quick:\n\t@$(KIT_GUARD) uv run python scripts/quick.py\n"
-    "find:\n\t@uv run python scripts/find.py\n"
+    "search:\n\t@uv run python scripts/repo_search.py\n"
 )
 
 
@@ -649,13 +649,13 @@ def test_a_verb_with_no_guard_can_never_be_corroborated(
     receipt_lake(
         tmp_path,
         monkeypatch,
-        [{"ts": now(1), "kit": "find", "branch": "lane/example", "cmd": "true", "exit": 0}],
+        [{"ts": now(1), "kit": "search", "branch": "lane/example", "cmd": "true", "exit": 0}],
     )
-    routed(root, verbs=["make find"])
-    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make find TERM=x"))
+    routed(root, verbs=["make search"])
+    logged(root, "fit", LOG_PYTEST.replace("pytest scripts/tests -q", "make search TERM=x"))
 
     code, out, _ = run(capsys)
 
     assert code == 0
     scored = "match: log only — not corroborated"
-    assert f"first repo-fact command: make find TERM=x · {scored}" in out, out
+    assert f"first repo-fact command: make search TERM=x · {scored}" in out, out

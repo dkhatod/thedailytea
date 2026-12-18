@@ -116,11 +116,35 @@ sentence.
     assert len(explain) == 1 and explain[0].value == "not_needed" and explain[0].extra == 1
 
 
-def test_every_kit_verb_needs_a_row() -> None:
-    """Accident: a log that says nothing about `make lanes` looks compliant."""
-    text = GOOD.replace("- `make lanes` — `blocked (error: No rule to make target 'lanes')`.\n", "")
+def test_a_log_names_only_the_tools_it_considered() -> None:
+    """The five-verb template made 216 rows nobody needed: one considered tool and why is enough."""
+    text = """## 10. Tools I did not use, and why
+
+- `make search` — `not_needed`: the brief named both files.
+"""
+    assert lint.defects(lint.parse(text)) == []
+
+
+def test_a_heading_with_no_row_and_no_reason_is_still_red() -> None:
+    """The relaxation is not a licence for an empty block: name the tools, or say why none."""
+    text = "# lane\n\n## 10. Tools I did not use, and why\n\nNothing to add.\n"
     problems = lint.defects(lint.parse(text))
-    assert any("make lanes" in p and "every kit verb" in p for p in problems)
+    assert any("none needed" in p for p in problems), problems
+
+
+def test_a_none_needed_line_with_its_why_is_green() -> None:
+    """One line beats five rows of `not_used`, and the red for a bare one sends the right fix."""
+    text = (
+        "# lane\n\n## 10. Tools I did not use, and why\n\n"
+        "**none needed**: the brief named every file.\n"
+    )
+    assert lint.defects(lint.parse(text)) == []
+
+
+def test_none_needed_without_a_why_is_red() -> None:
+    """`none needed` alone is the silent block with a coat on: the why is the field."""
+    text = "# lane\n\n## 10. Tools I did not use, and why\n\n- **none needed**:\n"
+    assert lint.defects(lint.parse(text))
 
 
 def _args(root: pathlib.Path, *extra: str) -> list[str]:

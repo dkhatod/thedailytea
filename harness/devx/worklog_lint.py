@@ -1,4 +1,4 @@
-"""§10 is a field only if a machine can read it: one block, one row per kit verb, seven values.
+"""§10 is a field only if a machine can read it: one block, a row per tool considered, seven values.
 
 **Why this exists.** The 30-lane study (`evidence/study/STUDY.md` §Q2) found **124 skip rows in 15
 of
@@ -8,11 +8,12 @@ invented values (`not_used`, `not_run`, `not_present`) inside one night, which g
 four to seven: an invented value is a report that the vocabulary was too small, not sloppiness.
 
 **The rule this checks** (the work-log page's §10): a lane work log carries a `## 10` / `§10` /
-`Tools I did not use` block, and every row in it names **one kit verb** and **one value from the
+`Tools I did not use` block, and every row in it names **one tool** and **one value from the
 seven**. Red when the block is missing (it names the file), when a value is outside the enum (it
-prints the allowed set), when a row names no verb, and when one of the five kit verbs has no row at
-all. `not_used` covers "the verb existed and I chose another", so a *used* verb still has an honest
-value — that is why coverage of all five is a rule and not a wish.
+prints the allowed set), when a row names no tool, and when the block has neither a row nor one
+line `none needed: <why>`. There is no mandatory per-tool list: the five-verb template made 216
+`not_known`/`not_used` rows a lane had to write to say nothing (retired 18 Dec, lane
+`recon-verbs-debloat-1`), so a log names the tools it considered and nobody guessed the rest.
 
 **History is a record, not a defect.** The 37 logs frozen as historical at 2026-12-14T15:53 would
 fail
@@ -107,11 +108,9 @@ ENUM = (
 )
 ENUM_LINE = " | ".join(ENUM)
 
-#: The five kit verbs (the standard's HEAD.md, kept at five by `test_tool_inventory`). §10 owes a
-#: row for each, because a verb a lane *used* still has a value: `not_used`, or the shape it did not
-#: fit.
+#: The kit verbs this module's summary groups: the standard's HEAD.md four (`make find` retired
+#: 18 Dec). A §10 owes them no row — it owes only the tools the lane itself considered.
 KIT = {
-    "make find": re.compile(r"\bmake\s+find\b"),
     "make explain": re.compile(r"\bmake\s+explain\b"),
     "make cost": re.compile(r"\bmake\s+cost\b"),
     "make verdict": re.compile(r"\bmake\s+verdict\b"),
@@ -125,6 +124,15 @@ _HEADING = re.compile(r"^(#{1,6})\s*(.*)$")
 _MAKE_VERB = re.compile(r"\bmake\s+([a-z][a-z0-9_-]*)")
 _BARE_VERB = re.compile(r"\b(verify-fast|verify-full|static_delta|check_sizes)\b")
 _BULLET = re.compile(r"^\s*[-*+] |^\s*\|")
+#: One line that stands for the rows: `none needed: <why>`, and the markdown around it is not the
+#: reason. A colon, dash or em dash joins the claim to its why; `none needed` alone has no why.
+_NONE_NEEDED = re.compile(r"\bnone\s+needed\b\s*[:—–-]\s*\S", re.IGNORECASE)
+_MARKUP = re.compile(r"[*`_]")
+
+
+def _says_none_needed(line: str) -> bool:
+    """Whether one line is `none needed: <why>`, with any markdown emphasis taken off."""
+    return bool(_NONE_NEEDED.search(_MARKUP.sub("", line)))
 #: A marked token: what a row points at. Verbs and values are written in code or bold.
 _CODE = re.compile(r"`([^`]+)`")
 _BOLD = re.compile(r"\*\*([^*]+)\*\*")
@@ -174,13 +182,14 @@ class Block:
     """The §10 section of one log: where it is, its rows, and every value-shaped token with no
     enum."""
 
-    __slots__ = ("heading", "line", "rows", "unknown")
+    __slots__ = ("heading", "line", "none_needed", "rows", "unknown")
 
     def __init__(self, heading: str, line: int) -> None:
         self.heading = heading
         self.line = line
         self.rows: list[Row] = []
         self.unknown: list[tuple[str, int]] = []
+        self.none_needed = False
 
 
 def _block_lines(text: str) -> tuple[str, int, list[tuple[int, str]]] | None:
@@ -283,6 +292,7 @@ def parse(text: str) -> Block | None:
         return None
     title, heading_line, body = located
     block = Block(title, heading_line)
+    block.none_needed = any(_says_none_needed(line) for _, line in body)
     for entry in _entries(body):
         verb = _verb("\n".join(line for _, line in entry))
         block.unknown.extend(_value_candidates(entry, verb))
@@ -301,8 +311,8 @@ def defects(block: Block | None) -> list[str]:
     """Every way one log fails the rule. Empty means it says which verbs it skipped and why."""
     if block is None:
         return [
-            "no §10 block — add `## 10. Tools I did not use, and why` with one row per kit verb "
-            f"(`make find | explain | cost | verdict | lanes`), each ending in one of: {ENUM_LINE}"
+            "no §10 block — add `## 10. Tools I did not use, and why` with a row per tool you "
+            f"considered (or one line `none needed: <why>`), each row ending in one of: {ENUM_LINE}"
         ]
     problems: list[str] = []
     if block.unknown:
@@ -310,16 +320,10 @@ def defects(block: Block | None) -> list[str]:
         problems.append(
             f"§10 line {block.unknown[0][1]}: `{named}` is not a value; allowed: {ENUM_LINE}"
         )
-    if not block.rows:
+    if not block.rows and not block.none_needed:
         problems.append(
-            f"§10 (line {block.line}) has a heading and no row with a value — allowed: {ENUM_LINE}"
-        )
-    seen = {row.verb for row in block.rows}
-    missing = [verb for verb in KIT if verb not in seen]
-    if block.rows and missing:
-        problems.append(
-            f"§10 names no row for {', '.join(missing)} — every kit verb gets one line "
-            "(a verb you used takes `not_used` or the shape it did not fit)"
+            f"§10 (line {block.line}) has a heading and no row with a value — name the tools you "
+            f"considered, or write `none needed: <why>`; values allowed: {ENUM_LINE}"
         )
     for row in block.rows:
         if row.verb is None:
@@ -562,7 +566,7 @@ def main(argv: list[str] | None = None, root: pathlib.Path | None = None) -> int
         if block and not [v for v in KIT if v not in {r.verb for r in block.rows}]
     )
     print(
-        f"kit-verb coverage: {covered} of {with_block} blocks name all five · "
+        f"kit-verb coverage: {covered} of {with_block} blocks name all {len(KIT)} · "
         f"history: {len(protected)} logs in {baseline_path.name} are report-only · "
         f"corpus: {len(logs)} log(s) report-only (gitignored, per-worktree) · "
         f"enforced: {len(enforced)} tracked log(s), {reds} red"

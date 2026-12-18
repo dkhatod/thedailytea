@@ -465,8 +465,8 @@ def test_a_selection_over_the_block_budget_still_names_every_file(
     assert _plan_files(out) == set(many.tests), out
 
 
-def test_an_unclear_subject_names_the_index_verb(capsys: pytest.CaptureFixture[str]) -> None:
-    """A change spread over areas has no subject in this view, so the index is named."""
+def test_an_unclear_subject_names_the_search_verb(capsys: pytest.CaptureFixture[str]) -> None:
+    """A change spread over areas has no subject in this view, so the search verb is named."""
     spread = _selection(changed=("backend/app/x.py", "scripts/y.py"))
     assert (
         verify_changed.main(
@@ -477,7 +477,7 @@ def test_an_unclear_subject_names_the_index_verb(capsys: pytest.CaptureFixture[s
         )
         == 0
     )
-    assert "make owns TERM=" in capsys.readouterr().out
+    assert "make search TERM=" in capsys.readouterr().out
 
     one_area = _selection(changed=("scripts/y.py",))
     verify_changed.main(
@@ -486,7 +486,7 @@ def test_an_unclear_subject_names_the_index_verb(capsys: pytest.CaptureFixture[s
         select_fe=_no_fe,
         select=lambda _r, _b: one_area,
     )
-    assert "make owns TERM=" not in capsys.readouterr().out
+    assert "make search TERM=" not in capsys.readouterr().out
 
 
 def test_plan_mode_keeps_the_refusal_before_any_plan(

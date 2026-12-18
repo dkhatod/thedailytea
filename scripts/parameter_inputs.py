@@ -470,7 +470,7 @@ def a_new_session_moves_the_discovery_count() -> str:
         made = trial_report.sessions(
             rows(
                 ["2026-12-15T10:00:00Z", "2026-12-15T10:10:00Z", "2026-12-15T20:00:00Z"],
-                ["make find TERM=card", "make find TERM=unit", "make verify-fast"],
+                ["make search TERM=card", "make search TERM=unit", "make verify-fast"],
             ),
             gap,
         )

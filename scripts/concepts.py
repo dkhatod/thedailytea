@@ -5,14 +5,13 @@ ADR-0190 stage 0. A lane asked to "add a card to settings" had nowhere to look: 
 components, two `Sheet.svelte` in different folders, and no `ui/`. It grepped, found three cards,
 assumed they were local, and wrote a fourth. This script makes that question one call:
 
-    make find TERM=card              # is there already a thing for this?
     make concepts                    # check scripts/concepts.json + docs/concepts.md against HEAD
     make concepts ARGS=--write       # regenerate the ledger and its index from HEAD
     make concepts ARGS=--families    # families with >= 2 members: the UNHOMED signal
     make concepts ARGS=--families-py # Python modules sharing a last stem word: the same signal
 
 **Which tree it measures** is `tree_source`: the commit by default, the working index behind
-`--worktree` (`--find` and `--families` always read the index). That is one decision in one place.
+`--worktree` (`--families` always reads the index). That is one decision in one place.
 
 The detector reports and never moves a file: naming a concept is a judgement, and the ≥2 rule in
 the ADR decides *when* something is a concept, not this script.
@@ -38,8 +37,8 @@ Counting rules, so a number can be argued with: a consumer is a distinct file th
 (`from m import Name`, aliases included) or uses it qualified through an import alias
 (`import m as x` … `x.Name`). Text matches outside an import are not consumers.
 
-Usage: `python scripts/concepts.py [--check | --write | --find TERM | --families |
---families-py] [--worktree]`.
+Usage: `python scripts/concepts.py [--check | --write | --families | --families-py]
+[--worktree]`.
 The ledger is data in `scripts/concepts.json`; `docs/concepts.md` is the short generated index.
 """
 
@@ -58,7 +57,6 @@ import concept_scan  # pyrefly: ignore[missing-import]
 import tree_source  # pyrefly: ignore[missing-import]
 from concept_families import (  # pyrefly: ignore[missing-import]
     CAMEL,
-    consumers_text,
     families,
     families_py,
 )
@@ -440,7 +438,6 @@ What this tree already has is a ledger of data, not a page to read: **{shared} s
 `scripts/concepts.json`. A lane's first question — *does a thing for this already exist?* — is
 answered by querying it:
 
-- `make find TERM=<term>` — exact name, then prefix, then purpose words; searches all {total}.
 - `make concepts ARGS=--families` — components sharing a last word (the UNHOMED signal);
   `ARGS=--families-py` does the same for Python modules sharing a last stem word.
 - `make concepts` — check the ledger against the tree; `ARGS=--write` regenerates it.
@@ -566,15 +563,6 @@ def cached_index(surveyed: Survey | None = None) -> list[Concept]:
     return found
 
 
-def _who_text(one: Concept, limit: int = 6) -> str:
-    """The files behind the count, so the reader does not have to grep for what we just counted."""
-    if not one.consumer_files:
-        return ""
-    shown = list(one.consumer_files[:limit])
-    rest = len(one.consumer_files) - len(shown)
-    return "    who: " + ", ".join(shown) + (f" (+{rest} more)" if rest else "")
-
-
 def _tier(one: Concept, term: str) -> int | None:
     """How well a concept answers the question, best first. None is no answer.
 
@@ -608,32 +596,8 @@ def rank(term: str, found: list[Concept]) -> list[Concept]:
     return [one for _tier_number, one in scored]
 
 
-def find(term: str, limit: int = 10) -> int:
-    """Answer *is there already a thing for this?* in one call."""
-    found = cached_index()
-    hits = rank(term, found)
-    if not hits:
-        print(f'no concept matches "{term}" in {len(found)} concepts.')
-        print(
-            "If it does not exist, build it inline and name it: one consumer is not a concept yet."
-        )
-        return 0
-    print(f'{len(hits)} matching "{term}" of {len(found)} concepts\n')
-    for one in hits[:limit]:
-        where = f"{one.path}::{one.symbol}" if one.kind != "component" else one.path
-        print(f"{one.name} · {consumers_text(one.consumers)} · {where}")
-        print(f"    {one.purpose or '— no purpose line; say what it is for (ADR-0190 §2)'}")
-        if who_text := _who_text(one):
-            print(who_text)
-    if len(hits) > limit:
-        print(f'\n{len(hits) - limit} more; ARGS="--find {term} --limit 50" shows them')
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else "")
-    parser.add_argument("--find", metavar="TERM", help="ranked search over the index")
-    parser.add_argument("--limit", type=int, default=10, help="hits to print with --find")
     parser.add_argument(
         "--check", action="store_true", help="exit 1 when the concepts ledger is stale"
     )
@@ -652,15 +616,13 @@ def main(argv: list[str] | None = None) -> int:
         help="measure the working index (staged files) instead of HEAD; for a lane about to commit",
     )
     options = parser.parse_args(argv)
-    # `find` and `families` answer *what is in front of me right now*, so they read the working
-    # index; the two modes that decide green or write a tracked file measure the revision.
+    # `families` answers *what is in front of me right now*, so it reads the working index; the
+    # two modes that decide green or write a tracked file measure the revision.
     tree_source.WORKING_INDEX = options.worktree or bool(
-        options.find or options.families or options.families_py
+        options.families or options.families_py
     )
     if note := tree_source.unmeasured_note(ROOT, TEXT_SUFFIXES):
         print(note, file=sys.stderr)
-    if options.find:
-        return find(options.find, options.limit)
     if options.families:
         return families(cached_index())
     if options.families_py:

@@ -4,8 +4,8 @@ Reports only; it moves nothing. A family is two or more members sharing the last
 name — components by CamelCase (`Card`: `ReaderCard.svelte`, `SourceCard.svelte`) and Python
 modules by the last `_`-separated word of the filename stem (`plan`: `composition/plan.py`,
 `curated/editor/plan.py`, `curated/flow/plan.py`; `memo`: `breaks_memo.py`, `render_memo.py`). A
-shared word is the question "does this already exist?" that `make find TERM=<term>` cannot be
-asked until a lane knows the word.
+shared word is the question "does this already exist?" that no lane can ask until it knows
+the word.
 
 What it cannot see, and never claims: whether the shared word means the same concept (two
 `Sheet.svelte` can be one concept built twice or two unrelated sheets); dynamic imports or

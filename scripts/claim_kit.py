@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """What a claim prints: the four answers per path, and up to three verbs for what it claimed.
 
-Two of two reinstated lanes never ran `make find` before designing, and one found
+Two of two reinstated lanes never ran the concept lookup before designing, and one found
 the merge gate by `grep -rln` after twelve minutes of reading. The instruments worked; they were
 not on screen at the moment of need. A tool that must be remembered is a habit, and habits are
 the first thing lost under deadline. So the answers ride on the one command every lane types
@@ -14,7 +14,7 @@ before its first edit — `make lanes CLAIM="<paths>"` — one header per claime
       near    2 concept(s) of 2430 concept(s) indexed — Facts · …/facts.py::Facts (this file)
 
 **And the verbs, which is the part the record says was missing.** The claim kit is run by **4 of
-4** lanes and named none of the verbs they then needed (`ADOPTION.md`: `make find` 4 `not_known`,
+4** lanes and named none of the verbs they then needed (`ADOPTION.md`: the concept lookup 4 `not_known`,
 `make explain` 3, `make cost` 4) — presence was never the problem. So the same command ends with
 up to three commands chosen by the class of path the lane claimed, each with the question it
 answers:
@@ -44,7 +44,7 @@ the three ways the instruments it joins already lie:
 The four sources are the ones that already own each partition — `concepts.survey()` (what
 `scripts/who.py` reads), `verify_tally.owners_of()` (what the evidence gate reads),
 `seams.touched_seams()` (the typed `harness.toml` API `who.gates` reads) and
-`concepts.cached_index()` + `rank()` (what `make find` reads). This module joins and renders; it
+`concepts.cached_index()` + `rank()` (the concept ledger). This module joins and renders; it
 parses nothing of its own, so the four answers cannot drift from their owners.
 
 Standalone: `uv run python scripts/claim_kit.py <path>…` prints the same block.
@@ -248,7 +248,7 @@ def gate(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
 
 
 def near(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
-    """The nearest existing thing by concept: the ledger `make find` ranks."""
+    """The nearest existing thing by concept: the ledger `concepts.rank()` reads."""
     found = indexes.concepts
     out: dict[str, Answer] = {}
     for path in paths:
@@ -265,7 +265,7 @@ def near(indexes: Indexes, paths: list[str]) -> dict[str, Answer]:
             named,
             len(found),
             "concept(s) indexed",
-            f'ranked for "{term}"; `make find TERM=<word>` lists them',
+            f'ranked for "{term}"; `make search TERM=<word>` finds its spellings',
             total=len(hits),
         )
     return out
@@ -364,7 +364,7 @@ VERBS: tuple[Row, ...] = (
         skip=("README",),
         verbs=(
             Verb("fact", "ID=<id>", "does the path or number you cite still hold?"),
-            Verb("find", "TERM=<term>", "has this page already been written?"),
+            Verb("search", "TERM=<term>", "has this page already been written?"),
         ),
     ),
 )
