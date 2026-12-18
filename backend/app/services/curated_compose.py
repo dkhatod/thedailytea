@@ -31,7 +31,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.compose_families import OnStage
+from app.compose_families import OnStage, compose_workers
 from app.curated import fanout as fanout_mod
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
@@ -465,7 +465,7 @@ class CuratedComposeService:
         for entry in capped:
             source_id = source_by_item[str(entry["item_id"])]
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-        executor = fanout_mod.executor()
+        executor = fanout_mod.executor(compose_workers())
         with timed(on_stage, "compose.editorial"):
             variants = await self.editorial_set(
                 profile=profile,

@@ -15,7 +15,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, cast
 
-from app.compose_families import OnStage
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
@@ -47,7 +46,7 @@ from .arrangement_offer import CHOSEN, declined_offers
 from .axes import variant_reasons
 from .choices import Candidate, Composed, Variant
 from .errors import FlowError
-from .stage_timer import timed
+from .stage_timer import OnStage, timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 from .walk_reasons import _comparison as _comparison
 

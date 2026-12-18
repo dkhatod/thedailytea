@@ -9,10 +9,11 @@ is a compose job, never a candidate composition call.
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
-from app.compose_families import OnStage
+#: The one callback shape: family stage name and the aggregated milliseconds spent in it.
+OnStage = Callable[[str, int], None]
 
 
 @contextmanager
