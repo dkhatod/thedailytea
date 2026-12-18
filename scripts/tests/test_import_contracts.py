@@ -139,6 +139,21 @@ def test_a_different_representative_chain_to_the_same_target_keeps_the_signature
     assert import_contracts.signatures(singular) == import_contracts.signatures(FLOOR_BROKEN)
 
 
+def test_a_wrapped_line_reference_does_not_become_part_of_the_target() -> None:
+    """A narrow terminal wraps the line list onto a second line; the target module stays clean."""
+    output = (
+        "Probe broken contract BROKEN\n"
+        "Contracts: 15 kept, 1 broken.\n"
+        "Probe broken contract\n"
+        "---------------------\n"
+        "-   app.curated.facts.breaks -> app.curated.contracts.breaks (l.8, l.11, l.14, \n"
+        "l.17, l.20)\n"
+    )
+    assert import_contracts.signatures(output) == {
+        "Probe broken contract|app.curated.contracts.breaks"
+    }
+
+
 def test_a_clean_run_has_no_break() -> None:
     kept = (
         "The curated engine imports no app layer KEPT (4 ignored imports)\n"

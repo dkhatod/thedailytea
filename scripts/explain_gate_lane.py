@@ -102,8 +102,8 @@ LANE_GATES: tuple[Gate, ...] = (
             "stated as pre-existing"
         ),
         cost=(
-            "about 2.9 s warm when the row runs; 0.1 s when the selection skips "
-            "(16 Dec, this tree, `BASE=9b6d5adb5`)"
+            "0.32 s skipping on a clean tree; 1.14 s selected and green here; 7.03 s when the "
+            "base worktree is measured (18 Dec, this tree, `BASE=08386e4eb`)"
         ),
         when=(
             "inside `make verify-static-changed` and `make quick`'s static stage; run it alone "

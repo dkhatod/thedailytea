@@ -74,8 +74,9 @@ VERDICT = re.compile(r"^(?P<name>\S.*?) (?P<verdict>KEPT|BROKEN)(?: \(\d+ ignore
 UNDERLINE = re.compile(r"^-{3,}$")
 #: `-   app.curated.flow.page_air -> app.curated.styles (l.72)` — the edge that broke it.
 BULLET = re.compile(r"^-\s+(?P<chain>.+)$")
-#: The line number moves with every edit above it, so it is not part of the signature.
-LINE_SUFFIX = re.compile(r"\s*\(l\.\d+\)\s*$")
+#: Line references move with every edit above them and wrap across lines, so they are not part
+#: of the signature (`(l.36)`, or `(l.8, l.11, l.14, ` + `l.17, l.20)` on a narrow terminal).
+LINE_REF = re.compile(r"\s*\(l\..*$")
 #: Rich keeps bolding headings under `NO_COLOR=1` and a forced tty (the review ran the command
 #: in a terminal and saw `\x1b[1m<contract>\x1b[0m`), so strip every escape before parsing.
 #: The old parser lost both the heading and its underline and collapsed every broken contract to
@@ -87,7 +88,7 @@ def _target_module(chain: list[str]) -> str:
     """The final module on a printed chain: every hop joined, `(l.N)` stripped, last hop's right."""
     hops: list[str] = []
     for line in chain:
-        cleaned = LINE_SUFFIX.sub("", line.strip())
+        cleaned = LINE_REF.sub("", line.strip())
         hops.extend(part.strip() for part in cleaned.split("->") if part.strip())
     return hops[-1] if hops else ""
 
