@@ -93,6 +93,12 @@ def _r(value: float, digits: int = 4) -> float:
     return round(float(value), digits)
 
 
+def _lane(subject: str) -> str:
+    """The lane name a landing subject names, or "" — one match, narrowed for the type check."""
+    hit = LANE_RE.match(subject)
+    return hit.group(1) if hit else ""
+
+
 def derive_reviews(root: Path, ref: str, as_of: datetime) -> tuple[dict[str, Any], dict[str, Any]]:
     folder = root / LOCAL / "reviews"
     if not folder.is_dir():
@@ -193,7 +199,7 @@ def derive_git(root: Path, ref: str) -> dict[str, Any]:
     if not receipts:
         raise Unmeasured(f"NOT MEASURED: no chore(receipt) commit is an ancestor of {ref}")
     first = receipts[0]
-    landed_all = [LANE_RE.match(row[2]).group(1) for row in rows if LANE_RE.match(row[2])]
+    landed_all = [lane for lane in (_lane(row[2]) for row in rows) if lane]
     measured = rows[first + 1 :]
     landings_measured = sum(1 for row in measured if LANE_RE.match(row[2]))
     batches: list[dict[str, Any]] = []
@@ -201,7 +207,7 @@ def derive_git(root: Path, ref: str) -> dict[str, Any]:
     prev = first
     for index in receipts[1:]:
         segment = rows[prev + 1 : index + 1]
-        lanes = [LANE_RE.match(row[2]).group(1) for row in segment if LANE_RE.match(row[2])]
+        lanes = [lane for lane in (_lane(row[2]) for row in segment) if lane]
         fixes = [row[2] for row in segment if FIX_RE.match(row[2])]
         lane_ts = [row[1] for row in segment if LANE_RE.match(row[2])]
         suite = SUITE_RE.search(rows[index][2])
