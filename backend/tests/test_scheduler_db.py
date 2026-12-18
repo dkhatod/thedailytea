@@ -27,6 +27,7 @@ from app.services.scheduler import catchup_grace, schedule_due
 from app.worker import work_tick
 from tests.compose_fixtures import seed_profile
 from tests.feeds import FakeWeb, feed, sign_up
+from tests.scheduler_park import PARKED, park_due_profiles, unpark_profiles
 from tests.support import make_user
 
 pytestmark = pytest.mark.slow
@@ -215,47 +216,6 @@ def test_catchup_grace_has_a_floor() -> None:
 
 
 # --- End to end through work_tick -------------------------------------------
-
-
-#: Far enough that no test slot can reach it: a parked profile is not due.
-PARKED = datetime(2099, 1, 1, tzinfo=UTC)
-
-
-async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetime]]:
-    """Move every due profile out of reach in one statement; report what moved."""
-    async with database.session_factory() as session:
-        rows = (
-            await session.execute(
-                text("SELECT id, next_compose_at FROM profiles WHERE next_compose_at < :parked"),
-                {"parked": PARKED},
-            )
-        ).all()
-        if rows:
-            await session.execute(
-                text(
-                    "UPDATE profiles SET next_compose_at = :parked WHERE next_compose_at < :parked"
-                ),
-                {"parked": PARKED},
-            )
-            await session.commit()
-    return [(row[0], row[1]) for row in rows]
-
-
-async def unpark_profiles(database: Database, parked: list[tuple[uuid.UUID, datetime]]) -> None:
-    """Put the parked slots back exactly as they were."""
-    if not parked:
-        return
-    # One executemany, not a statement per row: a round trip each made teardown
-    # take seconds. Compare-and-set keeps a row changed while parked unchanged.
-    async with database.session_factory() as session:
-        await session.execute(
-            text(
-                "UPDATE profiles SET next_compose_at = :w"
-                " WHERE id = :i AND next_compose_at = :parked"
-            ),
-            [{"w": when, "i": paper_id, "parked": PARKED} for paper_id, when in parked],
-        )
-        await session.commit()
 
 
 @pytest.fixture(name="park")

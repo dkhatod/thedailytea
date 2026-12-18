@@ -20,7 +20,9 @@ Worklog: `evidence/worklogs/lanes/base-reds-3.md`. No push; the wide gates named
   scripting disabled and the fake API accepts the desks write.
 - Pre-existing base red surfaced by verify-changed: scheduled `ingest` jobs without a payload
   trigger defaulted to `manual`, skipping the `now - lead` freshness window; the worker now
-  defaults an ingest job's missing trigger to `schedule`.
+  defaults an ingest job's missing trigger to `schedule`. Scheduler tests park NULL-slot
+  leftover profiles too (`tests/scheduler_park.py`) so the fixed scheduled ingest cannot run
+  another test's leftover paper.
 - Touching `backend/app` turns on the vulture @60 ratchet; the merged floor's 8 new findings are
   framework-route / test-facing false positives, triaged in `backend/vulture_whitelist.py`.
   Declared its argv consumer in `harness.toml [[visibility.data_edges]]` so verify-changed
