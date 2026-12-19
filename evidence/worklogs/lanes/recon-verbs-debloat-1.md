@@ -23,7 +23,7 @@ superseding verb used by ≥2 lanes. Floor measured first: `make explain ARGS=--
 
 ## 2. The recon that paid, and the recon that did not
 
-Paid: counting the verbs over the lane corpus and reading callers before editing — 72 files
+Paid: counting the verbs over the lane corpus and reading callers before editing — 60 files
 touched (`claim_kit` printed `make find TERM=`; `verify_changed` printed `make owns TERM=`;
 `trial_report` counted them; `parameter_inputs` ran `owns.py`; `selftest.toml` held three rows;
 `vocab.py` failed 11 pages naming `make find`). Did not pay: memguard queue on `make lane-start` /
@@ -31,43 +31,55 @@ touched (`claim_kit` printed `make find TERM=`; `verify_changed` printed `make o
 
 ## 3. Decisions, and what decided them
 
-**Retired (target + callers + docs + tests, no aliases):** `make find` (219/229 lane logs name it;
-214 rows read `not_used` 110 / `not_known` 73 / `not_needed` 31, 5 `wrong_shape`; scorecard 2 of 92
-runs; 0 guarded receipts → B/D ≥3 lanes); `make owns` and `make measure` (1/229 log each,
-`not_used`, never in the §10 template, only invoker their selftest row → superseded by `make search`
-+ the concept ledger); `make lake` (duplicate alias: `adoption`'s recipe verbatim, and `adoption`
-runs in every `make selftest` — 15 lane logs — and in `followups-1` → superseded, used ≥2 lanes).
+**Retired (target + callers + docs + tests, no aliases):** `make find` (219/229 floor lane logs
+name it; 218 carry a §10 row — `not_used` 110 / `not_known` 73 / `not_needed` 31, plus 4
+`wrong_shape`; scorecard 2 of 92 guarded runs; 0 guarded receipts → B/D ≥3 lanes, rule met);
+`make lake` (duplicate alias: `adoption`'s recipe verbatim, and `adoption` runs in every `make
+selftest` — 15 floor lane logs name `make selftest` — and `followups-1.md` names it → superseding
+verb `make adoption` used ≥2 lanes, rule met). **`make owns` and `make measure` were restored by
+`recon-verbs-debloat-1-pass2`**: the retirement rule was not met — each appears in 1 of 229 floor
+lane logs (`not_used`, blind-selection-edges-pass2.md) and 0 guarded receipts ever; no superseding
+verb reached ≥2 lanes for the questions they answer (`make search`: 1/229, a §10 `not_needed` row,
+0 guarded runs; `make concepts`: 8/229 mentions, 2 with exit-0 `--write` LOG rows, the ledger not
+a lookup for "which module owns this word" / "which command prints a number"). Restored: recipes +
+targets, `scripts/owns.py`, `owns_index.py`, `measure.py`, `explain_discovery_pages.py`, their
+tests, the `selftest.toml` + `parameter_proofs.toml` instruments and proof, explain/provenance
+rows, trial-report tools, and the `make owns TERM=` plan line.
 `concepts.py` stays for `make concepts` (`--find`, `find()`, `_who_text()`, `--limit` go; `rank()`
 stays for the claim kit). Untouched: `make search`, `make lanes`, `make explain ARGS=--map`, planned
 `make where`. `selftest.toml` got a `concepts` row in the retired `find` slot (`make concepts` runs
-`concepts.py`); `parameter_proofs.toml` lost the `owns` instrument with its proof and witness row.
+`concepts.py`).
 
 **§10 relaxed** (`harness/devx/worklog_lint.py`): a block needs ≥1 row (tool considered + why not)
 **or** one line `none needed: <why>`; the mandatory per-verb row check is deleted and `KIT` is the
-four verbs. Existing logs stay valid (`log-lint`: 217 blocks, 0 red). `WORKLOG.md` §10 and
-`HOWTO-report.md` updated.
+four old kit verbs minus the retired `make find` (`explain`, `cost`, `verdict`, `lanes`) — a
+coverage count, not a list a lane owes. Existing logs stay valid (`log-lint`: 218 enforced, 0 red
+at the pass-2 tip). `WORKLOG.md` §10 and `HOWTO-report.md` say what `KIT` is.
 
 **Fresh-clone recipe** (doc only, no new target, nothing in `scripts/`): `docs/harness/HOWTO-tooling.md`
 §"A fresh clone, CI-like — five commands, no new target": `git clone` → `fetch_core_models.py` →
 `make setup ARGS='--no-input --db local --test-db docker'` (or `--db none --test-db skip`) →
 `make verify-changed BASE=origin/main` → `make land-check BASE=origin/main`.
 
-**Inventory honesty:** 4 scripts deleted (209 → 205: `owns.py` 389, `owns_index.py` 592, `measure.py`
-653, `explain_discovery_pages.py` 31) + `test_owns.py` 237, `test_measure.py` 160; `scripts.toml`
-`ceiling` 209 → 205 (never raised), `base_ceiling` 186; `scripts_inventory.json` rewritten; ledger
-re-derived (1142 shared of 2627).
+**Inventory honesty:** no script deleted (208 `scripts/*.py` before and after; the pass-1
+deletion of `owns.py` 389, `owns_index.py` 592, `measure.py` 653, `explain_discovery_pages.py` 31
+was reverted by pass 2, with `test_owns.py` 237 and `test_measure.py` 160); `scripts.toml`
+`ceiling` 209, `base_ceiling` 186, EXPECTED 208; `scripts_inventory.json` rewritten; ledger
+re-derived (1142 shared of 2636).
 
 ## 4. Verification
 
 Owning tests green (counts in the report): `test_concepts`, `test_check_examples`,
 `test_lanes_claim_verbs`, `test_claim_kit`, `test_trial_report`, `test_verify_changed`,
 `test_explain*`, `test_tool_inventory`, `test_adoption`, `test_parameter_proofs`,
-`test_blind_inventory`, `test_scripts_inventory`, `test_worklog_lint`. `explain ARGS=--map`:
-**117 → 113 targets**, alias 3 → 2, non-gates 76 → 73, queue 32 → 31, 0 unclassified. `vocab.py`:
-11 red → **0** (47 admitted absent); `check_doc_citations`: 0. `rederive.py`: every pin matches
-(census 102, sizes, inventory, EXPECTED 204, reachable 354/8/1/0, quotes, report, stamps). Walls:
-sabotage **69/69 BITE**, parameter-proofs 16/16, scenarios 49, parity 77 passed. `log-lint`: §10 0
-red, LOG 0 red (219 enforced).
+`test_blind_inventory`, `test_scripts_inventory`, `test_worklog_lint`, `test_owns`,
+`test_measure`. `explain ARGS=--map`: **117 → 115 targets**, alias 3 → 2, non-gates 76 → 75,
+queue 32 → 31, 0 unclassified. `vocab.py`: 11 red → **0**, **51 planned (admitted absent)** at the
+pass-1 tip (not 47; 47 after the pass-2 restore, when the four owns/measure mentions became live);
+`check_doc_citations`: 0. `rederive.py`: every pin matches (census 104, sizes, inventory, EXPECTED
+208, reachable 358/8/1/0, quotes, report, stamps). Walls: sabotage **69/69 BITE**, parameter-proofs
+17/17, scenarios 49, parity 77 passed. `log-lint`: §10 0 red, LOG 0 red (**218 enforced** §10 /
+**220** LOG; not 219 §10).
 
 ## 5. Deletion-queue triage (31 rows, evidence only)
 
@@ -98,18 +110,19 @@ left as history, admitted as retired where `vocab.py` enforces them.
 
 ## 8. Handoff
 
-`make find`, `make owns`, `make measure`, `make lake` are gone — use `make search TERM=<pattern>`,
-`make concepts ARGS=--families`, `make adoption`; §10 is one row per tool considered or `none needed:
-<why>`; fresh-clone recipe in `docs/harness/HOWTO-tooling.md`.
+`make find` and `make lake` are gone — use `make search TERM=<pattern>`, `make concepts
+ARGS=--families`, `make adoption`; `make owns TERM=<word>` and `make measure TERM=<noun>` are live
+again (§3). §10 is one row per tool considered or `none needed: <why>`; fresh-clone recipe in
+`docs/harness/HOWTO-tooling.md`.
 
 ## 9. Honest numbers
 
-**−2344 net** tracked lines (73 changed, +516 / −2860). Targets **117 → 113**; queue **32 → 31**;
-aliases **3 → 2**; non-gates **76 → 73**; scripts/ceiling **209 → 205**; §10 rows per log **5 → 0–n**.
-Unevidenced: minutes saved per lane from removing the verbs.
+**+180 net** tracked lines vs the floor (60 changed, +633 / −453; pass 2 restored owns/measure).
+Targets **117 → 115**; queue **32 → 31**; aliases **3 → 2**; non-gates **76 → 75**; scripts/ceiling
+**209 → 209**; §10 rows per log **5 → 0–n**. Unevidenced: minutes saved per lane from removing them.
 
 ## 10. Tools I did not use, and why
 
 - `make lane-start` — `blocked`: queued on memguard behind other lanes; wrote the LOG block by hand.
 - `make log-lint` — ran `harness/devx/worklog_lint.py` directly for the same reason (0 red, 217).
-- `make find`/`make owns`/`make measure` — `not_present`: retired on this lane, which is the work.
+- `make find` — `not_present`: retired on this lane, which is the work.
