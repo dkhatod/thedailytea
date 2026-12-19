@@ -87,10 +87,23 @@ def strip_lead_shape(item: ItemFacts) -> ItemFacts:
     return item.model_copy(update={**updates, "body": body})
 
 
-def pictures_from_plans(
+def bundle_pictures(bundle: dict) -> list[dict]:
+    return [
+        primitive
+        for frame in bundle["frames"]
+        if frame["plan"] is not None
+        for page in frame["plan"]["pages"]
+        for primitive in page["primitives"]
+        if primitive["type"] == "picture"
+    ]
+
+
+def pictures_by_day(
     plans: Sequence[tuple[str, Any, Sequence[ItemFacts]]],
-) -> dict[str, Picture]:
-    out: dict[str, Picture] = {}
-    for _name, _plan, pool in plans:
-        out.update(by_address(pool))
+) -> dict[str, dict[str, Picture]]:
+    out: dict[str, dict[str, Picture]] = {}
+    for name, _plan, pool in plans:
+        day = out.setdefault(name, {})
+        for url, picture in by_address(pool).items():
+            day.setdefault(url, picture)
     return out

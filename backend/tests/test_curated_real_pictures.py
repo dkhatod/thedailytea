@@ -20,6 +20,7 @@ from app.curated.styles import load_style
 from tests.picture_corpus_facts import (
     PAPER_ART,
     addresses,
+    bundle_pictures,
     by_address,
     find_picture,
     owned,
@@ -67,18 +68,6 @@ def _with_unsized_row(shape: str) -> Style:
             + [PictureStretch(picture_kind="unspecified", shrink=0.6, grow=1.6, aspect=shape)]
         }
     )
-
-
-def _pictures(bundle: dict) -> list[dict]:
-    """Every picture primitive in every frame of one bundle."""
-    return [
-        primitive
-        for frame in bundle["frames"]
-        if frame["plan"] is not None
-        for page in frame["plan"]["pages"]
-        for primitive in page["primitives"]
-        if primitive["type"] == "picture"
-    ]
 
 
 def _src_on(bundle: dict, page_n: int, frame_id: str = "a4") -> list[str]:
@@ -151,7 +140,7 @@ def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states(
     assert bundle is not None, f"the corpus does not hold {DAY}"
     pool = next(one[2] for one in real_days if one[0] == DAY)
     by_url = by_address(pool)
-    pictures = _pictures(bundle)
+    pictures = bundle_pictures(bundle)
     assert pictures, "the day draws pictures"
     wrong: list[tuple[str, int, int, int]] = []
     for one in pictures:

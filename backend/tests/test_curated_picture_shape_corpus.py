@@ -16,7 +16,7 @@ from app.curated.contracts.facts import Picture
 from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
 from app.curated.styles import load_style
-from tests.picture_corpus_facts import PAPER_ART, find_picture, pictures_from_plans
+from tests.picture_corpus_facts import PAPER_ART, find_picture, pictures_by_day
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
 
@@ -51,18 +51,17 @@ def real_bundles(request: pytest.FixtureRequest) -> dict[str, dict[str, Any]]:
 
 
 @pytest.fixture(scope="session")
-def real_pictures() -> dict[str, Picture]:
-    """The shape facts behind the primitives, read once for both crop probes."""
-    return pictures_from_plans(real_day_plans())
+def real_pictures() -> dict[str, dict[str, Picture]]:
+    """The shape facts behind the primitives, per day, read once for both crop probes."""
+    return pictures_by_day(real_day_plans())
 
 
 def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
-    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
+    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, dict[str, Picture]]
 ) -> None:
     bundles = real_bundles
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
-    pictures = real_pictures
     over: list[tuple[str, int, str, float]] = []
     unknown = 0
     drawn = 0
@@ -78,19 +77,19 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
                         continue
                     if (part.get("src") or "").startswith(PAPER_ART):
                         continue
-                    picture = find_picture(pictures, part.get("src") or "")
+                    picture = find_picture(real_pictures.get(name, {}), part.get("src") or "")
                     if picture is None:
                         unknown += 1
                         continue
                     if picture.shape is None or picture.shape.aspect is None:
-                        # No stated size: the frame takes the style's row for the kind, and
-                        # there is no aspect to compare. Counted, never called cropped.
+                        unsized += 1
+                        continue
+                    if picture.shape.unmeasured:
                         unsized += 1
                         continue
                     drawn += 1
                     spent = crop_spent(picture, part["w_px"], part["h_px"])
-                    whole = picture.shape.whole or picture.shape.unmeasured
-                    allowed = CROP_FLOOR if whole else CROP_BUDGET
+                    allowed = CROP_FLOOR if picture.shape.whole else CROP_BUDGET
                     if spent > allowed:
                         over.append((name, page["n"], picture.url or "", round(spent, 4)))
     # Every drawn picture must be found in the facts: an unmatched address would skip a frame.
@@ -101,7 +100,7 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
 
 @pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
 def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
-    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
+    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, dict[str, Picture]]
 ) -> None:
     """A probe cannot claim 0% crop for a picture whose aspect it never read.
 
@@ -113,7 +112,6 @@ def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
     style = load_style()
-    pictures = real_pictures
     without_crop: list[tuple[str, int, str, str]] = []
     unmeasured_crop: list[tuple[str, int, str, float]] = []
     seen_unmeasured = 0
@@ -125,7 +123,7 @@ def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
                         continue
                     if (part.get("src") or "").startswith(PAPER_ART):
                         continue
-                    picture = find_picture(pictures, part.get("src") or "")
+                    picture = find_picture(real_pictures.get(name, {}), part.get("src") or "")
                     if picture is None:
                         continue
                     _aspect, source = aspect_and_source(style, picture)
