@@ -1,0 +1,104 @@
+# pr-base-floor-compare-1 — work log
+
+## LOG
+
+```jsonl
+{"t": "2026-12-18T23:40:00Z", "stamp": "observed", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "cd /tmp/wt-land78 && make verify-changed BASE=db5085eb3", "exit": 2, "why": "reproduce PR #129: static red after 14.8 s, check_comments 8389 unmarked"}
+{"t": null, "stamp": "none", "cmd": "cd /tmp/wt-land78 && uv run python /tmp/wt-pbfc1/scripts/land_floor.py --compare-base db5085eb3 --pr-base db5085eb3", "exit": 0, "why": "derivation on the real tree: 8b4a44baa (the land-77 receipt)"}
+{"t": null, "stamp": "none", "cmd": "cd /tmp/wt-pbfc1 && uv run python scripts/land_floor.py --compare-base db5085eb3 --pr-base db5085eb3", "exit": 0, "why": "at this lane's commit: 746ebe584 (the land-78 receipt)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_land_floor.py harness/tests/test_verify_jobs_floor.py harness/tests/test_verify_jobs.py harness/tests/test_verify_jobs_browser.py harness/tests/test_ci_names_the_size_gate.py", "exit": 0, "why": "18 passed; 2 workflow pins red when verify.yml is reverted to 746ebe584"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 746ebe584", "exit": 0, "why": "static_delta PASS: ruff 0, format 0, pyrefly 0, sizes 0 introduced"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py && uv run python scripts/context_map.py --write", "exit": 0, "why": "pins re-derived for a new live module (live 359 -> 360)"}
+```
+
+## 1. Where I started, and why there
+
+Brief `pr-base-floor-compare-1`, `origin/land/final5` @ `746ebe584` in `/tmp/wt-pbfc1`, floor
+`746ebe584`. Started at `scripts/land_floor.py`'s question: which sha does a PR run's
+`make land-check` compare against. Read `.github/workflows/verify.yml` (`COMPARE_BASE`,
+`Landing floor`, the seam gate, the shadow row), `scripts/land_check.py`, and the existing pins
+`harness/tests/test_verify_jobs.py` + `harness/tests/test_ci_names_the_size_gate.py`.
+
+## 2. The recon that paid, and the recon that did not
+
+Paid: `git log --format='%H %s' --grep='^chore(receipt)'` on this history — it showed **two**
+receipt families, `chore(receipt): land-suite green at this tree` (the floor) and
+`chore(receipt): walls green at this tree` (`fc47ac0f1`, between the land-77 and land-78 receipts).
+A `^chore(receipt)` match, which `scripts/workflow_eval.py` uses for its own question, would take
+the walls receipt as the floor; the brief's narrower subject is the right one, and it is pinned.
+Paid: reading `harness/tests/test_ci_names_the_size_gate.py` before editing — it pinned the floor
+step's executed line as `make land-check BASE="$COMPARE_BASE"`, so the change needed its owner
+updated in the same commit rather than a red left behind.
+Did not pay: reading `scripts/verdict_base.py` / `scripts/base_refusal.py` for a reusable seam — both
+answer a *lane's* base from the claim ledger and are bound to the repo `ROOT` at import, so neither
+is a git-fixture-testable owner for a CI derivation.
+
+## 3. Decisions, and what decided them
+
+**The floor is the nearest land-suite receipt that is a strict ancestor of the checked-out head**
+(`git log --topo-order --format='%H\t%s' <head>^`, first subject match). The brief's spelling —
+the *second* receipt in the list — is the same answer when the head is itself a receipt (746ebe584
+-> 8b4a44baa) and the wrong one on a lane branch whose head is a work commit above the receipt
+(it would skip the last landed floor). `HEAD^` makes both cases one rule; the fallback (no receipt
+ancestor at all, or one receipt with no parent) is the PR base, printed with why.
+**One owner, `scripts/land_floor.py`**, called from the floor step with `--compare-base`
+(`COMPARE_BASE`) and `--pr-base` (`github.event.pull_request.base.sha`, empty on a push). A push
+run returns `COMPARE_BASE` unchanged, so nothing about the push floor moved. `uv run python` in the
+step is an argv-position edge, so the module is `live` (reachable 359 -> 360) with no pin row.
+**Seam gate and shadow row untouched**: both ask what *this* diff changed.
+
+## 4. Dead ends, with their price
+
+- Putting the pin in `harness/tests/test_verify_jobs.py`: that file is at its recorded budget
+  (151/151) and `static_delta` redded on it (`sizes: 1 introduced`); ~4 minutes to move it to a new
+  sibling `harness/tests/test_verify_jobs_floor.py`. Not a ceiling raise.
+- Writing the derivation as a workflow one-liner: a `sed -n 2p` on `git log --grep` is one pipe but
+  untestable on a real git fixture without copying the shell, so the tested helper won.
+
+## 5. What I could not find
+
+No existing owner for "the last landed floor" — `scripts/workflow_eval.py::RECEIPT_RE` is the only
+receipt pattern in code and it is broader (walls receipts) and answers a different question
+(batch sizes). No make target was added: the brief needs none.
+
+## 6. Where I waited
+
+`make land-check BASE=8b4a44baa` in `/tmp/wt-land78` (the land-78 delta's owner-tests selection)
+— the only long run; every other command was under 16 s.
+
+## 7. What I would delete, and what I would keep
+
+The `--compare-base` flag name: `COMPARE_BASE` is the workflow's own word and the seam's base, so
+the flag that says "what the workflow already has" should keep it. Keep `--pr-base`'s empty-on-push
+contract: it is the one bit that tells a push run from a PR run without reading GitHub's event name.
+
+## 8. What I would tell the next lane, in three lines
+
+A floor is a land-suite receipt subject, not any `chore(receipt)` — `fc47ac0f1` (walls) is not a
+floor and sits inside the land-78 range. `HEAD^` is the whole derivation: strict ancestor makes a
+receipt head and a work-commit head one rule. `test_verify_jobs.py` is full at 151 — new workflow
+pins go in a sibling file, not a budget raise.
+
+## 9. Honest numbers
+
+- `verify-changed --base db5085eb3` at `746ebe584`: static red after **14.8 s**, **8389** unmarked
+  comments (brief measured 13.8 s / 8389) (evidenced).
+- `scripts/land_floor.py` at `746ebe584` -> `8b4a44baa`; at this lane's commit -> `746ebe584`
+  (evidenced).
+- Owning tests: 18 passed in 1.5 s; 2 red with `verify.yml` reverted to `746ebe584` (evidenced).
+- `static_delta --base 746ebe584`: 0 introduced, 4 checks (evidenced).
+- `check_comments --changed 746ebe584`: 0 unmarked (evidenced).
+- Effort: ~35 minutes of lane work to the first commit, ~20 more for the land-check proof
+  (evidenced for the timings above, unevidenced for the effort split).
+
+## 10. Tools I did not use, and why (an enum, not a feeling)
+
+- make find — not_used (the brief named the files; the only open question was a receipt pattern, answered by `git log`)
+- make explain — not_used (no red gate to explain) + note: static_delta named its own sizes row
+- make cost — not_used (longest command 1200 s-capped land-check, which is the owner's own cap)
+- make verdict — not_used (no suite-wide run started in this lane)
+- make lanes CLAIM — not_used (single-lane worktree, no overlapping edit)
+
+Not lane-tool rows: OptMem skipped per the brief; `make land-suite` / `make verify-fast` forbidden
+in a lane; no merge or push.

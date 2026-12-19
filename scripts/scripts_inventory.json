@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 210,
+  "count": 211,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -14,6 +14,7 @@
         "tests": [
           "backend/tests/test_migrate.py",
           "scripts/edition_reel/tests/test_page_shots.py",
+          "scripts/tests/test_land_floor.py",
           "scripts/tests/test_rederive_docs.py",
           "scripts/tests/test_scripts_package.py"
         ],
@@ -2301,6 +2302,31 @@
       "reached": {
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
+      },
+      "last_change": "2026-12-18"
+    },
+    "land_floor": {
+      "role": null,
+      "owner": null,
+      "lines": 69,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_land_floor.py"
+        ],
+        "docs": [
+          "docs/harness/LANDING.md"
+        ],
+        "ci": [
+          ".github/workflows/verify.yml"
+        ]
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_land_floor.py",
+      "reached": {
+        "state": "live",
+        "via": ".github/workflows/verify.yml"
       },
       "last_change": "2026-12-18"
     },
