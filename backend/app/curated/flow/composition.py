@@ -24,8 +24,7 @@ from app.curated.contracts.form_route import (
     passes_predicate,
     resolve_fact,
 )
-from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
-from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
+from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .composition_checks import with_furniture
@@ -36,7 +35,9 @@ from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 from .form_method import Arrangement, arrange, house_night
 from .form_primitives import _desk, _floors, _groups, band_height
-from .plan import desk_of_group, palette_for_look
+from .plan import palette_for_look
+from .route_item_pages import mark_batch_items
+from .route_item_pages import replace_desk_pages as _replaced
 from .shape_layout import ShapeResult
 
 
@@ -303,34 +304,7 @@ def _draw_desk(
         )
         validate_form_marks(primitives)
         marked.append(page.model_copy(update={"primitives": primitives, "desk": route.desk_id}))
-    # A route whose entries are stated batches (a franchise's aired episodes) prints one band
-    # for them: the band carries no per-item primitive, so the page states the source item
-    # ids it represents. The critic's once rule and the contents read those ids.
-    represented = [
-        item_id
-        for entry in entries
-        if entry.batch is not None
-        for item_id in entry.batch.item_ids
-    ]
-    if represented and marked:
-        planned = {
-            *(feature.item_id for feature in editorial.features),
-            *editorial.order,
-            *(line.item_id for feature in editorial.features for line in feature.also),
-            *(item for pair in editorial.pairings for item in pair.item_ids),
-            *(item for group in editorial.rundown for item in group.item_ids),
-            *editorial.coming_up,
-            *(item for more in editorial.rundown_more for item in more.item_ids),
-            *(item for desk in editorial.desks for item in desk.item_ids),
-        }
-        ids = [one for one in dict.fromkeys(represented) if one in planned]
-        feature_ids = {feature.item_id for feature in editorial.features}
-        marked[0] = marked[0].model_copy(
-            update={
-                "feats": [one for one in ids if one in feature_ids],
-                "rids": [one for one in ids if one not in feature_ids],
-            }
-        )
+    mark_batch_items(editorial, entries, marked)
     return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings)
 
 
@@ -631,103 +605,3 @@ def _refusal(
 def _kept(plan: PagePlan, route: RouteSelection, refusals: list[Reason]) -> PagePlan:
     """No rung fits: the pour's own pages print, and the paper states why it kept them."""
     return plan.model_copy(update={"findings": [*plan.findings, *refusals]})
-
-
-def _replaced(plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[Reason]) -> PagePlan:
-    """The desk's sheets replace only the material they print; every other page is kept.
-
-    The sheets stand where the desk printed: at its first page. A desk the pour gave no page
-    (nothing to list because the composition took it all) stands before the paper's own back
-    matter, so a department never lands in front of the cover or behind the colophon. A desk
-    whose pages hold items outside this route's entries keeps those items: the route replaces
-    what it drew, never the whole department. Page numbers and reading order are the merged
-    plan's. An untouched page keeps its own air.
-    """
-    pages = plan.pages
-    replaced: set[str] = set()
-    for sheet in sheets:
-        replaced.update(sheet.feats)
-        replaced.update(sheet.rids)
-        replaced.update(one.item_id for one in sheet.primitives if one.item_id)
-    at = next((index for index, page in enumerate(pages) if page.desk == desk), None)
-    if at is None:
-        at = next(
-            (
-                index
-                for index, page in enumerate(pages)
-                if page.role in ("back-cover", "colophon") or page.section in BACK_MATTER_SECTIONS
-            ),
-            len(pages),
-        )
-    kept: list[Page] = []
-    insert_at: int | None = None
-    for index, page in enumerate(pages):
-        if index == at:
-            insert_at = len(kept)
-        if page.desk == desk:
-            remaining = (
-                set(page.feats) | set(page.rids) | {one.item_id for one in page.primitives if one.item_id}
-            ) - replaced
-            if not remaining:
-                continue
-            kept.append(
-                page.model_copy(
-                    update={
-                        "primitives": [
-                            one
-                            for one in page.primitives
-                            if not (one.item_id and one.item_id in replaced)
-                        ],
-                        "feats": [one for one in page.feats if one not in replaced],
-                        "rids": [one for one in page.rids if one not in replaced],
-                    }
-                )
-            )
-            continue
-        if page.desk:
-            kept.append(
-                page.model_copy(
-                    update={
-                        "primitives": [
-                            one
-                            for one in page.primitives
-                            if desk_of_group(one.group_id or "") != desk
-                        ],
-                    }
-                )
-            )
-            continue
-        parts = [
-            part
-            for part in page.primitives
-            if not (part.item_id and part.item_id in replaced)
-            and desk_of_group(part.group_id or "") != desk
-        ]
-        if not parts and not (set(page.feats + page.rids) - replaced):
-            continue
-        kept.append(
-            page.model_copy(
-                update={
-                    "primitives": parts,
-                    "feats": [one for one in page.feats if one not in replaced],
-                    "rids": [one for one in page.rids if one not in replaced],
-                }
-            )
-        )
-    if insert_at is None:
-        insert_at = len(kept)
-    merged = [*kept[:insert_at], *sheets, *kept[insert_at:]]
-    numbered = [
-        page.model_copy(update={"n": number}) for number, page in enumerate(merged, start=1)
-    ]
-    return plan.model_copy(
-        update={
-            "pages": numbered,
-            "reading_order": [
-                PrimitiveRef(page_n=page.n, index=index)
-                for page in numbered
-                for index in range(len(page.primitives))
-            ],
-            "findings": [*plan.findings, *findings],
-        }
-    )

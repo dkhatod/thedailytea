@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import ALSO_PRINT_LIMIT, EditorialPlan, Ledger, LedgerNumber
+from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber
 from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
@@ -29,6 +29,9 @@ from .keyed import Keyed
 from .more_cuts import CutRow
 from .more_cuts import by_item as cuts_by_item
 from .more_cuts import rows as cut_rows
+from .more_held import Held as _Held
+from .more_held import committed as _committed
+from .more_held import held as _held
 from .printed import PrintedIds
 from .source_lines import batch_words
 
@@ -96,16 +99,6 @@ class MoreEntries:
     def for_desk(self, desk_id: str) -> int:
         """How many rows the back prints for one desk: what its front's "+N more" counts."""
         return sum(1 for entry in self.entries if entry.desk_id == desk_id)
-
-
-@dataclass(frozen=True)
-class _Held:
-    """One candidate: the reason it is owed and where it stands in the plan's order."""
-
-    item_id: str
-    desk_id: str
-    rank: int
-    why: str
 
 
 def collect_more(
@@ -500,51 +493,6 @@ def _cause(source: str, sources: Sequence[str], per_source: Mapping[str, int]) -
     return "over_page"
 
 
-def _committed(plan: EditorialPlan) -> list[str]:
-    """The story members the edition placed under a principal: they print once, so More
-    holds them before the optional remainder the ledger offers."""
-    return [
-        line.item_id
-        for feature in plan.features
-        for line in (feature.also or ())[:ALSO_PRINT_LIMIT]
-    ]
-
-
-def _held(
-    ledger: Ledger,
-    spilled: Mapping[str, LedgerNumber],
-    printed: frozenset[str] | set[str],
-    desk_of: Mapping[str, str],
-    pool: Sequence[str],
-    *,
-    committed: Sequence[str] = (),
-) -> list[_Held]:
-    """Every plan item the composed paper did not print, in the plan's own reading order."""
-    owed: dict[str, _Held] = {}
-    # A story member the edition commits to (its principal's ALSO line is its one place) is
-    # held first: an optional capped remainder must never take its row on the back page.
-    for item_id in committed:
-        if item_id in printed or item_id in owed:
-            continue
-        owed[item_id] = _Held(item_id, desk_of.get(item_id, ""), len(owed), "held_by_fitter")
-    # The ledger's own `item_ids` are the desk's ranked order (best first): that is the
-    # strength the editor already stated, so it is the rank the back chooses by.
-    for desk_id, numbers in _groups(ledger, spilled).items():
-        for number in numbers:
-            why = "capped_by_front" if number.key.endswith(".spilled") else "spilled_by_desk"
-            for item_id in number.item_ids:
-                if item_id in printed or item_id in owed:
-                    continue
-                owed[item_id] = _Held(item_id, desk_of.get(item_id, desk_id), len(owed), why)
-    # A fitter can hold a plan item without any ledger count. It is still owed a row, after
-    # everything the counts state, in the plan's own reading order.
-    for item_id in pool:
-        if item_id in printed or item_id in owed:
-            continue
-        owed[item_id] = _Held(item_id, desk_of.get(item_id, ""), len(owed), "held_by_fitter")
-    return sorted(owed.values(), key=lambda candidate: candidate.rank)
-
-
 def _budget(held: Sequence[_Held], rows: int) -> dict[str, int]:
     """How many rows each desk gets: its share of the page, one at least, never all of it.
 
@@ -664,19 +612,6 @@ def _desk_of(plan: EditorialPlan) -> dict[str, str]:
         for item_id in desk.item_ids:
             routed.setdefault(item_id, desk.desk_id)
     return routed
-
-
-def _groups(ledger: Ledger, spilled: Mapping[str, LedgerNumber]) -> dict[str, list[LedgerNumber]]:
-    """The desk counts that point here, capped fronts first, in ledger key order."""
-    out: dict[str, list[LedgerNumber]] = {}
-    numbers = {**ledger.numbers, **spilled}
-    for key in sorted(numbers):
-        number = numbers[key]
-        if not key.startswith("desk.") or number.destination != "More" or not number.item_ids:
-            continue
-        desk_id = key.split(".", 2)[1]
-        out.setdefault(desk_id, []).append(number)
-    return out
 
 
 def unprinted_pool(plan: EditorialPlan) -> list[str]:

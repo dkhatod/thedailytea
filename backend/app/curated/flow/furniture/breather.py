@@ -26,14 +26,14 @@ from ..columns import Item
 from ..exhibit import src_key
 from ..pieces import block_item, item_words, picture_aspect
 from ..section_types import Built, Section
+from .breather_sections import OPENER as OPENER
+from .breather_sections import opener_page
 
 #: The block a picture rest prints, and the block a quote rest prints: one each, in the style.
 PLATE = "breather-plate"
 QUOTE = "breather-quote"
 #: The section's own name and id, for the plan's page.
 SECTION = "breather"
-#: The feature opener page the rest becomes when the run has no still and no quote.
-OPENER = "opener"
 
 
 def breather(
@@ -400,30 +400,6 @@ def with_rest(sections: Sequence[Section], rest: Section | None, slot: str) -> l
     # follows, so the desk order and the desk-owned page checks read one desk per section.
     rest = replace(rest, desk_id=sections[index].desk_id)
     return [*sections[: index + 1], rest, after, *sections[index + 2 :]]
-
-
-def opener_page(section: Section) -> Section | None:
-    """The next article's own head on a page of its own (owner decision 17).
-
-    The whole head MOVES here: the article keeps its body and prints no head again, so every
-    word on the page is the article's own and prints once. The block is the one the article
-    already built (`article-head`, or a story's plate head), never a second vocabulary.
-    """
-    if not section.head or not section.features:
-        return None
-    return Section(
-        name=OPENER,
-        section_id=OPENER,
-        items=(),
-        head=tuple(section.head),
-        # The feature keeps its claim: the running head names its section and the length of
-        # the article the page opens, exactly as a body page of that article would.
-        features=tuple(section.features),
-        starts_page=True,
-        air=True,
-        stream=False,
-        desk_id=section.desk_id,
-    )
 
 
 def _page_px(state: Built) -> tuple[int, int] | None:

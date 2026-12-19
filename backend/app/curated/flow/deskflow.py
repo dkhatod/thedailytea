@@ -26,6 +26,7 @@ from . import program, templates
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
+from .desk_ids import desk_item_ids as _desk_item_ids
 from .desk_words import section_id
 from .desks import (
     DESK_BLOCK_PX,
@@ -416,18 +417,6 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
         )
         return module, [one for one in ids if one != item_id]
     return None, ids
-
-
-def _desk_item_ids(state: Built, desk: DeskPlan) -> list[str]:
-    """Every item the desk owns, in the plan's reading order, once each."""
-    order = [*state.plan.order, *desk.item_ids]
-    seen: set[str] = set()
-    out: list[str] = []
-    for item_id in order:
-        if item_id in desk.item_ids and item_id not in seen and item_id in state.facts:
-            seen.add(item_id)
-            out.append(item_id)
-    return out
 
 
 def _append_rows(

@@ -505,55 +505,46 @@ class PageFiller:
                 self.drawn.add(src_key(part.src))
 
     def _close(self, room_px: int, seen: Sequence[str] = ()) -> Measured | None:
-        """The band that closes the foot: a row whose standfirst fills the room in sentences.
-
-        A light page holds back the stills its facing dominant page reserves; when every item
-        left is such a still, the fallback is still a text row, never a dropped story. The
-        row prints no picture, so the item appears once and the page is not a hole.
-        """
+        """The band that closes the foot: a row whose standfirst fills the room in sentences."""
         if room_px <= 0 or not self.remaining:
             return None
         best: Measured | None = None
-        for hold_back in (True, False) if self.light else (False,):
-            best = None
-            for band in (CLOSE, CLOSE_TIGHT):
-                for item_id in self.remaining:
-                    if item_id in seen:
-                        continue
-                    item = self.facts[item_id]
-                    if hold_back and self._reserved(item):
-                        continue
-                    for lines in range(MAX_CLOSE_LINES, 0, -1):
-                        values = {
-                            **item_words(self.style, item, self.ledger),
-                            "item.meta": meta_words(item),
-                        }
-                        if band is CLOSE:
-                            values["item.brief"] = fit_brief(
-                                self.style, self.cuts, item, self.content_px, self.type_scale, lines
-                            )
-                        parts = _render(
-                            self.style,
-                            self.cuts,
-                            band.zones[0].block,
-                            values,
-                            item,
-                            self.width_of(band.zones[0]),
-                            self.type_scale,
+        for band in (CLOSE, CLOSE_TIGHT):
+            for item_id in self.remaining:
+                if item_id in seen:
+                    continue
+                item = self.facts[item_id]
+                if self.light and self._reserved(item):
+                    continue
+                for lines in range(MAX_CLOSE_LINES, 0, -1):
+                    values = {
+                        **item_words(self.style, item, self.ledger),
+                        "item.meta": meta_words(item),
+                    }
+                    if band is CLOSE:
+                        values["item.brief"] = fit_brief(
+                            self.style, self.cuts, item, self.content_px, self.type_scale, lines
                         )
-                        if parts is None:
-                            break
-                        height = height_of(parts)
-                        if height > room_px:
-                            continue
-                        named = moved(parts, 0, 0, item_id, self.group_of(item_id))
-                        if best is None or height > best.height_px:
-                            best = Measured(tuple(named), (item_id,), height)
+                    parts = _render(
+                        self.style,
+                        self.cuts,
+                        band.zones[0].block,
+                        values,
+                        item,
+                        self.width_of(band.zones[0]),
+                        self.type_scale,
+                    )
+                    if parts is None:
                         break
-                    if best is not None and room_px - best.height_px <= self.band_px:
-                        return best
-            if best is not None:
-                return best
+                    height = height_of(parts)
+                    if height > room_px:
+                        continue
+                    named = moved(parts, 0, 0, item_id, self.group_of(item_id))
+                    if best is None or height > best.height_px:
+                        best = Measured(tuple(named), (item_id,), height)
+                    break
+                if best is not None and room_px - best.height_px <= self.band_px:
+                    return best
         return best
 
     # --- picking and geometry ---------------------------------------------------------------

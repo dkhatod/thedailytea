@@ -19,8 +19,6 @@ from ..reading import (
     NUMBER_KEYS,
     colour_choice,
     computed_numbers,
-    edition_candidates,
-    edition_items,
     group_of,
     neutral,
     printed,
@@ -28,6 +26,7 @@ from ..reading import (
     words_of,
 )
 from .base import Context, RuleRow, _row
+from .membership_once import once as once
 
 #: Page kit §5a: a picture in a column is the column's width, and narrower than this share
 #: of it is only lawful when words share its lines.
@@ -36,23 +35,6 @@ PICFILL_SHARE = 0.95
 #: A `refs` key that starts with this names furniture, not an item: the contents page needs
 #: a page number for the rundown, which is a section and not an item.
 SENTINEL = "_"
-
-
-def once(ctx: Context) -> list[RuleRow]:
-    """`check.mjs` `once`: each item is a feature, a pairing line or a row, once (§9)."""
-    seen = printed(ctx.plan)
-    required = edition_items(ctx.editorial)
-    rows: list[RuleRow] = []
-    for item, mark in sorted(seen.items()):
-        if len(mark.groups) > 1:
-            rows.append(_row("once.twice", None, item=item, groups=",".join(sorted(mark.groups))))
-    missing = sorted(required - set(seen))
-    if missing:
-        rows.append(_row("once.missing", None, count=len(missing), item=missing[0]))
-    foreign = sorted(set(seen) - required - edition_candidates(ctx.editorial))
-    if foreign:
-        rows.append(_row("once.foreign", None, count=len(foreign), item=foreign[0]))
-    return rows
 
 
 def refs(ctx: Context) -> list[RuleRow]:

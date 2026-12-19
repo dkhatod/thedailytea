@@ -17,7 +17,7 @@ from itertools import permutations
 from typing import NamedTuple
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import DeskPlan, EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import (
     Page,
     PagePlan,
@@ -27,6 +27,7 @@ from app.curated.contracts.page_plan import (
 from app.curated.contracts.style import Style
 
 from .band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from .band_pool import desk_offer_ids
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -161,11 +162,6 @@ class MoreWords:
             found = blurb_of(item, self.min_chars)
             self.verdicts[key] = found
         return found
-
-
-def desk_offer_ids(desks: Sequence[DeskPlan], story: str) -> set[str]:
-    """Only the article's own desk may offer a story to its page."""
-    return next((set(desk.item_ids) for desk in desks if story in desk.item_ids), set())
 
 
 def more_pool(
