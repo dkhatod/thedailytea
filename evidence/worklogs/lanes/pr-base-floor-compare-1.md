@@ -55,6 +55,14 @@ step is an argv-position edge, so the module is `live` (reachable 359 -> 360) wi
   sibling `harness/tests/test_verify_jobs_floor.py`. Not a ceiling raise.
 - Writing the derivation as a workflow one-liner: a `sed -n 2p` on `git log --grep` is one pipe but
   untestable on a real git fixture without copying the shell, so the tested helper won.
+- Running the landed-base gate with the worktree's default env: `/tmp/wt-land78/.env` has
+  `TEST_DATABASE_URL` commented out, so 34 DB tests skipped and verify-changed refused exit 2
+  NOT MEASURED — 11m23s for the land-check of which ~11 min were the tests that had to be thrown
+  away. The DB is the prerequisites' price (`LANDING.md`), not a base question.
+- The 4000 MB memguard cap on a 262-file selection: the cap is a *guess* when the lake holds no
+  recorded peak for those files (`cap 4000 MB guessed`), and 2923 tests on 2 workers peaked at
+  4305 MB — 9m41s to a NOT MEASURED. `MEM=` is a `?=` variable and reaches `tests_cmd` through the
+  environment, so `MEM=6000` is the one-word fix; a lane cannot change the guess.
 - Trusting the brief's "713 commits since `main`": measured with `git rev-list --count
   db5085eb3..746ebe584` it is **4 086** (974 first-parent) and the brief's number is not
   reproducible by any count I tried (total, first-parent, merges, by path). Corrected in the
@@ -103,6 +111,22 @@ pins go in a sibling file, not a budget raise.
   is forbidden in a lane); 4 of 4 walls current (evidenced).
 - `make walls-refresh`: parameter-proofs **green in 176.8 s** (17/17), scenarios **green in 8.9 s**
   (49 cases) (evidenced).
+- `make land-check BASE=8b4a44baa` at `746ebe584` (`/tmp/wt-land78`): **6 of 7 steps green**, 1 red —
+  and the red is the environment, not the base: `owner-tests · exit 2 · NOT MEASURED: skipped tests
+  name a missing required environment: backend/tests/test_connections_db.py (34 tests) — no
+  TEST_DATABASE_URL`. Green: wall-signal 1.1 s, parity trio 77 passed 9.6 s, sizes 63 changed files
+  0 over budget/ceiling 1.7 s, static delta 0 introduced 6.8 s, pins byte-identical, tip-audit
+  **97/97** 6.5 s. Wall total **11m23s** (evidenced).
+- Selection at that base (`make impact-base BASE=8b4a44baa`): `changed 64`, `closure 320 file(s)`,
+  **`tests 262 selected of 883 test file(s)`** — a scoped selection, not the whole-suite fallback
+  (the fallback prints its NOT-ATTRIBUTED line and no count) (evidenced).
+- `make verify-changed BASE=8b4a44baa` at `746ebe584` with a scratch migrated DB
+  (`dailytea_test_pbfc1`, `scripts/migrate.py`): `verify-static-changed: green for 64 file(s)
+  against 8b4a44baa` in **14.2 s**, 262 of 883 selected, shadow selection 2967 nodeids — then the
+  **tests stage was killed by the 4000 MB memguard cap** (peak 4305 MB, 549 s, `cap 4000 MB guessed:
+  no recorded peak for 262 of 262 file(s)`, exit 137) → `exit 2 NOT MEASURED: selected test file(s)
+  produced no test result`. Static 14.2 s + tests 551.5 s = 572.4 s, wall 9m41s. Re-run with
+  `MEM=6000 TIMEOUT=1200` (evidenced).
 - Effort: ~35 minutes of lane work to the first commit, ~20 more for the land-check proof
   (evidenced for the timings above, unevidenced for the effort split).
 
