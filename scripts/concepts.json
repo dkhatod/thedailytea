@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1142,
-  "inline": 1495,
-  "total": 2637
+  "shared": 1138,
+  "inline": 1509,
+  "total": 2647
  },
  "concepts": [
   {
@@ -1354,7 +1354,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 209,
+   "consumers": 210,
    "lines": 32
   },
   {
@@ -1374,7 +1374,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 120,
+   "consumers": 123,
    "lines": 235
   },
   {
@@ -1384,7 +1384,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 94,
+   "consumers": 95,
    "lines": 77
   },
   {
@@ -1404,7 +1404,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 88,
+   "consumers": 89,
    "lines": 45
   },
   {
@@ -1464,7 +1464,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 49
   },
   {
@@ -1474,7 +1474,7 @@
    "symbol": "Entry",
    "area": "backend/curated",
    "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 26
   },
   {
@@ -1494,7 +1494,7 @@
    "symbol": "Section",
    "area": "backend/curated",
    "purpose": "One section of the edition: its head (if any) and the items poured after it.",
-   "consumers": 31,
+   "consumers": 34,
    "lines": 56
   },
   {
@@ -1504,7 +1504,7 @@
    "symbol": "RuleRow",
    "area": "backend/curated",
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 25
   },
   {
@@ -1574,8 +1574,18 @@
    "symbol": "DeskPlan",
    "area": "backend/curated",
    "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 22,
+   "consumers": 23,
    "lines": 26
+  },
+  {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 23,
+   "lines": 119
   },
   {
    "name": "FormDirection",
@@ -1586,16 +1596,6 @@
    "purpose": "One selected route's five decisions, with one reason per decision.",
    "consumers": 22,
    "lines": 16
-  },
-  {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 22,
-   "lines": 119
   },
   {
    "name": "Palette",
@@ -1808,6 +1808,16 @@
    "lines": 28
   },
   {
+   "name": "Built",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Built",
+   "area": "backend/curated",
+   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
+   "consumers": 13,
+   "lines": 52
+  },
+  {
    "name": "Preset",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -1858,16 +1868,6 @@
    "lines": 53
   },
   {
-   "name": "Built",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Built",
-   "area": "backend/curated",
-   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
-   "consumers": 12,
-   "lines": 52
-  },
-  {
    "name": "Creator",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -1908,6 +1908,16 @@
    "lines": 15
   },
   {
+   "name": "_row",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rules/base.py",
+   "symbol": "_row",
+   "area": "backend/curated",
+   "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
+   "consumers": 12,
+   "lines": 3
+  },
+  {
    "name": "block_item",
    "kind": "function",
    "path": "backend/app/curated/flow/pieces.py",
@@ -1946,16 +1956,6 @@
    "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
    "consumers": 11,
    "lines": 28
-  },
-  {
-   "name": "_row",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rules/base.py",
-   "symbol": "_row",
-   "area": "backend/curated",
-   "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
-   "consumers": 11,
-   "lines": 3
   },
   {
    "name": "render_primitives",
@@ -2438,6 +2438,16 @@
    "lines": 21
   },
   {
+   "name": "Exhibit",
+   "kind": "class",
+   "path": "backend/app/curated/flow/exhibit.py",
+   "symbol": "Exhibit",
+   "area": "backend/curated",
+   "purpose": "What earned the treatment: its trigger, the items it prints and the pictures it draws.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "Filter",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_draw.py",
@@ -2728,16 +2738,6 @@
    "lines": 6
   },
   {
-   "name": "Exhibit",
-   "kind": "class",
-   "path": "backend/app/curated/flow/exhibit.py",
-   "symbol": "Exhibit",
-   "area": "backend/curated",
-   "purpose": "What earned the treatment: its trigger, the items it prints and the pictures it draws.",
-   "consumers": 5,
-   "lines": 19
-  },
-  {
    "name": "Favourites",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2788,6 +2788,16 @@
    "lines": 28
   },
   {
+   "name": "PrintedIds",
+   "kind": "class",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
+   "area": "backend/curated",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
+   "consumers": 5,
+   "lines": 53
+  },
+  {
    "name": "RundownMore",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2835,7 +2845,7 @@
    "area": "backend/curated",
    "purpose": "The back page's set: the strongest leftovers, a page's worth, four per source.",
    "consumers": 5,
-   "lines": 105
+   "lines": 112
   },
   {
    "name": "column_primitives",
@@ -3218,16 +3228,6 @@
    "lines": 27
   },
   {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 4,
-   "lines": 53
-  },
-  {
    "name": "PullQuote",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3506,16 +3506,6 @@
    "purpose": "The picture at the largest pixels it is offered at: the box a plate may fill.",
    "consumers": 4,
    "lines": 11
-  },
-  {
-   "name": "once",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rules/membership.py",
-   "symbol": "once",
-   "area": "backend/curated",
-   "purpose": "`check.mjs` `once`: each item is a feature, a pairing line or a row, once (§9).",
-   "consumers": 4,
-   "lines": 15
   },
   {
    "name": "page_plan",
@@ -4926,16 +4916,6 @@
    "purpose": "One uniform preview block: outlet, headline, first lines and minutes per cell.",
    "consumers": 3,
    "lines": 101
-  },
-  {
-   "name": "printed",
-   "kind": "function",
-   "path": "backend/app/curated/critic/reading.py",
-   "symbol": "printed",
-   "area": "backend/curated",
-   "purpose": "Each item the plan prints, by the groups and the first page that print it.",
-   "consumers": 3,
-   "lines": 25
   },
   {
    "name": "printed_cut",
@@ -6678,16 +6658,6 @@
    "lines": 3
   },
   {
-   "name": "group_of",
-   "kind": "function",
-   "path": "backend/app/curated/critic/reading.py",
-   "symbol": "group_of",
-   "area": "backend/curated",
-   "purpose": "A primitive's group, without its key: `rundown:read` is a rundown row.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "group_stories",
    "kind": "function",
    "path": "backend/app/curated/editor/stories.py",
@@ -8065,7 +8035,7 @@
    "area": "backend/curated",
    "purpose": "The edition's sections with the rest placed after the wall it answers.",
    "consumers": 2,
-   "lines": 16
+   "lines": 19
   },
   {
    "name": "words_kept",
@@ -8074,16 +8044,6 @@
    "symbol": "words_kept",
    "area": "backend/curated",
    "purpose": "The share of the mattering lettering's area a crop keeps.",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
-   "name": "words_of",
-   "kind": "function",
-   "path": "backend/app/curated/critic/reading.py",
-   "symbol": "words_of",
-   "area": "backend/curated",
-   "purpose": "Every word a primitive prints: its lines, and a picture's own label.",
    "consumers": 2,
    "lines": 6
   },
