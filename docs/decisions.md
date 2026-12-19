@@ -339,3 +339,19 @@ was considered and rejected (cpu_s +4 %). Unchanged on the owner's instruction: 
 `TIMEOUT 600`, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and the backend job's
 `timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves 40 min tight is
 a follow-up, not edited here.
+
+**Confirmed — one-time rebaseline of the comment pins to measured counts, owner-approved
+(18 December 2026).** `scripts/comment_pins.json` was drawn when the comment gate landed and only
+ever lowered; over the ~700 commits since, unmarked comments accumulated in three areas while the
+form that actually ran was the per-lane `--changed <base>`, so whole-tree
+`scripts/check_comments.py` at `746ebe584` was red by +428. Owner ruling: **one** reconciliation
+to the counts measured at that sha, not a sweep — the "a floor may only lower" rule stays
+afterward. Measured before → after per area (`uv run python scripts/check_comments.py --report
+--json` at `746ebe584`): backend 10 200 → 9 124 (−476) and frontend 6 234 → 5 668 (−566) are
+**lower** rows, which the rule already allows and which tighten the ratchet; scripts 3 988 → 4 347
+(+359), harness 2 388 → 2 426 (+38), evidence 14 → 38 (+24) and other 470 → 477 (+7) are the
+one-time raises; tree total 23 294 → 22 080. Implemented as a direct data edit, not a `--write`:
+`--write`'s refusal to raise is untouched (`test_write_refuses_a_raise_with_a_named_reason`,
+`test_whole_tree_write_refuses_a_raise_on_any_row`), and `--changed` semantics are unchanged —
+from this baseline a new unmarked comment reds again. Reversibility: the commit reverts to the old
+rows; the cost of leaving it reverted is the +428 red.

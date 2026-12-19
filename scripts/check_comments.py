@@ -1,8 +1,8 @@
 """A comment is dead weight unless it carries a pragma or proves a constraint we cannot change.
 
-The repository carries 23 294 unmarked comments at the pins this file ships with - 17 060 across
-the five non-frontend rows (backend 10 200 · scripts 3 988 · harness 2 388 · evidence 14 ·
-other 470) and 6 234 in the frontend row - and nothing mechanical said a word about a new one.
+The repository carries 22 080 unmarked comments at the pins this file ships with - 16 412 across
+the five non-frontend rows (backend 9 124 · scripts 4 347 · harness 2 426 · evidence 38 ·
+other 477) and 5 668 in the frontend row - and nothing mechanical said a word about a new one.
 This is the gate: a ratchet per area, and a changed-files form that reds the moment a lane adds
 an unmarked comment.
 
@@ -51,7 +51,9 @@ still see. A sweep deletes comments and lowers its own row; `--write` accepts a 
 **refuses a raise** with a named reason, so a new unmarked comment reds `make verify-static`
 immediately (count > pin) and `make verify-static-changed` on the very line it was added to. One
 file with six rows rather than six files: a row per area is the unit of change, and two sweeps in
-different areas never touch the same bytes of JSON.
+different areas never touch the same bytes of JSON. The rows were rebaselined **once**, to the
+counts measured at `746ebe584` (owner ruling, 18 Dec 2026, `docs/decisions.md`); the no-raise rule
+is unchanged and resumes from that baseline - a later raise still reds `--write`.
 
 **The exit code.** Whole tree: 1 when any area's count is above its pin (at pin 0 that is any
 unmarked comment at all), 2 on a refusal (bad area, a raise, an unreadable file, no base, a pin
