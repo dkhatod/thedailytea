@@ -1,7 +1,7 @@
 # slow-test-timeout-policy-1-pass4 — work log
 
 **Wall clock:** 2026-12-19T11:05:00-05:00 → 2026-12-19T11:30:00-05:00 (~25 min)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** 9c24e08e7   **Tip at end:** 9c24e08e7 + this worklog/STATE + rederive stamp commits   **Files touched:** STATE.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass3.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass4.md, evidence/context-map.json, scripts/tip_stamps.json
+**Tip at start:** 9c24e08e7   **Tip at end:** bb02f29b7   **Files touched:** STATE.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass3.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass4.md, evidence/context-map.json, scripts/tip_stamps.json
 
 ## LOG
 
@@ -63,7 +63,7 @@ policy prose changes.
 No dead end. The one trap avoided for free by reading pass3's dead ends: editing the worklog after
 the stamp commit re-stales scenarios; this worklog's text was final before the stamp commit so the
 final docs commit only moves STATE.md and the context map, which no wall reads. One measured cost:
-the scenarios re-read (~9 s) at the docs commit.
+the scenarios re-read (6.7 s committed in `scripts/tip_stamps.json` at `f5c410527`; the reviewer's independent `make scenarios` at `bb02f29b7` measured 49 cases 5.9 s green) at the docs commit.
 
 ## 5. What I could not find
 
@@ -75,7 +75,7 @@ deadline at this tree would stop the re-derivation.
 
 ## 6. Where I waited
 
-Clean-tree `rederive.py` ~21 s (scenarios re-read ~9 s plus the pin audit); `tip_audit` ~11 s;
+Clean-tree `rederive.py` ~21 s (scenarios re-read 6.7 s committed receipt plus the pin audit); `tip_audit` ~11 s;
 `verify-static-changed` ~10–16 s; `static_delta` ~5–8 s; every other gate under 2 s.
 
 ## 7. What I would delete, and what I would keep
@@ -98,13 +98,15 @@ before the stamp commit. Put the stamp commit's real sha in STATE, not a nicknam
   `verify-static-changed`).
 - Files touched: 5 tracked — STATE.md, pass3 worklog header line, this pass4 worklog,
   evidence/context-map.json, scripts/tip_stamps.json (evidenced: `git diff --stat 9c24e08e7..HEAD`).
-- `rederive`: scenarios re-read once at the docs commit (~9 s, evidenced: `scripts/tip_stamps.json`
-  sha transition), 0 of 4 walls STALE on the final clean tree (evidenced: rederive output).
+- `rederive`: scenarios re-read once at the docs commit (6.7 s committed receipt, evidenced:
+  `scripts/tip_stamps.json` sha transition `fe2437611 -> f5c410527`; the reviewer's independent
+  `make scenarios` at `bb02f29b7` measured 49 cases 5.9 s green), 0 of 4 walls STALE on the final
+  clean tree (evidenced: rederive output).
 - `verify-static-changed` docs-only arm: 0 python files differ, linters NOT run (NOT MEASURED for
   lint by design; evidenced: command output).
 - `tip_audit --require-tip`: 96/97, sole red the lander-owned `suite_green` receipt, 0 of 4 walls
   STALE (evidenced: command output).
-- Time spent in wall re-reads: ~9 s (evidenced); everything else read/edit (~20 min, unevidenced).
+- Time spent in wall re-reads: 6.7 s committed receipt (evidenced: `scripts/tip_stamps.json`; the reviewer measured 5.9 s at `bb02f29b7`); everything else read/edit (~20 min, unevidenced).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
@@ -113,3 +115,23 @@ before the stamp commit. Put the stamp commit's real sha in STATE, not a nicknam
 - `make find` — not_used (grepped directly)
 - `make lanes` — not_used (own worktree; no claim conflict)
 - `make verdict` — not_used (lane does not merge; scoped checks only)
+
+## Ambition and reframe
+
+*(Added in pass5 after review of pass4 found this section absent from the tracked pass4 blob; the
+work it describes is what pass4 actually did, recovered from its diff and commands.)*
+
+- **Altitude — the outcome:** the next reviewer re-derives nothing. Every provenance claim names
+  the exact commit (`9c7d2eb36`, `9c24e08e7`, `b07129852`, `2c6b0267f`), not a nickname, and the
+  wall receipt (`scripts/tip_stamps.json` inputs digest) is the outside judge the author cannot
+  hand-edit.
+- **Depth — the method:** raw git relationships, not prose: `git diff --name-only 9c7d2eb36..9c24e08e7`
+  = 6 files; `git diff --name-only b07129852..9c24e08e7` = `STATE.md` + `evidence/context-map.json`
+  only; the affected wall refreshed by clean-tree `rederive.py` (never a hand-edited stamp), with the
+  real stamp commit `2c6b0267f` named in `STATE.md`.
+- **Range — the borrowed habit:** the build/legal attestation habit — a record binds the exact
+  content tree, not a human label; it keeps the pass3 final commit `9c24e08e7` distinguishable
+  from the pass4 stamp commit `2c6b0267f`.
+- **Reframe term:** **content-addressed attestation**. Rival term: **release tagging**. Sign: a
+  tag or label survives later commits and says nothing about the bytes it was read at; a
+  content-addressed attestation binds the exact tree digest and is stale the moment the tree moves.

@@ -1,48 +1,64 @@
-# STATE — lane/slow-test-timeout-policy-1-pass4
+# STATE — lane/slow-test-timeout-policy-1-pass5 (docs-only followup; pass4 record below)
 
 ## Done
-- 1bc884d82 docs-only pass3 on `9c7d2eb36`: STATE land-79 conflict list replaced by the real 8-file
-  overlap — `STATE.md`, `docs/decisions.md`, `docs/harness/LANDING.md`, `docs/testing-visibility.md`,
-  `evidence/context-map.json`, `scripts/sabotage_catalogue_gates.py`, `scripts/scripts_inventory.json`,
-  `scripts/tip_stamps.json`. `docs/testing-and-deployment.md` is changed by none of the ten land-79
-  lanes; `verify_changed.py`/`land_check.py`/`land_rows.py` are untouched here and not conflicts.
-- 1bc884d82 pass2 worklog header corrected from the lane diff: `Files touched` adds
-  `scripts/tip_stamps.json`; `Tip at end` is `9c7d2eb36`. LANDING names ~1137–1170 s (33 s CI
-  static measured in `ci-land-78-reds-1` → ~1137 s; `1200 − 30` ceiling = 1170 s); land-79 first.
-- fe2437611 pass3 worklog tracked (context-map captures it) and clean-tree rederive at 1bc884d82
-  re-read 2 of 4 stale walls: parameter-proofs 81.2 s, scenarios 9.1 s, both green.
-- b07129852 wall stamps from clean-tree rederive at fe2437611: scenarios re-read green in 8.7 s;
-  final clean-tree rederive at b07129852 reports 0 of 4 walls to re-read.
-- 9c24e08e7 pass3 final commit (STATE.md + evidence/context-map.json only; `scripts/tip_stamps.json`
-  and every wall input identical to b07129852); clean-tree rederive at 9c24e08e7 reports 0 of 4 walls
-  to re-read.
-- pass4 docs-only followup of review(`slow-test-timeout-policy-1-pass3`) followup 1: pass3 worklog
-  `Tip at end` set to its real branch tip `9c24e08e7` (`Tip at start` `9c7d2eb36` and the 6-file
-  `Files touched` already matched `git diff --name-only 9c7d2eb36..9c24e08e7`); this STATE Proof
-  names `9c24e08e7` as the final pass3 commit; pass4 worklog added; clean-tree rederive at f5c410527
-  re-read scenarios green in 6.7 s (49 cases), stamps committed at `2c6b0267f`.
+- **Pass5 (docs-only, no code/test logic):** closed the three pass4-review one-off followups on
+  `bb02f29b7`:
+  1. Pass4 worklog `Tip at end` set to the real pass4 branch tip `bb02f29b7` (`git rev-parse
+     lane/slow-test-timeout-policy-1-pass4` = `bb02f29b72439bc4e20e7ec91481332a962cd559`);
+     `Tip at start` `9c24e08e7` and the 5-file `Files touched` list unchanged (matches
+     `git diff --name-only 9c24e08e7..bb02f29b7`).
+  2. Added `## Ambition and reframe` to `evidence/worklogs/lanes/slow-test-timeout-policy-1-pass4.md`
+     (review found no such section in the tracked blob; `grep -inE
+     'altitude|ambition|attestation|reframe|content-addressed|release tag'` at `bb02f29b7`
+     matched nothing): Altitude (reviewer zero re-derivation; every provenance claim names its
+     commit; wall receipt outside judge), Depth (git diffs `9c7d2eb36..9c24e08e7` = 6 files and
+     `b07129852..9c24e08e7` = `STATE.md` + `evidence/context-map.json` only; clean-tree rederive,
+     never hand edit; real stamp commit `2c6b0267f`), Range (build/legal attestation habit,
+     content-addressed tree vs label; keeps pass3 final `9c24e08e7` distinct from pass4 stamp
+     commit `2c6b0267f`), reframe term **content-addressed attestation** vs rival **release
+     tagging**. New pass5 worklog:
+     `evidence/worklogs/lanes/slow-test-timeout-policy-1-pass5.md`.
+  3. Corrected the pass4 worklog scenarios timing from `~9 s` (sections 4, 6, 9) to the committed
+     `scripts/tip_stamps.json` receipt **6.7 s** at `f5c410527` everywhere, keeping the reviewer's
+     independent 49 cases **5.9 s** measurement at `bb02f29b7` beside it (number honesty: repo
+     receipt vs host variance).
+- **Pass4 record:** docs-only followup of review(`slow-test-timeout-policy-1-pass3`) followup 1:
+  pass3 worklog `Tip at end` set to its real branch tip `9c24e08e7` (`Tip at start` `9c7d2eb36`
+  and the 6-file `Files touched` already matched `git diff --name-only 9c7d2eb36..9c24e08e7`);
+  STATE Proof named `9c24e08e7` as the final pass3 commit (identical to `b07129852` except
+  `STATE.md` and `evidence/context-map.json`, which no wall reads); pass4 worklog added;
+  clean-tree rederive at `f5c410527` re-read scenarios green in 6.7 s (49 cases), stamps committed
+  at `2c6b0267f`; final clean-tree rederive at `bb02f29b7` reports 0 of 4 walls to re-read.
 
 ## Proof
-- Pass3 final clean tree `9c24e08e7` (identical to `b07129852` except `STATE.md` and
-  `evidence/context-map.json`, which no wall reads): `rederive.py` at 9c24e08e7 every pin matches,
-  0 of 4 walls STALE; `tip_audit --require-tip` 96/97 checks, only lander-owned `suite_green`
-  receipt stale, 0 of 4 walls STALE.
-- Pass4 stamp commit `2c6b0267f` (this STATE/context-map docs commit on top of it moves no wall
-  input): `rederive.py` at 2c6b0267f every pin matches, 0 of 4 walls to re-read; `tip_audit
-  --require-tip` 96/97 checks, only lander-owned `suite_green` receipt stale, 0 of 4 walls STALE.
-- `verify-static-changed BASE=9c24e08e7`: exit 0, docs-only arm — 0 python files differ, the linters
-  were NOT run (NOT MEASURED by design); inventory tests passed; `static_delta --base 9c24e08e7`:
-  PASS new 0 pre-existing 0.
-- `check-sizes-changed BASE=9c24e08e7`: 0 over (green vacuous, nothing changed); `check-comments
-  --changed`: 0 unmarked; `log-lint`: 0 red; `context_map.py --write` then `--check`: green LAST.
+- Pass4 final branch tip `bb02f29b7`: `git diff --name-only 9c24e08e7..bb02f29b7` = 5 files
+  (STATE.md, evidence/context-map.json, pass3 worklog, pass4 worklog, scripts/tip_stamps.json);
+  pass4 `Files touched` list equals that set; `git show bb02f29b7:scripts/tip_stamps.json`
+  records scenarios `6.7` s at `f5c410527` (inputs `4dbb1c0ff7b579f9`, state green).
+- Pass5 docs-only checks at the final clean tree (shas in Next command/report):
+  `make verify-static-changed BASE=bb02f29b7` exit 0 docs-only arm — 0 python files differ,
+  linters NOT run (NOT MEASURED for lint by design), 17 + 6 inventory tests passed, comments 0
+  unmarked, doc sweeps green, context-map green; `make verify-static-delta BASE=bb02f29b7` PASS
+  0 introduced / 0 pre-existing; `make check-sizes-changed BASE=bb02f29b7` green (vacuous:
+  docs-only, 0 over); `make check-comments ARGS='--changed bb02f29b7'` 0 unmarked;
+  `make log-lint` 0 red; `uv run python scripts/tip_audit.py --require-tip` 96/97 (sole red the
+  lander-owned `evidence/suite_green.json` receipt), 0 of 4 walls STALE; clean-tree
+  `uv run python scripts/rederive.py` 0 of 4 walls to re-read; `uv run python
+  scripts/context_map.py --check` green LAST; `git status clean`.
+- Pass4 wall certificate still valid: sabotage `fa64e410b7c933c3`, parameter-proofs
+  `f886859960a898eb`, scenarios re-read at the pass5 docs commit (see
+  `scripts/tip_stamps.json`), parity `43a77e482de05d18`; only the scenarios row moved.
 - No code or test logic changed; no merge/push.
 
 ## Next command
-- Report final sha (`git rev-parse lane/slow-test-timeout-policy-1-pass4`), diffs and checks; hand to
-  review(`slow-test-timeout-policy-1-pass4`).
+- Report final sha (`git rev-parse lane/slow-test-timeout-policy-1-pass5`), diffs and checks; hand to
+  review(`slow-test-timeout-policy-1-pass5`).
 
 ## Open question
 - 600 s `make tests` memguard bounds the selected child at this base; land-79's TIMEOUT propagation
   must land first for the 900 s slow deadline to be the effective bound under verify-changed.
-- Land-79 conflicts for the lander (advisory): the 8 files listed above; recompute the intersection
-  at merge time (`docs/testing-and-deployment.md` is not one of them).
+- Land-79 conflicts for the lander (advisory): `STATE.md`, `docs/decisions.md`,
+  `docs/harness/LANDING.md`, `docs/testing-visibility.md`, `evidence/context-map.json`,
+  `scripts/sabotage_catalogue_gates.py`, `scripts/scripts_inventory.json`,
+  `scripts/tip_stamps.json`; recompute the intersection at merge time
+  (`docs/testing-and-deployment.md` is not one of them).
