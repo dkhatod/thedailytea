@@ -911,7 +911,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 698,
+   "lines": 699,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3285,7 +3285,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21388,
+  "explain map": 21401,
   "explain one gate": 1337,
   "tip-audit checks": 97
  },
@@ -3294,8 +3294,8 @@
   "targets": 118,
   "with_entry": 38,
   "aliases": 3,
-  "non_gate": 76,
-  "unclassified": 1
+  "non_gate": 77,
+  "unclassified": 0
  },
  "counts": {
   "universe": 104,
@@ -3311,7 +3311,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44093,
+  "orphan_lines": 44094,
   "views_without_ir": 0
  }
 }

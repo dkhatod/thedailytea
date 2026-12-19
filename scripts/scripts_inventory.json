@@ -1418,7 +1418,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 273,
+      "lines": 287,
       "callers": {
         "make": [],
         "scripts": [
@@ -1438,7 +1438,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "explain_non_gates_probes": {
       "role": "library",
@@ -2261,7 +2261,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 698,
+      "lines": 699,
       "callers": {
         "make": [
           "land-check",
@@ -2309,7 +2309,7 @@
     "land_corpus": {
       "role": "library",
       "owner": "landing",
-      "lines": 146,
+      "lines": 144,
       "callers": {
         "make": [],
         "scripts": [
@@ -2411,7 +2411,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 174,
+      "lines": 175,
       "callers": {
         "make": [],
         "scripts": [
