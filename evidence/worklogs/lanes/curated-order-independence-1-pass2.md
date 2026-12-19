@@ -1,6 +1,6 @@
 # curated-order-independence-1-pass2 — work log
 
-**Wall clock:** 2026-12-19T06:08:21-05:00 → final sha in report   **Commands:** 17 logged   **Guarded seconds:** ~0 s (fast tests only; slow order test not run)
+**Wall clock:** 2026-12-19T06:08:21-05:00 → final sha in report   **Commands:** 19 logged   **Guarded seconds:** ~15.5 s (scenarios wall refresh; slow order test not run)
 **Tip at start:** 0b2a658e0   **Tip at end:** final sha in report   **Files touched:** 4 tracked
 
 ## LOG
@@ -21,7 +21,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 0b2a658e0", "exit": 0, "why": "0 unmarked comments added since 0b2a658e0"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "own worklog green"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "done — every pin matches this tree; report/stamps skipped on dirty tree, re-run on clean tree"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/98, 2 red: suite receipt stale + scenarios certificate stale because backend/tests/test_curated_order_keys.py changed (1 of 172 inputs)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (before walls-refresh)", "exit": 1, "why": "96/98, 2 red: suite receipt stale + scenarios certificate stale because backend/tests/test_curated_order_keys.py changed (1 of 172 inputs)"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh (clean tree at 5bc10537c)", "exit": 0, "why": "scenarios green in 15.5 s — 49 cases; recorded scenarios at 5bc10537c in tip_stamps.json"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (after walls-refresh)", "exit": 1, "why": "96/97, 1 red: lander suite receipt only (evidence/suite_green.json stale at f3dab3b70fdc); 0 of 4 walls stale"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --check", "exit": 0, "why": "green LAST on committed tree"}
 ```
 
@@ -55,8 +57,8 @@ The mutation is the red for this guard: remove strict=True, run test_curated_ord
 - New test green on current tree: 2 passed in 0.62 s; restored after mutation: 2 passed in 0.10 s.
 - Mutation without strict=True: 1 failed (DID NOT RAISE ValueError), 1 passed in 0.25 s; fixture diff 0 after restore.
 - Owning fast tests: 16 passed in 3.69 s (was 15 at base).
-- verify-static-changed green for 1 file; static_delta PASS 0 introduced; check_sizes 1 under-50 exempt / 0 over; seam 0; comments 0; rederive clean; context-map green; worklog_lint 0 red; tip_audit 96/97 expected lander-receipt-only red.
-- Wall clock ~8 min; guarded seconds 0 (no slow corpus run).
+- verify-static-changed green for 1 file; static_delta PASS 0 introduced; check_sizes 1 under-50 exempt / 0 over; seam 0; comments 0; rederive clean; context-map green; worklog_lint 0 red; tip_audit 96/97 lander-receipt-only red; scenarios stamp refreshed at 5bc10537c.
+- Wall clock ~8 min; guarded seconds ~15.5 s (make walls-refresh scenarios; no slow corpus order run).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
