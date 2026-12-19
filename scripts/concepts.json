@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1143,
-  "inline": 1506,
-  "total": 2649
+  "inline": 1507,
+  "total": 2650
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 221,
+   "consumers": 222,
    "lines": 207
   },
   {
@@ -1358,6 +1358,16 @@
    "lines": 310
   },
   {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 211,
+   "lines": 9
+  },
+  {
    "name": "Reason",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1366,16 +1376,6 @@
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
    "consumers": 209,
    "lines": 32
-  },
-  {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 209,
-   "lines": 9
   },
   {
    "name": "EditorialPlan",
@@ -1738,6 +1738,16 @@
    "lines": 58
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/dev/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 16,
+   "lines": 5
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1796,16 +1806,6 @@
    "purpose": "The item's body as column items: lines, headings and quotes, measured (§7.3).",
    "consumers": 14,
    "lines": 196
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 14,
-   "lines": 5
   },
   {
    "name": "passes_predicate",
@@ -1878,6 +1878,16 @@
    "lines": 53
   },
   {
+   "name": "Creator",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "Creator",
+   "area": "backend/curated",
+   "purpose": "Who made the item.",
+   "consumers": 12,
+   "lines": 5
+  },
+  {
    "name": "Draft",
    "kind": "class",
    "path": "backend/app/curated/facts/types.py",
@@ -1896,6 +1906,16 @@
    "purpose": "One move the composer made to close a short page.",
    "consumers": 12,
    "lines": 10
+  },
+  {
+   "name": "When",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "When",
+   "area": "backend/curated",
+   "purpose": "When the item happened: an instant, and what kind of instant it is.",
+   "consumers": 12,
+   "lines": 15
   },
   {
    "name": "block_item",
@@ -1918,16 +1938,6 @@
    "lines": 23
   },
   {
-   "name": "Creator",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "Creator",
-   "area": "backend/curated",
-   "purpose": "Who made the item.",
-   "consumers": 11,
-   "lines": 5
-  },
-  {
    "name": "CutRule",
    "kind": "class",
    "path": "backend/app/curated/contracts/body_cut.py",
@@ -1946,16 +1956,6 @@
    "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
    "consumers": 11,
    "lines": 28
-  },
-  {
-   "name": "When",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "When",
-   "area": "backend/curated",
-   "purpose": "When the item happened: an instant, and what kind of instant it is.",
-   "consumers": 11,
-   "lines": 15
   },
   {
    "name": "_row",
@@ -3018,6 +3018,16 @@
    "lines": 8
   },
   {
+   "name": "without_repeats",
+   "kind": "function",
+   "path": "backend/app/curated/editor/dedup.py",
+   "symbol": "without_repeats",
+   "area": "backend/curated",
+   "purpose": "The pool with each story kept once, and which item each merged print became.",
+   "consumers": 5,
+   "lines": 41
+  },
+  {
    "name": "BeatPool",
    "kind": "class",
    "path": "backend/app/curated/flow/beat/pool.py",
@@ -3786,16 +3796,6 @@
    "purpose": "Continue every desk that states one on the pages the desk owns.",
    "consumers": 4,
    "lines": 132
-  },
-  {
-   "name": "without_repeats",
-   "kind": "function",
-   "path": "backend/app/curated/editor/dedup.py",
-   "symbol": "without_repeats",
-   "area": "backend/curated",
-   "purpose": "The pool with each story kept once, and which item each merged print became.",
-   "consumers": 4,
-   "lines": 41
   },
   {
    "name": "ArtRules",
