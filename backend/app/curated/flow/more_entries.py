@@ -29,6 +29,9 @@ from .keyed import Keyed
 from .more_cuts import CutRow
 from .more_cuts import by_item as cuts_by_item
 from .more_cuts import rows as cut_rows
+from .more_held import Held as _Held
+from .more_held import committed as _committed
+from .more_held import held as _held
 from .printed import PrintedIds
 from .source_lines import batch_words
 
@@ -98,16 +101,6 @@ class MoreEntries:
         return sum(1 for entry in self.entries if entry.desk_id == desk_id)
 
 
-@dataclass(frozen=True)
-class _Held:
-    """One candidate: the reason it is owed and where it stands in the plan's order."""
-
-    item_id: str
-    desk_id: str
-    rank: int
-    why: str
-
-
 def collect_more(
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
@@ -136,7 +129,14 @@ def collect_more(
     cut_of = cuts_by_item(cut_rows(plan, ledger, style, bodies))
     held = [
         *(_Held(row.item_id, row.desk_id, row.rank, row.why) for row in cut_of.values()),
-        *_held(ledger, spilled or {}, printed, _desk_of(plan), _pool(plan)),
+        *_held(
+            ledger,
+            spilled or {},
+            printed,
+            _desk_of(plan),
+            _pool(plan),
+            committed=_committed(plan),
+        ),
     ]
     if not held:
         return MoreEntries()
@@ -493,33 +493,6 @@ def _cause(source: str, sources: Sequence[str], per_source: Mapping[str, int]) -
     return "over_page"
 
 
-def _held(
-    ledger: Ledger,
-    spilled: Mapping[str, LedgerNumber],
-    printed: frozenset[str] | set[str],
-    desk_of: Mapping[str, str],
-    pool: Sequence[str],
-) -> list[_Held]:
-    """Every plan item the composed paper did not print, in the plan's own reading order."""
-    owed: dict[str, _Held] = {}
-    # The ledger's own `item_ids` are the desk's ranked order (best first): that is the
-    # strength the editor already stated, so it is the rank the back chooses by.
-    for desk_id, numbers in _groups(ledger, spilled).items():
-        for number in numbers:
-            why = "capped_by_front" if number.key.endswith(".spilled") else "spilled_by_desk"
-            for item_id in number.item_ids:
-                if item_id in printed or item_id in owed:
-                    continue
-                owed[item_id] = _Held(item_id, desk_of.get(item_id, desk_id), len(owed), why)
-    # A fitter can hold a plan item without any ledger count. It is still owed a row, after
-    # everything the counts state, in the plan's own reading order.
-    for item_id in pool:
-        if item_id in printed or item_id in owed:
-            continue
-        owed[item_id] = _Held(item_id, desk_of.get(item_id, ""), len(owed), "held_by_fitter")
-    return sorted(owed.values(), key=lambda candidate: candidate.rank)
-
-
 def _budget(held: Sequence[_Held], rows: int) -> dict[str, int]:
     """How many rows each desk gets: its share of the page, one at least, never all of it.
 
@@ -639,19 +612,6 @@ def _desk_of(plan: EditorialPlan) -> dict[str, str]:
         for item_id in desk.item_ids:
             routed.setdefault(item_id, desk.desk_id)
     return routed
-
-
-def _groups(ledger: Ledger, spilled: Mapping[str, LedgerNumber]) -> dict[str, list[LedgerNumber]]:
-    """The desk counts that point here, capped fronts first, in ledger key order."""
-    out: dict[str, list[LedgerNumber]] = {}
-    numbers = {**ledger.numbers, **spilled}
-    for key in sorted(numbers):
-        number = numbers[key]
-        if not key.startswith("desk.") or number.destination != "More" or not number.item_ids:
-            continue
-        desk_id = key.split(".", 2)[1]
-        out.setdefault(desk_id, []).append(number)
-    return out
 
 
 def unprinted_pool(plan: EditorialPlan) -> list[str]:

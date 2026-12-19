@@ -17,7 +17,7 @@ from itertools import permutations
 from typing import NamedTuple
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import DeskPlan, EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import (
     Page,
     PagePlan,
@@ -27,6 +27,7 @@ from app.curated.contracts.page_plan import (
 from app.curated.contracts.style import Style
 
 from .band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
+from .band_pool import desk_offer_ids
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -37,6 +38,7 @@ from .page_end_mark import page_end_marks as page_end_marks
 from .page_end_mark import printed_cut_ends as printed_cut_ends
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 from .page_side_offer import side_picture
+from .printed import PrintedIds
 
 # --------------------------------------------------------------------------- the read's close
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
@@ -162,11 +164,6 @@ class MoreWords:
         return found
 
 
-def desk_offer_ids(desks: Sequence[DeskPlan], story: str) -> set[str]:
-    """Only the article's own desk may offer a story to its page."""
-    return next((set(desk.item_ids) for desk in desks if story in desk.item_ids), set())
-
-
 def more_pool(
     plan: EditorialPlan,
     printed: frozenset[str] | set[str],
@@ -246,6 +243,7 @@ def fill_last_page(
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
     paper, balance_reasons = balance_last_spread(paper, frame, shape)
     printed = set(paper.printed_bodies)
+    blocked = printed | set(PrintedIds.of_pages(paper.pages).ids)
     drawn = {
         primitive.src
         for page in paper.pages
@@ -421,7 +419,7 @@ def fill_last_page(
             item_id
             for item_id in more_pool(
                 plan,
-                printed,
+                blocked,
                 shape.band_pool,
                 facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,

@@ -26,6 +26,7 @@ from . import program, templates
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
+from .desk_ids import desk_item_ids as _desk_item_ids
 from .desk_words import section_id
 from .desks import (
     DESK_BLOCK_PX,
@@ -103,11 +104,15 @@ def build_desks(state: Built) -> None:
             # page cap, as many as its reading room allows — and prints the rest as briefs
             # (owner, D149: turning Long reads off never demotes the day's best articles to
             # rows). The count is the ledger's room, not a code number (ADR-0114: a count band).
-            print_features(state, reading_front(state, desk, features))
+            reads = reading_front(state, desk, features)
+            print_features(state, reads)
+            read_ids = {feature.item_id for feature in reads}
             ids = [
                 one
                 for one in _desk_item_ids(state, desk)
-                if (lead is None or one != lead.item_id) and one not in state.paired
+                if one not in read_ids
+                and (lead is None or one != lead.item_id)
+                and one not in state.paired
             ]
             from .desk_compositions import chosen_compositions, offers_of
             from .desk_forms import PROCEDURES
@@ -136,9 +141,7 @@ def build_desks(state: Built) -> None:
                 ids = [one for one in ids if one not in seated]
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
-                if ids and format_spec(state.style, desk).prints_all:
-                    # A desk that prints every story it claims keeps the ones its page had no
-                    # room for as rows on the pages after it: nothing it claims is dropped.
+                if ids:
                     _append_rows(
                         state,
                         desk,
@@ -413,18 +416,6 @@ def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, 
         )
         return module, [one for one in ids if one != item_id]
     return None, ids
-
-
-def _desk_item_ids(state: Built, desk: DeskPlan) -> list[str]:
-    """Every item the desk owns, in the plan's reading order, once each."""
-    order = [*state.plan.order, *desk.item_ids]
-    seen: set[str] = set()
-    out: list[str] = []
-    for item_id in order:
-        if item_id in desk.item_ids and item_id not in seen and item_id in state.facts:
-            seen.add(item_id)
-            out.append(item_id)
-    return out
 
 
 def _append_rows(

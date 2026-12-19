@@ -16,7 +16,6 @@ from pydantic import ValidationError
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import AlsoLine, EditorialPlan
-from app.curated.contracts.facts import ItemFacts
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once, printed
 from app.curated.dev.review import CORPUS
@@ -26,38 +25,10 @@ from app.curated.editor.stories import Story
 from app.curated.editor.story_assembly import PreparedStories
 from app.curated.flow import compose
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import WHEN, edit, edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
+from tests.curated_stories_phase2_fixtures import TITLE, _desks, _pool, _story_item
 
 ROOT = Path(__file__).resolve().parents[2]
-
-TITLE = "Harbour bridge reopens after storm repairs"
-
-
-def _story_item(ident: str, source: str, *, words: int = 200) -> ItemFacts:
-    """One cross-source report of the same event, with a reading body."""
-    item = facts(ident, source=source, minutes=5, words=words, published=WHEN)
-    return item.model_copy(update={"title": TITLE})
-
-
-def _other(ident: str, source: str, title: str) -> ItemFacts:
-    item = facts(ident, source=source, minutes=5, words=80, published=WHEN)
-    return item.model_copy(update={"title": title})
-
-
-def _pool() -> list[ItemFacts]:
-    return [
-        _story_item("principal", "src1", words=300),
-        _story_item("member", "src2"),
-        _other("d", "src3", "Museum gains a new director"),
-        _other("e", "src4", "Postage stamps rise in price"),
-        _other("f", "src5", "Local bakery wins an award"),
-        _other("g", "src6", "Railway timetable changes next month"),
-    ]
-
-
-def _desks() -> dict[str, str | None]:
-    names = ("news", "local", "watching", "listen", "news", "local")
-    return {f"src{i}": desk for i, desk in enumerate(names, 1)}
 
 
 def _printed_ids(plan: EditorialPlan) -> list[str]:
@@ -89,7 +60,10 @@ def test_the_once_check_counts_an_also_line_under_its_principal() -> None:
     # critic test still proves its contract without requiring the current form to print one.
     pages = [
         page.model_copy(
-            update={"primitives": [p for p in page.primitives if p.item_id != "member"]}
+            update={
+                "primitives": [p for p in page.primitives if p.item_id != "member"],
+                "rids": [one for one in page.rids if one != "member"],
+            }
         )
         for page in composed.pages
     ]
@@ -189,6 +163,8 @@ requires_corpus = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private co
 @pytest.mark.slow
 @requires_corpus
 def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
+    """Under owner D59 a reading page carries only its own article: the live day's ALSO
+    members print once in More with their ledger key, and no story prints more than once."""
     from app.curated.dev import review
     from app.curated.dev.editors_read import editors_read
     from app.curated.styles import load_style
@@ -198,6 +174,8 @@ def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
     name, editorial, pool = day
     facts_by_id = {item.item_id: item for item in pool}
     result = compose_plans(style=load_style(), editorial=editorial, facts=facts_by_id)
+    members = {line.item_id for feature in editorial.features for line in feature.also}
+    assert members, f"{name} groups no story members"
     for frame, page_plan in result.page_plans.items():
         also = [
             primitive
@@ -205,14 +183,28 @@ def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
             for primitive in page.primitives
             if (primitive.group_id or "").startswith("also:")
         ]
-        assert also, f"{name}/{frame} printed no ALSO lines"
-        assert any(primitive.numbers for primitive in also), "an ALSO number has no ledger key"
         overset = [
             line for primitive in also for line in primitive.lines if line.width_px > primitive.w_px
         ]
         assert not overset, f"{len(overset)} ALSO lines overran the measure in {frame}"
         findings = editors_read(page_plan, editorial, facts_by_id)
         assert not [f for f in findings if f.get("detail_code") == "undeclared_also_member"]
+        where: dict[str, set[int]] = {}
+        for page in page_plan.pages:
+            for primitive in page.primitives:
+                if primitive.item_id in members:
+                    assert page.section == "more", (
+                        f"{name}/{frame}: member {primitive.item_id} prints on a "
+                        f"{page.section} page, not More"
+                    )
+                    where.setdefault(primitive.item_id, set()).add(page.n)
+        for member in sorted(members):
+            assert len(where.get(member, ())) == 1, (
+                f"{name}/{frame}: member {member} prints on {sorted(where.get(member, ()))}"
+            )
+            assert any(key.startswith(f"item.{member}.") for key in editorial.ledger.numbers), (
+                f"{name}/{frame}: member {member} has no ledger key"
+            )
     now = datetime.combine(editorial.date, datetime.min.time(), tzinfo=UTC)
     cut, _ = without_repeats(pool)
     # Members under a principal's ALSO line are that one print, not a second one.
