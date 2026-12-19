@@ -487,7 +487,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/README.md": {
       "governs": [
@@ -496,7 +496,7 @@
         "scripts/check_doc_citations.py",
         "scripts/check_doc_freshness.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/art-direction.md": {
       "governs": [
@@ -588,7 +588,7 @@
         "conftest.py",
         "scripts/verify_tally.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/testing-visibility.md": {
       "governs": [
@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 681,
+    "documents": 682,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 298
+      "other": 299
     },
-    "orphan_bytes": 4698814,
-    "orphan_docs": 528,
+    "orphan_bytes": 4709547,
+    "orphan_docs": 529,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -952,6 +952,7 @@
       "evidence/worklogs/lanes/compose-walk-speed-1.md",
       "evidence/worklogs/lanes/config-explain.md",
       "evidence/worklogs/lanes/context-budget-floor-accept-1.md",
+      "evidence/worklogs/lanes/corpus-quality-gate-1.md",
       "evidence/worklogs/lanes/coverage-fixture-pollution.md",
       "evidence/worklogs/lanes/crew-docs.md",
       "evidence/worklogs/lanes/critic-axes-1-pass2.md",
