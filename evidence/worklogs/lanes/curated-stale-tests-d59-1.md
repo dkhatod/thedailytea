@@ -24,6 +24,14 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed d04faa03d", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base d04faa03d", "exit": 0, "why": "no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed d04faa03d --base d04faa03d", "exit": 0, "why": "10 changed files, 0 over budget, 0 over ceiling"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=d04faa03d45c992310b28b77f583c0df8002ffde", "exit": 0, "why": "green for 10 files: ruff/format/pyrefly 0 errors, vulture ratchet skipped, sizes 0 over, comments 0 unmarked, doc sweeps and context-map green"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base d04faa03d45c992310b28b77f583c0df8002ffde", "exit": 0, "why": "PASS: 0 introduced, 0 pre-existing (ruff/format/pyrefly/sizes)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=d04faa03d45c992310b28b77f583c0df8002ffde", "exit": 124, "why": "static stage green; tests 31/35 by 570 s, then memguard receipt 602 s / peak 2005 MB / exit 124 killed the worker on pre-existing test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan (composes every corpus day x 2 frames); node down F"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "enforced logs 0 red after adding section 10"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "96/97 checks pass; only RED is the lander's stale suite_green receipt at f3dab3b70fdc (same on the base lane)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --check", "exit": 0, "why": "green — context-map.json matches this tree"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree; 0 of 4 walls stale after scenarios re-read"}
+{"t": null, "stamp": "none", "cmd": "TDTOBS_TEST_TIMEOUT_SECONDS=0 uv run pytest -q -p no:randomly -n 2 --timeout=0 --deselect ...test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan <8 verify-changed files>", "exit": 0, "why": "owning groups: 33 passed, 1 skipped in 263.93 s (skip = AniList label file absent)"}
 ```
 
 ## 1. Where I started, and why there
@@ -53,7 +61,7 @@ The AniList duplicate label file (`harness-local/agent-workflow/evidence/r11-lab
 
 ## 6. Where I waited
 
-On the corpus-test runs (pre 279.36 s; post2 268.69 s; final 323.23 s) and on the two More mutation runs (151 s, 150 s).
+On the corpus-test runs (pre 279.36 s; post2 268.69 s; final 323.23 s), on the two More mutation runs (151 s, 150 s), and on `verify-changed` hitting its 600 s guard (31/35 tests done, peak 2005 MB, exit 124) on the pre-existing all-corpus node.
 
 ## 7. What I would delete, and what I would keep
 
