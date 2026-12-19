@@ -1,5 +1,18 @@
 # Work log — curated-template-wins-fix-1
 
+## LOG
+
+```jsonl
+{"t": "2026-12-19T00:05:33-05:00", "stamp": "derived", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/curated-template-wins-fix-1 /tmp/wt-ctwf1 origin/land/final5", "exit": 0, "why": "lane worktree at 746ebe584; opening row derived from the wip commit time (no make lane-start in this lane)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/page_hashes.py --check (pre 1b1fd36b5, HEAD 746ebe584, fixed)", "exit": 1, "why": "pre 6/6 match baseline, HEAD 6/6 moved (quiet phone + watching a4 pages), fixed 6/6 findings-only"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_template_wins.py backend/tests/test_curated_walk_templates.py -q -p no:randomly --tb=line", "exit": 1, "why": "red-first at 746ebe584 before the fix: 3 failed, 1 passed in 4.38 s; green after: 4 passed in 1.07 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 746ebe584", "exit": 0, "why": "PASS: 0 introduced, 0 pre-existing"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 746ebe584", "exit": 0, "why": "seam gate passed, executed 2 seam check(s) for curated"}
+{"t": null, "stamp": "none", "cmd": "uv run lint-imports", "exit": 0, "why": "Contracts: 14 kept, 0 broken"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/97 checks pass, 1 red: evidence/suite_green.json stale (land-suite receipt, needs make land-suite on a clean tree; not run in this lane)"}
+```
+
 **Lane:** `curated-template-wins-fix-1` · **Started:** `746ebe584` (`origin/land/final5`, land-78) ·
 **Worktree:** `/tmp/wt-ctwf1` (branch `lane/curated-template-wins-fix-1`), corpus present.
 **Comparison worktrees:** `/tmp/wt-ctwf1-pre` (detached `1b1fd36b5` = `d8aec9326^`),
@@ -133,6 +146,14 @@
    `entry` 0.5 / 7 pages.
 3. `corpus-quality-gate-1`: the corpus guard is the same `harness-local/corpus` rule as
    `test_page_hashes`; keep it as the only skip.
+
+## 10. Tools I did not use, and why
+
+- `make find`: `not_used` — the brief named the modules and the audit's probe scripts were in `/tmp/cqa-tools`.
+- `make explain`: `not_used` — the red gates were read directly from the test output and ADR-0088.
+- `make cost`: `not_used` — probes were bounded with `/usr/bin/time` and one hash check is 1.1–3.7 s; `verify-changed` ran detached because its attributable suite is 2 505 tests.
+- `make verdict`: `not_used` — the one red (`test_page_hashes`) is reproduced at `746ebe584` and narrowed to findings-only; verdict is a land-run question.
+- `make lanes`: `not_used` — all edits are in this lane's own worktree; no shared claim was needed.
 
 ## Estimates (tag)
 
