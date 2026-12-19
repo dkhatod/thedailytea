@@ -97,6 +97,8 @@ def left_in_more(plan: Any, item_ids: list[str], facts_by_id: Mapping[str, ItemF
     for key, number in list(numbers.items()):
         if not (key.startswith("desk.") and number.item_ids and (set(number.item_ids) & drop)):
             continue
+        if key.endswith(".left") or number.destination == "More":
+            continue
         kept = tuple(one for one in number.item_ids if one not in drop)
         value = float(len(kept)) if number.unit == "items" else number.value
         numbers[key] = number.model_copy(update={"item_ids": kept, "value": value})
