@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 683,
+    "documents": 684,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 300
+      "other": 301
     },
-    "orphan_bytes": 4721846,
-    "orphan_docs": 530,
+    "orphan_bytes": 4728858,
+    "orphan_docs": 531,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -957,6 +957,7 @@
       "evidence/worklogs/lanes/critic-axes-1-pass2.md",
       "evidence/worklogs/lanes/critic-axes-1.md",
       "evidence/worklogs/lanes/curated-oracles-repin-1.md",
+      "evidence/worklogs/lanes/curated-phone-layout-truth-1.md",
       "evidence/worklogs/lanes/curated-prune-axes-trials-pass2.md",
       "evidence/worklogs/lanes/curated-prune-axes-trials.md",
       "evidence/worklogs/lanes/curated-prune-levers-2-pass2.md",
