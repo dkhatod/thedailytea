@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from typing import Any, cast
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -28,7 +29,9 @@ class RecipeResult:
 def fresh_sections(sections: Sequence[Section]) -> list[Section]:
     """A copy of sections whose page fillers start unspent for another pour."""
     return [
-        replace(section, pages=replace(section.pages)) if section.pages is not None else section
+        replace(section, pages=replace(cast(Any, section.pages)))
+        if section.pages is not None
+        else section
         for section in sections
     ]
 

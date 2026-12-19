@@ -18,7 +18,7 @@
 - No ADR/decision requiring ALSO lines restored on reading pages; D59 is explicit that they go to More. No corpus edit was made (corpus untouched).
 
 ## 5. Where I waited / bounded work
-- Full `make verify-changed` (623 files / ~48 min) was not run (memory/time, brief allows owning files directly). The slow corpus test `test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan` composes every real day both frames; record wall time if run bounded.
+- Full `make verify-changed` (623 files / ~48 min) was not run (memory/time, brief allows owning files directly). The slow corpus test `test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan` composes every real day both frames (measured >180 s in a bounded attempt, killed); `test_curated_opener.py::test_no_desk_page_prints_ink_past_the_content_foot` likewise composes every desk day (bounded batch stopped after >60 s).
 
 ## 6. The one deletion I believe in
 - The dead product call to `also_items` from D59 stands (no restore); the stale live-day "must print ALSO lines" assertion was replaced by the D59 contract (members print once in More with ledger keys, no repeat).
@@ -29,17 +29,26 @@
 - Route composition replaces only represented items (`replace_desk_pages`); batched route bands state their batch item ids on the page; desk_id survives breather/opener sections; `printed()` lives in `critic/printed_policy.py`.
 
 ## 8. Tests and proofs (evidenced)
-- Reproduced base reds before changes: stories 15.86 s / 23 s; desk a4 57.79 s / 64 s; phone 78.89 s / 86 s.
-- After fixes: stories live-day 17.28 s / 28 s pass; critic membership+rundown 35 passed 0.27 s; More/cover pairing/pairing returns/desk forms 42 passed 13 s; probes: fullstory/heavy/live-11-16/live-11-28/room-wire once rows empty.
-- Final timings/checks to fill after the final revision pass.
+- Reproduced base reds before changes: stories 15.86 s pytest / 23 s wall; desk [a4] 57.79 s / 64 s; [phone] 78.89 s / 86 s (warm cache).
+- After fixes: stories live-day 21.55 s pytest / 32 s wall (loaded machine; 17.28 s / 28 s before the size split); desk flow [a4] 82.96 s / 91 s pass; [phone] 190.43 s / 202 s pass with default 300 s deadline (user 167.9 s; one run under load avg ~143 timed out at 305 s wall with 121 s user CPU, then passed alone at load ~44 — same code, no deadline change).
+- Related owning tests: critic membership+rundown 35 passed (0.27 s); More/cover pairing/pairing returns/desk forms 42 passed (13.0 s); opener unit tests 21 passed (0.45 s) with the two all-corpus slow tests deselected; fast batch before stop 59 passed, 0 failed; ruff check/format clean; import contracts green; check-sizes-changed 0 over budget / 0 over ceiling (19 files); log-lint green; probes: fullstory/heavy/live-11-16/live-11-28/room-wire once rows empty.
 
 ## 9. Estimates
 - `evidenced`: D59 is the contract for stories; desk-flow once rows were real product/critic defects across 4 mechanisms (printed authority, recipe filler state, route page replacement/batch ids, desk leftovers/read ids).
 - `unevidenced`: whether CI without corpus skips both files (requires corpus gate); long-term style effects of membership split.
 
+## 10. Tools I did not use, and why
+
+- `make find`: `not_used` — brief named every owning file; read them directly.
+- `make explain`: `not_used` — gates were read from Makefile/HEAD; no explain lookup needed.
+- `make cost`: `not_used` — bounded owning tests were run directly and timed.
+- `make verdict`: `not_used` — no merge/landing; base reds were reproduced at floor.
+- `make lanes`: `not_used` — all edits are in this lane's own worktree.
+
 ## LOG
 ```jsonl
-{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_stories_phase2.py::test_the_live_day_prints_member_lines_with_keys_and_no_repeat", "exit": 1, "why": "base red: printed no ALSO lines, warm 15.86s"}
-{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once[a4]", "exit": 1, "why": "base red: once.missing 57.79s"}
-{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once[phone]", "exit": 1, "why": "base red: once.missing 78.89s"}
+{"t": "2026-12-19T04:16:38Z", "stamp": "observed", "why": "lane start"}
+{"t": "2026-12-19T04:16:38Z", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_stories_phase2.py::test_the_live_day_prints_member_lines_with_keys_and_no_repeat", "exit": 1, "why": "base red: printed no ALSO lines, warm 15.86s"}
+{"t": "2026-12-19T04:16:38Z", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once[a4]", "exit": 1, "why": "base red: once.missing 57.79s"}
+{"t": "2026-12-19T04:16:38Z", "stamp": "observed", "cmd": "uv run pytest backend/tests/test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once[phone]", "exit": 1, "why": "base red: once.missing 78.89s"}
 ```
