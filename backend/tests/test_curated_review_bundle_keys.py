@@ -1,4 +1,4 @@
-"""Two distinct review plans sharing one edition name stay two bundles and two cache entries."""
+"""Distinct review plans or fact pools sharing one edition name stay distinct bundles."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 
 from app.curated.dev import real_cache, review
-from app.curated.dev.fixture_inputs import fixture_editions
+from app.curated.dev.bundle_keys import plan_digest, station_keys
+from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.styles import load_style
 
 
@@ -79,3 +80,47 @@ def test_corpus_plans_key_by_path_not_inner_edition_name(
     ]
     assert keys == [first.stem, second.stem]
     assert names == [f"{first.stem}-desks", f"{second.stem}-desks"]
+
+def test_one_plan_two_fact_pools_get_two_station_keys_and_written_bundles(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    plan = fixture_editions()[0]
+    facts = fixture_facts()
+    one = next(iter(facts.values()))
+    pool_one = tuple(facts.values())
+    pool_two = tuple(
+        item.model_copy(update={"version_id": "another"})
+        if item.item_id == one.item_id
+        else item
+        for item in pool_one
+    )
+    assert plan_digest(plan, pool_one)[:12] == plan_digest(plan, pool_two)[:12]
+    assert plan_digest(plan, pool_one) != plan_digest(plan, pool_two)
+    plans = [("same", plan, pool_one), ("same", plan, pool_two)]
+    keys = station_keys(plans)
+    assert keys[0] != keys[1]
+    assert all(key.startswith("same-") for key in keys)
+
+    def fake_cached_bundle(name: str, plan: Any, pool: Any, **_kwargs: Any) -> dict[str, Any]:
+        return {
+            "edition_id": plan.edition_id,
+            "label": name,
+            "kind": "real",
+            "frames": [],
+            "badness": {},
+            "findings": [],
+            "critic": {"status": "ok"},
+        }
+
+    monkeypatch.setattr(real_cache, "cached_bundle", fake_cached_bundle)
+    bundles = real_cache.station_bundles(
+        plans,
+        paths=(tmp_path, tmp_path, tmp_path),
+        answers={},
+        style=load_style(),
+        cuts={},
+    )
+    assert sorted(bundles) == sorted(keys)
+    assert len(bundles) == 2
+    written = review.write_bundles(bundles, tmp_path / "written")
+    assert sorted(path.stem for path in written[:-1]) == sorted(keys)
