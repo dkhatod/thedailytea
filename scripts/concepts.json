@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 226,
+   "consumers": 227,
    "lines": 207
   },
   {
@@ -1358,6 +1358,16 @@
    "lines": 310
   },
   {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 213,
+   "lines": 9
+  },
+  {
    "name": "Reason",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1366,16 +1376,6 @@
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
    "consumers": 211,
    "lines": 32
-  },
-  {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 211,
-   "lines": 9
   },
   {
    "name": "EditorialPlan",
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 100,
+   "consumers": 101,
    "lines": 77
   },
   {
@@ -1728,6 +1728,16 @@
    "lines": 180
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 17,
+   "lines": 5
+  },
+  {
    "name": "Candidate",
    "kind": "class",
    "path": "backend/app/curated/flow/choices.py",
@@ -1766,16 +1776,6 @@
    "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
    "consumers": 15,
    "lines": 38
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 15,
-   "lines": 5
   },
   {
    "name": "render",
@@ -8844,7 +8844,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 34,
+   "consumers": 35,
    "lines": 88
   },
   {

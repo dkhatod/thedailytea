@@ -3321,6 +3321,7 @@
           "docs/archive/edition-build-2026-11-30-to-12-02.md",
           "docs/composition-engine-gaps.md",
           "docs/composition-engine-operating.md",
+          "docs/decisions.md",
           "docs/development-setup.md",
           "docs/mockups/curated-edition/edition-1/README.md"
         ],
