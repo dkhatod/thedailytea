@@ -11,7 +11,7 @@ knows how to draw.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.common import Box, Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -137,6 +137,13 @@ def compose_recipe(
     falls back to the composer's own bound and states why, so no article is cut
     short to satisfy a style number.
     """
+    # The main pour already ran these sections: a page-format department's PageFiller is a
+    # stateful object (remaining/printed/page), so re-pouring the same one would find it
+    # spent and silently drop its pages. Each recipe pour gets a fresh filler over the same ids.
+    built = [
+        replace(section, pages=replace(section.pages)) if section.pages is not None else section
+        for section in built
+    ]
     feature_ids = [
         feature.item_id
         for feature in editorial.features

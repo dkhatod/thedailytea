@@ -102,11 +102,15 @@ def build_desks(state: Built) -> None:
             # page cap, as many as its reading room allows — and prints the rest as briefs
             # (owner, D149: turning Long reads off never demotes the day's best articles to
             # rows). The count is the ledger's room, not a code number (ADR-0114: a count band).
-            print_features(state, reading_front(state, desk, features))
+            reads = reading_front(state, desk, features)
+            print_features(state, reads)
+            read_ids = {feature.item_id for feature in reads}
             ids = [
                 one
                 for one in _desk_item_ids(state, desk)
-                if (lead is None or one != lead.item_id) and one not in state.paired
+                if one not in read_ids
+                and (lead is None or one != lead.item_id)
+                and one not in state.paired
             ]
             from .desk_compositions import chosen_compositions, offers_of
             from .desk_forms import PROCEDURES
@@ -135,9 +139,9 @@ def build_desks(state: Built) -> None:
                 ids = [one for one in ids if one not in seated]
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
-                if ids and format_spec(state.style, desk).prints_all:
-                    # A desk that prints every story it claims keeps the ones its page had no
-                    # room for as rows on the pages after it: nothing it claims is dropped.
+                if ids:
+                    # A desk keeps the stories its page forms had no room for as rows on the
+                    # pages after it: every story the plan places prints once, never dropped.
                     _append_rows(
                         state,
                         desk,

@@ -37,6 +37,7 @@ ALSO_GROUP = "also"
 #: The pages that are whole pages rather than sections, and print a list, not a print.
 LIST_GROUPS = frozenset({"cover", "contents"})
 
+
 #: The three counted facts of page kit §5's "the numbers", by their group key.
 NUMBER_KEYS = ("longest", "shortest", "in_all")
 
@@ -62,30 +63,59 @@ def words_of(primitive: Primitive) -> str:
     return " ".join(parts)
 
 
+def _print_class(primitive: Primitive) -> str | None:
+    """The print class of a primitive that names an item, or None for an index or note.
+
+    The paper's own printed-id authority (`flow/printed.py::PrintedIds.of_pages`) decides
+    what counts as a print: a list (cover, contents), a note and the counted facts are not
+    prints. Where the material is set decides the class: a teaser cell is `preview`, a From
+    More band is `band`, a row keeps its row group, a pairing and an ALSO line keep theirs,
+    and every other page form (a feature's stream, notice, wall, exhibit) is one `features`
+    print, which is also what the page's own feature list states.
+    """
+    group = group_of(primitive)
+    if group in LIST_GROUPS or group in ("note", "numbers", "air"):
+        return None
+    if group == "preview":
+        return "band" if (primitive.group_id or "").startswith("preview:band") else "preview"
+    if group == "band":
+        return "band"
+    if group in ROW_GROUPS:
+        return "rundown"
+    if group in (PAIRING_GROUP, ALSO_GROUP):
+        return group
+    return "features"
+
+
 def printed(plan: PagePlan) -> dict[str, Printed]:
     """Each item the plan prints, by the groups and the first page that print it.
 
-    A note and a body primitive name their item too, so only the groups that *print* an
-    item count: the page's feature list, a row, a pairing line, and a story member's ALSO
-    line. An ALSO member counts under that line and must not also be a row.
+    A note and a body primitive name their item too, so only the print classes count: the
+    page's feature list and a page form's own item (`features`), its row ids (`rundown`),
+    a row primitive, a pairing line, an ALSO line, a preview cell and a From More band. A row
+    the page states as a cut story's continuation is the story's own end, not a second print
+    (ADR-0117; `flow/more_cuts.py` states `article.cut` with the item).
     """
     found: dict[str, Printed] = {}
     for page in plan.pages:
         for item in page.feats:
             _remember(found, item, "features", page.n)
-        # A More row the page states as a cut story's continuation is the story's own end, not a
-        # second print of it (ADR-0117; `flow/more_cuts.py` states `article.cut` with the item).
+        # A More row the page states as a cut story's continuation is the story's own end,
+        # not a second print (ADR-0117; `flow/more_cuts.py` states `article.cut` with the item).
         continued = {
             str(one.params.get("item")) for one in page.reasons if one.code == "article.cut"
         }
+        for item in page.rids:
+            if item not in continued:
+                _remember(found, item, "rundown", page.n)
         for primitive in page.primitives:
             if primitive.item_id is None:
                 continue
-            group = group_of(primitive)
-            if group == "more" and primitive.item_id in continued:
+            if primitive.item_id in continued and group_of(primitive) == "more":
                 continue
-            if group in ROW_GROUPS or group in (PAIRING_GROUP, ALSO_GROUP):
-                _remember(found, primitive.item_id, group, page.n)
+            kind = _print_class(primitive)
+            if kind is not None:
+                _remember(found, primitive.item_id, kind, page.n)
     return found
 
 
@@ -123,6 +153,25 @@ def edition_pool(editorial: EditorialPlan) -> list[str]:
         *editorial.coming_up,
     ]
     return list(dict.fromkeys(order))
+
+
+def edition_candidates(editorial: EditorialPlan) -> set[str]:
+    """Every item the paper may offer in More, though the edition commits to fewer.
+
+    `edition_pool` is what the plan places on pages. The rundown's remainder
+    (`rundown_more`), the desk plan's own items and the ledger's More lines are the pool
+    More may name; a row More prints from that pool is not a foreign body. Nothing the
+    paper prints outside both sets is in the edition at all.
+    """
+    offered: set[str] = set()
+    for more in editorial.rundown_more:
+        offered.update(more.item_ids)
+    for desk in editorial.desks:
+        offered.update(desk.item_ids)
+    for number in editorial.ledger.numbers.values():
+        if number.destination == "More":
+            offered.update(number.item_ids)
+    return offered
 
 
 def sentences(style: Style, feature: Feature) -> list[str]:

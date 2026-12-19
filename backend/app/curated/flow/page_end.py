@@ -37,6 +37,7 @@ from .page_end_mark import page_end_marks as page_end_marks
 from .page_end_mark import printed_cut_ends as printed_cut_ends
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 from .page_side_offer import side_picture
+from .printed import PrintedIds
 
 # --------------------------------------------------------------------------- the read's close
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
@@ -246,6 +247,9 @@ def fill_last_page(
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
     paper, balance_reasons = balance_last_spread(paper, frame, shape)
     printed = set(paper.printed_bodies)
+    # A band spotlights stories the paper has not printed anywhere: More's rows are already
+    # on `paper`, so the page's own printed-id authority is what keeps the band off them.
+    blocked = printed | set(PrintedIds.of_pages(paper.pages).ids)
     drawn = {
         primitive.src
         for page in paper.pages
@@ -421,7 +425,7 @@ def fill_last_page(
             item_id
             for item_id in more_pool(
                 plan,
-                printed,
+                blocked,
                 shape.band_pool,
                 facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,

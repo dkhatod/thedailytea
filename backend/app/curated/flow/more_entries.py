@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber
+from app.curated.contracts.editorial import ALSO_PRINT_LIMIT, EditorialPlan, Ledger, LedgerNumber
 from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
@@ -136,7 +136,14 @@ def collect_more(
     cut_of = cuts_by_item(cut_rows(plan, ledger, style, bodies))
     held = [
         *(_Held(row.item_id, row.desk_id, row.rank, row.why) for row in cut_of.values()),
-        *_held(ledger, spilled or {}, printed, _desk_of(plan), _pool(plan)),
+        *_held(
+            ledger,
+            spilled or {},
+            printed,
+            _desk_of(plan),
+            _pool(plan),
+            committed=_committed(plan),
+        ),
     ]
     if not held:
         return MoreEntries()
@@ -493,15 +500,33 @@ def _cause(source: str, sources: Sequence[str], per_source: Mapping[str, int]) -
     return "over_page"
 
 
+def _committed(plan: EditorialPlan) -> list[str]:
+    """The story members the edition placed under a principal: they print once, so More
+    holds them before the optional remainder the ledger offers."""
+    return [
+        line.item_id
+        for feature in plan.features
+        for line in (feature.also or ())[:ALSO_PRINT_LIMIT]
+    ]
+
+
 def _held(
     ledger: Ledger,
     spilled: Mapping[str, LedgerNumber],
     printed: frozenset[str] | set[str],
     desk_of: Mapping[str, str],
     pool: Sequence[str],
+    *,
+    committed: Sequence[str] = (),
 ) -> list[_Held]:
     """Every plan item the composed paper did not print, in the plan's own reading order."""
     owed: dict[str, _Held] = {}
+    # A story member the edition commits to (its principal's ALSO line is its one place) is
+    # held first: an optional capped remainder must never take its row on the back page.
+    for item_id in committed:
+        if item_id in printed or item_id in owed:
+            continue
+        owed[item_id] = _Held(item_id, desk_of.get(item_id, ""), len(owed), "held_by_fitter")
     # The ledger's own `item_ids` are the desk's ranked order (best first): that is the
     # strength the editor already stated, so it is the rank the back chooses by.
     for desk_id, numbers in _groups(ledger, spilled).items():

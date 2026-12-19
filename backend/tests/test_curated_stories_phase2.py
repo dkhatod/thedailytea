@@ -89,7 +89,10 @@ def test_the_once_check_counts_an_also_line_under_its_principal() -> None:
     # critic test still proves its contract without requiring the current form to print one.
     pages = [
         page.model_copy(
-            update={"primitives": [p for p in page.primitives if p.item_id != "member"]}
+            update={
+                "primitives": [p for p in page.primitives if p.item_id != "member"],
+                "rids": [one for one in page.rids if one != "member"],
+            }
         )
         for page in composed.pages
     ]
@@ -189,6 +192,8 @@ requires_corpus = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private co
 @pytest.mark.slow
 @requires_corpus
 def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
+    """Under owner D59 a reading page carries only its own article: the live day's ALSO
+    members print once in More with their ledger key, and no story prints more than once."""
     from app.curated.dev import review
     from app.curated.dev.editors_read import editors_read
     from app.curated.styles import load_style
@@ -198,6 +203,8 @@ def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
     name, editorial, pool = day
     facts_by_id = {item.item_id: item for item in pool}
     result = compose_plans(style=load_style(), editorial=editorial, facts=facts_by_id)
+    members = {line.item_id for feature in editorial.features for line in feature.also}
+    assert members, f"{name} groups no story members"
     for frame, page_plan in result.page_plans.items():
         also = [
             primitive
@@ -205,14 +212,30 @@ def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
             for primitive in page.primitives
             if (primitive.group_id or "").startswith("also:")
         ]
-        assert also, f"{name}/{frame} printed no ALSO lines"
-        assert any(primitive.numbers for primitive in also), "an ALSO number has no ledger key"
+        # D59: the ALSO block left the reading pages; any line that still prints must be
+        # measured to its column and carry its ledger key.
         overset = [
             line for primitive in also for line in primitive.lines if line.width_px > primitive.w_px
         ]
         assert not overset, f"{len(overset)} ALSO lines overran the measure in {frame}"
         findings = editors_read(page_plan, editorial, facts_by_id)
         assert not [f for f in findings if f.get("detail_code") == "undeclared_also_member"]
+        where: dict[str, set[int]] = {}
+        for page in page_plan.pages:
+            for primitive in page.primitives:
+                if primitive.item_id in members:
+                    assert page.section == "more", (
+                        f"{name}/{frame}: member {primitive.item_id} prints on a "
+                        f"{page.section} page, not More"
+                    )
+                    where.setdefault(primitive.item_id, set()).add(page.n)
+        for member in sorted(members):
+            assert len(where.get(member, ())) == 1, (
+                f"{name}/{frame}: member {member} prints on {sorted(where.get(member, ()))}"
+            )
+            assert any(key.startswith(f"item.{member}.") for key in editorial.ledger.numbers), (
+                f"{name}/{frame}: member {member} has no ledger key"
+            )
     now = datetime.combine(editorial.date, datetime.min.time(), tzinfo=UTC)
     cut, _ = without_repeats(pool)
     # Members under a principal's ALSO line are that one print, not a second one.

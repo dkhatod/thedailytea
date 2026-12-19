@@ -396,6 +396,9 @@ def with_rest(sections: Sequence[Section], rest: Section | None, slot: str) -> l
     if index is None or index >= len(sections) - 1:
         return list(sections)
     after = replace(sections[index + 1], starts_page=True)
+    # The rest is the paper's page of air, but it still belongs to the desk whose section it
+    # follows, so the desk order and the desk-owned page checks read one desk per section.
+    rest = replace(rest, desk_id=sections[index].desk_id)
     return [*sections[: index + 1], rest, after, *sections[index + 2 :]]
 
 
@@ -419,6 +422,7 @@ def opener_page(section: Section) -> Section | None:
         starts_page=True,
         air=True,
         stream=False,
+        desk_id=section.desk_id,
     )
 
 

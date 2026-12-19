@@ -19,6 +19,7 @@ from ..reading import (
     NUMBER_KEYS,
     colour_choice,
     computed_numbers,
+    edition_candidates,
     edition_items,
     group_of,
     neutral,
@@ -48,7 +49,7 @@ def once(ctx: Context) -> list[RuleRow]:
     missing = sorted(required - set(seen))
     if missing:
         rows.append(_row("once.missing", None, count=len(missing), item=missing[0]))
-    foreign = sorted(set(seen) - required)
+    foreign = sorted(set(seen) - required - edition_candidates(ctx.editorial))
     if foreign:
         rows.append(_row("once.foreign", None, count=len(foreign), item=foreign[0]))
     return rows
