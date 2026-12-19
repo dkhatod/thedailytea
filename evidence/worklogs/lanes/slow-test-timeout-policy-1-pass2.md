@@ -1,7 +1,7 @@
 # slow-test-timeout-policy-1-pass2 — work log
 
 **Wall clock:** 2026-12-19T07:01:57-05:00 → 2026-12-19T07:24:00-05:00 (~22 min)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** 72b3d20ee   **Tip at end:** (see final commit)   **Files touched:** conftest.py, backend/tests/test_hang_guard.py, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/context-map.json, STATE.md
+**Tip at start:** 72b3d20ee   **Tip at end:** 9c7d2eb36   **Files touched:** conftest.py, backend/tests/test_hang_guard.py, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/context-map.json, STATE.md, scripts/tip_stamps.json
 
 ## LOG
 

@@ -101,11 +101,11 @@ back, attributes more than 25 test files, or exceeds the 240 s owning-tests stag
 selects through `verify_changed`, so a slow-marked corpus test it picks keeps `conftest.py`'s 900 s
 `pytest-timeout` body deadline ([test timeouts](../testing-and-deployment.md)); the 240 s precheck
 budget, the 1200 s owner-tests cap and the 600 s `make tests` memguard (`Makefile` `TIMEOUT`) remain
-the outer bounds. Until land-79 lands `verify_changed`'s `TIMEOUT=<cap - static - 30>` (~1170 s)
-propagation, that 600 s memguard bounds its selected child, so the 900 s slow deadline is not the
-effective bound under `make tests`; land-79's propagation lands first. **Order matters:** commit the
-resolution, *then* re-derive, because a pin derived from an uncommitted edit records the day before the
-commit and drifts the moment it lands.
+the outer bounds. Until land-79 lands `verify_changed`'s `TIMEOUT=<cap - static - 30>` (~1137–1170 s;
+`ci-land-78-reds-1` measured 33 s CI static → ~1137 s) propagation, that 600 s memguard bounds its
+selected child, so the 900 s slow deadline is not the effective bound under `make tests`; land-79's
+propagation lands first. **Order matters:** commit the resolution, *then* re-derive, because a pin
+derived from an uncommitted edit records the day before the commit and drifts the moment it lands.
 
 ## The whole-suite receipt, and what it costs
 
