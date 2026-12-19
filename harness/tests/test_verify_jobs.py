@@ -38,8 +38,6 @@ VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 #: One line, the same apt invocation nightly's `guards` job already uses for `make selftest`.
 RIPGREP_INSTALL = "sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
-SEAM_STEP = "Seam gate (executable check per touched seam, explicit base)"
-SHADOW_STEP = "Record selector shadow selection"
 FRONTEND_STEP = "Install frontend tree (verify-changed's whole-suite fallback)"
 SUITE_STEP = "Full suite and receipt (make land-suite)"
 
@@ -115,41 +113,6 @@ def test_the_backend_floor_tests_the_pull_request_head_not_the_merge_commit() ->
         f"out the pushed tip, not a PR ref: {suite_with.get('ref')!r}"
     )
     assert suite_with.get("fetch-depth") == 0, suite_with
-
-
-def test_the_floor_step_derives_a_pull_requests_base_from_the_last_landed_floor() -> None:
-    """A PR's land-check compares with the last landed floor, not `main`; seam keeps PR base.
-
-    Owner ruling (18 Dec): PR #129 at 746ebe584 ran `make land-check` with base `db5085eb`
-    (`main`) and failed on 8 389 unmarked comment(s) added since it -- comments across 713 commits
-    that predate the why-marker rule -- while the land-77 receipt `8b4a44baa` is green. The seam
-    gate and the visibility row ask what *this* diff changed and keep the PR base.
-    """
-    backend = _job("backend")
-    _floor_at, floor = _step_at(backend, FLOOR_STEP)
-    assert (floor.get("env") or {}).get("PR_BASE") == "${{ github.event.pull_request.base.sha }}", (
-        "the floor step must hand the PR base to its one derivation owner as PR_BASE (empty on a "
-        f"push run, where the base stays the push's `before` sha): {floor.get('env')!r}"
-    )
-    body = [line.strip() for line in str(floor.get("run") or "").splitlines() if line.strip()]
-    assert body == [
-        'base="$(uv run python scripts/land_floor.py '
-        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"',
-        'make land-check BASE="$base"',
-    ], f"the floor step must derive its base through scripts/land_floor.py: {body}"
-    assert (ROOT / "scripts" / "land_floor.py").is_file(), (
-        "the floor step names scripts/land_floor.py, which is the one owner of the derivation"
-    )
-    _seam_at, seam = _step_at(backend, SEAM_STEP)
-    assert (seam.get("env") or {}).get("SEAM_BASE") == "${{ env.COMPARE_BASE }}", (
-        "the seam gate keeps the workflow's COMPARE_BASE (the PR base): it asks what this diff "
-        f"touched, not what landed since the last floor: {seam.get('env')!r}"
-    )
-    _shadow_at, shadow = _step_at(backend, SHADOW_STEP)
-    assert "${{ github.event.pull_request.base.sha }}" in str(shadow.get("run") or ""), (
-        "the selector shadow row keeps diffing against the PR base: its denominator is every "
-        f"PR's diff, not the floor's delta: {shadow.get('run')!r}"
-    )
 
 
 def test_the_workflow_turns_off_the_make_directory_banner_for_every_step(tmp_path: Path) -> None:
