@@ -132,6 +132,9 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 #: one page longer: the fixture corpus is 63 -> 69 pages and 7 -> 8 unnamed body pages, with
 #: the cover shapes unchanged. More paper, not samer paper: the mean pair grows 0.4365 ->
 #: 0.4437 and the consecutive mean 0.4800 -> 0.4881.
+#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
+#: signatures are identical; these pins predate the Anime/cover changes, so lead kinds, block
+#: ids, page arcs and counts are re-measured on the current tree.
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
         15,
@@ -149,21 +152,20 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:notices",
             "body:album",
             "body:article",
-            "body",
             "body:rundown",
+            "body",
             "body",
             "back-cover:end",
             "colophon:colophon",
         ),
     ),
     "days-nopix": (
-        10,
+        9,
         "none",
         False,
-        ("cover-lead-type-opening-big", "cover:opening", "cover:cast"),
+        ("cover-lead-type", "cover:opening", "cover:cast"),
         (
             "cover:cover",
-            "contents:contents",
             "contents:contents",
             "body:lead",
             "body:article",
@@ -188,7 +190,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-quiet-rundown": (
         3,
-        "heading",
+        "title",
         False,
         ("cover:rundown",),
         (
@@ -198,7 +200,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "days-reading": (
-        11,
+        13,
         "heading",
         True,
         ("cover-lead", "cover:cast"),
@@ -208,16 +210,18 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:lead",
             "body",
             "body:article",
+            "body",
             "body:article",
-            "body:article",
+            "body",
             "body:mixed",
-            "body:mixed",
+            "body",
+            "body:rundown",
             "body",
             "colophon:colophon",
         ),
     ),
     "days-watching": (
-        8,
+        9,
         "heading",
         True,
         ("cover-lead-video", "cover:cast"),
@@ -226,6 +230,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "contents:contents",
             "contents:contents",
             "body:lead",
+            "body:notices",
             "body:notices",
             "body:article",
             "body:rundown",
@@ -247,13 +252,12 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "material-weekend": (
-        12,
+        10,
         "heading",
         True,
         ("cover-lead", "cover:cast"),
         (
             "cover:cover",
-            "contents:contents",
             "contents:contents",
             "body:lead",
             "body",
@@ -261,8 +265,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:notices",
             "body:album",
             "body:notices",
-            "body:notices",
-            "back-cover:end",
+            "body:rundown",
             "colophon:colophon",
         ),
     ),
@@ -319,69 +322,80 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 # page counts are the paid sitting's: the two 16 November days print 24 and 29 pages where
 # the pins recorded 14 and 16, and the 28 November pair prints 23 where they recorded 35
 # (a shorter cut per lead, not a dropped paper: 3 contents pages and a colophon are printed).
+#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
+#: signatures are identical; the pins predate the Anime/cover changes and the room-wire days,
+#: so every day shape is re-measured here and room-wire-2026-12-02 (four captures, 2 Dec) is
+#: added as its own entry with its measured shape.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (
         3,
         "title",
         False,
         ("cover:quiet", "cover:cast"),
-        0.333333,
+        0.666667,
     ),
     "nopictures-2026-11-13": (
         4,
-        "heading",
+        "title",
         False,
         ("cover:rundown",),
-        0.0,
+        0.25,
     ),
     "heavy-2026-11-14": (
-        11,
+        14,
         "heading",
         True,
         ("cover-lead", "cover:cast"),
-        0.454545,
+        0.571429,
     ),
     "watching-2026-11-15": (
-        5,
+        6,
         "heading",
         True,
         ("cover-lead-video", "pairing", "cover:cast"),
-        0.6,
+        0.833333,
     ),
     "fullstory-2026-11-16": (
-        34,
+        38,
         "none",
         True,
-        ("cover-lead-type-opening-big", "cover:opening", "cover:cast"),
-        0.382353,
+        ("cover-lead-type", "cover:opening", "cover:cast"),
+        0.368421,
     ),
     "live-2026-11-16": (
-        35,
-        "heading",
+        42,
+        "none",
         True,
-        ("cover-lead-type-compact", "cover:cast"),
-        0.371429,
+        ("cover-lead-type", "cover:opening", "cover:cast"),
+        0.452381,
     ),
     "live-2026-11-28": (
-        27,
-        "heading",
+        29,
+        "none",
         True,
-        ("cover-lead-type", "cover:cast"),
-        0.333333,
+        ("cover-lead-type", "cover:opening", "cover:cast"),
+        0.310345,
     ),
     "live-2026-11-28-events": (
-        27,
-        "heading",
+        29,
+        "none",
         True,
-        ("cover-lead-type", "cover:cast"),
-        0.333333,
+        ("cover-lead-type", "cover:opening", "cover:cast"),
+        0.310345,
     ),
     "watching-2026-11-28": (
-        3,
+        4,
         "title",
         False,
         ("cover:quiet", "cover:cast"),
-        0.0,
+        0.25,
+    ),
+    "room-wire-2026-12-02": (
+        39,
+        "heading",
+        True,
+        ("cover-lead", "cover:cast"),
+        0.435897,
     ),
 }
 
@@ -392,7 +406,10 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
 # Direction5 (25 Nov merge): material-weekend's moved notices page takes the fixture mean
 # 0.5373 -> 0.5319 on the merged tree.
 # Gate 22: the fit law's fallback pages take it 0.4365 -> 0.4437 -- the fixtures differ more.
-FIXTURE_MEAN_PAIR = 0.4437429891163337
+# Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
+# signatures are identical; the fixture cover/blocks/page-arc changes move the mean 0.4437 ->
+# 0.4515.
+FIXTURE_MEAN_PAIR = 0.45149853854712824
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -433,14 +450,18 @@ FIXTURE_MEAN_PAIR = 0.4437429891163337
 #: 16 November days gained; the mean follows 0.4501 -> 0.4800, so the papers are LESS alike
 #: than the pins recorded, which is §2's direction.
 #: Gate 22: the fit law's fallback pages move three pairs again and the mean 0.4800 -> 0.4881.
+#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
+#: signatures are identical; the pairs move with the current pages and the room-wire-2026-12-02
+#: capture adds the live-2026-11-28 -> room-wire pair; the mean moves 0.4881 -> 0.4505.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.459,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.625,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.4,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.644,
-    ("fullstory-2026-11-16", "live-2026-11-28"): 0.313,
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.398,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.682,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.437,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.69,
+    ("fullstory-2026-11-16", "live-2026-11-28"): 0.188,
+    ("live-2026-11-28", "room-wire-2026-12-02"): 0.308,
 }
-CONSECUTIVE_MEAN = 0.48813488844738695
+CONSECUTIVE_MEAN = 0.4504855578978821
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -478,11 +499,15 @@ CONSECUTIVE_MEAN = 0.48813488844738695
 #: 0.468 -> 0.31, quiet-watching 0.439 -> 0.496, fullstory-live 0.072 -> 0.278.
 #: Gate 22: the fit law's fallback pages move them again -- heavy-reading 0.209 -> 0.229,
 #: morning-weekend 0.31 -> 0.316, quiet-watching 0.496 -> 0.497, fullstory-live 0.278 -> 0.243.
+#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
+#: signatures are identical; the cover/fixture changes move all four pairs again --
+#: heavy-reading 0.229 -> 0.21, morning-weekend 0.316 -> 0.255, quiet-watching 0.497 -> 0.516,
+#: fullstory-live 0.243 -> 0.122.
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.229,
-    ("material-morning", "material-weekend"): 0.316,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.497,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.243,
+    ("days-heavy", "days-reading"): 0.21,
+    ("material-morning", "material-weekend"): 0.255,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.516,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.122,
 }
 
 
@@ -584,7 +609,9 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     # Gate 22 (1 Dec): the fit law's fallback rungs print six more fixture pages -- three
     # back covers, the heavy day's second notices page and its rundown body page, and one
     # more reading page -- so the corpus is 69 pages and 8 unnamed body pages.
-    assert pages.count("body") == 8, pages
+    # Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
+    # agree; the current cover/fixture pages carry 11 unnamed body pages, the corpus still 69.
+    assert pages.count("body") == 11, pages
     assert len(pages) == 69
 
 
