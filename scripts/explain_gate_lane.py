@@ -195,13 +195,13 @@ LANE_GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-land-check",
         kind="make",
-        decision="merge on the floor's seven stages, or read the one that reds against your base",
+        decision="merge on the floor's eight stages, or read the one that reds against your base",
         proves=(
-            "seven stages at one base, one line each with its exit code: the HEAD-stamp signal "
+            "eight stages at one base, one line each with its exit code: the HEAD-stamp signal "
             "(tip_stamps --signal), the owner tests by the diff (verify-changed), the parity "
-            "trio, check_sizes --changed <base> --base <base>, the static delta, the pins "
-            "re-derived from this tree "
-            "and tip-audit --require-tip; exit 0 only when all seven are green"
+            "trio, check_sizes --changed <base> --base <base>, the static delta, the whole-tree "
+            "unmarked-comment pins (check_comments.py, 2 s), the pins re-derived from this tree "
+            "and tip-audit --require-tip; exit 0 only when all eight are green"
         ),
         cost=(
             "310 s locally at this lane's final tip (38 test file(s) selected: 275 s of tests; "
@@ -235,7 +235,7 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         reproduce="make land-check BASE=9b6d5adb5",
         exits=(
-            ("0", "green: all seven stages green against the base"),
+            ("0", "green: all eight stages green against the base"),
             ("1", "red: one or more stages red, each named with its own exit code"),
             ("2", "NOT MEASURED: no BASE, or a BASE that is not a commit in this repo"),
         ),
@@ -355,7 +355,10 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         cost="about 2 s whole-tree (tokenize + a JS/svelte scanner), 0.4 s on a lane's diff",
         when=(
-            "inside `make verify-static` (whole tree, counts against the pins) and "
+            "inside `make verify-static` (whole tree, counts against the pins), the landing "
+            "floor's `comments` stage (`make land-check`, CI on every pull request since the "
+            "18 Dec rebaseline: `verify-static` is local-only, so nothing in CI ran the whole-tree "
+            "pin gate and 700 commits of drift went unnoticed) and "
             "`make verify-static-changed` (added lines only, `--changed <base>` paired with "
             "`--base <base>`)"
         ),

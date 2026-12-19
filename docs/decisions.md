@@ -355,3 +355,16 @@ one-time raises; tree total 23 294 → 22 080. Implemented as a direct data edit
 `test_whole_tree_write_refuses_a_raise_on_any_row`), and `--changed` semantics are unchanged —
 from this baseline a new unmarked comment reds again. Reversibility: the commit reverts to the old
 rows; the cost of leaving it reverted is the +428 red.
+
+**Confirmed — the whole-tree comment pin gate is an eighth landing-floor stage (18 December
+2026).** `scripts/land_check.py` gains a `comments` stage (`uv run python scripts/check_comments.py`,
+2.0 s whole tree, after the static delta and before the re-derived pins), so the floor fails a pull
+request whose tree is over any comment-pin row. Reason: the whole-tree form lived only in
+`make verify-static`, which no CI job and no landing-floor verb called — `verify.yml` runs
+`make land-check` and `verify-static-changed` runs only the `--changed <base>` form — so the +428
+reconciled above grew unseen over ~700 commits. Rejected: a CI-only `verify.yml` step (a lane's own
+`make land-check` would stay green while CI reds), and a row in `scripts/static_delta.py` (that
+script answers "is this red mine?" as a delta against a base; a pin ratchet is an absolute count).
+Cost 2.0 s per floor run; the other seven stages keep `_step`'s 900 s default, so the "other six
+stages" in the `OWNER_TESTS_CAP` entry above now reads "other seven". Reversibility: delete the one
+step tuple; the red then returns to being invisible in CI.

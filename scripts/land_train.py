@@ -38,7 +38,7 @@ and 15 on `scripts/size_budgets.json` -- docs and both budget files are in `rede
 `land_check.run_suite(tree)` ONCE (the suite argv and the receipt shape stay `land_check`'s; the
 parallel argv from `lane/land-suite-parallel` arrives here when it lands) -> the receipt commits
 **alone** (anything else the suite left beside it is a refusal) -> `land_check.run_checks(floor,
-tree)` (owner tests, parity trio, sizes, static delta, pins, tip-audit) -> `tip_audit.py
+tree)` (owner tests, parity trio, sizes, static delta, comments, pins, tip-audit) -> `tip_audit.py
 --require-tip` -> the remote must still be at the floor sha (if it moved: stop, never force) ->
 `git push` fast-forward into `land/final5` -> `git ls-remote` equals the pushed sha -> tip-audit
 and this script's owning tests again at the pushed sha.

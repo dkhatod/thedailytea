@@ -93,7 +93,8 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         target="land-check",
         does=(
             "runs the landing floor: the owner tests by the diff, the parity trio, `check_sizes "
-            "--changed`, the static delta, the pins re-derived and `tip-audit --require-tip`, "
+            "--changed`, the static delta, the whole-tree unmarked-comment pins, the pins "
+            "re-derived and `tip-audit --require-tip`, "
             "one line per step with its exit code (exit 2 NOT MEASURED if BASE is missing or "
             "is not a sha)"
         ),

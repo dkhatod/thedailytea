@@ -959,8 +959,9 @@ walls-refresh:
 
 # --- The landing floor: one command a lander runs (`scripts/land_check.py`) ---------------
 # `make land-check BASE=<sha>` sequences the existing verbs -- the owner tests by the diff, the
-# parity trio, `check_sizes --changed`, the static delta, the pins re-derived and `tip-audit
-# --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
+# parity trio, `check_sizes --changed`, the static delta, `check_comments.py` whole tree (the
+# unmarked-comment pins; 2 s, and the only place CI ran no whole-tree pin gate), the pins
+# re-derived and `tip-audit --require-tip` -- printing one line per step with its exit code; exit 0 only if all green,
 # exit 2 NOT MEASURED when BASE is missing or is not a sha. `LANE=<lane>` (or
 # `ARGS='--lane <lane>'`) adds the review-verdict refusal in front of the stages: a diff
 # touching code needs a landable `harness-local/agent-workflow/reviews/<lane>.json`
