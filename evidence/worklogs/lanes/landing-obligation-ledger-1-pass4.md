@@ -21,7 +21,7 @@ name the two outside-receipt required gates.
 {"t":null,"stamp":"none","cmd":"uv run ruff format <7 changed python files>","exit":0,"why":"2 files reformatted; first verify-static-changed had E501 wrap in test_land_suite_scope then format diff in test_landing_receipt_evidence"}
 {"t":null,"stamp":"none","cmd":"make verify-static-changed BASE=18a09798b","exit":0,"why":"green for 7 file(s) against 18a09798b"}
 {"t":null,"stamp":"none","cmd":"make log-lint","exit":0,"why":"237 enforced tracked logs, 0 red"}
-{"t":null,"stamp":"none","cmd":"uv run python scripts/rederive.py","exit":0,"why":"updated scripts_inventory.json, evidence/projection/census.json, docs/projection-layer-design.md, scripts/view.py; walls-refresh re-read 3/4 at fee3e1c9e (sabotage ok red 71/74, 3 BASELINE RED; parameter-proofs 17/17 green; scenarios 49 cases green), commits fee3e1c9e + 483e10c53"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/rederive.py","exit":0,"why":"updated scripts_inventory.json, evidence/projection/census.json, docs/projection-layer-design.md; walls-refresh re-read 3/4 at fee3e1c9e (sabotage ok red 71/74, 3 BASELINE RED; parameter-proofs 17/17 green; scenarios 49 cases green), commits fee3e1c9e + 483e10c53"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/static_delta.py --base 18a09798b","exit":0,"why":"PASS — 0 new, 0 pre-existing"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/check_sizes.py --changed 18a09798b --base 18a09798b","exit":0,"why":"7 changed files, 0 over budget/ceiling; land_obligations 680/700, land_check 699/700, test_land_check 658/700, test_landing_obligations 648/700"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/check_comments.py --changed 18a09798b","exit":0,"why":"0 unmarked comments added"}
@@ -34,7 +34,7 @@ name the two outside-receipt required gates.
 ```
 
 **Wall clock:** untimed (t rows null, stamp none)   **Commands:** 24   **Guarded seconds:** unknown
-**Tip at start:** 18a09798bd05f286f979f021a6993d659b623c88   **Tip at end:** final sha in the report   **Files touched:** scripts/land_rows.py, scripts/land_obligations.py, scripts/land_check.py, scripts/tests/test_landing_obligations.py, scripts/tests/test_landing_receipt_evidence.py, scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py, docs/harness/LANDING.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, STATE.md, scripts/scripts_inventory.json, evidence/projection/census.json, docs/projection-layer-design.md, scripts/view.py, scripts/tip_stamps.json, evidence/context-map.json
+**Tip at start:** 18a09798bd05f286f979f021a6993d659b623c88   **Tip at end:** final sha in the report   **Files touched:** scripts/land_rows.py, scripts/land_obligations.py, scripts/land_check.py, scripts/tests/test_landing_obligations.py, scripts/tests/test_landing_receipt_evidence.py, scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py, docs/harness/LANDING.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, STATE.md, scripts/scripts_inventory.json, evidence/projection/census.json, docs/projection-layer-design.md, scripts/tip_stamps.json, evidence/context-map.json
 
 ## 1. Where I started, and why there
 Read the pass4 brief, HEAD.md and the pass3 review; created the pass4 worktree from pass3 tip

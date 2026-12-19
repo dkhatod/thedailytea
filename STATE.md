@@ -1,7 +1,12 @@
-# STATE — lane/landing-obligation-ledger-1-pass4
+# STATE — lane/landing-obligation-ledger-1-pass5 (docs-only followup; pass4 record below)
 
 ## Done
-- Closed the 4 pass3 review followups on `lane/landing-obligation-ledger-1-pass3` @ `18a09798b`
+- **Pass5 (docs-only, no code/test logic):** closed the pass4 review followup 1 — corrected the
+  two stale line counts below to measured `wc -l` at `9d4ddffbf` (`scripts/land_rows.py 532/700`,
+  `scripts/tests/test_landing_receipt_evidence.py 380/700`) and dropped `scripts/view.py` from
+  pass4 worklog row 24 and Files touched (`git log 18a09798b..9d4ddffbf -- scripts/view.py` empty;
+  net diff 16 files). Worklog: `evidence/worklogs/lanes/landing-obligation-ledger-1-pass5.md`.
+- **Pass4 record (counts corrected):** Closed the 4 pass3 review followups on `lane/landing-obligation-ledger-1-pass3` @ `18a09798b`
   with red-first tests (worklog: `evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md`):
   1. Precheck test selection named: pass3 worklog row 15 replaced with the replayable command
      `pytest scripts/tests/test_land_precheck.py -q -k 'not (an_e501 or expired_doc_page or
@@ -23,9 +28,9 @@
      whole-tree `scripts/check_comments.py` and `tip_audit`'s `certs` walls check
      (`make walls-refresh`); realistic receipts keep them deferred UNKNOWN and pass while any
      required `lander:land-suite` or `land-precheck:` row UNKNOWN is refused.
-- Budgets: `land_rows.py 534/700`, `land_obligations.py 680/700`, `land_check.py 699/700`
+- Budgets: `land_rows.py 532/700`, `land_obligations.py 680/700`, `land_check.py 699/700`
   (line-neutral receipt loader), `skip_guard.py 288/700`, new test additions in
-  `test_landing_receipt_evidence.py 384/700`. No comments added; no product/other lane changes.
+  `test_landing_receipt_evidence.py 380/700`. No comments added; no product/other lane changes.
 
 ## Proof
 - Red-first: 6 new tests failed on pass3 source (`6 failed, 6 deselected`).
