@@ -62,3 +62,11 @@ Keep: the probe evidence that More repeats are `article.cut` continuations, and 
 ## 8. What I would tell the next lane, in three lines
 
 Read the composed plan before believing a stale assertion: D59 members are `more.curated_out`, not lost. Budgets are exact at base; split helpers/adjacent tests rather than compressing code. Mutate the product and watch the rewritten node red before calling a rewrite proof.
+
+## 10. Tools I did not use, and why (an enum, not a feeling)
+
+- `make find`: `not_used` — the brief named the files and the audit named the clusters.
+- `make explain`: `not_run` — each red was read from its owning test output and the probes.
+- `make cost`: `not_needed` — no wide gate started; owning runs and probes ran bounded.
+- `make verdict`: `not_run` — the lane reports its nodes; the merge question is the owner's.
+- `make lanes`: `not_run` — all edits live in this lane's own worktree /tmp/wt-stale1.
