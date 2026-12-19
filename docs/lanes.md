@@ -249,7 +249,7 @@ discover  scripts/verdict_answer.py
   who     3 importer(s) of 2189 text(s) surveyed (python imports only) — scripts/tests/test_verdict.py, …
   tests   2 test file(s) of 672 test file(s) scanned (that name it; `make verdict` measures which ran) — …
   gate    0 check(s) in harness/harness.toml [seam_checks] (no domain/no tier doc trigger; no prefix in that table matches this path)
-  near    2 concept(s) of 2430 concept(s) indexed (ranked for "verdict_answer"; `make find TERM=<word>` lists them) — Verdict · scripts/verdict_answer.py (this file), …
+  near    2 concept(s) of 2430 concept(s) indexed (ranked for "verdict_answer"; `make search TERM=<word>` finds its spellings) — Verdict · scripts/verdict_answer.py (this file), …
   next    make explain ARGS=<gate> — harness: what does the gate that owns this prove?
 ```
 
@@ -261,7 +261,7 @@ line appears with the target, and not before (see the guard below).
 | who imports it | `concepts.survey().imported_by`, the import graph | a `.ts` import, a render or runtime edge, a `.sql`/`.json` path |
 | which tests reach it | `verify_tally.owners_of()`, the census the evidence gate reads | execution — `make verdict` measures that; a test that merely names the file counts |
 | the gate that owns it | `seams.touched_seams()`, the typed `harness/harness.toml [seam_checks]` API | the suite: ruff and pytest run on every Python file whatever the seams say |
-| nearest by concept | `concepts.cached_index()` + `rank()`, the ledger `make find` reads | a concept with no purpose line, and a name the index never saw imported |
+| nearest by concept | `concepts.cached_index()` + `rank()`, the concept ledger | a concept with no purpose line, and a name the index never saw imported |
 
 **An absent answer never reads as "nothing there".** A measured zero prints the population it was
 measured over (`0 importer(s) of 2189 text(s) surveyed`); an answer that could not be measured
@@ -313,7 +313,7 @@ files to measure them, so counting it would report every path it names as reache
 
 The four answers say what a claim *touches*; a lane still has to know which command answers it.
 The record is blunt about that gap (`docs/harness/ADOPTION.md`): the claim kit is
-run by **4 of 4** lanes, and `make find`, `make explain` and `make cost` were reported `not_known`
+run by **4 of 4** lanes, and `make find` (retired 18 Dec), `make explain` and `make cost` were reported `not_known`
 **4, 3 and 4** times in 107 rows of 22 work logs (that audit is untracked, under
 `harness-local/agent-workflow/`) — presence was never the problem, **naming at the moment of need**
 is. So the same command ends with at most **three** verbs, one line each, each with the question it
@@ -323,13 +323,13 @@ answers. Three is the ceiling because a wall of verbs is the failure mode, not t
 | --- | --- | --- |
 | `backend/` `frontend/` `plugins/` | `make verdict ARGS='--base <ref>'`, `make cost CMD=<command>` | a merge and a killed machine are the two mistakes that cannot be undone |
 | `scripts/` `harness/` | `make explain ARGS=<gate>`, `make fact ID=<id>` | which gate owns this file, and what was already ruled about it |
-| `docs/` or any `.md` | `make fact ID=<id>`, `make find TERM=<term>` | does the citation still hold, and has this page been written already |
+| `docs/` or any `.md` | `make fact ID=<id>`, `make search TERM=<term>` | does the citation still hold, and has this page been written already |
 
 Three rules make it safe to read:
 
 - **A verb is printed only if this checkout's `Makefile` declares the target.** The hint is
   measured against the source of truth (`claim_kit.targets`), never asserted: `make fact` lives on
-  an unlanded branch, so on a base without it a `.md` claim prints `make find` alone and the
+  an unlanded branch, so on a base without it a `.md` claim prints `make search` alone and the
   `make fact` line appears by itself the day the target lands. A hint naming a missing target is
   worse than no hint.
 - **Silence is legal.** A path matching no row — `alembic.ini`, `compose.yaml`, a `README` —
@@ -407,7 +407,7 @@ rows, one `owners_of` of 671 test files, whichever the load). Read the compositi
 wall clock moved ±20 % between runs at load averages 4.8–6.3 while the child count and the
 in-process numbers held, and a free path costs 0.2 ms of tool work because it never reads the
 process table. The first claim after a tracked file changes pays the concept index rebuild once
-(**0.91–1.21 s** measured), as `make find` does. `ps` is 27 ms of the rest and is what makes a
+(**0.91–1.21 s** measured), as `make search` does. `ps` is 27 ms of the rest and is what makes a
 claim's pid name the lane instead of the command (`scripts/lanes_ledger.py::owner`); the cheaper
 lane-name-only identity would drop it to nothing and cost name-free `--release`. The per-run
 tables behind this section — the block's timings, the content record (inside the run-to-run spread,

@@ -485,7 +485,7 @@ keeps recording. An intermediate `gate_target` (`kit` or `manual`) was written a
 the eight rows the gate rung actually touched all carry `kit: null`, so calling them "manual" was a
 second name for a fact `kit` owns, and the wrong question. `gate` is stored as the boolean it is.
 
-The audit itself: **`make lake ADOPTION_ARGS="--since <iso> --until <iso>"`** prints the fraction and
+The audit itself: **`make adoption ADOPTION_ARGS="--since <iso> --until <iso>"`** prints the fraction and
 its denominator for a *stated* window — rows and their period, sessions, sessions with a
 corroborated guarded run, sessions that used a scoped command, the denominator and the **`unparsed`
 count, printed even at 0**. Both bounds must be ISO-8601 UTC (`2026-12-15T00:00:00Z`); anything
@@ -515,7 +515,7 @@ dropping the column. Reads never migrate a lake: an unmigrated v2 lake renders t
 naming `parameters` until the next writable ingest (or delete the gitignored lake file and re-run
 `make visibility-ingest` to rebuild it). To reproduce the adoption page without a real lake, point
 `VISIBILITY_HOME` at the committed synthetic sample,
-`VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`
+`VISIBILITY_HOME=evidence/adoption-sample make adoption ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`
 (see [ADOPTION.md](harness/ADOPTION.md)).
 
 **Admission is CPU, and the rungs are data.** `harness.toml` `[capacity]` holds `cpu_budget` (5

@@ -168,9 +168,10 @@ def test_the_derivation_reads_both_places_a_tree_can_hide_an_invoker() -> None:
         "harness/selftest.toml's [[instrument]] commands are the first half: `make facts` is a "
         "different target from `make fact`, and only the registered one is executed"
     )
-    assert {"impact-base", "find", "impact", "vocabulary"} <= derived, (
-        "the four rows this test's sibling corrected from a stale cell to `gate:selftest`: the "
-        "derivation is what made the correction checkable instead of prose"
+    assert {"impact-base", "impact", "vocabulary"} <= derived, (
+        "the three rows this test's sibling corrected from a stale cell to `gate:selftest` "
+        "(`find` was the fourth until its instrument row retired on 18 Dec): the derivation is "
+        "what made the correction checkable instead of prose"
     )
     assert {"selftest", "flake-test", "drills", "sabotage"} <= derived, (
         ".github/workflows/nightly.yml's `run:` lines are the second half"

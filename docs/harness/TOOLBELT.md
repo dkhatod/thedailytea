@@ -96,6 +96,18 @@ The claim limits are **C**. `make verdict` used exactly where a red existed (2 o
 **The retirement rule, restated:** a target may only be retired when the triage has classified it **B or D** with ≥ 3 lanes of
 evidence, or when a superseding verb exists and has been used by ≥ 2 lanes. **A zero is a question, never a verdict.**
 
+**Applied 18 Dec (lane `recon-verbs-debloat-1`, amended by `recon-verbs-debloat-1-pass2`):** `make find` is
+deleted — the question it answered is `make search` plus the concept ledger. The evidence: 219 of the 229 tracked
+lane logs name `make find`, 218 carry a §10 row and 214 of those read `not_used`/`not_known`/`not_needed`
+(110/73/31) plus 4 `wrong_shape`; the scorecard measured `find` in 2 of 92 guarded runs (2 %). `make lake` is
+deleted as a duplicate alias of `make adoption`, which the selftest's `adoption` row runs in every `make
+selftest` (15 floor lane logs name `make selftest`) and `followups-1.md` names. `make owns` and `make measure`
+were deleted on 18 Dec and **restored** the same day by the pass-2 lane: the rule was not met (1 of 229 lane logs
+each, `not_used`; 0 guarded receipts; `make search` 1/229 as `not_needed`, `make concepts` 8/229 (2 LOG rows),
+and neither answers either question). `make help` now names `make search` for recon; the per-verb §10 rows went
+with them (a log lists the tools it considered, or `none needed: <why>`). Receipts:
+`evidence/worklogs/lanes/recon-verbs-debloat-1.md`.
+
 ## 4b. Make the belt self-announcing, because "agents aren't proactive" is a design fact
 
 Night's finding: nobody runs a command they have not been told exists, and `docs/harness/README.md`'s question router is
@@ -106,7 +118,7 @@ Night's finding: nobody runs a command they have not been told exists, and `docs
    guaranteed to be seen.
 2. **`briefs-lint` requires every brief to name at least one verb** (or say in one line why the lane needs none). A brief
    that names none is the mechanism by which cause **A** is created.
-3. **The work log records the choice**, not just the outcome: `tools: make find (no) · make cost (no) · why: did not know it
+3. **The work log records the choice**, not just the outcome: `tools: make search (no) · make cost (no) · why: did not know it
    existed` — an enum (`not_known` | `not_needed` | `blocked` | `wrong_shape`), so the triage is a query and the interview is
    its summary.
 

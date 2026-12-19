@@ -66,7 +66,7 @@ after 18 and 19 were already taken are `18a` and `19a`.
     runs**, not where you typed it — a lane lost time to exactly this tonight, and `grep -c "unclassified"` counting the line that
     *says* `0 unclassified` is the same class of false positive.
 29. **A claim's verbs are now printed, and only if the target exists.** `make lanes CLAIM=…` ends with at most three `next` lines
-    chosen by the class of the paths you claimed (`docs/*.md` → `make fact`/`make find`; `scripts/`→`make explain`/`make fact`;
+    chosen by the class of the paths you claimed (`docs/*.md` → `make fact`/`make find` (retired 18 Dec); `scripts/`→`make explain`/`make fact`;
     `backend/`→`make verdict`/`make cost`). **Silence is legal** (a `README` claim prints none), and a verb on the declared
     `UNLANDED` list is dropped until it lands — editing `claim_kit.VERBS` is one row, and inventing a target reds by name.
 

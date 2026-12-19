@@ -253,7 +253,7 @@ def render_map() -> str:
     }
     lines = [
         "# what each gate proves, roughly what it costs, and when it runs",
-        "# what to run first: `make find TERM=<thing>` (does it exist?) · "
+        "# what to run first: `make search TERM=<pattern>` (where is this string?) · "
         "`make cost CMD='pytest …' ARGS='--cap <MB>'` (will this run kill the machine?) · "
         "`make verdict` (is this red mine?) · `make lanes CLAIM=<file> LANE=<lane>` (who else is "
         "editing it?) · `make explain ARGS=<gate>` (why is it red?)",

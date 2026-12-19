@@ -39,8 +39,10 @@ evidence, not observed (nothing wraps your shell), useful for order, cost and he
 proof of a command's effect. One line per command; do not stop working to
 maintain it.
 
-**List the five you ran, and the ones you skipped.** Not a confession: a datum the next brief is
-written from. Measured: lanes grep first and run `make find` never — write it down plainly.
+**List the tools you considered, and the ones you skipped** (or one line `none needed: <why>`). Not a
+confession: a datum the next brief is written from. Measured: lanes grep first and reach for a lookup verb
+never — write it down plainly. No fixed list is owed: the lint's `KIT` (`explain`, `cost`, `verdict`,
+`lanes`) only feeds a coverage count.
 
 **`make cost` — 0 of 4 lanes ran it:** `make cost CMD='pytest …' ARGS='--cap <MB>'` says fits / killed at N MB / unknown, so you price the run instead of the re-run.
 

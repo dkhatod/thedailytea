@@ -41,7 +41,7 @@ BRIEFS = Path(__file__).resolve().parents[2] / "harness-local" / "agent-workflow
 
 def row(
     ts: str,
-    cmd: str = "make find TERM=card",
+    cmd: str = "make search TERM=card",
     *,
     branch: str = "lane/probe",
     seconds: int = 10,
@@ -83,22 +83,22 @@ def _as_receipt(line: str) -> dict[str, object]:
 
 
 def test_one_session_ten_invocations_is_one_discovery(tmp_path: Path) -> None:
-    rows = [row(f"2026-12-15T10:{minute:02d}:00Z", "make find TERM=card") for minute in range(10)]
+    rows = [row(f"2026-12-15T10:{minute:02d}:00Z", "make search TERM=card") for minute in range(10)]
     made = session_of(rows)
     assert len(made) == 1
-    assert made[0].tool == "find"
+    assert made[0].tool == "search"
     assert len(made[0].rows) == 10
 
 
 def test_a_long_silence_splits_a_lane_into_two_sessions() -> None:
     rows = [
-        row("2026-12-15T10:00:00Z", "make find TERM=a"),
-        row("2026-12-15T10:05:00Z", "make find TERM=b"),
+        row("2026-12-15T10:00:00Z", "make search TERM=a"),
+        row("2026-12-15T10:05:00Z", "make search TERM=b"),
         row("2026-12-15T13:00:00Z", "uv run pytest harness/tests -q", exit=1),
     ]
     made = session_of(rows)
     assert [len(session.rows) for session in made] == [2, 1]
-    assert made[0].tool == "find"
+    assert made[0].tool == "search"
     assert made[1].tool is None  # the second session never found the toolbelt
     assert made[1].first_legal is None  # its one command exited 1
 
@@ -106,12 +106,12 @@ def test_a_long_silence_splits_a_lane_into_two_sessions() -> None:
 def test_the_first_legal_command_is_the_first_one_that_ran_clean() -> None:
     rows = [
         row("2026-12-15T10:00:00Z", "make no-such-target", exit=2),
-        row("2026-12-15T10:00:30Z", "make find TERM=card", exit=0),
+        row("2026-12-15T10:00:30Z", "make search TERM=card", exit=0),
     ]
     session = session_of(rows)[0]
     assert session.first.cmd == "make no-such-target"
     assert session.first_legal is not None
-    assert session.first_legal.cmd == "make find TERM=card"  # ty: ignore[unresolved-attribute]
+    assert session.first_legal.cmd == "make search TERM=card"
 
 
 def test_ttc_is_measured_from_the_sessions_first_guarded_command() -> None:
@@ -167,7 +167,7 @@ def test_the_arm_classifies_a_blind_brief_from_the_tree(tmp_path: Path) -> None:
     (briefs / "blind-lane.md").write_text("# Brief — find out what breaks\n\nNo tool named.\n")
     (briefs / "routed-lane.md").write_text("# Brief — run `make verify-fast`\n")
     rows = [
-        row("2026-12-15T10:00:00Z", "make find", branch="lane/blind-lane"),
+        row("2026-12-15T10:00:00Z", "make search", branch="lane/blind-lane"),
         row("2026-12-15T10:05:00Z", "make verify-fast", branch="lane/routed-lane"),
     ]
     made = session_of(rows)

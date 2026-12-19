@@ -3,9 +3,9 @@
 The tax this answers, in a blind lane's own words: *"the vocabulary is split across four files with
 no map — the refusal is in `flow/picture_width.py`, the vocabulary in `contracts/picture_scale.py`,
 the rate in `styles/magazine/pictures.json`, the re-check in `critic/rules/picture.py`, and none of
-them greps for 'enlarge'."* Four lanes lost 6, 8, 20 and 25 minutes to it. `make find` answers
-"does a concept already exist"; `make measure` answers "which command prints a number about X";
-this answers the third question a reader asks first:
+them greps for 'enlarge'."* Four lanes lost 6, 8, 20 and 25 minutes to it. `make measure`
+answers "which command prints a number about X"; this answers the third question a reader asks
+first:
 
     make owns TERM=enlarge
 

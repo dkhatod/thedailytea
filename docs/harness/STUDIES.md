@@ -37,7 +37,8 @@ So the design changes, and the study changes with it:
 
 - **The kit moves to the moment of need.** `make lanes CLAIM="<paths>"` is the one command every lane
 types before its first edit; it will print, per claimed path: who imports it, which tests reach it, the
-gate that owns it, and the nearest existing thing by concept (`make find`). No lane has to remember.
+gate that owns it, and the nearest existing thing by concept (`make find`, since retired — the kit now prints `make
+search TERM=<word>` instead). No lane has to remember.
 - **S4 is retired as a discovery test and reborn as a use test.** Once the answers are printed, the
 question is no longer "did it look" but "did the numbers change the decision" — a lane that claims,
 sees `0 of 3 owner tests executed`, and still says "verified" is the finding. A scenario everybody

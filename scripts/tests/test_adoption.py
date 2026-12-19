@@ -414,9 +414,22 @@ def test_the_adoption_page_documents_the_sample_command_and_the_missing_lake() -
     sample and the command cannot drift apart."""
     page = (SCRIPTS.parent / "docs" / "harness" / "ADOPTION.md").read_text(encoding="utf-8")
     assert (
-        'VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since '
+        'VISIBILITY_HOME=evidence/adoption-sample make adoption ADOPTION_ARGS="--since '
         '2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"'
     ) in page, "the page must carry the literal one-command sample reproduction"
     assert "a fresh clone has no `receipts.jsonl`" in page
     assert "deliberately not `TDT_VISIBILITY_HOME`" in page
     assert '`ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"`' in page
+
+
+def test_the_sample_readme_names_the_live_recipe_and_never_the_retired_alias() -> None:
+    """The blocker at 94937b7c: the sample README still advertised retired `make lake`, which
+    exits 2 (`No rule to make target 'lake'`), so the second copy of the recipe the page pins had
+    silently rotted. Pin the README too, so the retired alias cannot reappear in the one file a
+    fresh clone reads first."""
+    readme = (SAMPLE_HOME / "README.md").read_text(encoding="utf-8")
+    assert (
+        'VISIBILITY_HOME=evidence/adoption-sample make adoption ADOPTION_ARGS="--since '
+        '2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"'
+    ) in readme, "the sample README must carry the live one-command reproduction"
+    assert "make lake" not in readme, "retired `make lake` alias must not come back"

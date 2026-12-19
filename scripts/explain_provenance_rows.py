@@ -33,7 +33,7 @@ class Provenance:
     runs it", gate or not: `capacity-report` and `explain` are `gate:selftest` and `reap` is
     `gate:ops`, though `selftest` and `ops` are declared non-gates. A non-comment `run:` line in
     `.github/workflows/` makes it `ci:<workflow>`. Four rows predate this convention and still
-    disagree with it -- `impact-base`, `find`, `impact`, `vocabulary` -- listed rather than
+    disagree with it -- `impact-base`, `impact`, `vocabulary` -- listed rather than
     rewritten, because they belong to other lanes. The queue does not trust any of this alone: it
     re-derives the two mechanical halves (`derived_invokers`) and refuses to print a row the tree
     runs, so a stale declaration cannot offer to delete something a gate executes.
@@ -116,7 +116,7 @@ PROVENANCE: tuple[Provenance, ...] = (
         "invoker and reader; a refusal (`--only no-such-row`) is the invalid probe. The reader "
         "that matters is a lane about to quote one of its numbers, which is not code",
     ),
-    Provenance("concepts", "docs/concepts.md", 2, "manual"),
+    Provenance("concepts", "docs/concepts.md", 2, "gate:selftest"),
     Provenance("config", "none", 1, "gate:selftest"),
     Provenance(
         "claims",
@@ -220,12 +220,6 @@ PROVENANCE: tuple[Provenance, ...] = (
         "and `ARGS=--id no-such-fact` for its refusal; `make fact` reads the file through the same "
         "module, so it is not a second reader",
     ),
-    Provenance(
-        "find",
-        "none",
-        1,
-        "gate:selftest",
-    ),
     Provenance("flake-quarantine", "harness/quarantine.toml", 1, "manual"),
     Provenance("flake-test", "none", 1, "ci:nightly.yml"),
     Provenance("friction", "the shared inbox record", 0, "manual"),
@@ -275,16 +269,6 @@ PROVENANCE: tuple[Provenance, ...] = (
     Provenance("land-check", "none", 0, "ci:verify.yml"),
     Provenance("land-suite", "the suite-green receipt it writes", 1, "ci:verify.yml"),
     Provenance("land-train", "the suite-green receipt it lands at the train tip", 1, "manual"),
-    Provenance(
-        "lake",
-        "none",
-        0,
-        "manual",
-        declared="one printer, two names: the recipe is `adoption`'s verbatim, and the "
-        "`[[instrument]]` row in harness/selftest.toml that invokes and grades it runs `make "
-        "adoption` - `gate:selftest` is that row's cell, not this name's. Its reader is the "
-        "audit's reviewer asking what the lake says, not code this tree can count",
-    ),
     Provenance(
         "lane-start",
         "the work log's `## LOG` header and the lane's sidecar",

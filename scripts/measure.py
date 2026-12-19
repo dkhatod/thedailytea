@@ -4,8 +4,8 @@ Two blind lanes were asked the same kind of question and both lost the same way.
 promise's *prose* in a minute and the *measurement* 25 minutes later, because it ranked files by
 how often they say a word instead of asking **what prints a number about it**. The other spent 38
 of its minutes finding a number that lives in a 420 MB column no document named a reader for.
-`make find` answers "does a concept already exist" (`scripts/concepts.py`); this answers the other
-half, "what prints a number about it, and what do I type".
+`make concepts` answers "does a concept already exist" (`scripts/concepts.py`); this answers the
+other half, "what prints a number about it, and what do I type".
 
     make measure TERM=spreads        # the reporters, the command, the file and the line
     make measure TERM=captions       # a noun no reporter prints: says so, and what is missing

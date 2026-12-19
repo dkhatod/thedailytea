@@ -80,12 +80,12 @@ def test_two_rows_one_disagreement() -> None:
 
 def test_continuation_joins_into_one_command() -> None:
     """A line ending in `\\` is one command, not two broken ones."""
-    text = _doc("uv run python scripts/cost.py \\", "    --cap 2000", "make find TERM=volume")
+    text = _doc("uv run python scripts/cost.py \\", "    --cap 2000", "make search TERM=volume")
     examples = ce.docs_examples(text, "docs/fixture.md")
 
     assert [example.command for example in examples] == [
         "uv run python scripts/cost.py --cap 2000",
-        "make find TERM=volume",
+        "make search TERM=volume",
     ]
 
 
@@ -94,7 +94,7 @@ def test_continuation_joins_into_one_command() -> None:
 
 def test_a_write_is_skipped_and_named() -> None:
     """`--write` never reaches the runner, and the summary names the token that refused it."""
-    text = _doc("make concepts ARGS=--write", "make find TERM=volume")
+    text = _doc("make concepts ARGS=--write", "make search TERM=volume")
     examples = ce.docs_examples(text, "docs/fixture.md")
     ran: list[str] = []
 
@@ -104,7 +104,7 @@ def test_a_write_is_skipped_and_named() -> None:
 
     rows = ce.classify_all(examples, runner=run)
 
-    assert ran == ["make find TERM=volume"], "a write must never be executed"
+    assert ran == ["make search TERM=volume"], "a write must never be executed"
     assert rows[0].verdict == "skipped (writes: --write)"
     assert "--write" in ce.summary(rows)
 
@@ -120,7 +120,7 @@ def test_a_pipe_to_a_writer_is_refused() -> None:
 
 def test_missing_target_is_a_row_not_a_skip(monkeypatch) -> None:
     """`make brief` is checked against the real Makefile first; the safety rule never sees it."""
-    monkeypatch.setattr(ce, "targets", lambda root=None: {"find", "explain", "mttc"})
+    monkeypatch.setattr(ce, "targets", lambda root=None: {"search", "explain", "mttc"})
     examples = ce.docs_examples(_doc("make brief"), "docs/fixture.md")
     rows = ce.classify_all(examples, runner=_runner({}))
 
@@ -142,15 +142,15 @@ def test_missing_script_is_a_row(monkeypatch, tmp_path) -> None:
 
 def test_placeholder_is_named(monkeypatch) -> None:
     """An unfilled token is skipped with the token printed, never dropped off the count."""
-    monkeypatch.setattr(ce, "targets", lambda root=None: {"find"})
+    monkeypatch.setattr(ce, "targets", lambda root=None: {"search"})
     monkeypatch.setattr(ce, "FILLERS", {"<term>": "volume"})
     examples = ce.docs_examples(
-        _doc("make find TERM=<term>", "make find TERM=<widget>"), "docs/fixture.md"
+        _doc("make search TERM=<term>", "make search TERM=<widget>"), "docs/fixture.md"
     )
     rows = ce.classify_all(examples, runner=_runner({}))
 
     assert rows[0].verdict == "ok", "a known filler substitutes and the line runs"
-    assert rows[0].example.command == "make find TERM=volume"
+    assert rows[0].example.command == "make search TERM=volume"
     assert rows[1].verdict == "skipped (placeholder: <widget>)"
 
 

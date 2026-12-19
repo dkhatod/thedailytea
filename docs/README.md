@@ -60,7 +60,7 @@ Printed editions: [curated design](curated-edition-design.md), [page kit](curate
 | Composition | [The curated engine](composition-engine.md), [picture facts](picture-facts.md), [comparison evidence](baseline-provenance.md) |
 | Prior work | [Home](homepage-design.md), [Settings v5](paper-settings-v5-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md), [historical](decisions-log.md), [earlier](decisions.md) |
 | Issues | [Known issues](KNOWN-ISSUES.md) |
-| Find an existing concept | [Concept index](concepts.md) — `make find TERM=<term>`; [ADR 0190](adr/0190-concepts-have-homes.md) |
+| Find an existing concept | [Concept index](concepts.md) — the ledger of what exists, `make search TERM=<term>` finds a spelling; [ADR 0190](adr/0190-concepts-have-homes.md) |
 | Trust an empty search result | `make search-selftest`; [harness tooling](harness/HOWTO-tooling.md) |
 
 ## Expired documents

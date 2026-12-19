@@ -78,7 +78,7 @@ counter-search run before each finding. Five answers, each changing a decision:
 **bounding commands separates fast from slow** | fast ≤35 min: `bounded_every_command` **4 of 8**; slow ≥60 min: **0 of 9** | our "never run unbounded" rule is now evidence-backed; put it first in `HEAD.md`, not third |
 **false premises are mechanical** | **55** premises failed in **28 of 30** lanes; **44 of 55** are a path or a count a command would correct (`path_absent` 22, `count_stale` 13) | `facts.jsonl` (generated, `--check`-guarded) is the single highest-value instrument left |
 **skip data is mostly absent** | **14 of 30 (47 %)** lanes record no §10 row (the brief guessed 30 %); `not_known` 28 vs `not_needed` 62; **3 values outside the enum** (`not_used`, `not_run`, `not_present` = 9 rows) | lint the work log for §10, and extend the enum with those three — a lane inventing a value is telling us the enum is wrong |
-**most questions were not the owner's** | of 12 recorded asks: **tool 6**, **procedure 4**, **owner-only 2** | autonomy is cheap: two-thirds are answerable by `make find` and by an `ANSWERING.md` procedure — the owner was the bottleneck **once** in 30 lanes (900 s) |
+**most questions were not the owner's** | of 12 recorded asks: **tool 6**, **procedure 4**, **owner-only 2** | autonomy is cheap: two-thirds are answerable by `make find` (retired 18 Dec) and by an `ANSWERING.md` procedure — the owner was the bottleneck **once** in 30 lanes (900 s) |
 
 **Silent lanes: 310 of 338 (91.7 %)** — and the reason is mechanical: `harness-local/` is gitignored, so a lane's log needs
 `git add -f` to survive. The study lane had to do it too. **Until the standard lives in tracked paths, most lanes leave nothing.**
@@ -89,7 +89,7 @@ costs 74 minutes; checking first is free in 8 lanes.”**
 ### Correction to the study's Q2 table (15 Dec, from `worklog-lint` on the same corpus)
 
 The §10 row counts were **inflated ~2× by row-splitting** — one line was counted as two rows in `capacity` and four in
-`session-adapters` — and **one attribution was wrong**: `green-base`'s `wrong_shape` belongs to `make verdict`, not `make find`.
+`session-adapters` — and **one attribution was wrong**: `green-base`'s `wrong_shape` belongs to `make verdict`, not `make find` (retired 18 Dec).
 Recomputed on lanes: **`make find` `not_known` is 3 lanes, not 9 rows.** **The decisions survive** (`find`/`explain`/`cost` → docs;
 `make lanes` → interface: blocked 3 + wrong_shape 2); **the magnitudes do not**, and a decision that survives a corrected
 magnitude is a better decision than one that needed the number.

@@ -114,7 +114,7 @@ def test_two_importers_give_two_consumers(tmp_path, monkeypatch):
     assert found["Card"].kind == "class"
 
 
-def test_find_names_the_consumers_it_counts(tmp_path, monkeypatch, capsys):
+def test_a_row_names_the_consumers_it_counts(tmp_path, monkeypatch):
     """A count a reader cannot expand is why lanes still grep: the names ship with the number."""
     scratch(
         tmp_path,
@@ -125,12 +125,10 @@ def test_find_names_the_consumers_it_counts(tmp_path, monkeypatch, capsys):
             "backend/app/two.py": "from app.core.card import Card as C\n",
         },
     )
-    assert concepts.find("Card") == 0
+    row = {one.name: one for one in concepts.cached_index()}["Card"]
 
-    out = capsys.readouterr().out
-    assert "2 consumers" in out
-    assert "backend/app/one.py" in out, f"the count did not name its files:\n{out}"
-    assert "backend/app/two.py" in out, f"the alias consumer was not named:\n{out}"
+    assert row.consumers == 2
+    assert sorted(row.consumer_files) == ["backend/app/one.py", "backend/app/two.py"]
 
 
 def test_a_cache_that_counts_consumers_it_cannot_name_rebuilds(tmp_path, monkeypatch):
@@ -522,42 +520,15 @@ SEARCH = {
 }
 
 
-def test_find_ranks_exact_then_prefix_then_inside_the_name_then_the_purpose(
-    tmp_path, monkeypatch, capsys
-):
+def test_rank_orders_exact_then_prefix_then_inside_the_name_then_the_purpose(tmp_path, monkeypatch):
     scratch(tmp_path, monkeypatch, SEARCH)
-    assert concepts.main(["--find", "card"]) == 0
-    out = capsys.readouterr().out
+    hits = concepts.rank("card", concepts.cached_index())
 
-    order = [name for name in ("Card ", "CardStack", "discard", "Surface") if name in out]
-    assert order == ["Card ", "CardStack", "discard", "Surface"], (
+    assert [one.name for one in hits] == ["Card", "CardStack", "discard", "Surface"], (
         "an exact name beats a prefix, a prefix beats a substring, and a purpose match comes last "
         "even when it has more consumers"
     )
-    assert "backend/app/core/card.py" in out
-    assert "A bordered surface holding one unit." in out
-    assert "3 consumers" in out
-
-
-def test_find_says_a_single_consumer_stays_inline(tmp_path, monkeypatch, capsys):
-    scratch(
-        tmp_path,
-        monkeypatch,
-        {
-            "backend/app/core/card.py": '"""Cards."""\n\n\nclass Card:\n    """One unit."""\n',
-            "backend/app/core/a.py": "from app.core.card import Card\n",
-        },
-    )
-    assert concepts.main(["--find", "card"]) == 0
-
-    assert "keep it inline unless a second appears" in capsys.readouterr().out
-
-
-def test_find_says_so_when_nothing_matches(tmp_path, monkeypatch, capsys):
-    scratch(tmp_path, monkeypatch, SEARCH)
-    assert concepts.main(["--find", "zeppelin"]) == 0
-
-    assert "no concept matches" in capsys.readouterr().out
+    assert concepts.rank("zeppelin", concepts.cached_index()) == []
 
 
 def test_a_warm_cache_parses_nothing(tmp_path, monkeypatch):
@@ -568,9 +539,9 @@ def test_a_warm_cache_parses_nothing(tmp_path, monkeypatch):
         concepts, "_parse", lambda text, path: (parsed.append(path), real(text, path))[1]
     )
 
-    concepts.main(["--find", "card"])
+    concepts.cached_index()
     cold = len(parsed)
-    concepts.main(["--find", "card"])
+    concepts.cached_index()
 
     assert cold > 0, "a cold run parses the files that can define a concept"
     assert len(parsed) == cold, "a warm run reads the cache, not the tree"
@@ -587,7 +558,7 @@ def test_a_cold_run_parses_only_the_files_that_define_something_imported(tmp_pat
         concepts, "_parse", lambda text, path: (parsed.append(path), real(text, path))[1]
     )
 
-    concepts.main(["--find", "card"])
+    concepts.cached_index()
 
     assert "backend/app/core/unrelated.py" not in parsed
     assert "backend/app/core/alsounused.py" not in parsed
@@ -619,9 +590,7 @@ def test_families_lists_every_member_of_every_shared_suffix(tmp_path, monkeypatc
     assert "Header" not in out, "a family of one is not a family"
 
 
-def test_find_reads_a_two_word_question_from_the_name_and_the_purpose(
-    tmp_path, monkeypatch, capsys
-):
+def test_rank_reads_a_two_word_question_from_the_name_and_the_purpose(tmp_path, monkeypatch):
     """A lane asks "reason kind", not "ReasonKind": both words must land on the same row."""
     scratch(
         tmp_path,
@@ -635,6 +604,6 @@ def test_find_reads_a_two_word_question_from_the_name_and_the_purpose(
             "backend/app/core/b.py": "from app.core.common import Reason\n",
         },
     )
-    assert concepts.main(["--find", "reason kind"]) == 0
+    hits = concepts.rank("reason kind", concepts.cached_index())
 
-    assert "Reason · 2 consumers" in capsys.readouterr().out
+    assert [one.name for one in hits] == ["Reason"]

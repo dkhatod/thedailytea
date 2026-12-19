@@ -177,7 +177,7 @@ blind reviewer against the recorded answer**, not by the lane. **Minimum N = 3 p
 the same material at the same sha, or the comparison is folklore — the same rule `make cover`'s before/after obeys.
 
 **What we already know, without an experiment** (so the first experiment is targeted):
-`make find` was used in **2 of 85** guarded runs while lanes grep; three lanes tonight reported **10 false brief premises**
+`make find` (retired 18 Dec) was used in **2 of 85** guarded runs while lanes grep; three lanes tonight reported **10 false brief premises**
 between them (ci 2, suite-stratum 3, scorecard 5) — a median of ~3 per lane. That is the strongest doc signal we have and
 nobody has to be asked for it: **every "the brief's premise was false" line is a located documentation defect with an
 owner.** Aggregate them by class (`stale fact`, `wrong path`, `missing instrument`, `wrong counting rule`) and the docs that
@@ -200,7 +200,7 @@ Five questions asked in anger tonight, measured from the record:
 2 | how does a PR get green with no review? | **67 656** (8 files + 4 greps) | 12 327 (`make explain` + a job grep) | 5.5× | missing pointer |
 3 | what does the harness cost, who uses it? | 7 297 (2 files) | 160 (one fold over `receipts.jsonl`) | 46× | **routed** |
 4 | does a receipt know its lane? | 10 996 | 241 (`recon/lake.md:25-26`) | 46× | stale fact |
-5 | where is the stratum's floor defined? | 54 451 | 184 (`make find TERM=stratum`) | **296×** | **no artefact** |
+5 | where is the stratum's floor defined? | 54 451 | 184 (`make find TERM=stratum`, retired 18 Dec) | **296×** | **no artefact** |
 
 **Median actual 54 267 B · 1 of 5 questions had a pointer that worked · 1.2 % of the minimal path was a routed artefact,
 93.5 % had to be re-derived.** Two of those verdicts are `stale fact` — a page that *routes* to a wrong answer is worse than no

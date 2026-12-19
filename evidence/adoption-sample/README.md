@@ -2,14 +2,14 @@
 
 `receipts.jsonl` is a hand-written fixture, **not a measurement**: three invented lanes, placeholder
 hashes and generic commands in **20 of the 30 row keys** `scripts/memguard.sh` writes — the keys
-`make lake` / `make adoption` read, not the guard's whole row: its capacity measurements (`bypass`,
+`make adoption` reads, not the guard's whole row: its capacity measurements (`bypass`,
 `wait_s`, `njobs`, `workers`, `children_peak`, `cpu_s`, `load1_start`, `load1_end`, `nproc`,
 `nice`) are absent, so this fixture is not a capacity receipt. It exists so a fresh clone
-(which has no `.cache/` and therefore no real lake) can reproduce `make adoption` / `make lake`
+(which has no `.cache/` and therefore no real lake) can reproduce `make adoption`
 without running a guarded command first:
 
 ```sh
-VISIBILITY_HOME=evidence/adoption-sample make lake ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"
+VISIBILITY_HOME=evidence/adoption-sample make adoption ADOPTION_ARGS="--since 2026-12-15T00:00:00Z --until 2026-12-16T23:59:59Z"
 ```
 
 Two old forms (`uv run pytest` twice, `make verify-static` once), one scoped command

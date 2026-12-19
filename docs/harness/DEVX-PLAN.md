@@ -41,7 +41,7 @@ A speedup only counts when both halves ran on the **same input at the same sha**
 | workflow | before (the path a lane took this morning) | after (the tool) | proof |
 |---|---|---|---|
 compose a plan to read one surface | 651.8 s (edit 11.5 · a4 392.9 · phone 243.7) | `make cover` **1.34 s** · `make judge` **0.58 s** | both in `recon/pages.md` with the run ids |
-find the owner of a fact | RAG-grep, two lanes derived the same metric twice | `make find` (0.4 s) — **but only 2 of 84 runs used it** | receipts + `EXEMPLARS.md` §moves |
+find the owner of a fact | RAG-grep, two lanes derived the same metric twice | `make find` (0.4 s, retired 18 Dec) — **but only 2 of 84 runs used it** | receipts + `EXEMPLARS.md` §moves |
 answer "is this green?" | a suite run (minutes–hours) | `make verdict` ~5 s + `make verify-commit` 6.3 s | receipts `seconds` per command |
 prove a doc still true | `verify-docs` 142 s | **6 s** after the split | 636/636 counts in `recon/tests.md` |
 read what changed in my base | `git diff` + regressions | `static_delta --base` (~3 s) | `EVIDENCE.md` rows |
@@ -75,7 +75,7 @@ suite budget | 300 s → 240 s | earlier kill, more `UNKNOWN` strata |
 
 ## 4b. The qualitative half: the work log, and the loop it feeds
 
-Receipts answer *what was guarded*. They cannot answer *why a lane grepped instead of calling `make find`*, and that "why"
+Receipts answer *what was guarded*. They cannot answer *why a lane grepped instead of calling `make find`* (retired 18 Dec), and that "why"
 is where the next instrument comes from. So every lane writes `evidence/worklogs/lanes/<lane>.md` (`docs/harness/WORKLOG.md`
 gives the shape): where it started, the recon that paid and the recon that did not, each dead end with its price, **what it
 could not find**, where it waited, one deletion it believes in, three lines for the next lane, and estimates tagged

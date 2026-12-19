@@ -72,7 +72,7 @@ evidence in a worktree | `harness-local/` is gitignored and `.worktreeinclude` *
 the plan behind a shot | no digest on either side; a warm picture cache drew a *different* front | `plan_sha256` + `png_sha256` + `front <name>` on both sides (ADR-0193) |
 which compose a page came from | no compose key in the record | `input_key`, `bundle_sha256`, `cache_hit` in `changes.json` |
 who is editing a file | the ledger, not the lane's screen | claim + TTL + "modified in an unclaimed worktree" |
-the four answers a lane needs | `make find`/`who`, remembered or not at all | the **claim kit** prints them at the moment of need |
+the four answers a lane needs | `make find` (retired 18 Dec)/`who`, remembered or not at all | the **claim kit** prints them at the moment of need |
 a commit's proofs | five jobs, five finish messages | one table (`make verify-commit`) |
 
 **The visibility test, asked before shipping anything** — four questions, each cheap to answer, each one a lane paid

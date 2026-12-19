@@ -1243,7 +1243,7 @@ config:
 # in the output that `make -n` resolves, and no more lines than this static ceiling.
 .PHONY: help
 help:
-	@echo "recon   \`make find TERM=<thing>\` -- does it already exist?"
+	@echo "recon   \`make search TERM=<pattern>\` -- where does this string appear?"
 	@echo "claim   \`make lanes CLAIM=\"<file>\" LANE=<lane>\` -- who is editing this file?"
 	@echo "check   \`make verify-changed BASE=<sha>\` -- tests and linters my change touches"
 	@echo "gate    \`make land-gate\` -- the final gate before integration"
@@ -1299,36 +1299,30 @@ friction:
 	@d="$$(git rev-parse --git-common-dir)/tea-friction"; echo "inbox: $$d ($$(ls -1 "$$d" 2>/dev/null | wc -l | tr -d " ") record(s))"
 
 # --- The concept index (ADR-0190 stage 0) ---
-# The first question a lane asks: does a thing for this already exist? `make find` reads the whole
-# index (shared and single-consumer) from .cache in well under a second; `make concepts ARGS=--write`
-# regenerates docs/concepts.md from the tree (bare `make concepts` is the check), and the staleness
-# test in scripts/tests fails until it is regenerated. Neither target moves, renames or unifies
-# anything: the detector reports.
+# `make concepts ARGS=--write` regenerates docs/concepts.md from the tree (bare `make concepts` is
+# the check), and the staleness test in scripts/tests fails until it is regenerated. It moves,
+# renames and unifies nothing: the detector reports.
 # `make concepts ARGS=--families` prints the UNHOMED signal (components sharing a last word).
 TERM ?=
-.PHONY: concepts find
+.PHONY: concepts
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
 
-find:
-	@test "$(origin TERM)" = "command line" || { echo 'usage: make find TERM=<term>'; exit 2; }
-	uv run python scripts/concepts.py --find "$(TERM)"
-
 # --- Which module owns this word, and what is it called there (`scripts/owns.py`) ---
-# `make find` answers "does a concept already exist" and `make measure` "which command prints a
-# number about it". This answers the third question, the one four blind lanes each lost 6-25
-# minutes to: "which file owns this concept, and what is it called there?" The lane's own words:
-# "the vocabulary is split across four files with no map - the refusal is in `flow/picture_width.py`,
-# the vocabulary in `contracts/picture_scale.py`, the rate in `styles/magazine/pictures.json`, the
-# re-check in `critic/rules/picture.py`, and none of them greps for 'enlarge'." Every row is
-# derived on the run from five sources (contracts, the critic rule registry, decision functions,
-# constants and style rows, and the tests that assert them) with `file:line`, the identifier it is
-# called by there, and the kind of ownership -- no hand-written map. A word with no contract owner
-# also gets the tree's own word for it: the words written on the same prose line anywhere in
-# `backend/app` (a shared line is the tree's claim that two words name one thing, and the row
-# prints that line, so a reader can disagree), which is how a reader's `enlarge` reaches
-# `contracts/picture_scale.py`, whose words are `upscaled` and `max_factor`. A word nothing owns
-# exits 2 and names the nearest words the index does hold, never a green empty table.
+# `make measure` answers "which command prints a number about it"; this answers the other question
+# four blind lanes each lost 6-25 minutes to: "which file owns this concept, and what is it called
+# there?" The lane's own words: "the vocabulary is split across four files with no map - the refusal
+# is in `flow/picture_width.py`, the vocabulary in `contracts/picture_scale.py`, the rate in
+# `styles/magazine/pictures.json`, the re-check in `critic/rules/picture.py`, and none of them
+# greps for 'enlarge'." Every row is derived on the run from five sources (contracts, the critic
+# rule registry, decision functions, constants and style rows, and the tests that assert them) with
+# `file:line`, the identifier it is called by there, and the kind of ownership -- no hand-written
+# map. A word with no contract owner also gets the tree's own word for it: the words written on the
+# same prose line anywhere in `backend/app` (a shared line is the tree's claim that two words name
+# one thing, and the row prints that line, so a reader can disagree), which is how a reader's
+# `enlarge` reaches `contracts/picture_scale.py`, whose words are `upscaled` and `max_factor`. A
+# word nothing owns exits 2 and names the nearest words the index does hold, never a green empty
+# table.
 #   make owns TERM=enlarge            # the owners, the bridge, and no prose
 #   make owns TERM=caption ARGS=--all # every row, not the first ten
 #   make owns TERM=air ARGS=--json    # the rows as data, for a caller
@@ -1336,7 +1330,7 @@ owns:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make owns TERM=<word> (e.g. enlarge)'; exit 2; }
 	uv run python scripts/owns.py "$(TERM)" $(ARGS)
 # --- The one text search (`scripts/repo_search.py`) ---
-# `make find` answers "does this concept exist"; this answers "where does this string appear", and
+# `make search` answers "where does this string appear", and
 # it exists because bare `rg` returned 127 in three lanes in one night while `command -v rg`
 # succeeded -- empty stdout that reads exactly like "no matches". It resolves a binary **by running
 # it** (`rg` on PATH, the absolute `~/.pi/agent/bin/rg`, `git grep`, `grep -rn`), prints
@@ -1354,15 +1348,16 @@ search:
 	uv run python scripts/repo_search.py "$(TERM)" $(ARGS)
 
 # --- Which command prints a number about this noun (`scripts/measure.py`) ---
-# `make find` answers "does a concept already exist"; this answers the other half of the two blind
-# lanes' failure: the prose is findable in a minute and the *measurement* cost 25 and 38 minutes,
-# because nothing mapped a domain noun to the reporter that prints a number about it. Every row is
-# derived on the run -- a `__main__` module printing a number, a critic rule id, a command in the
-# index, or the test that pins the number -- so there is no hand-written map to rot. An unknown
-# noun exits 2 and names the topics the index does hold, never a green empty table.
+# This answers the other half of the two blind lanes' failure: the prose is findable in a minute and
+# the *measurement* cost 25 and 38 minutes, because nothing mapped a domain noun to the reporter
+# that prints a number about it. Every row is derived on the run -- a `__main__` module printing a
+# number, a critic rule id, a command in the index, or the test that pins the number -- so there is
+# no hand-written map to rot. An unknown noun exits 2 and names the topics the index does hold,
+# never a green empty table.
 measure:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make measure TERM=<noun> (e.g. spreads)'; exit 2; }
 	uv run python scripts/measure.py "$(TERM)" $(ARGS)
+
 # --- Search truth: is a search's silence an answer, or a blind spot? ---------------------------
 # On 15 Dec a blind lane searched for a phrase, got nothing, and spent five minutes re-running with
 # different flags: an empty result and a broken search print the same nothing. Two facts made that
@@ -1429,7 +1424,7 @@ law-check:
 	@$(KIT_GUARD) uv run python scripts/law_check.py $(ARGS); rc=$$?; echo "law-check: exit $$rc — $(LAW_LEGEND)" >&2; exit $$rc
 
 # --- Who owns this fact (scripts/who.py) ---
-# The question a lane asks next, once `make find` has said a thing exists: where the value comes
+# The question a lane asks next, once a thing exists: where the value comes
 
 # --- Who owns this fact: DEMOTED to one line (audit 14 Dec, `evidence/audit/TARGETS.md`) -----
 # `make who` mapped one fact across six indexes (origin, producer, contract, client, renderer,
@@ -1437,8 +1432,8 @@ law-check:
 # single receipt: `scripts/who.py` and its 519-line test were maintained for a habit, not a reader.
 # The one line it stood for, for the question a lane actually asks next -- where does this value
 # come from and what breaks if it changes:
-#   git grep -n '<fact>'            # every spelling you can think of, plus `make find TERM=<fact>`
-# `make find` (scripts/concepts.py) is the index that stays: it answers *does a thing for this
+#   git grep -n '<fact>'            # every spelling you can think of, plus `make search TERM=<fact>`
+# `make concepts` (scripts/concepts.py) is the index that stays: it answers *does a thing for this
 # already exist*, which is the question two reinstated lanes actually needed.
 # --- Memory map: DEMOTED to one line (audit 14 Dec, `evidence/audit/TARGETS.md`) ------------
 # `make mem-map` was a target with no invoker and no reader: `scripts/mem_profile.py` writes the
@@ -1644,17 +1639,10 @@ capacity-report:
 # REPORT=receipt-adoption`), computed from the verdict the ingest stored: two stores, one
 # classifier, so agreement is a fact about the lake and a disagreement names a defect in it.
 # Registered as an `[[instrument]]` in harness/selftest.toml.
-.PHONY: adoption lake
+.PHONY: adoption
 ADOPTION_LEGEND ?= 0 the rate is printed; 2 NOT MEASURED: no readable lake, or no session in it
 adoption:
 	@uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "adoption: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
-
-# `make lake` is `make adoption` under the name the audit uses, plus the one thing `adoption`
-# leaves implicit: the window this fraction is over, stated by the caller or by the data, never
-# assumed. One printer, two names, so a reviewer who asks "what does the lake say" and a manager
-# who asks "did my brief route anyone" cannot be shown two different numbers.
-lake:
-	@uv run python scripts/adoption.py $(ADOPTION_ARGS); rc=$$?; echo "lake: exit $$rc — $(ADOPTION_LEGEND)" >&2; exit $$rc
 # --- Session telemetry: what this repo can say about turns without owning a harness ---
 # The contract is harness/session/README.md: one content-free row per turn, produced by a telemetry
 # plugin and read here. With no plugin installed the page prints NOT MEASURED and still shows the two

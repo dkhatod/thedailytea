@@ -45,7 +45,7 @@ are `scripts/makefile_census.py`'s.
 
 | verb | today's spelling |
 |---|---|
-| recon | `make find TERM=<thing>`, `make search TERM=<pattern>` |
+| recon | `make search TERM=<pattern>` (and the planned `make where PATH=<path>`) |
 | claim | `make lanes CLAIM="<file>" LANE=<lane>` |
 | in-loop check | `make verify-changed BASE=<sha>` (and `make quick BASE=<sha>`, four stages ≤ 60 s) |
 | final gate | `make land-gate` today |
