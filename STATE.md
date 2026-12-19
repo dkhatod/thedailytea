@@ -35,6 +35,11 @@
   (STATE.md, evidence/context-map.json, pass3 worklog, pass4 worklog, scripts/tip_stamps.json);
   pass4 `Files touched` list equals that set; `git show bb02f29b7:scripts/tip_stamps.json`
   records scenarios `6.7` s at `f5c410527` (inputs `4dbb1c0ff7b579f9`, state green).
+- Pass5 commits: docs commit `f7dd51d41` (pass4 worklog truth + `## Ambition and reframe`,
+  new pass5 worklog, STATE, evidence/context-map.json — 4 files); stamp commit `9c43c7ae5`
+  (`scripts/tip_stamps.json` scenarios re-read at `f7dd51d41`: inputs `57e725e4949ef056`, 5.5 s,
+  49 cases green; other three walls kept at their own shas); clean-tree rederive at `9c43c7ae5`
+  reports 0 of 4 walls to re-read; the final STATE/context-map commit moves no wall input.
 - Pass5 docs-only checks at the final clean tree (shas in Next command/report):
   `make verify-static-changed BASE=bb02f29b7` exit 0 docs-only arm — 0 python files differ,
   linters NOT run (NOT MEASURED for lint by design), 17 + 6 inventory tests passed, comments 0
@@ -46,8 +51,8 @@
   `uv run python scripts/rederive.py` 0 of 4 walls to re-read; `uv run python
   scripts/context_map.py --check` green LAST; `git status clean`.
 - Pass4 wall certificate still valid: sabotage `fa64e410b7c933c3`, parameter-proofs
-  `f886859960a898eb`, scenarios re-read at the pass5 docs commit (see
-  `scripts/tip_stamps.json`), parity `43a77e482de05d18`; only the scenarios row moved.
+  `f886859960a898eb`, scenarios re-read at `f7dd51d41` (5.5 s, inputs `57e725e4949ef056`,
+  state green), parity `43a77e482de05d18`; only the scenarios row moved.
 - No code or test logic changed; no merge/push.
 
 ## Next command
