@@ -685,8 +685,8 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="context-map-check",
         guard="Makefile::SCOPED_STATIC::uv run python scripts/context_map.py --check",
         target="docs/testing-and-deployment.md",
-        find="verified: 2026-12-18",
-        replace="verified: 2026-12-17",
+        find="verified: 2026-12-19",
+        replace="verified: 2026-12-18",
         gate="make verify-static-changed BASE=HEAD",
         expect="context-map: STALE",
         note="the tracked router is a fact about this tree and no gate read it: 25 of 35 "
