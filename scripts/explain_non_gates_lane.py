@@ -123,6 +123,20 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
         ),
     ),
     NonGate(
+        target="land-corpus",
+        does=(
+            "runs the 20 corpus-backed curation-quality files "
+            "(`land_suite_config.CORPUS_QUALITY_FILES`) where `harness-local/corpus/real` "
+            "exists, refuses exit 2 NOT MEASURED without the private corpus, reds on any red "
+            "test and writes `evidence/corpus_quality.json` only when green; `land-check`'s "
+            "corpus-quality step is exit 0 NOT MEASURED where the corpus is absent (CI)"
+        ),
+        because=(
+            "its exit code is pytest's own and the answer is the receipt it writes on a tree "
+            "that carries the untracked private corpus CI cannot provide; not a verify gate"
+        ),
+    ),
+    NonGate(
         target="land-train",
         does=(
             "merges k reviewed-clean branches into a fresh `origin/land/final5` in its own "

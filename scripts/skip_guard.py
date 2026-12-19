@@ -43,7 +43,7 @@ from typing import Any
 #: `TEST_DATABASE_URL` and `DATABASE_URL` match while `harness-local/` and `ADR-0141` do not.
 ENV_NAME_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 
-# why: every corpus guard's skip reason names the corpus so the receipt can count it · corpus-quality-gate-1
+# why: every corpus skip reason names the corpus so the receipt counts it · corpus-quality-gate-1
 CORPUS_RE = re.compile(r"\bcorpus\b", re.IGNORECASE)
 
 #: Skip reasons whose absence is untracked private material: a fresh clone legitimately skips

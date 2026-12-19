@@ -5,7 +5,8 @@ sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same 
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
 copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
 `check_sizes.py --changed <base> --base <base>`, the static delta, the pins re-derived from this
-tree, `make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one line per step with its exit code.
+tree, `make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one
+line per step with its exit code.
 Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
@@ -681,7 +682,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     modes = [on for on in (args.suite, bool(args.lane), args.precheck, args.corpus) if on]
     if len(modes) > 1:
-        print("land-check: exit 2 — NOT MEASURED: --suite, --lane, --precheck, --corpus differ in mode")
+        print("land-check: exit 2 — NOT MEASURED: mode flags differ in mode")
         return NOT_MEASURED
     if args.suite:
         return run_suite(base=args.base)

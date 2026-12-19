@@ -629,6 +629,7 @@ def test_land_suite_counts_and_prints_corpus_guarded_skips(
         " — curation table not measured here"
     ) in out
 
+
 def test_land_suite_keeps_a_private_material_skip_green(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

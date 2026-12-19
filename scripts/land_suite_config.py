@@ -30,10 +30,11 @@ DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 # why: the landing receipt must name the whole suite, not scripts/tests only · rot #12 / LANDING.md
 SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests")
 
-# why: corpus-backed curation tests run only where the untracked owner corpus exists · corpus-quality-gate-1
+# why: corpus-backed tests run only where the untracked owner corpus exists · corpus-quality-gate-1
 CORPUS_DIR: Path = Path("harness-local/corpus/real")
 
-CORPUS_QUALITY_FILES: tuple[str, ...] = ("backend/tests/test_page_hashes.py",
+CORPUS_QUALITY_FILES: tuple[str, ...] = (
+    "backend/tests/test_page_hashes.py",
     "backend/tests/test_curated_desk_flow.py",
     "backend/tests/test_curated_stories_phase2.py",
     "backend/tests/test_curated_variety.py",
@@ -52,7 +53,8 @@ CORPUS_QUALITY_FILES: tuple[str, ...] = ("backend/tests/test_page_hashes.py",
     "backend/tests/test_curated_picture_shape_corpus.py",
     "backend/tests/test_curated_short_entry_landings.py",
     "backend/tests/test_curated_rundown_source_line.py",
-    "backend/tests/test_curated_watching_aired.py")
+    "backend/tests/test_curated_watching_aired.py",
+)
 
 
 def corpus_present(root: Path = ROOT) -> bool:
@@ -66,7 +68,6 @@ def corpus_skip_line(count: int) -> str:
         f"land-suite: {count} corpus-guarded test(s) skipped (private corpus absent)"
         " — curation table not measured here"
     )
-
 
 
 def scope_covers(scope: object) -> bool:

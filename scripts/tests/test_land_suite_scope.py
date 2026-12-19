@@ -90,7 +90,7 @@ def test_corpus_quality_list_owns_the_twenty_audited_files_and_argv() -> None:
     """The corpus-quality stage runs the audit's 20 named files, not the whole suite."""
     from scripts import land_suite_config
 
-    assert land_suite_config.CORPUS_DIR == Path("harness-local/corpus/real")
+    assert Path("harness-local/corpus/real") == land_suite_config.CORPUS_DIR
     assert land_suite_config.CORPUS_QUALITY_FILES == CORPUS_FILES
     for one in land_suite_config.CORPUS_QUALITY_FILES:
         assert (Path(__file__).resolve().parents[2] / one).is_file(), one

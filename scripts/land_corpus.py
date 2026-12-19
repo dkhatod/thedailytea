@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import skip_guard  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import junit_failed, red_nodeids  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -31,8 +32,6 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     corpus_present,
     suite_workers,
 )
-
-import skip_guard  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 
 NOT_MEASURED = 2
 CORPUS_RECEIPT = "evidence/corpus_quality.json"
@@ -64,9 +63,7 @@ def _junit_counts(root: ET.Element) -> tuple[int, int, int] | None:
     return tests - failures - errors - skipped, failures + errors, skipped
 
 
-def _measure(
-    root: Path, run, python: str | None
-) -> tuple[int, str, dict[str, object] | None]:
+def _measure(root: Path, run, python: str | None) -> tuple[int, str, dict[str, object] | None]:
     """Run the 20 corpus files; `(exit code, detail, receipt or None)`."""
     exe = python or sys.executable
     try:
@@ -101,7 +98,8 @@ def _measure(
     if failed or passed <= 0:
         return (
             NOT_MEASURED,
-            f"NOT MEASURED: corpus stage counts are not green (passed {passed!r}, failed {failed!r})",
+            "NOT MEASURED: corpus stage counts are not green"
+            f" (passed {passed!r}, failed {failed!r})",
             None,
         )
     receipt: dict[str, object] = {
