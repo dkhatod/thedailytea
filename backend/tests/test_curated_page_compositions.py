@@ -270,11 +270,11 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     """Every page a different desk owns prints exactly what it printed before this lane.
 
     The bar's third item, and the oracle it names: the plan's own pages, by desk and by the
-    order that desk prints them, on one named night (a failure names the night), against a
-    digest of the paper as it printed when the desk split landed (7 December 2026; earlier
-    digests were frozen at `2ce86fb2` and at the listing's reach, 5 December). The composed
-    desks are excluded because a form draws them; every other department's page is compared
-    primitive for primitive, so a change no test names cannot ride along.
+    order that desk prints them, on one named night (a failure names the night), against the
+    paper as printed when the desk split landed. Re-baselined 19 December 2026 (audit
+    cluster 2: the cover type-front `4e054d17c`, editor lead fixes `69b90f663`/`4782502ee` and
+    tables/facts work moved the 7 December digest). The composed desks are excluded; every
+    other department's page is compared primitive for primitive, so unnamed changes fail.
     """
     frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
     plan = _night(name)
@@ -291,7 +291,6 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
         compared += 1
         if got != want:
             moved.append(f"{name} {key}")
-    # A liveness floor, not a page count: the baseline holds 20 pages for the 1 December night and
-    # 22 for the 30 November one, so a night that compared a handful measured nothing.
+    # why: liveness floor > 15 on the 35/37-page re-baselined oracle · curated-oracles-repin-1
     assert compared > 15, f"{name}: the oracle compared only {compared} pages: it measured nothing"
     assert not moved, f"pages of other desks moved: {moved}"

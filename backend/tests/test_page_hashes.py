@@ -22,6 +22,15 @@ intended, run `uv run python scripts/page_hashes.py --write` and say why in the 
 that diff is the record of a design decision (ADR-0121 §"the page negotiates with its material").
 If it is not intended, you have the defect before pushing.
 
+**Re-pinned 19 December 2026** (lane `curated-oracles-repin-1`, audit cluster 1): the
+template-wins fix (`curated-template-wins-fix-1`, ADR-0088 amendment 38) restored the six
+cheap-day plans to their pre-`d8aec9326` pages. Composed at `1b1fd36b5`, every page, ledger,
+reading-order and score digest equals this baseline's; the one leaf that moved per plan is
+`findings[i].params.tried`. The baseline predates `4da91b33b` (ADR-0088 amendment 39), which
+composes only the default arrangement map and keeps the declined offers in the allowance
+denominator, so `tried` no longer names the declined offer. Only that `findings` digest is
+re-pinned; the page assertions are unchanged.
+
 A machine without the owner's corpus skips with one stated reason (`private_study.py`'s rule). A
 missing baseline is never a skip: `--check` exits 2 and this file fails, because a baseline that is
 not there cannot pass.
