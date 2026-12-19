@@ -105,8 +105,6 @@ def test_a_real_days_lead_picture_appears_once_on_the_spread(bundles: dict) -> N
     assert not twice, f"the same picture on both pages: {twice}"
 
 
-
-
 def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict, real_days: list) -> None:
     """§2.10: a picture primitive says whose picture it prints, and it is that item's.
 
@@ -182,8 +180,7 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
 
     _name, plan, pool = next(one for one in real_days if one[0] == DAY)
     facts = {
-        item.item_id: strip_lead_shape(item) if item.item_id == plan.lead else item
-        for item in pool
+        item.item_id: strip_lead_shape(item) if item.item_id == plan.lead else item for item in pool
     }
     style = _with_unsized_row("3:2")
     composed = compose(style=style, plan=plan, facts=facts, frame_id="a4")
@@ -194,11 +191,7 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
         if primitive.type == "picture"
     ]
     assert boxes, "the day draws pictures"
-    targets = [
-        box
-        for box in boxes
-        if box.item_id == plan.lead or box.group_id in (None, "")
-    ]
+    targets = [box for box in boxes if box.item_id == plan.lead or box.group_id in (None, "")]
     assert any(box.group_id in (None, "") for box in boxes), "the cover prints its picture"
     assert targets, "the cover's and the opener's pictures print"
     for box in targets:
