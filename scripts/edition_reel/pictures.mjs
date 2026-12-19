@@ -10,8 +10,12 @@ import { resolve } from 'node:path';
 
 const hash = (url) => createHash('sha256').update(url).digest('hex');
 const cacheFile = (cache, id) => {
-  const name = readdirSync(cache).find((entry) => entry.startsWith(`${id}.`));
-  return name ? resolve(cache, name) : null;
+  try {
+    const name = readdirSync(cache).find((entry) => entry.startsWith(`${id}.`));
+    return name ? resolve(cache, name) : null;
+  } catch {
+    return null;
+  }
 };
 const contentType = (path) => ({
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -39,14 +43,19 @@ export const routePictures = async (page, cache, external = new Set(), served = 
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
+    const id = hash(url.href);
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
-      if (!url.pathname.startsWith('/cutouts/')) return route.continue();
+      if (!url.pathname.startsWith('/cutouts/')) {
+        const local = cacheFile(cache, id);
+        if (!local) return route.continue();
+        served.add(id.slice(0, 16));
+        return route.fulfill({ path: local, contentType: contentType(local) });
+      }
       const plate = plateOf(url.pathname.slice('/cutouts/'.length));
       if (!plate) { external.add(url.pathname); return route.fulfill({ status: 404, body: '' }); }
       served.add(url.pathname);
       return route.fulfill({ path: plate, contentType: contentType(plate) });
     }
-    const id = hash(url.href);
     const file = cacheFile(cache, id);
     if (!file) { external.add(id.slice(0, 16)); return route.abort(); }
     served.add(id.slice(0, 16));

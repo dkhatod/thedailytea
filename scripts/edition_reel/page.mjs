@@ -76,6 +76,7 @@ const kill = () => {
 // frames have committed the layout that arrived with them.
 const settle = async (node) => {
   const ready = [];
+  const decoded = new WeakSet();
   for (let attempt = 0; attempt < 240; attempt += 1) {
     const fontsLoading = document.fonts.status !== 'loaded'
       || [...document.fonts].some((face) => face.status === 'loading');
@@ -84,7 +85,14 @@ const settle = async (node) => {
       const style = getComputedStyle(element);
       return !document.fonts.check(`${style.fontSize} ${style.fontFamily}`);
     });
-    const images = [...node.querySelectorAll('img')].some((image) => !image.complete);
+    const pendingImages = [];
+    for (const image of node.querySelectorAll('img')) {
+      if (decoded.has(image)) continue;
+      if (!image.complete) { pendingImages.push(image); continue; }
+      if (image.naturalWidth === 0) { decoded.add(image); continue; }
+      try { await image.decode(); } catch { void 0; }
+      decoded.add(image);
+    }
     const BACKGROUND = /url\((?:"|')?(.*?)(?:"|')?\)/g;
     const urls = new Set();
     for (const element of node.querySelectorAll('*')) {
@@ -93,13 +101,24 @@ const settle = async (node) => {
       }
     }
     const pending = [...urls].filter((url) => !ready.includes(url));
-    if (!fontsLoading && !unloaded && !images && !pending.length) break;
+    if (!fontsLoading && !unloaded && !pendingImages.length && !pending.length) break;
     await Promise.all(pending.map((url) => new Promise((done) => {
       const probe = new Image();
-      probe.onload = () => { ready.push(url); done(); };
-      probe.onerror = () => { ready.push(url); done(); };
+      let settled = false;
+      const mark = () => {
+        if (settled) return;
+        settled = true;
+        ready.push(url);
+        done();
+      };
+      const finish = () => {
+        if (probe.naturalWidth > 0) probe.decode().catch(() => {}).then(mark);
+        else mark();
+      };
+      probe.onload = finish;
+      probe.onerror = mark;
       probe.src = url;
-      if (probe.complete) { ready.push(url); done(); }
+      if (probe.complete) finish();
     })));
     await new Promise((done) => requestAnimationFrame(done));
   }
