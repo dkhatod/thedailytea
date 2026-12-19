@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 221,
+   "consumers": 222,
    "lines": 207
   },
   {
@@ -1384,7 +1384,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 121,
+   "consumers": 122,
    "lines": 235
   },
   {
