@@ -87,6 +87,7 @@ def test_suite_green_refuses_a_receipt_whose_scope_is_not_the_whole_suite(
         "sha": land_check.head_sha(root),
         "passed": 2,
         "failed": 0,
+        "obligations": {"green": True, "summary": {"blocking": 0}},
     }
     for bad_scope in (None, ["scripts/tests"]):
         said = dict(base)

@@ -88,6 +88,7 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
                 "scope": list(land_check.SUITE_PATHS),
                 "passed": 2,
                 "failed": 0,
+                "obligations": {"green": True, "summary": {"blocking": 0}},
             }
         ),
         encoding="utf-8",
@@ -113,6 +114,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
+        "obligations": {"green": True, "summary": {"blocking": 0}},
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")
@@ -365,6 +367,8 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
         "seconds",
         "workers",
         "run",
+        "obligations",
+        "hermeticity",
         "when",
     }
 

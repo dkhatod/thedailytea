@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 210,
+  "count": 211,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -1360,6 +1360,7 @@
           "scripts/escapes.py",
           "scripts/explain.py",
           "scripts/explain_brief.py",
+          "scripts/land_obligations.py",
           "scripts/reachable_graph.py",
           "scripts/verdict.py",
           "scripts/verdict_answer.py",
@@ -1368,6 +1369,7 @@
         "tests": [
           "scripts/tests/test_explain.py",
           "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_landing_obligations.py",
           "scripts/tests/test_scripts_package.py",
           "scripts/tests/test_tool_inventory.py"
         ],
@@ -2261,7 +2263,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 688,
+      "lines": 700,
       "callers": {
         "make": [
           "land-check",
@@ -2269,6 +2271,7 @@
         ],
         "scripts": [
           "scripts/known_reds.py",
+          "scripts/land_obligations.py",
           "scripts/land_precheck.py",
           "scripts/land_train.py",
           "scripts/tests_cmd.py",
@@ -2283,7 +2286,8 @@
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_land_suite_selection.py",
-          "scripts/tests/test_land_train.py"
+          "scripts/tests/test_land_train.py",
+          "scripts/tests/test_landing_obligations.py"
         ],
         "docs": [
           "docs/decisions.md",
@@ -2332,6 +2336,29 @@
       },
       "last_change": "2026-12-17"
     },
+    "land_obligations": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 667,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_check.py"
+        ],
+        "tests": [
+          "scripts/tests/test_landing_obligations.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_check.py"
+      },
+      "last_change": null
+    },
     "land_precheck": {
       "role": "gate",
       "owner": "landing",
@@ -2339,7 +2366,8 @@
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_check.py"
+          "scripts/land_check.py",
+          "scripts/land_obligations.py"
         ],
         "tests": [
           "scripts/tests/test_land_precheck.py",
@@ -2362,14 +2390,16 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 192,
+      "lines": 247,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_check.py"
+          "scripts/land_check.py",
+          "scripts/land_obligations.py"
         ],
         "tests": [
-          "scripts/tests/test_land_check_red.py"
+          "scripts/tests/test_land_check_red.py",
+          "scripts/tests/test_landing_obligations.py"
         ],
         "docs": [],
         "ci": []
@@ -4870,6 +4900,7 @@
         "tests": [
           "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_landing_obligations.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",

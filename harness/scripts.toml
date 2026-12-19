@@ -39,8 +39,8 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 210
-measured = "2026-12-18"
+ceiling = 211
+measured = "2026-12-19"
 
 [scripts]
 __init__ = { role = "library", owner = "harness" }
@@ -130,6 +130,7 @@ land_check = { role = "gate", owner = "landing" }
 land_suite_config = { role = "library", owner = "landing" }
 land_precheck = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
+land_obligations = { role = "library", owner = "landing" }
 land_rows = { role = "library", owner = "landing" }
 land_train = { role = "gate", owner = "landing" }
 lanes = { role = "view", owner = "harness" }
@@ -348,3 +349,7 @@ why = "scripts/tip_signal.py pre-push wall signal split out of tip_stamps.py for
 [[raise]]
 date = "2026-12-18"
 why = "scripts/merge_audit.py: every merge resolution audited against each landed lane's hunks (rot #13, merge-resolution-audit-1)"
+
+[[raise]]
+date = "2026-12-19"
+why = "scripts/land_obligations.py: the landing obligation ledger reader, PASSED/FAILED/UNKNOWN report, receipt block and meta-gate (rot #20, landing-obligation-ledger-1)"

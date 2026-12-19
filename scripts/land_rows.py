@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+
 
 def _count(value: object) -> int:
     """An informational count column as an int: NULL (no count recorded) reads as zero.
@@ -111,6 +113,34 @@ def skip_refusal(run_id: str | None) -> str:
     return skip_guard.audit_rows(grouped).refusal
 
 
+def skipped_reasons(run_id: str | None) -> list[str]:
+    """The skip reasons of one observed run's `test_results` rows, or `[]`.
+
+    The corpus obligation reads these to tell a test that skipped because the private corpus is
+    absent from one that skipped although the corpus is on this tree; fail-soft reads a missing
+    lake or table as no rows, never a crash.
+    """
+    if not run_id:
+        return []
+    try:
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+        conn = lake.connect(read_only=True)
+    except Exception:
+        return []
+    try:
+        rows = conn.execute(
+            "SELECT skip_reason FROM test_results WHERE run_id = ? AND outcome = 'skipped'",
+            [run_id],
+        ).fetchall()
+    except Exception:
+        return []
+    finally:
+        with suppress(Exception):
+            conn.close()
+    return [str(reason or "") for (reason,) in rows]
+
+
 def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
     """The failing nodeids of one observed run's `test_results` rows, or `[]`.
 
@@ -180,6 +210,31 @@ def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
             if said and said not in ids:
                 ids.append(said)
     return ids[:limit]
+
+
+# why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_rows
+OBSERVER_NOISE = ("observer:", "observer warning:")
+
+
+def _summary(kind: str, ran: Ran) -> str:
+    """The one line that says what a step reported, never the whole child log."""
+    lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
+    lines = [line for line in lines if line and not line.startswith(OBSERVER_NOISE)]
+    patterns = {
+        "owner-tests": (
+            r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
+            r"|no python changed|whole suite|verify-changed: base"
+            r"|^verify-changed: exit 2 — NOT MEASURED"
+        ),
+        "wall-signal": r"^wall-signal: ",
+        "parity": r"\d+ (?:passed|failed)",
+        "sizes": r"changed file\(s\) checked|over budget|green",
+        "static-delta": r"static-delta|failing|introduced",
+        "tip-audit": r"^tip-audit: ",
+    }
+    found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
+    picked = found[-1] if found else (lines[-1] if lines else "no output")
+    return picked[:160]
 
 
 def published_run_id(path: Path) -> str | None:
