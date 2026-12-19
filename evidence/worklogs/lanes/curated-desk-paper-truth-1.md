@@ -7,7 +7,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-19T03:08:33-05:00", "stamp": "observed", "why": "lane start (worktree birth)"}
+{"t": "2026-12-19T03:08:33-05:00", "stamp": "observed", "why": "lane start"}
 {"t": "2026-12-19T04:22:45-05:00", "stamp": "observed", "cmd": "make lane-start LANE=curated-desk-paper-truth-1", "exit": 0, "why": "initialise worklog (progress birth; work had started 03:08)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly backend/tests/test_curated_watching_aired.py --timeout=0", "exit": 1, "why": "base red: 0 aired episodes on day-2026-12-01"}
 {"t": "2026-12-19T04:15:46-05:00", "stamp": "observed", "cmd": "uv run pytest -q -p no:randomly backend/tests/test_curated_rest_sheet.py --timeout=0", "exit": 0, "why": "rest oracle green 3 passed 231.57 s; log birth 04:15:46, mod 04:24:00"}
