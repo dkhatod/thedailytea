@@ -1,16 +1,22 @@
 """Fetch missing plan pictures into the warmed cache before a page is drawn.
 
 The cache is keyed by the sha256 of the plan's address and holds `<id>.<ext>` files, exactly the
-layout `pictures.mjs` serves. This module fills an address that is not there yet with one bounded
-HTTP(S) GET, whitelisted by content type and size, written atomically; an address already in the
-cache is never requested again. Failures are one named cause per distinct URL, never a silent
-placeholder. No URL is printed or logged, only its hash.
+layout `pictures.mjs` serves. This module fills an address that is not there yet with up to two
+bounded HTTP(S) GET attempts, whitelisted by content type, image magic/decode and size, written
+atomically; an address already in the cache is never requested again. Every URL host and redirect
+target is resolved and its addresses checked against loopback/private/link-local/metadata and other
+non-public ranges, and the socket re-resolves and pins one of those addresses when connecting.
+Failures are one named cause per distinct URL, never a silent placeholder. No URL is printed or
+logged, only its hash.
 """
 
 from __future__ import annotations
 
+import errno
+import functools
 import hashlib
 import http.client
+import io
 import ipaddress
 import os
 import socket
@@ -39,6 +45,36 @@ IMAGE_TYPES = {
     "image/avif": "avif",
     "image/svg+xml": "svg",
 }
+_BLOCKED_V4 = tuple(
+    ipaddress.ip_network(cidr)
+    for cidr in (
+        "0.0.0.0/8",
+        "10.0.0.0/8",
+        "100.64.0.0/10",
+        "127.0.0.0/8",
+        "169.254.0.0/16",
+        "172.16.0.0/12",
+        "192.0.0.0/24",
+        "192.0.2.0/24",
+        "192.168.0.0/16",
+        "198.18.0.0/15",
+        "198.51.100.0/24",
+        "203.0.113.0/24",
+        "224.0.0.0/4",
+        "240.0.0.0/4",
+        "255.255.255.255/32",
+    )
+)
+_BLOCKED_V6 = tuple(
+    ipaddress.ip_network(cidr)
+    for cidr in (
+        "::/128",
+        "fc00::/7",
+        "fe80::/10",
+        "ff00::/8",
+        "2001:db8::/32",
+    )
+)
 
 
 class _Refusal(Exception):
@@ -122,6 +158,116 @@ def picture_names(bundle: Mapping[str, Any]) -> dict[str, str]:
     return names
 
 
+def _numeric_label(label: str) -> bool:
+    if not label:
+        return False
+    lower = label.lower()
+    if lower.startswith("0x"):
+        digits = lower[2:]
+        return bool(digits) and all(one in "0123456789abcdef" for one in digits)
+    return label.isdigit()
+
+
+def _ipv4_number(label: str) -> int | None:
+    if not label:
+        return None
+    lower = label.lower()
+    if lower.startswith("0x"):
+        digits = lower[2:]
+        if not digits or not all(one in "0123456789abcdef" for one in digits):
+            return None
+        return int(digits, 16)
+    if len(label) > 1 and label.startswith("0"):
+        if not all(one in "01234567" for one in label[1:]):
+            return None
+        return int(label, 8)
+    if not label.isdigit():
+        return None
+    return int(label, 10)
+
+
+def _literal_ip(host: str) -> tuple[ipaddress.IPv4Address | ipaddress.IPv6Address | None, bool]:
+    """(address, was numeric) with IPv4 shorthand/octal/hex parsed as a URL user agent does."""
+    try:
+        return ipaddress.ip_address(host), True
+    except ValueError:
+        pass
+    if ":" in host:
+        return None, True
+    labels = host.split(".")
+    if labels and labels[-1] == "":
+        labels.pop()
+    if not labels or len(labels) > 4:
+        return None, bool(labels) and _numeric_label(labels[-1])
+    if not _numeric_label(labels[-1]):
+        return None, False
+    numbers: list[int] = []
+    for label in labels:
+        value = _ipv4_number(label)
+        if value is None:
+            return None, True
+        numbers.append(value)
+    if any(value > 255 for value in numbers[:-1]):
+        return None, True
+    if numbers[-1] >= 256 ** (5 - len(numbers)):
+        return None, True
+    packed = numbers[-1]
+    for index, value in enumerate(numbers[:-1]):
+        packed += value << (8 * (3 - index))
+    return ipaddress.IPv4Address(packed), True
+
+
+def _address_refusal(
+    address: ipaddress.IPv4Address | ipaddress.IPv6Address, allow_loopback: bool
+) -> str | None:
+    if isinstance(address, ipaddress.IPv6Address):
+        embedded = [address.ipv4_mapped, address.sixtofour]
+        if address.teredo is not None:
+            embedded.extend(address.teredo)
+        for one in embedded:
+            if one is not None:
+                refusal = _address_refusal(one, allow_loopback)
+                if refusal is not None:
+                    return refusal
+    if address.is_loopback:
+        return None if allow_loopback else "loopback"
+    if str(address) in ("169.254.169.254", "fd00:ec2::254"):
+        return "metadata"
+    if address.is_link_local:
+        return "link-local"
+    if address.is_unspecified or address.is_multicast or address.is_reserved:
+        return "blocked-address"
+    if address.is_private or (isinstance(address, ipaddress.IPv6Address) and address.is_site_local):
+        return "blocked-address"
+    networks = _BLOCKED_V4 if isinstance(address, ipaddress.IPv4Address) else _BLOCKED_V6
+    if any(address in network for network in networks):
+        return "blocked-address"
+    return None
+
+
+def _address_list(
+    host: str, port: int
+) -> tuple[ipaddress.IPv4Address | ipaddress.IPv6Address, ...]:
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, OSError, UnicodeError) as error:
+        raise _Refusal("dns") from error
+    found: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    for family, _kind, _proto, _canon, sockaddr in infos:
+        if family not in (socket.AF_INET, socket.AF_INET6):
+            continue
+        raw = str(sockaddr[0]).split("%", 1)[0]
+        try:
+            address = ipaddress.ip_address(raw)
+        except ValueError as error:
+            raise _Refusal("invalid-url") from error
+        if address not in found:
+            found.append(address)
+    if not found:
+        raise _Refusal("dns")
+    return tuple(found)
+
+
 def validate_url(url: str, *, allow_loopback: bool = False) -> str | None:
     try:
         parsed = urllib.parse.urlsplit(url)
@@ -132,23 +278,72 @@ def validate_url(url: str, *, allow_loopback: bool = False) -> str | None:
     if parsed.username or parsed.password:
         return "credentials"
     host = (parsed.hostname or "").lower().rstrip(".")
-    if not host:
+    if not host or any(ord(one) < 33 or one.isspace() for one in host):
         return "invalid-url"
     decoded = urllib.parse.unquote(parsed.path)
     if "\\" in decoded or "\x00" in decoded:
         return "path-traversal"
     if any(segment in (".", "..") for segment in decoded.split("/")):
         return "path-traversal"
-    if not allow_loopback:
-        if host == "localhost" or host.endswith(".localhost"):
-            return "loopback"
-        try:
-            address = ipaddress.ip_address(host)
-        except ValueError:
-            address = None
-        if address is not None and (address.is_loopback or address.is_unspecified):
-            return "loopback"
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError:
+        return "invalid-url"
+    address, numeric = _literal_ip(host)
+    if numeric:
+        if address is None:
+            return "invalid-url"
+        return _address_refusal(address, allow_loopback)
+    if host == "localhost" or host.endswith(".localhost"):
+        return None if allow_loopback else "loopback"
+    try:
+        resolved = _address_list(host, port)
+    except _Refusal as error:
+        return error.cause
+    for one in resolved:
+        refusal = _address_refusal(one, allow_loopback)
+        if refusal is not None:
+            return refusal
     return None
+
+
+def _sniff_image(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if (
+        len(data) >= 12
+        and data[4:8] == b"ftyp"
+        and any(brand in data[:64] for brand in (b"avif", b"avis"))
+    ):
+        return "avif"
+    head = data[:4096].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in head):
+        return "svg"
+    return None
+
+
+def _valid_image(data: bytes, extension: str) -> bool:
+    kind = _sniff_image(data)
+    if kind is None or kind != extension:
+        return False
+    if kind == "svg":
+        return True
+    try:
+        from PIL import Image
+    except ImportError:
+        return True
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+    except Exception:
+        return False
+    return True
 
 
 def _stored_file(cache: Path, digest: str) -> Path | None:
@@ -200,10 +395,92 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, target)
 
 
+def _pinned_addresses(host: str, port: int, allow_loopback: bool) -> tuple[str, ...]:
+    name = host.strip("[]")
+    addresses = _address_list(name, port)
+    allowed: list[str] = []
+    for address in addresses:
+        refusal = _address_refusal(address, allow_loopback)
+        if refusal is not None:
+            raise _Refusal(refusal)
+        allowed.append(str(address))
+    return tuple(allowed)
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, host: str, *args: Any, allow_loopback: bool = False, **kwargs: Any) -> None:
+        super().__init__(host, *args, **kwargs)
+        self._allow_loopback = allow_loopback
+
+    def connect(self) -> None:
+        port = self.port or 80
+        last: OSError | None = None
+        for address in _pinned_addresses(self.host, port, self._allow_loopback):
+            try:
+                self.sock = self._create_connection(
+                    (address, self.port), self.timeout, self.source_address
+                )
+                break
+            except OSError as error:
+                last = error
+                if self.sock is not None:
+                    self.sock.close()
+                    self.sock = None
+        if self.sock is None:
+            if last is not None:
+                raise last
+            raise _Refusal("fetch-failed")
+        try:
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError as error:
+            if error.errno != errno.ENOPROTOOPT:
+                raise
+        if self._tunnel_host:
+            self._tunnel()
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host: str, *args: Any, allow_loopback: bool = False, **kwargs: Any) -> None:
+        super().__init__(host, *args, **kwargs)
+        self._allow_loopback = allow_loopback
+
+    def connect(self) -> None:
+        _PinnedHTTPConnection.connect(self)
+        server_hostname = self._tunnel_host or self.host
+        self.sock = self._context.wrap_socket(self.sock, server_hostname=server_hostname)
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, allow_loopback: bool) -> None:
+        super().__init__()
+        self.allow_loopback = allow_loopback
+
+    def http_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(
+            functools.partial(_PinnedHTTPConnection, allow_loopback=self.allow_loopback), req
+        )
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, allow_loopback: bool) -> None:
+        super().__init__()
+        self.allow_loopback = allow_loopback
+
+    def https_open(self, req: urllib.request.Request) -> Any:
+        return self.do_open(
+            functools.partial(_PinnedHTTPSConnection, allow_loopback=self.allow_loopback),
+            req,
+            context=self._context,
+        )
+
+
 def _opener(allow_loopback: bool, proxy: str | None) -> urllib.request.OpenerDirector:
     proxies = {"http": proxy, "https": proxy} if proxy else {}
     return urllib.request.build_opener(
-        urllib.request.ProxyHandler(proxies), _SafeRedirect(allow_loopback)
+        urllib.request.ProxyHandler(proxies),
+        _SafeRedirect(allow_loopback),
+        _PinnedHTTPHandler(allow_loopback),
+        _PinnedHTTPSHandler(allow_loopback),
     )
 
 
@@ -261,7 +538,10 @@ def _fetch_once(
                 raise _Refusal("too-large")
         if not body:
             raise _Refusal("empty")
-        return bytes(body), extension
+        data = bytes(body)
+        if not _valid_image(data, extension):
+            raise _Refusal("invalid-image")
+        return data, extension
 
 
 def _retryable(cause: str) -> bool:
@@ -312,6 +592,9 @@ def fetch_missing(
     seen_urls: set[str] = set()
     for index, url in enumerate(unique):
         bad = validate_url(url, allow_loopback=allow_loopback)
+        if bad == "dns":
+            # why: connect re-resolves, retries and refuses before opening a socket · page-png-picture-fetch-1-pass2
+            bad = None
         digest = hashlib.sha256(url.encode()).hexdigest()
         if bad is not None:
             failures.append((index, FetchFailure(digest[:16], bad)))

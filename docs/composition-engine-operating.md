@@ -36,10 +36,17 @@ route reads them, and saves each asked page at the frame's own pixels
 (`scripts/page_png.py:1-22`). Flags: `--pages`, `--sections`, `--frames` (default `a4,phone`),
 `--out`, `--no-cache` (compose into a throwaway directory), `--cache`, `--port`,
 `--allow-missing-pictures`, `--fetch-pictures`. Offline by default the shooter serves only the warm
-cache; `--fetch-pictures` issues one bounded HTTP(S) GET per missing plan address (15 s timeout,
-32 MiB cap, image content type only, loopback and path traversal refused, atomic cache writes) and
-prints each unavailable URL as `<name> <hash16> <cause>` (e.g. `http-404`, `http-403`, `timeout`,
-`content-type`, `too-large`). The page plan is never composed with missing pictures withheld: a
+cache; `--fetch-pictures` fetches each missing plan address with up to 2 HTTP(S) GET attempts
+(15 s timeout per attempt, so up to ~30 s for a retried URL; retries on timeout, reset, refused,
+dns, fetch-failed and HTTP 5xx), a 32 MiB cap per image, and a ceiling of 600 missing addresses per
+run (later addresses fail as `budget`). Only image content types with decodable bytes matching the
+declared image kind (PNG/JPEG/WebP/GIF/AVIF/SVG magic and Pillow verification) are cached
+atomically; loopback, private, link-local, metadata (169.254.169.254), CGNAT, unique-local,
+unspecified, multicast, documentation and reserved addresses are refused after parsing/canonicalizing
+IPv4 shorthand/octal/hex and DNS resolution, every redirect target is revalidated through the same
+check, and the socket re-resolves and pins an allowed address on connect. Each unavailable URL is
+printed as `<name> <hash16> <cause>` (e.g. `http-404`, `http-403`, `timeout`, `content-type`,
+`invalid-image`, `too-large`, `loopback`, `metadata`, `blocked-address`, `link-local`). The page plan is never composed with missing pictures withheld: a
 truly unavailable address draws the reader's stated missing plate, is counted per page, and fails
 the run unless `--allow-missing-pictures` is stated. A CSS mask is not in that count — see
 [`composition-engine-gaps.md`](composition-engine-gaps.md).

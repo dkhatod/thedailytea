@@ -1,7 +1,7 @@
 # page-png-picture-fetch-1 — work log
 
 **Wall clock:** 2026-12-19T17:20:48-05:00 → 2026-12-19T17:45:00-05:00 (~25 min)   **Commands:** 28   **Guarded seconds:** unknown
-**Tip at start:** 746ebe584   **Tip at end:** final commit on lane/page-png-picture-fetch-1   **Files touched:** 15 tracked
+**Tip at start:** 746ebe584   **Tip at end:** 6c8fcb370ece7688b5478449f5095571f9a9524e   **Files touched:** 15 tracked
 
 ## LOG
 
@@ -27,7 +27,7 @@ Read the brief, `page_png.py`, `compose_days.py`, `page.mjs`, `pictures.mjs`, `s
 
 ## 2. The recon that paid, and the recon that did not
 
-- Paid: reading `page_png.py` + `compose_days.py` line 149-193 showed `unserved()` second compose. Baseline on watching phone page 1: `pictures 0/1 drawn broken 1`, 5 uncached requests. That is the real visual evidence defect.
+- Paid: reading `page_png.py` + `compose_days.py` line 149-193 showed `unserved()` second compose. The reviewed base 746ebe584 with its original `picture_cache` withholding gave watching phone page 1 `pictures 0/1 drawn broken 1`, 3 uncached requests and a 6-picture-primitive plan; the 5-uncached / 8-primitive figure was the post-withholding-removal working tree, not base. Both plans and the code path verify the real visual evidence defect.
 - Paid: cache listing (`harness-local/cache/edition-reel-pictures`): 33 files, manifest says `day-2026-12-02`; not stale bytes, just missing days/URLs.
 - Paid: `grep` showed `warm.mjs` is an explicit network prewarm with 15 s / 600 items / 600 s ceilings, hashes only; `page_png` never called it and `warm` composes with the same picture cache so could not fill missing before the second pass.
 - Did not pay: initial idea to add fetch-on-miss to `pictures.mjs` alone; compose runs before the browser and would already have removed the picture. The fetch has to happen between plan read and shoot, and `page_png` must not ask `cached_compose` to withhold.
@@ -66,7 +66,7 @@ Delete: the `picture_cache` argument path from `page_png` entirely (done in this
 
 ## 9. Honest numbers
 
-- Real cache additions: watching +7 files (3,571,792 -> 3,576,436 bytes total before fullstory), 0 unavailable; fullstory +12 files (3,576,436 -> 9,560,135 bytes), 0 unavailable. `evidenced` by the commands above and cache byte counts.
+- Real cache additions: watching +7 files (3,151,792 -> 3,576,436 bytes total before fullstory), 0 unavailable; fullstory +12 files (3,576,436 -> 9,560,135 bytes), 0 unavailable. `evidenced` by the commands above and cache byte counts.
 - Baseline vs fetch: watching phone page 1 0/1 drawn broken 1 -> 1/1 drawn broken 0; all pages 0 broken. `evidenced` by stdout of `/tmp/pic1-before` vs `/tmp/pic1-watch-all`.
 - Mutation: fetch-on-miss disabled -> 5 of 7 fast tests failed; restored -> 7 passed. `evidenced` by terminal output in this lane.
 - Time cost estimate: fetch adds ~0.3-2 s per missing URL on network; not measured as a controlled benchmark. `unevidenced`.

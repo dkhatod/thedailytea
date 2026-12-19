@@ -17,10 +17,13 @@ make reel-tests           # the falsifiers (also part of make verify-fast)
 `reel` never fetches. The shooter serves every non-loopback image request from the warmed
 cache and aborts anything else; an uncached request fails the run unless
 `ARGS="--allow-missing-pictures"` is stated. `page_png.py --fetch-pictures` is the one-page
-exception: it fetches each missing plan URL into the same cache with a 15 s timeout, 32 MiB cap,
-image-type check, loopback/traversal refusal and atomic write, then reports every unavailable URL
-by hash and cause; cached URLs are reused and never refetched. The warm tier's ceiling is 15 s per
-item, 600 items and 180 s per run. `warm-manifest.json` records only hashes and counts.
+exception: it fetches each missing plan URL into the same cache with up to 2 attempts (15 s
+timeout per attempt; retries on timeout, reset, refused, dns, fetch-failed and HTTP 5xx), a
+32 MiB cap, a 600-address ceiling per run, image content type plus magic/Pillow byte validation,
+loopback/private/link-local/metadata/redirect/DNS-rebinding refusal, and atomic write, then
+reports every unavailable URL by hash and cause; cached URLs are reused and never refetched. The
+warm tier's ceiling is 15 s per item, 600 items and 180 s per run. `warm-manifest.json` records
+only hashes and counts.
 
 The corpus is untracked. In a worktree, link it first:
 

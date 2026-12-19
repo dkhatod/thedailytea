@@ -90,27 +90,34 @@ export const pagePictures = (plan, pageNumber) => {
   return found;
 };
 
-// A page's printed pictures counted from the plan and the router, never from the DOM: the
-// reader hides a failed `<img>` (`Primitive.svelte`: `showImage = !!src && !broken`), so a
-// page with three empty frames reported "0 pictures, 0 broken" and read as clean (NX2,
-// `page-08.png` of 1 Dec).
-export const pictureTally = (plan, pageNumber, served, external) => {
+// why: served bytes that fail to decode are broken, not drawn · page-png-picture-fetch-1-pass2
+const urlHref = (url) => {
+  try {
+    return new URL(url).href;
+  } catch {
+    return url;
+  }
+};
+
+export const pictureTally = (plan, pageNumber, served, external, failed = new Set()) => {
   const pictures = pagePictures(plan, pageNumber);
+  const failedUrls = new Set([...failed].flatMap((url) => [url, urlHref(url)]));
   const missing = [];
   let printed = 0;
   for (const one of pictures) {
     const id = hash(one.src).slice(0, 16);
-    if (served.has(id) && !external.has(id)) printed += 1;
+    const undecoded = failedUrls.has(one.src) || failedUrls.has(urlHref(one.src));
+    if (served.has(id) && !external.has(id) && !undecoded) printed += 1;
     else missing.push({ name: one.name || null, hash: id });
   }
   return { pictures: pictures.length, printed, broken: missing.length, missing };
 };
 
 // A whole plan's tally, for a sheet that prints every page at once.
-export const planTally = (plan, served, external) => {
+export const planTally = (plan, served, external, failed = new Set()) => {
   const totals = { pictures: 0, printed: 0, broken: 0 };
   for (const page of plan.pages ?? []) {
-    const one = pictureTally(plan, page.n, served, external);
+    const one = pictureTally(plan, page.n, served, external, failed);
     totals.pictures += one.pictures;
     totals.printed += one.printed;
     totals.broken += one.broken;
