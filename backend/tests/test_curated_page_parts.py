@@ -12,17 +12,23 @@ fails a named oracle. The real refetched nights are the oracle in
 from __future__ import annotations
 
 import copy
+from functools import cache
+
+import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.facts import Entry, EntryTitles
+from app.curated.contracts.facts import Entry, EntryTitles, ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.editor.edition_plan import make_plan
-from app.curated.styles import style_document
+from app.curated.probes import review
+from app.curated.probes.day_source import MEASURED as CORPUS
+from app.curated.probes.review import one_day_edition
+from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts
 from tests.native_title_oracle import native_title_problems
-from tests.test_curated_page_compositions import _night_data
+from tests.test_curated_page_compositions import NIGHTS, REASON
 
 
 def _item(
@@ -124,12 +130,33 @@ def _style(*desks: dict) -> Style:
 
 
 def _compose(style: Style, *items, sources: dict[str, str | None] | None = None):
+    plan, by_id = _compose_frames(style, *items, sources=sources, frames=("a4",))
+    return plan["a4"], by_id
+
+
+def _compose_frames(
+    style: Style,
+    *items,
+    sources: dict[str, str | None] | None = None,
+    frames: tuple[str, ...] = ("a4", "phone"),
+) -> tuple[dict[str, PagePlan], dict[str, ItemFacts]]:
     by_id = {item.item_id: item for item in items}
     editorial = make_plan(edition(*items, source_desks=sources), cut_rule=HOUSE_RULE, style=style)
-    plan = compose_plans(style=style, editorial=editorial, facts=by_id, frames=("a4",)).page_plans[
-        "a4"
-    ]
-    return plan, by_id
+    plans = compose_plans(style=style, editorial=editorial, facts=by_id, frames=frames).page_plans
+    return {frame: plans[frame] for frame in frames}, by_id
+
+
+@cache
+def _night_frames(name: str) -> tuple[dict[str, PagePlan], dict[str, ItemFacts]]:
+    if any(not (CORPUS / f"{one}.json").is_file() for one in NIGHTS):
+        pytest.skip(REASON)
+    review.MEASURED = CORPUS
+    one = one_day_edition(name, directory=CORPUS, desks=True)
+    by_id = {item.item_id: item for item in one.pool}
+    plans = compose_plans(
+        style=load_style(), editorial=one.plan, facts=by_id, frames=("a4", "phone")
+    ).page_plans
+    return dict(plans), by_id
 
 
 def _vertical(plan: PagePlan) -> list[tuple[str, str]]:
@@ -148,8 +175,105 @@ def _primitives(plan: PagePlan, desk: str) -> list:
     return [one for page in plan.pages if page.desk == desk for one in page.primitives]
 
 
+def _spines(plan: PagePlan) -> list:
+    return [one for page in plan.pages for one in page.primitives if one.writing_mode == "vertical"]
+
+
+def _assert_non_overlapping(plan: PagePlan) -> None:
+    for one in _spines(plan):
+        assert one.line_px >= one.size_px, (one.group_id, one.size_px, one.line_px)
+        assert one.h_px == len(one.lines) * one.line_px, (one.group_id, one.h_px, one.line_px)
+
+
+@pytest.mark.parametrize(
+    ("frame", "box", "size", "line"),
+    [
+        ("a4", (700, 107, 74, 909), 44.0, 54.0),
+        ("phone", (300, 60, 40, 909), 36.0, 44.0),
+    ],
+)
+def test_each_frame_reads_its_own_type_cell_and_keeps_the_vertical_leading(
+    frame: str, box: tuple[int, int, int, int], size: float, line: int
+) -> None:
+    item = _item("e1", "静かな朝", series_id="shelf-a:1")
+    wide = {"a4": (700, 107, 74, 909), "phone": (300, 60, 40, 909)}
+    style = _style(_desk("shelf.a", prefix="shelf-a:", page_parts=(_part(wide),)))
+    plans, _ = _compose_frames(style, item, sources={"src1": "shelf.a"})
+    _assert_non_overlapping(plans[frame])
+    spine = _spines(plans[frame])[0]
+    assert (spine.size_px, spine.line_px) == (size, line)
+    assert (spine.x_px, spine.y_px) == (box[0], box[1])
+    assert spine.w_px <= box[2]
+    assert spine.h_px <= box[3]
+
+
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+def test_phone_and_a4_boxes_place_the_spine_in_the_margin_without_overlap(frame: str) -> None:
+    first = _item("a1", "薬屋のひとりごと 第3期", series_id="shelf-a:1", source="src1")
+    second = _item(
+        "b1",
+        "ブラッククローバー 第2期",
+        series="Black Clover",
+        series_id="shelf-b:1",
+        source="src2",
+    )
+    style = _style(
+        _desk(
+            "shelf.mixed",
+            prefix="shelf-",
+            page_parts=(
+                _part({"a4": (735, 107, 44, 909), "phone": (368, 60, 22, 320)}, item_index=0),
+                _part({"a4": (15, 107, 44, 909), "phone": (0, 60, 22, 320)}, item_index=1),
+            ),
+        )
+    )
+    plans, by_id = _compose_frames(
+        style, first, second, sources={"src1": "shelf.mixed", "src2": "shelf.mixed"}
+    )
+    plan = plans[frame]
+    _assert_non_overlapping(plan)
+    spines = _spines(plan)
+    assert spines
+    boxes = (
+        ((735, 107, 44, 909), (15, 107, 44, 909))
+        if frame == "a4"
+        else ((368, 60, 22, 320), (0, 60, 22, 320))
+    )
+    for spine in spines:
+        box = boxes[int(str(spine.group_id).rsplit(":", 1)[1])]
+        assert (spine.x_px, spine.y_px) == (box[0], box[1])
+        assert spine.w_px <= box[2]
+        assert spine.h_px <= box[3]
+    assert native_title_problems(plan, by_id) == []
+
+
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+@pytest.mark.parametrize("name", NIGHTS)
+def test_both_refetched_nights_print_non_overlapping_spines_on_a4_and_phone(
+    name: str, frame: str
+) -> None:
+    plans, by_id = _night_frames(name)
+    plan = plans[frame]
+    _assert_non_overlapping(plan)
+    spines = [one for one in _spines(plan) if str(one.group_id).startswith("desk:")]
+    assert len(spines) == 3, [(one.group_id, one.h_px) for one in spines]
+    boxes = (
+        ((735, 107, 44, 909), (15, 107, 44, 909))
+        if frame == "a4"
+        else ((368, 60, 22, 320), (0, 60, 22, 320))
+    )
+    for one in spines:
+        box = boxes[int(str(one.group_id).rsplit(":", 1)[1])]
+        assert (one.x_px, one.y_px) == (box[0], box[1])
+        assert one.w_px <= box[2]
+        assert one.h_px <= box[3]
+        assert one.size_px <= (44.0 if frame == "a4" else 36.0)
+    assert native_title_problems(plan, by_id) == []
+
+
 def test_the_real_watching_episodes_keep_their_band_and_print_on_watching() -> None:
-    plan, by_id = _night_data("day-2026-12-01-refetched")
+    plans, by_id = _night_frames("day-2026-12-01-refetched")
+    plan = plans["a4"]
     watching = [page for page in plan.pages if page.desk == "watching" and page.role == "body"]
     items = {
         one.item_id
@@ -163,14 +287,17 @@ def test_the_real_watching_episodes_keep_their_band_and_print_on_watching() -> N
     assert native_title_problems(plan, by_id) == []
 
 
-def test_disabling_the_part_in_style_data_removes_the_native_title() -> None:
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+def test_disabling_the_part_in_style_data_removes_the_native_title(frame: str) -> None:
     item = _item("e1", "薬屋のひとりごと 第3期", series_id="shelf-a:1")
     with_part = _style(_desk("shelf.a", prefix="shelf-a:", page_parts=(_part(BOX),)))
     without = _style(_desk("shelf.a", prefix="shelf-a:"))
     sources: dict[str, str | None] = {"src1": "shelf.a"}
-    printed, _facts = _compose(with_part, item, sources=sources)
-    bare, bare_facts = _compose(without, item, sources=sources)
+    printed_plans, _facts = _compose_frames(with_part, item, sources=sources)
+    bare_plans, bare_facts = _compose_frames(without, item, sources=sources)
+    printed, bare = printed_plans[frame], bare_plans[frame]
     assert _vertical(printed), "the part did not print with its style row"
+    _assert_non_overlapping(printed)
     assert _vertical(bare) == [], "the native title printed when the style row had no part"
     assert any(one.item_id == "e1" for page in bare.pages for one in page.primitives), (
         "removing the part also removed the item's own row"
@@ -179,7 +306,8 @@ def test_disabling_the_part_in_style_data_removes_the_native_title() -> None:
     assert native_title_problems(bare, bare_facts), "the oracle missed a removed native title"
 
 
-def test_changing_style_data_alone_moves_the_part_to_another_section() -> None:
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+def test_changing_style_data_alone_moves_the_part_to_another_section(frame: str) -> None:
     first = _item("a1", "薬屋のひとりごと 第3期", series_id="shelf-a:1", source="src1")
     second = _item(
         "b1",
@@ -197,8 +325,11 @@ def test_changing_style_data_alone_moves_the_part_to_another_section() -> None:
         _desk("shelf.b", prefix="shelf-b:", page_parts=(_part(BOX),)),
     )
     sources: dict[str, str | None] = {"src1": "shelf.a", "src2": "shelf.b"}
-    plan_a, _ = _compose(arm_a, first, second, sources=sources)
-    plan_b, _ = _compose(arm_b, first, second, sources=sources)
+    plans_a, _ = _compose_frames(arm_a, first, second, sources=sources)
+    plans_b, _ = _compose_frames(arm_b, first, second, sources=sources)
+    plan_a, plan_b = plans_a[frame], plans_b[frame]
+    _assert_non_overlapping(plan_a)
+    _assert_non_overlapping(plan_b)
     titles_a = {desk for desk, _text in _vertical(plan_a)}
     titles_b = {desk for desk, _text in _vertical(plan_b)}
     assert titles_a == {"shelf.a"}, titles_a
@@ -207,7 +338,8 @@ def test_changing_style_data_alone_moves_the_part_to_another_section() -> None:
     assert _primitives(plan_a, "shelf.b") != _primitives(plan_b, "shelf.b")
 
 
-def test_a_second_desk_and_source_use_the_part_mechanism_with_data_alone() -> None:
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+def test_a_second_desk_and_source_use_the_part_mechanism_with_data_alone(frame: str) -> None:
     article = _item(
         "a1", "静かな朝", kind="article", series_id="shelf-a:1", episode=None, source="src1"
     )
@@ -224,12 +356,17 @@ def test_a_second_desk_and_source_use_the_part_mechanism_with_data_alone() -> No
         _desk("shelf.a", prefix="shelf-a:", page_parts=(_part(BOX),)),
         _desk("shelf.b", prefix="shelf-b:", page_parts=(_part(BOX),)),
     )
-    plan, by_id = _compose(style, article, video, sources={"src1": "shelf.a", "src2": "shelf.b"})
+    plans, by_id = _compose_frames(
+        style, article, video, sources={"src1": "shelf.a", "src2": "shelf.b"}
+    )
+    plan = plans[frame]
+    _assert_non_overlapping(plan)
     assert native_title_problems(plan, by_id) == []
     assert {desk for desk, _ in _vertical(plan)} == {"shelf.a", "shelf.b"}
 
 
-def test_future_custom_section_and_subsection_ids_print_with_data_alone() -> None:
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+def test_future_custom_section_and_subsection_ids_print_with_data_alone(frame: str) -> None:
     episode = _item("e1", "薬屋のひとりごと 第3期", series_id="reader-42:1", source="src1")
     video = _item(
         "v1",
@@ -254,17 +391,20 @@ def test_future_custom_section_and_subsection_ids_print_with_data_alone() -> Non
             page_parts=(_part(BOX),),
         ),
     )
-    plan, by_id = _compose(
+    plans, by_id = _compose_frames(
         style,
         episode,
         video,
         sources={"src1": "reader.shelf", "src2": "reader.shelf.notes"},
     )
+    plan = plans[frame]
+    _assert_non_overlapping(plan)
     assert native_title_problems(plan, by_id) == []
     assert {desk for desk, _ in _vertical(plan)} == {"reader.shelf", "reader.shelf.notes"}
 
 
-def test_two_show_bands_print_distinct_native_titles_by_item_index() -> None:
+@pytest.mark.parametrize("frame", ["a4", "phone"])
+def test_two_show_bands_print_distinct_native_titles_by_item_index(frame: str) -> None:
     first = _item("a1", "薬屋のひとりごと 第3期", series_id="shelf-a:1", source="src1")
     second = _item(
         "b1",
@@ -289,11 +429,16 @@ def test_two_show_bands_print_distinct_native_titles_by_item_index() -> None:
             ),
         )
     )
-    plan, by_id = _compose(
+    plans, by_id = _compose_frames(
         style, first, second, sources={"src1": "shelf.mixed", "src2": "shelf.mixed"}
     )
+    plan = plans[frame]
+    _assert_non_overlapping(plan)
     assert native_title_problems(plan, by_id) == []
-    assert len(_vertical(plan)) == 2
+    assert {text for _, text in _vertical(plan)} == {
+        "薬屋のひとりごと第3期",
+        "ブラッククローバー第2期",
+    }
 
 
 def test_duplicate_or_unowned_native_printing_fails_the_oracle() -> None:

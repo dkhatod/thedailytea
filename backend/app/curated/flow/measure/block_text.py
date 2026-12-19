@@ -228,6 +228,7 @@ def _vertical(
         )
         return None
     room = ctx.box_h_px
+    stated_size, stated_line = size_px, line_px
 
     def widest(size: float) -> int:
         return max(_up(width_px(char, cut, size) + tracking) for char in glyphs)
@@ -237,9 +238,9 @@ def _vertical(
         and (len(glyphs) * line_px > room or (w_px > 0 and widest(size_px) > w_px))
         and size_px > VERTICAL_FLOOR_PX
     ):
-        step = max(VERTICAL_FLOOR_PX, size_px - 0.5)
-        line_px = max(1, int(_half_up(line_px * step / size_px)))
-        size_px = step
+        size_px = max(VERTICAL_FLOOR_PX, size_px - 0.5)
+        scaled = int(_half_up(stated_line * size_px / stated_size))
+        line_px = max(1, scaled, math.ceil(size_px))
     if room and len(glyphs) * line_px > room:
         sink.append(
             Reason(

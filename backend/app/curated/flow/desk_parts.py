@@ -193,6 +193,7 @@ def _render(
         values=dict(values),
         item=item,
         picture=picture,
+        type_scale=frame.type_scale,
         frame_id=frame.frame_id,
     )
     reasons: list[Reason] = []
