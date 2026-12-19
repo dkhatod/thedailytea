@@ -36,8 +36,12 @@
 - `static_delta.py --base 746ebe584` PASS (0 new/0 pre-existing); `check_sizes.py --changed
   746ebe584 --base 746ebe584` 18 changed 0 over budget/ceiling; seam no touches;
   `check_comments.py --changed 746ebe584` 0 unmarked; `make log-lint` 0 red.
-- Pending final run after context-map/walls refresh: verify-changed, tip-audit (expected red:
-  floor receipt needs lander re-mint), rederive/context_map check.
+- `make verify-changed BASE=746ebe584`: green — 52 selected files, 648 passed, 0 failed,
+  1 skipped, static 19.8 s + tests 538.9 s = 564.4 s (run `20261219T102550-747dfa4b02`).
+- `uv run python scripts/rederive.py`: all pins green; walls refreshed at `edd219e83`:
+  sabotage 74/74 (330.7 s), parameter-proofs 17/17 (90.4 s), scenarios 49 (11.1 s),
+  `context_map.py --check` green. `make tip-audit`: 96/97, 0/4 walls stale, only the lander's
+  suite receipt stale (expected: floor receipt must be re-minted with `make land-suite`).
 
 ## Next command
 - Lander dedupe: keep one corpus-skip owner (`skip_guard.is_corpus_guard` +
