@@ -81,6 +81,7 @@ def test_corpus_plans_key_by_path_not_inner_edition_name(
     assert keys == [first.stem, second.stem]
     assert names == [f"{first.stem}-desks", f"{second.stem}-desks"]
 
+
 def test_one_plan_two_fact_pools_get_two_station_keys_and_written_bundles(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -89,9 +90,7 @@ def test_one_plan_two_fact_pools_get_two_station_keys_and_written_bundles(
     one = next(iter(facts.values()))
     pool_one = tuple(facts.values())
     pool_two = tuple(
-        item.model_copy(update={"version_id": "another"})
-        if item.item_id == one.item_id
-        else item
+        item.model_copy(update={"version_id": "another"}) if item.item_id == one.item_id else item
         for item in pool_one
     )
     assert plan_digest(plan, pool_one)[:12] == plan_digest(plan, pool_two)[:12]
