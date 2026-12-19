@@ -19,6 +19,7 @@ from app.curated.critic.variety import signature
 from app.curated.dev.review import CORPUS, _real_days
 from app.curated.flow import compose, cuts_for
 from app.curated.styles import load_style
+from tests.curated_fixture.order_keys import day_rows
 
 #: A full corpus pass in each order; keep this in verify-full (`-m slow`), not verify-fast.
 pytestmark = pytest.mark.slow
@@ -41,13 +42,12 @@ def test_the_captured_days_compose_to_the_same_plan_in_either_order() -> None:
     style = load_style()
     cuts = cuts_for(style)
     frame = next(one for one in style.frames if one.frame_id == "a4")
-    days = _real_days()
-    names = {name for name, _plan, _pool in days}
+    days = day_rows(sorted(CORPUS.glob("*.json")), _real_days())
 
     readings: dict[str, dict[str, tuple[str, int, float]]] = {}
     for label, order in (("forward", days), ("reverse", list(reversed(days)))):
         readings[label] = {}
-        for name, plan, pool in order:
+        for key, _name, plan, pool in order:
             facts = {item.item_id: item for item in pool}
             composed = compose(
                 style=style,
@@ -58,13 +58,13 @@ def test_the_captured_days_compose_to_the_same_plan_in_either_order() -> None:
                 judge=score,
             )
             shape = signature(composed)
-            readings[label][name] = (
+            readings[label][key] = (
                 _digest(composed),
                 shape.page_count,
                 shape.picture_share,
             )
 
-    assert set(readings["forward"]) == names
+    assert set(readings["forward"]) == {key for key, *_ in days}
     assert readings["forward"] == readings["reverse"], (
         "a day's pages changed with the order in which the corpus composed"
     )

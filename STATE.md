@@ -1,7 +1,7 @@
-# STATE — lane/curated-oracles-repin-1
+# STATE — lane/curated-order-independence-1
 
-- Worktree /tmp/wt-cor1 from lane/curated-template-wins-fix-1 @ 29943ebb6; comparison /tmp/wt-pred8a @ 1b1fd36b5.
-- DONE: page_hashes re-pin (6 findings-only), page_compositions_baseline re-baseline (35/37 pages), variety 6 pins, why-marked comments, worklog/STATE.
-- Tests final tree: variety 11 passed 233.37 s (TDTOBS_TEST_TIMEOUT_SECONDS=0); compositions+hashes+templates 17 passed 109.78 s.
-- Checks: verify-static-changed green (3 files, 20.2 s); sizes 0 over after rederive rows 296/635; comments 0; static_delta PASS; seam 0; context-map green; rederive clean; log-lint 0 red; tip-audit 96/97 (suite_green stale, needs land-suite, same as base lane).
-- Next: commit worklog edit; context_map --write; commit context map; final sha in report.
+- Worktree /tmp/wt-order1 from lane/curated-oracles-repin-1 @ d04faa03d; OptMem skipped.
+- DONE: order test keys corpus days by file path via tests.curated_fixture.order_keys.day_rows (70/70 lines); fast duplicate-name guard test; pre-patch red at 504.81 s (room-wire 8883c2c5 vs c69930ae, 39 pages, 0.4359); probe and post-patch untimed run in flight.
+- Review-bundle collision check: station_bundles keyed by edition name collapses duplicate files (2 plans -> 1 key) and cached_compose args identical for distinct plans; reported, not changed here.
+- Checks so far: ruff clean/formatted; check_comments 0 unmarked; check_sizes changed 3 files 0 over/0 ceiling; guard mutation fails 1 then restored pass 1.
+- NEXT: collect probe result, run post-patch untimed order test, run static_delta/seam/context_map/rederive/tip_audit/worklog_lint/verify-static-changed, finish worklog/STATE, final commit, no merge/push.
