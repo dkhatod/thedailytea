@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 212,
+  "count": 213,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -3253,6 +3253,27 @@
         "via": "import from scripts/owns.py"
       },
       "last_change": "2026-12-18"
+    },
+    "page_compositions_baseline": {
+      "role": null,
+      "owner": null,
+      "lines": 89,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "backend/tests/test_curated_page_compositions.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from backend/tests/test_curated_page_compositions.py"
+      },
+      "last_change": "2026-12-19"
     },
     "page_end": {
       "role": "view",

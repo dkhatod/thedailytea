@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1143,
-  "inline": 1521,
-  "total": 2664
+  "shared": 1145,
+  "inline": 1524,
+  "total": 2669
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 223,
+   "consumers": 224,
    "lines": 207
   },
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 211,
+   "consumers": 212,
    "lines": 9
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 97,
+   "consumers": 99,
    "lines": 77
   },
   {
@@ -1474,7 +1474,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 38,
+   "consumers": 39,
    "lines": 49
   },
   {
@@ -1568,6 +1568,16 @@
    "lines": 8
   },
   {
+   "name": "compose",
+   "kind": "function",
+   "path": "backend/app/curated/flow/book.py",
+   "symbol": "compose",
+   "area": "backend/curated",
+   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
+   "consumers": 24,
+   "lines": 282
+  },
+  {
    "name": "sized",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -1596,16 +1606,6 @@
    "purpose": "The single keyed source of every number the edition prints.",
    "consumers": 23,
    "lines": 119
-  },
-  {
-   "name": "compose",
-   "kind": "function",
-   "path": "backend/app/curated/flow/book.py",
-   "symbol": "compose",
-   "area": "backend/curated",
-   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 23,
-   "lines": 282
   },
   {
    "name": "real_day_plans",
@@ -1738,6 +1738,16 @@
    "lines": 58
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 16,
+   "lines": 5
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1766,16 +1776,6 @@
    "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
    "consumers": 15,
    "lines": 38
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 15,
-   "lines": 5
   },
   {
    "name": "render",
@@ -2508,16 +2508,6 @@
    "lines": 24
   },
   {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 6,
-   "lines": 53
-  },
-  {
    "name": "RoomSpec",
    "kind": "class",
    "path": "backend/app/curated/contracts/desk_records.py",
@@ -2526,6 +2516,16 @@
    "purpose": "A followed topic as a room: a headline, a counted gauge, ranked rows and a dated axis.",
    "consumers": 6,
    "lines": 69
+  },
+  {
+   "name": "RundownMore",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "RundownMore",
+   "area": "backend/curated",
+   "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
+   "consumers": 6,
+   "lines": 19
   },
   {
    "name": "blocks_of",
@@ -2818,14 +2818,14 @@
    "lines": 28
   },
   {
-   "name": "RundownMore",
+   "name": "PrintedIds",
    "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "RundownMore",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
    "area": "backend/curated",
-   "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
    "consumers": 5,
-   "lines": 19
+   "lines": 53
   },
   {
    "name": "aspect_of",
@@ -4286,6 +4286,16 @@
    "purpose": "One band line from the typed batch, with the style's own words.",
    "consumers": 3,
    "lines": 33
+  },
+  {
+   "name": "_pool",
+   "kind": "function",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "_pool",
+   "area": "backend/curated",
+   "purpose": "The plan's own reading order, without the critic's rules or a new contract field.",
+   "consumers": 3,
+   "lines": 14
   },
   {
    "name": "_row",
@@ -5848,16 +5858,6 @@
    "lines": 13
   },
   {
-   "name": "_pool",
-   "kind": "function",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "_pool",
-   "area": "backend/curated",
-   "purpose": "The plan's own reading order, without the critic's rules or a new contract field.",
-   "consumers": 2,
-   "lines": 14
-  },
-  {
    "name": "_text_colour",
    "kind": "function",
    "path": "backend/app/curated/critic/contrast.py",
@@ -7318,6 +7318,16 @@
    "lines": 9
   },
   {
+   "name": "plan_more_rows",
+   "kind": "function",
+   "path": "backend/app/curated/flow/band_rows.py",
+   "symbol": "plan_more_rows",
+   "area": "backend/curated",
+   "purpose": "The plan's own remainders routed to More: rundown_more, then desk left counts.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
    "name": "plate",
    "kind": "function",
    "path": "backend/app/curated/flow/exhibit.py",
@@ -7376,6 +7386,16 @@
    "purpose": "One colour's two printable tones: the vivid as printed, the deep that clears paper.",
    "consumers": 2,
    "lines": 21
+  },
+  {
+   "name": "printed_elsewhere",
+   "kind": "function",
+   "path": "backend/app/curated/flow/band_rows.py",
+   "symbol": "printed_elsewhere",
+   "area": "backend/curated",
+   "purpose": "Every printed id except a More row: those rows become the band's offers.",
+   "consumers": 2,
+   "lines": 15
   },
   {
    "name": "printed_ink",
@@ -8824,7 +8844,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 88
   },
   {
