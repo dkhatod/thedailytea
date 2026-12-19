@@ -73,10 +73,15 @@ OptMem. Started with red-first tests, committed inside the first few minutes.
   scripts/tests/test_land_check_sizes.py scripts/tests/test_land_check_review.py
   scripts/tests/test_land_suite_scope.py scripts/tests/test_skip_guard.py -q` → 57 passed
   (includes the real deliberately-red corpus test and the missing-corpus NOT MEASURED tests).
-- `make verify-static-changed BASE=746ebe584` (after context-map refresh) and
-  `uv run python scripts/static_delta.py --base 746ebe584` → PASS new 0 pre-existing 0;
+- `make verify-static-changed BASE=746ebe584` → green 18 files, 0 over budget/ceiling, 0 unmarked
+  comments; `uv run python scripts/static_delta.py --base 746ebe584` → PASS new 0 pre-existing 0;
   `uv run harness/bin/harness.py check --fail-on-seam --base 746ebe584` → no seam touches.
-- `make verify-changed BASE=746ebe584`, `make log-lint`, `make tip-audit` recorded in STATE.
+- `make verify-changed BASE=746ebe584` → green, 52 selected files, 643 passed, 0 failed, 1 skipped,
+  static 20.2 s + tests 587.1 s = 613.4 s (run `20261219T085548-fd2f785924`).
+- `make log-lint` → 0 red, 0 §10 unknown values; `make tip-audit` → 96/97, only the lander's
+  suite receipt stale (0/4 walls stale, tree clean at 6042ca58f); walls refreshed at dc218d493:
+  sabotage 74/74 green (238.2 s), parameter-proofs 17/17 (63.9 s), scenarios 49 (8.9 s),
+  parity 77 passed (12.5 s).
 
 ## 10. Tools I did not use, and why
 
@@ -92,4 +97,7 @@ OptMem. Started with red-first tests, committed inside the first few minutes.
 {"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "uv run python -m pytest scripts/tests/test_land_corpus.py scripts/tests/test_land_check.py scripts/tests/test_land_check_sizes.py scripts/tests/test_land_check_review.py scripts/tests/test_land_suite_scope.py scripts/tests/test_skip_guard.py -q", "exit": 0, "why": "57 passed including red corpus test and NOT MEASURED absent path"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=746ebe584", "exit": 0, "why": "static scoped green after context-map refresh"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=746ebe584", "exit": 0, "why": "green 52 files 643 passed 1 skipped 613.4 s"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "0 red 0 unknown values"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit", "exit": 1, "why": "96/97; only lander suite receipt stale, 0/4 walls stale"}
 ```

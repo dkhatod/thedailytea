@@ -28,9 +28,13 @@
 - `scripts/scripts_inventory.py --check` green; `check_comments.py --changed 746ebe584` 0 unmarked;
   `check_sizes.py --changed 746ebe584 --base 746ebe584` 0 over budget/ceiling;
   `static_delta.py --base 746ebe584` PASS new 0 pre-existing 0; seam exit 0.
+- `make verify-changed BASE=746ebe584`: green — 52 selected files, 643 passed, 0 failed,
+  1 skipped, 613.4 s (run 20261219T085548-fd2f785924); `make log-lint`: 0 red; `make tip-audit`:
+  96/97, only the lander's suite receipt stale, 0/4 walls stale at 6042ca58f.
 - `uv run python scripts/static_delta.py --base 746ebe584`: ruff/format/pyrefly/sizes 0
   introduced, 0 pre-existing; `uv run harness/bin/harness.py check --fail-on-seam --base
-  746ebe584`: no seam touches.
+  746ebe584`: no seam touches; walls refreshed at dc218d493 (sabotage 74/74 green,
+  parameter-proofs 17/17, scenarios 49, parity 77 passed).
 
 ## Next command
 - Land the lane (no push/merge here). Lander runs `make land-corpus` on the repo-context tree,
