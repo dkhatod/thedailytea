@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ if str(SCRIPTS) not in sys.path:
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations as lo  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _ledger() -> lo.Ledger:
@@ -37,11 +39,15 @@ def _precheck_exits() -> dict[str, int]:
     }
 
 
-def _realistic_block(*, corpus: bool) -> dict[str, Any]:
+def _realistic_block(root: Path, *, corpus: bool) -> dict[str, Any]:
     statuses = lo.evaluate(
         _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
     )
-    return lo.receipt_block(statuses)
+    block = lo.receipt_block(statuses)
+    block["precheck_sha256"] = hashlib.sha256(
+        (root / land_rows.EVIDENCE).read_bytes()
+    ).hexdigest()
+    return block
 
 
 def _lake_repo(tmp_path: Path, *, corpus: bool) -> Path:
@@ -78,7 +84,7 @@ def test_receipt_refusal_refuses_unknown_blocking_false_for_required_rows(
     tmp_path: Path,
 ) -> None:
     root = _receipt_tree(tmp_path, corpus=True)
-    good = _realistic_block(corpus=True)
+    good = _realistic_block(root, corpus=True)
     assert good["statuses"]["ci-land-check"]["state"] == lo.UNKNOWN
     assert good["statuses"]["ci-land-check"]["blocking"] is False
     assert lo.receipt_refusal({"obligations": good}, root) == ""
@@ -125,7 +131,7 @@ def test_receipt_refusal_refuses_missing_stale_or_hand_written_precheck_evidence
     tmp_path: Path,
 ) -> None:
     root = _receipt_tree(tmp_path, corpus=False)
-    good = _realistic_block(corpus=False)
+    good = _realistic_block(root, corpus=False)
     assert lo.receipt_refusal({"obligations": good}, root) == ""
     path = root / land_rows.EVIDENCE
     saved = path.read_text(encoding="utf-8")
@@ -183,6 +189,9 @@ def test_run_precheck_writes_evidence_and_suite_report_consumes_it(
         assert statuses[row_id]["state"] == lo.PASSED, statuses[row_id]
     monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
     report = lo.suite_report(root, "run-1", "auto")
+    assert report["obligations"]["precheck_sha256"] == hashlib.sha256(
+        path.read_bytes()
+    ).hexdigest()
     assert report["obligations"]["statuses"]["merge-audit"]["state"] == lo.PASSED
     assert report["obligations"]["statuses"]["static-changed"]["state"] == lo.PASSED
     assert report["obligations"]["statuses"]["doc-freshness"]["state"] == lo.PASSED
@@ -246,3 +255,130 @@ def test_precheck_partial_red_artifact_refuses_unrun_rows_naming_invoker(
     assert unrun["state"] == lo.UNKNOWN and unrun["blocking"] is True
     assert "land-precheck:doc-freshness" in unrun["why"]
     assert report["obligations"]["local_green"] is False
+
+
+def test_receipt_refusal_verifies_the_precheck_artifact_sha256_anchor(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    good = _realistic_block(root, corpus=False)
+    assert lo.receipt_refusal({"obligations": good}, root) == ""
+    path = root / land_rows.EVIDENCE
+    saved = path.read_text(encoding="utf-8")
+    record = json.loads(saved)
+    record["when"] = "hand edit"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    said = lo.receipt_refusal({"obligations": good}, root)
+    assert "land-precheck:" in said and "merge-audit" in said, said
+    assert "not the artifact the receipt names" in said, said
+    path.write_text(saved, encoding="utf-8")
+    wrong = json.loads(json.dumps(good))
+    wrong["precheck_sha256"] = "0" * 64
+    said = lo.receipt_refusal({"obligations": wrong}, root)
+    assert "land-precheck:" in said and "not the artifact the receipt names" in said, said
+    missing = json.loads(json.dumps(good))
+    del missing["precheck_sha256"]
+    said = lo.receipt_refusal({"obligations": missing}, root)
+    assert "land-precheck:" in said and "not the artifact the receipt names" in said, said
+
+
+def test_read_precheck_refuses_duplicate_json_keys_in_the_artifact(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    path = root / land_rows.EVIDENCE
+    raw = path.read_text(encoding="utf-8")
+    needle = '"writer": "scripts/land_precheck.py",'
+    assert needle in raw
+    path.write_text(raw.replace(needle, f"{needle}\n  {needle}", 1), encoding="utf-8")
+    found, why = land_rows.read_precheck(root)
+    assert found == {} and "duplicate" in why, (found, why)
+
+
+def test_receipt_refusal_refuses_self_contradicting_flags_and_summary(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=True)
+    good = _realistic_block(root, corpus=True)
+    assert lo.receipt_refusal({"obligations": good}, root) == ""
+    cases: list[tuple[str, Any]] = [
+        ("flag", lambda block: block.__setitem__("local_green", False)),
+        ("failed", lambda block: block["summary"].__setitem__("failed", 1)),
+        ("blocking", lambda block: block["summary"].__setitem__("blocking", 1)),
+        ("passed", lambda block: block["summary"].__setitem__("passed", 0)),
+    ]
+    for name, mutate in cases:
+        bad = json.loads(json.dumps(good))
+        mutate(bad)
+        said = lo.receipt_refusal({"obligations": bad}, root)
+        assert said and ("contradict" in said or "local_green" in said), (name, said)
+    both = json.loads(json.dumps(good))
+    both["local_green"] = False
+    both["summary"]["failed"] = 1
+    both["summary"]["blocking"] = 1
+    said = lo.receipt_refusal({"obligations": both}, root)
+    assert "contradict" in said, said
+
+
+def test_receipt_refusal_refuses_unknown_duplicate_and_missing_ids(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    good = _realistic_block(root, corpus=False)
+    extra = json.loads(json.dumps(good))
+    extra["statuses"]["ghost-obligation"] = {
+        "state": lo.PASSED,
+        "why": "invented",
+        "blocking": False,
+        "receipt_field": "obligations.statuses.ghost-obligation",
+    }
+    extra["summary"]["passed"] += 1
+    said = lo.receipt_refusal({"obligations": extra}, root)
+    assert "ghost-obligation" in said and "unknown obligation" in said, said
+    missing = json.loads(json.dumps(good))
+    del missing["statuses"]["wall-signal"]
+    said = lo.receipt_refusal({"obligations": missing}, root)
+    assert "wall-signal" in said and "omits status" in said, said
+    dup = json.loads(json.dumps(good))
+    dup["deferred"].append(dup["deferred"][0])
+    said = lo.receipt_refusal({"obligations": dup}, root)
+    assert "deferred" in said and "repeats" in said, said
+    odd = json.loads(json.dumps(good))
+    odd["statuses"]["wall-signal"]["state"] = "GREEN"
+    said = lo.receipt_refusal({"obligations": odd}, root)
+    assert "wall-signal" in said and "PASSED/FAILED/UNKNOWN" in said, said
+
+
+def test_deferred_always_lander_rows_are_named_outside_the_receipt(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    block = _realistic_block(root, corpus=False)
+    for row_id in ("comment-pins-whole-tree", "walls-refresh-at-tip"):
+        row = next(row for row in _ledger().obligations if row.id == row_id)
+        assert row.required_when == "always" and row.invoker.startswith("lander:")
+        assert block["statuses"][row_id]["state"] == lo.UNKNOWN
+        assert block["statuses"][row_id]["blocking"] is False
+        assert row_id in block["deferred"]
+    assert lo.receipt_refusal({"obligations": block}, root) == ""
+    doc = (ROOT / "docs/harness/LANDING.md").read_text(encoding="utf-8")
+    for needle in (
+        "comment-pins-whole-tree",
+        "walls-refresh-at-tip",
+        "check_comments.py",
+        "tip_audit",
+        "outside the receipt",
+    ):
+        assert needle in doc, needle
+
+
+def test_suite_green_refuses_a_receipt_with_duplicate_json_keys(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    block = _realistic_block(root, corpus=False)
+    receipt = {
+        "digest": land_check.tree_digest(root),
+        "sha": land_check.head_sha(root),
+        "scope": list(land_check.SUITE_PATHS),
+        "passed": 2,
+        "failed": 0,
+        "obligations": block,
+    }
+    raw = json.dumps(receipt).replace('"passed": 2', '"passed": 2, "passed": 2', 1)
+    path = root / land_check.RECEIPT
+    path.write_text(raw, encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "duplicate key receipt")
+    audit = tip_audit.Audit()
+    land_check.suite_green(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.RED], audit.findings
+    assert "unreadable" in audit.findings[0].why and "duplicate" in audit.findings[0].why
