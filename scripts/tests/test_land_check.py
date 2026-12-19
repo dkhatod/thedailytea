@@ -154,6 +154,85 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     assert "stale" in moved_audit.findings[0].why
 
 
+def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: Path) -> None:
+    """A receipt that does not say how many corpus-guarded tests it skipped is not green."""
+    root = _repo(tmp_path)
+    receipt = root / land_check.RECEIPT
+    base = {
+        "digest": land_check.tree_digest(root),
+        "sha": land_check.head_sha(root),
+        "scope": list(land_check.SUITE_PATHS),
+        "passed": 2,
+        "failed": 0,
+    }
+    receipt.write_text(json.dumps(base), encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "receipt without corpus count")
+    audit = tip_audit.Audit()
+    land_check.suite_green(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.RED]
+    assert "corpus_skipped" in audit.findings[0].why
+    assert "make land-suite" in audit.findings[0].why
+
+    for bad in (True, "0", -1, None):
+        receipt.write_text(json.dumps({**base, "corpus_skipped": bad}), encoding="utf-8")
+        _git(root, "commit", "-qam", f"bad corpus count {bad!r}")
+        audit = tip_audit.Audit()
+        land_check.suite_green(audit, root)
+        assert [one.state for one in audit.findings] == [tip_audit.RED], bad
+        assert "corpus_skipped" in audit.findings[0].why
+
+
+def test_suite_check_names_corpus_skips_and_refuses_them_when_the_corpus_is_present(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A fresh-clone green receipt says the corpus skips out loud; a corpus-present tree cannot."""
+    root = _repo(tmp_path)
+    receipt = root / land_check.RECEIPT
+    good = {
+        "digest": land_check.tree_digest(root),
+        "sha": land_check.head_sha(root),
+        "scope": list(land_check.SUITE_PATHS),
+        "passed": 2,
+        "failed": 0,
+        "corpus_skipped": 2,
+    }
+    receipt.write_text(json.dumps(good), encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "receipt with corpus skips")
+    audit = tip_audit.Audit()
+    land_check.suite_green(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
+    assert (
+        "land-suite: 2 corpus-guarded test(s) skipped (private corpus absent)"
+        " — curation table not measured here"
+    ) in capsys.readouterr().out
+
+    present = _repo(tmp_path / "present")
+    corpus = present / "harness-local" / "corpus" / "real"
+    corpus.mkdir(parents=True)
+    (corpus / ".keep").write_text("corpus present\n", encoding="utf-8")
+    _git(present, "add", "-A")
+    _git(present, "commit", "-qm", "corpus present")
+    receipt = present / land_check.RECEIPT
+    receipt.write_text(
+        json.dumps(
+            {
+                **good,
+                "digest": land_check.tree_digest(present),
+                "sha": land_check.head_sha(present),
+            }
+        ),
+        encoding="utf-8",
+    )
+    _git(present, "add", "-A")
+    _git(present, "commit", "-qm", "receipt with corpus skips")
+    refused = tip_audit.Audit()
+    land_check.suite_green(refused, present)
+    assert [one.state for one in refused.findings] == [tip_audit.RED]
+    assert "corpus" in refused.findings[0].why and "present" in refused.findings[0].why
+
+
 def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -203,7 +282,9 @@ def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
         "tip-audit",
     ]
     out = capsys.readouterr().out
-    assert f"red — 1 of 7 step(s) red against {sha}" in out
+    assert f"red — 1 of 8 step(s) red against {sha}" in out
+    assert "land-check: corpus-quality" in out
+    assert "NOT MEASURED — private corpus is not in this tree" in out
 
     calls.clear()
     red.clear()
@@ -217,7 +298,8 @@ def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
         "pins",
         "tip-audit",
     ]
-    assert f"green — 7 of 7 step(s) green against {sha}" in capsys.readouterr().out
+    green_out = capsys.readouterr().out
+    assert f"green — 8 of 8 step(s) green against {sha}" in green_out
 
 
 def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
@@ -260,7 +342,7 @@ def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
     assert calls[0] == "wall-signal", f"the cheap signal runs before owner-tests: {calls}"
     assert "land-check: wall-signal" in out and "exit 1" in out, out
     assert "sabotage" in out, out
-    assert f"red — 1 of 7 step(s) red against {sha}" in out, out
+    assert f"red — 1 of 8 step(s) red against {sha}" in out, out
 
 
 def test_suite_mode_refuses_a_dirty_tree_with_exit_2_and_writes_no_receipt(tmp_path: Path) -> None:
@@ -348,6 +430,7 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 1)
     assert (receipt["xfail"], receipt["tests"]) == (1, 4)
+    assert receipt["corpus_skipped"] == 0
     assert receipt["digest"] == land_check.tree_digest(root)
     assert receipt["sha"] == land_check.head_sha(root)
     assert receipt["run"] == "run-1"
@@ -361,6 +444,7 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
         "failed",
         "skipped",
         "xfail",
+        "corpus_skipped",
         "tests",
         "seconds",
         "workers",
@@ -598,6 +682,29 @@ def test_land_suite_refuses_an_observed_skip_that_names_a_missing_env(
     assert "test_edition_api" in out, out
     assert not (root / land_check.RECEIPT).exists()
 
+
+def test_land_suite_counts_and_prints_corpus_guarded_skips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The receipt names how many skipped tests were corpus guards, and the run prints it."""
+    rows = [
+        (
+            "backend/tests/test_curated_form.py",
+            "the private corpus is not here",
+            "private",
+        ),
+        ("backend/tests/test_other.py", "the reel is not here", "private"),
+    ]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 2
+    assert receipt["corpus_skipped"] == 1
+    out = capsys.readouterr().out
+    assert (
+        "land-suite: 1 corpus-guarded test(s) skipped (private corpus absent)"
+        " — curation table not measured here"
+    ) in out
 
 def test_land_suite_keeps_a_private_material_skip_green(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

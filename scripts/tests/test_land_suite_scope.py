@@ -60,6 +60,45 @@ def test_suite_argv_defaults_to_the_whole_python_suite() -> None:
     assert "backend/tests" not in narrow, narrow
 
 
+CORPUS_FILES = (
+    "backend/tests/test_page_hashes.py",
+    "backend/tests/test_curated_desk_flow.py",
+    "backend/tests/test_curated_stories_phase2.py",
+    "backend/tests/test_curated_variety.py",
+    "backend/tests/test_curated_exhibit_corpus.py",
+    "backend/tests/test_curated_page_compositions.py",
+    "backend/tests/test_curated_rhythm_corpus_order.py",
+    "backend/tests/test_curated_video_credit.py",
+    "backend/tests/test_curated_real_pictures.py",
+    "backend/tests/test_curated_spine_rules.py",
+    "backend/tests/test_curated_reading_front.py",
+    "backend/tests/test_curated_pairing_reading_page.py",
+    "backend/tests/test_curated_stories.py",
+    "backend/tests/test_curated_rest_sheet.py",
+    "backend/tests/test_curated_back_page_geometry.py",
+    "backend/tests/test_curated_drawing_second_consumer.py",
+    "backend/tests/test_curated_picture_shape_corpus.py",
+    "backend/tests/test_curated_short_entry_landings.py",
+    "backend/tests/test_curated_rundown_source_line.py",
+    "backend/tests/test_curated_watching_aired.py",
+)
+
+
+def test_corpus_quality_list_owns_the_twenty_audited_files_and_argv() -> None:
+    """The corpus-quality stage runs the audit's 20 named files, not the whole suite."""
+    from scripts import land_suite_config
+
+    assert land_suite_config.CORPUS_DIR == Path("harness-local/corpus/real")
+    assert land_suite_config.CORPUS_QUALITY_FILES == CORPUS_FILES
+    for one in land_suite_config.CORPUS_QUALITY_FILES:
+        assert (Path(__file__).resolve().parents[2] / one).is_file(), one
+    argv = land_suite_config.corpus_argv("py", "corpus.xml")
+    assert argv[:3] == ("py", "-m", "pytest")
+    assert argv[3 : 3 + len(CORPUS_FILES)] == CORPUS_FILES
+    assert argv[-1] == "--junitxml=corpus.xml"
+    assert "-n" in argv and "--dist" in argv and "-p" in argv
+
+
 def test_known_reds_stays_on_scripts_tests_only(monkeypatch, tmp_path: Path) -> None:
     seen: list[tuple[str, ...]] = []
 
