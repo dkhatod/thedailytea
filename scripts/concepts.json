@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1143,
-  "inline": 1507,
+  "shared": 1144,
+  "inline": 1506,
   "total": 2650
  },
  "concepts": [
@@ -3428,6 +3428,16 @@
    "lines": 64
   },
   {
+   "name": "forms_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "forms_for",
+   "area": "backend/curated",
+   "purpose": "The sizes a rule publishes for this address, smallest first; `()` for a width host.",
+   "consumers": 4,
+   "lines": 27
+  },
+  {
    "name": "goodbye_words",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/end.py",
@@ -3446,6 +3456,16 @@
    "purpose": "The running head's band: the top of the page's box down to the flow's first line.",
    "consumers": 4,
    "lines": 14
+  },
+  {
+   "name": "identity",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "identity",
+   "area": "backend/curated",
+   "purpose": "One photograph across its widths: the address with every width directive blanked.",
+   "consumers": 4,
+   "lines": 10
   },
   {
    "name": "is_avatar_or_logo",
@@ -4588,16 +4608,6 @@
    "lines": 25
   },
   {
-   "name": "forms_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/renditions.py",
-   "symbol": "forms_for",
-   "area": "backend/curated",
-   "purpose": "The sizes a rule publishes for this address, smallest first; `()` for a width host.",
-   "consumers": 3,
-   "lines": 27
-  },
-  {
    "name": "glue_px",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/cover_air.py",
@@ -4646,16 +4656,6 @@
    "purpose": "The head's parts, at the content's left edge, each where its block put it.",
    "consumers": 3,
    "lines": 4
-  },
-  {
-   "name": "identity",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/renditions.py",
-   "symbol": "identity",
-   "area": "backend/curated",
-   "purpose": "One photograph across its widths: the address with every width directive blanked.",
-   "consumers": 3,
-   "lines": 10
   },
   {
    "name": "is_beacon",
@@ -7345,7 +7345,7 @@
    "area": "backend/curated",
    "purpose": "The plate's page: the block's boxes, poured for the desk item that offers the words.",
    "consumers": 2,
-   "lines": 110
+   "lines": 111
   },
   {
    "name": "polluted",
@@ -7426,6 +7426,16 @@
    "purpose": "One desk's remainder as a proof sheet, from `top` down to the page's `foot`.",
    "consumers": 2,
    "lines": 169
+  },
+  {
+   "name": "provable",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/renditions.py",
+   "symbol": "provable",
+   "area": "backend/curated",
+   "purpose": "Whether `url` is one the reader's route can prove from `stated`, so the page may print it.",
+   "consumers": 2,
+   "lines": 22
   },
   {
    "name": "quiet",
