@@ -1,4 +1,4 @@
-# STATE — lane/slow-test-timeout-policy-1-pass3
+# STATE — lane/slow-test-timeout-policy-1-pass4
 
 ## Done
 - 1bc884d82 docs-only pass3 on `9c7d2eb36`: STATE land-79 conflict list replaced by the real 8-file
@@ -13,20 +13,33 @@
   re-read 2 of 4 stale walls: parameter-proofs 81.2 s, scenarios 9.1 s, both green.
 - b07129852 wall stamps from clean-tree rederive at fe2437611: scenarios re-read green in 8.7 s;
   final clean-tree rederive at b07129852 reports 0 of 4 walls to re-read.
+- 9c24e08e7 pass3 final commit (STATE.md + evidence/context-map.json only; `scripts/tip_stamps.json`
+  and every wall input identical to b07129852); clean-tree rederive at 9c24e08e7 reports 0 of 4 walls
+  to re-read.
+- pass4 docs-only followup of review(`slow-test-timeout-policy-1-pass3`) followup 1: pass3 worklog
+  `Tip at end` set to its real branch tip `9c24e08e7` (`Tip at start` `9c7d2eb36` and the 6-file
+  `Files touched` already matched `git diff --name-only 9c7d2eb36..9c24e08e7`); this STATE Proof
+  names `9c24e08e7` as the final pass3 commit; pass4 worklog added; `scripts/tip_stamps.json`
+  scenarios refreshed from clean-tree rederive and committed at `STAMPSHA`.
 
 ## Proof
-- Final clean tree b07129852: `rederive.py` every pin matches, 0 of 4 walls STALE; `tip_audit
-  --require-tip` 96/97 checks, only lander-owned `suite_green` receipt stale, 0 of 4 walls STALE.
-- `verify-static-changed BASE=9c7d2eb36`: 0 python files differ, linters NOT run (docs-only by
-  design), 17 + 6 inventory tests passed; `static_delta`: PASS new 0 pre-existing 0.
-- `check-sizes-changed BASE=9c7d2eb36`: green vacuous (nothing changed); `check-comments
-  --changed`: 0 unmarked; `log-lint`: 0 red, 236 tracked logs.
-- `context_map.py --write` then `--check`: green LAST.
+- Pass3 final clean tree `9c24e08e7` (identical to `b07129852` except `STATE.md` and
+  `evidence/context-map.json`, which no wall reads): `rederive.py` at 9c24e08e7 every pin matches,
+  0 of 4 walls STALE; `tip_audit --require-tip` 96/97 checks, only lander-owned `suite_green`
+  receipt stale, 0 of 4 walls STALE.
+- Pass4 final clean tree (this docs commit on top of the pass4 stamp commit `STAMPSHA`):
+  `rederive.py` every pin matches, 0 of 4 walls to re-read, 0 of 4 walls STALE; `tip_audit
+  --require-tip` 96/97 checks, only lander-owned `suite_green` receipt stale.
+- `verify-static-changed BASE=9c24e08e7`: exit 0, docs-only arm — 0 python files differ, the linters
+  were NOT run (NOT MEASURED by design); inventory tests passed; `static_delta --base 9c24e08e7`:
+  PASS new 0 pre-existing 0.
+- `check-sizes-changed BASE=9c24e08e7`: 0 over (green vacuous, nothing changed); `check-comments
+  --changed`: 0 unmarked; `log-lint`: 0 red; `context_map.py --write` then `--check`: green LAST.
 - No code or test logic changed; no merge/push.
 
 ## Next command
-- Commit this STATE/context-map, rerun `context_map.py --check` LAST, report final sha and hand to
-  review(`slow-test-timeout-policy-1-pass3`).
+- Report final sha (`git rev-parse lane/slow-test-timeout-policy-1-pass4`), diffs and checks; hand to
+  review(`slow-test-timeout-policy-1-pass4`).
 
 ## Open question
 - 600 s `make tests` memguard bounds the selected child at this base; land-79's TIMEOUT propagation

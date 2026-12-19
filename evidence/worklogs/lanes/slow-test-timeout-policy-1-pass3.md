@@ -1,7 +1,7 @@
 # slow-test-timeout-policy-1-pass3 — work log
 
 **Wall clock:** 2026-12-19T07:50:43-05:00 → 2026-12-19T08:20:00-05:00 (~29 min)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** 9c7d2eb36   **Tip at end:** this branch's HEAD (the pass3 docs/wall commits)   **Files touched:** STATE.md, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass3.md, evidence/context-map.json, scripts/tip_stamps.json
+**Tip at start:** 9c7d2eb36   **Tip at end:** 9c24e08e7   **Files touched:** STATE.md, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass3.md, evidence/context-map.json, scripts/tip_stamps.json
 
 ## LOG
 
