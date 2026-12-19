@@ -305,7 +305,7 @@ def _draw_desk(
         validate_form_marks(primitives)
         marked.append(page.model_copy(update={"primitives": primitives, "desk": route.desk_id}))
     mark_batch_items(editorial, entries, marked)
-    return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings)
+    return _replaced(plan, marked, desk=route.desk_id, findings=shape_findings, style=style)
 
 
 @dataclass(frozen=True)

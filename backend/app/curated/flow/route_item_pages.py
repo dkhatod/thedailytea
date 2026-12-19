@@ -11,6 +11,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import Entry
 from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page, PagePlan, PrimitiveRef
+from app.curated.contracts.style import Style
 
 from .plan_assemble import desk_of_group
 from .section_types import Section
@@ -49,16 +50,6 @@ def mark_batch_items(
         item_id for entry in entries if entry.batch is not None for item_id in entry.batch.item_ids
     ]
     if represented and marked:
-        desk_id = marked[0].desk
-        represented = [
-            *(
-                item_id
-                for desk in editorial.desks
-                if desk.desk_id == desk_id
-                for item_id in desk.item_ids
-            ),
-            *represented,
-        ]
         planned = {
             *(feature.item_id for feature in editorial.features),
             *editorial.order,
@@ -80,7 +71,12 @@ def mark_batch_items(
 
 
 def replace_desk_pages(
-    plan: PagePlan, sheets: list[Page], *, desk: str, findings: list[Reason]
+    plan: PagePlan,
+    sheets: list[Page],
+    *,
+    desk: str,
+    findings: list[Reason],
+    style: Style | None = None,
 ) -> PagePlan:
     """The desk's sheets replace only the material they print; every other page is kept.
 
@@ -92,6 +88,8 @@ def replace_desk_pages(
     plan's. An untouched page keeps its own air.
     """
     pages = plan.pages
+    record = style.desk_row(desk) if style is not None else None
+    continues = bool(record and record.continuation)
     replaced: set[str] = set()
     for sheet in sheets:
         replaced.update(sheet.feats)
@@ -113,6 +111,8 @@ def replace_desk_pages(
         if index == at:
             insert_at = len(kept)
         if page.desk == desk:
+            if continues:
+                continue
             remaining = (
                 set(page.feats)
                 | set(page.rids)
