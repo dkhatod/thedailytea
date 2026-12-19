@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 682,
+    "documents": 683,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 299
+      "other": 300
     },
-    "orphan_bytes": 4709832,
-    "orphan_docs": 529,
+    "orphan_bytes": 4725849,
+    "orphan_docs": 530,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1068,6 +1068,7 @@
       "evidence/worklogs/lanes/p7-night-dispatch.md",
       "evidence/worklogs/lanes/p8-seam.md",
       "evidence/worklogs/lanes/page-plan-wire-1.md",
+      "evidence/worklogs/lanes/page-png-picture-fetch-1-pass2.md",
       "evidence/worklogs/lanes/page-png-picture-fetch-1.md",
       "evidence/worklogs/lanes/pending-lanes-path-1-pass2.md",
       "evidence/worklogs/lanes/pending-lanes-path-1.md",
