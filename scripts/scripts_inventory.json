@@ -715,7 +715,7 @@
         "state": "live",
         "via": "make find"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "config_explain": {
       "role": "view",
@@ -2304,7 +2304,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "land_corpus": {
       "role": "library",
@@ -2327,7 +2327,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": null
+      "last_change": "2026-12-19"
     },
     "land_gate": {
       "role": "gate",
@@ -2406,7 +2406,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "land_suite_config": {
       "role": "library",
@@ -2431,7 +2431,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "land_train": {
       "role": "gate",
@@ -4343,7 +4343,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "seam_impact": {
       "role": "library",
@@ -4471,7 +4471,7 @@
         "state": "live",
         "via": "import from scripts/land_rows.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "static_changed": {
       "role": "gate",

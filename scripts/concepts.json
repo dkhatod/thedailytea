@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1143,
-  "inline": 1503,
-  "total": 2646
+  "shared": 1145,
+  "inline": 1505,
+  "total": 2650
  },
  "concepts": [
   {
@@ -11338,6 +11338,16 @@
    "lines": 10
   },
   {
+   "name": "junit_failed",
+   "kind": "function",
+   "path": "scripts/land_rows.py",
+   "symbol": "junit_failed",
+   "area": "scripts",
+   "purpose": "`classname::name` per failing or erroring testcase in a junit report, or `[]`.",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
    "name": "modules",
    "kind": "function",
    "path": "scripts/reachable_graph.py",
@@ -11406,6 +11416,16 @@
    "purpose": "Gate runs from the lake, with their branch and sha.",
    "consumers": 2,
    "lines": 33
+  },
+  {
+   "name": "suite_workers",
+   "kind": "function",
+   "path": "scripts/land_suite_config.py",
+   "symbol": "suite_workers",
+   "area": "scripts",
+   "purpose": "The width knob: `auto` by default, `logical`, or a positive whole number.",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "test_files",
