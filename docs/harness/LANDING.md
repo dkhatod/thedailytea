@@ -166,21 +166,34 @@ on the tree, or corpus-gated tests skipped while the corpus is on the tree) reds
 `local_green=true` only when this report owns no blocking non-PASSED row, and `deferred: <ids>`
 names the UNKNOWN rows another landing path owns (including `required_when = "always"` rows such
 as `ci-land-check`, `comment-pins-whole-tree`, `walls-refresh-at-tip`), so a deferred row is
-never counted green as if it ran. A precheck PASSED row is persisted, not stdout-only:
+never counted green as if it ran. `comment-pins-whole-tree` and `walls-refresh-at-tip` are
+enforced **outside the receipt**: whole-tree `scripts/check_comments.py` owns the first and
+`tip_audit`'s `certs` walls check (`make walls-refresh` stamps) owns the second, so
+`receipt_refusal` leaves both deferred UNKNOWN rather than refusing a green receipt. A precheck
+PASSED row is persisted, not stdout-only:
 `scripts/land_precheck.py` writes `evidence/precheck_obligations.json` through
 `land_rows.write_precheck` at the end of a green or stopped precheck with the precheck
 obligations block plus the tree's content `digest`, `sha` and `writer:
 scripts/land_precheck.py`. `suite_report` merges those three statuses into the suite receipt's
-obligations; `receipt_refusal` (called by `run_suite` and `suite_green`) derives
-requiredness from the ledger and tree context and never trusts per-status `blocking` or
-`summary`/`local_green` flags: every `lander:land-suite` row required on this tree
+obligations and records the artifact's own sha256 as `obligations.precheck_sha256`;
+`read_precheck` verifies the artifact bytes match that anchor (and refuses duplicate JSON keys),
+so the receipt is the trust anchor: both files are tracked, the `writer` string and tree
+`digest` are provenance tags, and a hand edit that keeps `writer`/`digest` is refused unless
+it matches the receipt's anchor; `receipt_refusal` (called by `run_suite` and `suite_green`)
+derives requiredness from the ledger and tree context and never trusts per-status `blocking` or
+`summary`/`local_green` flags to accept, and refuses an internally inconsistent block: every
+`lander:land-suite` row required on this tree
 (`always`, and `corpus` when the corpus is present) and every `land-precheck:` row must be
 PASSED, so a zero-PASSED receipt, an `UNKNOWN` tamper with `blocking: false`, and a stale,
 missing or non-writer precheck artifact are refused naming the obligation and invoker;
 genuinely deferred other-invoker UNKNOWN rows are allowed only when those required local rows
-PASS. `make land-check` still lists the three precheck rows deferred UNKNOWN naming their
+PASS. It also refuses a self-contradicting block (a `local_green`/`summary`/`deferred` value
+that disagrees with its statuses, a non-boolean `blocking` flag, an unknown state or obligation
+id, or a missing, extra or duplicate id), so a writer bug cannot silently land green.
+`make land-check` still lists the three precheck rows deferred UNKNOWN naming their
 `land-precheck:<stage>` invoker; a precheck that stops at a red stage writes only the rows it
-ran. `make land-suite` writes `obligations: {local_green, summary, deferred, statuses}` plus
+ran. `make land-suite` writes
+`obligations: {local_green, summary, deferred, precheck_sha256, statuses}` plus
 `hermeticity: {declared, present, missing, values}` into `evidence/suite_green.json` and
 refuses (exit 2, no receipt) when a blocking obligation is not PASSED or precheck evidence is
 not current; `suite_green` in `tip_audit` refuses a receipt with no obligations block, a

@@ -13,6 +13,7 @@ digest; `receipt_refusal` derives required statuses and never trusts per-status 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import re
 import sys
@@ -33,6 +34,29 @@ EVIDENCE = "evidence/precheck_obligations.json"
 EVIDENCE_WRITER = "scripts/land_precheck.py"
 LANDER_INVOKER = "lander:land-suite"
 PRECHECK_PREFIX = "land-precheck:"
+
+
+def _unique_pairs(pairs: Sequence[tuple[str, Any]]) -> dict[str, Any]:
+    """One JSON object with duplicate keys refused instead of silently last-wins."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"duplicate key {key!r}")
+        out[key] = value
+    return out
+
+
+def unique_json(path: Path) -> Any:
+    """Parse one JSON file refusing duplicate object keys."""
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+
+
+def precheck_anchor(root: Path) -> str:
+    """The sha256 of `evidence/precheck_obligations.json` bytes, or empty when unreadable."""
+    try:
+        return hashlib.sha256((root / EVIDENCE).read_bytes()).hexdigest()
+    except OSError:
+        return ""
 
 
 def _count(value: object) -> int:
@@ -191,17 +215,28 @@ def write_precheck(root: Path, obligations: Mapping[str, Any]) -> str:
     return digest
 
 
-def read_precheck(root: Path) -> tuple[Mapping[str, Any], str]:
+def read_precheck(root: Path, expected_sha256: str | None = None) -> tuple[Mapping[str, Any], str]:
     """The current artifact's obligation statuses, or {} and the reason it cannot be consumed."""
     path = root / EVIDENCE
     if not path.is_file():
         return {}, f"{EVIDENCE} is missing"
     try:
-        record = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return {}, f"{EVIDENCE} is unreadable ({exc})"
+    try:
+        record = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except ValueError as exc:
         return {}, f"{EVIDENCE} is unreadable ({exc})"
     if not isinstance(record, Mapping) or record.get("writer") != EVIDENCE_WRITER:
         return {}, f"{EVIDENCE} was not written by {EVIDENCE_WRITER}"
+    if expected_sha256 is not None:
+        got = hashlib.sha256(raw).hexdigest()
+        if got != expected_sha256:
+            return {}, (
+                f"{EVIDENCE} is not the artifact the receipt names"
+                f" (sha256 {got[:12]} != {expected_sha256[:12] or '?'})"
+            )
     import land_check  # pyrefly: ignore[missing-import] - a sibling script
 
     digest = land_check.tree_digest(root)
@@ -270,12 +305,21 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
             " obligation UNKNOWN): run `make land-suite` on this tree"
         )
     ledger = lo.load(root)
-    missing = [row.id for row in (ledger.obligations if ledger else ()) if row.id not in statuses]
+    rows = tuple(ledger.obligations if ledger else ())
+    known = {row.id for row in rows}
+    missing = [row.id for row in rows if row.id not in statuses]
     if missing:
         named = ", ".join(missing[:4]) + (", ..." if len(missing) > 4 else "")
         return (
             f"the receipt's obligations block omits status for {named}:"
             " run `make land-suite` on this tree"
+        )
+    extra = sorted(str(key) for key in statuses if key not in known)
+    if extra:
+        named = ", ".join(extra[:4]) + (", ..." if len(extra) > 4 else "")
+        return (
+            f"the receipt's obligations block names unknown obligation id(s) {named}:"
+            " a green receipt cannot carry an obligation the ledger does not name"
         )
     for key, value in statuses.items():
         state = value.get("state") if isinstance(value, Mapping) else value
@@ -284,12 +328,17 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
                 f"obligation {key!r} carries no PASSED/FAILED/UNKNOWN state ({state!r}):"
                 " a green receipt cannot carry an unread obligation UNKNOWN or FAILED"
             )
+        if not isinstance(value.get("blocking"), bool):
+            return (
+                f"obligation {key!r} carries a non-boolean blocking flag"
+                f" ({value.get('blocking')!r}): a green receipt cannot carry an unread"
+                " obligation UNKNOWN or FAILED"
+            )
         if state == lo.FAILED:
             return (
                 f"required obligation {key!r} is {state} ({value.get('why')}):"
                 " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
             )
-    rows = tuple(ledger.obligations if ledger else ())
     passed = 0
     for row in rows:
         if row.invoker != LANDER_INVOKER:
@@ -307,7 +356,8 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
                 " UNKNOWN or FAILED"
             )
         passed += 1
-    found, why = read_precheck(root)
+    anchor = block.get("precheck_sha256")
+    found, why = read_precheck(root, anchor if isinstance(anchor, str) else "")
     for row in rows:
         if not row.invoker.startswith(PRECHECK_PREFIX):
             continue
@@ -326,9 +376,51 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
                 " blocking obligation UNKNOWN or FAILED"
             )
         passed += 1
-    if block.get("local_green") is True and passed == 0:
+    derived = {
+        "passed": sum(1 for value in statuses.values() if value["state"] == lo.PASSED),
+        "failed": sum(1 for value in statuses.values() if value["state"] == lo.FAILED),
+        "unknown": sum(1 for value in statuses.values() if value["state"] == lo.UNKNOWN),
+        "blocking": sum(1 for value in statuses.values() if value["blocking"]),
+        "deferred": sum(
+            1
+            for value in statuses.values()
+            if value["state"] == lo.UNKNOWN and not value["blocking"]
+        ),
+    }
+    summary = block.get("summary")
+    if not isinstance(summary, Mapping) or any(
+        summary.get(name) != count or isinstance(summary.get(name), bool)
+        for name, count in derived.items()
+    ):
         return (
-            "the receipt claims local_green=true with no PASSED required local obligation:"
+            "the receipt's obligations summary contradicts its statuses:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    green = derived["failed"] == 0 and derived["blocking"] == 0
+    if block.get("local_green") is not green:
+        return (
+            "the receipt's local_green flag contradicts its statuses:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    deferred = block.get("deferred")
+    expected = [
+        key
+        for key, value in statuses.items()
+        if value["state"] == lo.UNKNOWN and not value["blocking"]
+    ]
+    if (
+        not isinstance(deferred, list)
+        or not all(isinstance(key, str) for key in deferred)
+        or len(deferred) != len(set(deferred))
+        or set(deferred) != set(expected)
+    ):
+        return (
+            "the receipt's deferred list omits, repeats or contradicts its statuses:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    if not green or passed == 0:
+        return (
+            "the receipt records blocking or failed obligations despite PASSED required rows:"
             " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
         )
     return ""

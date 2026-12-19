@@ -587,6 +587,13 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path = ROOT) -> str:
     return land_rows.receipt_refusal(receipt, root)
 
 
+def load_receipt(path: Path) -> Any:
+    """Parse one receipt JSON file, refusing duplicate object keys."""
+    import land_rows  # pyrefly: ignore[missing-import] - a sibling script
+
+    return land_rows.unique_json(path)
+
+
 def _head_sha(root: Path) -> str:
     from harness.core import proc  # pyrefly: ignore[missing-import]
 
@@ -665,7 +672,9 @@ def suite_report(
         ledger, {"lander:land-suite": 0}, corpus_on_tree=on_tree, corpus_skipped=skipped
     )
     statuses = land_rows.merge_precheck(statuses, ledger, root)
+    block = receipt_block(statuses)
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
     return {
-        "obligations": receipt_block(statuses),
+        "obligations": block,
         "hermeticity": hermeticity(ledger, root, environ=environ, workers=workers),
     }

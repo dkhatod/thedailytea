@@ -97,16 +97,18 @@ def test_suite_green_refuses_a_receipt_whose_scope_is_not_the_whole_suite(
             land_obligations.evaluate(ledger, precheck, corpus_on_tree=False)
         ),
     )
+    block = land_obligations.receipt_block(
+        land_obligations.evaluate(
+            ledger, {"lander:land-suite": 0, **precheck}, corpus_on_tree=False
+        )
+    )
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
     base = {
         "digest": land_check.tree_digest(root),
         "sha": land_check.head_sha(root),
         "passed": 2,
         "failed": 0,
-        "obligations": land_obligations.receipt_block(
-            land_obligations.evaluate(
-                ledger, {"lander:land-suite": 0, **precheck}, corpus_on_tree=False
-            )
-        ),
+        "obligations": block,
     }
     for bad_scope in (None, ["scripts/tests"]):
         said = dict(base)

@@ -59,11 +59,13 @@ def _precheck_exits() -> dict[str, int]:
     }
 
 
-def _realistic_block(*, corpus: bool) -> dict[str, object]:
+def _realistic_block(root: Path, *, corpus: bool) -> dict[str, object]:
     statuses = lo.evaluate(
         _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
     )
-    return lo.receipt_block(statuses)
+    block = lo.receipt_block(statuses)
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
+    return block
 
 
 def _receipt_tree(tmp_path: Path, *, corpus: bool) -> Path:
@@ -284,6 +286,7 @@ def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed(
     assert "279 corpus-gated test(s) skipped here" in corpus.why
     assert statuses["suite-whole-python"].state == lo.PASSED
     block = lo.receipt_block(list(statuses.values()))
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
     assert block["local_green"] is True
     assert lo.receipt_refusal({"obligations": block}, root) == ""
 
@@ -495,7 +498,7 @@ def test_receipt_refusal_refuses_statusless_tampered_and_null_status_entries(
     tmp_path: Path,
 ) -> None:
     root = _receipt_tree(tmp_path, corpus=False)
-    good = _realistic_block(corpus=False)
+    good = _realistic_block(root, corpus=False)
     assert lo.receipt_refusal({"obligations": good}, root) == ""
     statusless = {"green": True, "summary": {"blocking": 0}}
     assert "no status" in lo.receipt_refusal({"obligations": statusless}, root)

@@ -76,7 +76,9 @@ def _obligations_block(root: Path) -> dict[str, object]:
     statuses = land_obligations.evaluate(
         ledger, {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=False
     )
-    return land_obligations.receipt_block(statuses)
+    block = land_obligations.receipt_block(statuses)
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
+    return block
 
 
 def test_digest_excludes_the_receipt_so_committing_only_it_keeps_the_digest(tmp_path: Path) -> None:

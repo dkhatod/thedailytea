@@ -44,9 +44,7 @@ def _realistic_block(root: Path, *, corpus: bool) -> dict[str, Any]:
         _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
     )
     block = lo.receipt_block(statuses)
-    block["precheck_sha256"] = hashlib.sha256(
-        (root / land_rows.EVIDENCE).read_bytes()
-    ).hexdigest()
+    block["precheck_sha256"] = hashlib.sha256((root / land_rows.EVIDENCE).read_bytes()).hexdigest()
     return block
 
 
@@ -189,9 +187,7 @@ def test_run_precheck_writes_evidence_and_suite_report_consumes_it(
         assert statuses[row_id]["state"] == lo.PASSED, statuses[row_id]
     monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
     report = lo.suite_report(root, "run-1", "auto")
-    assert report["obligations"]["precheck_sha256"] == hashlib.sha256(
-        path.read_bytes()
-    ).hexdigest()
+    assert report["obligations"]["precheck_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert report["obligations"]["statuses"]["merge-audit"]["state"] == lo.PASSED
     assert report["obligations"]["statuses"]["static-changed"]["state"] == lo.PASSED
     assert report["obligations"]["statuses"]["doc-freshness"]["state"] == lo.PASSED

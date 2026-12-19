@@ -213,7 +213,7 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
         )
         return
     try:
-        receipt = json.loads(path.read_text(encoding="utf-8"))
+        receipt = land_obligations.load_receipt(path)
     except (OSError, ValueError) as exc:
         audit.red("suite", subject, f"{RECEIPT} unreadable ({exc}): run `make land-suite`")
         return
