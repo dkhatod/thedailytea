@@ -5,8 +5,8 @@ from __future__ import annotations
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
-from app.curated.probes import review
 from app.curated.flow import compose
+from app.curated.probes import review
 from app.curated.styles import load_style
 from tests.test_curated_more import STYLE as BUSY_STYLE
 from tests.test_curated_more import _busy_plan

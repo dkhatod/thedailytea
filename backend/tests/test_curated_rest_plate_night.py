@@ -1,10 +1,10 @@
 """The rest plate builds and bleeds on a real night whose dominating still is unprinted.
 
-`room-wire-2026-12-02` (owner corpus `real/`, 740 items) leaves `fc076b69-715f-4713-8f3d-6735f4a55baa`
-(1672x941) out of every other page's pictures, so `flow/furniture/breather.py` picks `PLATE`
-over the run's quote and `bled()` runs the picture to the trim (a4 x=0 w=794; phone x=0 w=389).
-`test_curated_rest_sheet.py` keeps the 1 Dec quote oracle; `test_curated_rest_plate.py` keeps
-the unit rules for plate_width/bleeds.
+`room-wire-2026-12-02` (owner corpus `real/`, 740 items) leaves still
+`fc076b69-715f-4713-8f3d-6735f4a55baa` (1672x941) out of every other page's pictures, so
+`flow/furniture/breather.py` picks `PLATE` and `bled()` runs it to the trim (a4 x=0 w=794;
+phone x=0 w=389). `test_curated_rest_sheet.py` keeps the 1 Dec quote oracle;
+`test_curated_rest_plate.py` keeps the unit rules for plate_width/bleeds.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 DAY = "room-wire-2026-12-02"
 STILL = "fc076b69-715f-4713-8f3d-6735f4a55baa"
-REASON = "the owner's real corpus day is absent; harness-local/corpus/real is not carried by a worktree"
+REASON = "the owner's real corpus day is absent; harness-local/corpus/real is untracked"
 
 
 def _bundle() -> dict:
