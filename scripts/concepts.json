@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1143,
-  "inline": 1507,
-  "total": 2650
+  "inline": 1510,
+  "total": 2653
  },
  "concepts": [
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 210,
+   "consumers": 211,
    "lines": 9
   },
   {
@@ -2328,6 +2328,16 @@
    "lines": 24
   },
   {
+   "name": "fixture_editions",
+   "kind": "function",
+   "path": "backend/app/curated/dev/fixture_inputs.py",
+   "symbol": "fixture_editions",
+   "area": "backend/curated",
+   "purpose": "The mockup's editorial plans, prepared for a new composition.",
+   "consumers": 7,
+   "lines": 7
+  },
+  {
    "name": "floor_quarter",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -2546,16 +2556,6 @@
    "purpose": "The cut a role names in this scope, falling back to the house hand.",
    "consumers": 6,
    "lines": 10
-  },
-  {
-   "name": "fixture_editions",
-   "kind": "function",
-   "path": "backend/app/curated/dev/fixture_inputs.py",
-   "symbol": "fixture_editions",
-   "area": "backend/curated",
-   "purpose": "The mockup's editorial plans, prepared for a new composition.",
-   "consumers": 6,
-   "lines": 7
   },
   {
    "name": "fixture_facts",

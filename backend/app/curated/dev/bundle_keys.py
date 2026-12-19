@@ -6,11 +6,11 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
-from app.curated.flow.memo import MeasureMemo
-
 
 def plan_digest(plan: Any, pool: Sequence[Any]) -> str:
     """The plan and its facts as one content key: distinct plans never share a cache entry."""
+    from app.curated.flow.memo import MeasureMemo
+
     memo = MeasureMemo()
     return memo.digest(plan) + memo.facts_digest({one.item_id: one for one in pool})
 
