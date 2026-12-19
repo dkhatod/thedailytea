@@ -488,10 +488,12 @@ def test_the_precheck_report_reds_a_failing_obligation_stage(
         monkeypatch.setattr(land_precheck, attr, lambda *a, c=code, **k: (c, "detail"))
     assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 1
     out = capsys.readouterr().out
+    assert "land-precheck: obligation merge-audit · PASSED" in out
     assert (
         "land-precheck: obligation static-changed · FAILED · land-precheck:static exited 1" in out
     )
     assert "land-precheck: obligations red — blocking: static-changed (FAILED:" in out
+    assert "doc-freshness" not in out, "a stage after the red one is not reported"
 
 
 # --- the real tree: a defect a lander could actually meet ---------------------------------------

@@ -168,7 +168,8 @@ names the UNKNOWN rows another landing path owns (including `required_when = "al
 as `ci-land-check`, `comment-pins-whole-tree`, `walls-refresh-at-tip`), so a deferred row is
 never counted green as if it ran. The three precheck rows (`merge-audit`, `static-changed`,
 `doc-freshness`) PASS in the precheck report; `make land-check` lists them deferred UNKNOWN
-naming their `land-precheck:<stage>` invoker. `make land-suite` writes `obligations:
+naming their `land-precheck:<stage>` invoker; a precheck that stops at a red stage reports
+only the rows it ran. `make land-suite` writes `obligations:
 {local_green, summary, deferred, statuses}` plus `hermeticity: {declared, present, missing,
 values}` into `evidence/suite_green.json` and refuses (exit 2, no receipt) when a blocking
 obligation is not PASSED; `suite_green` in `tip_audit` refuses a receipt with no obligations
@@ -183,15 +184,16 @@ a landing.
 harness-local/corpus` with the skipped-test count beside it, not blocking — the lander's own
 record carries it. With the corpus **present**, a skipped test whose reason names one of the row's
 `skip_markers` (`private corpus`, `captured corpus`, `harness-local/corpus`, …, never `open
-corpus`) is a required obligation UNKNOWN and the receipt is not written. `land_rows.skipped_
-reasons` reads the truth run's skip rows fail-closed: no `runs` row, an unreadable lake, or a
-recorded `skipped` count that disagrees with the non-xfail skipped rows is `None`, and
-`suite_report` makes `corpus-gated-quality` UNKNOWN blocking rather than "0 skips"; xfail rows
-(`reason_code == "xfail"`) are not skips and never match a skip marker.
+corpus`) is a required obligation UNKNOWN and the receipt is not written.
+`land_rows.skipped_reasons` reads the truth run's skip rows fail-closed: no `runs` row, an
+unreadable lake, or a recorded `skipped` count that disagrees with the non-xfail skipped rows is
+`None`, and `suite_report` makes `corpus-gated-quality` UNKNOWN blocking rather than "0 skips";
+xfail rows (`reason_code == "xfail"`) are not skips and never match a skip marker.
 `lane/corpus-quality-gate-1` adds `skip_guard.corpus_skipped` (`CORPUS_RE` /
 `is_corpus_guard`) with the same skipped-not-xfail, reason-names-corpus rule; both land in the
 same train and the merge must route through that one owner (`land_rows.skipped_reasons` and
-`land_obligations.corpus_skips` are the pre-merge copy, not a second contract). The local lander steps
+`land_obligations.corpus_skips` are the pre-merge copy, not a second contract). The local
+lander steps
 `comment-pins` (`uv run python scripts/check_comments.py`, the whole-tree comment pins an
 orphaned `verify-static`-only gate never ran at landing) and `walls-refresh` (`make
 walls-refresh`) are required rows whose invoker is a named lander step: every receipt lists them

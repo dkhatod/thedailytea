@@ -2,13 +2,12 @@
 
 `harness/landing_obligations.toml` is the one data file. This module reads it and turns each row
 into PASSED, FAILED or UNKNOWN, so a report can never be read as "everything that ran passed"
-while a row this report owns was skipped, never invoked, or exited non-zero.
-`scripts/land_check.py` prints the accounting from `make land-check` and writes it into
-`evidence/suite_green.json`; `scripts/land_precheck.py` prints the same accounting for the rows
-the precheck owns; `receipt_refusal` refuses a receipt that carries a blocking obligation UNKNOWN
-or FAILED (a deferred row another landing path owns is named in `deferred`, never counted
-PASSED), and `meta_gate_problems` ("who gates the gates") refuses a declared gate that claims
-landing with no invoker; the owning test is `scripts/tests/test_landing_obligations.py`.
+while a row this report owns was skipped, never invoked, or exited non-zero. `land_check.py`
+prints the accounting and writes `evidence/suite_green.json`; `land_precheck.py` prints the
+same accounting for the rows the precheck owns; `receipt_refusal` refuses a receipt carrying a
+blocking UNKNOWN or FAILED (a deferred row is named in `deferred`, never counted PASSED);
+`meta_gate_problems` refuses a declared gate that claims landing with no invoker; the owning
+test is `scripts/tests/test_landing_obligations.py`.
 
 The states, per row, in the report that executed its invoker:
 
@@ -17,15 +16,13 @@ The states, per row, in the report that executed its invoker:
 - FAILED — the invoker ran and exited non-zero, whatever its `required_when`. Always blocking.
 - UNKNOWN — the invoker did not run here (another landing path owns it: "not measured here — must
   be run on <tree> by <invoker>", deferred, never counted as PASSED), the stage is absent from a
-  run that owns its path (blocking), the corpus this row requires is absent (environment-local:
-  UNKNOWN with "not measured here — must be run on <tree>", not blocking), the truth run's skip
-  rows could not be read while the corpus IS on the tree (blocking), corpus-gated tests skipped
-  while the corpus IS on the tree (blocking), or the row is an orphan (its invoker names no
-  landing path, or the row is incomplete — blocking).
+  run that owns its path (blocking), the corpus this row requires is absent ("not measured here —
+  must be run on <tree>", not blocking), the truth run's skip rows are unreadable or corpus-gated
+  tests skipped while the corpus IS on the tree (blocking), or the row is an orphan or incomplete
+  (blocking).
 
 What this module cannot see: whether a claim is the right claim, whether a gate's exit code means
-the claim held (a gate's own tests own that), and whether a deferred obligation was later run by
-the lander's own record — the receipt names it as deferred and the lander's record carries it.
+the claim held (a gate's own tests own that), and whether a deferred obligation was later run.
 """
 
 from __future__ import annotations
@@ -36,7 +33,7 @@ import shlex
 import sys
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -521,7 +518,12 @@ def _counts(statuses: Sequence[Status]) -> dict[str, int]:
 
 
 def report(
-    owned: Mapping[str, int], root: Path = ROOT, *, file: Any = None, label: str = "land-check"
+    owned: Mapping[str, int],
+    root: Path = ROOT,
+    *,
+    file: Any = None,
+    label: str = "land-check",
+    partial: bool = False,
 ) -> int:
     """Print one line per obligation and return the blocking count (0 is a certifiable report)."""
     out = file or sys.stdout
@@ -529,6 +531,9 @@ def report(
     if ledger is None:
         print(f"{label}: red — no obligation ledger at {LEDGER} (obligations UNKNOWN)", file=out)
         return 1
+    if partial:
+        rows = tuple(row for row in ledger.obligations if row.invoker in owned)
+        ledger = replace(ledger, obligations=rows)
     statuses = evaluate(ledger, owned)
     for one in statuses:
         print(f"{label}: obligation {one.id} · {one.state} · {one.why}", file=out)

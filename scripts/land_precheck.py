@@ -352,7 +352,7 @@ def run_precheck(base: str | None, root: Path = ROOT, run: Runner = proc.run) ->
             flush=True,
         )
         if code != 0:
-            land_obligations.report(exits, root, label="land-precheck")
+            land_obligations.report(exits, root, label="land-precheck", partial=True)
             print(
                 f"land-precheck: red — stopped at {name} against {resolved[:9]}; the stages "
                 f"after it did not run ({time.monotonic() - started:.1f} s)"
