@@ -280,9 +280,9 @@
       "date": "2026-12-19"
     },
     {
-      "branch": "lane/curated-desk-paper-truth-1",
+      "branch": "lane/curated-oracles-repin-1",
       "path": "backend/tests/test_curated_variety.py",
-      "why": "Line-based false positive at merge 8715b170d (incoming lane forked at 8b4a44baa behind floor): merged test_curated_variety.py matches lane/curated-desk-paper-truth-1 tip except scaffolding's dev->probes import rename; all hunks present.",
+      "why": "Line-based false positive at merge 8715b170d (incoming lane forked at 8b4a44baa behind floor): merged test_curated_variety.py matches lane/curated-oracles-repin-1 tip except scaffolding dev->probes import rename; all hunks present.",
       "date": "2026-12-19"
     },
     {
