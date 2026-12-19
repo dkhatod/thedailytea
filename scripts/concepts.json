@@ -2808,16 +2808,6 @@
    "lines": 28
   },
   {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 5,
-   "lines": 53
-  },
-  {
    "name": "RundownMore",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3246,6 +3236,16 @@
    "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
    "consumers": 4,
    "lines": 27
+  },
+  {
+   "name": "PrintedIds",
+   "kind": "class",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
+   "area": "backend/curated",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
+   "consumers": 4,
+   "lines": 53
   },
   {
    "name": "PullQuote",

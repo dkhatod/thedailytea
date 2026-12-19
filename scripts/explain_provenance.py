@@ -13,6 +13,14 @@ from explain_provenance_perf import PERF_ROWS  # pyrefly: ignore[missing-import]
 from explain_provenance_rows import PROVENANCE as _ROWS  # pyrefly: ignore[missing-import]
 from explain_provenance_rows import Provenance  # pyrefly: ignore[missing-import]
 
-PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS)
+WHERE = Provenance(
+    "where",
+    "none",
+    1,
+    "gate:selftest",
+    declared="harness/selftest.toml runs make where for its text and for the empty-REL "
+    "refusal; selftest reads the map record scripts/context_map.py returns",
+)
+PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, WHERE)
 
 __all__ = ["PROVENANCE", "Provenance"]

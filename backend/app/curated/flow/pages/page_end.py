@@ -28,7 +28,6 @@ from app.curated.contracts.style import Style
 
 from ..band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from ..band_pool import desk_offer_ids
-from ..printed import PrintedIds
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -243,7 +242,7 @@ def fill_last_page(
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
     paper, balance_reasons = balance_last_spread(paper, frame, shape)
     printed = set(paper.printed_bodies)
-    blocked = printed | set(PrintedIds.of_pages(paper.pages).ids)
+    blocked = printed
     drawn = {
         primitive.src
         for page in paper.pages

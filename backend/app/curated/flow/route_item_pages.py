@@ -49,6 +49,16 @@ def mark_batch_items(
         item_id for entry in entries if entry.batch is not None for item_id in entry.batch.item_ids
     ]
     if represented and marked:
+        desk_id = marked[0].desk
+        represented = [
+            *(
+                item_id
+                for desk in editorial.desks
+                if desk.desk_id == desk_id
+                for item_id in desk.item_ids
+            ),
+            *represented,
+        ]
         planned = {
             *(feature.item_id for feature in editorial.features),
             *editorial.order,

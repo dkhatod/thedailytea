@@ -277,7 +277,7 @@ def test_comments_stage_is_the_whole_tree_pin_gate(tmp_path: Path) -> None:
     sha = land_check.head_sha(root)
     seen: list[tuple[str, ...]] = []
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         if argv[0] == "git":
             if argv[1:4] == ("rev-parse", "--verify", "--quiet"):

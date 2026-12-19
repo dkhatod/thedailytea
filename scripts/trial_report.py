@@ -83,6 +83,7 @@ SESSION_GAP_S = 1800
 #: command as `scripts/memguard.sh` records it, after `env` assignments are stripped.
 TOOLS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("search", ("make search",)),
+    ("where", ("make where",)),
     ("measure", ("make measure",)),
     ("owns", ("make owns",)),
     ("brief-check", ("make brief-check",)),

@@ -11,7 +11,7 @@ Relevant code: `backend/app/curated/flow/`
 
 ## Call/data flow
 - `backend/app/services/curated_compose.py` owns the product path: `backend/app/curated/editor/` -> `backend/app/curated/flow/book.py::compose` per frame -> `backend/app/curated/critic/`; `backend/app/curated/probes/` holds fixtures, not shipping code.
-- Sub-roles: `pour/` page placement, `settle/` settlement and arrangement search, `pages/` page-end and furniture, `measure/` text and block measurement; `book.py` orchestrates.
+- Sub-roles (`backend/app/curated/flow/`): pour placement, settle settlement/arrangement search, pages page-end/furniture, measure text/block measurement; `book.py` orchestrates.
 
 ## Tests and commands
 - `uv run lint-imports` — the curated import contracts.

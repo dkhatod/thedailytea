@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 211
+ceiling = 212
 measured = "2026-12-18"
 
 [scripts]
@@ -64,6 +64,7 @@ check_sizes_guard = { role = "library", owner = "sizes" }
 check_sizes_paths = { role = "library", owner = "sizes" }
 check_sizes_write = { role = "library", owner = "sizes" }
 claim_kit = { role = "library", owner = "harness" }
+comment_git = { role = "library", owner = "harness" }
 concept_families = { role = "library", owner = "docs" }
 concept_scan = { role = "library", owner = "docs" }
 concepts = { role = "view", owner = "docs" }
@@ -353,3 +354,7 @@ why = "scripts/merge_audit.py: every merge resolution audited against each lande
 [[raise]]
 date = "2026-12-18"
 why = "scripts/land_floor.py: the PR landing floor's one base derivation, registered library/landing (pr-base-floor-compare-1-pass2)"
+
+[[raise]]
+date = "2026-12-19"
+why = "scripts/comment_git.py: the git half of the comment gate split out of check_comments.py for its 700-line ceiling (comment-pins-rebaseline-1 lane)"

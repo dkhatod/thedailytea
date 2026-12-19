@@ -502,7 +502,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/README.md": {
       "governs": [
@@ -511,7 +511,7 @@
         "scripts/check_doc_citations.py",
         "scripts/check_doc_freshness.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/art-direction.md": {
       "governs": [
@@ -534,7 +534,7 @@
         "backend/app/curated/facts/body_text.py",
         "backend/app/services/curated_compose.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/data-model.md": {
       "governs": [
@@ -585,7 +585,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/test-value.md": {
       "governs": [
@@ -603,7 +603,7 @@
         "conftest.py",
         "scripts/verify_tally.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-19"
     },
     "docs/testing-visibility.md": {
       "governs": [
@@ -653,7 +653,7 @@
       "docs/harness": 27,
       "other": 313
     },
-    "orphan_bytes": 4857304,
+    "orphan_bytes": 4857312,
     "orphan_docs": 543,
     "orphans": [
       ".agents/skills/animate/SKILL.md",

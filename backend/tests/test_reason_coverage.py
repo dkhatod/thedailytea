@@ -427,7 +427,6 @@ ALLOWLIST: dict[str, str] = {
         "should state it is the block's own text part (see the canary below)."
     ),
     "page.composition": "the composition a page chose; needs a desk-compositions test",
-    "page.template": "the template a page chose; needs a deskflow test",
     "page_end.band_unplaced": "a band unplaced at the page end; needs a band test",
     "page_end.coda_refused": "a coda past the foot; needs a page-end test",
     "page_end.floor_shortened": "a floor shortened; needs a settle test",

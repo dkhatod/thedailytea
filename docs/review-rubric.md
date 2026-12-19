@@ -1,6 +1,6 @@
 ---
 governs: backend/app/curated/ pyproject.toml harness/harness.toml scripts/check_sizes.py
-verified: 2026-12-18
+verified: 2026-12-19
 ---
 
 # Review rubric — performance, extensibility, reach, scaffolding

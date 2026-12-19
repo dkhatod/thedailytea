@@ -444,7 +444,8 @@
       "blind": {
         "kind": "environment",
         "note": "The suite does catch this one. `test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle` FAILED against the parent tree once the private corpus was reachable (1 failed in 183.48s, peak 372 MB, 2026-12-13). A replay's worktree is a plain `git worktree add` and `harness-local/` is gitignored, so all three corpus-gated rest-sheet cases printed `SKIPPED [3] ... corpus night absent` and the run was read as green. The blind spot is in the replay harness, not in the paper's suite.",
-        "settles": "carry `harness-local/` (a symlink is enough) into the replay worktree, or compose the night once by hand and run the node id at `<sha>^`; either turns this entry into a `caught` with a real failing node id."
+        "settles": "carry `harness-local/` (a symlink is enough) into the replay worktree, or compose the night once by hand and run the node id at `<sha>^`; either turns this entry into a `caught` with a real failing node id.",
+        "reviewed": "cf61c3396 — reviewed 2026-12-19: base-reds-curated-2 removed two unmarked comments in backend/app/curated/flow/furniture/breather.py and two comment lines in backend/tests/test_curated_stories_phase2.py; it added no rest-sheet test or behaviour, so the environment blind spot remains"
       }
     },
     {
@@ -557,7 +558,7 @@
       "command": "uv run python scripts/defect_replay.py --sha 6d1c9f09332236ff79c79b5187553ae2246e1592",
       "blind": {
         "kind": "hole",
-        "note": "`test_curated_ledger_cost.py`'s change is fixture-only \u2014 `_sitting()` now hides the other minutes-costing desks \u2014 and no assertion in it reaches `reading_front`'s pours, so the file was green on the parent. The defect: a full-mode feature the editor could not cut reached neither the reads nor `news.read_demoted`, so the page kept only a headline and the settlement came back at zero item-owned words.",
+        "note": "`test_curated_ledger_cost.py`'s change is fixture-only — `_sitting()` now hides the other minutes-costing desks — and no assertion in it reaches `reading_front`'s pours, so the file was green on the parent. The defect: a full-mode feature the editor could not cut reached neither the reads nor `news.read_demoted`, so the page kept only a headline and the settlement came back at zero item-owned words.",
         "witness": [
           "backend/tests/test_curated_reads_without_a_cut.py::test_a_full_feature_with_no_editor_cut_still_prints_as_a_read",
           "backend/tests/test_curated_reads_without_a_cut.py::test_a_full_feature_the_room_leaves_out_states_why"

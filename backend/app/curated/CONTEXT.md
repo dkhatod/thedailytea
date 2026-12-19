@@ -4,13 +4,13 @@ Last verified against: 9b69d8f89 (2026-12-17)
 Relevant code: `backend/app/curated/` · `backend/app/curated/contracts/` · `backend/app/curated/flow/` · `backend/app/curated/critic/`
 
 ## Key contract/invariants
-- Directory name is role: contracts shape, facts read one item, editor chooses the edition, typeset measures text, flow pours pages (sub-roles `pour/`, `settle/`, `pages/`, `measure/`), critic reports defects; `styles/magazine/` is designer data; `runtime/` holds memo and fanout.
+- Roles: contracts shape, facts read, editor chooses, typeset measures, flow pours (roles `backend/app/curated/flow/`: pour, settle, pages, measure), critic reports; `backend/app/curated/styles/magazine/` designer data; `backend/app/curated/runtime/` memo and fanout.
 - The engine is deterministic: same facts + plan + style -> same page plan bytes. Specified by `docs/adr/0088-the-curated-engine.md` and `docs/composition-engine.md`.
 - A failure is `backend/app/curated/errors.py::Refusal`; a reason is `backend/app/curated/contracts/common.py::Reason`.
 - `pyproject.toml` `[tool.importlinter]` owns this directory's boundaries; `harness/harness.toml` owns the gated doc trigger.
 
 ## Call/data flow
-- `backend/app/services/curated_compose.py` owns the path: pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` -> `critic.critique` -> `edition_writer`; `probes/` holds review fixtures.
+- `backend/app/services/curated_compose.py` owns the path: pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose` -> `critic.critique` -> `edition_writer`; `backend/app/curated/probes/` holds review fixtures.
 
 ## Tests and commands
 - `uv run lint-imports`

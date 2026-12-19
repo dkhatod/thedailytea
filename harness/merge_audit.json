@@ -240,7 +240,7 @@
     {
       "branch": "lane/base-reds-curated-2-pass2",
       "path": "backend/app/curated/flow/page_end.py",
-      "why": "Scaffolding renamed flow/page_end.py to flow/pages/page_end.py; all five lane hunks (EditorialPlan, band_pool.desk_offer_ids, PrintedIds, blocked set and blocked arg) are merged at the new path.",
+      "why": "Scaffolding renamed flow/page_end.py to flow/pages/page_end.py; the lane hunk that blocked every story printed on any page from the From More band was reverted to blocked = printed at land-79 because it emptied every band and broke 9 existing band tests (band cell/ration/pool, edition shape); the other four hunks (EditorialPlan import, band_pool.desk_offer_ids, PrintedIds import, blocked arg) are merged at the new path.",
       "date": "2026-12-19"
     },
     {
@@ -276,7 +276,7 @@
     {
       "branch": "lane/comment-pins-rebaseline-1",
       "path": "scripts/tests/test_land_check.py",
-      "why": "Line-based false positive at merge 8f4d13e25: lane's new test_comments_stage `def fake` is present (comments stage passes no env); an identical signature line from lane 4's older test matched the same text.",
+      "why": "Line-based false positive at merge 8f4d13e25: the lane new test_comments_stage def fake is present and was updated at land-79 to accept env for ci-land-78 env-capable _step (owner-tests stage); the audit matched an identical signature line from lane 4 older fake.",
       "date": "2026-12-19"
     },
     {

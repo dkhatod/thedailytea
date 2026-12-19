@@ -640,8 +640,8 @@
       "last_change": "2026-12-18"
     },
     "comment_git": {
-      "role": null,
-      "owner": null,
+      "role": "library",
+      "owner": "harness",
       "lines": 85,
       "callers": {
         "make": [],
@@ -1491,7 +1491,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 18,
+      "lines": 26,
       "callers": {
         "make": [],
         "scripts": [
@@ -5053,7 +5053,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 696,
+      "lines": 697,
       "callers": {
         "make": [
           "trial-report"
