@@ -1,6 +1,6 @@
 # slow-test-timeout-policy-1-pass2 — work log
 
-**Wall clock:** 2026-12-19T07:01:57-05:00 → 2026-12-19T07:19:00-05:00 (~17 min)   **Commands:** see LOG   **Guarded seconds:** unknown
+**Wall clock:** 2026-12-19T07:01:57-05:00 → 2026-12-19T07:24:00-05:00 (~22 min)   **Commands:** see LOG   **Guarded seconds:** unknown
 **Tip at start:** 72b3d20ee   **Tip at end:** (see final commit)   **Files touched:** conftest.py, backend/tests/test_hang_guard.py, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/context-map.json, STATE.md
 
 ## LOG
@@ -21,6 +21,8 @@
 {"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "first run red: slow-test-timeout-policy-1-pass2.md LOG lacked the opening lane start row; fixed -> 0 red"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/98 checks; scenario wall STALE (test_hang_guard.py, conftest.py moved 2 of 172 inputs) plus lander suite receipt"}
 {"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "at 337826919: parameter-proofs 17/17 green 51.6 s, scenarios 49 green 7.0 s (2 stale walls re-read; tip_stamps.json updated)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "at clean 6634d448b: every pin matches, report unchanged; scenarios re-read green 7.1 s (worklog input moved), stamped 6634d448b"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "after final log edit: scenarios re-read green; certificate in scripts/tip_stamps.json owns seconds and final sha"}
 ```
 
 ## 1. Where I started, and why there
@@ -81,7 +83,9 @@ seconds and state. Test `--timeout` (not only `-o`) for session-line bugs becaus
 - Static: verify-static-changed green for 2 changed python files; static_delta PASS new 0 pre-existing 0;
   sizes 0 over; seam 0; comments 0 unmarked — evidenced in this lane.
 - Wall refresh at 337826919: parameter-proofs 17/17 green 51.6 s and scenarios 49 green 7.0 s (2 stale
-  walls re-read; 58.6 s child time) — evidenced in this lane's `make walls-refresh` output.
+  walls re-read; 58.6 s child time); rederive at 6634d448b re-read scenarios green 7.1 s — evidenced in
+  this lane's `make walls-refresh` and rederive outputs; final scenarios certificate in
+  `scripts/tip_stamps.json`.
 - Followup 1: land-79 first (`verify_changed TIMEOUT` propagation ~1170 s) resolves 900 vs 600 effective
   bound; conflicts 9 files with land-79 recorded for lander; 600 s memguard is the effective child bound
   at this base.
