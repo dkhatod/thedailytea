@@ -270,23 +270,11 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     """Every page a different desk owns prints exactly what it printed before this lane.
 
     The bar's third item, and the oracle it names: the plan's own pages, by desk and by the
-    order that desk prints them, on one named night (a failure names the night), against a
-    digest of the paper as it printed when the desk split landed (7 December 2026; earlier
-    digests were frozen at `2ce86fb2` and at the listing's reach, 5 December). The composed
-    desks are excluded because a form draws them; every other department's page is compared
-    primitive for primitive, so a change no test names cannot ride along.
-
-    **Re-baselined 19 December 2026** (lane `curated-oracles-repin-1`, audit cluster 2):
-    the 7 December digest was stale before `d8aec9326` — at `883b201f2`, pre-d8a (`1b1fd36b5`)
-    and HEAD the same 19 (1 December) and 20 (30 November) existing pages moved, with
-    byte-identical moved lists, and no template regression is involved (the template fix
-    restored the pre-d8a cheap-day pages; see `page_hashes.json`). The moves are the accepted
-    changes since the digest: the cover's type-front (`4e054d17c`: `13¾ MIN` ->
-    `THIRTY-ONE MINUTES FOR DHRUV`), the editor lead fixes (`69b90f663`, `4782502ee`:
-    contents `13¾ min to read` -> `31 min to read`), and the tables/facts work (news
-    `4 stories · 2 min` -> `17 stories · 18¾ min`). The current paper also prints 35
-    non-composed pages on 1 December and 37 on 30 November where the old digest carried 20 and
-    22, so the baseline now holds every page it compares.
+    order that desk prints them, on one named night (a failure names the night), against the
+    paper as printed when the desk split landed. Re-baselined 19 December 2026 (audit
+    cluster 2: the cover type-front `4e054d17c`, editor lead fixes `69b90f663`/`4782502ee` and
+    tables/facts work moved the 7 December digest). The composed desks are excluded; every
+    other department's page is compared primitive for primitive, so unnamed changes fail.
     """
     frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
     plan = _night(name)
@@ -303,7 +291,6 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
         compared += 1
         if got != want:
             moved.append(f"{name} {key}")
-    # A liveness floor, not a page count: the baseline holds 35 pages for the 1 December night
-    # and 37 for the 30 November one, so a night that compared a handful measured nothing.
+    # why: liveness floor > 15 on the 35/37-page re-baselined oracle · curated-oracles-repin-1
     assert compared > 15, f"{name}: the oracle compared only {compared} pages: it measured nothing"
     assert not moved, f"pages of other desks moved: {moved}"

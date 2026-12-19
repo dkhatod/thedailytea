@@ -101,30 +101,8 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 
 #: The fixture editions, as this tree composes them: page count, the cover's lead kind,
 #: whether page 1 draws a picture, its block ids, and every page's `role:section` label.
-#: r11 FairLand: the end panel now keeps its stated foot air; a panel too tall for the last
-#: body page takes its own back cover. days-quiet (2 -> 3) and material-weekend (8 -> 9) gain
-#: that closing page; no cover or body label moves. Probe: evidence/fair/probe-variety.log.
-#: DK0457 (Cover): the opening index and the rank cell change every cover's `blocks`, and a
-#: commerce item is no longer a feature, so heavy 16 -> 7 and live 50 -> 46 pages. The
-#: type-led fullstory day now opens its lead and draws an Inside plate (50 -> 51 pages).
-#: Probe: evidence/cover/variety-after.txt. Page labels and section order are unchanged.
-# R23 re-pin collision: re-measured on the MERGED tree (PYTHONHASHSEED=0,
-# evidence/merge/probe_variety_union.py). THREE causes on the same fixtures: Keep2's
-# decision-59 host rows, Truth6b's amendment-12 printed figures, and Craft1c's token
-# sheet. The fixture corpus is 58 pages with 6 unnamed body pages on the merged tree.
-#: Amendment 13 §2 and §3: a long article's one cut can continue across pages, and
-#: `desk_for` routes a 15-minute medium to news while a cut long read keeps its pacing.
-#: Re-measured on this merged tree; these are baselines, never targets (module docstring).
-#: Gate 21 (1 Dec), measured on lane/integration-health with
-#: `evidence/integration-health/gen_variety_pins.py` (ids, counts and distances only).
-#: Two causes, both older than this set except where named: the cover now prints a `cast`
-#: row in place of the old `why`/`rank`/`list` trio, which moves EVERY cover's `blocks` and
-#: its lead kind; and ruling 2's precedence (D36) hands the cover to the lead picture when
-#: one passes its floor, so days-heavy and material-morning read `cover-lead`. The
-#: consequence is stated where it is measured: the fixture corpus is now four editions
-#: over five cover shapes, not two over six (test_the_sameness_baseline_holds_for_the_fixtures).
-#: Amendment 20's shorter cuts move no fixture label; two fixtures gain the contents page
-#: the paid sitting buys (days-nopix 7 -> 8, material-weekend 10 -> 11 pages).
+# why: older pin history is in git; fixture pins are baselines on the current paper · curated-oracles-repin-1
+# why: Gate 21 cast row and ruling 2 move cover blocks/lead kinds · curated-oracles-repin-1
 #: Gate 22 (1 Dec), measured on 80a9dbbf with `gen_variety_pins.py`: the page-shapes fit law
 #: landed (d9da2049), so a shape whose ink leaves its box now refuses itself and the desk
 #: prints its next rung. Three fixtures end on a `back-cover:end` page they did not have, the
@@ -132,9 +110,7 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 #: one page longer: the fixture corpus is 63 -> 69 pages and 7 -> 8 unnamed body pages, with
 #: the cover shapes unchanged. More paper, not samer paper: the mean pair grows 0.4365 ->
 #: 0.4437 and the consecutive mean 0.4800 -> 0.4881.
-#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
-#: signatures are identical; these pins predate the Anime/cover changes, so lead kinds, block
-#: ids, page arcs and counts are re-measured on the current tree.
+# why: pre-d8a == HEAD; pins predate cover/Anime changes · curated-oracles-repin-1
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
         15,
@@ -322,10 +298,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 # page counts are the paid sitting's: the two 16 November days print 24 and 29 pages where
 # the pins recorded 14 and 16, and the 28 November pair prints 23 where they recorded 35
 # (a shorter cut per lead, not a dropped paper: 3 contents pages and a colophon are printed).
-#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
-#: signatures are identical; the pins predate the Anime/cover changes and the room-wire days,
-#: so every day shape is re-measured here and room-wire-2026-12-02 (four captures, 2 Dec) is
-#: added as its own entry with its measured shape.
+# why: pre-d8a == HEAD; room-wire-2026-12-02 added · curated-oracles-repin-1
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (
         3,
@@ -406,9 +379,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
 # Direction5 (25 Nov merge): material-weekend's moved notices page takes the fixture mean
 # 0.5373 -> 0.5319 on the merged tree.
 # Gate 22: the fit law's fallback pages take it 0.4365 -> 0.4437 -- the fixtures differ more.
-# Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
-# signatures are identical; the fixture cover/blocks/page-arc changes move the mean 0.4437 ->
-# 0.4515.
+# why: pre-d8a == HEAD; fixture pair mean moved 0.4437 -> 0.4515 · curated-oracles-repin-1
 FIXTURE_MEAN_PAIR = 0.45149853854712824
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
@@ -450,9 +421,7 @@ FIXTURE_MEAN_PAIR = 0.45149853854712824
 #: 16 November days gained; the mean follows 0.4501 -> 0.4800, so the papers are LESS alike
 #: than the pins recorded, which is §2's direction.
 #: Gate 22: the fit law's fallback pages move three pairs again and the mean 0.4800 -> 0.4881.
-#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
-#: signatures are identical; the pairs move with the current pages and the room-wire-2026-12-02
-#: capture adds the live-2026-11-28 -> room-wire pair; the mean moves 0.4881 -> 0.4505.
+# why: pre-d8a == HEAD; room-wire pair added, consecutive mean -> 0.4505 · curated-oracles-repin-1
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.398,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.682,
@@ -499,10 +468,7 @@ CONSECUTIVE_MEAN = 0.4504855578978821
 #: 0.468 -> 0.31, quiet-watching 0.439 -> 0.496, fullstory-live 0.072 -> 0.278.
 #: Gate 22: the fit law's fallback pages move them again -- heavy-reading 0.209 -> 0.229,
 #: morning-weekend 0.31 -> 0.316, quiet-watching 0.496 -> 0.497, fullstory-live 0.278 -> 0.243.
-#: Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
-#: signatures are identical; the cover/fixture changes move all four pairs again --
-#: heavy-reading 0.229 -> 0.21, morning-weekend 0.316 -> 0.255, quiet-watching 0.497 -> 0.516,
-#: fullstory-live 0.243 -> 0.122.
+# why: pre-d8a == HEAD; all four pairs move with the current paper (see worklog) · curated-oracles-repin-1
 PAIRS = {
     ("days-heavy", "days-reading"): 0.21,
     ("material-morning", "material-weekend"): 0.255,
@@ -609,8 +575,7 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     # Gate 22 (1 Dec): the fit law's fallback rungs print six more fixture pages -- three
     # back covers, the heavy day's second notices page and its rundown body page, and one
     # more reading page -- so the corpus is 69 pages and 8 unnamed body pages.
-    # Re-pinned 19 December 2026 (curated-oracles-repin-1, audit cluster 7): pre-d8a and HEAD
-    # agree; the current cover/fixture pages carry 11 unnamed body pages, the corpus still 69.
+    # why: unnamed body pages 8 -> 11, corpus still 69; pre-d8a == HEAD · curated-oracles-repin-1
     assert pages.count("body") == 11, pages
     assert len(pages) == 69
 
