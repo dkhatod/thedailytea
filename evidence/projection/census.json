@@ -337,7 +337,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 623,
+   "lines": 625,
    "tool": "",
    "cls": "different",
    "why": "gate: unmarked comments; exit is verdict"
@@ -910,7 +910,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 688,
+   "lines": 696,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3284,7 +3284,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21388,
+  "explain map": 21680,
   "explain one gate": 1337,
   "tip-audit checks": 97
  },
@@ -3310,7 +3310,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44083,
+  "orphan_lines": 44093,
   "views_without_ir": 0
  }
 }

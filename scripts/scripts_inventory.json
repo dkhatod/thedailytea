@@ -170,7 +170,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 623,
+      "lines": 625,
       "callers": {
         "make": [
           "check-comments",
@@ -182,6 +182,7 @@
           "scripts/tests/test_check_comments.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/projection-layer-design.md"
         ],
@@ -195,7 +196,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "check_doc_citations": {
       "role": "gate",
@@ -1285,7 +1286,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 382,
+      "lines": 385,
       "callers": {
         "make": [],
         "scripts": [
@@ -1418,7 +1419,7 @@
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 273,
+      "lines": 274,
       "callers": {
         "make": [],
         "scripts": [
@@ -2261,7 +2262,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 688,
+      "lines": 696,
       "callers": {
         "make": [
           "land-check",
@@ -4492,6 +4493,7 @@
           "scripts/tests/test_static_delta_latent.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/LANDING.md",
           "docs/harness/STUDIES.md",
           "docs/projection-layer-design.md",

@@ -96,7 +96,7 @@ which is why the name rule alone undercounted the page population.
 
 | Tool | Entry (owned modules) | What it prints | What it reads | Shape today | Measured bytes |
 |---|---|---|---|---|---|
-| **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 51 gates, 117 targets, 38 with an entry, 3 aliases, **76 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 21 388 B map / 1 337 B one gate (`sabotage`) (measured) |
+| **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 51 gates, 117 targets, 38 with an entry, 3 aliases, **76 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 21 680 B map / 1 337 B one gate (`sabotage`) (measured) |
 | **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `cc73f6f5d`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
 | **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 97 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 413 B (measured) |
 | **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `cc73f6f5d`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it, and the range assumes a coworktree-style clean worktree that carries `harness-local/` — a bare `git worktree add` without it gives 7 904 B, below the floor) |
@@ -183,7 +183,7 @@ named patterns.
 | `harness/core/capacity.py` | 608 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 634 | printer | log-lint | — | gate: worklog §10 block rules |
 | `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
-| `scripts/check_comments.py` | 623 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
+| `scripts/check_comments.py` | 625 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
 | `scripts/check_doc_citations.py` | 412 | printer | verify-docs, verify-static-changed | concepts, explain_tables | gate: dead citations; exit is verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: doc lost heading; exit is verdict |
@@ -198,7 +198,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 688 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, receipts, tip_stamps | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 696 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, receipts, tip_stamps | gate runner: land-check sequences the existing verbs |
 | `scripts/land_train.py` | 677 | printer | land-train | budgets, concepts, escalation, tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/obligations_check.py` | 496 | printer | obligations | — | gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict |
@@ -367,7 +367,7 @@ floor):
 
 | Page | Baseline | Note |
 |---|---:|---|
-| explain brief / `--map` | 378 B / 21 388 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
+| explain brief / `--map` | 378 B / 21 680 B | measured and re-measured live by `census.py`; one gate (`sabotage`) 1 337 B |
 | selftest brief / `--full` | 630–858 B / 4 702–5 067 B | observed range across clean worktrees (exit 1, 5 reds): brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound is the green-trial-report reading 630/4 702; `e201aa01f` recorded 5 108 B |
 | tip-audit | 413 B | measured on the `4aee42709` tree (70/70 checks, exit 0, all four wall readings green — exact across clean worktrees in that certificate state; 411 B when a certificate reads `red read`, 409 B when parity is red too) |
 | scorecard `--json` | 8 600–8 710 B | observed range across clean worktrees at the header sha (exit 2; `harness-local/` worklogs move it: 8 704 B here, 8 673 B in a second; assumes a coworktree-style clean worktree — a bare `git worktree add` without `harness-local/` gives 7 904 B) |
@@ -475,7 +475,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 
 1. `scripts/view.py` with `VIEWS` as data and the brief/`--full`/`--json` shape; `make view` target;
    its catalogue row, selftest row and reachable row (the three registrations).
-2. First two views with byte-identity proof: `census` (explain brief 378 B + `--map` 21 388 B) and
+2. First two views with byte-identity proof: `census` (explain brief 378 B + `--map` 21 680 B) and
    `walls` (tip-audit 413 B) — both already have a brief or full page to diff against.
 3. Move the 2 default-page parser sites (`verify_commit.py:316-322`, `ops_page.py:25-26` via
    `scripts/ops.py:227` / `367`) to `--full`/`--json` and prove them red before / green after on the same input.
