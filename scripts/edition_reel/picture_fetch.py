@@ -407,36 +407,40 @@ def _pinned_addresses(host: str, port: int, allow_loopback: bool) -> tuple[str, 
     return tuple(allowed)
 
 
+def _connect_pinned(connection: Any) -> None:
+    port = connection.port or 80
+    last: OSError | None = None
+    for address in _pinned_addresses(connection.host, port, connection._allow_loopback):
+        try:
+            connection.sock = connection._create_connection(
+                (address, connection.port), connection.timeout, connection.source_address
+            )
+            break
+        except OSError as error:
+            last = error
+            if connection.sock is not None:
+                connection.sock.close()
+                connection.sock = None
+    if connection.sock is None:
+        if last is not None:
+            raise last
+        raise _Refusal("fetch-failed")
+    try:
+        connection.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    except OSError as error:
+        if error.errno != errno.ENOPROTOOPT:
+            raise
+    if connection._tunnel_host:
+        connection._tunnel()
+
+
 class _PinnedHTTPConnection(http.client.HTTPConnection):
     def __init__(self, host: str, *args: Any, allow_loopback: bool = False, **kwargs: Any) -> None:
         super().__init__(host, *args, **kwargs)
         self._allow_loopback = allow_loopback
 
     def connect(self) -> None:
-        port = self.port or 80
-        last: OSError | None = None
-        for address in _pinned_addresses(self.host, port, self._allow_loopback):
-            try:
-                self.sock = self._create_connection(
-                    (address, self.port), self.timeout, self.source_address
-                )
-                break
-            except OSError as error:
-                last = error
-                if self.sock is not None:
-                    self.sock.close()
-                    self.sock = None
-        if self.sock is None:
-            if last is not None:
-                raise last
-            raise _Refusal("fetch-failed")
-        try:
-            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        except OSError as error:
-            if error.errno != errno.ENOPROTOOPT:
-                raise
-        if self._tunnel_host:
-            self._tunnel()
+        _connect_pinned(self)
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
@@ -445,9 +449,10 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self._allow_loopback = allow_loopback
 
     def connect(self) -> None:
-        _PinnedHTTPConnection.connect(self)
-        server_hostname = self._tunnel_host or self.host
-        self.sock = self._context.wrap_socket(self.sock, server_hostname=server_hostname)
+        connection: Any = self
+        _connect_pinned(connection)
+        server_hostname = connection._tunnel_host or self.host
+        self.sock = connection._context.wrap_socket(self.sock, server_hostname=server_hostname)
 
 
 class _PinnedHTTPHandler(urllib.request.HTTPHandler):
@@ -467,10 +472,11 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         self.allow_loopback = allow_loopback
 
     def https_open(self, req: urllib.request.Request) -> Any:
+        handler: Any = self
         return self.do_open(
             functools.partial(_PinnedHTTPSConnection, allow_loopback=self.allow_loopback),
             req,
-            context=self._context,
+            context=handler._context,
         )
 
 
