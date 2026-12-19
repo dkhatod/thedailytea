@@ -4313,7 +4313,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "seam_impact": {
       "role": "library",
