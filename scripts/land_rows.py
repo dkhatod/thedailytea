@@ -21,7 +21,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
-from land_suite_config import CORPUS_DIR, CORPUS_RECEIPT  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_DIR,
+    CORPUS_RECEIPT,
+)
 
 
 def _count(value: object) -> int:
@@ -124,8 +127,7 @@ def corpus_receipt_refusal(root: Path, digest: str) -> str:
         return f"{CORPUS_RECEIPT} unreadable ({exc}): run `make land-corpus`"
     if not isinstance(receipt, dict) or not receipt.get("digest") or not receipt.get("sha"):
         return (
-            f"{CORPUS_RECEIPT} names no digest/sha:"
-            " run `make land-corpus` on the repo-context tree"
+            f"{CORPUS_RECEIPT} names no digest/sha: run `make land-corpus` on the repo-context tree"
         )
     hermeticity = receipt.get("hermeticity")
     present = hermeticity.get("present") if isinstance(hermeticity, dict) else None

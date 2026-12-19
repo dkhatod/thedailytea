@@ -257,7 +257,7 @@ def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: 
 def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_corpus_present(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A fresh-clone green receipt says the corpus skips out loud; a corpus-present tree accepts it."""
+    """A fresh-clone green receipt says the corpus skips; a corpus-present tree accepts it."""
     root = _repo(tmp_path)
     receipt = root / land_check.RECEIPT
     good = {

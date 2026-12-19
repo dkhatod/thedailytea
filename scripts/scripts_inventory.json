@@ -2261,7 +2261,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 699,
+      "lines": 676,
       "callers": {
         "make": [
           "land-check",
@@ -2270,6 +2270,7 @@
         ],
         "scripts": [
           "scripts/known_reds.py",
+          "scripts/land_corpus.py",
           "scripts/land_precheck.py",
           "scripts/land_train.py",
           "scripts/tests_cmd.py",
@@ -2309,7 +2310,7 @@
     "land_corpus": {
       "role": "library",
       "owner": "landing",
-      "lines": 144,
+      "lines": 155,
       "callers": {
         "make": [],
         "scripts": [
@@ -2387,7 +2388,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 226,
+      "lines": 288,
       "callers": {
         "make": [],
         "scripts": [
@@ -2395,6 +2396,7 @@
           "scripts/land_corpus.py"
         ],
         "tests": [
+          "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_check_red.py"
         ],
         "docs": [],
@@ -2411,12 +2413,13 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 175,
+      "lines": 176,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/land_check.py",
-          "scripts/land_corpus.py"
+          "scripts/land_corpus.py",
+          "scripts/land_rows.py"
         ],
         "tests": [
           "scripts/tests/test_land_corpus.py",

@@ -901,6 +901,7 @@
    ],
    "importers": [
     "scripts/known_reds.py",
+    "scripts/land_corpus.py",
     "scripts/land_precheck.py",
     "scripts/land_train.py",
     "scripts/tests_cmd.py",
@@ -911,7 +912,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 699,
+   "lines": 676,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2254,8 +2255,8 @@
    ]
   },
   "tip-audit": {
-   "total": 71,
-   "code": 38,
+   "total": 72,
+   "code": 39,
    "docs": 7,
    "tests": 25,
    "records": 1,
@@ -2276,6 +2277,7 @@
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
+    "scripts/land_rows.py",
     "scripts/land_suite_config.py",
     "scripts/land_train.py",
     "scripts/measure.py",
@@ -3285,7 +3287,7 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21414,
+  "explain map": 21401,
   "explain one gate": 1337,
   "tip-audit checks": 97
  },
@@ -3311,7 +3313,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44094,
+  "orphan_lines": 44071,
   "views_without_ir": 0
  }
 }
