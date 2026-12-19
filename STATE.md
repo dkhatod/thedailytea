@@ -32,9 +32,12 @@
   `Tip at end: final sha in the report (this worklog commit + clean-tree rederive stamp commit
   follow)`; pass4 worklog Altitude bullet held "the wall receipt … the outside judge the author
   cannot hand-edit".
-- Pass6 commits (named here from the final STATE commit): docs commit and stamp commit are recorded
-  in the report; the final STATE/context-map commit moves no wall input, so the stamp commit stays
-  current. Clean-tree `uv run python scripts/rederive.py` reports 0 of 4 walls to re-read.
+- Pass6 commits: docs commit `a38120d10` (STATE.md, evidence/context-map.json, pass4 worklog,
+  pass5 worklog, new pass6 worklog — 5 files); stamp commit `5829afbe5` (`scripts/tip_stamps.json`
+  only: scenarios re-read at `a38120d10`, inputs `ec913c43c50ee697`, 6.6 s, 49 cases green; the
+  other three walls kept at their own shas); clean-tree rederive at `5829afbe5` reports 0 of 4
+  walls to re-read; this final STATE/context-map commit moves no wall input, so the stamp stays
+  current. The pass6 branch tip is this commit (`git rev-parse lane/slow-test-timeout-policy-1-pass6`).
 - Pass6 docs-only checks at the final clean tree (shas in the report):
   `make verify-static-changed BASE=8d903f63a` exit 0 docs-only arm — 0 python files differ,
   linters NOT run (NOT MEASURED for lint by design), 17 + 6 inventory tests passed, comments 0
