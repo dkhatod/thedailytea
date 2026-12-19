@@ -25,7 +25,7 @@
 ```
 
 **Wall clock:** 2026-12-19 01:13 -> 02:05 (-05:00) (52 min)   **Commands:** 39 logged   **Guarded seconds:** ~2 100 s of compose/probe
-**Tip at start:** 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0   **Tip at end:** final sha in report (afc6b632a + context map)   **Files touched:** 11 tracked
+**Tip at start:** 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0   **Tip at end:** final sha in report   **Files touched:** 10 tracked
 
 ## 1. Where I started, and why there
 Worktree /tmp/wt-cor1 (`git coworktree add`) from `lane/curated-template-wins-fix-1` @
