@@ -13,7 +13,7 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=29943ebb6", "exit": 0, "why": "green for 2 file(s) against 29943ebb6 in 12.1 s; comments 0 unmarked; sizes 2 changed, 0 over budget; context-map green"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 29943ebb6", "exit": 0, "why": "2 changed file(s) checked, 0 over budget, 0 over ceiling (search.py 344/344)"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "own lane green: §10 and LOG blocks present"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "97/98 pass, 1 red: evidence/suite_green.json stale — lander's receipt (needs make land-suite; wide gate not run in this docs lane)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/97 pass, 1 red: evidence/suite_green.json stale — lander's receipt (needs make land-suite; wide gate not run in this docs lane)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write; uv run python scripts/context_map.py --check", "exit": 0, "why": "context-map written at final tree; --check green"}
 ```
 
