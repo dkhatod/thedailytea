@@ -252,7 +252,7 @@ ignore = [
 "scripts/edition_reel/tests/**" = ["S101"]
 # The page lint is the harness CLI's shape in the backend: stdout is the gate's output,
 # the exit code is its verdict, and there is nothing else to log.
-"backend/app/curated/dev/pagelint.py" = ["T20"]
+"backend/app/curated/probes/pagelint.py" = ["T20"]
 # Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
 "frontend/scripts/**" = ["T20"]
 # The corpus runner's table IS its output: `make scenarios` prints one row per instrument and
@@ -273,7 +273,7 @@ known-first-party = ["app"]
 # `per_rule_ignores` here is a ratchet, not a hiding place: each entry names a
 # module, so any NEW module hitting a rule still turns the night red.
 #
-# DEP001 `compose_days` - `backend/app/curated/dev/real_cache.py` appends
+# DEP001 `compose_days` - `backend/app/curated/probes/real_cache.py` appends
 # scripts/edition_reel to sys.path and imports it lazily; it is this repo's own
 # file, not a distribution.
 # DEP002 `psycopg` - the SQLAlchemy driver is chosen by URL scheme
@@ -442,11 +442,19 @@ forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api"
 [[tool.importlinter.contracts]]
 name = "The curated contracts stand alone"
 type = "forbidden"
-source_modules = ["app.curated.contracts"]
-forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typeset", "app.curated.flow", "app.curated.critic"]
+source_modules = ["app.curated.contracts", "app.curated.runtime"]
+forbidden_modules = [
+  "app.curated.runtime",
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
 
-# The engine's stages reach no app layer. `app.curated.dev` is deliberately not a source module:
-# the dev fixtures read `app.config` and `app.db` (`backend/app/curated/dev/outcomes.py`), the one
+# The engine's stages reach no app layer. `app.curated.probes` is deliberately not a source module:
+# the dev fixtures read `app.config` and `app.db` (`backend/app/curated/probes/outcomes.py`), the one
 # documented exception. The three `app.core` edges are the flow's measured imports, named so a new
 # edge reds; the private names among them are pinned in `backend/tests/test_curated_naming.py`.
 # The `Settings.compose_workers` width the app layer declares (`TDT_COMPOSE_WORKERS`) reaches
@@ -462,6 +470,7 @@ source_modules = [
   "app.curated.flow",
   "app.curated.critic",
   "app.curated.styles",
+  "app.curated.runtime",
 ]
 forbidden_modules = [
   "app.api",

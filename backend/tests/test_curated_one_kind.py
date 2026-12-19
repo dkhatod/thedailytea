@@ -3,7 +3,7 @@
 `critic.rhythm` fails a page of repeated pieces (`rhythm.run`, `rhythm.single_kind`) but used
 to state only one floor: the field of equal sizes (`rhythm.equal_cast`). A flat page whose
 rows differ enough in height to miss the equal band named no floor at all, so
-`flow.arrange._search_crowned` never tried a different shape for it and the reader met the
+`flow.settle.arrange._search_crowned` never tried a different shape for it and the reader met the
 same stack on the next day. The two cases here name the class and its control: a page of
 unequal same-kind rows must be stated apart from an equal cast, and a mixed spread or an
 equal cast must not be named one-kind. The last pair holds the decision owner: the judge
@@ -21,7 +21,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import rhythm as critic_rhythm
 from app.curated.critic.rhythm import score, spreads_of
-from app.curated.flow import arrange
+from app.curated.flow import settle
 from tests.test_curated_critic_fixture import page, plan_of, text
 from tests.test_curated_rhythm import FRAME, STYLE, _grid_page, _mixed_spread, _row
 
@@ -131,8 +131,8 @@ def test_the_crowned_pass_answers_a_one_kind_page_it_can_clear(monkeypatch: Any)
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 178.0 if paper is crowned else 100.0
 
-    monkeypatch.setattr(arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
-    _, composed, _rank = arrange._search_crowned(
+    monkeypatch.setattr(settle.arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
+    _, composed, _rank = settle.arrange._search_crowned(
         STYLE,
         _editorial(),
         {},
@@ -164,8 +164,8 @@ def test_no_named_floor_leaves_the_paper_identical(monkeypatch: Any) -> None:
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 100.0
 
-    monkeypatch.setattr(arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
-    _, composed, rank = arrange._search_crowned(
+    monkeypatch.setattr(settle.arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
+    _, composed, rank = settle.arrange._search_crowned(
         STYLE,
         _editorial(),
         {},

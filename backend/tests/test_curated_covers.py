@@ -14,7 +14,6 @@ import pytest
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, RundownGroup
 from app.curated.contracts.facts import ItemFacts, has_still
-from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow.book import compose, cuts_for, desk_pages
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.cover_air import tail_gap
@@ -24,6 +23,7 @@ from app.curated.flow.furniture.covers import (
     is_quiet_day,
 )
 from app.curated.flow.furniture.head import cover_box
+from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.compose_cache import real_days
 from tests.curated_editor_fixtures import legacy_picture

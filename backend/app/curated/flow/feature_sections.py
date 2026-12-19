@@ -22,7 +22,6 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .block_layout import height_of, render
 from .blocks import BlockContext, is_video
 from .columns import Item
 from .cut_trace import identity as cut_identity
@@ -31,6 +30,7 @@ from .errors import FlowError
 from .exhibit import FRAMES, story_exhibit, story_head
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
+from .measure.block_layout import height_of, render
 from .openers import (
     main_ending,
     main_opener,

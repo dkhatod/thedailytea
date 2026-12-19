@@ -18,8 +18,11 @@ from typing import Any, cast
 import pytest
 
 from app.curated.contracts.style import Style
-from app.curated.dev import real_cache, review
-from app.curated.dev.review import (
+from app.curated.editor import Edition
+from app.curated.errors import Refusal
+from app.curated.flow import FlowError, cuts_for
+from app.curated.probes import real_cache, review
+from app.curated.probes.review import (
     BUNDLES,
     INDEX_NAME,
     ROOT,
@@ -31,9 +34,6 @@ from app.curated.dev.review import (
     index_of,
     write_bundles,
 )
-from app.curated.editor import Edition
-from app.curated.errors import Refusal
-from app.curated.flow import FlowError, cuts_for
 from app.curated.styles import load_style
 from app.curated.typeset import MetricsError, OversetError
 from tests.curated_editor_fixtures import edit, edition, facts
@@ -397,7 +397,7 @@ def test_a_refused_compose_is_a_refusal_with_its_reason(
     def refuse(**_kwargs: Any) -> Any:
         raise error
 
-    monkeypatch.setattr("app.curated.dev.review.compose", refuse)
+    monkeypatch.setattr("app.curated.probes.review.compose", refuse)
     bundle = next(iter(build_fixture_bundles().values()))
     refusals = [frame["refusal"] for frame in bundle["frames"]]
     assert refusals == [str(error)] * 2
@@ -467,7 +467,7 @@ def test_exhibit_refusal_preserves_prose_and_adds_a_structured_cause(
     def refuse(**_kwargs: Any) -> Any:
         raise ExhibitPlateTooTall("private prose")
 
-    monkeypatch.setattr("app.curated.dev.review.compose", refuse)
+    monkeypatch.setattr("app.curated.probes.review.compose", refuse)
     bundle = next(iter(build_fixture_bundles().values()))
     for frame in bundle["frames"]:
         assert frame["refusal"] == "private prose"

@@ -150,7 +150,7 @@ class Settings(ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, Bas
         description="Directory of self-hosted decision models (§12). Post-MVP.",
     )
 
-    # Curated-corpus locations for the dev station (app.curated.dev reads these env vars at
+    # Curated-corpus locations for the dev station (app.curated.probes reads these env vars at
     # import): declared so the TDT_ names are configuration, and a lane can point them at an
     # absent directory (the CI world).
     corpus_dir: Path | None = Field(

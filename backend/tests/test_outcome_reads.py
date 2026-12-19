@@ -5,7 +5,7 @@ rolls back, so the module needs no sweep.
 
 - **One open is one row.** `mark_read` is the only producer the product has, and §7.3's measure
   is a row count: a second row per open inflates it exactly the way a missing writer deflates it.
-- **The read names the feature, its desk and its weight.** `app.curated.dev.outcomes` joins
+- **The read names the feature, its desk and its weight.** `app.curated.probes.outcomes` joins
   `item_reads` to the edition's frozen `composer_plan`; the desk is the one that owns the feature,
   and an unopened feature is reported as unopened rather than dropped.
 
@@ -24,7 +24,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.curated.dev.outcomes import read as read_outcomes
+from app.curated.probes.outcomes import read as read_outcomes
 from app.services.reads import mark_read
 from tests.compose_fixtures import seed_item, seed_profile, seed_source
 from tests.support import make_user

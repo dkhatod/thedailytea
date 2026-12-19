@@ -1,6 +1,6 @@
 """The blind pairwise calibration harness, proved on fixture data.
 
-`dev/pairwise.py` is the tool `critic-calibration-1` runs: counterbalanced blind pairs,
+`probes/pairwise.py` is the tool `critic-calibration-1` runs: counterbalanced blind pairs,
 Bradley-Terry ratings with CIs, inter-rater agreement, rank correlation against badness
 and the walk keys, and per-rule predictiveness. No human data is needed to prove the
 arithmetic; the fixtures here are tiny and their answers hand-checkable.
@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.dev import pairwise
+from app.curated.probes import pairwise
 
 
 def _contest(rater: str, winner: str, loser: str, *, tie: bool = False) -> Any:

@@ -271,7 +271,7 @@ class PhotoSpec(CuratedModel):
 class RoomSpec(CuratedModel):
     """A followed topic as a room: a headline, a counted gauge, ranked rows and a dated axis.
 
-    One procedure draws every room (`flow/room.py`); a desk states which fact ranks its stories,
+    One procedure draws every room (`flow/topic_room.py`); a desk states which fact ranks a story,
     the tiers a night's breadth can take, the type rows its words set in, and the ground its
     sheet stands on. Breadth ranks and sizes the tier; it never headlines (a fact that ranks is
     not a fact that headlines), so the gauge and the outlets line are small by design.

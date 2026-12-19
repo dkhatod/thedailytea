@@ -179,7 +179,7 @@ does not carry (findings and scores are not in the `edition_items` hash).
 
 ### The walk's speed levers (compose-walk-speed-1, 17 Dec 2026)
 
-A compose request keeps one `MeasureMemo` (`backend/app/curated/flow/memo.py`) for its frames:
+A compose request keeps one `MeasureMemo` (`backend/app/curated/runtime/memo.py`) for its frames:
 content-keyed composes, exact identity-keyed block/brief/band measures, one
 `Candidate.identity()` per distinct printed shape, a bounded per-process facts memo, and a
 bounded identity memo on `state_breaks`. The measured stores are true LRUs (oldest entry
@@ -190,7 +190,7 @@ regressing), so the tree keeps only the proven non-performance parts below. The 
 `axis_findings` runs once per frame on the paper that prints (inside
 `settle_winner`, before the walk's trace) and a hand-drawn frame's colophon is appended once, on
 the settled paper. Independent trials (scale steps, fill rungs, axis trials, editor alternates)
-fan out through `backend/app/curated/fanout.py` over forked copies of the warm worker process,
+fan out through `backend/app/curated/runtime/fanout.py` over forked copies of the warm worker process,
 collected in the walk's order and reaped in `finally`; a child answers within `RECV_TIMEOUT_S`
 (`TimeoutError`) and no child outlives the parent (daemons). Width cannot move the printed
 paper (`test_curated_flow_fanout.py::test_width_invariance_is_an_invariant_for_the_walk`, widths

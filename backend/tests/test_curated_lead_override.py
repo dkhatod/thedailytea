@@ -27,7 +27,7 @@ import pytest
 from app.curated.contracts.editorial import Favourites
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor.constants import PRESETS
-from app.curated.editor.plan import _placements, items_by_id, make_plan, make_plan_set
+from app.curated.editor.edition_plan import _placements, items_by_id, make_plan, make_plan_set
 from app.curated.editor.types import Edition, History
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, facts

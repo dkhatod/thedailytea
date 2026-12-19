@@ -97,7 +97,7 @@ def test_a_frame_the_style_does_not_draw_is_a_gap_not_a_crash(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A typo'd `--frames` exits 2 naming the frames it could draw; a crash would read as red."""
-    from app.curated.dev.review import CORPUS
+    from app.curated.probes.review import CORPUS
 
     if not (CORPUS / f"{page_hashes.CHEAP_DAYS[0]}.json").is_file():
         pytest.skip(REASON)
@@ -145,7 +145,7 @@ def test_an_entry_added_or_removed_is_named() -> None:
 
 def test_the_three_cheap_days_still_hash_to_their_baseline() -> None:
     """The golden-hash gate: any composition change is deliberate, or this is red and names it."""
-    from app.curated.dev.review import CORPUS
+    from app.curated.probes.review import CORPUS
 
     absent = [day for day in page_hashes.CHEAP_DAYS if not (CORPUS / f"{day}.json").is_file()]
     if absent:

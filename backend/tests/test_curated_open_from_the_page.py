@@ -150,7 +150,7 @@ def test_a_feature_pages_title_card_names_the_film_it_opens() -> None:
     A second consumer of the one rule a head states, in another form: the feature page draws
     its display type by hand (`feature_page._text`) where a head renders a style block.
     """
-    from app.curated.editor.plan import make_plan
+    from app.curated.editor.edition_plan import make_plan
     from app.services.curated_compose import compose_plans
     from tests.wall_fixtures import FORM_DESK, videos, walled_style
 

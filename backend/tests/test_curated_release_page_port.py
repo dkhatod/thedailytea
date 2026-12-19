@@ -48,7 +48,7 @@ def test_the_count_line_counts_typed_batches_and_uses_words() -> None:
 
 
 def test_the_watching_look_is_a_dark_page_palette() -> None:
-    from app.curated.flow.plan import palette_for_look
+    from app.curated.flow.plan_assemble import palette_for_look
 
     look = STYLE.look("watch")
     assert look is not None
@@ -293,7 +293,7 @@ def test_two_aired_episodes_of_one_show_reach_the_drawer_as_one_band() -> None:
 
 def test_a_show_without_any_cover_prints_band_art_at_its_own_size() -> None:
     """No cover anywhere means honest band art, not an empty half page or a stand-in."""
-    from app.curated.editor.plan import make_plan
+    from app.curated.editor.edition_plan import make_plan
     from app.services.curated_compose import compose_plans
     from tests.test_curated_anime_look import TITLE, _entries
 

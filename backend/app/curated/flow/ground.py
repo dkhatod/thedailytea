@@ -21,7 +21,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .folios import clear_folios_under_plates, refolio
-from .plan import palette_for_look
+from .plan_assemble import palette_for_look
 from .style_findings import with_style_findings
 
 

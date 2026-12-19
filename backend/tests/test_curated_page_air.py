@@ -9,7 +9,7 @@ A page may carry air only when it says so (`air`), which is how a cover or a del
 page states the intent; every other page either fills its foot, fills the air with a band, or is
 not opened.
 
-The measure is `app.curated.flow.page_air` (`tests.page_air` re-reads it), one instrument for
+The measure is `app.curated.flow.pages.page_air` (`tests.page_air` re-reads it), one instrument for
 these fixture arms, the frame arm and the two measured nights: a share of the page the style's
 own frame says it is, never of a literal, and the style's own `page.slack_max_share` row as the
 floor. A page the ladder cannot serve is this measure's, not the ladder's — `page_end_hole`

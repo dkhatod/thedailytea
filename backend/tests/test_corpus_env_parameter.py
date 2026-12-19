@@ -18,8 +18,8 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
 PROBE = (
-    "from app.curated.dev.day_source import MEASURED;"
-    "from app.curated.dev.review import CORPUS, REFETCHED;"
+    "from app.curated.probes.day_source import MEASURED;"
+    "from app.curated.probes.review import CORPUS, REFETCHED;"
     "import sys; sys.stdout.write(f'{CORPUS}\\n{REFETCHED}\\n{MEASURED}')"
 )
 

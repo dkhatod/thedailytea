@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from itertools import pairwise
 
-from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.flow import compose
+from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.styles import load_style
 
 MIN_GAP_PX = 8

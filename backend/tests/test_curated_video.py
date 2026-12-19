@@ -22,9 +22,9 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan
-from app.curated.dev.review import CORPUS, _real_days
 from app.curated.flow import compose
 from app.curated.flow.pieces import length_label
+from app.curated.probes.review import CORPUS, _real_days
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 

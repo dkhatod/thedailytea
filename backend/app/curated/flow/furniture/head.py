@@ -26,7 +26,7 @@ from app.curated.typeset import Cut
 from ..blocks import Part
 from ..errors import FlowError
 from ..keyed import Keyed
-from ..write import parts_primitives
+from ..page_primitives import parts_primitives
 from .page import render
 from .words import edition_words
 
@@ -246,7 +246,7 @@ def _furnished(
     above: list[Primitive] = []
     # `page_names` reads this module's folio, so the section names come in at call time:
     # a module-level import would stand the two modules on each other's import line.
-    from ..page_names import section_label, section_name
+    from ..pages.page_names import section_label, section_name
 
     # A page the pour opened by overflow names no section of its own: it continues the page
     # before it, and its head says so (`carried`) instead of printing a rule with no words.

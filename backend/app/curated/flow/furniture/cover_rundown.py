@@ -16,8 +16,8 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
 from ..blocks import Part
+from ..measure.block_layout import height_of
 from ..pieces import item_words
 from .cover_air import breathe
 from .head import PageBox

@@ -58,7 +58,7 @@ def _body(paper):
 
 @requires_corpus
 def test_one_day_loader_names_only_the_day_it_was_asked_for() -> None:
-    from app.curated.dev.review import one_day_plans
+    from app.curated.probes.review import one_day_plans
 
     days = one_day_plans("watching-2026-11-15")
     assert [name for name, _, _ in days] == ["watching-2026-11-15"]
@@ -66,7 +66,7 @@ def test_one_day_loader_names_only_the_day_it_was_asked_for() -> None:
 
 
 def test_a_new_axis_is_refused_when_a_first_tier_key_worsens() -> None:
-    from app.curated.flow.search import accepts
+    from app.curated.flow.candidate_walk import accepts
 
     incumbent = _rank()
     trial = _rank(passing=0.9, form=1.0)
@@ -74,7 +74,7 @@ def test_a_new_axis_is_refused_when_a_first_tier_key_worsens() -> None:
 
 
 def test_a_new_axis_wins_within_the_edition_cost_tolerance() -> None:
-    from app.curated.flow.search import accepts
+    from app.curated.flow.candidate_walk import accepts
 
     incumbent = _rank()
     within = _rank(cost=-10.5, form=1.0)
@@ -85,8 +85,8 @@ def test_a_new_axis_wins_within_the_edition_cost_tolerance() -> None:
 
 @requires_corpus
 def test_a_one_form_day_keeps_its_body_and_names_the_new_findings(monkeypatch) -> None:
-    from app.curated.dev.review import one_day_edition
-    from app.curated.editor.plan import make_plan_set
+    from app.curated.editor.edition_plan import make_plan_set
+    from app.curated.probes.review import one_day_edition
 
     monkeypatch.setattr(book, "_cost", lambda *args, **kwargs: 1.0)
     day = one_day_edition("quiet-2026-11-10", desks=True)
@@ -117,7 +117,7 @@ def test_a_one_form_day_keeps_its_body_and_names_the_new_findings(monkeypatch) -
 
 
 def test_a_rundown_only_day_has_an_incumbent_without_a_lead() -> None:
-    from app.curated.editor.plan import make_plan_set
+    from app.curated.editor.edition_plan import make_plan_set
     from tests.curated_editor_fixtures import facts
 
     style = load_style()
@@ -129,7 +129,7 @@ def test_a_rundown_only_day_has_an_incumbent_without_a_lead() -> None:
 
 
 def test_a_second_form_wins_when_the_judge_prefers_it(monkeypatch) -> None:
-    from app.curated.editor.plan import make_plan_set
+    from app.curated.editor.edition_plan import make_plan_set
 
     monkeypatch.setattr(book, "_cost", lambda *args, **kwargs: 1.0)
     items = [_programme_item("ep-1", 1, 9), _programme_item("ep-2", 2, 9)]
@@ -173,9 +173,9 @@ def test_a_weaker_cover_the_judge_prefers_does_not_demote_the_day(monkeypatch) -
     (`assert 'sections' in ['video-lead']`), not a regression in the walk. The day still
     admits `sections` -- the refusal is the axis's, not the chooser's.
     """
-    from app.curated.dev.review import one_day_edition
-    from app.curated.editor.plan import make_plan_set
+    from app.curated.editor.edition_plan import make_plan_set
     from app.curated.flow.furniture.covers import covers_for, lead_family
+    from app.curated.probes.review import one_day_edition
 
     monkeypatch.setattr(book, "_cost", lambda *args, **kwargs: 1.0)
     day = one_day_edition("watching-2026-11-15", desks=True)
@@ -202,9 +202,9 @@ def test_a_weaker_cover_the_judge_prefers_does_not_demote_the_day(monkeypatch) -
 
 @requires_corpus
 def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
-    from app.curated.dev.review import one_day_edition
     from app.curated.flow.composition import render_composition
     from app.curated.flow.form_marks import apply_form_marks
+    from app.curated.probes.review import one_day_edition
     from app.services.curated_compose import compose_plans
 
     day = one_day_edition("watching-2026-11-28", desks=True)

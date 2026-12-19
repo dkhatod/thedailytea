@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.dev import review
+from app.curated.probes import review
 
 CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "nightly"
 

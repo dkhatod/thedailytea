@@ -50,7 +50,7 @@ from fontTools.varLib import instancer
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.curated.typeset import coverage as coverage_sets  # noqa: E402
+from app.curated.typeset import glyph_coverage as coverage_sets  # noqa: E402
 
 OUT_FONTS = ROOT / "frontend" / "static" / "fonts" / "curated"
 OUT_TABLES = ROOT / "backend" / "app" / "curated" / "typeset" / "metrics"
@@ -97,7 +97,7 @@ CUTS: list[tuple[str, str, int, str, float | None, str]] = [
     ("shippori-mincho-kana-400", "shippori-mincho", 400, "normal", None, "kana"),
 ]
 
-#: The coverage a cut is subset to (`app.curated.typeset.coverage`). `latin` is Google's
+#: The coverage a cut is subset to (`app.curated.typeset.glyph_coverage`). `latin` is Google's
 #: `latin` and `latin-ext` ranges; `kana` is the kana, the Japanese punctuation and ASCII,
 #: which is what a Japanese title's *kana* needs. A kanji is not in it: the edition's own
 #: kanji are cut per edition (`app.curated.typeset.native_face`), because a title in two

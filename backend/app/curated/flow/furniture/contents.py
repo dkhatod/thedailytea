@@ -51,9 +51,9 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed
+from ..measure.block_layout import height_of
 from ..pieces import item_words
 from .contents_extras import extras
 from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines

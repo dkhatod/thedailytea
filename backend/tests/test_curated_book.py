@@ -85,8 +85,8 @@ def test_the_phone_sets_each_role_from_its_own_cell() -> None:
     frame and compares them with the SHEET's own cells: no factor, no rounding, no default.
     """
     from app.curated.contracts.tokens import TokenSheet
-    from app.curated.flow.block_layout import render
     from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.measure.block_layout import render
     from app.curated.flow.pieces import body_items, item_words
 
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS["reading"])

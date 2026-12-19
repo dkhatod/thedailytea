@@ -147,8 +147,8 @@ def test_a_whole_article_keeps_the_pairing_row_it_has() -> None:
 
 def test_a_short_entry_in_the_rundown_prints_the_same_sentence() -> None:
     """The day with a short entry in its rundown; check the printed page, not the plan."""
-    from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
     from app.curated.flow import compose
+    from app.curated.probes.fixture_inputs import fixture_editions, fixture_facts
 
     pool = fixture_facts()
     short = build_facts(short_version())
@@ -182,8 +182,8 @@ def test_a_short_entry_in_the_rundown_prints_the_same_sentence() -> None:
 
 def test_the_legacy_remainder_rows_stack_instead_of_overprinting() -> None:
     """Decision 29: the legacy paper retires after r11, but must not ship broken."""
-    from app.curated.dev.review import _real_days
     from app.curated.flow import compose
+    from app.curated.probes.review import _real_days
 
     days = [day for day in _real_days() if day[0].startswith("live")]
     if not days:

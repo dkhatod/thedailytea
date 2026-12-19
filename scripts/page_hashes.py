@@ -197,7 +197,7 @@ def compose_day(
     cache would only hide which compose a hash came from; `--days` may still name a heavy night,
     at the minutes the module doc states.
     """
-    from app.curated.dev.review import CORPUS, one_day_edition
+    from app.curated.probes.review import CORPUS, one_day_edition
     from app.curated.styles import load_style
     from app.services.curated_compose import compose_plans
 

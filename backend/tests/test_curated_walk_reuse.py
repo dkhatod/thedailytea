@@ -24,8 +24,8 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.common import Reason
-from app.curated.flow import arrange, arrangement_offer, axes, search
-from app.curated.flow.templates import CROWNED_CAST
+from app.curated.flow import axes, candidate_walk, settle
+from app.curated.flow.page_templates import CROWNED_CAST
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
@@ -94,7 +94,7 @@ def test_the_walk_composes_no_candidate_at_a_step_it_composed_already(
         return 1.0 if step == STEPS[-1] else 100.0
 
     monkeypatch.setattr(axes, "trials", counting_trials)
-    composed = arrange.walked(
+    composed = settle.arrange.walked(
         style=style,
         plan=plan,
         facts=facts,
@@ -112,9 +112,9 @@ def test_the_walk_composes_no_candidate_at_a_step_it_composed_already(
     assert CROWNED_CAST in composed.candidate.templates.values(), composed.candidate
     assert composed.step == STEPS[-1], (composed.step, STEPS[-1])
 
-    arrangements = len(search.candidates(plan, style))
-    declined = len(arrangement_offer.arrangement_offers(plan, style)) - arrangements
-    family = sum(len(names) for names in search.templates_for(plan).values())
+    arrangements = len(candidate_walk.candidates(plan, style))
+    declined = len(settle.arrangement_offer.arrangement_offers(plan, style)) - arrangements
+    family = sum(len(names) for names in candidate_walk.templates_for(plan).values())
     counted = seen_at_axes[0] + (declined + family) * len(STEPS)
     expected = int((counted + len(STEPS)) * 0.10)  # the reused crown walk still counts
     assert allowance == [expected], (allowance, expected)
@@ -132,8 +132,8 @@ def test_the_tie_duplicate_arrangement_offer_is_not_offered_and_the_budget_holds
     facts = {item.item_id: item for item in day.pool}
     paper = plan_of([page(1)])
 
-    offers = arrangement_offer.arrangement_offers(plan, style)
-    walked_maps = search.candidates(plan, style)
+    offers = settle.arrangement_offer.arrangement_offers(plan, style)
+    walked_maps = candidate_walk.candidates(plan, style)
     assert any("brief_columns" in one.values() for one in offers), offers
     assert not any("brief_columns" in one.values() for one in walked_maps), walked_maps
     assert len(walked_maps) == 1, walked_maps
@@ -159,7 +159,7 @@ def test_the_tie_duplicate_arrangement_offer_is_not_offered_and_the_budget_holds
         return (1.0, 1.0, 1.0, 0.0, 1.0)
 
     monkeypatch.setattr(axes, "trials", counting_trials)
-    composed = arrange.walked(
+    composed = settle.arrange.walked(
         style=style,
         plan=plan,
         facts=facts,
@@ -170,11 +170,11 @@ def test_the_tie_duplicate_arrangement_offer_is_not_offered_and_the_budget_holds
         cost=cost,
         judge=judge,
     )
-    family = sum(len(names) for names in search.templates_for(plan).values())
+    family = sum(len(names) for names in candidate_walk.templates_for(plan).values())
     declined = len(offers) - len(walked_maps)
     expected = int((len(walked_maps) + declined + family) * len(TIE_STEPS) * 0.10)
     assert counts["composes_before_axes"] == len(walked_maps) * len(TIE_STEPS), counts
     assert allowance == [expected], (allowance, expected)
-    chosen = next(one for one in composed.paper.findings if one.code == arrange.CHOSEN)
+    chosen = next(one for one in composed.paper.findings if one.code == settle.arrange.CHOSEN)
     tried = str(chosen.params["tried"])
     assert "brief_columns" not in tried, tried

@@ -1,7 +1,7 @@
 """The page end's furniture and the drop cap that opens a read (NR1f/NR1g, owner D170/D185).
 
 The drop cap is a typographer's measure: its ink spans `initial_lines` body lines, by the face's
-own cap-height metric (`flow.block_text._initial_font_px`), and a paragraph that opens on a
+own cap-height metric (`flow.measure.block_text._initial_font_px`), and a paragraph that opens on a
 quotation mark takes none (`flow.pieces`' `cap_index`). These are the fixture that proves the 'L'
 the handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
 """
@@ -16,12 +16,12 @@ from pydantic import ValidationError
 from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
-from app.curated.dev.review import one_day_plans
-from app.curated.flow import book, page_end
-from app.curated.flow.book import cuts_for
-from app.curated.flow.page_offers import own_picture
+from app.curated.flow.book import compose, cuts_for
+from app.curated.flow.page_primitives import column_primitives
+from app.curated.flow.pages import page_end
+from app.curated.flow.pages.page_offers import own_picture
 from app.curated.flow.pieces import body_items
-from app.curated.flow.write import column_primitives
+from app.curated.probes.review import one_day_plans
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_fixture import load_editions, load_facts
@@ -514,7 +514,7 @@ def test_the_non_desk_walk_hands_the_page_end_one_cache_per_request(monkeypatch)
     plan = next(one for one in load_editions() if one.edition_id == "days-reading")
     plan = plan.model_copy(update={"desks": ()})
     facts_by_id = load_facts()
-    book.compose(
+    compose(
         style=STYLE,
         plan=plan,
         facts=facts_by_id,
@@ -543,7 +543,7 @@ def test_the_non_desk_compose_reads_each_blurb_once(monkeypatch) -> None:
 
     monkeypatch.setattr(page_end, "blurb_of", counting)
     _, plan, pool = one_day_plans("live-2026-11-16", directory=CORPUS, desks=False)[0]
-    paper = book.compose(
+    paper = compose(
         style=STYLE,
         plan=plan,
         facts={item.item_id: item for item in pool},

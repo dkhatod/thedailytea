@@ -207,7 +207,7 @@ the owner preferred.
 *cut* carries one, so the paper said nothing about the pages that closed without it: on
 `day-2026-12-01` a4 p21 (an uncut read's last words, **479 px** of foot slack) and p28 (a briefing's
 last row and its picture, **539 px**) were never offered balance, coda, their own picture, the band or
-stated air. The constraint is page-level, not story-level, and `flow/page_end_hole.py` owns the
+stated air. The constraint is page-level, not story-level, and `flow/pages/page_end_hole.py` owns the
 predicate because `page_end.py` is 670 lines against the 700 ceiling ([composition engine](composition-engine.md#10-the-pages-end)).
 Measured with one compose per frame: badness a4 **123 547.9 → 94 498.2 (−23.5 %)**, phone
 **131 803.1 → 89 546.3 (−32.1 %)**; p28's foot slack **539 → 18 px** with the news desk's five
@@ -282,8 +282,8 @@ rule covers what the gate cannot read.
 
 **Provisional — the curated fan-out reads `Settings.compose_workers` through one named `app.config`
 edge (17 December 2026).** The `TDT_COMPOSE_WORKERS` width setting is declared in `app.config` and
-read lazily by `app.curated.fanout` (`resolve_width`), so the merged curated contracts name
-`app.curated.fanout -> app.config` as their one `app.config` ignore; every other curated module
+read lazily by `app.curated.runtime.fanout` (`resolve_width`), so the merged curated contracts name
+`app.curated.runtime.fanout -> app.config` as their one `app.config` ignore; every other curated module
 still reaches no app layer. The telemetry contract stays alongside them. *Provisional:* moving the
 width read into `app/services/curated_compose.py` re-opens the exception; change it there and drop
 the ignore.

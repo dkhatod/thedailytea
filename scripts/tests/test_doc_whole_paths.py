@@ -86,12 +86,12 @@ def test_a_whole_path_in_an_operator_page_is_read_too(check: Any, tmp_path: Path
 def test_the_whole_path_rule_reads_a_record_and_not_a_shorthand(check: Any, tmp_path: Path) -> None:
     """Positive control for scope, both halves on one tree.
 
-    `flow/pour.py` is a doc's shorthand, resolved by basename, and it must stay no finding. A page
+    `flow/pour/pour.py` is a doc's shorthand, resolved by basename, and must stay no finding. A page
     outside the records keeps the old leniency, so the rule did not quietly turn every prose
     `something.py` in `docs/` into a citation: only a written location is held to being one.
     """
-    write(tmp_path, "backend/app/curated/flow/pour.py", "x = 1\n")
-    doc(tmp_path, "the pour (`flow/pour.py`) and `backend/app/core/sources/names.py`")
+    write(tmp_path, "backend/app/curated/flow/pour/pour.py", "x = 1\n")
+    doc(tmp_path, "the pour (`flow/pour/pour.py`) and `backend/app/core/sources/names.py`")
     write(
         tmp_path, "docs/notes.md", "# Notes\n\nthe resolver (`backend/app/core/sources/names.py`)\n"
     )

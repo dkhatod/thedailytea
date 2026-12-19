@@ -10,11 +10,11 @@ from typing import Any
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan
 
-from .block_layout import height_of
 from .desks import format_spec
 from .exhibit import Exhibit, suite_exhibit
 from .exhibit_guard import prints_as_feature as _prints_as_feature
 from .furniture.head import inset
+from .measure.block_layout import height_of
 from .more_entries import _pool
 from .printed import PrintedIds
 from .row import preview_grid

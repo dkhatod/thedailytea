@@ -32,7 +32,7 @@ def test_a_real_plan_build_loads_nothing_outside_the_stages(
 
     A closure computed from source cannot see an `import` inside a function; `sys.modules` can.
     """
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     review.one_day_edition("quiet-2026-11-10", desks=True)
     loaded = {name for name in sys.modules if name.startswith("app.curated")}
@@ -49,8 +49,8 @@ def test_a_real_compose_loads_nothing_outside_the_stages() -> None:
     closure cannot see, and a stale compose is the worst failure the reel can have.
     """
     from app.curated.critic.rhythm import score as rhythm_score
-    from app.curated.dev import review
     from app.curated.flow import book
+    from app.curated.probes import review
     from app.curated.styles import load_style
 
     _day, plan, pool = next(

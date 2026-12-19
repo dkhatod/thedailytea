@@ -192,7 +192,7 @@ def test_the_real_anthropic_transcript_leaves_long_reads() -> None:
     import json
     from pathlib import Path
 
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     corpus = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "nightly"
     raw = json.loads((corpus / "day-2026-11-28.json").read_text())

@@ -21,7 +21,7 @@ from app.curated.critic import readings, report, rhythm
 from app.curated.critic.checks import Judge
 from app.curated.critic.rules import check as check_rows
 from app.curated.critic.rules import text as text_rules
-from app.curated.flow import compose_settle, search
+from app.curated.flow import candidate_walk, compose_settle
 from app.curated.flow.choices import Candidate, Composed
 from tests.test_curated_critic_fixture import (
     LEFT,
@@ -190,7 +190,7 @@ def test_the_rank_tuple_does_not_include_badness() -> None:
     editorial = editorial_of()
     numbers = rhythm.score(world.plan, FRAME)
     candidate = Candidate({}, {}, {}, editorial)
-    _, rank = search.rank(
+    _, rank = candidate_walk.rank(
         STYLE,
         editorial,
         {},

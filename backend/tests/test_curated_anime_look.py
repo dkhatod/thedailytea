@@ -14,7 +14,7 @@ from typing import Any, cast
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, EntryRelation
 from app.curated.editor.dedup import catalog_key
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.facts.franchise import canonical_id
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans

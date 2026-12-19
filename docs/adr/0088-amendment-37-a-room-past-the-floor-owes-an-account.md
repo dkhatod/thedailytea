@@ -12,7 +12,7 @@
 ## Context
 
 The page kit states a floor: "a trailing room above `pour.max_trailing_slack_px` is a gap the
-reader sees, not air" (§7.5, read by `flow/pour_section.py` in `_stands_hollow` and
+reader sees, not air" (§7.5, read by `flow/pour/pour_section.py` in `_stands_hollow` and
 `_fills_large_room`). The number lived only as a `.get(..., "220")` default in those two
 functions: no style stated it, no rule read it, and nothing could fail on it.
 
@@ -31,7 +31,7 @@ recommended the rejected page.
 ## Decision
 
 1. **The style states the floor.** `pour.max_trailing_slack_px` joins `pour.fill_floor` in the
-   style's labels at 220. `flow/pour_section.py`'s two readers take the label and fall back to
+   style's labels at 220. `flow/pour/pour_section.py`'s two readers take the label and fall back to
    one named constant, so the number has one owner.
 2. **A rule asks for the account, on two measures.** `critic/rules/space.py::room` runs as
    `room` in `RULES` and names `room.unexplained {slack_px, hole_px, floor_px, cause}` where

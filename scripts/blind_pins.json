@@ -1,12 +1,9 @@
 {
-  "pinned": 14,
+  "pinned": 13,
   "note": "One row per python file no selector rung reaches: no static importer, not a conftest, not a test helper in a test directory, not a declared load site, not matched by a [[visibility.data_edges]] row. scripts/tests/test_blind_inventory.py walks the selector's own graph and fails on a new blind file (declare its real consumer in harness/harness.toml [[visibility.data_edges]], or pin it here with a reason) and on a stale row (delete it and lower `pinned`). The list may only shrink: a row is a named gap, never a place to park a new module.",
   "reasons": {
     ".agents/skills/blank-page/scripts/find_refs.py": {
       "why": "a skill's helper script; no repo recipe, workflow or test names or runs it"
-    },
-    "backend/app/curated/dev/rhythm.py": {
-      "why": "a dev measure CLI (`uv run python -m app.curated.dev.rhythm`) that scripts/measure.py names as a reporter; no pytest runs it"
     },
     "backend/app/curated/flow/composition_text.py": {
       "why": "no importer in code or tests (backend/vulture_baseline.txt records its unused parts); dead code belongs to a deletion lane"

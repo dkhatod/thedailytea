@@ -16,7 +16,7 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_route import FORM_REASON_CODES
 from app.curated.contracts.page_plan import Primitive, TextLine
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.editor.route import require_form_reasons
 from app.curated.facts.pictures import sized
 from app.curated.flow.form_method import house_night

@@ -9,9 +9,9 @@ from functools import cache
 import pytest
 
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.dev import review
-from app.curated.dev.editors_read import editors_read
 from app.curated.flow import cuts_for
+from app.curated.probes import review
+from app.curated.probes.editors_read import editors_read
 from app.curated.styles import load_style
 
 pytestmark = pytest.mark.slow

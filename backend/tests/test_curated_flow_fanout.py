@@ -14,9 +14,9 @@ from typing import Any, cast
 
 import pytest
 
-from app.curated import fanout
-from app.curated.flow import fill_ladder, search
+from app.curated.flow import candidate_walk, fill_ladder
 from app.curated.flow.book import compose as compose_book
+from app.curated.runtime import fanout
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
 from tests.curated_editor_fixtures import facts as fact
@@ -53,7 +53,7 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
     style_any: Any = None
     frame_any: Any = None
     cand_any: Any = object()
-    serial = search.best_at(
+    serial = candidate_walk.best_at(
         style_any, style_any, {}, {}, frame_any, steps, cand_any, compose_at, cost
     )
     made.clear()
@@ -77,7 +77,7 @@ def test_the_scale_walk_batches_steps_and_keeps_the_styles_order() -> None:
         return charges, chosen[1], chosen[0], chosen[2]
 
     cast(Any, compose_at).batch = batch
-    batched = search.best_at(
+    batched = candidate_walk.best_at(
         style_any, style_any, {}, {}, frame_any, steps, cand_any, compose_at, cost
     )
     assert serial == batched == (0.5, 0.5)
@@ -188,7 +188,7 @@ def _settings(**overrides: Any) -> Any:
 def test_the_rung_is_the_capacity_table_with_no_env_or_setting(monkeypatch) -> None:
     """Env unset on the default rung (`laptop-shared`, max_njobs 2) resolves two workers.
 
-    Reverting `_capacity_width` to `parents[4]` finds no harness table and returns serial.
+    Reverting `_capacity_width` to `parents[3]` finds no harness table and returns serial.
     """
     monkeypatch.delenv(fanout.ENV, raising=False)
     monkeypatch.delenv("TDTOBS_PROFILE", raising=False)
@@ -220,7 +220,7 @@ def test_a_settings_value_reaches_the_executor_and_env_overrides_it(monkeypatch)
 
 def test_the_walk_serial_fallback_gives_the_same_paper_as_the_batch() -> None:
     """A direct caller's compose carries no `.batch`: the walk measures serially, same paper."""
-    from app.curated.flow import arrange
+    from app.curated.flow import settle
     from tests.test_curated_critic_fixture import FRAME, page, plan_of
 
     style = load_style()
@@ -240,7 +240,7 @@ def test_the_walk_serial_fallback_gives_the_same_paper_as_the_batch() -> None:
         return (1.0, 1.0, 1.0, 0.0, 1.0)
 
     def measure(compose):
-        return arrange.walked(
+        return settle.arrange.walked(
             style=style,
             plan=plan,
             facts=facts,
@@ -396,8 +396,8 @@ def test_a_child_exit_raises_and_still_reaps(monkeypatch) -> None:
 
 
 def test_arrange_identity_is_asked_once_per_request(monkeypatch) -> None:
-    from app.curated.flow import memo as memo_mod
     from app.curated.flow.choices import Candidate
+    from app.curated.runtime import memo as memo_mod
 
     style = load_style()
     day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})

@@ -15,7 +15,7 @@ did not:
   orphan is a finding by page and by slack today. Nothing in the plan said so, which is why a
   lane reading the record saw silence.
 
-The law (`app.curated.flow.page_air`) reads the same room off the sheet and names the same page.
+The law (`app.curated.flow.pages.page_air`) reads the same room off the sheet, names the same page.
 The three arms below are the ones that cannot be forged: a page built by hand with the defect
 and nothing else, the two real nights, and the style row alone moving the answer.
 """
@@ -30,8 +30,8 @@ from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, 
 from app.curated.contracts.style import Style
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.space import room
-from app.curated.flow.page_air import law_share, unstated_air
-from app.curated.flow.page_end_hole import page_holes, unserved
+from app.curated.flow.pages.page_air import law_share, unstated_air
+from app.curated.flow.pages.page_end_hole import page_holes, unserved
 from app.curated.styles import load_style, style_document
 
 STYLE = load_style()

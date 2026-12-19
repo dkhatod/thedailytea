@@ -10,7 +10,7 @@
 - **Deciders:** the owner (rulings cited below); proposal by the ONE JUDGE design lane
 - **Related:** ADR-0088 and amendments 10, 11, 15;
   `harness-local/agent-workflow/evidence/composition-audit/DECISIONS.md` rows #1, #7, #8, #15, #17;
-  `docs/curated-edition-design.md` §2, §7.1, §15; `flow/arrange.py`, `critic/rhythm.py`;
+  `docs/curated-edition-design.md` §2, §7.1, §15; `flow/settle/arrange.py`, `critic/rhythm.py`;
   `harness-local/agent-workflow/art-exploration-method.md` §12.
 - **Merge order:** after amendment 15. The J5 build carries this tracked draft with its code;
   the owner accepts or amends it before merge.
@@ -40,7 +40,7 @@ form every time.
    incumbent and kept only on a strict rank improvement; no product of dimensions is composed.
 
 2. **Admissible sets with reasons.** `editor/route.py::select_routes`,
-   `editor/plan.py::eligible_leads`, `editor/plan_set.py::make_plan_set` and
+   `editor/edition_plan.py::eligible_leads`, `editor/plan_set.py::make_plan_set` and
    `flow/furniture/covers.py::covers_for` emit every choice their existing rules allow, each with
    `{kind, code, params}` reasons. The first-match functions remain wrappers for callers that
    need one answer. A new reason code gains a sentence in the style's `words.json` and a
@@ -64,7 +64,7 @@ form every time.
    params, never a failure that throws away a passing spread.
 
 6. **One rank, fixed order.** The existing keys keep their positions. `critic/rhythm.py::score`
-   appends form, cover and minus sequence cost; `flow/arrange.py::_rank` still inserts the
+   appends form, cover and minus sequence cost; `flow/settle/arrange.py::_rank` still inserts the
    edition's cost second. Rank: pass share → cost → entry → clarity → cast → holes → zigzags →
    counterpoint → form → cover → sequence. No clearer page is bought with a looser one
    (design §15:1083-1084). The winner reason names the runner-up and the rank key that decided.

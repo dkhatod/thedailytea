@@ -15,10 +15,10 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.score import art_capacity
-from app.curated.dev.review import compose, rhythm_score
 from app.curated.editor.lead import eligible_leads
 from app.curated.editor.types import Placement
 from app.curated.flow.book import cuts_for
+from app.curated.probes.review import compose, rhythm_score
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts, picture_of
 

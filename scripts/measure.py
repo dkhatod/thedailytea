@@ -14,7 +14,7 @@ other half, "what prints a number about it, and what do I type".
 **Nothing here is a hand-written map.** A hand-written map is the thing this repository spent a
 night removing, so every row is derived from the tree on the run:
 
-- **reporter** -- a tracked module under `backend/app/curated/dev/`, `scripts/` or
+- **reporter** -- a tracked module under `backend/app/curated/probes/`, `scripts/` or
   `scripts/edition_reel/` that has a `__main__` *and* prints a number (a `print`/`stdout.write`
   whose text carries a numeric format). Its command comes from its own docstring, or from the
   `make` target whose recipe runs it; its nouns come from its title sentence, its module name and
@@ -59,7 +59,7 @@ INDEX_DOC = "docs/composition-engine-operating.md"
 
 #: Where a reporter can live. `dev/` is the development commands' own tree; `scripts/` is where a
 #: measure gets kept once it outgrows a lane; `edition_reel/` is a package beside them.
-REPORTER_ROOTS = ("backend/app/curated/dev", "scripts", "scripts/edition_reel")
+REPORTER_ROOTS = ("backend/app/curated/probes", "scripts", "scripts/edition_reel")
 
 #: The trees whose tests pin numbers. A test is a witness, never a reporter (see the docstring).
 TEST_ROOTS = ("backend/tests", "scripts/tests", "harness/tests")
@@ -236,7 +236,7 @@ def _module_command(module: str) -> str:
 def _numeric_functions(tree: ast.AST, source: str) -> frozenset[str]:
     """Module functions that format a number: the helper a print writes out (`report(...)`).
 
-    `dev/rhythm.py` prints `"\n".join(report(rhythm(...)))`: the print call itself carries no
+    `probes/rhythm.py` prints `"\n".join(report(rhythm(...)))`: the print call itself carries no
     format spec, and the numbers are one function away. A reporter's line is the call that
     prints, and it is a *number's* line when what it prints formats one -- directly or through a
     function of the same module. Both halves are read from the source, neither from a claim.

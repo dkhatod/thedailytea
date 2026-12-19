@@ -132,8 +132,8 @@ def test_a_real_watching_day_states_every_picture_scale_and_passes() -> None:
     """The composed consumer, not only a hand-built fact, carries the truth."""
     from app.curated.critic import check
     from app.curated.critic.rhythm import score
-    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow.book import compose, cuts_for
+    from app.curated.probes.review import CORPUS, real_day_plans
     from app.curated.styles import load_style
 
     if not CORPUS.is_dir():

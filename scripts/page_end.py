@@ -47,7 +47,7 @@ import plan_reader  # pyrefly: ignore[missing-import]
 from plan_reader import NOT_MEASURED, Stored  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.page_plan import Page, PagePlan  # pyrefly: ignore[missing-import]
-from app.curated.flow.page_end_hole import (  # pyrefly: ignore[missing-import]
+from app.curated.flow.pages.page_end_hole import (  # pyrefly: ignore[missing-import]
     continues,
     desk_items,
     printed_items,

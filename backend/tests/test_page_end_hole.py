@@ -18,9 +18,9 @@ from typing import Any
 
 from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
-from app.curated.flow import page_end
 from app.curated.flow.book import cuts_for
-from app.curated.flow.page_end_hole import continues, page_holes, run_ended
+from app.curated.flow.pages import page_end
+from app.curated.flow.pages.page_end_hole import continues, page_holes, run_ended
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 

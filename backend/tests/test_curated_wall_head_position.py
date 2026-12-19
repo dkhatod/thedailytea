@@ -3,7 +3,7 @@
 import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition
 from tests.wall_fixtures import FORM_DESK, videos, walled_style

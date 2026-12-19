@@ -18,7 +18,7 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import AxisSpec
-from app.curated.flow import arrange, axes, search
+from app.curated.flow import axes, candidate_walk, settle
 from app.curated.flow.choices import Candidate
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, make_plan
@@ -75,7 +75,7 @@ def test_a_winning_axis_trial_is_still_composed_and_taken(monkeypatch: pytest.Mo
         return 100.0
 
     monkeypatch.setattr(axes, "trials", one_trial)
-    result = arrange.walked(
+    result = settle.arrange.walked(
         style=style,
         plan=plan,
         facts=facts,
@@ -86,7 +86,7 @@ def test_a_winning_axis_trial_is_still_composed_and_taken(monkeypatch: pytest.Mo
         cost=cost,
         judge=SlotJudge(trial_paper),
     )
-    chosen = next(one for one in result.paper.findings if one.code == arrange.CHOSEN)
+    chosen = next(one for one in result.paper.findings if one.code == settle.arrange.CHOSEN)
     assert "still_hero" in str(chosen.params["name"]), chosen.params
     assert any("still_hero" in name for name in composed), composed
     assert len(composed) == len(steps) + 1, composed
@@ -135,7 +135,7 @@ def test_an_incumbent_reproducing_axis_trial_is_declined_and_counted(
 
     judge = SlotJudge(None)
     monkeypatch.setattr(axes, "trials", capture)
-    result = arrange.walked(
+    result = settle.arrange.walked(
         style=style,
         plan=plan,
         facts=facts,
@@ -154,7 +154,7 @@ def test_an_incumbent_reproducing_axis_trial_is_declined_and_counted(
     assert judge.calls == 1, judge.calls
     assert len(composed) == 1, composed
 
-    chosen = next(one for one in result.paper.findings if one.code == arrange.CHOSEN)
+    chosen = next(one for one in result.paper.findings if one.code == settle.arrange.CHOSEN)
     tried = str(chosen.params["tried"]).split(",")
     assert tried[0] == next(iter(composed)), tried
     assert tried[1:] == trial_names, (tried, trial_names)
@@ -179,7 +179,7 @@ def test_printed_shape_names_every_candidate_field() -> None:
     day = edition(fact("i1", kind="article", minutes=8), source_desks={"src1": "news"})
     plan = make_plan(day, cut_rule=style.body_cut, style=style)
     facts = {item.item_id: item for item in day.pool}
-    offers = search.candidates(plan, style)
+    offers = candidate_walk.candidates(plan, style)
     incumbent = Candidate(dict(offers[0]), {}, {}, plan)
 
     def alike(trial: Candidate) -> bool:

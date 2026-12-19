@@ -31,7 +31,7 @@ from app.curated.contracts.block_rows import (
 )
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.style import Style
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.errors import FlowError
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, facts

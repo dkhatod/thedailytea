@@ -14,8 +14,8 @@ from dataclasses import replace
 
 from app.curated.contracts.style import Frame, Style
 
-from ..block_layout import height_of
 from ..blocks import Part
+from ..measure.block_layout import height_of
 from .head import PageBox
 
 #: The deepest band of air a cover may leave between two printed bands, in px.

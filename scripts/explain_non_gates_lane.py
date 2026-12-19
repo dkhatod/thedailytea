@@ -11,7 +11,8 @@ compressing a row, and a wall that recurs is a missing seam, not bad luck.
 
 The line between the tables is **what a lane reaches for beside its editor**: the verbs that
 answer "does this already exist / where is it measured / where does this string appear / what
-does this setting change" - `measure`, `search`, `config`, and `concepts` - the premise
+does this setting change / which doc governs this path" - `measure`, `search`, `config`,
+`concepts` and `where` - the premise
 check it arrives holding (`brief-check`), the reports over what the harness has measured
 about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`) - and
 the probes that answer with evidence on a seeded pool rather than a verdict (`pictures-probe`).
@@ -81,6 +82,16 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "a lookup over the model, not a verdict on the tree: exit 2 means the model could "
             "not be imported or read (NOT MEASURED), and MISSING exits 0 as a report for the "
             "owner; no CI workflow or verify gate runs it"
+        ),
+    ),
+    NonGate(
+        target="where",
+        does=(
+            "routes one repository path to its context record "
+            "(`make where REL=backend/app/main.py`)"
+        ),
+        because=(
+            "a lookup: it prints the map record and exits 2 on a missing REL= path, not on the tree"
         ),
     ),
     NonGate(

@@ -3,8 +3,8 @@
 Three facts about `backend/app/curated/` are cheap to hold now and silent when lost:
 
 - **one stem, one stage at a time**: a new duplicate module basename means a reader cannot tell
-  from a traceback or an import line which stage owns the role. The 27 stems that exist today are
-  a ratchet — a new duplicate reds, and a removal lowers the list in the same commit.
+  from a traceback or an import line which stage owns the role. The table below is a ratchet — a
+  new duplicate reds, and a removal lowers the list in the same commit.
 - **stages do not import private names from `app.core`**: `flow/accent.py` reaches three
   underscore helpers from `app.core.picture_quality` today. The exception is named, and the count
   may only fall; a new private edge reds. Public name imports stay allowed (the flow contract with
@@ -22,6 +22,7 @@ import-linter contracts in `pyproject.toml`, which own the dependency boundaries
 from __future__ import annotations
 
 import ast
+import sys
 import tomllib
 from collections import Counter
 from pathlib import Path
@@ -39,10 +40,9 @@ REQUIRED_CURATED_CONTRACTS = {
     "The curated flow pours with the typesetter only",
 }
 
-#: The engine stages, in structural order. `dev/` holds measurement fixtures and probes, not a
-#: stage, so it is named here only as an exclusion.
+# why: probes/ and runtime/ are not engine stages · backend/tests/test_curated_naming.py
 STAGES = ("contracts", "facts", "editor", "typeset", "flow", "critic", "styles")
-NON_STAGE_DIRS = {"dev"}
+NON_STAGE_DIRS = {"probes", "runtime"}
 
 #: Duplicate module stems inside `backend/app/curated/` measured 2026-12-17. Shrink-only: a
 #: removal lowers this table in the same commit; a new duplicate needs a rename instead of a row.
@@ -63,11 +63,8 @@ ALLOWED_DUPLICATE_STEMS: dict[str, int] = {
     "pages": 2,
     "picture": 2,
     "pictures": 2,
-    "plan": 2,
     "renditions": 2,
     "rhythm": 2,
-    "room": 2,
-    "score": 3,
     "sections": 2,
     "shapes": 2,
     "titles": 2,
@@ -152,8 +149,8 @@ def test_duplicate_module_stems_are_a_shrink_only_ratchet() -> None:
 def test_a_duplicate_stem_is_reported_with_both_paths() -> None:
     """The failure message names where the two files live, not only the stem."""
     stems = _duplicate_stems()
-    assert "plan" in stems, "the measurement is looking at the wrong directory"
-    assert stems["plan"] == ["editor/plan.py", "flow/plan.py"]
+    assert "band" in stems, "the measurement is looking at the wrong directory"
+    assert stems["band"] == ["facts/band.py", "flow/band.py"]
     assert all(where for where in stems.values()), "a duplicate with no path is not actionable"
 
 
@@ -221,3 +218,26 @@ def test_every_curated_stage_is_a_real_stage_and_rows_resolve() -> None:
     )
     counts = Counter(row.split("/")[3] for row in rows if row.startswith("backend/app/curated/"))
     assert max(counts.values(), default=0) == 1, "a stage is listed twice in the layers table"
+
+
+def test_the_runtime_imports_only_contracts() -> None:
+    """`runtime/` is cross-cutting: stdlib and `app.curated.contracts`, nothing else."""
+    forbidden: list[tuple[str, str]] = []
+    for path in sorted((CURATED / "runtime").rglob("*.py")):
+        if path.name == "__init__.py":
+            continue
+        rel = path.relative_to(CURATED).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names: list[str] = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            for name in names:
+                root = name.split(".")[0]
+                if root in sys.stdlib_module_names or name.startswith("app.curated.contracts"):
+                    continue
+                if name.startswith("app"):
+                    forbidden.append((rel, name))
+    assert not forbidden, f"runtime imports outside the contracts: {forbidden}"

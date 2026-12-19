@@ -45,6 +45,6 @@ Contracts: 12 kept, 1 broken.
 
 [1mapp.curated.flow is not allowed to import app.curated.styles:[0m
 
--   app.curated.flow.page_air -> app.curated.styles (l.72)
+-   app.curated.flow.pages.page_air -> app.curated.styles (l.72)
 
 

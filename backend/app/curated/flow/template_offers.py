@@ -20,7 +20,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import templates
+from . import page_templates as templates
 from .compose_page import PageFiller
 from .desks import DeskPlan
 from .section_types import Built

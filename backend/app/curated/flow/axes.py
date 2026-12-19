@@ -15,7 +15,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import AxisSpec, Style
 
-from . import score as score_flow
+from . import flatplan_predict as score_flow
 from .choices import Candidate, Variant
 from .form_compose import recipe_admitted
 from .furniture.covers import covers_for, floor_family, lead_family

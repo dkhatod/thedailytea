@@ -25,9 +25,9 @@ from contextlib import suppress
 import pytest
 
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow import book, compose_settle
 from app.curated.flow.book import cuts_for
+from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 
 pytestmark = pytest.mark.slow

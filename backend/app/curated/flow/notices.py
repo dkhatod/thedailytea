@@ -22,7 +22,6 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .block_layout import render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .desks import has_still
@@ -30,6 +29,7 @@ from .errors import FlowError
 from .furniture.rows import Row, wrap_row
 from .furniture.words import previously_words
 from .leadhead import Note, note_item, rail_beside
+from .measure.block_layout import render
 from .picture_width import aspect_of
 from .pieces import block_item, item_words, length_label, src_key
 

@@ -19,7 +19,7 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow import book as flow_book
 from app.curated.flow import cut_trace
-from app.curated.flow.plan import page_plan
+from app.curated.flow.plan_assemble import page_plan
 from tests.curated_editor_fixtures import edition, facts, make_plan
 
 FIXTURE = Path(__file__).parent / "fixtures" / "body_cut" / "corpus.json"

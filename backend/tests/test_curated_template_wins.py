@@ -22,7 +22,7 @@ import pytest
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame
 from app.curated.critic.rhythm import rhythm
-from app.curated.dev.review import CORPUS, one_day_edition
+from app.curated.probes.review import CORPUS, one_day_edition
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 

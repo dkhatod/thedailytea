@@ -59,21 +59,21 @@ Three consequences hold everywhere below:
 | # | Stage | Entry point | It decides |
 |---|---|---|---|
 | 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
-| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/plan.py::make_plan`) | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/edition_plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
+| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/edition_plan.py::make_plan`) | The incumbent plan and every admissible form and lead of the day, as variants. |
 | 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
 | 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
-| 6 | Pour | `flow.pour.pour` (`flow/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
+| 6 | Pour | `flow.pour.pour` (`flow/pour/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
 | 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py::build_desks`) | Which desks this day prints, in the reader's order, each printed once. |
 | 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py::desk_forms`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py::chosen_compositions`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
 | 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py::stage_exhibits`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
 | 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py::cover_page`), `furniture.contents.contents_pages` (`flow/furniture/contents.py::contents_pages`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
 | 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py::render_composition`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
 | 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
-| 13 | Page end | `flow.page_end_mark.mark_cut_stories` (`flow/page_end_mark.py::mark_cut_stories`), `flow.page_end.fill_last_page` (`flow/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
+| 13 | Page end | `flow.pages.page_end_mark.mark_cut_stories` (`flow/pages/page_end_mark.py::mark_cut_stories`), `flow.pages.page_end.fill_last_page` (`flow/pages/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
 | 15 | Colophon | `flow.book._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
-| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.page_names.align_folios` (`flow/page_names.py::align_folios`), `flow.plan.page_plan` (`flow/plan.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
+| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.pages.page_names.align_folios` (`flow/pages/page_names.py::align_folios`), `flow.plan_assemble.page_plan` (`flow/plan_assemble.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
 
@@ -122,15 +122,15 @@ carries (for example the poster-cover margin) are still code constants in `edito
 ## 3. The plan set and the walk
 
 `make_plan_set` builds the incumbent and every admissible variant: another form, another lead
-(`editor/plan.py:595`). The book then composes each candidate at every scale step:
+(`editor/edition_plan.py:595`). The book then composes each candidate at every scale step:
 
 - `compose` walks `style.fit.scale_steps` (`flow/book.py:71-96`), composes one candidate at one step
   through `_compose_at` (`flow/book.py:324`), and keeps the cheapest edition by `_cost`
-  (`flow/arrangement_cost.py:25`): the paper's own change, its pages, the room it leaves and the room
+  (`flow/settle/arrangement_cost.py:25`): the paper's own change, its pages, the room it leaves and the room
   the end panel needs, weighted by the style. A strictly cheaper step has to beat the incumbent;
   `scale_step` records the winner on the plan.
-- Per desk the walk asks `arrange.walked` (`flow/arrange.py:129`) for its arrangement and
-  `flow.search.rank` (`flow/search.py:315`) for the ranked candidates. The judge is the critic's
+- Per desk the walk asks `arrange.walked` (`flow/settle/arrange.py:129`) for its arrangement and
+  `flow.candidate_walk.rank` (`flow/candidate_walk.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
 - **The template family is composed only where it can change the page.** `flow/template_offers.py::template_offers`
   probes each desk with the composer's own material and fit rule (`filler_for`, `opens`: a template's opening
@@ -153,7 +153,7 @@ story's end, and every later frame lays those same words out over the pages they
 
 ## 4. The pour
 
-`pour` is the port of `flow.js`'s `place()` (`flow/pour.py:1-9`): a section's head stays whole except
+`pour` is the port of `flow.js`'s `place()` (`flow/pour/pour.py:1-9`): a section's head stays whole except
 an oversized lead; its stream fills the first column to the foot, then the second, then the first
 column of the next page; where a stream ends its columns are made level; a rule separates two sections
 on one page. The page kit §7.2 gives the procedure and §7.5 the five moves that close a short page;
@@ -233,10 +233,10 @@ recipes, the composition and the colophon have rebuilt their pages (`flow/ground
 
 `mark_cut_stories` runs after the pour, on the composed pages, so no later pass can lose a cut story's
 end mark. The authority is the printed body (`PrintedBody`), not the builder's request
-(`flow/page_end_mark.py:47`).
+(`flow/pages/page_end_mark.py:47`).
 
-`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/page_end.py:216`):
-**a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/page_end_hole.py`
+`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/pages/page_end.py:216`):
+**a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/pages/page_end_hole.py`
 owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)):
 a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
 flowing family (`body`, `tail` — a breather's quote or a rundown row re-uses a story without continuing
@@ -248,7 +248,7 @@ reader is given cannot come from two walks of the paper (`make page-end` prints 
 no material it could be offered — so a rundown page that closes with 637 px of foot and no body
 word is stated as the ladder's refusal and, as a page nobody owns, is the critic's finding
 (`room.unexplained`, by page and by slack px) and the air law's page
-(`flow/page_air.py`, `page.slack_max_share` of the sheet, `unstated_air`) — never silence.
+(`flow/pages/page_air.py`, `page.slack_max_share` of the sheet, `unstated_air`) — never silence.
 The order: balance the read's last spread; close it (the mark, then the
 coda); the article's own picture when the page still keeps too much air; the "From More" band within
 the edition's ration, spent from that page's own desk only; designed air, stated as the choice it is
@@ -278,7 +278,7 @@ of pouring the row past the foot of its column.
 
 The editorial plan owns a ledger of every number the paper prints (`contracts/editorial.py`). The book
 adds the figures its own pages measured (`ledger_with`), the colophon's figures join it additively, and
-`flow/plan.py` stamps the numbers a page's text actually prints back into the plan. A page's count
+`flow/plan_assemble.py` stamps the numbers a page's text actually prints back into the plan. A page's count
 reads the ledger, never its own words (ADR-0088 amendment 10 §1).
 
 The critic is an outside judge: it reads a `PagePlan` and the style, and states structured findings,

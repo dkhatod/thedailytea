@@ -14,7 +14,7 @@ from app.curated.styles import load_style
 
 def _composed_live_a4(style, plan, facts, *, crown: bool = True):
     """The live desk day at a4, with the crowned pass on or off (one place, both callers)."""
-    from app.curated.flow import arrange, compose, cuts_for
+    from app.curated.flow import compose, cuts_for, settle
 
     if crown:
         return compose(
@@ -25,8 +25,8 @@ def _composed_live_a4(style, plan, facts, *, crown: bool = True):
             frame_id="a4",
             judge=score,
         )
-    original = arrange._search_crowned
-    arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
+    original = settle.arrange._search_crowned
+    settle.arrange._search_crowned = lambda *args, incumbent, **kwargs: incumbent  # type: ignore[assignment]
     try:
         return compose(
             style=style,
@@ -37,7 +37,7 @@ def _composed_live_a4(style, plan, facts, *, crown: bool = True):
             judge=score,
         )
     finally:
-        arrange._search_crowned = original
+        settle.arrange._search_crowned = original
 
 
 def test_the_crown_ends_the_live_days_cast_of_equals() -> None:
@@ -54,7 +54,7 @@ def test_the_crown_ends_the_live_days_cast_of_equals() -> None:
     standing there, every item still printed. `evidence/merge/probe_crown.py` prints the equal
     and crowned papers on either tree; the old material's answer was the refusal.
     """
-    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")
@@ -129,7 +129,7 @@ def test_the_live_day_answers_every_judged_cast_it_can() -> None:
     so the pass is live on one frame and refused on the other: both are measured answers.
     """
     from app.curated.critic.rhythm import cast_pages
-    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.probes.review import CORPUS, real_day_plans
 
     if not CORPUS.is_dir():
         pytest.skip("the private corpus is absent")

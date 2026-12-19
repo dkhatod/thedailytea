@@ -6,7 +6,7 @@ from typing import Any
 
 from app.curated.contracts.common import Reason
 
-from . import search
+from . import candidate_walk
 
 
 def _comparison(incumbent: Any, trial: Any, before: Any, after: Any, axis: Any) -> Reason:
@@ -21,6 +21,6 @@ def _comparison(incumbent: Any, trial: Any, before: Any, after: Any, axis: Any) 
             "key": axis.name,
             "winner_value": round(after[slot], 4) if len(after) > slot else 0.0,
             "runner_value": round(before[slot], 4) if len(before) > slot else 0.0,
-            **search.diagnostics(before, after),
+            **candidate_walk.diagnostics(before, after),
         },
     )

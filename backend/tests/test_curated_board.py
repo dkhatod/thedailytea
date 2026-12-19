@@ -25,7 +25,7 @@ from app.curated.contracts.board import (
     BoardPlan,
     BoardRules,
 )
-from app.curated.flow.board import band_height, band_widths, pack, pack_page
+from app.curated.flow.settle.board import band_height, band_widths, pack, pack_page
 
 BOX = BoardBox(w=646, h=963)
 #: The block heights a caller measures for the widths a 646 px measure produces.

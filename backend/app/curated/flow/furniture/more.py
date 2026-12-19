@@ -16,9 +16,9 @@ from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, break_lines, width_px
 
-from ..block_layout import height_of
 from ..blocks import Part
 from ..keyed import Keyed, keyed
+from ..measure.block_layout import height_of
 from ..more_entries import MoreEntries, MoreEntry
 from .end import (
     END_FOOT_AIR_PX,

@@ -13,8 +13,8 @@ context, decision, consequences and alternatives carry the re-measurement behind
 - **Related:** `harness-local/agent-workflow/records/studies/curated-prune-2026-12-16.md` and
   `.../data/curated-prune-2026-12-16/axes_trials.json` + `axes_trials.md` (the re-measurement, the
   per-trial `best_at` evidence and the paired before/after run); `docs/decisions.md` (14 December
-  2026: "a budget is an input, never a percentage of work performed"); `backend/app/curated/flow/arrange.py`,
-  `flow/axes.py`, `flow/paper_shape.py`, `flow/arrangement_offer.py`, `flow/book.py`,
+  2026: "a budget is an input, never a percentage of work performed"); `backend/app/curated/flow/settle/arrange.py`,
+  `flow/axes.py`, `flow/paper_shape.py`, `flow/settle/arrangement_offer.py`, `flow/book.py`,
   `flow/choices.py`, `flow/section_types.py`, `flow/furniture/covers.py`.
 
 ## Context

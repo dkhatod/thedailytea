@@ -21,8 +21,8 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
-from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow import compose
+from app.curated.probes.review import CORPUS, real_day_plans
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 

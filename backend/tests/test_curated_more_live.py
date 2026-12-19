@@ -19,7 +19,7 @@ LIVE_DESK_DAY = "live-2026-11-16-refetched-desks"
 @pytest.fixture(scope="module")
 def live_house_bundles() -> Mapping[str, Any]:
     """One composed corpus for both live-day checks; the snapshot reader caches it."""
-    from app.curated.dev.review import read_house_bundles
+    from app.curated.probes.review import read_house_bundles
 
     bundles = read_house_bundles()
     if not bundles:
@@ -32,7 +32,7 @@ def test_the_back_page_shares_an_immutable_read_of_the_live_day(
     live_house_bundles: Mapping[str, Any],
 ) -> None:
     """The More reader shares the house snapshot; an edit must not reach a peer."""
-    from app.curated.dev.review import read_house_bundles
+    from app.curated.probes.review import read_house_bundles
 
     bundles = live_house_bundles
     read = bundles[LIVE_DESK_DAY]

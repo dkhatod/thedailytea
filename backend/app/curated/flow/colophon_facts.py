@@ -17,7 +17,7 @@ from app.curated.contracts.editorial import EditorialPlan, LedgerNumber, format_
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
-from .page_accent import accent_words
+from .pages.page_accent import accent_words
 from .source_lines import group_source_name
 
 #: The order of the seven owners, each with the style key that says what it decided.

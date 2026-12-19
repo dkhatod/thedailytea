@@ -1,6 +1,6 @@
 /**
  * The review station's data, as the server hands it over: one bundle per edition,
- * written by `uv run python -m app.curated.dev.review` (DK0375).
+ * written by `uv run python -m app.curated.probes.review` (DK0375).
  *
  * The bundle is what the engine did, and nothing else. Everything the station shows
  * comes from here: the frames and their page plans, the editorial plan and its

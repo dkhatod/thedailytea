@@ -26,7 +26,7 @@ from .composition_facts import floor_of
 from .desk_forms import desk_forms, stated_forms
 from .errors import FlowError
 from .form_primitives import _lines, _text
-from .plan import palette_for_look
+from .plan_assemble import palette_for_look
 
 FURNITURE = frozenset({"credit", "folio"})
 
@@ -248,8 +248,8 @@ def _proof_sheet(
     lifted back off the page (they are the sheet's frames), and the sheet is drawn in their
     place. One place, and the pour is untouched: the desk's own pages are the sheet's.
     """
+    from .page_primitives import parts_primitives  # noqa: F401  (a cycle, only a name)
     from .proof_sheet import proof_sheet
-    from .write import parts_primitives  # noqa: F401  (a cycle, broken where it is only a name)
 
     findings: list[Reason] = []
     tail = own[1:]

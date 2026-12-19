@@ -252,7 +252,7 @@ def test_every_printed_numeral_and_masthead_shows_ink_on_a_stock_page() -> None:
     palette colour clears 3:1 against the page's stock.
     """
     from app.curated.contracts.common import contrast_ratio
-    from app.curated.flow.plan import palette_for_look
+    from app.curated.flow.plan_assemble import palette_for_look
     from tests.test_curated_anime_look import _compose
 
     look = STYLE.look("watch")

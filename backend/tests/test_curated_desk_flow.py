@@ -202,7 +202,7 @@ def test_a_plan_without_desks_builds_the_legacy_sections() -> None:
 @pytest.fixture(scope="module")
 def captured_days() -> Callable[[], CapturedDays]:
     """The captured days, composed once; every reader takes its own copy."""
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")

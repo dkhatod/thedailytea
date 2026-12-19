@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.curated.flow import page_end
+from app.curated.flow.pages import page_end
 from tests.curated_editor_fixtures import edit, edition
 from tests.test_curated_page_end import (
     CUTS,

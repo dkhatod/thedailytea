@@ -16,11 +16,11 @@ from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
-from ..block_layout import render as render_block
 from ..blocks import BlockContext, Part
 from ..keyed import Keyed
-from ..write import parts_primitives
+from ..measure.block_layout import height_of
+from ..measure.block_layout import render as render_block
+from ..page_primitives import parts_primitives
 
 
 def render(

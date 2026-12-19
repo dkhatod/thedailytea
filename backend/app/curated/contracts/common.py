@@ -189,7 +189,7 @@ def contrast_ratio(one: str, other: str) -> float:
     """The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.
 
     The one place the paper measures contrast: the composer states a readable muted ink
-    with it (`flow/plan.py`), and the critic judges every word with it (§6c).
+    with it (`flow/plan_assemble.py`), and the critic judges every word with it (§6c).
     """
     first, second = luminance(one), luminance(other)
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)

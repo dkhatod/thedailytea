@@ -17,8 +17,8 @@ from functools import cache
 
 from app.curated.contracts.block_language import Primitive
 from app.curated.contracts.facts import ItemFacts
-from app.curated.flow.block_layout import render_primitives
 from app.curated.flow.blocks import BlockContext
+from app.curated.flow.measure.block_layout import render_primitives
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 

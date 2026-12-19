@@ -1,6 +1,6 @@
 """A block's measured parts, memoised per request by the frozen context it reads.
 
-Split out of `flow/block_layout.py` (which sat at its recorded budget); `block_layout` imports
+Split out of `flow/measure/block_layout.py` (at its recorded budget); `block_layout` imports
 `render` back, so every caller that learned it there (row, pieces, leadhead, notices, ...) is
 unchanged. Only the plain context is cached — the identity key names every BlockContext field.
 """
@@ -13,11 +13,11 @@ from dataclasses import replace
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from . import memo as memo_mod
-from .block_layout import TYPE_LEAD_PREFIX, _opened, render_primitives
+from ..runtime import memo as memo_mod
 from .blocks import BlockContext, Part
 from .errors import FlowError
-from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
+from .measure.block_layout import TYPE_LEAD_PREFIX, _opened, render_primitives
+from .measure.leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
 
 
 @fit_lead_head

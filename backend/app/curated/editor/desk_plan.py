@@ -243,7 +243,7 @@ def make_desk_plan(
     eligibility: EligibilityRules | None = None,
 ) -> EditorialPlan:
     """Build the global partition and its stable desk ownership."""
-    from .plan import _feature, _inputs
+    from .edition_plan import _feature, _inputs
 
     # The desks this reader's paper places items on: an opt-in desk the reader did not ask for
     # claims nothing and takes no share (ruling D131), so every article falls to the open one.

@@ -34,7 +34,7 @@ single hard-coded step (`cover-title` 40 px, `cover-quiet-phone` 30 px). Two thi
 
 1. **A type-led family prints the display row; the step is the row's own fit ladder.** No list of
    alternate blocks and no size in code. `sizes` and `lines` (`contracts/type_spec.py`) make this a
-   data decision: `flow/block_text.py` keeps the largest rung whose words fit the role's line cap at
+   data decision: `block_text.py` keeps the largest rung whose words fit the role's line cap at
    the block's measure, and `flow/furniture/cover_step.py` then keeps the largest rung whose *page*
    still stands with the lead's opening under it — "how big may this headline be" is answered by the
    style's ladder and the page's room together, never by a number written in the composer.

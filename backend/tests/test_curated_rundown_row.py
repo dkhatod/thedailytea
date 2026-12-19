@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.flow.block_layout import height_of, render
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
+from app.curated.flow.measure.block_layout import height_of, render
 from app.curated.styles import load_style
 
 TABLE = (

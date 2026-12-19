@@ -22,7 +22,6 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
-from app.curated.flow.block_layout import height_of, render
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.errors import FlowError
@@ -39,6 +38,7 @@ from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import head, inset, print_box
 from app.curated.flow.furniture.words import edition_words, number_words
+from app.curated.flow.measure.block_layout import height_of, render
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
@@ -266,7 +266,7 @@ def test_every_phone_cover_ends_above_its_folio() -> None:
     The fixtures, the four real days and the rundown fixture, which is the one that printed
     its rows and its statement on a page too short for them.
     """
-    from app.curated.dev.review import _real_days
+    from app.curated.probes.review import _real_days
 
     style = load_style()
     facts = load_facts()

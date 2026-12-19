@@ -1,6 +1,6 @@
 """The crown's page reads: which cast pages are judged, and what a crown states.
 
-Split out of `flow/search.py` so the walk keeps room for its anytime loop guards.
+Split out of `flow/candidate_walk.py` so the walk keeps room for its anytime loop guards.
 """
 
 from __future__ import annotations

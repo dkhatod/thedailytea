@@ -42,8 +42,8 @@ least `LONG_READ_WORDS = 1200` printed body words, about two A4 pages at the pap
 - The pacing is **per item**, not one of the four moves in `ART_ORDER`
   (`editor/direction.py:36-41`). `test_curated_longread.py::test_the_long_read_is_not_a_fifth_art_move`
   proves it.
-- The decision reaches the plan as one reason per printed article and one `Feature.pull`
-  (`editor/plan.py:113-126`).
+- The decision reaches the plan as one reason per article and one `Feature.pull`
+  (`editor/edition_plan.py:113-126`).
 
 ### 2. The head prints one picture, at the picture's own aspect
 
@@ -177,7 +177,7 @@ Every reason is `{kind, code, params}`. The kind is `art` for both the pacing an
 | `art.breathing_page_refused` | `why`, and the numbers the refusal rested on | no page is earned, or no printable form exists | `editor/direction.py:107-115`, `:288-343` |
 | `art.breathing_page_print` | `why: print_safe` | a printed composition turns the page off | `editor/direction.py:137-148` |
 
-A long article's own reason is attached to its feature (`editor/plan.py:113-126`), so the
+A long article's reason rides its feature (`editor/edition_plan.py:113-126`), so the
 colophon can count it like any other code (ADR-0101 §4). `Feature.paced` reads the reason, not a
 second flag (`contracts/editorial.py:258-265`).
 

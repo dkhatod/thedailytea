@@ -20,10 +20,10 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
 from ..blocks import Part
 from ..colophon_facts import ColophonBar, ColophonChart, ColophonFacts, ColophonInk, colophon_facts
 from ..keyed import Keyed
+from ..measure.block_layout import height_of
 from .imposition import imposition
 from .page import Owner, render, written
 

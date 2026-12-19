@@ -27,10 +27,10 @@ from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut, Line, break_lines, widest_piece_px, width_px
 
-from .block_layout import height_of
-from .block_text import _half_up
 from .blocks import Part
 from .columns import Item
+from .measure.block_layout import height_of
+from .measure.block_text import _half_up
 
 _NUMERIC = re.compile(r"^[^\w]*\d[\d\s.,%]*[^\w]*$")
 _ROLES = {"cell": "table-cell", "header": "table-header", "band": "table-band"}

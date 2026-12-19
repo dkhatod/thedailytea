@@ -416,8 +416,8 @@ def test_a_ground_word_in_the_head_band_stays_on_the_sheet() -> None:
     """M5: text across the middle and foot left the head band the least covered, and the word
     printed at y < 0, which the plan refuses: a quiet night did not compose."""
     from app.curated.flow.form_primitives import _text
-    from app.curated.flow.room import _ground
     from app.curated.flow.screen_furniture import cut_of
+    from app.curated.flow.topic_room import _ground
 
     style = load_style()
     spec = _room_of(next(d for d in style.desks if d.id == "world").compositions[0])
@@ -472,8 +472,8 @@ def test_four_nights_print_four_forms_and_no_block_leaves_the_sheet() -> None:
 def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() -> None:
     """GAP-67: when every band is covered the word shrinks; when no size is clear it is dropped."""
     from app.curated.flow.form_primitives import _text
-    from app.curated.flow.room import _ground
     from app.curated.flow.screen_furniture import cut_of
+    from app.curated.flow.topic_room import _ground
 
     style = load_style()
     spec = _room_of(next(d for d in style.desks if d.id == "world").compositions[0])

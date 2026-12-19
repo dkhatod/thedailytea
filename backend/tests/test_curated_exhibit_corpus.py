@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.dev import review
+from app.curated.probes import review
 from tests.test_curated_editor_corpus import requires_corpus
 
 STAGED_GROUP = "exhibit:"

@@ -25,8 +25,8 @@ from app.curated.typeset import Cut
 from .blocks import Part, Slots
 from .columns import Item
 from .errors import FlowError
-from .fits import fit_words
 from .keyed import Keyed
+from .measure.fits import fit_words
 from .pieces import block_item, gap, item_words
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line

@@ -669,9 +669,9 @@ def test_no_desk_page_prints_a_source_tail_line() -> None:
     source on a watch page, and the function's own docstring already said "none". The body
     now agrees, so no desk page can carry a tailless source (the end panel still names them).
     """
-    from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow.book import cuts_for
     from app.curated.flow.desks import more
+    from app.curated.probes.review import CORPUS, real_day_plans
     from app.curated.styles import load_style
 
     if not CORPUS.is_dir():

@@ -30,7 +30,7 @@ duplicates are on the phone frame.
 **Location.** The rule is `backend/app/curated/critic/rules/membership.py:39`. The duplicate is made by
 two decisions that never meet: the More set is built from the ids the body printed
 (`flow/more_entries.py:105`, `printed_ids` at `:240`) while the accepted "From More" band on a cut
-story's last page (`flow/page_end.py:241`) prints a More entry on a body page. The only reservation in
+story's last page (`flow/pages/page_end.py:241`) prints a More entry on a body page. The only reservation in
 the engine is the cover's still, `flow/book.py:531` (`_cover_claim`); nothing owns an **item** across
 pages.
 
@@ -215,7 +215,7 @@ resolved day **and** the way it was named. Doctrine and the command examples are
 | A new source's fact was an engine change | `facts.topics` and `facts.coverage` are typed, defaulted fields, and `FACT_PATHS` derives from `ItemFacts.model_fields`, so a claim, a rung or a section record may name them on the next load with **no code** | — |
 | A substring test stood in for membership (`in`) | `has` is exact membership in a stated list; `in` keeps its meaning, so no existing row moved | — |
 | A count of newsrooms had nowhere to live | `facts.coverage.count` is a derived path, so breadth is a `gte` on an integer like any other comparison | one source states coverage today; the second consumer decides whether the offer shape moves to `contracts/offers.py` (ADR-0121 §5) |
-| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/board.py` packs, and no desk names it in `form_routes` |
+| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/settle/board.py` packs, and no desk names it in `form_routes` |
 | `desk.shape` and `desk.topic` were ADR-0100's ladder steps with no code | both are claim codes, and both print their own reason | — |
 
 **Two reds this work did not touch, and one it found:** `test_the_committed_css_is_exactly_what_the_sheet_exports`
@@ -289,7 +289,7 @@ Falsifier: `test_a_figure_that_flips_its_own_paper_settles_on_the_richer_paper_a
 ### GAP-16 · A band's offer depth was its naming count — **resolved 5 Dec (DK0554)**
 
 **Symptom.** 2 Dec a4 p7 ended 223 px short: the only band form whose window held the hole was refused
-`no_line_fits` while 54 stories were eligible. **Location.** `flow/page_end.py` cut the ranked pool to
+`no_line_fits` while 54 stories were eligible. **Location.** `flow/pages/page_end.py` cut the ranked pool to
 `band_max` before the band measured which stories fit its cell. **Seam.** `band_pool` (style row, 12) is the
 depth the band chooses from; `band_max` still names. Falsifiers: `tests/test_curated_band_pool.py`.
 
@@ -324,7 +324,7 @@ this change: `test_curated_lead_continuation[80-45]` (a body line and rule on p2
 
 **Symptom.** 2 Dec a4 p7 and p13 printed the same "From More" pair (a print-once breach, GAP-01's family),
 and the phone left 0.67 and 0.79 holes to `edition_rationed` because 2 bands per edition is a density of the
-25-page A4, not of the 45-page phone. **Location.** `flow/page_end.py` chose every hole's band from the same
+25-page A4, not of the 45-page phone. **Location.** `flow/pages/page_end.py` chose every hole's band from the same
 pool before any was taken. **Seam.** The later hole chooses again from what the earlier left
 (`band_for(..., avoid=taken)`), and `EditionShape.band_ration` states the ration at the print frame's
 density. Falsifiers: `tests/test_curated_band_pool.py`.
@@ -351,7 +351,7 @@ plan (OpenAPI regenerated) that the reader reads to drop the hairline on the cla
 ### GAP-25 · A suite stood in one arrangement whatever room its page had — **resolved 5 Dec (DK0554)**
 
 **Symptom.** 2 Dec a4 p19 (Veritasium suite): the lead beside one sub cell, the third story shed, 329 px of
-page empty. **Misdiagnosis recorded.** I first blamed `flow/templates.py` (Python constants): wrong for this page,
+page empty. **Misdiagnosis recorded.** I first blamed `flow/page_templates.py` (Python constants): wrong for this page,
 which is `flow/suite_row.py`, already style data (`suite.lead.share`). Templates stay code (still a gap for
 other desks) but did not cause this hole. **Seam.** `suite.arrangement` (`across|over`) and `suite.room_share`
 (words.json): the row offers the lead over its cast first and keeps it only when it fits the share of the body
@@ -390,7 +390,7 @@ key or a typo falls back to a number nobody stated, and neither parameter is dec
 reader finds it. The same family sits in code: `head_height + 96 > self.bottom` in `_place`
 (load-bearing for page breaks, no comment), `spacing_px[1] * 6` in `_stands_hollow`,
 `FILLER_MAX_ROWS = 12`, `FILLER_MIN_ROOM_PX = 60` and `PAGES_ALLOWANCE = 20` in
-`pour_state.py`. **Location.** `flow/pour_section.py` (the reads), `flow/pour_state.py`
+`pour_state.py`. **Location.** `flow/pour/pour_section.py` (the reads), `flow/pour/pour_state.py`
 (constants). **Seam wanted.** One typed row on the style contract (a `PourRules` field, loaded
 and validated like `Fit` or `Tokens`) holding the floor, the max trailing slack, the filler
 cap and min room; the 96 px first-lines heuristic named and its measurement stated. Law 2:
@@ -401,7 +401,7 @@ a number a designer would tune is a row, not a string or a constant.
 **Symptom.** Three vestiges of earlier ladder designs: `_Pour.cuts` is stored in the
 constructor and read nowhere; `_Pour._columns_at` is defined and called nowhere; `_fill` takes
 `moves: list[str]`, the caller allocates the list and the callee ignores it. **Location.**
-`flow/pour.py` (`cuts`), `flow/pour_fill.py` (`_columns_at`, `moves`). **Seam wanted.**
+`flow/pour/pour.py` (`cuts`), `flow/pour/pour_fill.py` (`_columns_at`, `moves`). **Seam wanted.**
 Remove once the surrounding placement is proved stable by the pour test suite; the page
 ladder's five moves now state themselves through the style's `fit.moves`, so no caller
 needs the vestige.
@@ -412,7 +412,7 @@ needs the vestige.
 rendering) only because the metrics helpers — `_text`, `_rows`, `_initial_font_px`,
 `_reserve_initial`, `_half_up`, `_up` — are private to `flow/blocks.py`. A copy-paste into the
 critic or the renderer would compile and drift silently. **Location.**
-`backend/app/curated/flow/block_text.py`. **Seam wanted.** One named metrics module that
+`backend/app/curated/flow/measure/block_text.py`. **Seam wanted.** One named metrics module that
 composition and critic import, so a second copy becomes a review event instead of a silent
 drift.
 
@@ -423,7 +423,7 @@ type-checks each lane against its own class and rejects the self-type annotation
 a subclass of the defining class); cross-lane calls (`_filler` → `_group_head`, `_place` →
 `_roll_back`) were uncheckable until the lanes' cross contract was declared on the shared state
 (`pour_state._PourState` stubs, `raise NotImplementedError`). **Location.**
-`flow/pour_state.py`, `flow/pour_page.py`, `flow/pour_section.py`, `flow/pour_fill.py`.
+`flow/pour/pour_state.py`, `flow/pour/pour_page.py`, `flow/pour/pour_section.py`, `flow/pour/pour_fill.py`.
 **Seam wanted.** Nothing to fix in the engine: a contributor splitting `book.py` or
 `compose_settle.py` the same way must budget for the stub contract, and knows the test suite
 is the cross-lane oracle, pyrefly the within-lane one.
@@ -435,7 +435,7 @@ balanced take, the "never turn a column on its last row" guard) and the More des
 (`furniture/more.py`: `_column_height`, `_balanced`, `_take`, `_with_its_row`,
 `_never_one_row_over`) implement the same column-balancing rule twice, each with its own
 constants. A fix to one balancing rule (like the owner's list-tail rule of GAP-27) can drift
-from the other. **Location.** `flow/pour_fill.py`, `flow/furniture/more.py`. **Seam wanted.**
+from the other. **Location.** `flow/pour/pour_fill.py`, `flow/furniture/more.py`. **Seam wanted.**
 One named column module both import: heights, the take, the tail guard — so the rule "a
 column never turns on its last row" stands in one place.
 
@@ -646,7 +646,7 @@ On the mid and quiet nights (M5) every band of the room is partly covered, so th
 
 ### GAP-68 · A kept-out story's reason words do not vary by cause — **open** (corrected 6 December)
 
-A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `dev/review.py`, with one lookup helper both call.
+A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `probes/review.py`, with one lookup helper both call.
 
 ### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **answered 6 December**
 

@@ -17,8 +17,8 @@ from app.curated.contracts.page_plan import TextLine
 from app.curated.flow.blocks import Part
 from app.curated.flow.columns import Item
 from app.curated.flow.pieces import box_of, gap
-from app.curated.flow.plan import Edition
-from app.curated.flow.pour import Poured, pour
+from app.curated.flow.plan_assemble import Edition
+from app.curated.flow.pour.pour import Poured, pour
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -465,7 +465,7 @@ def test_the_watching_day_composes_at_the_phone_frame() -> None:
 def test_the_pour_refuses_rather_than_grows_without_bound() -> None:
     """A safety net: however the rules interact, pages never outnumber what the items allow."""
     from app.curated.flow.errors import FlowError
-    from app.curated.flow.pour import page_bound
+    from app.curated.flow.pour.pour import page_bound
 
     assert page_bound(items=10) < 1000
     with pytest.raises(FlowError):

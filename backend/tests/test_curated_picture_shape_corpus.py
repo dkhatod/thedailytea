@@ -13,8 +13,8 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.facts import Picture
-from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
+from app.curated.probes.review import build_real_bundles, real_day_plans
 from app.curated.styles import load_style
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels

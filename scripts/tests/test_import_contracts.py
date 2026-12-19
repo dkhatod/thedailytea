@@ -1,7 +1,7 @@
 """The static stage's import-contract row: what selects it, and what it calls a break.
 
 The defect this closes is measured, not imagined: at `8c4d8e04f` the tree's contracts were red
-(`app.curated.flow.page_air -> app.curated.styles`, l.72) and `make verify-changed BASE=<sha>` was
+(`app.curated.flow.pages.page_air -> app.curated.styles`, l.72) and `verify-changed BASE=<sha>` was
 green on a diff that broke one, because the scoped static stage ran ruff, format, pyrefly and the
 size gate and no lane gate ran `uv run lint-imports`. Two properties, two owners, one test file:
 *the selection* (a changed file under a module a contract names, or `pyproject.toml`'s own contract
@@ -172,9 +172,9 @@ def test_a_broken_contract_with_no_edge_printed_still_names_a_row() -> None:
 # ------------------------------------------------------------------- what selects the row
 def test_a_changed_file_under_a_contracted_module_runs_it(tmp_path: Path) -> None:
     root = fixture_tree(tmp_path)
-    runs, why = import_contracts.selected(["backend/app/curated/flow/page_air.py"], root)
+    runs, why = import_contracts.selected(["backend/app/curated/flow/pages/page_air.py"], root)
     assert runs, why
-    assert "backend/app/curated/flow/page_air.py" in why
+    assert "backend/app/curated/flow/pages/page_air.py" in why
 
 
 def test_a_docs_only_diff_skips_it(tmp_path: Path) -> None:

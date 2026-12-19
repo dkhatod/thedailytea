@@ -22,7 +22,7 @@ from typing import Any
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.continuation import with_continuation
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition

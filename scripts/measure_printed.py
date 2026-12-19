@@ -10,8 +10,8 @@ What it does not do:
 
 - It does not measure; `corpus_measure.measure_day` does, with the real `record_sizes` +
   `record_quality` budgets, one per source run, and the same per-item cap ingest uses.
-- It does not name or write an overlay itself: `app.curated.dev.measured.write` is the owner of
-  that name and that file (`dev/measured.py` rule 2), and the pinned day is never rewritten.
+- It does not name or write an overlay itself: `app.curated.probes.measured.write` is the owner of
+  that name and that file (`probes/measured.py` rule 2), and the pinned day is never rewritten.
 - It does not read a second time: a picture the day already states a measurement for is left
   alone by the ingest path, so a second run of the same morning costs no request.
 
@@ -43,7 +43,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import corpus_measure  # noqa: E402  # pyrefly: ignore[missing-import] - the one tool
 
-from app.curated.dev import measured  # noqa: E402
+from app.curated.probes import measured  # noqa: E402
 from app.services.picture_passes import DecodePasses, MatteBudget, SubjectBudget  # noqa: E402
 
 #: What one morning may spend before the run states its ceiling instead of a result.

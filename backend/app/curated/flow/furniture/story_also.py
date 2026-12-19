@@ -18,8 +18,8 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..columns import Item
-from ..fits import fit_words
 from ..keyed import Keyed, joined, keyed
+from ..measure.fits import fit_words
 from ..pieces import block_item, gap
 
 LABEL_BLOCK = "story-also"

@@ -21,7 +21,7 @@ the budget cannot reach is not placed — it states itself (`desk.form_unplaced`
    reader paints a stock page from the page's own palette. The page then carries its desk's own
    form marks, so a composition page is a department's letterhead and not an orphan.
 
-A composition draws in **page space** (see `flow/page_parts.py`): the primitives it returns are
+A composition draws in **page space** (see `flow/pages/page_parts.py`): primitives it returns are
 the ones the reader draws, already inside the frame's margins.
 """
 
@@ -54,7 +54,7 @@ from .desk_compositions import (
 )
 from .form_marks import compile_form_marks
 from .form_method import house_night
-from .plan import palette_for_look
+from .plan_assemble import palette_for_look
 
 #: The furniture a page keeps when a form draws over it: its folio and its credit line.
 FURNITURE = frozenset({"credit", "folio"})
@@ -436,7 +436,7 @@ def _room_page(
     plate: _PlateAsk,
 ) -> Drawn:
     """The desk's page as a room: the headline leads, breadth is a counted gauge (DK0554)."""
-    from .room import room as draw_room
+    from .topic_room import room as draw_room
 
     if not isinstance(slot.spec, RoomSpec):
         return Drawn([], [])

@@ -19,9 +19,9 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..block_layout import height_of
 from ..blocks import Part
 from ..desks import has_still
+from ..measure.block_layout import height_of
 from ..pairing import pairing_items
 from ..pieces import item_words, src_key
 from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown, cover_step

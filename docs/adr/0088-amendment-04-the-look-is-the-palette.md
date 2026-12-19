@@ -28,7 +28,7 @@ A Look must be a data row: a new Look is JSON, never engine code.
   `HexColour` is six digits.
 - The paper's choice is a `StyleOption` with `option_id: "look"`. Its values are the six Look
   ids and its default is `paper` (House). It replaces the old `colour` option.
-- The palette resolves **once**, at compose (`flow/plan.py`): `stock`, `chalk`, `accent` and
+- The palette resolves **once**, at compose (`flow/plan_assemble.py`): `stock`, `chalk`, `accent` and
   `soft` come from the chosen Look; `paper` and `ink` remain the style's body tokens, because
   House's dark stock and Daylight's light stock both print their body pages on the same paper.
   Every renderer already reads `PagePlan.palette`, so no renderer changes.

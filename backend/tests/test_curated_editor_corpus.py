@@ -29,12 +29,12 @@ from app.curated.contracts.rules import (
     check_block_needs,
     check_editorial_references,
 )
-from app.curated.dev.review import CORPUS
 from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition
 from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
 from app.curated.editor.modes import minutes, printed_words
-from app.curated.editor.score import Verdict, score_day, score_verdicts
+from app.curated.editor.taste_score import Verdict, score_day, score_verdicts
 from app.curated.facts import StoredVersion, build_facts
+from app.curated.probes.review import CORPUS
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
 from tests.curated_fixture import load_editions, load_facts

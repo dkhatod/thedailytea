@@ -39,11 +39,11 @@ from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 from app.curated.typeset import Cut
 
-from .block_layout import height_of, render
 from .blocks import BlockContext, Part
 from .exhibit_shots import frame_height as shot_frame_height
 from .exhibit_shots import order
 from .leadhead import Note, head_parts, lead_head
+from .measure.block_layout import height_of, render
 from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason

@@ -23,9 +23,9 @@ from app.curated.contracts.facts import ItemFacts, source_display_name
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
+from .measure.block_layout import height_of, render
 from .pieces import box_of, item_words
 
 #: The least lines a brief takes: a one-line brief is a label, not a brief (owner, 16 Nov).

@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.curated.dev.review import measured_day
+from app.curated.probes.review import measured_day
 
 
 def _day(name: str, *, contrast: float | None) -> dict[str, object]:

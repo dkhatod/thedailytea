@@ -385,7 +385,7 @@
         "backend/tests/test_curated_edition_shape.py"
       ],
       "fixed": [
-        "backend/app/curated/flow/pour_section.py",
+        "backend/app/curated/flow/pour/pour_section.py",
         "docs/composition-engine-gaps.md",
         "harness/tasks/active/TASK-DK0554-the-room-is-lit.md"
       ],

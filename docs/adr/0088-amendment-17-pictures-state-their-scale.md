@@ -29,7 +29,7 @@ vocabulary for a picture's use, a fact on the plan, and a judge that reads it.
    native `(px_w, px_h)`, the drawn factor, the basis (`css_px` or `unstated`), the fit
    mode (`cover`, `width`, `height` — the round-7 study's three modes) and its role and
    treatment. A source with no usable pixel pair states `unstated`; no size is guessed.
-   Flow writes the fact from ADR-0094 facts; `flow.fits._grown` updates it when a head's
+   Flow writes the fact from ADR-0094 facts; `flow.measure.fits._grown` updates it when a head's
    picture grows; the reader and the critic never measure a source.
 
 2. **Two roles, style-owned tolerances.** `detail` is a picture read as a photograph:
@@ -56,8 +56,8 @@ vocabulary for a picture's use, a fact on the plan, and a judge that reads it.
    is bytes, not a drawn CSS pixel, and never causes a refusal.
 
 5. **Slot give-back, not stretching.** `flow.compose_page.PageFiller._fits` refuses a zone
-   a picture cannot fill; `flow.arrange.choose` lets the existing rhythm judge and cost
-   pick another arrangement or template. A clamped picture leaves slack; `flow.fits.grow`
+   a picture cannot fill; `flow.settle.arrange.choose` lets the existing rhythm judge and cost
+   pick another arrangement or template. A clamped picture leaves slack; `flow.measure.fits.grow`
    may take it only inside the picture's stated ceiling. No new search dimension.
 
 6. **Schema.** The added style and page-plan fields raise the curated schema from `6` to

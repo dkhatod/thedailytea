@@ -21,11 +21,10 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .. import fanout
-from . import budget, compose_batch, cut_trace, page_end
-from . import memo as memo_mod
+from ..runtime import fanout
+from ..runtime import memo as memo_mod
+from . import budget, compose_batch, cut_trace
 from .accent import accent_parameters
-from .arrangement_cost import _cost
 from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
@@ -55,16 +54,16 @@ from .glyphs import glyph_findings
 from .ground import grounded, printed_paper
 from .main_article import no_main_reason
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
-from .page_accent import accent_pages
-from .page_end import printed_cut_ends as printed_cut_ends
-from .page_names import (
-    align_folios,
-)
+from .pages import page_end
+from .pages.page_accent import accent_pages
+from .pages.page_end import printed_cut_ends as printed_cut_ends
+from .pages.page_names import align_folios
 from .pieces import src_key
-from .plan import page_plan
-from .pour import pour
+from .plan_assemble import page_plan
+from .pour.pour import pour
 from .sections import build, lead_on_cover
-from .settlement import settled_plan
+from .settle.arrangement_cost import _cost
+from .settle.settlement import settled_plan
 from .stage_timer import OnStage, timed
 from .versions import require_current_inputs
 
@@ -147,7 +146,7 @@ def compose(
 
         `run` walks it and `pinned` recomposes it, so the two paths cannot measure a paper two
         different ways. The request's memo answers a compose whose inputs are equal to one it
-        already made (the exact key names everything `_compose_at` reads; `flow.memo`).
+        already made (the exact key names everything `_compose_at` reads; `runtime.memo`).
         """
 
         def composed_at(
@@ -221,9 +220,9 @@ def compose(
         variants: tuple[Variant, ...] = (),
     ) -> Composed:
         if candidate.desks:
-            from . import arrange
+            from . import settle
 
-            walked = arrange.walked(
+            walked = settle.arrange.walked(
                 style=style,
                 plan=candidate,
                 facts=facts,
@@ -248,10 +247,10 @@ def compose(
                 return walked  # the drawn form replaces the colophon, as it did before
             paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
             return replace(walked, paper=paper)
-        from . import arrange
+        from . import settle
 
         editorial = variants[0].plan if variants else candidate
-        reasons = arrange.variant_reasons(variants[0], facts, style) if variants else ()
+        reasons = settle.arrange.variant_reasons(variants[0], facts, style) if variants else ()
         best: tuple[float, float, PagePlan] | None = None
         for step in steps:
             composed = _compose_at(
@@ -285,13 +284,13 @@ def compose(
         costs one composition, where searching for it again cost the whole walk (measured 86%
         of an edition's work). The search's own reasons ride along unchanged.
         """
-        from . import arrange, search
+        from . import candidate_walk, settle
 
         chosen = first.settled(settled)
         if chosen is None:  # pragma: no cover - `again` only calls this when a choice exists
             raise FlowError("the settled paper has no choice to recompose")
-        chosen = arrange.scored(style, chosen, settled, facts)
-        paper, _at = search.rank(
+        chosen = settle.arrange.scored(style, chosen, settled, facts)
+        paper, _at = candidate_walk.rank(
             style,
             settled,
             facts,
@@ -490,7 +489,7 @@ def _compose_at(
     body = list(poured.pages)
     # The room's lingering: the page a dark room leaves behind takes the room's own colour at the
     # wash share (beat.json `wash_mix`), and fades — the next page is paper.
-    from .beat.room import wash_pages
+    from .beat.dark_room import wash_pages
 
     body = wash_pages(style, body)
     recipe = RecipePass.start(

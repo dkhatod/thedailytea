@@ -13,7 +13,7 @@ at its recorded budget (699 lines, budget 699, `scripts/size_budgets.json`) and 
 `@cache` there fails `make check-sizes`; the win is identical, because the memo was to be
 process-scoped only.
 
-The key is the reviewed `dev.real_cache.cached_plans` scheme, one stage narrower: the corpus
+The key is the reviewed `probes.real_cache.cached_plans` scheme, one stage narrower: the corpus
 file's own sha, the measured overlay's, the style, and the two engine stages a page passes
 through (`plan` includes `facts`), plus this file's bytes and the two parameters that pick the page
 (`frame_id`, the judge). Layer 2 is a pickle beside the cached plans, so a second process reads
@@ -42,9 +42,9 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
-from app.curated.dev import real_cache, review
-from app.curated.dev.review import CORPUS, MEASURED, REFETCHED
 from app.curated.flow import book
+from app.curated.probes import real_cache, review
+from app.curated.probes.review import CORPUS, MEASURED, REFETCHED
 
 #: A `real_day_plans()` entry: the day's name, its settled plan and its immutable fact pool.
 Entry = tuple[str, EditorialPlan, Sequence[ItemFacts]]

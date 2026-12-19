@@ -15,7 +15,13 @@ the marker regex reds `test_why_marker_is_allowed`, dropping the pin comparison 
 `test_count_above_pin_reds`, an empty pragma allow-list reds `test_python_pragmas_are_allowed`,
 dropping the JS string skip reds `test_slashes_inside_strings_are_not_comments`, and no longer
 counting the newlines a string/template/regex skip covers reds
-`test_multiline_template_keeps_js_line_numbers`.
+`test_multiline_template_keeps_js_line_numbers`. The changed form's rename awareness is held by
+`test_changed_green_on_a_pure_move` and `test_changed_green_on_a_comment_repointed_by_a_move`
+(dropping `-M` reds the first; dropping the re-pointed comparison reds the second), while
+`test_changed_flags_a_comment_added_in_a_moved_file`,
+`test_changed_flags_an_edited_comment_in_a_moved_file`,
+`test_changed_flags_a_reworded_comment_after_a_path_update` and
+`test_changed_flags_every_comment_in_a_new_file` hold the line against over-broad masking.
 """
 
 from __future__ import annotations
@@ -264,6 +270,104 @@ def test_changed_green_on_a_deletion_or_pragma(tmp_path: Path) -> None:
     git(root, "commit", "-qm", "base")
     write(root, "backend/app/mod.py", "x = 1\n# noqa: F401\n")
     assert check_comments.main(["--changed", "HEAD"], root=root) == 0
+
+
+def test_changed_green_on_a_pure_move(tmp_path: Path) -> None:
+    """A file moved with its comments intact adds no comment: the move is not prose."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/old.py", "# old one\n# old two\nx = 1\n")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    git(root, "mv", "backend/app/old.py", "backend/app/new.py")
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 0
+
+
+def test_changed_flags_a_comment_added_in_a_moved_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rename-aware does not excuse a new comment in the moved file; it names the new path."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/old.py", "# old one\n# old two\nx = 1\n")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    git(root, "mv", "backend/app/old.py", "backend/app/new.py")
+    write(root, "backend/app/new.py", "# old one\n# old two\nx = 1\n# a fresh claim\n")
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 1
+    out = capsys.readouterr().out
+    assert "backend/app/new.py:4: unmarked comment added" in out
+    assert "backend/app/new.py:1" not in out
+    assert "backend/app/new.py:2" not in out
+    assert "backend/app/old.py" not in out
+
+
+def test_changed_flags_an_edited_comment_in_a_moved_file(tmp_path: Path) -> None:
+    """Editing comment prose in a moved file is new prose, so the changed form reds it."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/old.py", "# the reader lives in dev/day_source.py\nx = 1\n")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    git(root, "mv", "backend/app/old.py", "backend/app/new.py")
+    write(root, "backend/app/new.py", "# the writer lives in probes/day_source.py\nx = 1\n")
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 1
+
+
+def test_changed_flags_every_comment_in_a_new_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A new file has no base to have carried its comments, so every line of it is added."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/mod.py", "x = 1\n")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    write(root, "backend/app/fresh.py", "# one\ny = 2\n# two\n")
+    git(root, "add", "backend/app/fresh.py")
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 1
+    out = capsys.readouterr().out
+    assert "backend/app/fresh.py:1" in out
+    assert "backend/app/fresh.py:3" in out
+
+
+TOOL_BODY = (
+    "# see oldplace/review.py for the reader\n"
+    "def first() -> int:\n"
+    "    return 1\n"
+    "\n"
+    "def second() -> int:\n"
+    "    return 2\n"
+)
+
+
+def test_changed_green_on_a_comment_repointed_by_a_move(tmp_path: Path) -> None:
+    """A moved file's existing comment whose only edit is the renamed path is not new prose."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/curated/oldplace/tool.py", TOOL_BODY)
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    (root / "backend/app/curated/probes").mkdir(parents=True)
+    git(root, "mv", "backend/app/curated/oldplace/tool.py", "backend/app/curated/probes/tool.py")
+    write(
+        root,
+        "backend/app/curated/probes/tool.py",
+        TOOL_BODY.replace("oldplace/review.py", "probes/review.py"),
+    )
+    git(root, "add", "-A")
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 0
+
+
+def test_changed_flags_a_reworded_comment_after_a_path_update(tmp_path: Path) -> None:
+    """Masking path references must not hide a word change beside them."""
+    root = make_tree(tmp_path, pins=dict.fromkeys(check_comments.AREAS, 0))
+    write(root, "backend/app/mod.py", "# the reader in dev/day_source.py reads days\nx = 1\n")
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    write(root, "backend/app/mod.py", "# the writer in probes/day_source.py reads days\nx = 1\n")
+    assert check_comments.main(["--changed", "HEAD"], root=root) == 1
 
 
 def test_changed_names_a_frontend_addition(tmp_path: Path) -> None:

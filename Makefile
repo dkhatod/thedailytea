@@ -159,10 +159,11 @@ export REEL_TESTS := scripts/edition_reel/tests
 # script's boundary could land unmeasured. 52 tests in 6 s on 1 Dec 2026.
 export SCRIPTS_TESTS := scripts/tests
 
-# The station's real-day bundles cost 388 s cold and 4 s warm (measured 30 Nov): warm the
-# shared compose cache once, so no corpus test pays the 300 s per-test guard on a miss.
+# The station's real-day bundles cost 334 s cold and 104 s warm (measured 18 Dec 2026 at load
+# 12; the plan cache loads warm in 6.6 s for 30 days): warm the shared compose cache once, so no
+# corpus test pays the 300 s per-test guard on a miss.
 warm-compose:
-	uv run python -c "from app.curated.dev.review import build_real_bundles; build_real_bundles()"
+	uv run python -c "from app.curated.probes.review import build_real_bundles; build_real_bundles()"
 
 # The static lane of verify-fast, on its own: lint, format, types and file
 # sizes in seconds, with no test suite, corpus warm-up or frontend install.
@@ -719,7 +720,7 @@ flake-quarantine:
 # recipe creates and removes: an existing empty dir would make is_dir() true
 # and the corpus tests would run. The parameters share one nonexistent `absent/`
 # parent because test_facts_discussion derives its measured path from
-# CORPUS.parent. Swept files import CORPUS from app.curated.dev.review /
+# CORPUS.parent. Swept files import CORPUS from app.curated.probes.review /
 # day_source MEASURED. Measured at landing (corpus absent, per file): all
 # under 3s except test_facts_chrome_blocks (~29s, almost all synthetic tests;
 # its corpus tests skip) -- one combined invocation, under the 60s budget.
@@ -1307,6 +1308,19 @@ TERM ?=
 .PHONY: concepts
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
+
+# --- Context for one path (`scripts/context_map.py`): owner docs, CONTEXT.md, seams, tests ---
+# `make where REL=<path>` prints the map record for one repository path. `PATH=` cannot work: make
+# exports it into the recipe, so uv and git no longer resolve; `REL=` is the spelling, as in
+# `make evidence REL=…`. The map itself is checked by `scripts/context_map.py --check`.
+.PHONY: where
+where:
+	@if [ "$(origin PATH)" = "command line" ]; then \
+		echo 'where: PATH= cannot work — make exports it, so uv/git no longer resolve. Use REL=…' >&2; \
+		exit 2; \
+	fi
+	@test -n "$(strip $(REL))" || { echo 'usage: make where REL=<path>'; exit 2; }
+	uv run python scripts/context_map.py "$(REL)"
 
 # --- Which module owns this word, and what is it called there (`scripts/owns.py`) ---
 # `make measure` answers "which command prints a number about it"; this answers the other question

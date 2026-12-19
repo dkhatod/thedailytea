@@ -14,9 +14,9 @@ import pytest
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_route import FormRoute
-from app.curated.dev.review import real_day_plans
 from app.curated.editor.select import select
 from app.curated.editor.signals import pool_cadence
+from app.curated.probes.review import real_day_plans
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import WHEN, edition, facts, house_bids
 from tests.curated_form_fixtures import ROUTE
@@ -34,8 +34,8 @@ MATCH_CODES = {
 def _emitters():
     """Local imports keep a missing emitter a failed test, not a collection error."""
     try:
+        from app.curated.editor.edition_plan import make_plan_set
         from app.curated.editor.order import eligible_leads
-        from app.curated.editor.plan import make_plan_set
         from app.curated.editor.route import select_routes
         from app.curated.flow.furniture.covers import covers_for
     except ImportError as error:

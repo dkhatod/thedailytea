@@ -18,12 +18,12 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import AlsoLine, EditorialPlan
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once, printed
-from app.curated.dev.review import CORPUS
 from app.curated.editor import stories as story_rules
 from app.curated.editor.dedup import without_repeats
 from app.curated.editor.stories import Story
 from app.curated.editor.story_assembly import PreparedStories
 from app.curated.flow import compose
+from app.curated.probes.review import CORPUS
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_stories_phase2_fixtures import TITLE, _desks, _pool, _story_item
@@ -163,10 +163,8 @@ requires_corpus = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private co
 @pytest.mark.slow
 @requires_corpus
 def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
-    """Under owner D59 a reading page carries only its own article: the live day's ALSO
-    members print once in More with their ledger key, and no story prints more than once."""
-    from app.curated.dev import review
-    from app.curated.dev.editors_read import editors_read
+    from app.curated.probes import review
+    from app.curated.probes.editors_read import editors_read
     from app.curated.styles import load_style
     from app.services.curated_compose import compose_plans
 
@@ -233,7 +231,7 @@ def test_the_named_anilist_duplicates_collapse_and_nothing_else_does() -> None:
     """
     import json
 
-    from app.curated.dev import review
+    from app.curated.probes import review
 
     pairs = [json.loads(line) for line in DUPES.read_text().splitlines()]
     parent: dict[str, str] = {}
@@ -377,7 +375,7 @@ def test_the_also_block_opens_with_the_styles_separator_gap() -> None:
 @requires_corpus
 def test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan() -> None:
     """Members come after the principal's last body or deck line, in the same flow."""
-    from app.curated.dev import review
+    from app.curated.probes import review
     from app.curated.styles import load_style
     from app.services.curated_compose import compose_plans
 

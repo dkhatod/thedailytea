@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from typing import cast
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.editor.plan import make_plan
+from app.curated.editor.edition_plan import make_plan
 from app.curated.flow import desk_pages
 from app.curated.flow.book import cuts_for
 from app.curated.flow.section_types import Built, Section

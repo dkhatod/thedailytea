@@ -29,10 +29,10 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.picture_facts import facts_for
-from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import covers_for, floor_family, lead_family
+from app.curated.probes.review import CORPUS, real_day_plans
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 from tests.test_curated_video import STYLE, video_lead
 

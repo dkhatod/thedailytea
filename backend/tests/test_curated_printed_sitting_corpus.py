@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.dev import review
+from app.curated.probes import review
 
 from .test_curated_picture_shape_corpus import real_bundles as real_bundles
 

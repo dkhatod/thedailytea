@@ -19,7 +19,7 @@ from app.curated.typeset import Cut
 
 from .errors import FlowError
 from .furniture.head import folio
-from .page_names import _printed_folio_label
+from .pages.page_names import _printed_folio_label
 
 
 def refolio(

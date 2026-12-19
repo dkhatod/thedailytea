@@ -21,13 +21,12 @@ from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
 
-from .block_layout import RenderResult, height_of, render_primitives
 from .blocks import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
 from .errors import FlowError
-from .plan import palette_for_look
-from .type_column import (
+from .measure.block_layout import RenderResult, height_of, render_primitives
+from .measure.type_column import (
     crop_findings,
     entry_of,
     ground_box,
@@ -38,7 +37,8 @@ from .type_column import (
     scope_for,
     scoped,
 )
-from .type_ink import Backdrop, backdrop_under, readable
+from .measure.type_ink import Backdrop, backdrop_under, readable
+from .plan_assemble import palette_for_look
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).
 CREDIT_ROOM_PX = 46

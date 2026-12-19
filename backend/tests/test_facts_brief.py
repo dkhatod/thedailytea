@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.dev.review import CORPUS
 from app.curated.facts import build_facts
 from app.curated.facts.body import cleaned
 from app.curated.facts.body_summary import BRIEF_LABELS, BRIEF_MAX_CHARS, brief
 from app.curated.facts.types import StoredVersion
+from app.curated.probes.review import CORPUS
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -13,12 +13,12 @@
   `harness-local/agent-workflow/records/studies/curation-quality-audit-2026-12-19.md` (top
   finding 1, lane `curation-quality-regression-audit-1`, base `746ebe584`); `docs/decisions.md`
   ("a budget is an input, never a percentage of work performed", 14 December 2026); `docs/composition-engine.md` §3;
-  `backend/app/curated/flow/arrange.py`, `flow/search.py`, `flow/deskflow.py`.
+  `backend/app/curated/flow/settle/arrange.py`, `flow/candidate_walk.py`, `flow/deskflow.py`.
 
 ## Context
 
 Amendment 16 §1 makes the template family one of the candidates the curated walk composes:
-`search.templates` in `flow/search.py`, called once from `arrange.walked`. The study
+`search.templates` in `flow/candidate_walk.py`, called once from `arrange.walked`. The study
 `curated-prune-2026-12-16` measured it over five warm 16-source issues (pool 199,
 `composer='curated'`), and a re-run at base `8c4d8e04f` on a fresh scratch DB reproduced every
 number:
@@ -142,7 +142,7 @@ display page beside the still hero).
   it is cheaper still, but it can miss a win at another scale step and leaves the same blind
   candidate count; the eligibility gate preserves the full scale walk on the candidates that can
   change the page.
-- **Delete the template machinery entirely** (`flow/templates.py`, `TEMPLATE_ORDER`, first fit):
+- **Delete the template machinery entirely** (`flow/page_templates.py`, `TEMPLATE_ORDER`, first fit):
   rejected — departments still print templates and state `page.template`.
 - **Reuse the incumbent paper for template candidates instead of composing them**: rejected — the
   oracle cache is a separate, larger lever; a template candidate must compose to change a page.

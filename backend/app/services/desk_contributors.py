@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.curated.flow.plan import desk_of_group
+from app.curated.flow.plan_assemble import desk_of_group
 
 
 def placed_items(plans: Iterable[Mapping[str, Any]]) -> dict[str, set[str]]:

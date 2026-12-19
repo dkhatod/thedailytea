@@ -18,7 +18,7 @@ from app.curated.typeset import Cut
 
 from . import compose_batch
 from .choices import Candidate
-from .search import ComposeAt
+from .candidate_walk import ComposeAt
 
 Cost = Callable[[PagePlan, float, Style, Frame], float]
 

@@ -12,7 +12,7 @@ from app.curated.contracts.facts import Entry
 from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page, PagePlan, PrimitiveRef
 
-from .plan import desk_of_group
+from .plan_assemble import desk_of_group
 from .section_types import Section
 
 

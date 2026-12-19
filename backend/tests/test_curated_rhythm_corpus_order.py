@@ -16,8 +16,8 @@ import pytest
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic.rhythm import score
 from app.curated.critic.variety import signature
-from app.curated.dev.review import CORPUS, _real_days
 from app.curated.flow import compose, cuts_for
+from app.curated.probes.review import CORPUS, _real_days
 from app.curated.styles import load_style
 
 #: A full corpus pass in each order; keep this in verify-full (`-m slow`), not verify-fast.

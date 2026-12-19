@@ -22,11 +22,11 @@ from app.curated.contracts.picture_cutout import PictureCutout
 from app.curated.contracts.picture_facts import PictureSubject, facts_for
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.flow import cuts_for
-from app.curated.flow.block_layout import render_primitives
 from app.curated.flow.blocks import BlockContext
-from app.curated.flow.board import pack_page
 from app.curated.flow.draw import clip_of
+from app.curated.flow.measure.block_layout import render_primitives
 from app.curated.flow.plate_page import plate_page
+from app.curated.flow.settle.board import pack_page
 from app.curated.styles import load_style
 
 from .curated_editor_fixtures import facts, picture_of

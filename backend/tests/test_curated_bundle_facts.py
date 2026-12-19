@@ -26,7 +26,7 @@ from app.curated.contracts.picture_facts import (
     PictureQuietRegion,
     facts_for,
 )
-from app.curated.dev import bundle_facts
+from app.curated.probes import bundle_facts
 
 
 def _facts(item_id: str, *, picture: Picture | None = None) -> ItemFacts:

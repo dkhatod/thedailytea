@@ -48,7 +48,7 @@ Dropped (verified legacy-only by grep at the merged tree):
 edition columns the brief named "legacy-only" are **curated-owned at this tree** and are
 **kept**: `editions.frozen_layout` holds the curated style (`curated_record.py::frozen_style`),
 `editions.composer_plan` holds the curated editorial plan and critic summary (written by
-`composer_plan`, read by `repositories/curated_history.py`, `curated/dev/outcomes.py` and
+`composer_plan`, read by `repositories/curated_history.py`, `curated/probes/outcomes.py` and
 `api/v1/editions.py`), and `editions.composer_version` is the curated binding claim
 (`services/composer_record.py::check_binding` reads it at every write). Dropping them would
 delete the curated edition's own record. The owner's condition ("once you verify no current

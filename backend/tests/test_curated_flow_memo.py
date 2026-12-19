@@ -1,6 +1,6 @@
 """The request memo's keys are exact: a wrong key would silently change the page.
 
-`flow.memo` keeps measured-pure answers (`fit_brief`, block `render`, the band form's
+`runtime.memo` keeps measured-pure answers (`fit_brief`, block `render`, the band form's
 `_rendered`) and identity-keyed composed papers for one request. These tests pin the two
 promises the composer rests on:
 
@@ -17,13 +17,13 @@ from typing import Any, cast
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import TypeScale
-from app.curated.flow import memo as memo_mod
-from app.curated.flow.block_layout import render
 from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.choices import Candidate
+from app.curated.flow.measure.block_layout import render
 from app.curated.flow.render_memo import _render_key
 from app.curated.flow.row import fit_brief
+from app.curated.runtime import memo as memo_mod
 from app.curated.styles import load_style
 from tests.curated_fixture import load_editions, load_facts
 

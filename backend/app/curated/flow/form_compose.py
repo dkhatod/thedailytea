@@ -34,8 +34,8 @@ from app.curated.typeset import Cut
 
 from .errors import FlowError
 from .furniture.closing import panel_reserve
-from .plan import Edition
-from .pour import pour
+from .plan_assemble import Edition
+from .pour.pour import pour
 from .route_item_pages import RecipeResult, fresh_sections
 from .section_types import Section
 
