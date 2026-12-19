@@ -28,8 +28,8 @@ def test_the_walk_spends_no_template_candidate_and_keeps_its_budget(
 ) -> None:
     """The template family is not composed, and pruning it leaves the axis budget intact.
 
-    The blind format-name family (`templates_for(plan)` names × steps) still counts in the
-    allowance's denominator, so `layout.candidate_budget` keeps its bound: a budget must not
+    The blind format-name family (`templates_for(plan)` format names times steps) still counts in
+    the allowance's denominator, so `layout.candidate_budget` keeps its bound: a budget must not
     shrink when an unrelated family gets cheaper (docs/decisions.md, 14 December 2026: a budget
     is an input, never a percentage of work).
     """
