@@ -448,9 +448,9 @@ def test_removing_one_stage_makes_that_defect_green(
         ],
     )
     row_id = _OBLIGATION_ROW.get(dropped)
-    assert land_precheck.run_precheck(
-        "0" * 40, root=tmp_path, run=lambda *a, **k: _green()
-    ) == (1 if row_id else 0)
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == (
+        1 if row_id else 0
+    )
     out = capsys.readouterr().out
     if row_id:
         assert f"land-precheck: obligations red — blocking: {row_id}" in out
@@ -488,7 +488,9 @@ def test_the_precheck_report_reds_a_failing_obligation_stage(
         monkeypatch.setattr(land_precheck, attr, lambda *a, c=code, **k: (c, "detail"))
     assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 1
     out = capsys.readouterr().out
-    assert "land-precheck: obligation static-changed · FAILED · land-precheck:static exited 1" in out
+    assert (
+        "land-precheck: obligation static-changed · FAILED · land-precheck:static exited 1" in out
+    )
     assert "land-precheck: obligations red — blocking: static-changed (FAILED:" in out
 
 

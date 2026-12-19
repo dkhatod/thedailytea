@@ -538,7 +538,7 @@ def test_run_suite_refuses_a_corpus_skip_read_through_the_real_lake(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _lake_repo(tmp_path, corpus=True)
-    rows = [
+    rows: list[tuple[str, str | None, str, str]] = [
         ("backend/tests/test_curated.py", None, "skip", "passed"),
         ("backend/tests/test_curated.py", "the private corpus is absent", "skip", "skipped"),
         ("backend/tests/test_curated.py", "the private corpus is absent", "xfail", "skipped"),
@@ -555,7 +555,7 @@ def test_run_suite_writes_the_receipt_when_the_only_corpus_row_is_xfail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _lake_repo(tmp_path, corpus=True)
-    rows = [
+    rows: list[tuple[str, str | None, str, str]] = [
         ("backend/tests/test_curated.py", None, "skip", "passed"),
         ("backend/tests/test_curated.py", None, "skip", "passed"),
         ("backend/tests/test_curated.py", "the private corpus is absent", "xfail", "skipped"),
