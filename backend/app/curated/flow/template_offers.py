@@ -25,7 +25,7 @@ from .compose_page import PageFiller
 from .desks import DeskPlan
 from .section_types import Built
 
-#: A band that fills more than nine tenths of the page cannot share it with its cast (§15 rule 3).
+# why: a band over nine tenths of the body cannot share its page with its cast · ADR-0088
 OPENING_SHARE = 0.9
 
 

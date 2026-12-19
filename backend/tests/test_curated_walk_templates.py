@@ -147,6 +147,4 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
     arrangements = len(search.candidates(plan, style))
     assert counts["template_calls"] == 1, "the walk did not compose the offered template"
     assert offers_seen == [{"news": ("briefing_lead",)}], offers_seen
-    # One arrangement and one offered template, each at every scale step; the axis trials
-    # after them are unchanged by the gate.
     assert counts["composes_before_axes"] == (arrangements + 1) * len(steps), counts

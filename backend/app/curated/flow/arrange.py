@@ -126,8 +126,7 @@ def walked(
 
     composes = WalkComposes(compose_at, identity_of, cost)
     counted_compose = composes.counted()
-    # The template family's offer already stands in the allowance's denominator (below), so a
-    # template candidate records its identity and cost without charging the counter twice.
+    # why: the template offer is charged once in the allowance denominator · ADR-0088
     offered_compose = composes.offered()
     counted_cost = composes.charged
 
@@ -149,13 +148,7 @@ def walked(
     candidate, composed, rank = best
     # Declined offers keep their place in the allowance's denominator (arrangement_offer).
     composes.calls += declined_offers(seed, style) * len(steps)
-    # The template family composes only where a template can change the printed page: the
-    # desk's material opens a second template, and the offer is not the first-fit one the
-    # incumbent already prints (ADR-0088 amendment 38; the study's 0 wins/400 was five warm
-    # synthetic issues, the corpus finds wins on quiet-2026-11-10 phone and watching-2026-11-15
-    # a4). The offer still counts in the allowance's denominator — even when the gate offers
-    # nothing — so the editorial axes' budget keeps its bound (`layout.candidate_budget`):
-    # pruning a family must not silently shrink an unrelated search (docs/decisions.md).
+    # why: compose templates only where a second template can change the page · ADR-0088
     composes.calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
     offers = search.template_offers(style, seed, facts, cuts, frame)
     if offers:

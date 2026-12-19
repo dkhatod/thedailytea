@@ -176,8 +176,6 @@ DISPLAY = Band((Zone("display-piece", span=2, needs="text", min_px=560, sentence
 QUOTE = Band((Zone("quote-block", span=2, needs="text", min_px=560, quote=True),))
 TRACKLIST = Band((Zone("display-tracklist", span=2, needs="text", min_px=520, tracks=True),))
 
-#: The templates. A department prints the one the walk named, or the first its material opens
-#: on (`deskflow._composer`); the gate offers fitting alternatives (ADR-0088 am. 38).
 TEMPLATES: tuple[Template, ...] = (
     Template(
         name="still_hero",
