@@ -27,7 +27,11 @@ PROBE = ROOT / ".cache" / "pytest-hang-guard-probe"
 
 
 def _run(
-    source: str, *args: str, alarm: str = "0", extra: dict[str, str] | None = None
+    source: str,
+    *args: str,
+    alarm: str = "0",
+    extra: dict[str, str] | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run one probe file with the shipped ini, plus `args` (a `-o` override)."""
     PROBE.mkdir(parents=True, exist_ok=True)
@@ -36,13 +40,15 @@ def _run(
     for name, text in (extra or {}).items():
         (PROBE / name).write_text(text)
         selection.append(name)
-    env = {**os.environ, "TDTOBS_TEST_TIMEOUT_SECONDS": alarm}
+    environment = {**os.environ, "TDTOBS_TEST_TIMEOUT_SECONDS": alarm}
+    environment.pop("PYTEST_TIMEOUT", None)
+    environment.update(env or {})
 
     # `args` come from the test bodies below, never from a reader or the network.
     return subprocess.run(  # noqa: S603
         [sys.executable, "-m", "pytest", "-q", *args, *selection],
         cwd=PROBE,
-        env=env,
+        env=environment,
         capture_output=True,
         text=True,
         timeout=90,
@@ -152,3 +158,50 @@ def test_the_shipped_deadline_is_a_hang_guard_of_five_minutes(pytestconfig) -> N
     assert pytestconfig.getini("timeout") == "300"
     assert pytestconfig.getini("timeout_method") == "thread"
     assert pytestconfig.getini("timeout_func_only") is True
+
+
+def test_the_session_line_names_the_cli_deadline_and_slow_allowance() -> None:
+    """The session line reports the CLI deadline; a slow marker still wins over it."""
+    result = _run(
+        "import time\n\nimport pytest\n\n"
+        "@pytest.mark.slow\ndef test_marked_sleeps():\n    time.sleep(1.2)\n\n\n"
+        "def test_fast():\n    assert True\n",
+        "--timeout=1",
+        env={"PYTEST_TIMEOUT": "7"},
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "900 s for slow items, 1 s otherwise" in output, output
+
+
+def test_the_session_line_names_the_ini_override_deadline() -> None:
+    """`-o timeout=1` is the ini deadline the line reports."""
+    result = _run("def test_ok():\n    assert True\n", "-o", "timeout=1")
+    output = result.stdout + result.stderr
+    assert "900 s for slow items, 1 s otherwise" in output, output
+
+
+def test_the_session_line_names_the_default_ini_deadline() -> None:
+    """With no CLI or env override the line reports the shipped 300 s ini deadline."""
+    result = _run("def test_ok():\n    assert True\n")
+    output = result.stdout + result.stderr
+    assert "900 s for slow items, 300 s otherwise" in output, output
+
+
+def test_the_session_line_names_the_env_deadline() -> None:
+    """`PYTEST_TIMEOUT` is the effective deadline when no CLI option overrides it."""
+    result = _run("def test_ok():\n    assert True\n", env={"PYTEST_TIMEOUT": "7"})
+    output = result.stdout + result.stderr
+    assert "900 s for slow items, 7 s otherwise" in output, output
+
+
+def test_the_session_line_names_a_disabled_cli_deadline() -> None:
+    """`--timeout=0` disables the non-slow deadline; the slow marker keeps its 900 s."""
+    result = _run(
+        "import time\n\nimport pytest\n\n"
+        "@pytest.mark.slow\ndef test_marked_sleeps():\n    time.sleep(1.2)\n",
+        "--timeout=0",
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "900 s for slow items, disabled otherwise" in output, output
