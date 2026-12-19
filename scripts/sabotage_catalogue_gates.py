@@ -17,7 +17,7 @@ from sabotage_catalogue_edges import (  # pyrefly: ignore[missing-import]
     IMPACT,
     IMPACT_TESTS,
     PLUGIN_EDGE_ENTRIES,
-    RENAME_ENTRIES,
+    OVERFLOW_ENTRIES,
 )
 from sabotage_catalogue_perf import PERF_ENTRIES  # pyrefly: ignore[missing-import]
 
@@ -696,5 +696,5 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "doc or worklog commit (322 s of wall per lane).",
     ),
     *PLUGIN_EDGE_ENTRIES,
-    *RENAME_ENTRIES,
+    *OVERFLOW_ENTRIES,
 )

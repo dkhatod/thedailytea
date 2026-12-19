@@ -1,4 +1,4 @@
-"""The impact-family overflow rows: plugin-edge gates, declared edges and rename mapping.
+"""The gates-catalogue overflow rows: plugin edges, declared edges, rename map, timeout row.
 
 Split from `sabotage_catalogue_gates.py` when that file (ceiling 700) took these rows from
 lane/verify-changed-plugin-edges-1; data only: one `Entry` per guard, plus the shared path
@@ -108,7 +108,7 @@ PLUGIN_EDGE_ENTRIES: tuple[Entry, ...] = (
     ),
 )
 
-RENAME_ENTRIES: tuple[Entry, ...] = (
+OVERFLOW_ENTRIES: tuple[Entry, ...] = (
     # why: one mutation row per new rename guard in test_impact_base.py · ci-owner-tests-timeout-1
     Entry(
         name="impact-rename-ignored",
@@ -177,5 +177,22 @@ RENAME_ENTRIES: tuple[Entry, ...] = (
         expect='found.fallback.startswith("deletion:")',
         note="a stale namer of the moved path is not a namer of a truly deleted module: merge "
         "the moved namers into the condition and the deletion fallback is suppressed.",
+    ),
+    Entry(
+        name="verify-changed-owner-tests-timeout",
+        guard=(
+            "scripts/tests/test_verify_changed.py"
+            "::test_the_owner_tests_cap_carries_a_timeout_budget_into_make_tests"
+        ),
+        target="scripts/verify_changed.py",
+        find='        argv.append(f"TIMEOUT={timeout}")',
+        replace='        argv.append("TIMEOUT=600")  # sabotaged: the manual default under the cap',
+        gate=(
+            "uv run pytest scripts/tests/test_verify_changed.py"
+            "::test_the_owner_tests_cap_carries_a_timeout_budget_into_make_tests -q"
+        ),
+        expect="TIMEOUT=600",
+        note="the owner-tests cap must reach the selected make tests as TIMEOUT=<budget>, not the "
+        "600 s manual default; sabotage sends 600 and the budget assertion reds.",
     ),
 )

@@ -4185,7 +4185,7 @@
     "sabotage_catalogue_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 181,
+      "lines": 198,
       "callers": {
         "make": [],
         "scripts": [
