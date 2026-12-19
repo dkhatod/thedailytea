@@ -1,11 +1,22 @@
-# STATE — lane/curated-desk-paper-truth-1-pass2
+# STATE — lane/watching-native-title-1
 
-- Base land/land-79 @ 03e32b06a in /tmp/wt-deskt1p2; corpus present. Skip OptMem.
-- Dedupe: pass1 touched 21 product files under backend/app/curated; dropped the 20 already on land-79 (14 byte-identical, 6 rename/import-only) and restored only the 2 PrintedIds lines in land-79 pages/page_end.py (moved path; pass1 copy not taken wholesale). Kept unique: desks.json Watching facts.episode claim, docs/decisions Watching note, desk_records oracle edit, rest_sheet 1 Dec quote oracle, new test_curated_desk_paper_truth.py (probes import), new test_curated_rest_plate_night.py (room-wire day), budgets land-79 lacked (reads 70, printed_policy 173, brief_stop 143, more_held 72, route_item_pages 183 for land-79 183-line module, new rest pin 58; lowered records 88->87 and rest_sheet 113->110), corrected pass1 worklog + pass2 worklog/STATE.
-- Fixed land-79 base red: restored PrintedIds.of_pages block in flow/pages/page_end.py (lander reconcile 4397d7771 dropped it): truth pins 1 failed 2 passed 58.69 s -> 3 passed 101.25 s; desk_flow owning nodeids 3 passed 623.57 s; more 25 passed 187.76 s.
-- Rest plate pin: room-wire-2026-12-02 real day; a4 p23 picture air:fc076b69 x=0 w=794 h=446, phone p45 x=0 w=389 h=219; pin 1 passed 49.76 s; mutations bleed x=74 != 0 (29.98 s) and plate None StopIteration (27.43 s); restored pass.
-- Watching: owning group 35 passed 207.53 s (watching aired, desk_records, anime_route, desk_room, more_title); mutation removing claim reds desk_records 0.11 s anime != watching. restsheet 3 passed 179.10 s.
-- Page hashes/compositions: 4 failed 9 passed 135.11 s; page_hash watching-11-15 + both only_composed pre-existing on base 03e32b06a (1.05 s/50.69 s); atelier spine red inherited from pass1 tree 6432804a (25.17 s; 薬 native title belongs to Watching episode); no oracle change invented.
-- Corrections: pass1 worklog wall clock 03:08:33 -> 04:37:22 with mtime anchors and honest null/none LOG rows; page 24 not 23; mutation 1.0 != 9.25 not 0.0; deskflow code-identical from f95cd2313, ec0661d18 postdates it.
-- Checks: verify-static-changed BASE=03e32b06a green for 6 python files; static_delta PASS; check_sizes 0 over; seam passed 2 checks; comments 0 unmarked; context_map green; rederive every pin matches; log-lint 0 red; tip-audit 97/98 (only lander suite receipt red), 0/4 walls stale. verify-changed NOT run (shared load/time; owning tests run directly; honest gap).
-- Next command: review curated-desk-paper-truth-1-pass2; no merge/push. Worklog at evidence/worklogs/lanes/curated-desk-paper-truth-1-pass2.md.
+- Base land/land-79 @ 0d2fa215b in /tmp/wt-wnt1; corpus present. Skip OptMem.
+- Owner decision A: Watching owns episodes (6 aired / 2 bands) and native titles print through a new
+  style-data page-part mechanism (`DeskRecord.page_parts`, `contracts/page_parts.py`,
+  `flow/desk_parts.py::apply` called at the end of `with_continuation`). Watching's row declares two
+  vertical `section.spine` parts (right x735/phone368, left x15/phone0; A4/phone boxes) bound to the
+  page's distinct slotted items; Anime's atelier plate spine is untouched.
+- Oracles: `tests/native_title_oracle.py` checks entries' `titles.native` on owning pages generically;
+  `test_curated_page_compositions.py` parametrizes both refetched nights; `test_curated_page_parts.py`
+  proves data-only move/disable, second desk/source, dynamic custom section/subsection ids, duplicate and
+  unowned mutation failures.
+- Re-pins: `page_compositions_baseline.json` rebuilt 19 Dec (36/38 pages incl watching pages);
+  `page_hashes.py` 6/6 unchanged; reduced budgets recorded by `rederive`; docs decisions/style-authoring/
+  composition-engine updated.
+- Checks so far: verify-static-changed BASE=0d2fa215b green; static_delta PASS; seam 2 checks passed;
+  owning 80 passed (504 s), room/sitting 8 passed (178 s), focused 39 passed (88 s); comments 0; sizes
+  0 over; page_parts 7 passed; context_map green before final pins; rederive every pin matches.
+- Open: commit, walls-refresh (scenarios/parameter-proofs stale), tip-audit 0/4 stale except lander receipt,
+  log-lint; verify-changed attempted or recorded honest gap; rendered 100% review unavailable (no
+  frontend/node_modules/playwright) so decision marked Provisional.
+- Next command: commit, `make walls-refresh`, rederive, tip-audit; no merge/push.

@@ -75,7 +75,7 @@ def plate_page(
     # the item that can print the page — one with a picture, then one with an entry to name —
     # and `item_index` chooses among those, so the row asks for the second-richest and gets it.
     offering = (
-        [one for one in items if one.entries and _usable(one)]
+        [one for one in items if one.entries and usable(one)]
         or [one for one in items if one.entries]
         or items
     )
@@ -95,9 +95,9 @@ def plate_page(
     # show's words and a sibling row states its cover, and `composition_facts.series_cover`
     # is the one rule that already answers which cover a franchise offers (ADR-0121 item 1).
     same = [one for one in items if one.series_id == item.series_id] if item.series_id else []
-    picture = item.picture if _usable(item) else series_cover(same or [item], list(item.entries))
+    picture = item.picture if usable(item) else series_cover(same or [item], list(item.entries))
     ctx = BlockContext(
-        values=_values(style, list(item.entries), desk_id),
+        values=part_values(style, list(item.entries), desk_id),
         item=item,
         picture=picture,
         frame_id=frame.frame_id,
@@ -152,7 +152,7 @@ def plate_page(
     return Plate(primitives=primitives, chosen=item.item_id, reasons=reasons)
 
 
-def _usable(item: ItemFacts) -> bool:
+def usable(item: ItemFacts) -> bool:
     """Whether this item's own picture can print at all: unrefused and holding real pixels.
 
     ADR-0121 item 1: a picture states what it can give. Ingest states a file it could not fetch
@@ -165,7 +165,7 @@ def _usable(item: ItemFacts) -> bool:
     return of(picture).affordance.refusal is None
 
 
-def _values(style: Style, entries: Sequence[Entry], desk_id: str) -> dict[str, str]:
+def part_values(style: Style, entries: Sequence[Entry], desk_id: str) -> dict[str, str]:
     """The words a plate block may state, from the desk's own item and the style's labels.
 
     The same slot names every block already uses (`{entry.series}`, `{entry.episode}`,

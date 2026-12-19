@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1143,
-  "inline": 1521,
-  "total": 2664
+  "shared": 1142,
+  "inline": 1519,
+  "total": 2661
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 223,
+   "consumers": 224,
    "lines": 207
   },
   {
@@ -1628,16 +1628,6 @@
    "lines": 16
   },
   {
-   "name": "Palette",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "Palette",
-   "area": "backend/curated",
-   "purpose": "The resolved colours of the edition.",
-   "consumers": 22,
-   "lines": 52
-  },
-  {
    "name": "PictureCapacity",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -1658,14 +1648,14 @@
    "lines": 11
   },
   {
-   "name": "Primitive",
+   "name": "Palette",
    "kind": "class",
-   "path": "backend/app/curated/contracts/block_language.py",
-   "symbol": "Primitive",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "Palette",
    "area": "backend/curated",
-   "purpose": "One part of a block.",
+   "purpose": "The resolved colours of the edition.",
    "consumers": 21,
-   "lines": 345
+   "lines": 52
   },
   {
    "name": "score",
@@ -1676,6 +1666,16 @@
    "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
    "consumers": 21,
    "lines": 39
+  },
+  {
+   "name": "Primitive",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/block_language.py",
+   "symbol": "Primitive",
+   "area": "backend/curated",
+   "purpose": "One part of a block.",
+   "consumers": 20,
+   "lines": 345
   },
   {
    "name": "StoredVersion",
@@ -1698,16 +1698,6 @@
    "lines": 49
   },
   {
-   "name": "contrast_ratio",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "contrast_ratio",
-   "area": "backend/curated",
-   "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
-   "consumers": 18,
-   "lines": 8
-  },
-  {
    "name": "Length",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -1726,6 +1716,16 @@
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
    "lines": 180
+  },
+  {
+   "name": "contrast_ratio",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "contrast_ratio",
+   "area": "backend/curated",
+   "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
+   "consumers": 17,
+   "lines": 8
   },
   {
    "name": "Candidate",
@@ -2035,7 +2035,7 @@
    "area": "backend/curated",
    "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
    "consumers": 10,
-   "lines": 91
+   "lines": 105
   },
   {
    "name": "visible_share",
@@ -2285,7 +2285,7 @@
    "area": "backend/curated",
    "purpose": "One section a paper prints, with an ordered set of claim predicates.",
    "consumers": 7,
-   "lines": 72
+   "lines": 73
   },
   {
    "name": "PageFiller",
@@ -4056,16 +4056,6 @@
    "purpose": "One whole paper the judge may choose, with the decision that made it.",
    "consumers": 3,
    "lines": 12
-  },
-  {
-   "name": "PlateSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "PlateSpec",
-   "area": "backend/curated",
-   "purpose": "A page drawn from boxes of style primitives: the page a designer writes.",
-   "consumers": 3,
-   "lines": 14
   },
   {
    "name": "ReleaseRules",

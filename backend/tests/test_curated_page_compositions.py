@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.common import JsonScalar
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.flow.desk_compositions import (
@@ -32,6 +33,7 @@ from app.curated.probes.day_source import MEASURED as CORPUS
 from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
+from tests.native_title_oracle import native_title_problems
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -54,10 +56,10 @@ def _require_corpus() -> None:
 
 
 @cache
-def _night_snapshot(name: str) -> PagePlan:
-    """One night's a4 page plan, composed once: every reader of that night shares the compose.
+def _night_data(name: str) -> tuple[PagePlan, dict[str, ItemFacts]]:
+    """One night's a4 page plan and facts, composed once: every reader shares the compose.
 
-    A night costs ~60 s (measured 13 December 2026) and two oracles read the same two nights, so
+    A night costs ~60 s (measured 13 December 2026) and several oracles read the same nights, so
     composing per reader paid twice for one paper. The compose is a pure function of the night's
     file, the house style and the measured overlay; a probe compared `model_dump` of two calls
     and found them identical.
@@ -66,14 +68,13 @@ def _night_snapshot(name: str) -> PagePlan:
     review.MEASURED = CORPUS
     one = one_day_edition(name, directory=CORPUS, desks=True)
     facts = {item.item_id: item for item in one.pool}
-    return compose_plans(
-        style=load_style(), editorial=one.plan, facts=facts, frames=("a4",)
-    ).page_plans["a4"]
+    plan = compose_plans(style=load_style(), editorial=one.plan, facts=facts, frames=("a4",))
+    return plan.page_plans["a4"], facts
 
 
 def _night(name: str) -> PagePlan:
     """One night's page plan, a copy per reader: an oracle cannot edit another's plan."""
-    return copy.deepcopy(_night_snapshot(name))
+    return copy.deepcopy(_night_data(name)[0])
 
 
 def _codes(plan: PagePlan) -> list[str]:
@@ -219,21 +220,19 @@ def test_second_consumer_two_desks_compose_their_own_pages_in_one_paper(name: st
     )
 
 
-def test_the_atelier_spine_prints_the_refetched_native_title() -> None:
-    """The spine is the refetched night's: the native title prints vertically on the plate.
-
-    Read from the night's one compose (no second compose), so it costs the plan it shares.
-    """
-    plan = _night(NIGHTS[0])
-    spine = [
-        one
+@pytest.mark.parametrize("name", NIGHTS)
+def test_native_titles_print_on_the_owning_section_page(name: str) -> None:
+    """Every refetched night prints each page's native titles on the page its items own."""
+    plan, facts = _night_data(name)
+    problems = native_title_problems(plan, facts)
+    assert not problems, problems
+    assert any(
+        "薬" in line.text
         for page in plan.pages
-        if page.desk == "anime"
         for one in page.primitives
         if one.writing_mode == "vertical"
-    ]
-    assert spine, "the atelier's spine did not print: no vertical native title on the plate"
-    assert any("薬" in line.text for one in spine for line in one.lines)
+        for line in one.lines
+    )
 
 
 # ------------------------------------------------------------- the whole paper keeps its pages
@@ -270,11 +269,11 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     """Every page a different desk owns prints exactly what it printed before this lane.
 
     The bar's third item, and the oracle it names: the plan's own pages, by desk and by the
-    order that desk prints them, on one named night (a failure names the night), against the
-    paper as printed when the desk split landed. Re-baselined 19 December 2026 (audit
-    cluster 2: the cover type-front `4e054d17c`, editor lead fixes `69b90f663`/`4782502ee` and
-    tables/facts work moved the 7 December digest). The composed desks are excluded; every
-    other department's page is compared primitive for primitive, so unnamed changes fail.
+    order that desk prints them, on one named night (a failure names the night). Re-baselined
+    19 December 2026: Watching's page-part native spines (owner decision A) plus audit cluster 2
+    (cover type-front `4e054d17c`, editor leads `69b90f663`/`4782502ee`, tables/facts); the
+    composed desks are excluded and every other department's page is compared primitive by
+    primitive, so unnamed changes fail.
     """
     frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
     plan = _night(name)

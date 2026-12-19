@@ -329,6 +329,10 @@
   "colophon.page.room.ledger": "the rest of the night, {rows} stories, set {tier}"
  },
  "reason_text": {
+  "page.part": {
+   "says": "Section {desk} prints style part {part} on page frame {frame} for item {item}.",
+   "control": "The section row's page_parts."
+  },
   "cover.lead_refused": {
    "says": "The style's cover row does not admit desk {desk}, so story {item} does not lead the front.",
    "control": "The desk is named in cover.lead_desks."
