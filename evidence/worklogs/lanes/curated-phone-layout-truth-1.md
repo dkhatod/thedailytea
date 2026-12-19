@@ -11,8 +11,8 @@
 {"t": "2026-12-19T04:43:35-05:00", "stamp": "observed", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_real_pictures.py backend/tests/test_curated_picture_shape_corpus.py", "exit": 0, "why": "picture tests green on warm cache: 5 passed, 1 xfailed"}
 ```
 
-**Wall clock:** 2026-12-19T03:55:37-05:00 → 2026-12-19T04:44:00-05:00 (49 min)   **Commands:** 6   **Guarded seconds:** unknown
-**Tip at start:** d04faa03d   **Tip at end:** final commit   **Files touched:** 14
+**Wall clock:** 2026-12-19T03:55:37-05:00 → 2026-12-19T04:47:50-05:00 (52 min)   **Commands:** 6   **Guarded seconds:** unknown
+**Tip at start:** d04faa03d   **Tip at end:** f4e82c2f5   **Files touched:** 14
 
 ## 1. Where I started, and why there
 
@@ -86,6 +86,7 @@ constant so generated paper art is never silently skipped.
 - Fixed product suite: 1110.68 s, 11 passed / 4 failed (evidenced: /tmp/phone1-final.log).
 - Final picture suite: 5 passed, 1 xfailed in 81.46 s (evidenced: final pytest command output).
 - Full check_sizes: 2242 files, 1556 budgets, 0 over budget (evidenced).
+- verify-static-changed BASE=d04faa03d green for 9 files; static_delta PASS; seam gate passed; tip-audit 96/97 (only lander suite_green receipt red) at f4e82c2f5.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
