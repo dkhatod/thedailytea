@@ -56,9 +56,7 @@ def unprinted_pool(plan: Any) -> list[str]:
     """Every item More could list, in reading order: the plan's pool then its remainders."""
     from .more_entries import _pool
 
-    return list(
-        dict.fromkeys([*_pool(plan), *(item_id for _, item_id in plan_more_rows(plan))])
-    )
+    return list(dict.fromkeys([*_pool(plan), *(item_id for _, item_id in plan_more_rows(plan))]))
 
 
 def plan_more_rows(plan: Any) -> list[tuple[str, str]]:
@@ -154,22 +152,14 @@ def strip_more_rows(pages: Sequence[Any], item_ids: set[str] | frozenset[str]) -
         primitives = [
             primitive
             for primitive in page.primitives
-            if not (
-                getattr(primitive, "item_id", None) in drop and _is_more_row(primitive)
-            )
+            if not (getattr(primitive, "item_id", None) in drop and _is_more_row(primitive))
         ]
         rids = [one for one in page.rids if one not in drop]
         refs = {key: value for key, value in page.refs.items() if key not in drop}
-        if (
-            len(primitives) == len(page.primitives)
-            and rids == page.rids
-            and refs == page.refs
-        ):
+        if len(primitives) == len(page.primitives) and rids == page.rids and refs == page.refs:
             out.append(page)
         else:
             out.append(
-                page.model_copy(
-                    update={"primitives": primitives, "rids": rids, "refs": refs}
-                )
+                page.model_copy(update={"primitives": primitives, "rids": rids, "refs": refs})
             )
     return out

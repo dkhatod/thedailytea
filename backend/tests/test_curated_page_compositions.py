@@ -20,6 +20,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from scripts.page_compositions_baseline import keyed_pages as _keyed_pages
 
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.page_plan import PagePlan
@@ -246,23 +247,6 @@ COMPOSED_DESKS = ("anime", "youtube")
 #: The roles excluded for the same reason: the colophon prints the paper's own findings, so it MUST
 #: change when the paper states a new reason.
 EXCLUDED_ROLES = ("colophon",)
-
-
-def _keyed_pages(plan: PagePlan) -> dict[str, list]:
-    """The plan's pages keyed by their desk and their ordinal within that desk.
-
-    A page number is not a key. The oracle first keyed by page number, so a composed desk that
-    gained one page moved every later page's number and reported forty pages "moved" for one
-    desk's new page (7 December 2026). A desk prints several pages and prints them in order, so
-    `news#2` is the second News page whatever sits above it.
-    """
-    out: dict[str, list] = {}
-    seen: dict[str, int] = {}
-    for page in plan.pages:
-        key = page.desk or str(page.role)
-        seen[key] = seen.get(key, 0) + 1
-        out[f"{key}#{seen[key]}"] = [one.model_dump(mode="json") for one in page.primitives]
-    return out
 
 
 @pytest.mark.parametrize("name", NIGHTS)

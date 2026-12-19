@@ -437,11 +437,7 @@ def fill_last_page(
                 set(available),
             )
             available = [*available, *extra]
-        pool = [
-            item_id
-            for item_id in available
-            if item_id in facts and item_id not in avoid
-        ]
+        pool = [item_id for item_id in available if item_id in facts and item_id not in avoid]
         has_picture = column is not None or holes[number]["picture"]
         return choose_band(
             style,
@@ -598,11 +594,7 @@ def fill_last_page(
     choices, sides = best.choices, best.sides
     reasons.extend(best.reasons)
     used_forms.update(best.forms)
-    moved = {
-        item_id: page
-        for page, choice in choices.items()
-        for item_id in choice.stories
-    }
+    moved = {item_id: page for page, choice in choices.items() for item_id in choice.stories}
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
@@ -663,11 +655,9 @@ def fill_last_page(
             else move
             for move in page.fit
         ]
-        refs = {
-            key: moved.get(key, value) for key, value in page.refs.items()
-        }
+        refs = {key: moved.get(key, value) for key, value in page.refs.items()}
         if choice is not None:
-            refs.update({item_id: page.n for item_id in choice.stories})
+            refs.update(dict.fromkeys(choice.stories, page.n))
         pages.append(
             page.model_copy(
                 update={

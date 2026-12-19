@@ -39,9 +39,7 @@ def left_in_more(plan: Any, item_ids: list[str], facts_by_id: Mapping[str, ItemF
     drop = set(ids)
     pairings = [one for one in plan.pairings if not (set(one.item_ids) & drop)]
     desks = [
-        desk.model_copy(
-            update={"item_ids": [one for one in desk.item_ids if one not in drop]}
-        )
+        desk.model_copy(update={"item_ids": [one for one in desk.item_ids if one not in drop]})
         for desk in plan.desks
     ]
     grouped: dict[tuple[str, str], list[str]] = {}

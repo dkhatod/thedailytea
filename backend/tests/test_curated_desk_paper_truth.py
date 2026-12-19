@@ -48,9 +48,7 @@ def _station_frame(name: str, frame_id: str):
         desks=True,
         picture_cache=PICTURE_CACHE,
     )
-    frame = next(
-        one for one in result["bundle"]["frames"] if one["frame"]["frame_id"] == frame_id
-    )
+    frame = next(one for one in result["bundle"]["frames"] if one["frame"]["frame_id"] == frame_id)
     return PagePlan.model_validate(frame["plan"])
 
 
@@ -66,11 +64,7 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
         if (one.group_id or "").startswith("preview:band:") and one.item_id
     ]
     assert bands, "phone p9 fills its foot gap from More"
-    labels = [
-        one.lines[0].text
-        for one in page.primitives
-        if one.role == "label" and one.lines
-    ]
+    labels = [one.lines[0].text for one in page.primitives if one.role == "label" and one.lines]
     assert any(text.startswith("From More") for text in labels), labels
     assert page.slack_px <= 60, page.slack_px
     assert not once(Context.of(paper, plan, by_id, STYLE)), "the banded story prints once"
@@ -80,7 +74,7 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
         for one in other.primitives
         if (one.group_id or "").startswith("more:") and one.item_id
     }
-    assert not (set(bands) & more), (set(bands) & more)
+    assert not (set(bands) & more), set(bands) & more
     assert all(
         item not in set(bands)
         for other in paper.pages
@@ -88,10 +82,7 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
         for item in (*other.rids, *other.refs)
     ), "the stripped More row is gone from More's rids and refs too"
     assert all(
-        other.refs[item] == page.n
-        for other in paper.pages
-        for item in bands
-        if item in other.refs
+        other.refs[item] == page.n for other in paper.pages for item in bands if item in other.refs
     ), "a remaining reference points to the band's page"
     wide = _station_frame("fullstory-2026-11-16", "a4")
     wide_bands = [
