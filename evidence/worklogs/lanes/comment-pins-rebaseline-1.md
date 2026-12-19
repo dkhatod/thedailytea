@@ -25,9 +25,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "context-map LAST"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "scripts inventory, census, projection quotes, wall stamps at f81b2b16c"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=746ebe584", "exit": 1, "why": "wall-signal RED before the stamps commit: 4 walls stale"}
-{"t": null, "stamp": "observed", "cmd": "make verify-changed BASE=746ebe584 (at 78e699a14)", "exit": 0, "why": "56 of 883 files, 818 passed 1 skipped 0 failed, 456 s"}
-{"t": null, "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip (at 78e699a14)", "exit": 1, "why": "96/97, the one red is the lander's suite receipt (read at f3dab3b70fdc)"}
-{"t": null, "stamp": "observed", "cmd": "uv run python scripts/check_sizes.py", "exit": 0, "why": "0 over budget, 29 over ceiling (recorded debt)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=746ebe584 (at 78e699a14)", "exit": 0, "why": "56 of 883 files, 818 passed 1 skipped 0 failed, 456 s"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip (at 78e699a14)", "exit": 1, "why": "96/97, the one red is the lander's suite receipt (read at f3dab3b70fdc)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py", "exit": 0, "why": "0 over budget, 29 over ceiling (recorded debt)"}
 ```
 
 **Wall clock:** start unobserved → 2026-12-19T02:52:11Z   **Commands:** ~45   **Guarded seconds:** unknown
