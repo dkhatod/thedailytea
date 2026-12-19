@@ -1,7 +1,7 @@
 # review-bundle-collision-1-pass2 — work log
 
 **Wall clock:** 2026-12-19T06:25:58-05:00 → 2026-12-19T06:47:00-05:00 (-05:00)   **Commands:** 17 logged   **Guarded seconds:** ~200 s of corpus plan build/probe/compose
-**Tip at start:** 79547c52e   **Tip at end:** final sha in report   **Files touched:** 6 tracked (2 code/test, concepts pins, STATE, worklog, derived stamps/context map)
+**Tip at start:** 79547c52e   **Tip at end:** final sha in report   **Files touched:** 8 tracked (2 code/test, concepts pins, STATE, worklog, derived stamps/context map)
 
 ## LOG
 
