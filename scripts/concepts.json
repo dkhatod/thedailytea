@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1143,
-  "inline": 1510,
+  "shared": 1145,
+  "inline": 1508,
   "total": 2653
  },
  "concepts": [
@@ -2338,6 +2338,16 @@
    "lines": 7
   },
   {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/dev/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 7,
+   "lines": 7
+  },
+  {
    "name": "floor_quarter",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -2556,16 +2566,6 @@
    "purpose": "The cut a role names in this scope, falling back to the house hand.",
    "consumers": 6,
    "lines": 10
-  },
-  {
-   "name": "fixture_facts",
-   "kind": "function",
-   "path": "backend/app/curated/dev/fixture_inputs.py",
-   "symbol": "fixture_facts",
-   "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
-   "consumers": 6,
-   "lines": 7
   },
   {
    "name": "floor_family",
@@ -7328,6 +7328,16 @@
    "lines": 9
   },
   {
+   "name": "plan_digest",
+   "kind": "function",
+   "path": "backend/app/curated/dev/bundle_keys.py",
+   "symbol": "plan_digest",
+   "area": "backend/curated",
+   "purpose": "The plan and its facts as one content key: distinct plans never share a cache entry.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "plate",
    "kind": "function",
    "path": "backend/app/curated/flow/exhibit.py",
@@ -7846,6 +7856,16 @@
    "purpose": "The rooms a reader opens by naming a desk for a source: one `usual` room per stated desk.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "station_keys",
+   "kind": "function",
+   "path": "backend/app/curated/dev/bundle_keys.py",
+   "symbol": "station_keys",
+   "area": "backend/curated",
+   "purpose": "The bundle keys for one station run: the name, or the name and digest where it repeats.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "still_of",
