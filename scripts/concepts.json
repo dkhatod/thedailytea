@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1144,
-  "inline": 1506,
-  "total": 2650
+  "inline": 1507,
+  "total": 2651
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 222,
+   "consumers": 223,
    "lines": 207
   },
   {
@@ -1578,6 +1578,16 @@
    "lines": 170
   },
   {
+   "name": "real_day_plans",
+   "kind": "function",
+   "path": "backend/app/curated/dev/review.py",
+   "symbol": "real_day_plans",
+   "area": "backend/curated",
+   "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
+   "consumers": 23,
+   "lines": 14
+  },
+  {
    "name": "DeskPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -1636,16 +1646,6 @@
    "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
    "consumers": 22,
    "lines": 282
-  },
-  {
-   "name": "real_day_plans",
-   "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
-   "symbol": "real_day_plans",
-   "area": "backend/curated",
-   "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
-   "consumers": 22,
-   "lines": 14
   },
   {
    "name": "Keyed",
@@ -2188,6 +2188,16 @@
    "lines": 28
   },
   {
+   "name": "can_dominate",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "can_dominate",
+   "area": "backend/curated",
+   "purpose": "Whether this picture can hold half a page as a spread's dominant photograph.",
+   "consumers": 8,
+   "lines": 24
+  },
+  {
    "name": "cover_page",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/cover.py",
@@ -2316,16 +2326,6 @@
    "purpose": "Pick the best preferred shot that holds the ask; state every refusal (ADR-0121 §3-4).",
    "consumers": 7,
    "lines": 86
-  },
-  {
-   "name": "can_dominate",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "can_dominate",
-   "area": "backend/curated",
-   "purpose": "Whether this picture can hold half a page as a spread's dominant photograph.",
-   "consumers": 7,
-   "lines": 24
   },
   {
    "name": "floor_quarter",
