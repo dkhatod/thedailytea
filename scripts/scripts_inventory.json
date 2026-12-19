@@ -4221,7 +4221,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "sabotage_catalogue_perf": {
       "role": "library",
