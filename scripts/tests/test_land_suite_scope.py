@@ -21,6 +21,7 @@ if str(SCRIPTS) not in sys.path:
 import known_reds  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -83,13 +84,28 @@ def test_suite_green_refuses_a_receipt_whose_scope_is_not_the_whole_suite(
 ) -> None:
     root = _repo(tmp_path)
     receipt = root / land_check.RECEIPT
+    ledger = land_obligations.load()
+    assert ledger is not None
+    precheck = {
+        "land-precheck:merge-audit": 0,
+        "land-precheck:static": 0,
+        "land-precheck:doc-freshness": 0,
+    }
+    land_rows.write_precheck(
+        root,
+        land_obligations.receipt_block(
+            land_obligations.evaluate(ledger, precheck, corpus_on_tree=False)
+        ),
+    )
     base = {
         "digest": land_check.tree_digest(root),
         "sha": land_check.head_sha(root),
         "passed": 2,
         "failed": 0,
         "obligations": land_obligations.receipt_block(
-            land_obligations.evaluate(land_obligations.load(), {})
+            land_obligations.evaluate(
+                ledger, {"lander:land-suite": 0, **precheck}, corpus_on_tree=False
+            )
         ),
     }
     for bad_scope in (None, ["scripts/tests"]):

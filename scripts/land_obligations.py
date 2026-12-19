@@ -412,17 +412,17 @@ def corpus_present(ledger: Ledger, root: Path) -> bool:
     return path.is_dir() and any(path.iterdir())
 
 
-def corpus_skips(ledger: Ledger, reasons: Sequence[str]) -> int:
-    """How many skipped tests name the private corpus the `corpus` rows require."""
+def corpus_skips(ledger: Ledger, rows: Sequence[Mapping[str, str]]) -> int:
+    """How many skipped rows name the private corpus the `corpus` rows require."""
+    import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
+
     markers = tuple(
         marker.lower()
         for row in ledger.obligations
         if row.required_when == "corpus"
         for marker in row.skip_markers
     )
-    return sum(
-        1 for reason in reasons if any(marker in (reason or "").lower() for marker in markers)
-    )
+    return skip_guard.corpus_skipped(rows, markers)
 
 
 def _status(
@@ -524,6 +524,7 @@ def report(
     file: Any = None,
     label: str = "land-check",
     partial: bool = False,
+    record: bool = False,
 ) -> int:
     """Print one line per obligation and return the blocking count (0 is a certifiable report)."""
     out = file or sys.stdout
@@ -535,6 +536,10 @@ def report(
         rows = tuple(row for row in ledger.obligations if row.invoker in owned)
         ledger = replace(ledger, obligations=rows)
     statuses = evaluate(ledger, owned)
+    if record:
+        import land_rows  # pyrefly: ignore[missing-import] - a sibling script
+
+        land_rows.write_precheck(root, receipt_block(statuses))
     for one in statuses:
         print(f"{label}: obligation {one.id} · {one.state} · {one.why}", file=out)
     counts = _counts(statuses)
@@ -573,44 +578,11 @@ def receipt_block(statuses: Sequence[Status]) -> dict[str, Any]:
     }
 
 
-def receipt_refusal(receipt: Mapping[str, Any]) -> str:
-    """The sentence this module refuses a receipt with, derived from its per-obligation statuses."""
-    block = receipt.get("obligations")
-    if not isinstance(block, Mapping):
-        return (
-            f"the receipt records no obligations block for {LEDGER} (every obligation UNKNOWN):"
-            " run `make land-suite` on this tree"
-        )
-    if block.get("refusal"):
-        return str(block["refusal"])
-    statuses = block.get("statuses")
-    if not isinstance(statuses, Mapping) or not statuses:
-        return (
-            "the receipt's obligations block carries no status for any obligation (every"
-            " obligation UNKNOWN): run `make land-suite` on this tree"
-        )
-    ledger = load()
-    missing = [row.id for row in (ledger.obligations if ledger else ()) if row.id not in statuses]
-    if missing:
-        named = ", ".join(missing[:4]) + (", ..." if len(missing) > 4 else "")
-        return (
-            f"the receipt's obligations block omits status for {named}:"
-            " run `make land-suite` on this tree"
-        )
-    for key, value in statuses.items():
-        state = value.get("state") if isinstance(value, Mapping) else value
-        if not isinstance(value, Mapping) or state not in (PASSED, FAILED, UNKNOWN):
-            return (
-                f"obligation {key!r} carries no PASSED/FAILED/UNKNOWN state ({state!r}):"
-                " a green receipt cannot carry an unread obligation UNKNOWN or FAILED"
-            )
-        if state == PASSED or (state == UNKNOWN and value.get("blocking") is not True):
-            continue
-        return (
-            f"required obligation {key!r} is {state} ({value.get('why')}):"
-            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
-        )
-    return ""
+def receipt_refusal(receipt: Mapping[str, Any], root: Path = ROOT) -> str:
+    """The sentence this module refuses a receipt with, derived from its required statuses."""
+    import land_rows  # pyrefly: ignore[missing-import] - a sibling script
+
+    return land_rows.receipt_refusal(receipt, root)
 
 
 def _head_sha(root: Path) -> str:
@@ -684,12 +656,13 @@ def suite_report(
         }
     import land_rows  # pyrefly: ignore[missing-import] - a sibling script
 
-    reasons = land_rows.skipped_reasons(run_id)
+    rows = land_rows.skipped_rows(run_id)
     on_tree = corpus_present(ledger, root)
-    skipped = None if reasons is None else corpus_skips(ledger, reasons)
+    skipped = None if rows is None else corpus_skips(ledger, rows)
     statuses = evaluate(
         ledger, {"lander:land-suite": 0}, corpus_on_tree=on_tree, corpus_skipped=skipped
     )
+    statuses = land_rows.merge_precheck(statuses, ledger, root)
     return {
         "obligations": receipt_block(statuses),
         "hermeticity": hermeticity(ledger, root, environ=environ, workers=workers),

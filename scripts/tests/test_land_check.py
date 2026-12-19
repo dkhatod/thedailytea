@@ -19,6 +19,7 @@ if str(SCRIPTS) not in sys.path:
 
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     lake,
@@ -44,13 +45,38 @@ def _repo(tmp_path: Path) -> Path:
     (root / "evidence").mkdir()
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "base")
+    ledger = land_obligations.load()
+    assert ledger is not None
+    land_rows.write_precheck(
+        root,
+        land_obligations.receipt_block(
+            land_obligations.evaluate(ledger, _precheck_exits(), corpus_on_tree=False)
+        ),
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "precheck evidence")
     return root
 
 
-def _obligations_block() -> dict[str, object]:
+def _precheck_exits() -> dict[str, int]:
+    return {
+        "land-precheck:merge-audit": 0,
+        "land-precheck:static": 0,
+        "land-precheck:doc-freshness": 0,
+    }
+
+
+def _obligations_block(root: Path) -> dict[str, object]:
     ledger = land_obligations.load()
     assert ledger is not None
-    return land_obligations.receipt_block(land_obligations.evaluate(ledger, {}))
+    precheck = land_obligations.receipt_block(
+        land_obligations.evaluate(ledger, _precheck_exits(), corpus_on_tree=False)
+    )
+    land_rows.write_precheck(root, precheck)
+    statuses = land_obligations.evaluate(
+        ledger, {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=False
+    )
+    return land_obligations.receipt_block(statuses)
 
 
 def test_digest_excludes_the_receipt_so_committing_only_it_keeps_the_digest(tmp_path: Path) -> None:
@@ -95,7 +121,7 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
                 "scope": list(land_check.SUITE_PATHS),
                 "passed": 2,
                 "failed": 0,
-                "obligations": _obligations_block(),
+                "obligations": _obligations_block(root),
             }
         ),
         encoding="utf-8",
@@ -121,7 +147,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
-        "obligations": _obligations_block(),
+        "obligations": _obligations_block(root),
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")
@@ -442,6 +468,16 @@ def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
         )
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "suite")
+    ledger = land_obligations.load()
+    assert ledger is not None
+    land_rows.write_precheck(
+        root,
+        land_obligations.receipt_block(
+            land_obligations.evaluate(ledger, _precheck_exits(), corpus_on_tree=False)
+        ),
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "precheck evidence")
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
     monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
 

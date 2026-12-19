@@ -9,18 +9,27 @@ and re-exported from `land_check.py` where `run_suite` and its tests read them.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+
+EVIDENCE = "evidence/precheck_obligations.json"
+EVIDENCE_WRITER = "scripts/land_precheck.py"
+LANDER_INVOKER = "lander:land-suite"
+PRECHECK_PREFIX = "land-precheck:"
 
 
 def _count(value: object) -> int:
@@ -113,16 +122,13 @@ def skip_refusal(run_id: str | None) -> str:
     return skip_guard.audit_rows(grouped).refusal
 
 
-def skipped_reasons(run_id: str | None) -> list[str] | None:
-    """The skip reasons of one observed run's non-xfail `test_results` rows, or `None`.
+def skipped_rows(run_id: str | None) -> list[dict[str, str]] | None:
+    """The non-xfail skipped `test_results` rows of one observed run, or `None` fail-closed.
 
-    Fail-closed: no `runs` row, an unreadable lake or table, or a recorded `skipped` count that
-    disagrees with the non-xfail skipped rows is `None`, never `[]` — a report cannot read
-    "no rows" as "no corpus-gated test skipped". xfail rows (`reason_code == "xfail"`) are not
-    skips and are excluded. The corpus obligation matches these against the ledger's
-    `skip_markers`; `lane/corpus-quality-gate-1` adds `skip_guard.corpus_skipped`
-    (`CORPUS_RE` / `is_corpus_guard`) with the same skipped-not-xfail, reason-names-corpus rule
-    and lands in the same train: at merge route this through that one owner, never both.
+    No `runs` row, an unreadable lake or table, or a recorded `skipped` count that disagrees with
+    the non-xfail skipped rows is `None`, never `[]`. xfail rows (`reason_code == "xfail"`) are
+    excluded; `skip_guard.corpus_skipped` owns which remaining rows count for the corpus
+    obligation, narrowed by the ledger's `skip_markers`.
     """
     if not run_id:
         return None
@@ -135,7 +141,7 @@ def skipped_reasons(run_id: str | None) -> list[str] | None:
     try:
         recorded = conn.execute("SELECT skipped FROM runs WHERE run_id = ?", [run_id]).fetchone()
         rows = conn.execute(
-            "SELECT skip_reason, reason_code FROM test_results"
+            "SELECT outcome, reason_code, skip_reason FROM test_results"
             " WHERE run_id = ? AND outcome = 'skipped'",
             [run_id],
         ).fetchall()
@@ -146,8 +152,183 @@ def skipped_reasons(run_id: str | None) -> list[str] | None:
             conn.close()
     if recorded is None:
         return None
-    reasons = [str(reason or "") for reason, code in rows if str(code or "") != "xfail"]
-    return reasons if len(reasons) == _count(recorded[0]) else None
+    found = [
+        {
+            "outcome": str(outcome or ""),
+            "reason_code": str(code or ""),
+            "skip_reason": str(reason or ""),
+        }
+        for outcome, code, reason in rows
+        if str(code or "") != "xfail"
+    ]
+    return found if len(found) == _count(recorded[0]) else None
+
+
+def skipped_reasons(run_id: str | None) -> list[str] | None:
+    """The skip reasons of one observed run's non-xfail `test_results` rows, or `None`."""
+    rows = skipped_rows(run_id)
+    return None if rows is None else [row["skip_reason"] for row in rows]
+
+
+def write_precheck(root: Path, obligations: Mapping[str, Any]) -> str:
+    """Write the precheck obligations block tied to this tree's content digest; return digest."""
+    import land_check  # pyrefly: ignore[missing-import] - a sibling script
+
+    digest = land_check.tree_digest(root)
+    record = {
+        "writer": EVIDENCE_WRITER,
+        "digest": digest,
+        "sha": land_check.head_sha(root),
+        "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "obligations": dict(obligations),
+    }
+    path = root / EVIDENCE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return digest
+
+
+def read_precheck(root: Path) -> tuple[Mapping[str, Any], str]:
+    """The current artifact's obligation statuses, or {} and the reason it cannot be consumed."""
+    path = root / EVIDENCE
+    if not path.is_file():
+        return {}, f"{EVIDENCE} is missing"
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {}, f"{EVIDENCE} is unreadable ({exc})"
+    if not isinstance(record, Mapping) or record.get("writer") != EVIDENCE_WRITER:
+        return {}, f"{EVIDENCE} was not written by {EVIDENCE_WRITER}"
+    import land_check  # pyrefly: ignore[missing-import] - a sibling script
+
+    digest = land_check.tree_digest(root)
+    if not digest or record.get("digest") != digest:
+        said = str(record.get("digest") or "?")[:12]
+        return {}, f"{EVIDENCE} is stale for this tree (digest {said} != {digest[:12] or '?'})"
+    block = record.get("obligations")
+    statuses = block.get("statuses") if isinstance(block, Mapping) else None
+    if not isinstance(statuses, Mapping) or not statuses:
+        return {}, f"{EVIDENCE} carries no obligations.statuses"
+    return statuses, ""
+
+
+def merge_precheck(statuses: Sequence[Any], ledger: Any, root: Path) -> list[Any]:
+    """Replace the deferred land-precheck rows with the current artifact's statuses or a refusal."""
+    import land_obligations as lo  # pyrefly: ignore[missing-import] - a sibling script
+
+    found, why = read_precheck(root)
+    rows = {row.id: row for row in ledger.obligations}
+    out: list[Any] = []
+    for one in statuses:
+        row = rows.get(one.id)
+        if row is None or not row.invoker.startswith(PRECHECK_PREFIX):
+            out.append(one)
+            continue
+        value = found.get(one.id)
+        state = value.get("state") if isinstance(value, Mapping) else None
+        if not why and state in (lo.PASSED, lo.FAILED, lo.UNKNOWN):
+            out.append(
+                dataclasses.replace(
+                    one,
+                    state=state,
+                    why=str(value.get("why") or one.why),
+                    blocking=state != lo.PASSED,
+                )
+            )
+            continue
+        detail = why or f"{EVIDENCE} records no status for {row.invoker}"
+        out.append(
+            dataclasses.replace(
+                one,
+                state=lo.UNKNOWN,
+                why=f"precheck evidence for {row.invoker}: {detail}",
+                blocking=True,
+            )
+        )
+    return out
+
+
+def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
+    """The refusal sentence derived from required local statuses, never receipt blocking flags."""
+    import land_obligations as lo  # pyrefly: ignore[missing-import] - a sibling script
+
+    block = receipt.get("obligations")
+    if not isinstance(block, Mapping):
+        return (
+            f"the receipt records no obligations block for {lo.LEDGER} (every obligation UNKNOWN):"
+            " run `make land-suite` on this tree"
+        )
+    if block.get("refusal"):
+        return str(block["refusal"])
+    statuses = block.get("statuses")
+    if not isinstance(statuses, Mapping) or not statuses:
+        return (
+            "the receipt's obligations block carries no status for any obligation (every"
+            " obligation UNKNOWN): run `make land-suite` on this tree"
+        )
+    ledger = lo.load(root)
+    missing = [row.id for row in (ledger.obligations if ledger else ()) if row.id not in statuses]
+    if missing:
+        named = ", ".join(missing[:4]) + (", ..." if len(missing) > 4 else "")
+        return (
+            f"the receipt's obligations block omits status for {named}:"
+            " run `make land-suite` on this tree"
+        )
+    for key, value in statuses.items():
+        state = value.get("state") if isinstance(value, Mapping) else value
+        if not isinstance(value, Mapping) or state not in (lo.PASSED, lo.FAILED, lo.UNKNOWN):
+            return (
+                f"obligation {key!r} carries no PASSED/FAILED/UNKNOWN state ({state!r}):"
+                " a green receipt cannot carry an unread obligation UNKNOWN or FAILED"
+            )
+        if state == lo.FAILED:
+            return (
+                f"required obligation {key!r} is {state} ({value.get('why')}):"
+                " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+            )
+    rows = tuple(ledger.obligations if ledger else ())
+    passed = 0
+    for row in rows:
+        if row.invoker != LANDER_INVOKER:
+            continue
+        required = row.required_when == "always" or (
+            row.required_when == "corpus" and ledger is not None and lo.corpus_present(ledger, root)
+        )
+        if not required:
+            continue
+        value = statuses[row.id]
+        if value.get("state") != lo.PASSED:
+            return (
+                f"required obligation {row.id!r} ({row.invoker}) is {value.get('state')}"
+                f" ({value.get('why')}): a green receipt cannot carry a blocking obligation"
+                " UNKNOWN or FAILED"
+            )
+        passed += 1
+    found, why = read_precheck(root)
+    for row in rows:
+        if not row.invoker.startswith(PRECHECK_PREFIX):
+            continue
+        value = statuses[row.id]
+        recorded = found.get(row.id)
+        recorded_state = recorded.get("state") if isinstance(recorded, Mapping) else None
+        if value.get("state") != lo.PASSED or why or recorded_state != lo.PASSED:
+            detail = why or (
+                f"evidence records {recorded_state!r}"
+                if isinstance(recorded, Mapping)
+                else f"{EVIDENCE} records no status"
+            )
+            return (
+                f"required obligation {row.id!r} ({row.invoker}) is {value.get('state')} with"
+                f" precheck evidence not PASSED ({detail}): a green receipt cannot carry a"
+                " blocking obligation UNKNOWN or FAILED"
+            )
+        passed += 1
+    if block.get("local_green") is True and passed == 0:
+        return (
+            "the receipt claims local_green=true with no PASSED required local obligation:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    return ""
 
 
 def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:

@@ -352,13 +352,13 @@ def run_precheck(base: str | None, root: Path = ROOT, run: Runner = proc.run) ->
             flush=True,
         )
         if code != 0:
-            land_obligations.report(exits, root, label="land-precheck", partial=True)
+            land_obligations.report(exits, root, label="land-precheck", partial=True, record=True)
             print(
                 f"land-precheck: red — stopped at {name} against {resolved[:9]}; the stages "
                 f"after it did not run ({time.monotonic() - started:.1f} s)"
             )
             return 1
-    blocking = land_obligations.report(exits, root, label="land-precheck")
+    blocking = land_obligations.report(exits, root, label="land-precheck", record=True)
     if blocking:
         print(f"land-precheck: red — {blocking} blocking obligation(s) not PASSED")
         return 1

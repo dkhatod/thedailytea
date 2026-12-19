@@ -83,6 +83,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    EVIDENCE,
     _summary,
     failed_nodeids,
     junit_failed,
@@ -181,7 +182,7 @@ def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
     lines = []
     for line in ran.stdout.splitlines():
         _meta, _, path = line.partition("\t")
-        if line.strip() and path != RECEIPT:
+        if line.strip() and path not in (RECEIPT, EVIDENCE):
             lines.append(line)
     return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
@@ -248,7 +249,7 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             f"{RECEIPT} is not green (passed {passed!r}, failed {failed!r}):"
             " run `make land-suite` on a clean tree",
         )
-    elif obligations_refusal := land_obligations.receipt_refusal(receipt):
+    elif obligations_refusal := land_obligations.receipt_refusal(receipt, root):
         audit.red("suite", subject, obligations_refusal)
     else:
         audit.ok("suite", subject)
@@ -602,7 +603,7 @@ def run_suite(
         print(f"land-suite: exit 2 — NOT MEASURED: {refusal}")
         return NOT_MEASURED
     suite = land_obligations.suite_report(root, run_id, workers)
-    obligation_refusal = land_obligations.receipt_refusal(suite)
+    obligation_refusal = land_obligations.receipt_refusal(suite, root)
     if obligation_refusal:
         print(f"land-suite: exit 2 — NOT MEASURED: {obligation_refusal}")
         return NOT_MEASURED

@@ -304,6 +304,21 @@ def test_an_env_named_skip_still_refuses_first_when_it_mentions_harness_local() 
     assert "missing required environment" in audit.refusal
 
 
+def test_corpus_guard_and_corpus_skipped_with_and_without_ledger_markers() -> None:
+    rows = [
+        _row("skipped", "the private corpus is absent"),
+        _row("passed"),
+        _row("skipped", "known bug 12", reason_code="xfail"),
+        _row("skipped", "the private corpus is not here"),
+        _row("skipped", "the open corpus is not checked in"),
+        _row("skipped", DB_REASON),
+    ]
+    assert skip_guard.is_corpus_guard("the private corpus is absent")
+    assert not skip_guard.is_corpus_guard(DB_REASON)
+    assert skip_guard.corpus_skipped(rows) == 3
+    assert skip_guard.corpus_skipped(rows, ("private corpus",)) == 2
+
+
 def test_every_whole_file_guard_in_the_tree_is_classified_by_the_allowlist() -> None:
     """Tree-derived guard: a new whole-file private guard cannot silently miss the allowlist.
 

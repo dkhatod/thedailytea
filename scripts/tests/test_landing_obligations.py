@@ -51,6 +51,38 @@ def _land_check_exits(**overrides: int) -> dict[str, int]:
     return exits
 
 
+def _precheck_exits() -> dict[str, int]:
+    return {
+        "land-precheck:merge-audit": 0,
+        "land-precheck:static": 0,
+        "land-precheck:doc-freshness": 0,
+    }
+
+
+def _realistic_block(*, corpus: bool) -> dict[str, object]:
+    statuses = lo.evaluate(
+        _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
+    )
+    return lo.receipt_block(statuses)
+
+
+def _receipt_tree(tmp_path: Path, *, corpus: bool) -> Path:
+    root = tmp_path / "receipt-tree"
+    root.mkdir()
+    (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (root / "evidence").mkdir()
+    if corpus:
+        (root / "harness-local" / "corpus").mkdir(parents=True)
+        (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
+    for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "base")):
+        _git(root, *args)
+    precheck = lo.receipt_block(lo.evaluate(_ledger(), _precheck_exits(), corpus_on_tree=corpus))
+    land_rows.write_precheck(root, precheck)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "precheck evidence")
+    return root
+
+
 def _git(root: Path, *args: str) -> None:
     land_check.git(root, "-c", "user.email=t@example.com", "-c", "user.name=t", *args)
 
@@ -203,7 +235,7 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
     )
     green = lo.receipt_block(clean)
     assert green["local_green"] is True and green["summary"]["blocking"] == 0
-    assert lo.receipt_refusal({"obligations": green}) == ""
+    assert "suite-whole-python" in lo.receipt_refusal({"obligations": green})
 
     red = lo.evaluate(ledger, _land_check_exits(sizes=1))
     red_by_id = {one.id: one for one in red}
@@ -231,12 +263,18 @@ def test_a_report_with_no_ledger_is_red_not_silently_green(
     assert "no obligation ledger" in capsys.readouterr().out
 
 
-def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed() -> None:
+def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed(
+    tmp_path: Path,
+) -> None:
     ledger = _ledger()
+    root = _receipt_tree(tmp_path, corpus=False)
     statuses = {
         one.id: one
         for one in lo.evaluate(
-            ledger, {"lander:land-suite": 0}, corpus_on_tree=False, corpus_skipped=279
+            ledger,
+            {"lander:land-suite": 0, **_precheck_exits()},
+            corpus_on_tree=False,
+            corpus_skipped=279,
         )
     }
     corpus = statuses["corpus-gated-quality"]
@@ -247,7 +285,7 @@ def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed() ->
     assert statuses["suite-whole-python"].state == lo.PASSED
     block = lo.receipt_block(list(statuses.values()))
     assert block["local_green"] is True
-    assert lo.receipt_refusal({"obligations": block}) == ""
+    assert lo.receipt_refusal({"obligations": block}, root) == ""
 
 
 def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green() -> None:
@@ -268,7 +306,21 @@ def test_suite_report_records_a_corpus_skip_as_blocking_and_hermeticity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(lo, "corpus_present", lambda ledger, root: True)
-    monkeypatch.setattr(land_rows, "skipped_reasons", lambda run_id: ["private corpus is absent"])
+    monkeypatch.setattr(
+        land_rows,
+        "skipped_rows",
+        lambda run_id: [
+            {
+                "outcome": "skipped",
+                "reason_code": "skip",
+                "skip_reason": "the private corpus is absent",
+            }
+        ],
+    )
+    precheck = lo.receipt_block(lo.evaluate(_ledger(), _precheck_exits(), corpus_on_tree=True))
+    monkeypatch.setattr(
+        land_rows, "read_precheck", lambda root: (precheck["statuses"], "")
+    )
     report = lo.suite_report(ROOT, "run-1", "auto", environ={"HOME": "/home/t"})
     assert report["obligations"]["local_green"] is False
     assert report["obligations"]["statuses"]["corpus-gated-quality"]["blocking"] is True
@@ -285,7 +337,16 @@ def test_suite_report_without_a_corpus_records_not_measured_here_and_missing_inp
 ) -> None:
     monkeypatch.setattr(lo, "corpus_present", lambda ledger, root: False)
     monkeypatch.setattr(
-        land_rows, "skipped_reasons", lambda run_id: ["private corpus is absent"] * 279
+        land_rows,
+        "skipped_rows",
+        lambda run_id: [
+            {"outcome": "skipped", "reason_code": "skip", "skip_reason": "private corpus is absent"}
+        ]
+        * 279,
+    )
+    precheck = lo.receipt_block(lo.evaluate(_ledger(), _precheck_exits(), corpus_on_tree=False))
+    monkeypatch.setattr(
+        land_rows, "read_precheck", lambda root: (precheck["statuses"], "")
     )
     report = lo.suite_report(ROOT, "run-1", "auto", environ={"TEST_DATABASE_URL": "postgres://s"})
     assert report["obligations"]["local_green"] is True
@@ -342,16 +403,7 @@ def test_receipt_refusal_refuses_a_receipt_with_no_obligations_block_or_blocking
 def test_suite_green_reds_a_receipt_whose_obligations_are_blocking(
     tmp_path: Path,
 ) -> None:
-    root = tmp_path / "repo"
-    root.mkdir()
-    (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
-    (root / "evidence").mkdir()
-    for args in (
-        ("init", "-q"),
-        ("add", "-A"),
-        ("commit", "-qm", "base"),
-    ):
-        land_check.git(root, "-c", "user.email=t@example.com", "-c", "user.name=t", *args)
+    root = _receipt_tree(tmp_path, corpus=True)
     receipt = {
         "digest": land_check.tree_digest(root),
         "sha": land_check.head_sha(root),
@@ -378,12 +430,7 @@ def test_run_suite_refuses_to_write_a_receipt_when_an_obligation_blocks(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    root = tmp_path / "repo"
-    root.mkdir()
-    (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
-    (root / "evidence").mkdir()
-    for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "base")):
-        land_check.git(root, "-c", "user.email=t@example.com", "-c", "user.name=t", *args)
+    root = _receipt_tree(tmp_path, corpus=True)
     blocked = {
         "obligations": _blocked_block(),
         "hermeticity": {"declared": [], "present": [], "missing": [], "values": {}},
@@ -442,11 +489,14 @@ def test_an_owned_invoker_nonzero_exit_is_failed_and_blocking_for_every_required
         assert "FAILED" in refusal and "blocking obligation UNKNOWN or FAILED" in refusal
 
 
-def test_receipt_refusal_refuses_statusless_tampered_and_null_status_entries() -> None:
-    good = lo.receipt_block(lo.evaluate(_ledger(), _land_check_exits()))
-    assert lo.receipt_refusal({"obligations": good}) == ""
+def test_receipt_refusal_refuses_statusless_tampered_and_null_status_entries(
+    tmp_path: Path,
+) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    good = _realistic_block(corpus=False)
+    assert lo.receipt_refusal({"obligations": good}, root) == ""
     statusless = {"green": True, "summary": {"blocking": 0}}
-    assert "no status" in lo.receipt_refusal({"obligations": statusless})
+    assert "no status" in lo.receipt_refusal({"obligations": statusless}, root)
     tampered = json.loads(json.dumps(good))
     tampered["statuses"]["wall-signal"] = {
         "state": lo.FAILED,
@@ -454,13 +504,129 @@ def test_receipt_refusal_refuses_statusless_tampered_and_null_status_entries() -
         "blocking": False,
         "receipt_field": "obligations.statuses.wall-signal",
     }
-    assert "wall-signal" in lo.receipt_refusal({"obligations": tampered})
+    assert "wall-signal" in lo.receipt_refusal({"obligations": tampered}, root)
     nulled = json.loads(json.dumps(good))
     nulled["statuses"]["wall-signal"] = None
-    assert "wall-signal" in lo.receipt_refusal({"obligations": nulled})
+    assert "wall-signal" in lo.receipt_refusal({"obligations": nulled}, root)
     dropped = json.loads(json.dumps(good))
     del dropped["statuses"]["wall-signal"]
-    assert "wall-signal" in lo.receipt_refusal({"obligations": dropped})
+    assert "wall-signal" in lo.receipt_refusal({"obligations": dropped}, root)
+
+
+def test_receipt_refusal_refuses_unknown_blocking_false_for_required_rows(
+    tmp_path: Path,
+) -> None:
+    root = _receipt_tree(tmp_path, corpus=True)
+    good = _realistic_block(corpus=True)
+    assert good["statuses"]["ci-land-check"]["state"] == lo.UNKNOWN
+    assert good["statuses"]["ci-land-check"]["blocking"] is False
+    assert lo.receipt_refusal({"obligations": good}, root) == ""
+    for row_id in ("suite-whole-python", "skip-guard-suite", "corpus-gated-quality"):
+        tampered = json.loads(json.dumps(good))
+        tampered["statuses"][row_id] = {
+            "state": lo.UNKNOWN,
+            "why": "tampered",
+            "blocking": False,
+            "receipt_field": f"obligations.statuses.{row_id}",
+        }
+        said = lo.receipt_refusal({"obligations": tampered}, root)
+        assert row_id in said and "lander:land-suite" in said, said
+        assert "UNKNOWN or FAILED" in said
+    for row_id in ("merge-audit", "static-changed", "doc-freshness"):
+        tampered = json.loads(json.dumps(good))
+        tampered["statuses"][row_id] = {
+            "state": lo.UNKNOWN,
+            "why": "tampered",
+            "blocking": False,
+            "receipt_field": f"obligations.statuses.{row_id}",
+        }
+        said = lo.receipt_refusal({"obligations": tampered}, root)
+        assert row_id in said and "land-precheck:" in said, said
+
+
+def test_receipt_refusal_refuses_a_zero_passed_receipt_and_summary_flags(tmp_path: Path) -> None:
+    root = _receipt_tree(tmp_path, corpus=True)
+    zero = lo.receipt_block(lo.evaluate(_ledger(), {}))
+    assert zero["summary"] == {
+        "passed": 0,
+        "failed": 0,
+        "unknown": 23,
+        "blocking": 0,
+        "deferred": 23,
+    }
+    said = lo.receipt_refusal({"obligations": zero}, root)
+    assert "suite-whole-python" in said and "UNKNOWN or FAILED" in said
+    statusless = {"local_green": True, "summary": {"blocking": 0}, "statuses": zero["statuses"]}
+    assert lo.receipt_refusal({"obligations": statusless}, root)
+
+
+def test_receipt_refusal_refuses_missing_stale_or_hand_written_precheck_evidence(
+    tmp_path: Path,
+) -> None:
+    root = _receipt_tree(tmp_path, corpus=False)
+    good = _realistic_block(corpus=False)
+    assert lo.receipt_refusal({"obligations": good}, root) == ""
+    path = root / land_rows.EVIDENCE
+    saved = path.read_text(encoding="utf-8")
+    path.unlink()
+    said = lo.receipt_refusal({"obligations": good}, root)
+    assert "land-precheck:" in said and "missing" in said and "merge-audit" in said, said
+    path.write_text(saved, encoding="utf-8")
+    (root / "a.py").write_text("VALUE = 2\n", encoding="utf-8")
+    _git(root, "add", "a.py")
+    _git(root, "commit", "-qm", "move tree")
+    said = lo.receipt_refusal({"obligations": good}, root)
+    assert "land-precheck:" in said and "stale" in said, said
+    record = json.loads(saved)
+    record["writer"] = "manual edit"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    said = lo.receipt_refusal({"obligations": good}, root)
+    assert "land-precheck:" in said and "not written by" in said, said
+
+
+def test_run_precheck_writes_evidence_and_suite_report_consumes_it(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+    from harness.core.ran import Ran  # pyrefly: ignore[missing-import]
+
+    root = _lake_repo(tmp_path, corpus=True)
+    names = (
+        "merge-audit",
+        "static",
+        "doc-freshness",
+        "static-delta",
+        "sizes",
+        "owning-tests",
+        "derived-pins",
+    )
+    monkeypatch.setattr(
+        land_precheck,
+        "stages",
+        lambda base, root, run: [(name, lambda n=name: (0, f"{n} green")) for name in names],
+    )
+    code = land_precheck.run_precheck(
+        "0" * 40, root=root, run=lambda *a, **k: Ran(0, "", "", tuple(str(x) for x in a))
+    )
+    capsys.readouterr()
+    assert code == 0
+    path = root / land_rows.EVIDENCE
+    assert path.is_file()
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert record["writer"] == land_rows.EVIDENCE_WRITER
+    assert record["digest"] == land_check.tree_digest(root)
+    statuses = record["obligations"]["statuses"]
+    for row_id in ("merge-audit", "static-changed", "doc-freshness"):
+        assert statuses[row_id]["state"] == lo.PASSED, statuses[row_id]
+    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
+    report = lo.suite_report(root, "run-1", "auto")
+    assert report["obligations"]["statuses"]["merge-audit"]["state"] == lo.PASSED
+    assert report["obligations"]["statuses"]["static-changed"]["state"] == lo.PASSED
+    assert report["obligations"]["statuses"]["doc-freshness"]["state"] == lo.PASSED
+    assert report["obligations"]["local_green"] is True
+    assert lo.receipt_refusal(report, root) == ""
 
 
 def test_a_deferred_required_unknown_is_named_deferred_and_never_counted_passed(
@@ -502,7 +668,16 @@ def test_skipped_reasons_reads_real_lake_rows_and_excludes_xfail(
     writer.close()
     reasons = land_rows.skipped_reasons("run-skip")
     assert reasons == ["the private corpus is absent", "the model runtime is missing"]
-    assert lo.corpus_skips(_ledger(), reasons) == 1
+    rows = land_rows.skipped_rows("run-skip")
+    assert rows == [
+        {
+            "outcome": "skipped",
+            "reason_code": "skip",
+            "skip_reason": "the private corpus is absent",
+        },
+        {"outcome": "skipped", "reason_code": "skip", "skip_reason": "the model runtime is missing"},
+    ]
+    assert lo.corpus_skips(_ledger(), rows) == 1
 
 
 def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
@@ -534,6 +709,64 @@ def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
     assert mismatch["obligations"]["statuses"]["corpus-gated-quality"]["blocking"] is True
 
 
+def test_corpus_skips_routes_through_skip_guard_with_ledger_marker_exclusions() -> None:
+    rows = [
+        {
+            "outcome": "skipped",
+            "reason_code": "skip",
+            "skip_reason": "the private corpus is absent",
+        },
+        {
+            "outcome": "skipped",
+            "reason_code": "skip",
+            "skip_reason": "the open corpus is not checked in",
+        },
+        {
+            "outcome": "skipped",
+            "reason_code": "xfail",
+            "skip_reason": "the private corpus is absent",
+        },
+        {"outcome": "passed", "reason_code": "ok", "skip_reason": ""},
+    ]
+    assert lo.corpus_skips(_ledger(), rows) == 1
+
+
+def test_precheck_partial_red_artifact_refuses_unrun_rows_naming_invoker(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
+    from harness.core.ran import Ran  # pyrefly: ignore[missing-import]
+
+    root = _lake_repo(tmp_path, corpus=True)
+    codes = {"merge-audit": 0, "static": 1, "doc-freshness": 0}
+    monkeypatch.setattr(
+        land_precheck,
+        "stages",
+        lambda base, root, run: [
+            (name, lambda n=name: (codes[n], f"{n} detail"))
+            for name in ("merge-audit", "static", "doc-freshness")
+        ],
+    )
+    code = land_precheck.run_precheck(
+        "0" * 40, root=root, run=lambda *a, **k: Ran(0, "", "", tuple(str(x) for x in a))
+    )
+    capsys.readouterr()
+    assert code == 1
+    record = json.loads((root / land_rows.EVIDENCE).read_text(encoding="utf-8"))
+    statuses = record["obligations"]["statuses"]
+    assert statuses["merge-audit"]["state"] == lo.PASSED
+    assert statuses["static-changed"]["state"] == lo.FAILED
+    assert "doc-freshness" not in statuses
+    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
+    report = lo.suite_report(root, "run-1", "auto")
+    unrun = report["obligations"]["statuses"]["doc-freshness"]
+    assert unrun["state"] == lo.UNKNOWN and unrun["blocking"] is True
+    assert "land-precheck:doc-freshness" in unrun["why"]
+    assert report["obligations"]["local_green"] is False
+
+
 def test_run_suite_refuses_a_corpus_skip_read_through_the_real_lake(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -560,6 +793,10 @@ def test_run_suite_writes_the_receipt_when_the_only_corpus_row_is_xfail(
         ("backend/tests/test_curated.py", None, "skip", "passed"),
         ("backend/tests/test_curated.py", "the private corpus is absent", "xfail", "skipped"),
     ]
+    precheck = lo.receipt_block(lo.evaluate(_ledger(), _precheck_exits(), corpus_on_tree=True))
+    land_rows.write_precheck(root, precheck)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "precheck evidence")
     _truth_run(monkeypatch, tmp_path, root, rows, passed=2, skipped=0, xfail=1)
     assert land_check.run_suite(root=root, run=_fake_observed(), python="py") == 0
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
@@ -567,7 +804,8 @@ def test_run_suite_writes_the_receipt_when_the_only_corpus_row_is_xfail(
     assert block["local_green"] is True
     assert block["statuses"]["corpus-gated-quality"]["state"] == lo.PASSED
     assert "ci-land-check" in block["deferred"]
-    assert lo.receipt_refusal(receipt) == ""
+    assert block["statuses"]["merge-audit"]["state"] == lo.PASSED
+    assert lo.receipt_refusal(receipt, root) == ""
     _git(root, "add", land_check.RECEIPT)
     _git(root, "commit", "-qm", "receipt only")
     audit = tip_audit.Audit()

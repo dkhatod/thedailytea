@@ -42,6 +42,7 @@ from typing import Any
 #: An environment variable named in a skip reason: at least one underscore, all upper case, so
 #: `TEST_DATABASE_URL` and `DATABASE_URL` match while `harness-local/` and `ADR-0141` do not.
 ENV_NAME_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
+CORPUS_RE = re.compile(r"\bcorpus\b", re.IGNORECASE)
 
 #: Skip reasons whose absence is untracked private material: a fresh clone legitimately skips
 #: these whole files, and the brief keeps them green-allowed. An explicit allowlist derived from
@@ -126,6 +127,29 @@ def is_private_material(reason: str | None) -> bool:
     """Whether the reason names absent private material (a legitimate whole-file guard)."""
     text = (reason or "").lower()
     return any(marker in text for marker in PRIVATE_MATERIAL_MARKERS)
+
+
+def is_corpus_guard(reason: str | None) -> bool:
+    """Whether a skip reason names the private corpus (a corpus-guarded curation test)."""
+    return bool(CORPUS_RE.search(reason or ""))
+
+
+def corpus_skipped(rows: Sequence[Mapping[str, Any]], markers: Sequence[str] | None = None) -> int:
+    """How many skipped rows are corpus guards: skipped, not xfail, reason matches the markers."""
+    count = 0
+    for row in rows:
+        if row.get("outcome") != "skipped":
+            continue
+        if str(row.get("reason_code") or "") == "xfail":
+            continue
+        reason = str(row.get("skip_reason") or "").lower()
+        if markers is not None:
+            if not any(marker.lower() in reason for marker in markers):
+                continue
+        elif not is_corpus_guard(reason):
+            continue
+        count += 1
+    return count
 
 
 def _norm(path: str) -> str:
