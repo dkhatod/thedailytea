@@ -76,9 +76,9 @@ env:
   # The compare base for the seam gate and the push's floor: the PR base sha for pull requests,
   # the push's `before` sha for pushes. The seam gate reads this expression directly. The landing
   # floor reads it as its *fallback and push* base, because a PR run's floor compares with the last
-  # landed floor instead (`scripts/land_floor.py`): `main` is 713 commits of pre-rule history back
-  # and redded PR #129 at 746ebe584 on 8 389 unmarked comments, while the land-77 receipt
-  # 8b4a44baa is green.
+  # landed floor instead (`scripts/land_floor.py`): `main` is 4 086 commits of pre-rule history
+  # back (974 first-parent) and redded PR #129 at 746ebe584 on 8 389 unmarked comments, while the
+  # land-77 receipt 8b4a44baa is green.
   COMPARE_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
   # ubuntu-latest is GNU Make 4.3, which turns on `--print-directory` for every sub-make under
   # MAKELEVEL > 0: `make land-check` / `make land-suite` hand MAKELEVEL=1 to pytest, and every

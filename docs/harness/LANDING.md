@@ -106,7 +106,7 @@ uncommitted edit records the day before the commit and drifts the moment it land
 gate keeps the PR base. The base comes from one owner, `scripts/land_floor.py`: the nearest
 `chore(receipt): land-suite green at this tree` commit below the checked-out PR head, and the PR
 base only when there is no such commit (a shallow clone, or a branch with one receipt). Owner ruling
-18 Dec, measured at `746ebe584`: `verify-changed --base db5085eb` (`main`, 713 commits back) is red
+18 Dec, measured at `746ebe584`: `verify-changed --base db5085eb` (`main`, 4 086 commits back) is red
 on `8 389 unmarked comment(s) added since db5085eb` — comments that predate the why-marker rule —
 and `--base 8b4a44baa` (the land-77 receipt) is green. A push run keeps its `before` sha; the seam
 gate and the selector shadow row keep `github.event.pull_request.base.sha`, because they ask what
