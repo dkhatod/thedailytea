@@ -206,12 +206,7 @@ def rows(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> list[Item]:
-    """A desk's rows, in its format: briefs, events by day, watch tiles, or a digest.
-
-    `groups` is the reading order's own groups, already narrowed to this desk: the digest
-    prints each group's name and the number of rows under it, the other formats print the
-    rows alone (a brief is a line, an event states its own day).
-    """
+    """A desk's rows in its format, with the clearance between them."""
     spec = format_spec(style, desk)
     block = spec.row_block
     head_block = spec.group_block
@@ -263,11 +258,7 @@ def returned_rows(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> list[Item]:
-    """Items the cover did not hold, printed as rundown rows (page kit §5, "returned").
-
-    A video lead's pairing prints on the cover or nowhere (§8.0): a cover that cannot hold it
-    hands its items to the rows, so the paper still names what it printed beside the lead.
-    """
+    """Items the cover did not hold, printed as spaced rundown rows."""
     clearance = style.tokens.spacing_px[0]
     out: list[Item] = []
     for item_id in ids:

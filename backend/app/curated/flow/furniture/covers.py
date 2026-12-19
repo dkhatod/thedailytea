@@ -173,13 +173,7 @@ def cover_shape(
 
 
 def printed_count(plan: EditorialPlan) -> int:
-    """Every item the day prints: its features and its briefs.
-
-    One author for the day's size. The cover's own measures (`plan.printed_count`,
-    `plan.brief_count`), the quiet day's floor and the contents-page rule read these two
-    numbers, so no caller counts the plan a second way (set 22's census: `words.py` kept a
-    second sum, and the two disagreed by every desk brief the day printed).
-    """
+    """Every item the day prints: its features and its briefs."""
     return len(plan.features) + brief_count(plan)
 
 

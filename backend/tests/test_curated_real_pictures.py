@@ -14,14 +14,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.picture_facts import PictureCapacity, of
 from app.curated.contracts.style import PictureStretch, Style
 from app.curated.dev.review import CORPUS, build_real_bundles
 from app.curated.flow.picture_width import aspect_of
 from app.curated.styles import load_style
-
-PAPER_ART = "data:image/svg+xml"
+from tests.picture_corpus_facts import PAPER_ART, addresses, by_address, strip_lead_shape
 
 #: The day the manager reviewed, which has pictures with and without facts' shapes.
 DAY = "heavy-2026-11-14"
@@ -108,64 +105,6 @@ def test_a_real_days_lead_picture_appears_once_on_the_spread(bundles: dict) -> N
     assert not twice, f"the same picture on both pages: {twice}"
 
 
-def _by_address(pool) -> dict[str, Picture]:
-    out: dict[str, Picture] = {}
-    for item in pool:
-        pictures = [item.picture, *(block.picture for block in item.body if block.kind == "image")]
-        for picture in pictures:
-            if picture is None or not picture.url:
-                continue
-            out[picture.url] = picture
-            for rendition in of(picture).renditions:
-                out[rendition.url] = picture
-    return out
-
-
-def _unsized(picture: Picture) -> Picture:
-    return picture.model_copy(
-        update={"facts": picture.facts.model_copy(update={"capacity": PictureCapacity()})}
-    )
-
-
-def _strip_lead_shape(item: ItemFacts) -> ItemFacts:
-    updates: dict[str, object] = {}
-    if item.picture is not None:
-        updates["picture"] = _unsized(item.picture)
-    body = [
-        block.model_copy(update={"picture": _unsized(block.picture)})
-        if block.kind == "image" and block.picture is not None
-        else block
-        for block in item.body
-    ]
-    return item.model_copy(update={**updates, "body": body})
-
-
-def _addresses(facts) -> dict[str, set[str]]:
-    """Every picture address the facts state, by item: its own, its stated forms, its body's.
-
-    A picture's facts state more than one address: the one the payload named (`Picture.url`) and
-    the forms the source publishes for the same shot (`PictureFacts.renditions`, derived from that
-    address by the host's own row in `contracts/rendition_rules.json`). The composer prints the
-    form the box needs — measured on `fullstory-2026-11-16`, `ff2666f9` prints `sddefault` while the
-    payload names `hqdefault` — so the item's own addresses are the set, not the one address. The
-    form really exists: a HEAD of `https://i3.ytimg.com/vi/JbD5kXOxK4I/{mq,hq,sd,maxres}default.jpg`
-    answers 200, 200, 200, 200 (4.9/9.5/30/57 KB), and the payload states that host and video id.
-    An address outside this set is still an invention, and the test still fails on it.
-    """
-    out: dict[str, set[str]] = {}
-    for item in facts:
-        urls: set[str] = set()
-        if item.picture is not None:
-            urls |= {item.picture.url} if item.picture.url else set()
-            urls |= {one.url for one in of(item.picture).renditions}
-        for block in item.body:
-            if block.kind != "image" or block.picture is None:
-                continue
-            if block.picture.url:
-                urls.add(block.picture.url)
-            urls |= {one.url for one in of(block.picture).renditions}
-        out[item.item_id] = urls
-    return out
 
 
 def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict, real_days: list) -> None:
@@ -178,7 +117,7 @@ def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict, real_da
     item id with different payloads, so a day is judged against its own pool.
     """
     for name, _plan, pool in real_days:
-        buckets = _addresses(pool)
+        buckets = addresses(pool)
         bundle = bundles.get(name)
         assert bundle is not None, f"no bundle for {name}"
         for frame in bundle["frames"]:
@@ -206,7 +145,7 @@ def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states(
     bundle = bundles.get(DAY)
     assert bundle is not None, f"the corpus does not hold {DAY}"
     pool = next(one[2] for one in real_days if one[0] == DAY)
-    by_url = _by_address(pool)
+    by_url = by_address(pool)
     pictures = _pictures(bundle)
     assert pictures, "the day draws pictures"
     wrong: list[tuple[str, int, int, int]] = []
@@ -243,7 +182,7 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
 
     _name, plan, pool = next(one for one in real_days if one[0] == DAY)
     facts = {
-        item.item_id: _strip_lead_shape(item) if item.item_id == plan.lead else item
+        item.item_id: strip_lead_shape(item) if item.item_id == plan.lead else item
         for item in pool
     }
     style = _with_unsized_row("3:2")

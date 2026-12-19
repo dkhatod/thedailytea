@@ -13,13 +13,12 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_facts import of
 from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
 from app.curated.styles import load_style
+from tests.picture_corpus_facts import PAPER_ART, pictures_from_plans
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
-PAPER_ART = "data:image/svg+xml"
 
 #: The legacy paper still crops a picture its facts cannot measure (DK0471 phase-1 §6).
 #: Pre-existing at the lane's base 788135a5 (28 unmeasured crops, evidence/shapes7/report.md);
@@ -32,24 +31,6 @@ LEGACY_UNMEASURED_CROP = (
     "known debt: the legacy paper crops unmeasured pictures (28 at 788135a5; 35 unmeasured "
     "crops + 8 over-budget frames on the merged tree, all on fullstory-2026-11-16 legacy)"
 )
-
-
-def _pictures() -> dict[str, Picture]:
-    """Every picture the day's pools state, by address: the facts behind the primitives."""
-    out: dict[str, Picture] = {}
-    for _name, _plan, pool in real_day_plans():
-        for item in pool:
-            pictures = [
-                item.picture,
-                *(block.picture for block in item.body if block.kind == "image"),
-            ]
-            for picture in pictures:
-                if picture is None or not picture.url:
-                    continue
-                out[picture.url] = picture
-                for rendition in of(picture).renditions:
-                    out[rendition.url] = picture
-    return out
 
 
 #: Immutable key; the read itself lives in pytest's session stash, never in a module global.
@@ -72,7 +53,7 @@ def real_bundles(request: pytest.FixtureRequest) -> dict[str, dict[str, Any]]:
 @pytest.fixture(scope="session")
 def real_pictures() -> dict[str, Picture]:
     """The shape facts behind the primitives, read once for both crop probes."""
-    return _pictures()
+    return pictures_from_plans(real_day_plans())
 
 
 def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
