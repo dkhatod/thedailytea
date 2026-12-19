@@ -15,12 +15,13 @@
   exhibit skipped when a page form already drew the suite; committed ALSO members rank first in
   More (more_held.py); breather/opener keep desk_id; historical route pages state batch item ids
   and replace_desk_pages keeps unrepresented desk items; deskflow helpers split to keep sizes 0 over.
-- Verified passes: stories live-day (17.28 s / 28 s before split; split rerun in progress);
-  desk flow [a4] 82.96 s pytest / 91 s wall; [phone] 190.43 s pytest / 202 s wall (user 167.9 s;
+- Sitting neighbour root fix: editor/desk_plan.py no longer demotes every non-feature desk feature to notice; extent read 21/22 vs legacy 22.5 and over_sitting now 0 was 0 on live-28 a4. Cold real_day_plans rebuild after editor change: 123.9 s CPU / 127.9 s wall (30 plans), fixture setup excluded by timeout_func_only=true.
+- Verified passes: stories live-day (21.55 s pytest / 32 s wall after split);
+  desk flow on rebuilt new-plan cache: [a4] 85.34 s pytest / 93 s wall; [phone] 141.77 s pytest / 150 s wall (old plans before desk pricing fix: [a4] 82.96 s / 91 s; [phone] 190.43 s / 202 s). Original [phone] user 167.9 s;
   default 300 s deadline; a loaded-machine attempt timed out at 305 s wall with 121 s user CPU
   while load avg was ~143, then passed alone at load ~44). critic membership+rundown 35 passed 0.27 s;
   More/cover pairing/pairing returns/desk forms 42 passed 13 s; opener fast 21 passed 0.45 s;
-  ruff check/format clean; import contracts green; make log-lint green; sizes 0 over (19 changed files).
+  desk room/editor/truth 18 passed after updating the stale exact extent expectation (9.25, D149 reads keep selector pricing); ruff check/format clean; import contracts green; make log-lint green; sizes 0 over (21 changed files).
 
 ## Next command
 - Wait for /tmp/brc2-deskrest.log (remaining desk flow tests incl sitting).

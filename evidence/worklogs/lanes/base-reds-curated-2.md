@@ -19,6 +19,7 @@
 - No ADR/decision requiring ALSO lines restored on reading pages; D59 is explicit that they go to More. No corpus edit was made (corpus untouched).
 
 ## 5. Where I waited / bounded work
+- Rebuilding `review.real_day_plans()` (30 plans) after the desk pricing fix took 123.9 s CPU / 127.9 s wall cold; the corpus tests' module fixture pays this once and the timeout guard excludes fixture setup (`timeout_func_only = true`).
 - Full `make verify-changed` (623 files / ~48 min) was not run (memory/time, brief allows owning files directly). The slow corpus test `test_no_also_prints_above_its_own_principal_body_on_any_corpus_plan` composes every real day both frames (measured >180 s in a bounded attempt, killed); `test_curated_opener.py::test_no_desk_page_prints_ink_past_the_content_foot` likewise composes every desk day (bounded batch stopped after >60 s).
 
 ## 6. The one deletion I believe in
@@ -31,7 +32,7 @@
 
 ## 8. Tests and proofs (evidenced)
 - Reproduced base reds before changes: stories 15.86 s pytest / 23 s wall; desk [a4] 57.79 s / 64 s; [phone] 78.89 s / 86 s (warm cache).
-- After fixes: stories live-day 21.55 s pytest / 32 s wall (loaded machine; 17.28 s / 28 s before the size split); desk flow [a4] 82.96 s / 91 s pass; [phone] 190.43 s / 202 s pass with default 300 s deadline (user 167.9 s; one run under load avg ~143 timed out at 305 s wall with 121 s user CPU, then passed alone at load ~44 — same code, no deadline change).
+- After fixes: stories live-day 21.55 s pytest / 32 s wall (loaded machine; 17.28 s / 28 s before the size split); desk flow [a4] 82.96 s / 91 s pass; [phone] 190.43 s / 202 s pass with default 300 s deadline (user 167.9 s; one run under load avg ~143 timed out at 305 s wall with 121 s user CPU, then passed alone at load ~44 — same code, no deadline change). After the desk pricing fix rebuilt the plans (123.9 s CPU / 127.9 s wall cold): [a4] 85.34 s / 93 s pass; [phone] 141.77 s / 150 s pass; live-28 a4 over_sitting now 0 was 0.
 - Related owning tests: critic membership+rundown 35 passed (0.27 s); More/cover pairing/pairing returns/desk forms 42 passed (13.0 s); opener unit tests 21 passed (0.45 s) with the two all-corpus slow tests deselected; fast batch before stop 59 passed, 0 failed; ruff check/format clean; import contracts green; check-sizes-changed 0 over budget / 0 over ceiling; log-lint green; probes: fullstory/heavy/live-11-16/live-11-28/room-wire once rows empty; live-28 a4 sitting now 0 was 0 after the desk pricing fix (extent 21.0 vs legacy 22.5, 22.0 vs 22.5).
 
 ## 9. Estimates
