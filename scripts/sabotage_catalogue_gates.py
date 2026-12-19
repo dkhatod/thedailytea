@@ -16,8 +16,8 @@ from sabotage import Entry  # pyrefly: ignore[missing-import]
 from sabotage_catalogue_edges import (  # pyrefly: ignore[missing-import]
     IMPACT,
     IMPACT_TESTS,
-    PLUGIN_EDGE_ENTRIES,
     OVERFLOW_ENTRIES,
+    PLUGIN_EDGE_ENTRIES,
 )
 from sabotage_catalogue_perf import PERF_ENTRIES  # pyrefly: ignore[missing-import]
 
@@ -331,7 +331,7 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         "    if timeout is not None:\n"
         '        argv.append(f"TIMEOUT={timeout}")\n'
         "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
-        replace="    argv = [_tests_target(found), found.files_arg().replace(' ', ',')]  # sabotage\n"
+        replace="    argv = [_tests_target(found), found.files_arg().replace(' ', ',')]\n"
         '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
         " else None\n"
         "    if timeout is not None:\n"
