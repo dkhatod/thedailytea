@@ -1487,7 +1487,7 @@
     "explain_provenance_perf": {
       "role": "library",
       "owner": "harness",
-      "lines": 17,
+      "lines": 18,
       "callers": {
         "make": [],
         "scripts": [
@@ -4251,7 +4251,7 @@
         "state": "live",
         "via": "import from scripts/sabotage_catalogue.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "sabotage_catalogue_perf": {
       "role": "library",
@@ -5000,7 +5000,7 @@
         "state": "live",
         "via": "make walls-refresh"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "tree_source": {
       "role": "library",
