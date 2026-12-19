@@ -1,10 +1,9 @@
 """The rest page is a whole sheet (`beat.sheet_sections`), judged on the real nights.
 
 The rest is the paper's one earned page of air (`flow/furniture/breather.py`): the biggest still
-the edition has not printed yet, else the run's own quote. Two nights print the two variants, so
-each law is judged where the paper states it — the plate bleeds to the trim on 1 Dec, and 2 Dec
-sets its own phrase, centred on the sheet, after the desk split printed both dominating stills on
-the desks' own pages (7 December 2026; the test used to demand a plate of every night).
+the edition has not printed yet, else the run's own quote. On 1 Dec the run's only dominating still
+prints on its story's page, so both nights set their own phrase, centred on the sheet; the plate
+bleed and share are judged by `test_curated_rest_plate`.
 """
 
 from __future__ import annotations
@@ -41,28 +40,38 @@ def _rest(bundle: dict, frame_id: str = "a4") -> tuple[dict, dict]:
     return rests[0], drawn["frame"]
 
 
-def test_the_plate_bleeds_to_the_trim_on_the_night_it_prints() -> None:
-    """1 Dec's rest: a plate at the trim's own edge, its words in the measure, no running head."""
-    rest, frame = _rest(_compose("day-2026-12-01"))
+def _quote_block(rest: dict) -> list[dict]:
+    block = [one for one in rest["primitives"] if one.get("role") in ("body", "title", "credit")]
+    return [one for one in block if one.get("type") == "text"]
+
+
+def test_the_rest_sets_the_runs_quote_when_its_only_still_has_printed() -> None:
+    """1 Dec's rest: its one dominating still printed on the story, so the quote holds the sheet."""
+    bundle = _compose("day-2026-12-01")
+    rest, frame = _rest(bundle)
     assert not any(one.get("group_id") == "head:page" for one in rest["primitives"])
-    picture = next(one for one in rest["primitives"] if one["type"] == "picture")
-    # The picture crosses the margin and stops inside the trim: the plate is the page's edge.
-    assert picture["x_px"] == 0, "the plate starts at the paper's own edge"
-    assert picture["w_px"] >= frame["width_px"] - 2, "the plate spans the trim"
-    # Its words keep the column the reader knows, so the plate breaks the margin and the type
-    # does not.
-    words = [
-        one
+    assert not [one for one in rest["primitives"] if one["type"] == "picture"]
+    air = {
+        one["group_id"].split(":", 1)[1]
         for one in rest["primitives"]
-        if one["type"] == "text" and one.get("role") in ("title", "credit")
-    ]
-    assert words, "the plate states the words that made it"
-    assert all(one["x_px"] == frame["margin_left_px"] for one in words)
-    # A sheet is composed about its middle: the plate hangs inside the sheet and never past
-    # the content foot.
-    foot = frame["height_px"] - frame["margin_bottom_px"]
-    assert picture["y_px"] >= frame["margin_top_px"]
-    assert picture["y_px"] + picture["h_px"] <= foot
+        if (one.get("group_id") or "").startswith("air:")
+    }
+    assert len(air) == 1
+    still = next(iter(air))
+    drawn = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == "a4")
+    assert [
+        page["n"]
+        for page in drawn["plan"]["pages"]
+        if any(
+            one["type"] == "picture" and one.get("item_id") == still for one in page["primitives"]
+        )
+    ], "the run's dominating still printed on its story's page"
+    block = _quote_block(rest)
+    top = min(one["y_px"] for one in block)
+    bottom = max(one["y_px"] + one["h_px"] for one in block)
+    above = top - frame["margin_top_px"]
+    below = frame["height_px"] - frame["margin_bottom_px"] - bottom
+    assert abs(above - below) <= frame["line_px"]
 
 
 def test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle() -> None:
@@ -75,11 +84,7 @@ def test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle() ->
     # The phrase is set about the middle of the sheet: the air above the block and the air
     # below it differ by less than a line, where it used to sit at the head edge and leave two
     # thirds of the sheet empty. The folio belongs to the page's furniture, not the block.
-    block = [
-        one
-        for one in rest["primitives"]
-        if one.get("role") in ("body", "title", "credit") and one.get("type") == "text"
-    ]
+    block = _quote_block(rest)
     top = min(one["y_px"] for one in block)
     bottom = max(one["y_px"] + one["h_px"] for one in block)
     above = top - frame["margin_top_px"]
@@ -90,12 +95,7 @@ def test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle() ->
 
 
 def test_the_sheet_is_a_style_row() -> None:
-    """Parameter test: with no sheet sections the rest keeps its running head and sits at the head.
-
-    The row is `beat.sheet_sections`. A rest page named there prints no running head and composes
-    its block about the middle of the sheet; a rest page named nowhere keeps the running head and
-    starts at the head edge. One data change, one different page.
-    """
+    """A style that names no sheet keeps the rest's running head and sits at the head edge."""
     sheet, frame = _rest(_compose("day-2026-12-01"))
     restyle = lambda style: with_beat(style, sheet_sections=())  # noqa: E731 - one parameter
     plain_bundle = _compose("day-2026-12-01", restyle=restyle)
@@ -104,10 +104,7 @@ def test_the_sheet_is_a_style_row() -> None:
     assert any(one.get("group_id") == "head:page" for one in plain["primitives"]), (
         "a rest page that names no sheet keeps its running head"
     )
-    hanging = next(one for one in sheet["primitives"] if one["type"] == "picture")
-    head = next(one for one in plain["primitives"] if one["type"] == "picture")
-    assert head["y_px"] < hanging["y_px"], "a sheet hangs its plate; a page without one does not"
-    # The plate crosses the margin in both: the sheet decides the head and the middle, not the
-    # bleed (art-direction §1: a picture crosses anything).
-    assert head["x_px"] == 0 and hanging["x_px"] == 0
-    assert head["w_px"] >= frame["width_px"] - 2
+    hanging = min(one["y_px"] for one in _quote_block(sheet))
+    head = min(one["y_px"] for one in _quote_block(plain))
+    assert head < hanging, "a sheet hangs its block; a page without one does not"
+    assert hanging - frame["margin_top_px"] >= frame["line_px"]

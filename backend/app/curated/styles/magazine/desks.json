@@ -1435,6 +1435,10 @@
    "position": 13,
    "claim": [
     {
+     "path": "facts.episode",
+     "op": "present"
+    },
+    {
      "path": "facts.kind",
      "op": "eq",
      "value": "episode"

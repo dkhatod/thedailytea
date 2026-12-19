@@ -1358,6 +1358,16 @@
    "lines": 310
   },
   {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 211,
+   "lines": 9
+  },
+  {
    "name": "Reason",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1366,16 +1376,6 @@
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
    "consumers": 210,
    "lines": 32
-  },
-  {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 210,
-   "lines": 9
   },
   {
    "name": "EditorialPlan",
@@ -1474,7 +1474,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 37,
+   "consumers": 38,
    "lines": 49
   },
   {
@@ -2808,6 +2808,16 @@
    "lines": 28
   },
   {
+   "name": "PrintedIds",
+   "kind": "class",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
+   "area": "backend/curated",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
+   "consumers": 5,
+   "lines": 53
+  },
+  {
    "name": "RundownMore",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3246,16 +3256,6 @@
    "purpose": "What a picture's own material is: its band, and whether it may be cropped.",
    "consumers": 4,
    "lines": 27
-  },
-  {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 4,
-   "lines": 53
   },
   {
    "name": "PullQuote",
