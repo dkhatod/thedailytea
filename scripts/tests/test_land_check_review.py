@@ -110,7 +110,7 @@ def test_run_checks_with_lane_prepends_the_review_stage_and_counts_it(
     sha = land_check.head_sha(root)
     calls: list[str] = []
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         if argv[0] == "git":
             if argv[1:4] == ("rev-parse", "--verify", "--quiet"):

@@ -75,7 +75,7 @@ def _run_checks(root: Path, base: str, *, real_sizes: bool) -> tuple[int, list[t
     """`run_checks` with git real, other stages stubbed, the sizes stage optionally real."""
     seen: list[tuple[str, ...]] = []
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         is_sizes = any(Path(arg).name == "check_sizes.py" for arg in argv)
         if is_sizes:

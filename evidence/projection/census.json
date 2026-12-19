@@ -910,7 +910,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 688,
+   "lines": 698,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -1810,7 +1810,7 @@
     "scripts/land_precheck.py"
    ],
    "ir": [],
-   "lines": 549,
+   "lines": 574,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -3014,7 +3014,7 @@
    ]
   },
   "scenarios": {
-   "paths": 172,
+   "paths": 174,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3125,6 +3125,7 @@
     "harness/bin/tdt_test_visibility/vitest.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
+    "harness/core/capacity_profile.py",
     "harness/core/proc.py",
     "harness/core/ran.py",
     "harness/devx/worklog_log.py",
@@ -3170,6 +3171,7 @@
     "scripts/impact.py",
     "scripts/impact_deletion.py",
     "scripts/impact_frontend.py",
+    "scripts/land_suite_config.py",
     "scripts/lanes_ledger.py",
     "scripts/makefile_census.py",
     "scripts/ops.py",
@@ -3310,7 +3312,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44083,
+  "orphan_lines": 44118,
   "views_without_ir": 0
  }
 }

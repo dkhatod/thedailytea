@@ -325,14 +325,18 @@ GATE_ENTRIES: tuple[Entry, ...] = (
         name="verify-changed-plan-not-the-run",
         guard=f"{VERIFY_CHANGED_TESTS}::test_the_plan_names_exactly_the_files_the_run_ran",
         target=VERIFY_CHANGED,
-        find="    code, tests_seconds = _run(\n"
-        "        [_tests_target(found), found.files_arg()],\n"
-        "        run,\n"
-        "        env=_child_env(run_file),\n    )",
-        replace="    code, tests_seconds = _run(  # sabotaged: the run is handed another argv\n"
-        '        [_tests_target(found), found.files_arg().replace(" ", ",")],\n'
-        "        run,\n"
-        "        env=_child_env(run_file),\n    )",
+        find="    argv = [_tests_target(found), found.files_arg()]\n"
+        '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
+        " else None\n"
+        "    if timeout is not None:\n"
+        '        argv.append(f"TIMEOUT={timeout}")\n'
+        "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
+        replace="    argv = [_tests_target(found), found.files_arg().replace(' ', ',')]  # sabotage\n"
+        '    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests"'
+        " else None\n"
+        "    if timeout is not None:\n"
+        '        argv.append(f"TIMEOUT={timeout}")\n'
+        "    code, tests_seconds = _run(argv, run, env=_child_env(run_file))",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
         "::test_the_plan_names_exactly_the_files_the_run_ran -q",
         expect="tests FILES=scripts/tests/test_impact.py,harness/tests/test_scenarios.py",

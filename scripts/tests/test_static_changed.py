@@ -48,7 +48,7 @@ def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A real git repository wired in as this script's root, with one empty commit for a base."""
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "-b", "main")
     git(repo, "commit", "--allow-empty", "-qm", "init")
     monkeypatch.setattr(static_changed, "ROOT", repo)
     return repo

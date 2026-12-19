@@ -254,6 +254,10 @@ def _state_cutout(
 
     if passes is None or not body:
         return
+    if not passes.cutouts:
+        # why: the run spends no matting model, so it states no cut-out answer · D237
+        # why: a pass that does spend the model must still find the cut-out owed · D237
+        return
     facts = picture.get("picture_facts")
     capacity = facts.get("capacity") if isinstance(facts, dict) else None
     if not isinstance(capacity, dict):
@@ -278,10 +282,6 @@ def _state_cutout(
     )
     if row is None:
         _state_absence(picture, why or "not_eligible")
-        return
-    if not passes.cutouts:
-        # The run does not spend the matting model: nothing stated, so the picture still owes a
-        # cut-out answer to a pass that does (D237).
         return
     key = matting.digest(row.model, body)
     store = CutoutStore.at()

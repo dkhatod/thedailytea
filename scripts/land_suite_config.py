@@ -22,6 +22,9 @@ from harness.core.capacity_profile import clamp_workers, load_profile  # noqa: E
 
 WORKERS_ENV = "LAND_SUITE_WORKERS"
 DEFAULT_WORKERS = "auto"
+# why: the inner make tests gets the owner-tests wall, not the 600 s manual default · land_check
+# why: land_check carries the cap to verify_changed, which budgets its selected child · land_check
+OWNER_TESTS_CAP_ENV = "TDTOBS_OWNER_TESTS_CAP"
 #: The one spelling of the parallel pytest flags beside the width: `--dist loadfile` keeps one
 #: test file's tests on one worker (a module fixture is built once), and `-p no:randomly` is the
 #: repo's standard guard so a ratchet's frozen verdict cannot flip on test ordering.

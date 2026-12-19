@@ -34,6 +34,7 @@ import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling
 def _temp_visibility_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Recording is telemetry into the lake: never let a unit test write the shared lake."""
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
 
 
 def _selection(**overrides: object) -> Selection:
@@ -671,3 +672,22 @@ def test_plan_prints_the_frontend_selection_beside_the_python_one(
     assert code == 0, code
     out = capsys.readouterr().out
     assert " — make tests-fe FILES=frontend/src/routes/home/covers.e2e.ts" in out, out
+
+
+def test_the_owner_tests_cap_carries_a_timeout_budget_into_make_tests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 1200 s cap arrives in `TDTOBS_OWNER_TESTS_CAP`; `make tests` must get the remainder
+    (`cap - static - 30 s`), never the Makefile's 600 s manual default (already pinned above)."""
+    monkeypatch.setenv(verify_changed.OWNER_TESTS_CAP_ENV, "1200")
+    assert verify_changed._selected_timeout(33.0) == "1137"
+    run = Recorder(0, 0)
+    assert (
+        verify_changed.main(
+            ["--base", "HEAD"], run=run, select_fe=_no_fe, select=lambda _r, _b: _selection()
+        )
+        == 0
+    )
+    command = run.calls[-1][1]
+    assert command.startswith("tests FILES=scripts/tests/test_mod.py TIMEOUT="), command
+    assert 1000 <= int(command.rsplit("TIMEOUT=", 1)[1]) <= 1169, command

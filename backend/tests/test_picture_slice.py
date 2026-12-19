@@ -57,8 +57,15 @@ def test_a_record_with_a_null_cut_out_still_owes_one() -> None:
     assert not DecodePasses(owed_cutouts=True).owes_cutout(answered)
 
 
-async def test_the_cheap_pass_leaves_the_cut_out_owed(store: PictureFactsStore) -> None:
-    """The first edition states nothing about the cut-out — not a refusal: it stays owed."""
+async def test_the_cheap_pass_leaves_the_cut_out_owed(
+    store: PictureFactsStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first edition states nothing about the cut-out — not a refusal: it stays owed.
+
+    An empty model directory makes the machine's model irrelevant: CI has no 1.4 GB model files,
+    and a cheap pass that never spent the model must leave the question open on either machine.
+    """
+    monkeypatch.setenv("MATTE_MODEL_DIR", str(tmp_path / "no-models"))
     from app.services.picture_slice import cheap_passes
 
     async def fetch(_url: str) -> Decoded:

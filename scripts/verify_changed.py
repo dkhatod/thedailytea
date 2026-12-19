@@ -69,6 +69,7 @@ summary's, and never a pipeline's (the defect `scripts/tests_cmd.py` was written
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import subprocess
 import sys
@@ -90,6 +91,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import base_refusal  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import verdict_base  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from land_suite_config import OWNER_TESTS_CAP_ENV  # noqa: E402  # pyrefly: ignore[missing-import]
 
 # The one selection path, and the depth cap it is bounded by: reading the cap from the module
 # `impact` already imported is one place for the fact, not two.
@@ -251,11 +253,34 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
 OBSERVE_STAGE = "verify-changed"
 RUN_ID_OUT_ENV = "TDTOBS_RUN_ID_OUT"
 OBSERVE_ENV = "TDTOBS_TESTS_OBSERVE"
+# why: keep startup and the receipt inside the 1200 s step after the static stage · land_check
+# why: CI static measured 33 s of the step, so 30 s still leaves the child killed first · land_check
+OWNER_TESTS_MARGIN = 30.0
 
 
 def _child_env(run_file: Path) -> dict[str, str]:
     """The env for one stage's child: its observed run publishes the run id to `run_file`."""
     return {RUN_ID_OUT_ENV: str(run_file), OBSERVE_ENV: OBSERVE_STAGE}
+
+
+def _selected_timeout(static_seconds: float) -> str | None:
+    """The `TIMEOUT=` for `make tests` under `land-check`'s owner-tests cap, else `None`.
+
+    `land_check` puts `TDTOBS_OWNER_TESTS_CAP` on the owner-tests step's child, so the selected
+    pytest gets the same 1200 s wall the outer step allows instead of `Makefile`'s 600 s manual
+    default. The static stage's measured seconds and a margin come off first, so the child times
+    out and the audit can say NOT MEASURED inside the outer cap rather than being killed by it.
+    A manual `make verify-changed` has no cap env and leaves `TIMEOUT ?= 600` in force.
+    """
+    raw = os.environ.get(OWNER_TESTS_CAP_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        cap = float(raw)
+    except ValueError:
+        return None
+    budget = int(cap - math.ceil(static_seconds) - OWNER_TESTS_MARGIN)
+    return str(max(1, budget))
 
 
 def _record_selection(found: Selection, kind: str, run_file: Path, pr: str) -> None:
@@ -423,11 +448,11 @@ def _run_stage(
         f" {missed} not selected, none of them reached from the change by"
         f" {found.rule or 'imports'}"
     )
-    code, tests_seconds = _run(
-        [_tests_target(found), found.files_arg()],
-        run,
-        env=_child_env(run_file),
-    )
+    argv = [_tests_target(found), found.files_arg()]
+    timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests" else None
+    if timeout is not None:
+        argv.append(f"TIMEOUT={timeout}")
+    code, tests_seconds = _run(argv, run, env=_child_env(run_file))
     _record_selection(found, kind, run_file, pr)
     audit = _audit_run(found, kind, run_file)
     refusal = _refusal_for(code, audit)
