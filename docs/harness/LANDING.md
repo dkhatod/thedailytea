@@ -152,18 +152,30 @@ whose `when` claims landing, and the 5 gate scripts the CI workflows run). `invo
 landing path (`land-check:<stage>`, `land-precheck:<stage>`, `verify:<job>`, `nightly:<job>`,
 `lander:<step>` from `[lander_steps]`) and `scripts/land_obligations.py` is its one reader.
 
-**PASSED / FAILED / UNKNOWN, not "everything that ran passed".** `make land-check` prints
-`land-check: obligation <id> · PASSED|FAILED|UNKNOWN · <why>` per row and a summary; a row whose
-invoker the report ran is PASSED (exit 0) or FAILED; a row another landing path owns is UNKNOWN
-`not measured here — must be run on <tree> by <invoker>`, deferred and never counted green as if
-it ran; an invoker naming no landing path is an orphan obligation, UNKNOWN and blocking. A green
-report certifies PASSED obligations only — one blocking UNKNOWN or FAIL (FAILED, an orphan, a
-stage absent from a run that owns its path, or corpus-gated tests skipped while the corpus is on
-the tree) reds it. `make land-suite` writes the same accounting into `evidence/suite_green.json`
-as `obligations: {green, summary, statuses}` plus `hermeticity: {declared, present, missing,
-values}` and refuses (exit 2, no receipt) when a blocking obligation is not PASSED; `suite_green`
-in `tip_audit` refuses a receipt with no obligations block or with a blocking UNKNOWN/FAILED, so
-an old receipt cannot certify a landing.
+**PASSED / FAILED / UNKNOWN, not "everything that ran passed".** `make land-check` and the
+precheck print `land-check: obligation <id> · PASSED|FAILED|UNKNOWN · <why>` (`land-precheck:
+obligation ...` from `scripts/land_precheck.py`) per row and a summary; a row whose invoker the
+report ran is PASSED (exit 0) or FAILED — an owned invoker's non-zero exit is FAILED and blocking
+for every `required_when`; a row another landing path owns is UNKNOWN `not measured here — must
+be run on <tree> by <invoker>`, deferred and never counted PASSED; an invoker naming no landing
+path is an orphan obligation, UNKNOWN and blocking. A blocking UNKNOWN or FAIL (FAILED, an orphan,
+a stage absent from a run that owns its path, unreadable truth-run skip rows while the corpus is
+on the tree, or corpus-gated tests skipped while the corpus is on the tree) reds the report.
+
+**`local_green` and the `deferred` list.** The report summary and the receipt say
+`local_green=true` only when this report owns no blocking non-PASSED row, and `deferred: <ids>`
+names the UNKNOWN rows another landing path owns (including `required_when = "always"` rows such
+as `ci-land-check`, `comment-pins-whole-tree`, `walls-refresh-at-tip`), so a deferred row is
+never counted green as if it ran. The three precheck rows (`merge-audit`, `static-changed`,
+`doc-freshness`) PASS in the precheck report; `make land-check` lists them deferred UNKNOWN
+naming their `land-precheck:<stage>` invoker. `make land-suite` writes `obligations:
+{local_green, summary, deferred, statuses}` plus `hermeticity: {declared, present, missing,
+values}` into `evidence/suite_green.json` and refuses (exit 2, no receipt) when a blocking
+obligation is not PASSED; `suite_green` in `tip_audit` refuses a receipt with no obligations
+block, with a status missing or not one of PASSED/FAILED/UNKNOWN, or with a blocking
+UNKNOWN/FAILED — derived from the per-obligation `state`, never from the receipt's own
+`local_green`/`summary` flags, so a statusless, shortened or hand-edited receipt cannot certify
+a landing.
 
 **Where the corpus and local obligations run.** `corpus-gated-quality` has `required_when =
 "corpus"` and reads `[environments] corpus = "harness-local/corpus"`. With the corpus **absent**
@@ -171,7 +183,15 @@ an old receipt cannot certify a landing.
 harness-local/corpus` with the skipped-test count beside it, not blocking — the lander's own
 record carries it. With the corpus **present**, a skipped test whose reason names one of the row's
 `skip_markers` (`private corpus`, `captured corpus`, `harness-local/corpus`, …, never `open
-corpus`) is a required obligation UNKNOWN and the receipt is not written. The local lander steps
+corpus`) is a required obligation UNKNOWN and the receipt is not written. `land_rows.skipped_
+reasons` reads the truth run's skip rows fail-closed: no `runs` row, an unreadable lake, or a
+recorded `skipped` count that disagrees with the non-xfail skipped rows is `None`, and
+`suite_report` makes `corpus-gated-quality` UNKNOWN blocking rather than "0 skips"; xfail rows
+(`reason_code == "xfail"`) are not skips and never match a skip marker.
+`lane/corpus-quality-gate-1` adds `skip_guard.corpus_skipped` (`CORPUS_RE` /
+`is_corpus_guard`) with the same skipped-not-xfail, reason-names-corpus rule; both land in the
+same train and the merge must route through that one owner (`land_rows.skipped_reasons` and
+`land_obligations.corpus_skips` are the pre-merge copy, not a second contract). The local lander steps
 `comment-pins` (`uv run python scripts/check_comments.py`, the whole-tree comment pins an
 orphaned `verify-static`-only gate never ran at landing) and `walls-refresh` (`make
 walls-refresh`) are required rows whose invoker is a named lander step: every receipt lists them

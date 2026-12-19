@@ -1,25 +1,27 @@
 """The landing obligation ledger: what must be true at landing, who runs it, and where it lands.
 
 `harness/landing_obligations.toml` is the one data file. This module reads it and turns each row
-into PASSED, FAILED or UNKNOWN, so a green report can never be read as "everything that ran
-passed" while a required obligation was skipped, never invoked, or owned by another landing path.
+into PASSED, FAILED or UNKNOWN, so a report can never be read as "everything that ran passed"
+while a row this report owns was skipped, never invoked, or exited non-zero.
 `scripts/land_check.py` prints the accounting from `make land-check` and writes it into
-`evidence/suite_green.json`; `receipt_refusal` is what refuses a receipt that carries a required
-obligation UNKNOWN or FAILED, and `meta_gate_problems` ("who gates the gates") is what refuses a
-declared gate that claims landing with no invoker, the owning test is
-`scripts/tests/test_landing_obligations.py`.
+`evidence/suite_green.json`; `scripts/land_precheck.py` prints the same accounting for the rows
+the precheck owns; `receipt_refusal` refuses a receipt that carries a blocking obligation UNKNOWN
+or FAILED (a deferred row another landing path owns is named in `deferred`, never counted
+PASSED), and `meta_gate_problems` ("who gates the gates") refuses a declared gate that claims
+landing with no invoker; the owning test is `scripts/tests/test_landing_obligations.py`.
 
 The states, per row, in the report that executed its invoker:
 
 - PASSED — the invoker ran and exited 0 (for a `corpus` row: the corpus is on the tree and no
-  corpus-gated test skipped).
-- FAILED — the invoker ran and exited non-zero. Always blocking.
+  non-xfail corpus-gated test skipped).
+- FAILED — the invoker ran and exited non-zero, whatever its `required_when`. Always blocking.
 - UNKNOWN — the invoker did not run here (another landing path owns it: "not measured here — must
   be run on <tree> by <invoker>", deferred, never counted as PASSED), the stage is absent from a
   run that owns its path (blocking), the corpus this row requires is absent (environment-local:
-  UNKNOWN with "not measured here — must be run on <tree>", not blocking), corpus-gated tests
-  skipped while the corpus IS on the tree (blocking), or the row is an orphan (its invoker names
-  no landing path, or the row is incomplete — blocking).
+  UNKNOWN with "not measured here — must be run on <tree>", not blocking), the truth run's skip
+  rows could not be read while the corpus IS on the tree (blocking), corpus-gated tests skipped
+  while the corpus IS on the tree (blocking), or the row is an orphan (its invoker names no
+  landing path, or the row is incomplete — blocking).
 
 What this module cannot see: whether a claim is the right claim, whether a gate's exit code means
 the claim held (a gate's own tests own that), and whether a deferred obligation was later run by
@@ -433,7 +435,7 @@ def _status(
     paths: Mapping[str, tuple[str, ...]],
     ledger: Ledger,
     corpus_on_tree: bool,
-    corpus_skipped: int,
+    corpus_skipped: int | None,
 ) -> Status:
     def said(state: str, why: str, blocking: bool = False) -> Status:
         return Status(row.id, state, why, blocking, row.receipt_field)
@@ -462,6 +464,9 @@ def _status(
                 True,
             )
         return said(UNKNOWN, f"{NOT_MEASURED_HERE} by {row.invoker}")
+    code = owned[row.invoker]
+    if code != 0:
+        return said(FAILED, f"{row.invoker} exited {code}", True)
     if row.required_when == "corpus":
         rel = ledger.environments.get("corpus", "harness-local/corpus")
         if not corpus_on_tree:
@@ -471,6 +476,12 @@ def _status(
             return said(
                 UNKNOWN, f"{NOT_MEASURED_HERE} that carries {rel}: absent on this tree{skipped}"
             )
+        if corpus_skipped is None:
+            return said(
+                UNKNOWN,
+                f"the truth run's skip rows could not be read although {rel} is on this tree",
+                True,
+            )
         if corpus_skipped:
             return said(
                 UNKNOWN,
@@ -478,10 +489,7 @@ def _status(
                 True,
             )
         return said(PASSED, f"{rel} is on this tree and no corpus-gated test skipped")
-    code = owned[row.invoker]
-    if code == 0:
-        return said(PASSED, f"{row.invoker} exited 0")
-    return said(FAILED, f"{row.invoker} exited {code}", True)
+    return said(PASSED, f"{row.invoker} exited 0")
 
 
 def evaluate(
@@ -489,7 +497,7 @@ def evaluate(
     owned: Mapping[str, int],
     *,
     corpus_on_tree: bool | None = None,
-    corpus_skipped: int = 0,
+    corpus_skipped: int | None = 0,
 ) -> list[Status]:
     """One Status per ledger row for a report that ran the invokers in `owned`."""
     if corpus_on_tree is None:
@@ -512,36 +520,42 @@ def _counts(statuses: Sequence[Status]) -> dict[str, int]:
     }
 
 
-def report(owned: Mapping[str, int], root: Path = ROOT, *, file: Any = None) -> int:
+def report(
+    owned: Mapping[str, int], root: Path = ROOT, *, file: Any = None, label: str = "land-check"
+) -> int:
     """Print one line per obligation and return the blocking count (0 is a certifiable report)."""
     out = file or sys.stdout
     ledger = load(root)
     if ledger is None:
-        print(f"land-check: red — no obligation ledger at {LEDGER} (obligations UNKNOWN)", file=out)
+        print(f"{label}: red — no obligation ledger at {LEDGER} (obligations UNKNOWN)", file=out)
         return 1
     statuses = evaluate(ledger, owned)
     for one in statuses:
-        print(f"land-check: obligation {one.id} · {one.state} · {one.why}", file=out)
+        print(f"{label}: obligation {one.id} · {one.state} · {one.why}", file=out)
     counts = _counts(statuses)
+    deferred = [one.id for one in statuses if one.state == UNKNOWN and not one.blocking]
+    green = counts["blocking"] == 0 and counts["failed"] == 0
     print(
-        f"land-check: obligations — {counts['passed']} PASSED, {counts['failed']} FAILED,"
+        f"{label}: obligations — {counts['passed']} PASSED, {counts['failed']} FAILED,"
         f" {counts['unknown']} UNKNOWN ({counts['blocking']} blocking,"
-        f" {counts['deferred']} deferred to their landing path)",
+        f" {counts['deferred']} deferred to their landing path); local_green={str(green).lower()};"
+        f" deferred: {', '.join(deferred) if deferred else 'none'}",
         file=out,
     )
     blocked = [one for one in statuses if one.blocking]
     if blocked:
         named = "; ".join(f"{one.id} ({one.state}: {one.why})" for one in blocked[:4])
-        print(f"land-check: obligations red — blocking: {named}", file=out)
+        print(f"{label}: obligations red — blocking: {named}", file=out)
     return len(blocked)
 
 
 def receipt_block(statuses: Sequence[Status]) -> dict[str, Any]:
-    """The receipt's obligations block: green only when nothing blocking is not PASSED."""
+    """The receipt's obligations block: local_green plus the deferred rows never counted PASSED."""
     counts = _counts(statuses)
     return {
-        "green": counts["blocking"] == 0 and counts["failed"] == 0,
+        "local_green": counts["blocking"] == 0 and counts["failed"] == 0,
         "summary": counts,
+        "deferred": [one.id for one in statuses if one.state == UNKNOWN and not one.blocking],
         "statuses": {
             one.id: {
                 "state": one.state,
@@ -555,7 +569,7 @@ def receipt_block(statuses: Sequence[Status]) -> dict[str, Any]:
 
 
 def receipt_refusal(receipt: Mapping[str, Any]) -> str:
-    """The sentence this module refuses a receipt with when a required obligation is not PASSED."""
+    """The sentence this module refuses a receipt with, derived from its per-obligation statuses."""
     block = receipt.get("obligations")
     if not isinstance(block, Mapping):
         return (
@@ -565,20 +579,32 @@ def receipt_refusal(receipt: Mapping[str, Any]) -> str:
     if block.get("refusal"):
         return str(block["refusal"])
     statuses = block.get("statuses")
-    if isinstance(statuses, Mapping):
-        for key, value in statuses.items():
-            if not isinstance(value, Mapping):
-                continue
-            if value.get("blocking") and value.get("state") != PASSED:
-                return (
-                    f"required obligation {key!r} is {value.get('state')} ({value.get('why')}):"
-                    " a green receipt cannot carry a required obligation UNKNOWN or FAILED"
-                )
-    summary = block.get("summary")
-    if isinstance(summary, Mapping) and summary.get("blocking"):
-        return f"obligations block reports {summary.get('blocking')} blocking obligation(s)"
-    if block.get("green") is not True:
-        return "the receipt's obligations block is not green"
+    if not isinstance(statuses, Mapping) or not statuses:
+        return (
+            "the receipt's obligations block carries no status for any obligation (every"
+            " obligation UNKNOWN): run `make land-suite` on this tree"
+        )
+    ledger = load()
+    missing = [row.id for row in (ledger.obligations if ledger else ()) if row.id not in statuses]
+    if missing:
+        named = ", ".join(missing[:4]) + (", ..." if len(missing) > 4 else "")
+        return (
+            f"the receipt's obligations block omits status for {named}:"
+            " run `make land-suite` on this tree"
+        )
+    for key, value in statuses.items():
+        state = value.get("state") if isinstance(value, Mapping) else value
+        if not isinstance(value, Mapping) or state not in (PASSED, FAILED, UNKNOWN):
+            return (
+                f"obligation {key!r} carries no PASSED/FAILED/UNKNOWN state ({state!r}):"
+                " a green receipt cannot carry an unread obligation UNKNOWN or FAILED"
+            )
+        if state == PASSED or (state == UNKNOWN and value.get("blocking") is not True):
+            continue
+        return (
+            f"required obligation {key!r} is {state} ({value.get('why')}):"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
     return ""
 
 
@@ -651,13 +677,11 @@ def suite_report(
             },
             "hermeticity": {"declared": [], "present": [], "missing": [], "values": {}},
         }
-    reasons: Sequence[str] = ()
-    if run_id:
-        import land_rows  # pyrefly: ignore[missing-import] - a sibling script
+    import land_rows  # pyrefly: ignore[missing-import] - a sibling script
 
-        reasons = land_rows.skipped_reasons(run_id)
+    reasons = land_rows.skipped_reasons(run_id)
     on_tree = corpus_present(ledger, root)
-    skipped = corpus_skips(ledger, reasons)
+    skipped = None if reasons is None else corpus_skips(ledger, reasons)
     statuses = evaluate(
         ledger, {"lander:land-suite": 0}, corpus_on_tree=on_tree, corpus_skipped=skipped
     )

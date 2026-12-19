@@ -113,32 +113,41 @@ def skip_refusal(run_id: str | None) -> str:
     return skip_guard.audit_rows(grouped).refusal
 
 
-def skipped_reasons(run_id: str | None) -> list[str]:
-    """The skip reasons of one observed run's `test_results` rows, or `[]`.
+def skipped_reasons(run_id: str | None) -> list[str] | None:
+    """The skip reasons of one observed run's non-xfail `test_results` rows, or `None`.
 
-    The corpus obligation reads these to tell a test that skipped because the private corpus is
-    absent from one that skipped although the corpus is on this tree; fail-soft reads a missing
-    lake or table as no rows, never a crash.
+    Fail-closed: no `runs` row, an unreadable lake or table, or a recorded `skipped` count that
+    disagrees with the non-xfail skipped rows is `None`, never `[]` — a report cannot read
+    "no rows" as "no corpus-gated test skipped". xfail rows (`reason_code == "xfail"`) are not
+    skips and are excluded. The corpus obligation matches these against the ledger's
+    `skip_markers`; `lane/corpus-quality-gate-1` adds `skip_guard.corpus_skipped`
+    (`CORPUS_RE` / `is_corpus_guard`) with the same skipped-not-xfail, reason-names-corpus rule
+    and lands in the same train: at merge route this through that one owner, never both.
     """
     if not run_id:
-        return []
+        return None
     try:
         from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
-        return []
+        return None
     try:
+        recorded = conn.execute("SELECT skipped FROM runs WHERE run_id = ?", [run_id]).fetchone()
         rows = conn.execute(
-            "SELECT skip_reason FROM test_results WHERE run_id = ? AND outcome = 'skipped'",
+            "SELECT skip_reason, reason_code FROM test_results"
+            " WHERE run_id = ? AND outcome = 'skipped'",
             [run_id],
         ).fetchall()
     except Exception:
-        return []
+        return None
     finally:
         with suppress(Exception):
             conn.close()
-    return [str(reason or "") for (reason,) in rows]
+    if recorded is None:
+        return None
+    reasons = [str(reason or "") for reason, code in rows if str(code or "") != "xfail"]
+    return reasons if len(reasons) == _count(recorded[0]) else None
 
 
 def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:

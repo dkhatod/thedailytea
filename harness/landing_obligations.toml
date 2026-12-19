@@ -4,8 +4,9 @@
 # that make it checkable: the **gate** that measures it (an existing owned command — never a
 # second copy of a rule), the **invoker** that runs that gate in a landing path, the **receipt
 # field** the result is recorded in (or why nothing records it), and the **owner** who answers
-# when it reds. `scripts/land_obligations.py` turns each row into PASSED / FAILED / UNKNOWN and
-# a green report is impossible while a required obligation is UNKNOWN (docs/harness/LANDING.md).
+# when it reds. `scripts/land_obligations.py` turns each row into PASSED / FAILED / UNKNOWN: a
+# report is local_green only when it owns no blocking non-PASSED row, and a receipt cannot carry a
+# blocking UNKNOWN or FAILED (docs/harness/LANDING.md).
 #
 #   [[obligation]]
 #     id            kebab-case obligation id, printed on every report and named on a refusal
@@ -26,11 +27,12 @@
 #     skip_markers  optional list of lower-case skip-reason fragments (only for "corpus"): a
 #                   skipped test whose reason contains one is a corpus-gated test that did not run
 #
-# What each row means for a report: an invoker the report ran is PASSED (exit 0) or FAILED; an
-# invoker another landing path owns is UNKNOWN "not measured here — must be run on <tree> by
-# <invoker>", deferred and never counted green as if it ran; an invoker naming no landing path
-# is an orphan obligation and UNKNOWN/blocking. A corpus row is required only when the corpus is
-# on the tree; there, a skipped corpus-gated test makes it UNKNOWN/blocking.
+# What each row means for a report: an invoker the report ran is PASSED (exit 0) or FAILED — a
+# non-zero exit is FAILED/blocking whatever required_when; an invoker another landing path owns is
+# UNKNOWN "not measured here — must be run on <tree> by <invoker>", named in the report's deferred
+# list and never counted PASSED; an invoker naming no landing path is an orphan obligation and
+# UNKNOWN/blocking. A corpus row is required only when the corpus is on the tree; there, a
+# non-xfail skipped corpus-gated test or unreadable skip rows make it UNKNOWN/blocking.
 
 version = 1
 

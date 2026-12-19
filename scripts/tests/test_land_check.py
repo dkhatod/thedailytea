@@ -18,6 +18,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     lake,
@@ -44,6 +45,12 @@ def _repo(tmp_path: Path) -> Path:
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "base")
     return root
+
+
+def _obligations_block() -> dict[str, object]:
+    ledger = land_obligations.load()
+    assert ledger is not None
+    return land_obligations.receipt_block(land_obligations.evaluate(ledger, {}))
 
 
 def test_digest_excludes_the_receipt_so_committing_only_it_keeps_the_digest(tmp_path: Path) -> None:
@@ -88,7 +95,7 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
                 "scope": list(land_check.SUITE_PATHS),
                 "passed": 2,
                 "failed": 0,
-                "obligations": {"green": True, "summary": {"blocking": 0}},
+                "obligations": _obligations_block(),
             }
         ),
         encoding="utf-8",
@@ -114,7 +121,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
-        "obligations": {"green": True, "summary": {"blocking": 0}},
+        "obligations": _obligations_block(),
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")

@@ -25,6 +25,9 @@ import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations as lo  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
 
 def _ledger() -> lo.Ledger:
@@ -46,6 +49,69 @@ def _land_check_exits(**overrides: int) -> dict[str, int]:
     for stage, code in overrides.items():
         exits[f"land-check:{stage}"] = code
     return exits
+
+
+def _git(root: Path, *args: str) -> None:
+    land_check.git(root, "-c", "user.email=t@example.com", "-c", "user.name=t", *args)
+
+
+def _lake_repo(tmp_path: Path, *, corpus: bool) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (root / "evidence").mkdir()
+    if corpus:
+        (root / "harness-local" / "corpus").mkdir(parents=True)
+        (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
+    for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "base")):
+        _git(root, *args)
+    return root
+
+
+def _truth_run(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    root: Path,
+    rows: list[tuple[str, str | None, str, str]],
+    *,
+    passed: int,
+    skipped: int,
+    xfail: int,
+    run_id: str = "run-1",
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    writer = lake.connect()
+    writer.execute(
+        "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
+        " VALUES (?, 'land-suite', 0, 'green', ?, 0, ?, ?)",
+        [run_id, passed, skipped, xfail],
+    )
+    writer.execute(
+        "INSERT INTO git_snapshots (run_id, sha, dirty) VALUES (?, ?, false)",
+        [run_id, land_check.head_sha(root)],
+    )
+    for index, (file_name, reason, reason_code, outcome) in enumerate(rows):
+        writer.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, outcome, reason_code, skip_reason)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            [run_id, f"{file_name}::test_{index}", file_name, outcome, reason_code, reason],
+        )
+    writer.close()
+
+
+def _fake_observed(run_id: str = "run-1"):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        assert env is not None
+        Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
+            json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
+        )
+        return Ran(0, "2 passed\n", "", argv)
+
+    return fake
 
 
 def test_the_tracked_ledger_loads_with_landing_truths_and_no_meta_gate_problem() -> None:
@@ -136,14 +202,14 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
         "another landing path owns it: deferred, not green"
     )
     green = lo.receipt_block(clean)
-    assert green["green"] is True and green["summary"]["blocking"] == 0
+    assert green["local_green"] is True and green["summary"]["blocking"] == 0
     assert lo.receipt_refusal({"obligations": green}) == ""
 
     red = lo.evaluate(ledger, _land_check_exits(sizes=1))
     red_by_id = {one.id: one for one in red}
     assert red_by_id["sizes-changed"].state == lo.FAILED
     assert red_by_id["sizes-changed"].blocking is True
-    assert lo.receipt_block(red)["green"] is False
+    assert lo.receipt_block(red)["local_green"] is False
 
     blocking = lo.report(_land_check_exits(sizes=1), ROOT)
     out = capsys.readouterr().out
@@ -180,7 +246,7 @@ def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed() ->
     assert "279 corpus-gated test(s) skipped here" in corpus.why
     assert statuses["suite-whole-python"].state == lo.PASSED
     block = lo.receipt_block(list(statuses.values()))
-    assert block["green"] is True
+    assert block["local_green"] is True
     assert lo.receipt_refusal({"obligations": block}) == ""
 
 
@@ -189,7 +255,7 @@ def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green() -> N
     block = lo.receipt_block(
         lo.evaluate(ledger, {"lander:land-suite": 0}, corpus_on_tree=True, corpus_skipped=3)
     )
-    assert block["green"] is False
+    assert block["local_green"] is False
     corpus = block["statuses"]["corpus-gated-quality"]
     assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is True
     assert "3 corpus-gated test(s) skipped" in corpus["why"]
@@ -204,7 +270,7 @@ def test_suite_report_records_a_corpus_skip_as_blocking_and_hermeticity(
     monkeypatch.setattr(lo, "corpus_present", lambda ledger, root: True)
     monkeypatch.setattr(land_rows, "skipped_reasons", lambda run_id: ["private corpus is absent"])
     report = lo.suite_report(ROOT, "run-1", "auto", environ={"HOME": "/home/t"})
-    assert report["obligations"]["green"] is False
+    assert report["obligations"]["local_green"] is False
     assert report["obligations"]["statuses"]["corpus-gated-quality"]["blocking"] is True
     assert "corpus-gated-quality" in lo.receipt_refusal(report)
     hermeticity = report["hermeticity"]
@@ -222,7 +288,7 @@ def test_suite_report_without_a_corpus_records_not_measured_here_and_missing_inp
         land_rows, "skipped_reasons", lambda run_id: ["private corpus is absent"] * 279
     )
     report = lo.suite_report(ROOT, "run-1", "auto", environ={"TEST_DATABASE_URL": "postgres://s"})
-    assert report["obligations"]["green"] is True
+    assert report["obligations"]["local_green"] is True
     corpus = report["obligations"]["statuses"]["corpus-gated-quality"]
     assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is False
     assert "not measured here — must be run on <tree>" in corpus["why"]
@@ -260,25 +326,17 @@ def test_a_ledger_hermeticity_input_must_be_a_known_probe(tmp_path: Path) -> Non
     assert any("mystery-input" in one and "known probe" in one for one in problems), problems
 
 
+def _blocked_block() -> dict[str, object]:
+    return lo.receipt_block(
+        lo.evaluate(_ledger(), {"lander:land-suite": 0}, corpus_on_tree=True, corpus_skipped=3)
+    )
+
+
 def test_receipt_refusal_refuses_a_receipt_with_no_obligations_block_or_blocking_unknown() -> None:
     assert "no obligations block" in lo.receipt_refusal({"digest": "x", "passed": 2})
-    blocked = {
-        "obligations": {
-            "green": False,
-            "summary": {"passed": 1, "failed": 0, "unknown": 1, "blocking": 1},
-            "statuses": {
-                "corpus-gated-quality": {
-                    "state": lo.UNKNOWN,
-                    "why": "3 corpus-gated test(s) skipped",
-                    "blocking": True,
-                    "receipt_field": "obligations.statuses.corpus-gated-quality",
-                }
-            },
-        }
-    }
-    said = lo.receipt_refusal(blocked)
+    said = lo.receipt_refusal({"obligations": _blocked_block()})
     assert "corpus-gated-quality" in said and "UNKNOWN or FAILED" in said
-    assert lo.receipt_refusal({"obligations": {"green": False, "summary": {"blocking": 1}}}) != ""
+    assert lo.receipt_refusal({"obligations": {"local_green": False, "summary": {"blocking": 1}}})
 
 
 def test_suite_green_reds_a_receipt_whose_obligations_are_blocking(
@@ -300,18 +358,7 @@ def test_suite_green_reds_a_receipt_whose_obligations_are_blocking(
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
-        "obligations": {
-            "green": False,
-            "summary": {"passed": 0, "failed": 0, "unknown": 1, "blocking": 1},
-            "statuses": {
-                "corpus-gated-quality": {
-                    "state": lo.UNKNOWN,
-                    "why": "3 corpus-gated test(s) skipped",
-                    "blocking": True,
-                    "receipt_field": "obligations.statuses.corpus-gated-quality",
-                }
-            },
-        },
+        "obligations": _blocked_block(),
     }
     path = root / land_check.RECEIPT
     path.write_text(json.dumps(receipt), encoding="utf-8")
@@ -338,18 +385,7 @@ def test_run_suite_refuses_to_write_a_receipt_when_an_obligation_blocks(
     for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "base")):
         land_check.git(root, "-c", "user.email=t@example.com", "-c", "user.name=t", *args)
     blocked = {
-        "obligations": {
-            "green": False,
-            "summary": {"passed": 0, "failed": 0, "unknown": 1, "blocking": 1},
-            "statuses": {
-                "corpus-gated-quality": {
-                    "state": lo.UNKNOWN,
-                    "why": "3 corpus-gated test(s) skipped",
-                    "blocking": True,
-                    "receipt_field": "obligations.statuses.corpus-gated-quality",
-                }
-            },
-        },
+        "obligations": _blocked_block(),
         "hermeticity": {"declared": [], "present": [], "missing": [], "values": {}},
     }
     monkeypatch.setattr(
@@ -385,3 +421,155 @@ def test_run_suite_refuses_to_write_a_receipt_when_an_obligation_blocks(
     out = capsys.readouterr().out
     assert "NOT MEASURED" in out and "corpus-gated-quality" in out
     assert not (root / land_check.RECEIPT).exists(), "a blocking obligation writes no receipt"
+
+
+def test_an_owned_invoker_nonzero_exit_is_failed_and_blocking_for_every_required_when() -> None:
+    ledger = _ledger()
+    for on_tree in (True, False):
+        by_id = {
+            one.id: one
+            for one in lo.evaluate(
+                ledger, {"lander:land-suite": 1}, corpus_on_tree=on_tree, corpus_skipped=0
+            )
+        }
+        corpus = by_id["corpus-gated-quality"]
+        assert corpus.state == lo.FAILED, (on_tree, corpus)
+        assert corpus.blocking is True
+        assert "lander:land-suite exited 1" in corpus.why
+        block = lo.receipt_block(list(by_id.values()))
+        assert block["local_green"] is False, on_tree
+        refusal = lo.receipt_refusal({"obligations": block})
+        assert "FAILED" in refusal and "blocking obligation UNKNOWN or FAILED" in refusal
+
+
+def test_receipt_refusal_refuses_statusless_tampered_and_null_status_entries() -> None:
+    good = lo.receipt_block(lo.evaluate(_ledger(), _land_check_exits()))
+    assert lo.receipt_refusal({"obligations": good}) == ""
+    statusless = {"green": True, "summary": {"blocking": 0}}
+    assert "no status" in lo.receipt_refusal({"obligations": statusless})
+    tampered = json.loads(json.dumps(good))
+    tampered["statuses"]["wall-signal"] = {
+        "state": lo.FAILED,
+        "why": "tampered",
+        "blocking": False,
+        "receipt_field": "obligations.statuses.wall-signal",
+    }
+    assert "wall-signal" in lo.receipt_refusal({"obligations": tampered})
+    nulled = json.loads(json.dumps(good))
+    nulled["statuses"]["wall-signal"] = None
+    assert "wall-signal" in lo.receipt_refusal({"obligations": nulled})
+    dropped = json.loads(json.dumps(good))
+    del dropped["statuses"]["wall-signal"]
+    assert "wall-signal" in lo.receipt_refusal({"obligations": dropped})
+
+
+def test_a_deferred_required_unknown_is_named_deferred_and_never_counted_passed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    block = lo.receipt_block(lo.evaluate(_ledger(), _land_check_exits()))
+    assert block["local_green"] is True
+    assert "green" not in block
+    assert "ci-land-check" in block["deferred"]
+    assert block["statuses"]["ci-land-check"]["state"] == lo.UNKNOWN
+    assert block["summary"]["passed"] == 7
+    assert lo.report(_land_check_exits(), ROOT) == 0
+    out = capsys.readouterr().out
+    assert "land-check: obligation ci-land-check · UNKNOWN" in out
+    assert "deferred:" in out and "ci-land-check" in out.split("deferred:", 1)[1]
+    assert "7 PASSED" in out and "land-check: obligations red" not in out
+
+
+def test_skipped_reasons_reads_real_lake_rows_and_excludes_xfail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    writer = lake.connect()
+    writer.execute(
+        "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
+        " VALUES ('run-skip', 'land-suite', 0, 'green', 40, 0, 2, 1)"
+    )
+    rows = [
+        ("the private corpus is absent", "skip"),
+        ("the model runtime is missing", "skip"),
+        ("the private corpus is absent", "xfail"),
+    ]
+    for index, (reason, code) in enumerate(rows):
+        writer.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, outcome, reason_code, skip_reason)"
+            " VALUES ('run-skip', ?, 'backend/tests/test_curated.py', 'skipped', ?, ?)",
+            [f"backend/tests/test_curated.py::test_{index}", code, reason],
+        )
+    writer.close()
+    reasons = land_rows.skipped_reasons("run-skip")
+    assert reasons == ["the private corpus is absent", "the model runtime is missing"]
+    assert lo.corpus_skips(_ledger(), reasons) == 1
+
+
+def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "tree"
+    (root / "harness-local" / "corpus").mkdir(parents=True)
+    (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    assert land_rows.skipped_reasons("no-such-run") is None
+    report = lo.suite_report(root, "no-such-run", "auto")
+    corpus = report["obligations"]["statuses"]["corpus-gated-quality"]
+    assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is True
+    assert report["obligations"]["local_green"] is False
+    assert "corpus-gated-quality" in lo.receipt_refusal(report)
+    writer = lake.connect()
+    writer.execute(
+        "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
+        " VALUES ('run-mismatch', 'land-suite', 0, 'green', 3, 0, 3, 0)"
+    )
+    writer.execute(
+        "INSERT INTO test_results (run_id, nodeid, file, outcome, reason_code, skip_reason)"
+        " VALUES ('run-mismatch', 't.py::test_0', 't.py', 'skipped', 'skip',"
+        " 'the private corpus is absent')"
+    )
+    writer.close()
+    assert land_rows.skipped_reasons("run-mismatch") is None
+    mismatch = lo.suite_report(root, "run-mismatch", "auto")
+    assert mismatch["obligations"]["statuses"]["corpus-gated-quality"]["blocking"] is True
+
+
+def test_run_suite_refuses_a_corpus_skip_read_through_the_real_lake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _lake_repo(tmp_path, corpus=True)
+    rows = [
+        ("backend/tests/test_curated.py", None, "skip", "passed"),
+        ("backend/tests/test_curated.py", "the private corpus is absent", "skip", "skipped"),
+        ("backend/tests/test_curated.py", "the private corpus is absent", "xfail", "skipped"),
+    ]
+    _truth_run(monkeypatch, tmp_path, root, rows, passed=1, skipped=1, xfail=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(), python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "corpus-gated-quality" in out
+    assert "1 corpus-gated test(s) skipped" in out
+    assert not (root / land_check.RECEIPT).exists()
+
+
+def test_run_suite_writes_the_receipt_when_the_only_corpus_row_is_xfail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _lake_repo(tmp_path, corpus=True)
+    rows = [
+        ("backend/tests/test_curated.py", None, "skip", "passed"),
+        ("backend/tests/test_curated.py", None, "skip", "passed"),
+        ("backend/tests/test_curated.py", "the private corpus is absent", "xfail", "skipped"),
+    ]
+    _truth_run(monkeypatch, tmp_path, root, rows, passed=2, skipped=0, xfail=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    block = receipt["obligations"]
+    assert block["local_green"] is True
+    assert block["statuses"]["corpus-gated-quality"]["state"] == lo.PASSED
+    assert "ci-land-check" in block["deferred"]
+    assert lo.receipt_refusal(receipt) == ""
+    _git(root, "add", land_check.RECEIPT)
+    _git(root, "commit", "-qm", "receipt only")
+    audit = tip_audit.Audit()
+    land_check.suite_green(audit, root)
+    assert [one.state for one in audit.findings] == [tip_audit.OK]
