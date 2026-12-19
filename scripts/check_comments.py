@@ -1,7 +1,7 @@
 """A comment is dead weight unless it carries a pragma or proves a constraint we cannot change.
 
-The repository carries 22 080 unmarked comments at the pins this file ships with - 16 412 across
-the five non-frontend rows (backend 9 124 · scripts 4 347 · harness 2 426 · evidence 38 ·
+The repository carries 22 077 unmarked comments at the pins this file ships with - 16 409 across
+the five non-frontend rows (backend 9 124 · scripts 4 344 · harness 2 426 · evidence 38 ·
 other 477) and 5 668 in the frontend row - and nothing mechanical said a word about a new one.
 This is the gate: a ratchet per area, and a changed-files form that reds the moment a lane adds
 an unmarked comment.

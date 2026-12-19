@@ -353,8 +353,10 @@ afterward. Measured before → after per area (`uv run python scripts/check_comm
 one-time raises; tree total 23 294 → 22 080. Implemented as a direct data edit, not a `--write`:
 `--write`'s refusal to raise is untouched (`test_write_refuses_a_raise_with_a_named_reason`,
 `test_whole_tree_write_refuses_a_raise_on_any_row`), and `--changed` semantics are unchanged —
-from this baseline a new unmarked comment reds again. Reversibility: the commit reverts to the old
-rows; the cost of leaving it reverted is the +428 red.
+from this baseline a new unmarked comment reds again. The wiring commit below then deleted three
+unmarked comments of its own and lowered the `scripts` row 4 347 → 4 344 through the ordinary
+`--write --area scripts` path, which is the ratchet working as designed. Reversibility: the commit
+reverts to the old rows; the cost of leaving it reverted is the +428 red.
 
 **Confirmed — the whole-tree comment pin gate is an eighth landing-floor stage (18 December
 2026).** `scripts/land_check.py` gains a `comments` stage (`uv run python scripts/check_comments.py`,
