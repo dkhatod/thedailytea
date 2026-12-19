@@ -192,7 +192,10 @@ def brief_count(plan: EditorialPlan) -> int:
 
 def _can_dominate(lead: ItemFacts) -> bool:
     """Whether the lead's picture can carry the cover, measured from typed facts."""
-    return lead.picture is not None and has_still(lead) and can_dominate(lead.picture)
+    picture = lead.picture
+    if picture is None or not has_still(lead):
+        return False
+    return can_dominate(picture) or of(picture).capacity.shape is None
 
 
 def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:

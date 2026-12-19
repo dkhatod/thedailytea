@@ -1,7 +1,6 @@
-# STATE — lane/curated-oracles-repin-1
+# STATE — lane/curated-phone-layout-truth-1
 
-- Worktree /tmp/wt-cor1 from lane/curated-template-wins-fix-1 @ 29943ebb6; comparison /tmp/wt-pred8a @ 1b1fd36b5.
-- DONE: page_hashes re-pin (6 findings-only), page_compositions_baseline re-baseline (35/37 pages), variety 6 pins, why-marked comments, worklog/STATE.
-- Tests final tree: variety 11 passed 233.37 s (TDTOBS_TEST_TIMEOUT_SECONDS=0); compositions+hashes+templates 17 passed 109.78 s.
-- Checks: verify-static-changed green (3 files, 20.2 s); sizes 0 over after rederive rows 296/635; comments 0; static_delta PASS; seam 0; context-map green; rederive clean; log-lint 0 red; tip-audit 96/97 (suite_green stale, needs land-suite, same as base lane).
-- Next: commit worklog edit; context_map --write; commit context map; final sha in report.
+- Worktree /tmp/wt-phone1 from lane/curated-oracles-repin-1 @ d04faa03d.
+- DONE: fixes for exhibit phone card overflow (pour head-gap yields), desk row clearance (6 px), colophon foot air 12, unsized cover family, real/picture-shape corpus scopes + rendition address map.
+- Open: running owning corpus tests /tmp/phone1-fix1.log; then checks, mutation proof, worklog.
+- Next: inspect fix1 log, adjust failing tests, run verify-static-changed BASE=d04faa03d, check_sizes --changed, check_comments --changed, static_delta, seam, context_map, rederive, tip_audit, worklog_lint; commit.

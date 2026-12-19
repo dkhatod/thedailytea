@@ -220,6 +220,7 @@ def rows(
         # not name a department. An item with no value keeps its place at the end.
         groups = _grouped(style, spec, facts, groups)
     items: list[Item] = []
+    clearance = style.tokens.spacing_px[0]
     for label, ids in groups:
         present = [item_id for item_id in ids if item_id in facts]
         if not present:
@@ -239,7 +240,10 @@ def rows(
                     counted=spec.group_count,
                 )
             )
-        for item_id in present:
+            items.append(gap(clearance))
+        for position, item_id in enumerate(present):
+            if position:
+                items.append(gap(clearance))
             items.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
     return items
 
@@ -264,11 +268,15 @@ def returned_rows(
     A video lead's pairing prints on the cover or nowhere (§8.0): a cover that cannot hold it
     hands its items to the rows, so the paper still names what it printed beside the lead.
     """
-    return [
-        _row(style, "rundown-row", facts[item_id], width, cuts, type_scale)
-        for item_id in ids
-        if item_id in facts
-    ]
+    clearance = style.tokens.spacing_px[0]
+    out: list[Item] = []
+    for item_id in ids:
+        if item_id not in facts:
+            continue
+        if out:
+            out.append(gap(clearance))
+        out.append(_row(style, "rundown-row", facts[item_id], width, cuts, type_scale))
+    return out
 
 
 def listed(

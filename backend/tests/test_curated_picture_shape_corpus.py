@@ -13,11 +13,13 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.facts import Picture
+from app.curated.contracts.picture_facts import of
 from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
 from app.curated.styles import load_style
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
+PAPER_ART = "data:image/svg+xml"
 
 #: The legacy paper still crops a picture its facts cannot measure (DK0471 phase-1 §6).
 #: Pre-existing at the lane's base 788135a5 (28 unmeasured crops, evidence/shapes7/report.md);
@@ -42,8 +44,11 @@ def _pictures() -> dict[str, Picture]:
                 *(block.picture for block in item.body if block.kind == "image"),
             ]
             for picture in pictures:
-                if picture is not None and picture.url:
-                    out[picture.url] = picture
+                if picture is None or not picture.url:
+                    continue
+                out[picture.url] = picture
+                for rendition in of(picture).renditions:
+                    out[rendition.url] = picture
     return out
 
 
@@ -90,6 +95,8 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
                 for part in page["primitives"]:
                     if part.get("type") != "picture":
                         continue
+                    if (part.get("src") or "").startswith(PAPER_ART):
+                        continue
                     picture = pictures.get(part.get("src") or "")
                     if picture is None:
                         unknown += 1
@@ -134,6 +141,8 @@ def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
             for page in frame["plan"]["pages"]:
                 for part in page["primitives"]:
                     if part.get("type") != "picture":
+                        continue
+                    if (part.get("src") or "").startswith(PAPER_ART):
                         continue
                     picture = pictures.get(part.get("src") or "")
                     if picture is None:

@@ -157,7 +157,7 @@ class _PourSection(_PourState):
             and first is not None
             and head_height + need((first,), 0) > self.bottom - self.top
         )
-        self._begin(section)
+        self._begin(section, first.height_px if first is not None else 0)
         index = 0
         while index < len(items):
             while index < len(items) and items[index].kind == "gap":
@@ -229,12 +229,11 @@ class _PourSection(_PourState):
                     self._begin(section)
                     mark = self._mark()
                     continue
-                if self.page.y > self.top and not fresh:
-                    # Move once. A section that already stands on a fresh page does not
-                    # move again: that loop re-printed its head forever (the phone frame).
+                if self.page.y > self.top and (not fresh or self.page.primitives):
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
-                    self._begin(section)
+                    if not fresh:
+                        self._begin(section, first.height_px if first is not None else 0)
                     fresh = True
                     mark = self._mark()
                     continue
@@ -430,7 +429,7 @@ class _PourSection(_PourState):
             }
         )
 
-    def _begin(self, section: Section) -> None:
+    def _begin(self, section: Section, first_px: int = 0) -> None:
         """The rule over the section, then its head, across the columns."""
         if self.page.y > self.top:
             ruled = self.page.y
@@ -459,7 +458,10 @@ class _PourSection(_PourState):
                 # lead head can end within a line of a phone's foot, so keep one line under it
                 # instead of pushing the first body line into the folio.
                 room = max(0, self.bottom - self.page.y - self.style.tokens.spacing_px[2])
-                self.page.y += min(section.head_below_px, room)
+                below = min(section.head_below_px, room)
+                if first_px:
+                    below = min(below, max(0, self.bottom - self.page.y - first_px))
+                self.page.y += below
         self.page.section = self.page.section or section.section_id
         # A feature a section's *head* prints is counted here, because a head is not a column
         # item and the collector never sees it. A section with no head stamps nothing: its
