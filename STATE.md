@@ -35,6 +35,7 @@
   raises; reads/brief_stop lowered after format); dated D149 record appended to `docs/decisions.md`
   quoting the only tracked carriers (the engine comments) so the `test_curated_desk_room` 9.25
   re-pin is checkable.
+- Final sha ae1215b00d8bbf718dae01a724ed2344864c5644 (clean tree); rederive byte-identical; tip-audit --require-tip 91/92 (1 red = suite receipt, the lander's); context-map green (written last).
 - Checks: verify-static-changed BASE=e5d41507d green (4 python files, ruff/format/pyrefly 0,
   imports, comments 0 added, docs sweeps, context-map after --write); check_sizes --changed 0 over
   (desk_plan 637/658, reads 70, brief_stop 143); seam gate passed (api, curated, plugins, schema);

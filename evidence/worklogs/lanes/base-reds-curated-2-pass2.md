@@ -62,7 +62,9 @@
 - `uv run harness/bin/harness.py check --fail-on-seam --base 1084f1eaa`: passed — 6 seam checks for api, curated, plugins, schema.
 - `make log-lint`: 221 tracked logs enforced, 0 red (this log's `## LOG` opens with the `lane start` row).
 - `make verify-changed BASE=e5d41507d`: static stage green in 12.0 s (20 passed in 4.16 s + doc sweeps); suite stage NOT MEASURED — the selection took 260 of 879 test files (import depth from `editor/`), memguard killed it at the 4000 MB cap (peak 4006 MB, 331 s), exit 2. Owning tests were run directly instead (sections 8 above).
-- `scripts/tip_audit.py --require-tip` and `scripts/rederive.py` run at the final commit (receipt is the lander's).
+- `scripts/rederive.py`: clean tree, every pin matches (`adr index`, `concepts`, `scripts inventory`, `census`, projection quotes, `EXPECTED` 208, reachable counts, report, `walls-refresh` 0 of 4 at the read tree).
+- `scripts/tip_audit.py --require-tip`: 91/92 pass, 1 red — `suite green at this tree` (`evidence/suite_green.json` stale, read at 6732fa6101bd): the suite receipt is the lander's, never a lane's; 0 of 4 walls stale.
+- Final tree clean; `uv run python scripts/context_map.py --write` ran last and `--check` is green.
 
 ## LOG
 ```jsonl
