@@ -803,6 +803,7 @@
           "scripts/tests/test_context_map.py"
         ],
         "docs": [
+          "docs/harness/LANDING.md",
           "docs/testing-and-deployment.md"
         ],
         "ci": []
@@ -2265,7 +2266,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 698,
+      "lines": 699,
       "callers": {
         "make": [
           "land-check",
@@ -2275,6 +2276,7 @@
           "scripts/known_reds.py",
           "scripts/land_obligations.py",
           "scripts/land_precheck.py",
+          "scripts/land_rows.py",
           "scripts/land_train.py",
           "scripts/tests_cmd.py",
           "scripts/tip_audit.py"
@@ -2289,11 +2291,13 @@
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_land_suite_selection.py",
           "scripts/tests/test_land_train.py",
-          "scripts/tests/test_landing_obligations.py"
+          "scripts/tests/test_landing_obligations.py",
+          "scripts/tests/test_landing_receipt_evidence.py"
         ],
         "docs": [
           "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
+          "docs/harness/LANDING.md",
           "docs/harness/REVIEW.md",
           "docs/projection-layer-design.md",
           "docs/testing-visibility.md"
@@ -2341,17 +2345,19 @@
     "land_obligations": {
       "role": "library",
       "owner": "landing",
-      "lines": 696,
+      "lines": 671,
       "callers": {
         "make": [],
         "scripts": [
           "scripts/land_check.py",
-          "scripts/land_precheck.py"
+          "scripts/land_precheck.py",
+          "scripts/land_rows.py"
         ],
         "tests": [
           "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_suite_scope.py",
-          "scripts/tests/test_landing_obligations.py"
+          "scripts/tests/test_landing_obligations.py",
+          "scripts/tests/test_landing_receipt_evidence.py"
         ],
         "docs": [
           "docs/harness/LANDING.md"
@@ -2369,7 +2375,7 @@
     "land_precheck": {
       "role": "gate",
       "owner": "landing",
-      "lines": 384,
+      "lines": 388,
       "callers": {
         "make": [],
         "scripts": [
@@ -2378,6 +2384,7 @@
         ],
         "tests": [
           "scripts/tests/test_land_precheck.py",
+          "scripts/tests/test_landing_receipt_evidence.py",
           "scripts/tests/test_merge_resolution_audit.py"
         ],
         "docs": [
@@ -2397,7 +2404,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 256,
+      "lines": 440,
       "callers": {
         "make": [],
         "scripts": [
@@ -2405,10 +2412,15 @@
           "scripts/land_obligations.py"
         ],
         "tests": [
+          "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_check_red.py",
-          "scripts/tests/test_landing_obligations.py"
+          "scripts/tests/test_land_suite_scope.py",
+          "scripts/tests/test_landing_obligations.py",
+          "scripts/tests/test_landing_receipt_evidence.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/harness/LANDING.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -3862,6 +3874,7 @@
         ],
         "docs": [
           "docs/harness/HOWTO-tooling.md",
+          "docs/harness/LANDING.md",
           "docs/harness/WORKLOG.md",
           "docs/projection-layer-design.md",
           "scripts/CONTEXT.md"
@@ -4456,10 +4469,11 @@
     "skip_guard": {
       "role": "library",
       "owner": "landing",
-      "lines": 264,
+      "lines": 288,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/land_obligations.py",
           "scripts/land_rows.py",
           "scripts/verify_changed.py"
         ],
@@ -4467,7 +4481,8 @@
           "scripts/tests/test_skip_guard.py"
         ],
         "docs": [
-          "docs/harness/HOWTO-tooling.md"
+          "docs/harness/HOWTO-tooling.md",
+          "docs/harness/LANDING.md"
         ],
         "ci": []
       },
@@ -4477,7 +4492,7 @@
         "state": "live",
         "via": "import from scripts/land_rows.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "static_changed": {
       "role": "gate",

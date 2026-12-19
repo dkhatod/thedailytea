@@ -198,7 +198,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 698 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, receipts, tip_stamps | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 699 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, receipts, tip_stamps | gate runner: land-check sequences the existing verbs |
 | `scripts/land_train.py` | 677 | printer | land-train | budgets, concepts, escalation, tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/obligations_check.py` | 496 | printer | obligations | — | gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict |
