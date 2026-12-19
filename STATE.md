@@ -53,11 +53,14 @@
   **Error 124 at 603.1 s under concurrent load** (exit 2 NOT MEASURED). Pass-1 also could not finish
   it: 4000 MB memguard kill at 549 s (exit 137) and a SIGTERM at 66.6 s (Error 143). No one has seen
   the 2,923 selected tests finish green on this machine; CI's `land-suite` owns that proof.
-- This lane's own scoped run of `make verify-changed BASE=746ebe584` at `e04959ae4`: green,
-  20 passed / 0 failed / 0 skipped, static 15.2 s + tests 49.8 s = 67.5 s, selected 5 of 885 test
-  files, wall-signal 4 current. `verify-static-changed BASE=746ebe584` green (6 files, 0 unmarked
-  comments, context-map green); seam 0; `tip-audit --require-tip` 96/97 (only the lander's suite
-  receipt red, 0/4 walls STALE); `rederive.py` every pin matches.
+- Final `make verify-changed BASE=746ebe584` at `36f74664d`: **green**, 59 passed / 0 failed /
+  0 skipped, static 19.9 s + tests 38.5 s = **61.2 s**, selected **7 of 885** test files (6 changed
+  test files run themselves), shadow selection 111 nodeids, selection id
+  `sel-20261219T040530-337ed15c`, wall-signal 4 current. An earlier run at `e04959ae4` before the
+  parity test edit was 20 passed, 5 of 885, 67.5 s. `verify-static-changed BASE=746ebe584` green
+  (7 files, 0 unmarked comments, 0 over budget/ceiling, context-map green); seam 0;
+  `tip-audit --require-tip` 96/97 (only the lander's suite receipt red, 0/4 walls STALE);
+  `rederive.py` every pin matches.
 
 ## Open question
 - None blocking. The floor walk now includes a merge head's second parent (`head^@`), which
