@@ -16,7 +16,9 @@
 - Checks so far: verify-static-changed BASE=0d2fa215b green; static_delta PASS; seam 2 checks passed;
   owning 80 passed (504 s), room/sitting 8 passed (178 s), focused 39 passed (88 s); comments 0; sizes
   0 over; page_parts 7 passed; context_map green before final pins; rederive every pin matches.
-- Open: commit, walls-refresh (scenarios/parameter-proofs stale), tip-audit 0/4 stale except lander receipt,
-  log-lint; verify-changed attempted or recorded honest gap; rendered 100% review unavailable (no
-  frontend/node_modules/playwright) so decision marked Provisional.
-- Next command: commit, `make walls-refresh`, rederive, tip-audit; no merge/push.
+- Final checks: walls-refresh re-read parameter-proofs/scenarios green (0/4 stale); tip-audit 97/98
+  (only lander suite receipt red); rederive every pin matches; context_map green; log-lint 0 red;
+  static_delta PASS; sizes 0 over; comments 0 unmarked; seam 2 checks passed. verify-changed plan
+  selects 346 test files (honest gap; owning tests run directly); verify-docs seam green, pre-existing
+  scrub findings unrelated; rendered 100% review lacks frontend/node_modules/playwright (Provisional).
+- Next command: review watching-native-title-1; no merge/push.

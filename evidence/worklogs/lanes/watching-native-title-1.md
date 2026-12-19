@@ -1,6 +1,6 @@
 # watching-native-title-1 — work log
 
-**Wall clock:** 2026-12-19T11:44:45-05:00 → (open)   **Commands:** 16   **Guarded seconds:** unknown
+**Wall clock:** 2026-12-19T11:44:45-05:00 → 2026-12-19T11:52:17-05:00 (8 min; lane-start ran after the work began)   **Commands:** 16   **Guarded seconds:** unknown
 **Tip at start:** 0d2fa215b   **Tip at end:** 0d2fa215b   **Files touched:** 23
 
 ## LOG
@@ -118,6 +118,7 @@ Run `uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_page
 - 80 owning tests passed in 504.39 s; 8 room/sitting tests passed in 178.16 s (evidenced).
 - 6 cheap page hashes matched 6/6; 2 refetched baselines rebuilt 36/38 pages (evidenced: script output).
 - No rendered 100% review (evidenced failure: playwright missing); no time savings claimed.
+- Honest gaps: `verify-changed --base 0d2fa215b --plan` selects 346 test files (shared curated contracts), so the wide scoped gate was not run; owning/focused tests were run directly. `verify-docs` passed seam but hit 15 pre-existing home-path scrub findings in unrelated tracked files, not this lane's files.
 
 ## 10. Tools I did not use, and why
 
