@@ -2129,13 +2129,14 @@
  ],
  "consumers": {
   "explain": {
-   "total": 79,
-   "code": 45,
+   "total": 80,
+   "code": 46,
    "docs": 11,
    "tests": 19,
    "records": 4,
    "code_files": [
     "Makefile",
+    "harness/merge_audit.json",
     "harness/report/report.html",
     "harness/scripts.toml",
     "harness/selftest.toml",
