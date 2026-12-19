@@ -3,6 +3,7 @@
 ## LOG
 
 ```jsonl
+{"t": "2026-12-19T04:57:50-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/curated-more-source-truth-1 /tmp/wt-more1 lane/curated-oracles-repin-1", "exit": 0, "why": "lane worktree from d04faa03d; corpus present"}
 {"t": null, "stamp": "none", "cmd": "TDTOBS_TEST_TIMEOUT_SECONDS=0 uv run pytest backend/tests/test_curated_rundown_source_line.py backend/tests/test_curated_short_entry_landings.py -q --timeout=0 -p no:randomly", "exit": 1, "why": "baseline red capture: 5 failed, 5 passed"}
 {"t": null, "stamp": "none", "cmd": "uv run python - (plan.rundown_more live-2026-11-16, merged rows 17)", "exit": 0, "why": "recon: plan has 19 entries/257 items, merged 17, theverge.com count 18"}
