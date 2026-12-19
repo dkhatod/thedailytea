@@ -24,10 +24,15 @@ through `skip_guard` with exact merge conflicts.
 {"t": null, "stamp": "none", "cmd": "uv run python harness/bin/harness.py check --fail-on-seam --base d6d7e341c", "exit": 0, "why": "no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "git merge-tree --write-tree --name-only --messages HEAD land/land-79", "exit": 1, "why": "15 conflicts (includes land_check.py, harness/scripts.toml, derived; not land_rows.py)"}
 {"t": null, "stamp": "none", "cmd": "git merge-tree --write-tree --name-only --messages HEAD lane/corpus-quality-gate-1", "exit": 1, "why": "19 conflicts (adds land_rows.py, skip_guard.py, test_skip_guard.py, test_land_check.py, test_land_suite_scope.py)"}
+{"t": null, "stamp": "none", "cmd": "scripts/context_map.py --write; scripts/rederive.py", "exit": 0, "why": "context-map, concepts, inventory, census, size pins and report refreshed; parameter-proofs 17/17, scenarios 49 cases, sabotage 74/74 green after context-map was refreshed at the tree"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "0 red after the opening row says why: lane start"}
+{"t": null, "stamp": "none", "cmd": "uv run make verify-static-changed BASE=d6d7e341c", "exit": 0, "why": "green for 13 changed files"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/97 at code tip; walls 4/4 current green reads; sole red is the lander suite receipt stale at f3dab3b70"}
+{"t": null, "stamp": "none", "cmd": "TIMEOUT=1500 uv run python scripts/verify_changed.py --base d6d7e341c", "exit": 0, "why": "green · 514 passed, 0 failed, 1 skipped · static 16.9 s + tests 535.9 s = 557.9 s · 40 of 885 files · run 20261219T122957-176135a99b"}
 ```
 
-**Wall clock:** untimed start → 2026-12-19T11:46Z   **Commands:** ~48   **Guarded seconds:** unknown
-**Tip at start:** d6d7e341c   **Tip at end:** final sha in the report   **Files touched:** 14
+**Wall clock:** untimed start → 2026-12-19T12:50Z   **Commands:** ~55   **Guarded seconds:** unknown
+**Tip at start:** d6d7e341c   **Tip at end:** final sha in the report   **Files touched:** 17
 
 ## 1. Where I started, and why there
 
@@ -103,16 +108,23 @@ exact dedupe conflict. The code and tests were written red-first, then docs and 
 - `git rev-parse lane/land-79` does not resolve: the branch is `land/land-79` at
   `03e32b06a`; trial merge used `git merge-tree --write-tree --name-only --messages HEAD
   land/land-79` and `... HEAD lane/corpus-quality-gate-1`.
-- No precheck real-tree cases were re-run clean until after re-derive; the pre-rederive full
-  run reded 3 scratch-tree cases because this branch's own derived pins were not committed yet
-  (failing owning test, clean tree, depth). After re-derive the same cases were re-run.
+- The first full precheck run reded 3 scratch-tree cases (clean tree, depth, failing owning) and
+  then the depth case reded once more in verify_changed: this branch's own derived pins
+  (`scripts/scripts_inventory.json` after the fixture-test commit) were not refreshed yet.
+  After `rederive.py` the depth case passed in 46.00 s and `verify_changed` was green across
+  514 passed tests.
 
 ## 6. Where I waited
 
 - Full `scripts/tests/test_land_precheck.py`: 306.35 s first run (29 passed, 3 failed before
   rederive); the real-tree stale-pin and clean-tree stages each crossed the 60 s stuck-sample
-  printed by pytest without hanging.
-- `rederive.py` reads the parameter-proofs wall when docs/LANDING changes (~66 s).
+  printed by pytest without hanging. The depth case took 46.00 s after rederive.
+- `rederive.py` / walls: parameter-proofs 82.3 s, sabotage 201.5 s (74/74 green; the first
+  wall read was 3 BASELINE RED because context-map was stale mid-rederive and a concurrent
+  worklog edit dirtied the tree — re-read clean after commit), scenarios 6.9 s.
+- `verify_changed.py --base d6d7e341c`: 557.9 s (514 passed, 0 failed, 1 skipped; two earlier
+  reds were `test_land_check_red` and `test_land_suite_selection` fixture repos missing the new
+  precheck evidence, fixed in the fixtures, plus the derived-inventory depth red).
 
 ## 7. What I would delete, and what I would keep
 
@@ -140,16 +152,23 @@ exact dedupe conflict. The code and tests were written red-first, then docs and 
 - Red-first: **7 failed** of 7 new tests on the pass2 source (**evidenced**).
 - Mutation proofs: A 2 failed (fix1), B 2 failed (fix2 consumption), B2 1 failed (stale
   check), C 2 failed (fix3 marker filter) (**evidenced**).
-- Precheck unit cases: **25 passed, 7 deselected** in 1.68 s; full precheck 29 passed 3 failed
-  before rederive (**evidenced**; re-run after rederive in the final checks).
+- Precheck unit cases: **25 passed, 7 deselected** in 1.68 s; full precheck 29 passed, 3 failed
+  before rederive; after rederive depth case **1 passed** in 46.00 s and the whole file is green
+  inside the final `verify_changed` run (32 tests in the 514 passed) (**evidenced**).
 - `static_delta --base d6d7e341c`: **PASS** 0 introduced (**evidenced**).
-- `check_sizes --changed d6d7e341c --base d6d7e341c`: **10 files, 0 over budget, 0 over
+- `check_sizes --changed d6d7e341c --base d6d7e341c`: **13 files, 0 over budget, 0 over
   ceiling** (**evidenced**); budgets unchanged.
 - `check_comments --changed d6d7e341c`: **0 unmarked** (**evidenced**).
 - Seam: **exit 0, no seam touches** (**evidenced**).
-- `verify-static-changed BASE=d6d7e341c`, `context_map --check`, `rederive.py`,
-  `tip_audit --require-tip`, `worklog_lint`, `verify_changed.py --base d6d7e341c`: see the
-  final report for the measured results (recorded in STATE.md).
+- `verify-static-changed BASE=d6d7e341c`: **green for 13 files** (**evidenced**).
+- `context_map --check`: **green**; `rederive.py`: **clean, 0 of 4 walls to re-read**
+  (**evidenced**).
+- `tip_audit --require-tip`: **96/97, 4/4 walls current green reads, sole red the lander
+  receipt stale at f3dab3b70** (**evidenced**).
+- `worklog_lint`: **0 red** (**evidenced**).
+- `verify_changed.py --base d6d7e341c`: **green · 514 passed, 0 failed, 1 skipped · static
+  16.9 s + tests 535.9 s = 557.9 s · 40 of 885 files · run 20261219T122957-176135a99b**
+  (**evidenced**).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
