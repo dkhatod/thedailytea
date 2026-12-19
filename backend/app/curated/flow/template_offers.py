@@ -109,9 +109,7 @@ def template_offers(
         if not ids:
             continue
         filler = filler_for(state, desk, ids)
-        options = [
-            one for name in TEMPLATE_ORDER[desk.format] if (one := templates.by_name(name))
-        ]
+        options = [one for name in TEMPLATE_ORDER[desk.format] if (one := templates.by_name(name))]
         fits = [one.name for one in options if opens(filler, one, body_px)]
         if len(fits) > 1:
             offers[desk.desk_id] = tuple(fits[1:])

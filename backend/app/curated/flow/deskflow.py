@@ -514,11 +514,7 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
         # sentinel, and the filler only changes the opener page's first band.
         options = [one for one in options if one.name != templates.CROWNED_CAST]
     chosen = next(
-        (
-            (one, height)
-            for one in options
-            if (height := opens(filler, one, body_px))
-        ),
+        ((one, height) for one in options if (height := opens(filler, one, body_px))),
         (options[0] if options else filler.template, 0),
     )
     if chosen[0] is not filler.template:

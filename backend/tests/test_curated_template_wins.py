@@ -39,9 +39,7 @@ def _composed(day: str, frame_id: str) -> tuple[PagePlan, Frame]:
 
 
 def _templates(plan: PagePlan) -> list[str]:
-    return [
-        str(one.params.get("name")) for one in plan.findings if one.code == "page.template"
-    ]
+    return [str(one.params.get("name")) for one in plan.findings if one.code == "page.template"]
 
 
 def _requires_corpus(day: str) -> None:

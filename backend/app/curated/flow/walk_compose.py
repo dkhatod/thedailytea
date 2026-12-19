@@ -68,9 +68,7 @@ class WalkComposes:
             if charge:
                 self.calls += 1
             self.last_identity = self.identity_of(trial)
-            return self.compose_at(
-                used_style, trial, used_facts, used_cuts, used_frame, step
-            )
+            return self.compose_at(used_style, trial, used_facts, used_cuts, used_frame, step)
 
         def scale_batch(
             style: Style,
