@@ -1,0 +1,90 @@
+# page-png-picture-fetch-1-pass2 — work log
+
+**Wall clock:** 2026-12-19T18:14:00-05:00 → (open)   **Commands:** 20   **Guarded seconds:** ~60 s
+**Tip at start:** 6c8fcb370ece7688b5478449f5095571f9a9524e   **Tip at end:** final lane tree on lane/page-png-picture-fetch-1-pass2 (report names sha)   **Files touched:** see final diff (code/tests/docs/worklogs/STATE + derived pins)
+
+## LOG
+
+```jsonl
+{"t": "2026-12-19T18:29:38-05:00", "stamp": "observed", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/page-png-picture-fetch-1-pass2 /tmp/wt-pic1p2 lane/page-png-picture-fetch-1", "exit": 0, "why": "worktree at 6c8fcb370"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch.py -q -m 'not slow'", "exit": 0, "why": "baseline 7 passed before adding red tests"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch.py -q -m 'not slow'", "exit": 1, "why": "red first: 17 failed (127.1, decimal/hex/octal, DNS alias, private/metadata, redirect, rebinding, invalid-image)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch.py -q -k undecodable_cached_image", "exit": 1, "why": "red first slow corrupt cache: printed 1/1 drawn broken 0 exit 0"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch.py -q", "exit": 0, "why": "after fixes: 31 passed (29 fast + 2 slow real reader)"}
+{"t": "2026-12-19T18:30:16-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch.py -q", "exit": 0, "why": "post-format 31 passed in 11.46 s"}
+{"t": "2026-12-19T18:30:36-05:00", "stamp": "observed", "cmd": "mutation: _address_refusal returns None; pytest -m 'not slow'; git checkout", "exit": 1, "why": "21 failed, 8 passed when address refusal disabled; restored"}
+{"t": "2026-12-19T18:30:47-05:00", "stamp": "observed", "cmd": "mutation: _valid_image returns True; pytest -k decodable_image; git checkout", "exit": 1, "why": "invalid-image fetch test failed (fetched 2 not 0); restored"}
+{"t": "2026-12-19T18:30:57-05:00", "stamp": "observed", "cmd": "mutation: pictures.mjs undecoded=false; pytest -k undecodable_cached_image; git checkout", "exit": 1, "why": "corrupt cache test failed (1/1 drawn broken 0); restored"}
+{"t": "2026-12-19T18:31:31-05:00", "stamp": "observed", "cmd": "mutation: page.mjs noteImage+init error capture disabled; pytest -k undecodable_cached_image; git checkout", "exit": 1, "why": "corrupt cache test failed (1/1 drawn broken 0 exit 0); restored"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed --base 6c8fcb370", "exit": 0, "why": "sizes 0 over; picture_fetch 672/700, test 665/700"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 6c8fcb370", "exit": 0, "why": "comments 0 unmarked after marking why constraints"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=6c8fcb370", "exit": 1, "why": "red before ruff format and unmarked-comment cleanup; rerun in Checks"}
+```
+
+## 1. Where I started, and why there
+
+Read the pass2 brief, docs/harness/HEAD.md, the review JSON (2 blockers + 4 followups), the parent brief/worklog/STATE, and the be-ambitious and test-driven-development skills. The parent lane made visual comparison fetch missing plan URLs into the hash cache, but two guards were falsified: `validate_url` accepted IPv4 shorthand/numeric aliases and DNS aliases/internal ranges (and redirect inherited that), and a served cache file whose bytes did not decode was reported drawn/broken 0 while the reader already drew its missing plate. I reproduced both falsifiers red-first on the exact review inputs before touching production code: 17 safety/fetch tests failed and the slow corrupt-`.jpg` reader run printed `pictures 1/1 drawn broken 0` with exit 0.
+
+## 2. The recon that paid, and the recon that did not
+
+- Paid: reading `picture_fetch.validate_url` and `_SafeRedirect` showed both relied on only `localhost` + one `ipaddress.ip_address` parse; `127.1`, `2130706433`, `0x7f000001`, `0177.0.0.1`, `[::ffff:127.0.0.1]`, private/link-local/metadata literals and DNS aliases all passed. The fix had to live in one shared host/address policy used by validation, redirects and the connection itself.
+- Paid: reviewing `Picture.svelte` and `page.mjs` showed a corrupt `<img>` is hidden by the reader (`onerror -> broken=true`), so settle alone can miss an element already removed; captured resource error events plus decode outcomes, then made `pictureTally` require evidence that served URLs actually decoded.
+- Paid: `PIL` 13 is a dependency and verifies PNG/JPEG/WebP/GIF/AVIF; magic sniff + Pillow `verify()` rejects HTML and truncated magic-positive bytes before any cache write.
+- Did not pay: running full `make verify-changed` before formatting/comment cleanup; the scoped static check named both immediately.
+- Did not pay: mutating only the init-script error capture while leaving settle's `noteImage` enabled — the corrupt slow test still passed because settle saw `naturalWidth===0` first; init capture remains defense-in-depth for an image the reader removes before settle.
+
+## 3. Decisions, and what decided them
+
+- One address policy: canonicalize numeric IPv4 (WHATWG-style decimal/octal/hex/short), parse IPv6 and embedded mapped/sixtofour/teredo addresses, resolve hostnames via `socket.getaddrinfo`, refuse if any resolved address is loopback/private/link-local/metadata/CGNAT/unique-local/unspecified/multicast/documentation/reserved; loopback allowed only by explicit `allow_loopback=True` test seam. Reversible: policy constants live in one module.
+- Every redirect target goes through the same `validate_url`; the opened connection re-resolves, validates and pins one resolved IP at connect time (not just at URL validation) to guard DNS rebinding/TOCTOU. `_SafeRedirect` refuses before `super().redirect_request`; connection refusal is `_Refusal`, named cause per URL.
+- Fetch rejects non-image/wrong-kind/undecodable bytes as `invalid-image` after magic sniff and Pillow `verify()`; no temp or cache file is written on failure. This does not retry corrupt bytes (permanent failure).
+- Decode truth is two-sided: `page.mjs` records `image.decode()` rejection, `naturalWidth===0`, background probe failures, and init-script `img` error events; `pictures.mjs pictureTally` accepts a failed-URL set and excludes those served URLs from `printed`, counting them in `broken`/`missing`. `page_png` already failed on `broken` and existing `--allow-missing-pictures` keeps tolerance explicit.
+- Docs now state exact bounds (2 attempts, 15 s per attempt, 32 MiB, 600-address budget, invalid-image and blocked causes); parent worklog followups corrected (pre-watching bytes 3,151,792, real pass1 tip sha, base baseline provenance 6 vs 8 primitives / 3 vs 5 uncached); no product code touched.
+
+## 4. Dead ends, with their price
+
+- First implementation used `is_site_local` on both address families; `check_sizes` not reached, pytest failed with AttributeError for IPv4 `100.64.0.1`; fixed with IPv6-only guard (~1 min).
+- One full-file slow run hit another lane's stale Vite on port 4193 and got `no page plan stubday-a4 (404)`; rerunning alone and after that server moved passed. The lane's own port selection was already `free_port`; concurrent lanes on the shared machine can still race the ready probe (~3 s lost).
+- Initially added multi-line explanatory comments in JS/Python; `check_comments --changed` redded 11 unmarked comments; converted them to one-line `why: ... · page-png-picture-fetch-1-pass2` markers and ruff-formatted the two Python files (~2 min).
+
+## 5. What I could not find
+
+No live dead/404/invalid image URL was fetched in pass2; real network corpus attempts are still the pass1 7+12 fetched / 0 unavailable recorded in the parent worklog, and the safety/decode falsifiers are local stub + real SvelteKit reader tests. A real dead-link probe day (or cache of fetched failure causes) would exercise the network failure path in the corpus. Also the init-script error capture has no test that forces the reader to remove an `img` before settle; the settle path is proved by mutation and the init path is defense-in-depth.
+
+## 6. Where I waited
+
+No >= 30 s waits in pass2 except running the full owning test file twice (11.46 s + earlier red/green runs); compose was not used, reader slow tests took ~2.4-3.9 s each. Shared-lane Vite on port 4193 caused one 3 s flake as noted above.
+
+## 7. What I would delete, and what I would keep
+
+Delete the habit of accepting a content-type header or a single `ipaddress.ip_address` parse as URL safety; keep the one `_address_refusal` policy used by validation, redirect and connection, and the separate failure cause per URL so a stale cache file is named broken instead of silently counted drawn.
+
+## 8. What I would tell the next lane, in three lines
+
+1. Never validate a URL once at plan time and trust DNS later: reuse `_address_refusal` in validation, every redirect and connect-time pinning; keep `allow_loopback=True` only in tests.
+2. A served file is not a drawn picture: capture browser decode/error outcomes and pass them to `pictureTally`; corrupt cached bytes must count broken and fail `page_png` unless allowed.
+3. Run `uv run pytest scripts/edition_reel/tests/test_picture_fetch.py -q` (31 nodes, 2 slow) and re-run the mutations if touching address refusal, `_valid_image`, `settle` or `pictureTally`.
+
+## 9. Honest numbers
+
+- Owning tests: 31 passed (29 fast + 2 slow) in 11.46 s; baseline before red tests 7 passed; red-first 17 fast failures + 1 slow failure. `evidenced` by pytest output and LOG rows.
+- Mutations: address refusal disabled -> 21 failed / 8 passed; `_valid_image` bypassed -> 1 failed; `pictureTally` failure ignored -> 1 failed; page failure capture removed -> 1 failed. `evidenced` by mutation rows above.
+- Diff: 8 files in fix commit 15675614e (+662/-70), plus pass2 worklog/STATE and derived pins; no backend/app or frontend file changed (0 product code). `evidenced` by `git diff --stat 6c8fcb370..HEAD` in Checks.
+- Time cost: SSRF policy canonicalization + DNS pinning and decode error instrumentation were the bulk; no controlled benchmark claimed. `unevidenced`.
+
+## 10. Tools I did not use, and why
+
+- `make find`: `not_known` — located files by brief paths and grep.
+- `make explain`: `not_used` — read source and checks directly.
+- `make cost`: `not_run` — no heavy suite started.
+- `make verdict`: `not_run` — no merge/push; lane report names checks.
+- `make lanes`: `not_used` — single worktree.
+
+## Ambition and reframe
+
+**Goal beyond the goal:** a visual evidence renderer must treat both network origins and decoded pixels as untrusted inputs, so every refusal or failed decode becomes a named, counted state before or after the cache rather than a silent placeholder or drawn count. **Types that fit:** Altitude and Depth; Range skipped as a narrow two-blocker fix with security/rendering borrowings noted below. **Altitude ladder:** rung 1 would string-blacklist `127.1`/validate headers; rung 2 (reached) makes one canonical address policy (weird IPv4/IPv6, DNS, redirects, connect-time pinning) and decode-truthful tally with red-first local stub, real Playwright reader and mutation proofs; rung 3 (not built) is a shared rejected-address/fetch-failure policy for every rehearsal tool plus product runtime fetch-on-miss, out of scope here. **Depth:** worked from the reviewer's exact falsifiers and raw browser/DOM behavior (`Picture.svelte` removes failed `<img>`, `page.mjs` settle promise), added WHATWG numeric-IPv4 canonicalization, embedded IPv6, any-resolved-address refusal, DNS rebinding re-validation/pinning, magic+Pillow byte verification, and independent judges in pytest mutations and the red-pixel real-reader shot. **Range:** borrowed from SSRF egress defense (canonicalize, resolve, check all addresses, pin), browser decoder semantics (resource error events + decode promise), and evidence provenance (named causes, counts agree with pixels). **Reframe:** the defect is not "missing validation lines" but **untrusted-input truthfulness in an evidence instrument** — URL identity is not a string check and a served cache entry is not a drawn pixel; both must be proved at their real boundary. **Honest limits:** no product code touched; no live unavailable URL fetched in pass2; init-script error capture remains defense-in-depth without an individual forced-removal test; retries/budget are documented exactly but not benchmarked.
+
+## 11. Checks
+
+Final scoped checks are recorded in the final LOG rows after the last commit; see the lane report for commands, counts and any honest gap.
