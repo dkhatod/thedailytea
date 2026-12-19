@@ -1503,7 +1503,7 @@
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "explain_provenance_rows": {
       "role": "library",
