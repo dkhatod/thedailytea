@@ -155,22 +155,14 @@ def test_land_check_report_is_passed_failed_unknown_by_invoker(
 
 def test_a_report_with_no_ledger_is_red_not_silently_green(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     empty = tmp_path / "no-ledger"
     empty.mkdir()
-    real_root = lo.ROOT
-    try:
-        lo.ROOT = empty
-        import land_check as module
-
-        monkeypatch = pytest.MonkeyPatch()
-        monkeypatch.setattr(module, "ROOT", empty)
-        assert lo.report(_land_check_exits(), empty) == 1
-        assert "no obligation ledger" in capsys.readouterr().out
-        monkeypatch.undo()
-    finally:
-        lo.ROOT = real_root
+    monkeypatch.setattr(lo, "ROOT", empty)
+    assert lo.report(_land_check_exits(), empty) == 1
+    assert "no obligation ledger" in capsys.readouterr().out
 
 
 def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed() -> None:
