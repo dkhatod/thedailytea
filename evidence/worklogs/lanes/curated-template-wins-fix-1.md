@@ -11,6 +11,10 @@
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 746ebe584", "exit": 0, "why": "seam gate passed, executed 2 seam check(s) for curated"}
 {"t": null, "stamp": "none", "cmd": "uv run lint-imports", "exit": 0, "why": "Contracts: 14 kept, 0 broken"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/97 checks pass, 1 red: evidence/suite_green.json stale (land-suite receipt, needs make land-suite on a clean tree; not run in this lane)"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=746ebe584", "exit": 2, "why": "static green 16.7 s; selected 268 of 884 test files, 2 564 nodeids; tests hit the 600 s cap (603.6 s) -> exit 2 NOT MEASURED (total 627.5 s)"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q -p no:randomly --tb=line", "exit": 0, "why": "36 passed in 5.68 s (seam-required checks from harness check)"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "§10 232/232 blocks, LOG 234/234 blocks, 0 red"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py; uv run python scripts/context_map.py --check", "exit": 0, "why": "rederive clean fixed point; context-map green"}
 ```
 
 **Lane:** `curated-template-wins-fix-1` · **Started:** `746ebe584` (`origin/land/final5`, land-78) ·
@@ -146,6 +150,27 @@
    `entry` 0.5 / 7 pages.
 3. `corpus-quality-gate-1`: the corpus guard is the same `harness-local/corpus` rule as
    `test_page_hashes`; keep it as the only skip.
+
+## Final checks (this lane)
+
+- `make verify-changed BASE=746ebe584`: **NOT MEASURED** — static stage green in 16.7 s (ruff,
+  format, pyrefly, sizes, comments, docs, citations, context-map, contracts); tests selected
+  **268 of 884 files / 2 564 nodeids** and hit the 600 s run cap (tests 603.6 s, total 627.5 s,
+  exit 2). Heavy because the diff touches four core `flow/` modules; ran owning tests instead
+  (22 passed in 1.84–2.57 s) plus the two seam-required files (36 passed in 5.68 s).
+- `uv run python scripts/static_delta.py --base 746ebe584`: **PASS** (ruff/format/pyrefly/sizes
+  0 introduced, 0 pre-existing, 0 fixed; 7.13 s).
+- `uv run harness/bin/harness.py check --fail-on-seam --base 746ebe584`: seam gate passed,
+  2 seam checks executed for `curated`.
+- `uv run lint-imports`: **14 kept, 0 broken**.
+- `uv run python scripts/check_comments.py --changed 746ebe584`: **0 unmarked comments added**
+  (added comments carry `# why: … · ADR-0088`; explanation moved into docstrings/ADR).
+- `uv run python scripts/check_sizes.py --changed`: **0 over budget, 0 over ceiling** (arrange
+  286/286, deskflow 663/663, search 344/344, templates 251/251 after derived lowering; no raise).
+- `uv run python scripts/tip_audit.py --require-tip`: **96/97 pass**, 1 red —
+  `evidence/suite_green.json` stale (requires `make land-suite` at this tree, a wide gate this
+  lane did not run; the 4 walls are current at the final commit).
+- `uv run python scripts/rederive.py`: clean fixed point, every pin matches; `context-map` green.
 
 ## 10. Tools I did not use, and why
 
