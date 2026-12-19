@@ -68,6 +68,20 @@ tree` (measured at `82fa0b16d`) while live `static_delta --base origin/main` mea
 - `evidence/worklogs/lanes/curated-more-source-truth-1-pass4.md` and `STATE.md`: this record.
 - No product or test logic changed; no prose comments added.
 
+## Checks (run on clean final derived tip af09ba90f)
+
+- `uv run python scripts/report.py --check` → exit 0: `harness/report matches this tree (7 rows, 4 re-measured live; measured at af09ba90f on a clean tree)`.
+- `uv run python scripts/static_delta.py --base origin/main` → exit 0: ruff, format, pyrefly and sizes each 0 introduced / 0 pre-existing / 0 fixed; `new: 0`, `pre-existing: 0`, `static_delta: PASS`.
+- `uv run python scripts/rederive.py` on the clean tip → exit 0: report unchanged (`--check` green), `0 of 4 wall(s) to re-read at af09ba90f - nothing to re-read, nothing spent`, `every pin matches this tree`. The first clean run at `631d05637` rewrote `harness/report/report.{md,html}` (static delta 1205 `->` 0 fixed, provenance `631d05637`); the next clean run at `7c7d6a230` re-read `scenarios` green in 13.8 s and recorded it at `7c7d6a230`.
+- `uv run python scripts/tip_audit.py` → 96/97 checks pass; 1 red is the lander-owned `suite_green` receipt (read at `f3dab3b70fdc`); 0 of 4 walls STALE; tree clean at `af09ba90f`.
+- `uv run python scripts/check_sizes.py --changed --base fd7e4d733` → exit 0 (vacuous: docs/generated-report only); whole-tree `uv run python scripts/check_sizes.py --quiet` → `2241 files, 1556 budgets, 0 over budget, 29 over ceiling` (named debt); `backend/tests/test_curated_ledger_source_lines.py` unchanged at 134 lines.
+- `uv run python scripts/check_comments.py --changed fd7e4d733` → exit 0: `0 unmarked comments added since fd7e4d733`.
+- `make verify-static-changed BASE=fd7e4d733` → exit 2 `NOT MEASURED`: "0 python file(s) differ from fd7e4d733 — no linter has anything to check". Whole `make verify-static` → ruff, format, vulture, pyrefly, sizes, perf and context-map stages green; it stops at the pre-existing whole-tree `check_comments` pins, identical at fd7e4d733 (scripts +359, harness +38, evidence +24, other +7), not introduced here.
+- `uv run python harness/devx/worklog_lint.py` → 0 red enforced (`LOG` 239 enforced, 0 red).
+- `uv run python scripts/context_map.py --check` run LAST → `context-map: green — context-map.json matches this tree`.
+
+These checks were run at derived tip `af09ba90f`; adding this section and the STATE update removes no code or derived pin (rederive clean at the new tip).
+
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
 - `make find`: `not_used` — the brief and review named the exact file and pin.
