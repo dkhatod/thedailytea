@@ -3,7 +3,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-19T06:45:15-05:00", "stamp": "observed", "why": "lane start: fresh worktree from lane/curated-more-source-truth-1-pass2 @ b00229375"}
+{"t": "2026-12-19T06:45:15-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/curated-more-source-truth-1-pass3 /tmp/wt-more1p3 lane/curated-more-source-truth-1-pass2", "exit": 0, "why": "worktree /tmp/wt-more1p3; corpus present from pass2 lineage"}
 {"t": null, "stamp": "none", "cmd": "cd /tmp/wt-more1p3/backend && /tmp/wt-more1p3/.venv/bin/python /tmp/measure-more1p2.py", "exit": 0, "why": "measured live-2026-11-16 at tip: 19 raw entries / 257 items / 17 merged rows / 10 raw domain rows (138 items) / theverge 18 / AniList 10+7+6 -> 23 / a4 and phone 17 rows"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed --base b00229375", "exit": 0, "why": "1 changed file, 0 over: test_curated_ledger_source_lines.py 134/134 (same line count)"}
@@ -13,7 +13,7 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_ledger_source_lines.py -q", "exit": 0, "why": "4 passed in 0.41 s"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean tree after prose commit: report refreshed at 82fa0b16d, scenarios wall stamp refreshed at fef16efe1 (49 cases); second run every pin matches"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py", "exit": 0, "why": "96/97 checks pass; only suite_green lander receipt red (read at f3dab3b70fdc); 0 of 4 walls stale"}
-{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "0 red enforced (235 tracked work logs); LOG enforced 237, 0 red"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "0 red enforced (236 tracked work logs); LOG enforced 238, 0 red"}
 ```
 
 ## Where I started, and why there
