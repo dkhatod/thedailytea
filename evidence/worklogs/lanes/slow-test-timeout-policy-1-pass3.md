@@ -1,7 +1,7 @@
 # slow-test-timeout-policy-1-pass3 — work log
 
-**Wall clock:** 2026-12-19T07:50:43-05:00 → 2026-12-19T08:00:00-05:00 (~9 min)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** 9c7d2eb36   **Tip at end:** this branch's HEAD (the pass3 docs commit)   **Files touched:** STATE.md, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass3.md, evidence/context-map.json
+**Wall clock:** 2026-12-19T07:50:43-05:00 → 2026-12-19T08:20:00-05:00 (~29 min)   **Commands:** see LOG   **Guarded seconds:** unknown
+**Tip at start:** 9c7d2eb36   **Tip at end:** this branch's HEAD (the pass3 docs/wall commits)   **Files touched:** STATE.md, docs/harness/LANDING.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass3.md, evidence/context-map.json, scripts/tip_stamps.json
 
 ## LOG
 
@@ -13,12 +13,14 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=9c7d2eb36", "exit": 0, "why": "PASS new 0 pre-existing 0"}
 {"t": null, "stamp": "none", "cmd": "make check-sizes-changed BASE=9c7d2eb36", "exit": 0, "why": "green vacuous, docs-only"}
 {"t": null, "stamp": "none", "cmd": "make check-comments ARGS=--changed", "exit": 0, "why": "0 unmarked comments added"}
-{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "0 red, 235 tracked logs before this worklog"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "0 red, 236 tracked logs after this worklog"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/97 checks; only lander-owned suite_green receipt stale; 0 of 4 walls STALE"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches; report/stamps skipped on dirty tree before commit"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write; uv run python scripts/context_map.py --check", "exit": 0, "why": "context-map green LAST"}
-{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=9c7d2eb36", "exit": 0, "why": "docs-only: 0 python files differ, linters NOT run; doc checks and inventory tests green"}
-{"t": null, "stamp": "none", "cmd": "git commit -m 'docs(lane): correct pass3 one-off followups'; uv run python scripts/rederive.py; uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "clean tree: tips match, 96/97, 0 of 4 walls STALE"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write; make verify-static-changed BASE=9c7d2eb36; uv run python scripts/context_map.py --check", "exit": 0, "why": "docs-only: 0 python files differ, linters NOT run; doc checks and inventory tests green; context-map green"}
+{"t": null, "stamp": "none", "cmd": "git commit -m 'docs(lane): correct pass3 one-off followups'", "exit": 0, "why": "1bc884d82"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean tree at 1bc884d82: 2 of 4 walls STALE (docs/ moved parameter-proofs, evidence/worklogs/lanes/ moved scenarios); re-read parameter-proofs 81.2 s and scenarios 9.1 s green, recorded scripts/tip_stamps.json"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write; git commit -m 'docs(lane): record pass3 wall refresh'", "exit": 0, "why": "pass3 worklog now tracked; context-map captures it"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean tree at pass3 docs commit: scenarios re-read green; scripts/tip_stamps.json committed; 0 of 4 walls STALE"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=9c7d2eb36; make verify-static-delta BASE=9c7d2eb36; make check-sizes-changed BASE=9c7d2eb36; make check-comments ARGS=--changed; make log-lint; uv run python scripts/tip_audit.py --require-tip; uv run python scripts/context_map.py --check", "exit": 0, "why": "final clean-tree gates: tip_audit 96/97 (only lander-owned suite_green receipt stale), 0 of 4 walls STALE, context-map green LAST; context_map --check exited 0"}
 ```
 
 ## 1. Where I started, and why there
@@ -41,8 +43,9 @@ static). Docs/prose only: no code or test logic changed.
 - Paid: grepping `1170` found LANDING as the only policy page to correct; the remaining hits are
   historical worklog/STATE text. `docs/testing-and-deployment.md` already states the 600 s memguard
   and needed no edit.
-- Did not pay: nothing material; the first static check was red only on stale
-  `evidence/context-map.json` after doc edits, cleared by one `context_map.py --write`.
+- Paid: reading `scripts/tip_inputs.py` showed why clean-tree rederive re-read two walls — `docs/` is
+  a parameter-proofs input and `evidence/worklogs/lanes/` is a scenarios input — so the wall stamps
+  are refreshed after the docs commit and committed separately.
 
 ## 3. Decisions, and what decided them
 
@@ -53,12 +56,16 @@ static). Docs/prose only: no code or test logic changed.
 - LANDING states `~1137–1170 s`: 33 s CI static measured in `ci-land-78-reds-1` gives ~1137 s, the
   `1200 − 30` ceiling gives 1170 s; both exceed 900 s, so the 900 s effective-bound ordering stands.
 - `docs/testing-and-deployment.md` left unchanged (no policy change).
+- Wall certificates refreshed from clean-tree `rederive.py` at the pass3 docs commit and committed as
+  `scripts/tip_stamps.json`; final seconds live in that certificate.
 
 ## 4. Dead ends, with their price
 
 First `make verify-static-changed BASE=9c7d2eb36` was red only at context-map (stale after doc
-edits); `context_map.py --write` fixed it in one run (~1 s). No test or mutation was run because no
-code or test changed.
+edits), cleared by one `context_map.py --write`. Running `rederive.py` on the clean tree at
+`1bc884d82` found 2 of 4 walls STALE and spent 81.2 s + 9.1 s re-reading them; editing this worklog
+afterwards staled scenarios again, so the final docs commit re-reads scenarios once more and commits
+the certificate. No test or mutation was run because no code or test changed.
 
 ## 5. What I could not find
 
@@ -67,30 +74,36 @@ by the pass2 review, not re-measured here. No other gap.
 
 ## 6. Where I waited
 
-No wait >= 30 s. `tip_audit` 11 s, `rederive` 22 s, remaining checks under 15 s each.
+Clean-tree `rederive.py` at `1bc884d82` held ~92 s for the two wall re-reads (parameter-proofs
+81.2 s, scenarios 9.1 s); the final re-read of scenarios takes ~9–12 s. `tip_audit` ~11 s,
+`verify-static-changed` ~16 s, `static_delta` ~8 s, other gates under 2 s each.
 
 ## 7. What I would delete, and what I would keep
 
 Keep the conflict list as advisory with a merge-time recompute; keep LANDING as the single owner of
-the timeout figure instead of duplicating it in other docs.
+the timeout figure instead of duplicating it in other docs. Keep wall certificates refreshed by
+`rederive.py` on a clean tree rather than hand-editing stamp shas.
 
 ## 8. What I would tell the next lane, in three lines
 
 Recompute land-79's overlap at merge time and never list `verify_changed.py`/`land_check.py`/
-`land_rows.py` for this lane. Put a real sha in `Tip at end`. Run `context_map.py --write` after
-all doc edits and check context-map LAST.
+`land_rows.py` for this lane. Put a real sha in `Tip at end`. Expect `rederive.py` on a clean tree
+to re-read walls when docs/ or worklogs move; commit the refreshed `scripts/tip_stamps.json` and run
+context-map LAST.
 
 ## 9. Honest numbers
 
-- Docs-only: 5 files touched (STATE, LANDING, pass2 worklog, pass3 worklog, context-map), 0
-  python/test files.
+- Docs-only logic: 0 python/test files changed in pass3; 6 tracked files touched including derived
+  `evidence/context-map.json` and `scripts/tip_stamps.json`.
 - `verify-static-changed`: 0 python files differ from `9c7d2eb36`, linters NOT run (docs-only by
   design), 17 + 6 inventory tests passed.
 - `static_delta`: PASS, new 0 pre-existing 0; sizes: green vacuous (nothing changed); comments: 0
   unmarked.
 - `tip_audit --require-tip`: 96/97, only lander-owned `suite_green` receipt stale, 0 of 4 walls
   STALE, staleness checked.
-- `rederive`: every pin matches, 0 of 4 walls; `log-lint`: 0 red.
+- `rederive`: every pin matches; 2 of 4 walls re-read at `1bc884d82` (81.2 s + 9.1 s), final
+  certificate in `scripts/tip_stamps.json`, 0 of 4 walls STALE on the final tree.
+- `log-lint`: 0 red, 236 tracked logs; `context-map --check`: green LAST.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
