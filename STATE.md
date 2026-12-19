@@ -1,6 +1,7 @@
 # STATE — lane/curated-phone-layout-truth-1
 
 - Worktree /tmp/wt-phone1 from lane/curated-oracles-repin-1 @ d04faa03d.
-- DONE: fixes for exhibit phone card overflow (pour head-gap yields), desk row clearance (6 px), colophon foot air 12, unsized cover family, real/picture-shape corpus scopes + rendition address map.
-- Open: running owning corpus tests /tmp/phone1-fix1.log; then checks, mutation proof, worklog.
-- Next: inspect fix1 log, adjust failing tests, run verify-static-changed BASE=d04faa03d, check_sizes --changed, check_comments --changed, static_delta, seam, context_map, rederive, tip_audit, worklog_lint; commit.
+- DONE: 5 defect fixes — pour head-below yields / no force-print past body box; desk rows + group heads cleared by 6 px token; colophon foot air 12; cover admits unsized lead; picture corpus tests scope generated paper art, map rendition addresses, compare boxes to facts/style, strip lead shape preserving URL.
+- DONE checks: static_delta PASS, seam gate passed, check_comments 0, context_map green, worklog_lint 0, size budgets 0 over (lowered).
+- RUNNING: final owning corpus tests /tmp/phone1-final.log; spine flush + exhibit already passed (9 dots).
+- NEXT: wait result, update worklog/STATE, commit, run rederive, lazy wall refresh, tip_audit, final verify-static-changed.

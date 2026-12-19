@@ -16,7 +16,7 @@ from app.curated.contracts.facts import Picture
 from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
 from app.curated.styles import load_style
-from tests.picture_corpus_facts import PAPER_ART, pictures_from_plans
+from tests.picture_corpus_facts import PAPER_ART, find_picture, pictures_from_plans
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
 
@@ -78,7 +78,7 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
                         continue
                     if (part.get("src") or "").startswith(PAPER_ART):
                         continue
-                    picture = pictures.get(part.get("src") or "")
+                    picture = find_picture(pictures, part.get("src") or "")
                     if picture is None:
                         unknown += 1
                         continue
@@ -125,7 +125,7 @@ def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
                         continue
                     if (part.get("src") or "").startswith(PAPER_ART):
                         continue
-                    picture = pictures.get(part.get("src") or "")
+                    picture = find_picture(pictures, part.get("src") or "")
                     if picture is None:
                         continue
                     _aspect, source = aspect_and_source(style, picture)

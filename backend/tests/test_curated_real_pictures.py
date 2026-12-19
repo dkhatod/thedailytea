@@ -16,9 +16,16 @@ import pytest
 
 from app.curated.contracts.style import PictureStretch, Style
 from app.curated.dev.review import CORPUS, build_real_bundles
-from app.curated.flow.picture_width import aspect_of
 from app.curated.styles import load_style
-from tests.picture_corpus_facts import PAPER_ART, addresses, by_address, strip_lead_shape
+from tests.picture_corpus_facts import (
+    PAPER_ART,
+    addresses,
+    by_address,
+    find_picture,
+    owned,
+    shape_ratio,
+    strip_lead_shape,
+)
 
 #: The day the manager reviewed, which has pictures with and without facts' shapes.
 DAY = "heavy-2026-11-14"
@@ -130,7 +137,7 @@ def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict, real_da
                     owner = one.get("picture_item_id")
                     assert owner, f"{name}/{frame['frame']['frame_id']} p{page['n']}: no owner"
                     assert owner in buckets, f"{name}: the owner {owner} has no facts"
-                    assert one["src"] in buckets[owner], (
+                    assert owned(buckets[owner], one["src"]), (
                         f"{name} p{page['n']}: {one['src'][-40:]} is not {owner[:8]}'s picture"
                     )
 
@@ -150,10 +157,9 @@ def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states(
     for one in pictures:
         if (one["src"] or "").startswith(PAPER_ART):
             continue
-        picture = by_url.get(one["src"])
+        picture = find_picture(by_url, one["src"])
         assert picture is not None, f"no shape fact for {one['src'][-40:]}"
-        across, down = (int(side) for side in aspect_of(style, picture).split(":"))
-        expected = round(one["w_px"] * down / across)
+        expected = round(one["w_px"] / shape_ratio(style, picture))
         if abs(one["h_px"] - expected) > 2:
             wrong.append((one["src"][-40:], one["w_px"], one["h_px"], expected))
     assert not wrong, f"{len(wrong)} pictures off their stated shape: {wrong[:2]}"
@@ -188,7 +194,7 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
         primitive
         for page in composed.pages
         for primitive in page.primitives
-        if primitive.type == "picture"
+        if primitive.type == "picture" and not (primitive.src or "").startswith(PAPER_ART)
     ]
     assert boxes, "the day draws pictures"
     targets = [box for box in boxes if box.item_id == plan.lead or box.group_id in (None, "")]
