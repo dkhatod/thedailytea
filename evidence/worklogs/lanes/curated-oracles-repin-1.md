@@ -14,18 +14,18 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_page_compositions.py -q --tb=short (before re-baseline)", "exit": 1, "why": "2 failed (19 pages 12-01, 20 pages 11-30), 4 passed in 105.35 s"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_variety.py -q (default 300 s guard)", "exit": 1, "why": "5 passed, 6 errors in 301.70 s: module fixture hit TimeoutError after 300s on a loaded host"}
 {"t": null, "stamp": "none", "cmd": "TDTOBS_TEST_TIMEOUT_SECONDS=0 uv run pytest backend/tests/test_curated_variety.py backend/tests/test_curated_page_compositions.py backend/tests/test_page_hashes.py backend/tests/test_curated_template_wins.py backend/tests/test_curated_walk_templates.py -q", "exit": 0, "why": "final tree: variety 11 passed in 233.37 s; combined other 17 passed in 109.78 s"}
-{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "see final checks below"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "green for 3 file(s) in 20.2 s: ruff/format/pyrefly, sizes, comments, doc sweeps, context map"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "PASS: 0 introduced, 0 pre-existing (ruff/format/pyrefly/sizes)"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "seam=0, no seam touches detected"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0 --base 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "0 over budget, 0 over ceiling (compositions 296/297, variety 635/643, page_hashes 171 under)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0 --base 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "0 over budget, 0 over ceiling; rederive lowered rows to 296 and 635 (both 100 % of lowered budget)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0", "exit": 0, "why": "0 unmarked comments added after why markers"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py; uv run python scripts/context_map.py --write; --check", "exit": 0, "why": "rederive/pins and context map at final tree"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "see report; suite receipt red inherited from base lane"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py; uv run python scripts/context_map.py --write; --check", "exit": 0, "why": "pins clean at afc6b632a; walls read at 92faa081e (parameter-proofs 80.7 s, scenarios 10.3 s); context-map green"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/97: suite green stale at f3dab3b70fdc (needs make land-suite on a clean tree); 0/4 walls stale; same red as base lane"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "own log lint green"}
 ```
 
-**Wall clock:** 2026-12-19 01:13 -> ~02:05 (-05:00) (~52 min)   **Commands:** 30+   **Guarded seconds:** ~2 400 s of compose/probe
-**Tip at start:** 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0   **Tip at end:** see report   **Files touched:** 9 tracked
+**Wall clock:** 2026-12-19 01:13 -> 02:05 (-05:00) (52 min)   **Commands:** 39 logged   **Guarded seconds:** ~2 100 s of compose/probe
+**Tip at start:** 29943ebb6d4a3a0bf91088785b0f0ea9ba6443e0   **Tip at end:** final sha in report (afc6b632a + context map)   **Files touched:** 11 tracked
 
 ## 1. Where I started, and why there
 Worktree /tmp/wt-cor1 (`git coworktree add`) from `lane/curated-template-wins-fix-1` @
