@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 683,
+    "documents": 684,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 300
+      "other": 301
     },
-    "orphan_bytes": 4730301,
-    "orphan_docs": 530,
+    "orphan_bytes": 4742860,
+    "orphan_docs": 531,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1040,6 +1040,7 @@
       "evidence/worklogs/lanes/land-train.md",
       "evidence/worklogs/lanes/landing-floor.md",
       "evidence/worklogs/lanes/landing-obligation-ledger-1-pass2.md",
+      "evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md",
       "evidence/worklogs/lanes/landing-obligation-ledger-1.md",
       "evidence/worklogs/lanes/lane-base-reds-fix-redo-1.md",
       "evidence/worklogs/lanes/lane-id.md",
