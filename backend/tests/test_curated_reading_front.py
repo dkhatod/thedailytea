@@ -221,7 +221,7 @@ def test_one_news_story_owns_its_page_and_states_its_kicker() -> None:
         if primitive.form is not None and primitive.form.kicker == "reading_featured"
     ]
     assert kickers, "the kicker mark never reached the reader's plan"
-    assert any("Reading / News" in line.text for primitive in kickers for line in primitive.lines)
+    assert any(line.text == "News" for primitive in kickers for line in primitive.lines)
     for page in news_pages:
         assert (
             sum(

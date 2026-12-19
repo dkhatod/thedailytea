@@ -353,3 +353,17 @@ was considered and rejected (cpu_s +4 %). Unchanged on the owner's instruction: 
 `TIMEOUT 600`, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and the backend job's
 `timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves 40 min tight is
 a follow-up, not edited here.
+
+**Confirmed — a reading page prints the accepted "From More" band; More names a cut story's
+continuation once (19 December 2026).** The band on a cut story's last page is the owner-accepted
+rule of 2 December 2026 (D172-D174; D221 rations it per edition and spends it on the page's own
+desk), and `composition-engine-gaps.md` GAP-01 calls it "the accepted 'From More' band on a cut
+story's last page (`flow/page_end.py:241`)"; the archived GAP-09 (2 December) marks the two
+`test_curated_pairing_reading_page.py` assertions as expected reds because "the ruling that
+accepts it is not in `docs/`". So a reading page's foreign primitives sit only in
+`preview:band:<story>` (owned by that page's own feature) or the continuation `tape:<item>`
+picture strip, and More repeats an item only as a cut story's one continuation row
+(`article.cut`, rulings D128/D130) or an accepted band teaser; an uncut feature, pairing or
+rundown row never repeats. One-print ownership across pages stays GAP-01 open: if the owner
+rules that the band and More print an item once, the change is GAP-01's one-placer, not a weaker
+assertion in the pairing tests.

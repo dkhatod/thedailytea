@@ -3,8 +3,8 @@
 `land.sh` refuses a lane without a second consumer, and the reason is in the law: a form that one
 desk can use is a feature, a form another desk gets for free is an engine. This file takes the
 atelier plate's own rows — a picture, its subject-mask cut-out at `z: 2`, a screentone panel, and
-a data series — and draws them for **two different hosts of the same night** (a Watching show's
-cover and a news feed's photograph). The block is the same text; only the facts differ.
+a data series — and draws them for **two different hosts of the same night** (two real articles
+on the news desk's reading form). The block is the same text; only the facts differ.
 
 Nothing here names the vocabulary in code: the rows are dictionaries, the two hosts are items
 from the corpus, and the composer's own `render_primitives` / `compile_effects` do the measuring.
@@ -235,7 +235,7 @@ def _entries(code: str, value: float) -> tuple[Entry, ...]:
 def _direction(style: Style, item: ItemFacts) -> FormDirection:
     by_id = {item.item_id: item}
     plan = make_plan(
-        edition(item, source_desks={"src1": "watching"}, day=date(2026, 11, 28)),
+        edition(item, source_desks={item.source_id: "news"}, day=date(2026, 11, 28)),
         cut_rule=HOUSE_RULE,
         style=style,
     )
