@@ -1,7 +1,7 @@
 # slow-test-timeout-policy-1 — work log
 
-**Wall clock:** 2026-12-19T05:31:09-05:00 → 2026-12-19T05:49:28-05:00 (~18 min)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** 746ebe584   **Tip at end:** (see final commit)   **Files touched:** conftest.py, backend/tests/test_hang_guard.py, docs/testing-and-deployment.md, docs/testing-visibility.md, docs/decisions.md, docs/harness/LANDING.md, STATE.md, worklog
+**Wall clock:** 2026-12-19T05:31:09-05:00 → 2026-12-19T06:32:52-05:00 (~61 min)   **Commands:** see LOG   **Guarded seconds:** unknown
+**Tip at start:** 746ebe584   **Tip at end:** (see final commit)   **Files touched:** conftest.py, backend/tests/test_hang_guard.py, docs/testing-and-deployment.md, docs/testing-visibility.md, docs/decisions.md, docs/harness/LANDING.md, scripts/sabotage_catalogue_gates.py, derived scripts_inventory/tip_stamps/context-map, STATE.md, worklog
 
 ## LOG
 
@@ -20,6 +20,11 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=746ebe584", "exit": 2, "why": "first failure: new subprocess.run in test exceeded backend raw-runner pin; fixed by reusing _run; context-map stale pending rederive"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 746ebe584", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "uv run ruff check conftest.py backend/tests/test_hang_guard.py && uv run ruff format --check ...", "exit": 0, "why": "lint and format green"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=746ebe584; static_delta; check_sizes; seam; check_comments", "exit": 0, "why": "static gate green for 2 changed python files; delta PASS; sizes 0 over; seam 0; comments 0 unmarked"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (first run)", "exit": 1, "why": "2 reds: lander suite receipt plus context-map-check anchor INEFFECTIVE (doc verified date moved 18 -> 19)"}
+{"t": null, "stamp": "none", "cmd": "update sabotage_catalogue_gates.py context-map-check anchor 2026-12-19 -> 2026-12-18; sabotage.py --only context-map-check", "exit": 0, "why": "row bites: red context-map STALE 11.38 s, green verify-static-changed 19.99 s; 74 guards with mutation"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py on clean tree; make sabotage wall refresh", "exit": 0, "why": "sabotage green 74/74 guards bit in 288.9 s; every pin matches; walls-refresh 0 stale on next run"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (final)", "exit": 1, "why": "96/97 checks pass; only suite green receipt stale (lander-owned); 0 of 4 walls STALE"}
 ```
 
 ## 1. Where I started, and why there
@@ -60,6 +65,9 @@ diff first to keep our edits out of `verify_changed.py`/`land_check.py`/`land_ro
   one verify-static-changed cycle. Reverted the comment (policy stays in docs), restoring freshness.
 - Trying to prove the policy with `make tests ... EXTRA="-o timeout=1"` on whole test files: the tests' own subprocesses
   exceed the 1 s body deadline; 6 s wasted. Used a two-file ignored probe selection instead.
+- Moving `docs/testing-and-deployment.md`'s `verified:` date 18 → 19 silently broke sabotage row `context-map-check`, whose
+  anchor was the literal old date; tip_audit caught it as INEFFECTIVE (one 261 s wall re-read before the fix). Updated
+  the row's find/replace to 19 → 18; single row then bit in 31.5 s and the full wall went 74/74 green.
 
 ## 5. What I could not find
 No measured runtime for the 566 s slow node on this host this lane: the corpus was present but the brief says not to burn
@@ -90,6 +98,8 @@ call site in tests or the raw-runner pin reds. Prove timeout policy with a pure 
 - Gate proxy: 2 passed in 2.83 s (4 s guarded, `-n 2 --dist loadfile`, `-o timeout=1`); unmarked sleeper exits 1
   (1 passed 9 failed, 15 s) — evidenced in this lane. Full 566 s node not run (unevidenced saving ~360 s).
 - Mutation: removing marker loop fails 2 policy tests; restored 7 passed in 13.13 s — evidenced.
+- Sabotage wall after anchor fix: 74/74 guards bit, 288.9 s, green at 7b19fff4b — evidenced in rederive log.
+- tip_audit --require-tip: 96/97 checks pass; only the lander suite receipt is stale; 0 of 4 walls STALE at 3e4e87bf6 — evidenced.
 - Comments: 0 unmarked added since 746ebe584; ruff check/format green on changed python.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
