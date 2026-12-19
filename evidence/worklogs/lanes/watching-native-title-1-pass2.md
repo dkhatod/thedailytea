@@ -1,7 +1,7 @@
 # watching-native-title-1-pass2 — work log
 
 **Wall clock:** 2026-12-19T16:38:09-05:00 → 2026-12-19T17:25:00-05:00 (47 min; worktree birth → final checks)   **Commands:** 35+   **Guarded seconds:** unknown
-**Tip at start:** 46893505f   **Tip at end:** 68aec126c (+ this worklog and rederived pins commit; report names the final sha)   **Files touched:** 16 (10 hand-touched + 6 derived pins)
+**Tip at start:** 46893505f   **Tip at end:** 68aec126c (+ this worklog, the empty-page fix and rederived pins; report names the final sha)   **Files touched:** 19 (13 hand-touched + 6 derived pins)
 **Stamp anchors:** worktree birth 16:38:09; first fix commit 16:52:12; proof+writer commit 17:01:53; context refresh 17:02:23; pins 17:03:53; wall stamps 17:04:56 (all file/git anchors, not lane-start).
 
 ## LOG
@@ -31,6 +31,12 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/verify_changed.py --plan --base 46893505f", "exit": 0, "why": "selects 245 test files (backend+scripts curated contracts): not run whole; owning files run directly, recorded as honest gap"}
 {"t": null, "stamp": "none", "cmd": "make tip-audit", "exit": 1, "why": "97/98 pass, 0/4 walls STALE at 68aec126c; only lander suite_green receipt stale"}
 {"t": null, "stamp": "none", "cmd": "git merge-tree --write-tree HEAD vs land/land-79, band b47e3955e/54ecb585c, debloat-batch-b-1-pass3 09eee24ed", "exit": 0, "why": "land-79 clean 448e46ead; both band lanes conflict ONLY STATE/context-map/test_check_sizes_write_tree/tip_stamps; debloat B conflicts 8 product files + tests/docs"}
+{"t": null, "stamp": "none", "cmd": "owner finding added: compose live-2026-11-16(-refetched) a4/phone, scan letterhead-only body pages", "exit": 0, "why": "reproduced: live-2026-11-16-refetched a4 p27 / phone p52 Anime digest = 3 folio primitives, 0 items, page reason plate.unavailable; anime holds 15 items; a4 lost all 15; non-refetched a4 p29 / phone p53 same"}
+{"t": null, "stamp": "none", "cmd": "new corpus test backend/tests/test_curated_desk_page_content.py before fix", "exit": 1, "why": "red first: 8 failed in 45.06 s (both live-2026-11-16 nights, a4+phone: letterhead-only page + Anime page with no item)"}
+{"t": null, "stamp": "none", "cmd": "fix desk_forms._draw empty-draw keep-page/drop-blank (removed dead _cap and pages_of, net 0 lines, 619/619); rerun new corpus test", "exit": 0, "why": "8 passed in 48.07 s; a4 p27/p29 66 primitives 15 anime items, phone p52/p53 29 primitives 7 items; page counts unchanged"}
+{"t": null, "stamp": "none", "cmd": "page_hashes.py --check && page_compositions_baseline.py --write", "exit": 0, "why": "6/6 plans match; baseline 36/38 pinned pages byte-identical (git diff empty; anime is a composed desk excluded from that baseline)"}
+{"t": null, "stamp": "none", "cmd": "pytest related sets after empty-page fix", "exit": 0, "why": "40 passed 7.12 s (desk_forms, refusals, compose_plans, shape_layout); 35 passed 376.57 s (anime_look, screen_print, page_prints_only, desk_flow - captured_days, 3 deselected)"}
+{"t": null, "stamp": "none", "cmd": "pytest page_parts + page_compositions + desk_page_content after both fixes", "exit": 0, "why": "35 passed in 179.09 s"}
 ```
 
 ## 1. Where I started, and why there
@@ -93,6 +99,10 @@ and 66/67), so every proof names the frame and page it measured.
   updated: `docs/decisions.md` now records the pass2 mechanics and narrows Provisional to the art
   reviewer's judgement of the rendered pages; `docs/style-authoring.md` §7 states the frame cell and
   leading guarantee.
+- **Empty-page fix:** `flow/desk_forms.py::_draw` keeps the desk page when a procedure draws
+  nothing and drops inserted blank pages; dead `_cap`/`pages_of` deleted so the file stays 619/619;
+  corpus test `test_curated_desk_page_content.py`; page hashes 6/6 and baseline writer byte-identical;
+  docs decisions/composition-engine updated. Cost to reverse: one block in `_draw`.
 - **Trial merge notes:** `git merge-tree --write-tree HEAD land/land-79` clean (448e46ead). Both band
   lanes (b47e3955e, 54ecb585c) conflict ONLY in 4 derived/STATE files (STATE.md, evidence/context-map.json,
   scripts/tests/test_check_sizes_write_tree.py, scripts/tip_stamps.json); size_budgets/concepts auto-merge.
@@ -103,6 +113,29 @@ and 66/67), so every proof names the frame and page it measured.
   `with_continuation` tail hook, `effect_ink._fallback_ink` + `composition_effects.compile_effects`
   split, and the `franchise_marks._franchises` move (desk_parts calls `_direction_of`/`_own_pages`
   from desk_forms), then rederive the derived pins and refresh walls.
+
+### 3b. Owner visual-compare addition: the letterhead-only Anime page (live-2026-11-16)
+
+The owner added mid-pass: live-2026-11-16 a4 p27 / phone p51 rendered an empty Anime digest page (3
+primitives: THE DAILY TEA, page number, ANIME) attributed to Watching claiming all episodes. Measuring
+the measured corpus corrected the premise: on `live-2026-11-16-refetched` (a4 35 pages, phone 66) and
+`live-2026-11-16` (a4 37, phone 67) Anime holds **15** items with pictures, and the empty page is the
+chosen `page.atelier` plate returning `plate.unavailable` (`_direction_of` finds no art form for
+`anime.grid` on that night). `flow/desk_forms.py::_draw` still replaced the desk page with the empty
+plate + kept furniture, so a4 lost all 15 Anime items and phone kept 8 on its two continuation pages.
+**Fix:** when a procedure draws nothing, `_draw` now keeps the desk's own page and appends the
+procedure's reasons (page + findings); an inserted blank page with no non-furniture content is dropped;
+a zero-item desk already emits no page (`desk_forms` skips `not desk.item_ids`, confirmed in the corpus
+scan). `_draw` gained 10 lines and two dead helpers (`_cap`, `pages_of`, both unused) were deleted, so
+`flow/desk_forms.py` stays 619/619 lines (no compression, no ceiling raise). **Proof:**
+`backend/tests/test_curated_desk_page_content.py` — red first **8 failed in 45.06 s**, green **8 passed
+in 48.07 s** for both live-2026-11-16 nights on a4+phone (no body page is letterhead-only; Anime prints
+its items on every Anime page or has no page if the desk holds none). Measured after fix:
+`live-2026-11-16-refetched` a4 p27 digest 66 primitives / 15 anime items (was 3 / 0), phone p52 29 / 7
+(was 3 / 0); `live-2026-11-16` a4 p29 and phone p53 likewise; page counts unchanged (37/67 and 35/66).
+Re-pin: `scripts/page_hashes.py --check` 6/6 (1.2 s); `page_compositions_baseline.py --write` 36/38
+pages byte-identical (Anime is a composed desk excluded from that oracle). Docs: `docs/decisions.md`
+(new 19 Dec entry, Provisional for art judgement) and `docs/composition-engine.md` §6 step 4.
 
 ## 4. Dead ends, with their price
 
@@ -118,6 +151,13 @@ and 66/67), so every proof names the frame and page it measured.
   (>120) and measured cell confinement accurately (no product change).
 - **context-map red** after adding the new module/docs: one `context_map.py --write` (orphan_bytes
   only) and a commit; expected, not a product defect.
+- **Guessing the owner's cause:** "Watching claims all episodes leaving Anime zero items" was not the
+  measured state (Anime had 15 items; the plate simply could not draw without a form direction). One
+  compose+scan (~22 s) settled it instead of changing claims.
+- **Masked exit code:** a `pytest ... | tail` run was killed at its 420 s alarm on the known-heavy
+  `test_curated_desk_flow.py::test_a_captured_days_desks_print_in_order_and_every_item_once[a4]` and the
+  pipe returned 0. Reran to a log file with `rc=$?` and excluded the three `captured_days` nodes
+  (pre-existing heavy/red on base): 35 passed, 3 deselected in 376.57 s.
 
 ## 5. What I could not find
 
@@ -177,6 +217,12 @@ alone per reader paid twice for one paper (the pass1 page cost).
   tip-audit 97/98 (only lander suite receipt stale); check_sizes whole tree 0 over budget (30
   pre-existing over ceiling; none of this lane's changed files); check_comments whole tree counts below
   pins; verify-changed plan 245 files not run (honest gap, owning files run directly).
+- Empty Anime page (evidenced): red 8 failed 45.06 s -> green 8 passed 48.07 s; before a4 p27 3
+  primitives / 0 items, phone p52 3 / 0; after a4 p27 66 / 15, phone p52 29 / 7; page counts live
+  37/67 and refetched 35/66 unchanged; page_hashes 6/6; baseline writer byte-identical.
+- Related tests (evidenced): 40 passed 7.12 s (desk_forms, refusals, compose_plans, shape_layout);
+  35 passed 376.57 s (anime_look, screen_print, page_prints_only, desk_flow minus 3 captured_days);
+  35 passed 179.09 s (page_parts 20 + page_compositions 7 + desk_page_content 8).
 - No rendered pages were edited or committed (PNGs live in /tmp); no secrets or content logged.
 
 ## 10. Tools I did not use, and why
@@ -210,4 +256,8 @@ scale never entered the part's context, and a stateful rounding step turned "shr
 0.5-ratio collapse. The distinguishing sign of the fix is not prose: it is that the rendered phone
 pixels now show one glyph per `line_px` cell with positive gaps (0 ink rows outside cells) on both
 refetched nights, and that dropping either the frame context or the ratio-preserving step reddens a
-named test. Scope stays owner decision A; no product contract or desk name changed.
+named test. Scope stays owner decision A; no product contract or desk name changed. The owner's mid-pass
+visual finding added one more shape: **an empty form vs. a desk's own page** — a refused procedure
+(`plate.unavailable`) must not erase the page it was chosen for; the outcome is measured on the live
+night (a4 p27 now carries 66 primitives / 15 Anime items, phone p52 29 / 7) and red-first
+`test_curated_desk_page_content.py` keeps the invariant "no body page is letterhead-only".

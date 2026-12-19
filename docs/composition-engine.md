@@ -187,7 +187,9 @@ fits, and states why every other candidate did not (`chosen`, `needs_unmet`, `re
 3. gives every page to a composition, renumbering everything after it so `PagePlan`'s rule (numbers
    run 1..N) holds;
 4. draws the composition in page space, over the desk's own folio and running head, with the desk's
-   own form marks.
+   own form marks; a procedure that draws nothing (a plate with no form direction states
+   `plate.unavailable`) keeps the desk's own page and states its reasons, an inserted blank page with
+   no content is dropped, and no desk page prints as letterhead only.
 
 Form routes state the same law for a route's **bands**: `contracts/form_route.py` `RungSpec`, and
 `flow/composition.py` is its chooser.
