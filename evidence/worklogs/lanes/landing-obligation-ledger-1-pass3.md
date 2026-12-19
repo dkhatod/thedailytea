@@ -7,7 +7,7 @@ through `skip_guard` with exact merge conflicts.
 ## LOG
 
 ```jsonl
-{"t": null, "stamp": "none", "why": "lane start on d6d7e341c"}
+{"t": null, "stamp": "none", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/landing-obligation-ledger-1-pass3 /tmp/wt-lol1p3 lane/landing-obligation-ledger-1-pass2", "exit": 0, "why": "base d6d7e341c"}
 {"t": null, "stamp": "none", "cmd": "uv sync --offline --no-progress -q", "exit": 0, "why": "worktree has no .venv"}
 {"t": null, "stamp": "none", "cmd": "git checkout d6d7e341c -- scripts/land_rows.py scripts/land_obligations.py scripts/land_check.py scripts/land_precheck.py scripts/skip_guard.py; pytest <7 new tests> -q; git checkout HEAD -- scripts/...", "exit": 1, "why": "red-first: 7 failed on the pass2 source (receipt unknown/zero-passed, evidence missing/stale, precheck consumption/partial, corpus routing, skip_guard corpus)"}
