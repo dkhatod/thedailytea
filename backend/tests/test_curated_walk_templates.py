@@ -94,7 +94,7 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
     """When the material opens on a second template, the walk composes only that offer.
 
     The gate (`candidate_walk.template_offers`) names the fitting alternatives to the desk's
-    first-fit template; the walk hands them to `candidate_walk.templates`, which spends one candidate
+    first-fit template; the walk hands them to `candidate_walk.templates`, spending one candidate
     per offered name and step. A day where no second template fits spends none (above), so the
     template family costs only where a template can change the printed paper.
     """
@@ -131,7 +131,9 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
     def judge(one: Any, _frame: Any) -> tuple[float, ...]:
         return (1.0, 1.0, 1.0, 0.0, 1.0)
 
-    monkeypatch.setattr(candidate_walk, "template_offers", lambda *a, **k: {"news": ("briefing_lead",)})
+    monkeypatch.setattr(
+        candidate_walk, "template_offers", lambda *a, **k: {"news": ("briefing_lead",)}
+    )
     monkeypatch.setattr(candidate_walk, "templates", counting_templates)
     monkeypatch.setattr(axes, "trials", counting_trials)
     settle.arrange.walked(

@@ -190,3 +190,7 @@ _ = FREE  # unused variable (backend/app/core/paywall.py:54)
 # why: the scan-set cannot see the enum member use, so this flag is a false positive · vulture
 PREVIEW = None
 _ = PREVIEW  # unused variable (backend/app/core/paywall.py:63)
+
+# why: lazy flow subpackages resolve modules through __getattr__ · backend/app/curated/flow
+__getattr__ = None
+_ = __getattr__  # why: lazy flow subpackages resolve modules · backend/app/curated/flow

@@ -226,7 +226,8 @@ def walked(
             if index in precomputed and rank == anchor:
                 trial_rank, paper = precomputed[index]
                 composes.record_trial(identity_of(trial), pinned, -trial_rank[1])
-                if paper is None and candidate_walk.accepts(rank, trial_rank, slot=axis.slot):                    raise FlowError("fan-out rank lost the paper of an accepted trial")
+                if paper is None and candidate_walk.accepts(rank, trial_rank, slot=axis.slot):
+                    raise FlowError("fan-out rank lost the paper of an accepted trial")
             else:
                 paper, trial_rank = candidate_walk.rank(
                     style,

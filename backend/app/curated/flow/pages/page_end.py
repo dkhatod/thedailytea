@@ -28,6 +28,7 @@ from app.curated.contracts.style import Style
 
 from ..band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from ..band_pool import desk_offer_ids
+from ..printed import PrintedIds
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -38,7 +39,6 @@ from .page_end_mark import page_end_marks as page_end_marks
 from .page_end_mark import printed_cut_ends as printed_cut_ends
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 from .page_side_offer import side_picture
-from ..printed import PrintedIds
 
 # --------------------------------------------------------------------------- the read's close
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
