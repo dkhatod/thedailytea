@@ -22,10 +22,16 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 746ebe584", "exit": 0, "why": "PASS new 0 pre-existing 0"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 746ebe584", "exit": 0, "why": "no seam touches"}
 {"t": "2026-12-19T02:52:11Z", "stamp": "observed", "cmd": "date -u +%Y-%m-%dT%H:%M:%SZ", "exit": 0, "why": "clock anchor"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "context-map LAST"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "scripts inventory, census, projection quotes, wall stamps at f81b2b16c"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=746ebe584", "exit": 1, "why": "wall-signal RED before the stamps commit: 4 walls stale"}
+{"t": null, "stamp": "observed", "cmd": "make verify-changed BASE=746ebe584 (at 78e699a14)", "exit": 0, "why": "56 of 883 files, 818 passed 1 skipped 0 failed, 456 s"}
+{"t": null, "stamp": "observed", "cmd": "make tip-audit ARGS=--require-tip (at 78e699a14)", "exit": 1, "why": "96/97, the one red is the lander's suite receipt (read at f3dab3b70fdc)"}
+{"t": null, "stamp": "observed", "cmd": "uv run python scripts/check_sizes.py", "exit": 0, "why": "0 over budget, 29 over ceiling (recorded debt)"}
 ```
 
 **Wall clock:** start unobserved → 2026-12-19T02:52:11Z   **Commands:** ~45   **Guarded seconds:** unknown
-**Tip at start:** 746ebe584   **Tip at end:** in the report (worklog commit)   **Files touched:** 15
+**Tip at start:** 746ebe584   **Tip at end:** in the report (worklog commit)   **Files touched:** 22
 
 ## 1. Where I started, and why there
 
@@ -125,6 +131,15 @@ lowers them and the tree total falls 23 294 → 22 080, while the four rows the 
 - Seconds saved by wiring it: **unevidenced** (no second drift episode to time; the counterfactual is
   the +428 this lane had to reconcile).
 - Stage-count prose sites: **evidenced** by grep (six files, 15 lines).
+- `make verify-changed BASE=746ebe584` at 78e699a14: **evidenced**, green — 56 of 883 test file(s)
+  selected (the diff touches `Makefile` and `verify.yml`, so the selection is wide), 818 passed,
+  1 skipped, 0 failed, 456 s, peak 1 243 MB.
+- `tip-audit --require-tip` at 78e699a14: **evidenced** 96 of 97; the one red is
+  `evidence/suite_green.json` read at `f3dab3b70fdc` — the lander's `make land-suite` receipt at the
+  merged tip, never a lane's.
+- The first `verify-changed` red was mine and mechanical: **evidenced** — 4 walls stale until
+  `scripts/tip_stamps.json` was refreshed and committed (the floor's `wall-signal` stage exists for
+  exactly that).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
