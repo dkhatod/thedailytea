@@ -233,6 +233,18 @@ def _is_slow(item: pytest.Item) -> bool:
     return item.get_closest_marker("slow") is not None
 
 
+def _effective_body_timeout(config: pytest.Config) -> str:
+    """The pytest-timeout deadline the session line reports for an unmarked body."""
+    timeout = config.getvalue("timeout")
+    if timeout is None:
+        env = os.environ.get("PYTEST_TIMEOUT")
+        timeout = env if env else config.getini("timeout")
+    if not timeout:
+        return "disabled"
+    seconds = float(timeout)
+    return f"{seconds:g} s" if seconds > 0 else "disabled"
+
+
 def _no_timeout_reason(item: pytest.Item, seconds: float) -> str | None:
     """Why this node gets no per-test SIGALRM alarm, or None when it is armed."""
     if seconds <= 0:
@@ -285,8 +297,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
 
     The alarm above exempts `slow` items, a disabled guard and a worker thread - all
     silently until now. A lane auditing a 12-minute corpus run read "no timeout fired" as
-    "no timeout existed" and found `pytest-timeout` (300 s, body only) only by reading
-    pyproject.toml. The count always prints; `-v` lists every node separately.
+    "no timeout existed" and found `pytest-timeout` (body only) only by reading
+    pyproject.toml. The printed deadline is the effective one for unmarked items:
+    `--timeout`, then `PYTEST_TIMEOUT`, then the ini `timeout`, with `slow` items at
+    `SLOW_TIMEOUT_S`. The count always prints; `-v` lists every node separately.
     """
     if not _EXEMPT:
         return
@@ -294,11 +308,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     reasons = ", ".join(sorted(set(_EXEMPT.values())))
     shown = ", ".join(nodes[:3]) + (f" +{len(nodes) - 3} more" if len(nodes) > 3 else "")
     plural = "node" if len(nodes) == 1 else "nodes"
-    other = session.config.getini("timeout")
+    other = _effective_body_timeout(session.config)
     lines = [
         f"timeout guard: {len(nodes)} {plural} ran with no per-test alarm ({reasons}): {shown}",
         f"timeout guard: pytest-timeout still bounds the body ({SLOW_TIMEOUT_S:g} s for slow "
-        f"items, {other} s otherwise); the 60 s stack dump still names the node.",
+        f"items, {other} otherwise); the 60 s stack dump still names the node.",
     ]
     if session.config.option.verbose > 0:
         lines += [f"timeout guard:   {nodeid} - {_EXEMPT[nodeid]}" for nodeid in nodes]
