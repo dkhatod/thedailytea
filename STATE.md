@@ -33,6 +33,14 @@
   `test_landing_receipt_evidence.py 380/700`. No comments added; no product/other lane changes.
 
 ## Proof
+- **Pass5 docs-only checks (tip in report):** `wc -l` at `9d4ddffbf` = `land_rows.py 532`,
+  `test_landing_receipt_evidence.py 380`; pass4 `git diff --name-only 18a09798b..9d4ddffbf`
+  = 16 files (no `scripts/view.py`). `verify-static-changed BASE=9d4ddffbf` docs-only arm
+  (0 python files differ, linters NOT run; 17 + 6 passed; comments 0; context-map green);
+  `static_delta --base 9d4ddffbf` PASS (0 new / 0 pre-existing); `check_sizes --changed` vacuous
+  green (no code change); `check_comments --changed` 0 unmarked; `rederive.py` clean (scenarios
+  re-read green 49 cases); `log-lint` 0 red (238 enforced tracked logs); `tip_audit --require-tip`
+  96/97 (sole red stale lander suite receipt), 0 of 4 walls STALE.
 - Red-first: 6 new tests failed on pass3 source (`6 failed, 6 deselected`).
 - Owning tests: **68 passed** in 14.49 s (test_landing_obligations, test_landing_receipt_evidence,
   test_land_check, test_land_suite_scope, test_skip_guard); named precheck unit selection

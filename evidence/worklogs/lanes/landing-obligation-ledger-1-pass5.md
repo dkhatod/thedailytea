@@ -17,13 +17,18 @@ Files touched list because pass4 never changed it.
 {"t":null,"stamp":"none","cmd":"uv run python scripts/check_sizes.py --changed 9d4ddffbf --base 9d4ddffbf","exit":0,"why":"green (vacuous: nothing code changed)"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/check_comments.py --changed 9d4ddffbf","exit":0,"why":"0 unmarked comments added"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/context_map.py --write","exit":0,"why":"context-map refreshed for STATE.md and the pass4/pass5 worklogs"}
-{"t":null,"stamp":"none","cmd":"uv run python scripts/rederive.py","exit":0,"why":"derived pins refreshed; commit then re-run clean/stamp"}
-{"t":null,"stamp":"none","cmd":"make log-lint","exit":0,"why":"enforced tracked logs, 0 red"}
-{"t":null,"stamp":"none","cmd":"uv run python scripts/tip_audit.py --require-tip","exit":1,"why":"96/97 checks pass; sole red stale lander receipt; 0 of 4 walls STALE"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/rederive.py (clean tree)","exit":0,"why":"pins unchanged; walls-refresh 1 of 4 stale -> re-read scenarios green 49 cases (6.2 s) at 279fdfe25; tip_stamps committed"}
+{"t":null,"stamp":"none","cmd":"make verify-static-changed BASE=9d4ddffbf (after context_map --write)","exit":0,"why":"docs-only arm: 0 python files differ, linters NOT run; 17 + 6 passed; comments 0 unmarked; context-map green"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/static_delta.py --base 9d4ddffbf","exit":0,"why":"PASS — 0 introduced, 0 pre-existing, 0 fixed"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/check_sizes.py --changed 9d4ddffbf --base 9d4ddffbf","exit":0,"why":"green (vacuous: no code changed)"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/check_comments.py --changed 9d4ddffbf","exit":0,"why":"0 unmarked comments added"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/context_map.py --check","exit":0,"why":"green — context-map.json matches this tree"}
+{"t":null,"stamp":"none","cmd":"make log-lint","exit":0,"why":"238 enforced tracked logs, 0 red"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/tip_audit.py --require-tip","exit":1,"why":"96/97 checks pass; sole red stale lander suite receipt; 0 of 4 walls STALE"}
 ```
 
-**Wall clock:** untimed (t rows null, stamp none)   **Commands:** 12   **Guarded seconds:** unknown
-**Tip at start:** 9d4ddffbf081cbb915532d63f17c871974e39d0d   **Tip at end:** final sha in the report   **Files touched:** STATE.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass5.md (+ derived pins from rederive/context-map)
+**Wall clock:** untimed (t rows null, stamp none)   **Commands:** 18   **Guarded seconds:** unknown
+**Tip at start:** 9d4ddffbf081cbb915532d63f17c871974e39d0d   **Tip at end:** final sha in the report   **Files touched:** STATE.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass5.md, evidence/context-map.json, scripts/tip_stamps.json
 
 ## 1. Where I started, and why there
 Read the pass4 review and brief: one followup only — reporting precision in STATE.md and the pass4
