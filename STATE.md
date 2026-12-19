@@ -1,7 +1,7 @@
-# STATE — lane/curated-oracles-repin-1
+# STATE — lane/curated-more-source-truth-1
 
-- Worktree /tmp/wt-cor1 from lane/curated-template-wins-fix-1 @ 29943ebb6; comparison /tmp/wt-pred8a @ 1b1fd36b5.
-- DONE: page_hashes re-pin (6 findings-only), page_compositions_baseline re-baseline (35/37 pages), variety 6 pins, why-marked comments, worklog/STATE.
-- Tests final tree: variety 11 passed 233.37 s (TDTOBS_TEST_TIMEOUT_SECONDS=0); compositions+hashes+templates 17 passed 109.78 s.
-- Checks: verify-static-changed green (3 files, 20.2 s); sizes 0 over after rederive rows 296/635; comments 0; static_delta PASS; seam 0; context-map green; rederive clean; log-lint 0 red; tip-audit 96/97 (suite_green stale, needs land-suite, same as base lane).
-- Next: commit worklog edit; context_map --write; commit context map; final sha in report.
+- Worktree /tmp/wt-more1 from lane/curated-oracles-repin-1 @ d04faa03d (corpus present).
+- DONE: legacy closing restore in book.py (close_pages before More + move_close ending; desk path keeps more_ending); test re-pin theverge 14 -> 18 with why marker; phone back-cover 17-row pin; worklog written.
+- Tests: owning files 10 passed in 670.47 s untimed (pre-code-refactor equivalent); fast book/more handle/page hashes 35 passed; composition oracle 6 passed 171.56 s; mutation proof 2 failed 16 == 17.
+- Checks: sizes 0 over (book 651/651, test 186/186); comments 0 unmarked; static_delta PASS; context-map green; rederive clean.
+- Next: commit, re-run owning files at final sha, verify-static-changed BASE=d04faa03d, seam, rederive on clean tree, worklog_lint, tip_audit.
