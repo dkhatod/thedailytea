@@ -59,6 +59,10 @@ step is an argv-position edge, so the module is `live` (reachable 359 -> 360) wi
   `TEST_DATABASE_URL` commented out, so 34 DB tests skipped and verify-changed refused exit 2
   NOT MEASURED — 11m23s for the land-check of which ~11 min were the tests that had to be thrown
   away. The DB is the prerequisites' price (`LANDING.md`), not a base question.
+- Running the 262-file land-78 selection here at all: two attempts, 9m41s (4000 MB cap killed at
+  4305 MB) + 103 s (SIGTERM at 66 s, `Error 143`), both NOT MEASURED. `make land-check`'s
+  `owner-tests` stage is that same run: six of its seven stages answer the base question in 25 s
+  total, the seventh is the machine's.
 - The 4000 MB memguard cap on a 262-file selection: the cap is a *guess* when the lake holds no
   recorded peak for those files (`cap 4000 MB guessed`), and 2923 tests on 2 workers peaked at
   4305 MB — 9m41s to a NOT MEASURED. `MEM=` is a `?=` variable and reaches `tests_cmd` through the
@@ -125,8 +129,13 @@ pins go in a sibling file, not a budget raise.
   against 8b4a44baa` in **14.2 s**, 262 of 883 selected, shadow selection 2967 nodeids — then the
   **tests stage was killed by the 4000 MB memguard cap** (peak 4305 MB, 549 s, `cap 4000 MB guessed:
   no recorded peak for 262 of 262 file(s)`, exit 137) → `exit 2 NOT MEASURED: selected test file(s)
-  produced no test result`. Static 14.2 s + tests 551.5 s = 572.4 s, wall 9m41s. Re-run with
-  `MEM=6000 TIMEOUT=1200` (evidenced).
+  produced no test result`. Static 14.2 s + tests 551.5 s = 572.4 s, wall 9m41s (evidenced).
+- Same command with `MEM=6000 TIMEOUT=1200` (static 19.4 s, 262 of 883 selected, 253 of 2923 tests
+  done at 60 s on 2 workers): the `make tests` child got **SIGTERM at 66.6 s** (`Error 143`, exit
+  -15, 0 passed / 0 failed) — no failure line in the log, and the memguard kills with -9/-6, so the
+  terminator is outside this worktree (two lanes were sharing the machine). Wall 103 s. The
+  262-file land-78 selection is **not runnable to a verdict on this machine**; land-suite in CI owns
+  it, and nothing in it failed before the kill (evidenced).
 - Effort: ~35 minutes of lane work to the first commit, ~20 more for the land-check proof
   (evidenced for the timings above, unevidenced for the effort split).
 
