@@ -1,7 +1,7 @@
 # curated-phone-layout-truth-1-pass2 — work log
 
-**Wall clock:** 2026-12-19T05:51:45-05:00 → 2026-12-19T06:20:00-05:00 (open)   **Commands:** 9   **Guarded seconds:** unknown
-**Tip at start:** aa8d97899   **Tip at end:** (this commit)   **Files touched:** 10
+**Wall clock:** 2026-12-19T05:51:45-05:00 → 2026-12-19T06:25:00-05:00 (70 min)   **Commands:** 14   **Guarded seconds:** unknown
+**Tip at start:** aa8d97899   **Tip at end:** c74961cc9 (+ this docs commit)   **Files touched:** 12
 
 ## LOG
 
@@ -92,6 +92,11 @@ keep the explicit census numbers and the per-entity address map.
 - Owned orientation mutant `w_9999`: 1 failed in 0.16 s; restored.
 - Bundle coverage: 22 bundles, 446 non-paper owned pictures, 95 generated paper-art grounds;
   legacy-only fixture would check 14 days.
+- verify-static-changed BASE=aa8d97899: green for 7 files; static_delta PASS; seam gate passed
+  (2 seam checks executed); check_sizes --changed 0 over budget; full check_sizes 2243 files,
+  1556 budgets, 0 over budget, 29 over ceiling; check_comments --changed 0 unmarked; context-map
+  green; rederive clean fixed point; worklog_lint 0 red; tip_audit 96/97 (only suite_green
+  receipt red).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
