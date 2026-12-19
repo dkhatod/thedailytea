@@ -55,6 +55,12 @@ step is an argv-position edge, so the module is `live` (reachable 359 -> 360) wi
   sibling `harness/tests/test_verify_jobs_floor.py`. Not a ceiling raise.
 - Writing the derivation as a workflow one-liner: a `sed -n 2p` on `git log --grep` is one pipe but
   untestable on a real git fixture without copying the shell, so the tested helper won.
+- Trusting the brief's "713 commits since `main`": measured with `git rev-list --count
+  db5085eb3..746ebe584` it is **4 086** (974 first-parent) and the brief's number is not
+  reproducible by any count I tried (total, first-parent, merges, by path). Corrected in the
+  workflow comment, `LANDING.md` and both test docstrings; each edit to `LANDING.md` is a
+  `parameter-proofs` wall input, so the refresh cost 70.4 s twice (~3 min with the wall's own
+  176.8 s read).
 
 ## 5. What I could not find
 
@@ -89,6 +95,14 @@ pins go in a sibling file, not a budget raise.
 - Owning tests: 18 passed in 1.5 s; 2 red with `verify.yml` reverted to `746ebe584` (evidenced).
 - `static_delta --base 746ebe584`: 0 introduced, 4 checks (evidenced).
 - `check_comments --changed 746ebe584`: 0 unmarked (evidenced).
+- `make verify-changed BASE=746ebe584` in this lane: **green**, 17 passed, 0 failed, 0 skipped ·
+  static 17.8 s + tests 65.8 s = **86.8 s** · **selected 5 of 885** test file(s) (880 not selected,
+  none reached) · shadow selection 85 nodeids (evidenced).
+- `tip-audit --require-tip` at this tree: **96/97 checks, 1 red** — `evidence/suite_green.json`
+  read at `f3dab3b70fdc`, stale because the tree moved: the lander re-earns it (`make land-suite`
+  is forbidden in a lane); 4 of 4 walls current (evidenced).
+- `make walls-refresh`: parameter-proofs **green in 176.8 s** (17/17), scenarios **green in 8.9 s**
+  (49 cases) (evidenced).
 - Effort: ~35 minutes of lane work to the first commit, ~20 more for the land-check proof
   (evidenced for the timings above, unevidenced for the effort split).
 
