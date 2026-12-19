@@ -263,9 +263,8 @@ def _summary(kind: str, ran: Ran) -> str:
     return picked[:160]
 
 
-#: Owner-approved 18 Dec 2026 (rot #15 / pr-base-fallback-fit-1): the owner-tests whole-suite
-#: fallback measured ~995 s on a 4-vCPU PR-base runner (suite floor ~841-873 s + ~86 s other
-#: stages) > 900 s; 1200 s leaves ~205 s headroom. The other stages keep `_step`'s 900 s default.
+# why: owner-tests fallback measured ~995 s on 4-vCPU PR-base (rot #15) · owner-approved 18 Dec 2026
+# why: 1200 s leaves ~205 s headroom; other stages keep 900 s default · owner-approved 18 Dec 2026
 OWNER_TESTS_CAP = 1200
 
 
