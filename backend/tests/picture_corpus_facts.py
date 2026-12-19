@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from app.curated.contracts.facts import ItemFacts, Picture
@@ -46,18 +46,60 @@ def find_picture(pictures: dict[str, Picture], src: str) -> Picture | None:
     return pictures.get(src) or pictures.get(identity(src))
 
 
+def _item_urls(item: ItemFacts) -> set[str]:
+    urls: set[str] = set()
+    pictures = [
+        item.picture,
+        *(block.picture for block in item.body if block.kind == "image"),
+    ]
+    for picture in pictures:
+        if picture is not None:
+            urls |= _addresses_of(picture)
+    return urls
+
+
+def _entry_urls(entry: Any) -> set[str]:
+    urls: set[str] = set()
+    if entry.picture is not None:
+        urls |= _addresses_of(entry.picture)
+    if entry.banner is not None:
+        urls |= _addresses_of(entry.banner)
+    return urls
+
+
 def addresses(pool: Iterable[ItemFacts]) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for item in pool:
-        urls = {picture.url for picture in _item_pictures(item) if picture.url}
-        out[item.item_id] = urls
+        out[item.item_id] = _item_urls(item)
         for entry in item.entries:
-            out[entry.entry_id] = urls
+            out[entry.entry_id] = _entry_urls(entry)
     return out
 
 
 def owned(stated: Iterable[str], src: str) -> bool:
-    return any(provable(src, one) for one in stated)
+    return any(provable(one, src) for one in stated)
+
+
+def bundle_pools(
+    bundles: Mapping[str, dict], plans: Sequence[tuple[str, Any, Sequence[ItemFacts]]]
+) -> dict[str, Sequence[ItemFacts]]:
+    candidates: dict[str, list[Sequence[ItemFacts]]] = {}
+    for name, _plan, pool in plans:
+        candidates.setdefault(name, []).append(pool)
+    out: dict[str, Sequence[ItemFacts]] = {}
+    for name, bundle in bundles.items():
+        wanted = set(bundle["items"])
+        match = next(
+            (
+                pool
+                for pool in candidates.get(name, ())
+                if wanted <= {item.item_id for item in pool}
+            ),
+            None,
+        )
+        assert match is not None, f"no corpus pool composes the bundle {name}"
+        out[name] = match
+    return out
 
 
 def shape_ratio(style: Style, picture: Picture) -> float:

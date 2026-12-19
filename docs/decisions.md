@@ -353,3 +353,19 @@ was considered and rejected (cpu_s +4 %). Unchanged on the owner's instruction: 
 `TIMEOUT 600`, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and the backend job's
 `timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves 40 min tight is
 a follow-up, not edited here.
+
+**Provisional — the colophon's foot air is 12 px, not 26 (19 December 2026).**
+`COLOPHON_FOOT_AIR_PX` in `backend/app/curated/flow/furniture/colophon.py` is 12 px: at 26 px
+the colophon's next owners row did not fit column 1 and poured onto a nearly empty following page
+(the baseline owning run measured the a4 back page p41 at 113 px of empty sheet and
+`quiet-2026-11-10` a4 printed four pages); at 12 px the row fits and the record stays above the
+folio. `backend/tests/test_curated_back_page_geometry.py` is green on the change. Composing the
+cheap days with `COLOPHON_FOOT_AIR_PX` 12 vs 26 moves 3 of 6 plans — `quiet-2026-11-10` a4
+`pages[2]` colophon (4 -> 3 pages, `reading_order`), `watching-2026-11-15` a4 `pages[6]`
+colophon, and `watching-2026-11-15` phone `pages[8]` and `pages[9]` colophon
+(`reading_order`) — and no non-colophon page; every differing primitive sits on a colophon page.
+The pins were re-written with `scripts/page_hashes.py --write` in `backend/tests/page_hashes.json`
+(lane `curated-phone-layout-truth-1-pass2`); the oracles repin's findings-only `tried` digests
+are unchanged. **Provisional** until a rendered 100 % review of the moved colophon pages; what
+would change it is a measured back-page red that needs more foot air, which moves the owners row
+with the layout rather than raising the constant back.

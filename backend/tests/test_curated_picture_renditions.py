@@ -1,18 +1,8 @@
 """A picture states its renditions, and the flow prints the smallest one that holds the box.
 
-ADR-0116 amendment 01 (D148, YT1). The known answer first: one picture offered at four sizes,
-and a box that only one of them can hold. The four are YouTube's documented still forms, because
-that is the source that made the gap visible: a paper gave a plate 600 px and the plate printed
-the 320 px form, so the still was either soft or small and no fact said which.
-
-The three questions this file is the falsifier for:
-
-1. **the chooser**: 600 px -> `sddefault` (640), 1000 px -> `maxresdefault` (1280), 400 px ->
-   `hqdefault` (480); a frame too small for every form takes the largest.
-2. **the letterbox**: a chosen 4:3 form prints its content box, never its bars — the picture's
-   `frame` is the content, the drawn aspect is the content's, and the scale stays under 1.0.
-3. **the source**: YouTube's still states all four forms (a payload's own list wins), and a
-   picture with no ladder states no rendition on the plan.
+ADR-0116 amendment 01 (D148, YT1). Falsifiers: the chooser takes the smallest form that holds
+the box; a chosen 4:3 form prints its content box, never its bars; a payload's stated ladder wins
+and a picture with no ladder states no rendition on the plan.
 """
 
 from __future__ import annotations
@@ -243,6 +233,15 @@ def test_a_width_request_stays_inside_the_rule_s_bounds() -> None:
         2900,
     )
     assert table.exact_sized("https://example.test/a.jpg", 400) is None
+
+
+def test_ownership_rejects_a_width_the_rule_cannot_reach() -> None:
+    """`owned` asks from the item's stated address to the printed one, not the reverse."""
+    from tests.picture_corpus_facts import owned
+
+    assert owned({SUBSTACK}, SUBSTACK)
+    assert owned({SUBSTACK}, SUBSTACK.replace(",w_1456,", ",w_2900,"))
+    assert not owned({SUBSTACK}, SUBSTACK.replace(",w_1456,", ",w_9999,"))
 
 
 def a_cover(px_w: int = 230, px_h: int = 326, url: str = ANILIST) -> Picture:

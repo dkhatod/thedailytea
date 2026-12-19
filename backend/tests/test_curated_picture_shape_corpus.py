@@ -20,16 +20,11 @@ from tests.picture_corpus_facts import PAPER_ART, find_picture, pictures_by_day
 
 CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
 
-#: The legacy paper still crops a picture its facts cannot measure (DK0471 phase-1 §6).
-#: Pre-existing at the lane's base 788135a5 (28 unmeasured crops, evidence/shapes7/report.md);
-#: the merged tree prints more unmeasured pictures on the same day, so it names 35 unmeasured
-#: crops and 8 frames over budget — every one of them on the legacy fullstory-2026-11-16 paper,
-#: none on a `*-desks` paper. Owner: the shapes facts / legacy flow lane (the legacy paper
-#: retires after r11), not a re-pin: the law is right and the flow must meet it. `strict=True`
-#: so the marker fails the day the fix lands and whoever fixes it must delete the marker.
 LEGACY_UNMEASURED_CROP = (
-    "known debt: the legacy paper crops unmeasured pictures (28 at 788135a5; 35 unmeasured "
-    "crops + 8 over-budget frames on the merged tree, all on fullstory-2026-11-16 legacy)"
+    "known debt: 42 unmeasured crop overages, all on desks/refetched-desks papers "
+    "(fullstory-desks 1, live-desks 11, room-wire-desks 18, fullstory-refetched-desks 1, "
+    "live-refetched-desks 11; 0 on legacy days) out of 398 unmeasured primitives; owner: the "
+    "shapes facts / legacy flow lane, not a re-pin; strict=True fails the day the debt clears"
 )
 
 
@@ -63,9 +58,7 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
     over: list[tuple[str, int, str, float]] = []
-    unknown = 0
-    drawn = 0
-    unsized = 0
+    unknown = paper = drawn = unsized = unmeasured = 0
     for name, bundle in bundles.items():
         for frame in bundle["frames"]:
             plan = frame["plan"]
@@ -76,6 +69,7 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
                     if part.get("type") != "picture":
                         continue
                     if (part.get("src") or "").startswith(PAPER_ART):
+                        paper += 1
                         continue
                     picture = find_picture(real_pictures.get(name, {}), part.get("src") or "")
                     if picture is None:
@@ -85,16 +79,20 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
                         unsized += 1
                         continue
                     if picture.shape.unmeasured:
-                        unsized += 1
+                        unmeasured += 1
                         continue
                     drawn += 1
                     spent = crop_spent(picture, part["w_px"], part["h_px"])
                     allowed = CROP_FLOOR if picture.shape.whole else CROP_BUDGET
                     if spent > allowed:
                         over.append((name, page["n"], picture.url or "", round(spent, 4)))
-    # Every drawn picture must be found in the facts: an unmatched address would skip a frame.
     assert unknown == 0, f"{unknown} picture primitives had no shape fact"
-    assert drawn > 0
+    assert (paper, unsized, unmeasured, drawn) == (95, 6, 398, 42), (
+        paper,
+        unsized,
+        unmeasured,
+        drawn,
+    )
     assert over == [], f"{len(over)} frames crop past budget: {over[:20]}"
 
 

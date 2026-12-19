@@ -1,9 +1,7 @@
 """The cover chooser: one typed rule per family, all of it style data.
 
-The style's `covers.json` states every family: the measured facts that admit it, the
-blocks that draw it, the word the folio prints and the rank the editor gives it. This module
-measures the day, keeps the families the day admits, ranks them by their stated precedence
-and emits one typed reason for each choice. It holds no family table and no per-family branch.
+The style's `covers.json` states every family's measured facts, blocks, folio word and rank;
+this module measures the day, ranks the families it admits and emits one typed reason.
 """
 
 from __future__ import annotations
@@ -189,7 +187,9 @@ def _can_dominate(lead: ItemFacts) -> bool:
     picture = lead.picture
     if picture is None or not has_still(lead):
         return False
-    return can_dominate(picture) or of(picture).capacity.shape is None
+    capacity = of(picture).capacity
+    unsized = capacity.shape is None and capacity.px_w is None and capacity.px_h is None
+    return can_dominate(picture) or unsized
 
 
 def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:
