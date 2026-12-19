@@ -20,7 +20,7 @@ Final state (pass 2 on `5c9380315`; awaiting the last rederive + checks + report
   `check_sizes --changed` 25 files 0 over budget/ceiling; static_delta PASS; seam 0; `log-lint`
   0 red (§10 219 enforced, LOG 221 enforced); `vocab.py` 0 red; `context_map.py --check` green;
   `tip-audit --require-tip` 91/92 (the red is the lander's `suite green` receipt).
-- `verify-changed BASE=8b4a44baa` (1014 nodes) did not finish in one bounded call (902/1014 in
-  510 s, no failure printed); a detached rerun was still running at write-up. Owning tests ran
-  directly green (adoption 31, owns/measure/explain/parameter/verify/trial/worklog_lint 183,
-  census 10, explain/concepts/census/inventory 149).
+- `verify-changed BASE=8b4a44baa` selected 69 test file(s) and exited 2 NOT MEASURED: the tests
+  child hit its own timeout (exit 124; 603.7 s, 0 results). Owning tests ran directly green
+  (adoption 31, owns/measure/explain/parameter/verify/trial/worklog_lint 183, census 10,
+  explain/concepts/census/inventory 149).

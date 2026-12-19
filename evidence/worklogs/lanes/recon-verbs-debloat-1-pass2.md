@@ -71,9 +71,10 @@ scenarios 49, parity 77, sabotage **69/69 BITE**. `vocab.py` 0 red, `log-lint` 0
 `rederive.py` every pin matches, `context_map.py --check` green at the final tip. Final
 `log-lint`: §10 219 enforced, LOG 221 enforced, 0 red; `tip-audit --require-tip`: 91/92 (the one
 red is the lander's `suite green` receipt, absent on a lane), all four walls green at the stamp.
-`make verify-changed BASE=8b4a44baa` selects 1014 nodes: one bounded call reached 902/1014 in
-510 s with no failure printed and was stopped at the call ceiling; a detached rerun was still
-running at write-up (§10). Owning tests ran directly and green.
+`make verify-changed BASE=8b4a44baa` selected 69 test file(s) and exited 2 **NOT MEASURED**: the
+tests child hit its own timeout (exit 124; static 23.3 s + tests 603.7 s = 634.9 s) with 0 results;
+a first bounded call reached 902/1014 nodes in 510 s with no failure printed (§10). Owning tests
+ran directly and green.
 
 ## 5. Honest numbers
 
@@ -97,6 +98,5 @@ four old kit verbs minus `make find`.
 - `make find` / `make lake` — `not_present`: retired on this branch.
 - `make owns` / `make measure` — `not_used`: restored by this lane; their tests ran, not the pages.
 - `make search` / `make concepts` — `not_used`: `git grep` and the lane-log count answered this pass.
-- `make verify-changed` — `blocked`: 1014 selected nodes did not finish in one bounded call
-  (902/1014 in 510 s, no failure printed); a detached rerun was still running at write-up; owning
-  tests run directly.
+- `make verify-changed` — `blocked`: the tests child exited 124 (its own timeout) at 603.7 s with
+  0 results, so it printed `NOT MEASURED` (exit 2); owning tests run directly.
