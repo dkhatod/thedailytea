@@ -596,7 +596,7 @@ def _corpus_plans(
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     """One directory of captured days, each poured and edited, named for its version.
 
-    `tag` names the version in the edition id (and so the bundle's file), `preset` is the
+    `tag` names the version in the bundle key (and so the bundle's file), `preset` is the
     reader's four choices it is cut for, and `label` is the day's own movement word. Neither
     defaults to the preset's name: a preset is a reader setting, never the day's label (D132).
     """

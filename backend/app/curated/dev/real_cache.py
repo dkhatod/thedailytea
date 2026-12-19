@@ -145,7 +145,7 @@ def station_bundles(
     cuts: Any,
     desks_of: Callable[[str], tuple[dict[str, str], bool]] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Every real-day bundle the station hands to its readers, one cached entry per day."""
+    """Every real-day bundle the station hands to its readers, one cached entry per variant."""
     from app.curated.dev.bundle_keys import station_keys
 
     return {

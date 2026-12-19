@@ -16,7 +16,11 @@ def test_two_plans_sharing_a_name_get_two_bundle_keys_and_two_cached_composes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     first, second = fixture_editions()[:2]
-    corpus, refetched, measured = tmp_path / "corpus", tmp_path / "refetched", tmp_path / "measured"
+    corpus, refetched, measured = (
+        tmp_path / "corpus",
+        tmp_path / "refetched",
+        tmp_path / "measured",
+    )
     corpus.mkdir()
     (corpus / "live-2026-11-28.json").write_text("{}")
     helper = real_cache._compose_days()
@@ -52,3 +56,26 @@ def test_two_plans_sharing_a_name_get_two_bundle_keys_and_two_cached_composes(
     assert len(calls) == 2
     assert len({variant for _day, variant in calls}) == 2
     assert len(list(cache.iterdir())) == 2
+    assert set(review._unclashing(bundles, {})) == set(bundles)
+
+
+def test_corpus_plans_key_by_path_not_inner_edition_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first = tmp_path / "live-2026-11-28-repaired.json"
+    second = tmp_path / "live-2026-11-28.json"
+    for path in (first, second):
+        path.write_text("{}")
+    keys: list[str] = []
+
+    def fake_edited_day(edition: Any, tag: str, key: str = "") -> tuple[str, Any, list[Any]]:
+        keys.append(key)
+        return (f"{key}{tag}", edition, [])
+
+    monkeypatch.setattr(review, "_edition_from_path", lambda path, **_kwargs: path)
+    monkeypatch.setattr(review, "_edited_day", fake_edited_day)
+    names = [
+        name for name, _plan, _pool in review._corpus_plans(tmp_path, tag="-desks", desks=True)
+    ]
+    assert keys == [first.stem, second.stem]
+    assert names == [f"{first.stem}-desks", f"{second.stem}-desks"]
