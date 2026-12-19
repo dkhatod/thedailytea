@@ -229,7 +229,7 @@ def merge_precheck(statuses: Sequence[Any], ledger: Any, root: Path) -> list[Any
             continue
         value = found.get(one.id)
         state = value.get("state") if isinstance(value, Mapping) else None
-        if not why and state in (lo.PASSED, lo.FAILED, lo.UNKNOWN):
+        if not why and isinstance(value, Mapping) and state in (lo.PASSED, lo.FAILED, lo.UNKNOWN):
             out.append(
                 dataclasses.replace(
                     one,

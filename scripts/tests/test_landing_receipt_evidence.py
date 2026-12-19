@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -36,7 +37,7 @@ def _precheck_exits() -> dict[str, int]:
     }
 
 
-def _realistic_block(*, corpus: bool) -> dict[str, object]:
+def _realistic_block(*, corpus: bool) -> dict[str, Any]:
     statuses = lo.evaluate(
         _ledger(), {"lander:land-suite": 0, **_precheck_exits()}, corpus_on_tree=corpus
     )
