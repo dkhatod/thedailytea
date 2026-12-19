@@ -18,6 +18,9 @@
 {"t": null, "stamp": "none", "cmd": "edit docs/harness/LANDING.md outer-bound sentence; edit evidence/worklogs/lanes/slow-test-timeout-policy-1.md wall provenance rows and narrative", "exit": 0, "why": "followups 3-4"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write; make verify-static-changed BASE=72b3d20ee", "exit": 0, "why": "context-map green; static gate green for 2 changed python files; comments 0 unmarked"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=72b3d20ee; make check-sizes-changed BASE=72b3d20ee; uv run harness/bin/harness.py check --fail-on-seam --base 72b3d20ee; uv run python scripts/check_comments.py --changed 72b3d20ee", "exit": 0, "why": "static_delta PASS new 0 pre-existing 0; sizes 0 over; seam 0; comments 0 unmarked"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 1, "why": "first run red: slow-test-timeout-policy-1-pass2.md LOG lacked the opening lane start row; fixed -> 0 red"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "96/98 checks; scenario wall STALE (test_hang_guard.py, conftest.py moved 2 of 172 inputs) plus lander suite receipt"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "at 337826919: parameter-proofs 17/17 green 51.6 s, scenarios 49 green 7.0 s (2 stale walls re-read; tip_stamps.json updated)"}
 ```
 
 ## 1. Where I started, and why there
@@ -77,6 +80,8 @@ seconds and state. Test `--timeout` (not only `-o`) for session-line bugs becaus
 - Owning tests: 27 passed in 30.95 s, 246 MB peak, exit 0 — evidenced in this lane.
 - Static: verify-static-changed green for 2 changed python files; static_delta PASS new 0 pre-existing 0;
   sizes 0 over; seam 0; comments 0 unmarked — evidenced in this lane.
+- Wall refresh at 337826919: parameter-proofs 17/17 green 51.6 s and scenarios 49 green 7.0 s (2 stale
+  walls re-read; 58.6 s child time) — evidenced in this lane's `make walls-refresh` output.
 - Followup 1: land-79 first (`verify_changed TIMEOUT` propagation ~1170 s) resolves 900 vs 600 effective
   bound; conflicts 9 files with land-79 recorded for lander; 600 s memguard is the effective child bound
   at this base.

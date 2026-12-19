@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 682,
+    "documents": 683,
     "markdown_links": 395,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 299
+      "other": 300
     },
-    "orphan_bytes": 4712818,
-    "orphan_docs": 529,
+    "orphan_bytes": 4721555,
+    "orphan_docs": 530,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1121,6 +1121,7 @@
       "evidence/worklogs/lanes/size-budgets.md",
       "evidence/worklogs/lanes/size-pins-rollback-1.md",
       "evidence/worklogs/lanes/size-truth.md",
+      "evidence/worklogs/lanes/slow-test-timeout-policy-1-pass2.md",
       "evidence/worklogs/lanes/slow-test-timeout-policy-1.md",
       "evidence/worklogs/lanes/small-guards-1.md",
       "evidence/worklogs/lanes/stale-wall-stamp-signal-1.md",
