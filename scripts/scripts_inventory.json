@@ -1509,7 +1509,7 @@
         "state": "live",
         "via": "import from scripts/explain_targets.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-19"
     },
     "explain_provenance_perf": {
       "role": "library",
@@ -5078,7 +5078,7 @@
         "state": "live",
         "via": "make trial-report"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "unclaimed": {
       "role": "library",
