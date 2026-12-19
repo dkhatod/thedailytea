@@ -15,10 +15,12 @@
 {"t": "~18:05", "stamp": "derived", "cmd": "uv run python scripts/static_delta.py --base 54ecb585c", "exit": 0, "why": "static_delta PASS 0 introduced; ruff/format/pyrefly/sizes clean after ruff fixes"}
 {"t": "~18:05", "stamp": "derived", "cmd": "uv run python scripts/check_sizes.py --changed 54ecb585c; full --quiet; check_comments --changed", "exit": 0, "why": "0 over budget/ceiling; 0 unmarked comments added"}
 {"t": "~18:05", "stamp": "derived", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 54ecb585c", "exit": 0, "why": "seam gate passed for curated touched seams"}
+{"t": "~18:22", "stamp": "derived", "cmd": "make verify-static-changed BASE=54ecb585c", "exit": 0, "why": "green for 14 python files: 20 helper tests, ruff/format/pyrefly, comments 0, sizes 0 over, seam, context-map, vulture 0 new"}
+{"t": "~18:32", "stamp": "derived", "cmd": "make verify-changed BASE=54ecb585c", "exit": 2, "why": "NOT MEASURED: selected 273/891 test files (2578 nodes) from imports+pytest; tests hit the 600 s cap (exit 124) before any result; owning test files run directly green"}
 ```
 
-**Wall clock:** 2026-12-19T17:20:44-05:00 → ~18:15-05:00 (~55 min)   **Commands:** 9 named   **Guarded seconds:** ~110 s tests
-**Tip at start:** 54ecb585c   **Tip at end:** final lane commit (report names the tip sha)   **Files touched:** see git diff --name-only 54ecb585c (+ derived files)
+**Wall clock:** 2026-12-19T17:20:44-05:00 → ~18:40-05:00 (~80 min)   **Commands:** 13 named   **Guarded seconds:** ~150 s owning tests (verify-changed 600 s cap separate)
+**Tip at start:** 54ecb585c   **Tip at end:** final lane commit after wall/context-map writes (report names the tip sha)   **Files touched:** 27 (product 5 + tests/fixtures 8 + pins 5 + docs 3 + worklog/STATE 2 + new script 1 + derived context-map/concepts/inventory/reachable/size pins/wall stamps 6; exact list in `git diff --name-only 54ecb585c`)
 
 ## 1. Where I started, and why there
 Read docs/harness/HEAD.md, AGENTS.md, ADRs 0114/0121, docs/composition-engine.md, flow/band.py, flow/printed.py, flow/more_entries.py, flow/pages/page_end.py and page_end_hole.py, flow/furniture/more.py, and the prior band worklogs/reviews. The production station compose (page_png/cached_compose with the warm picture cache) of fullstory-2026-11-16 phone at base 54ecb585c is 40 pages; p9 has slack_px 344 and no band. Direct compose has 28 pages p9 slack 53. The More pages (p36/37) hold 9 rows in primitives, rids and refs; `PrintedIds.of_pages` includes them, so `fill_last_page` blocks every band candidate and every form refuses `no_line_fits`. Main's p9 printed `From More · 3` but also duplicated those three stories on More p31/p32 (no once truth).
@@ -62,7 +64,8 @@ Delete the `band_paper` withheld-facts helper (done) and keep the 26 synthetic b
 - Nine integration tests rewritten to real compose: 19 passed in 4.82 s (evidenced); synthetic + truth group 34 passed in 98.87 s (evidenced); new strip/once test + production p9/a4 test 2 passed in 6.62 s (evidenced).
 - Mutations: A block More offers -> integration 5 failed/14 passed + production p9 failed (evidenced); B no-op strip -> synthetic strip test failed + production p9 `once.twice band,rundown` failed (evidenced).
 - Pins: page_hashes 4/6 moved -> written, 6/6 match; page_compositions baseline was red at base (same moved page keys reproduced at 54ecb585c), refreshed via tracked writer, 2 nights match.
-- Static: static_delta PASS 0/0/0 after ruff; check_sizes 0 over budget/ceiling; comments 0 unmarked; seam gate pass.
+- Static: verify-static-changed BASE=54ecb585c green (14 files, 20 helper tests, ruff/format/pyrefly, comments 0, sizes 0 over, seam, context-map, vulture 0 new); static_delta PASS 0/0/0; check_sizes 0 over budget/ceiling; log-lint 0 red; tip-audit 97/98 (only stale lander suite receipt) 0/4 walls stale; rederive clean 0/4 walls after each derived refresh.
+- Scoped test gate gap: make verify-changed BASE=54ecb585c selected 273/891 files (2578 nodes) by imports+pytest and hit the 600 s cap (exit 124) -> exit 2 NOT MEASURED, 0 results; owning groups were run directly green instead (19 integration, 34 synthetic+truth, 2 new, pin tests).
 
 ## Ambition and reframe
 - **Altitude:** beyond making the p9 test green, the outcome is that the paper's gap fill and its once truth are one product rule on real material: a From More band fills fullstory phone p9 (344 px -> 18 px) and a4 p11 from More's own leftovers, while the taken row leaves More so no story prints twice; the fixture-withholding hack is retired instead of hiding the seam.
