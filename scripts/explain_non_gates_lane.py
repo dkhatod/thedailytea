@@ -10,8 +10,8 @@ one tuple). It exists for the reason those did: the owner table sat **1 line** u
 compressing a row, and a wall that recurs is a missing seam, not bad luck.
 
 The line between the tables is **what a lane reaches for beside its editor**: the verbs that
-answer "does this already exist / where does this string appear / what does this setting change" -
-`search`, `config`, and `concepts` - the premise
+answer "does this already exist / where is it measured / where does this string appear / what
+does this setting change" - `measure`, `search`, `config`, and `concepts` - the premise
 check it arrives holding (`brief-check`), the reports over what the harness has measured
 about itself - the test-value queue (`test-taxonomy`) and the second number (`escapes`) - and
 the probes that answer with evidence on a seeded pool rather than a verdict (`pictures-probe`).
@@ -142,6 +142,14 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
             "a reading, not a gate: thresholds stay reported until ≥12 judged landings "
             "(records/studies/escape-evaluation-2026-12-16.md), so exit 0 covers both `K of N` "
             "and NOT MEASURED; exit 2 only refuses an argument the tool cannot honour"
+        ),
+    ),
+    NonGate(
+        target="measure",
+        does="what states a number about a noun, with `file:line` and one runnable command",
+        because=(
+            "the answer is the table, not the code: exit 2 means the noun matched none of the four "
+            "derived sources; a gate would promise a red on a noun nothing measures"
         ),
     ),
     NonGate(

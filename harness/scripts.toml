@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 205
+ceiling = 209
 measured = "2026-12-18"
 
 [scripts]
@@ -85,6 +85,7 @@ escapes = { role = "view", owner = "lake" }
 evidence = { role = "view", owner = "harness" }
 explain = { role = "view", owner = "harness" }
 explain_brief = { role = "library", owner = "harness" }
+explain_discovery_pages = { role = "library", owner = "harness" }
 explain_gate_audit = { role = "library", owner = "harness" }
 explain_gate_instruments = { role = "library", owner = "harness" }
 explain_gate_lane = { role = "library", owner = "harness" }
@@ -143,6 +144,7 @@ life = { role = "view", owner = "harness" }
 life_derive = { role = "library", owner = "harness" }
 life_sources = { role = "library", owner = "harness" }
 makefile_census = { role = "library", owner = "harness" }
+measure = { role = "view", owner = "harness" }
 measure_printed = { role = "probe", owner = "corpus" }
 mem_profile = { role = "view", owner = "lake" }
 migrate = { role = "probe", owner = "product" }
@@ -154,6 +156,8 @@ ops = { role = "probe", owner = "harness" }
 ops_page = { role = "library", owner = "harness" }
 ops_queue = { role = "library", owner = "harness" }
 ops_types = { role = "library", owner = "harness" }
+owns = { role = "view", owner = "harness" }
+owns_index = { role = "library", owner = "harness" }
 page_end = { role = "view", owner = "composition" }
 page_hashes = { role = "probe", owner = "composition" }
 page_png = { role = "probe", owner = "composition" }

@@ -385,16 +385,16 @@ GATE_ENTRIES: tuple[Entry, ...] = (
     ),
     Entry(
         name="verify-changed-subject-verb",
-        guard=f"{VERIFY_CHANGED_TESTS}::test_an_unclear_subject_names_the_search_verb",
+        guard=f"{VERIFY_CHANGED_TESTS}::test_an_unclear_subject_names_the_index_verb",
         target=VERIFY_CHANGED,
         find="    if len(areas) > 1:\n",
         replace="    if len(areas) > 0:  # sabotaged: one area is a subject too\n",
         gate=f"uv run pytest {VERIFY_CHANGED_TESTS}"
-        "::test_an_unclear_subject_names_the_search_verb -q",
-        expect="'make search TERM=' not in",
-        note="a change spread over areas has no subject in this view and the search verb is named; "
+        "::test_an_unclear_subject_names_the_index_verb -q",
+        expect="'make owns TERM=' not in",
+        note="a change spread over areas has no subject in this view and the index verb is named; "
         "a change in one area has one, and naming the verb there sends the reader to "
-        "`make search TERM=` for nothing.",
+        "`make owns TERM=` for nothing.",
     ),
     Entry(
         name="verify-changed-plan-before-refusal",

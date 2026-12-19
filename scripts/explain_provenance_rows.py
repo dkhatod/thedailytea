@@ -314,6 +314,32 @@ PROVENANCE: tuple[Provenance, ...] = (
         "point instead of running it, and no workflow or `verify-*` calls it (LAW-QUEUE 71) - "
         "manual with 0, so it enters the deletion queue",
     ),
+    Provenance(
+        "measure",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make measure TERM=spreads` "
+        "and needs a line of the table (valid) plus the exit 2 that names the topics for a noun "
+        "nothing measures (invalid), so that row is both invoker and reader. Nothing else consumes "
+        "the table: `scripts/tests/test_measure.py` reads it, which its own module and its own "
+        "tests never count. The reader that matters is a lane asking what prints a number about "
+        "a noun -- two blind lanes paid 25 and 38 minutes apiece for that answer -- and that "
+        "reader is not code this tree can count",
+    ),
+    Provenance(
+        "owns",
+        "none",
+        1,
+        "gate:selftest",
+        declared="`harness/selftest.toml`'s `[[instrument]]` row runs `make owns TERM=enlarge` and "
+        "needs a line of the table (valid) plus the exit 2 that names the words it does hold when "
+        "no TERM is given (invalid), so that row is both invoker and reader. Nothing else consumes "
+        "the table: `scripts/tests/test_owns.py` reads it, which this row's convention never "
+        "counts. The reader that matters is a lane in its first ten minutes -- four blind lanes "
+        "paid 6, 8, 20 and 25 minutes for this answer -- and that reader is not code this tree "
+        "can count",
+    ),
     Provenance("mttc", "none", 1, "manual"),
     Provenance("mutation-score", "evidence/mutation", 0, "manual"),
     Provenance(

@@ -88,8 +88,8 @@ narrow set too. On the 88-orphan population each flip is 1.1 points and **0 flip
 be below half. The labels are judgements, not measurements; the criterion is the defence, and the
 IR column now shows what each view reads (one pattern per store in `evidence/projection/census.py::IR`;
 `views_without_ir: 0`). Two specific corrections from applying the criterion to the old 22:
-`scripts/measure.py` and `scripts/owns.py` (both retired 18 Dec with their targets) required an
-argument and were **one-offs**, not views; and 5 views (`reds`, `reviews`, `claims`, `lanes`, `reachable`) are found by the printer leg, not by the renderer-name rule —
+`scripts/measure.py` and `scripts/owns.py` require an argument (`make measure TERM=`,
+`make owns TERM=`) and are **one-offs**, not views; and 5 views (`reds`, `reviews`, `claims`, `lanes`, `reachable`) are found by the printer leg, not by the renderer-name rule —
 which is why the name rule alone undercounted the page population.
 
 ## 2. The four page tools — four different kinds of "a page"
@@ -400,7 +400,7 @@ wall's certificate `STALE`; the lane that moves it re-reads and signs that wall 
 | `scripts/lanes.py` | | ● | | |
 
 Also in wall inputs (not in the table above): `scripts/adoption.py`, `scripts/denominator.py`,
-`scripts/trial_report.py`, `harness/core/capacity_report.py` → parameter-proofs;
+`scripts/owns.py`, `scripts/trial_report.py`, `harness/core/capacity_report.py` → parameter-proofs;
 `scripts/ops.py` → scenarios + parity; `harness/scenarios/run.py` → scenarios;
 `scripts/edition_reel/loop.py` → scenarios + parity.
 

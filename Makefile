@@ -1306,6 +1306,28 @@ TERM ?=
 .PHONY: concepts
 concepts:
 	uv run python scripts/concepts.py $(ARGS)
+
+# --- Which module owns this word, and what is it called there (`scripts/owns.py`) ---
+# `make measure` answers "which command prints a number about it"; this answers the other question
+# four blind lanes each lost 6-25 minutes to: "which file owns this concept, and what is it called
+# there?" The lane's own words: "the vocabulary is split across four files with no map - the refusal
+# is in `flow/picture_width.py`, the vocabulary in `contracts/picture_scale.py`, the rate in
+# `styles/magazine/pictures.json`, the re-check in `critic/rules/picture.py`, and none of them
+# greps for 'enlarge'." Every row is derived on the run from five sources (contracts, the critic
+# rule registry, decision functions, constants and style rows, and the tests that assert them) with
+# `file:line`, the identifier it is called by there, and the kind of ownership -- no hand-written
+# map. A word with no contract owner also gets the tree's own word for it: the words written on the
+# same prose line anywhere in `backend/app` (a shared line is the tree's claim that two words name
+# one thing, and the row prints that line, so a reader can disagree), which is how a reader's
+# `enlarge` reaches `contracts/picture_scale.py`, whose words are `upscaled` and `max_factor`. A
+# word nothing owns exits 2 and names the nearest words the index does hold, never a green empty
+# table.
+#   make owns TERM=enlarge            # the owners, the bridge, and no prose
+#   make owns TERM=caption ARGS=--all # every row, not the first ten
+#   make owns TERM=air ARGS=--json    # the rows as data, for a caller
+owns:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make owns TERM=<word> (e.g. enlarge)'; exit 2; }
+	uv run python scripts/owns.py "$(TERM)" $(ARGS)
 # --- The one text search (`scripts/repo_search.py`) ---
 # `make search` answers "where does this string appear", and
 # it exists because bare `rg` returned 127 in three lanes in one night while `command -v rg`
@@ -1323,6 +1345,17 @@ concepts:
 search:
 	@test "$(origin TERM)" = "command line" || { echo 'usage: make search TERM=<pattern>'; exit 2; }
 	uv run python scripts/repo_search.py "$(TERM)" $(ARGS)
+
+# --- Which command prints a number about this noun (`scripts/measure.py`) ---
+# This answers the other half of the two blind lanes' failure: the prose is findable in a minute and
+# the *measurement* cost 25 and 38 minutes, because nothing mapped a domain noun to the reporter
+# that prints a number about it. Every row is derived on the run -- a `__main__` module printing a
+# number, a critic rule id, a command in the index, or the test that pins the number -- so there is
+# no hand-written map to rot. An unknown noun exits 2 and names the topics the index does hold,
+# never a green empty table.
+measure:
+	@test "$(origin TERM)" = "command line" || { echo 'usage: make measure TERM=<noun> (e.g. spreads)'; exit 2; }
+	uv run python scripts/measure.py "$(TERM)" $(ARGS)
 
 # --- Search truth: is a search's silence an answer, or a blind spot? ---------------------------
 # On 15 Dec a blind lane searched for a phrase, got nothing, and spent five minutes re-running with

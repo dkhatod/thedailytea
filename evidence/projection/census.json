@@ -1002,6 +1002,29 @@
    "why": "claims + receipts + events.jsonl -> lifecycle numbers"
   },
   {
+   "module": "scripts/measure.py",
+   "found_by": "renderer",
+   "functions": [
+    "render"
+   ],
+   "prints": 7,
+   "targets": [
+    "measure",
+    "owns"
+   ],
+   "importers": [
+    "scripts/owns.py",
+    "scripts/owns_index.py"
+   ],
+   "ir": [
+    "index_doc"
+   ],
+   "lines": 653,
+   "tool": "",
+   "cls": "one-off",
+   "why": "argument (TERM=) over the measure index (INDEX_DOC)"
+  },
+  {
    "module": "scripts/mem_profile.py",
    "found_by": "renderer",
    "functions": [
@@ -1093,6 +1116,25 @@
    "why": "the five sections of one `make ops` run (page half)"
   },
   {
+   "module": "scripts/owns.py",
+   "found_by": "renderer",
+   "functions": [
+    "render"
+   ],
+   "prints": 4,
+   "targets": [
+    "owns"
+   ],
+   "importers": [],
+   "ir": [
+    "styles"
+   ],
+   "lines": 389,
+   "tool": "",
+   "cls": "one-off",
+   "why": "argument (TERM=) over the ownership index"
+  },
+  {
    "module": "scripts/page_end.py",
    "found_by": "printer",
    "functions": [],
@@ -1125,7 +1167,7 @@
     "parameter_proofs",
     "registry"
    ],
-   "lines": 482,
+   "lines": 486,
    "tool": "",
    "cls": "view",
    "why": "proofs registry + selftest -> per-number proof"
@@ -1661,7 +1703,7 @@
     "registry",
     "taxonomy"
    ],
-   "lines": 694,
+   "lines": 696,
    "tool": "",
    "cls": "view",
    "why": "receipts lake -> per-session trial rows"
@@ -2141,9 +2183,9 @@
    ]
   },
   "selftest": {
-   "total": 73,
+   "total": 74,
    "code": 32,
-   "docs": 8,
+   "docs": 9,
    "tests": 25,
    "records": 8,
    "code_files": [
@@ -2209,8 +2251,8 @@
    ]
   },
   "tip-audit": {
-   "total": 64,
-   "code": 35,
+   "total": 65,
+   "code": 36,
    "docs": 5,
    "tests": 23,
    "records": 1,
@@ -2232,6 +2274,7 @@
     "scripts/known_reds.py",
     "scripts/land_check.py",
     "scripts/land_train.py",
+    "scripts/measure.py",
     "scripts/parameter_proofs.py",
     "scripts/projection_doc.py",
     "scripts/projection_quotes.py",
@@ -2896,7 +2939,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 54,
+   "paths": 55,
    "universe": 21,
    "command": "make parameter-proofs",
    "declared": [
@@ -2907,6 +2950,7 @@
    ],
    "path_list": [
     "Makefile",
+    "backend/app/core/upscale.py",
     "claims.jsonl",
     "docs/",
     "evidence/reds.jsonl",
@@ -3202,7 +3246,7 @@
   "universe_in_any": 35
  },
  "flags": {
-  "json": 27,
+  "json": 29,
   "brief": 0
  },
  "byte_baselines": {
@@ -3232,33 +3276,33 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 20718,
+  "explain map": 20733,
   "explain one gate": 1337,
-  "tip-audit checks": 91
+  "tip-audit checks": 92
  },
  "explain_catalogue": {
   "gates": 51,
-  "targets": 113,
+  "targets": 115,
   "with_entry": 38,
   "aliases": 2,
-  "non_gate": 73,
+  "non_gate": 75,
   "unclassified": 0
  },
  "counts": {
-  "universe": 102,
+  "universe": 104,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 94,
+  "orphans": 96,
   "views": 24,
-  "one_off": 25,
+  "one_off": 27,
   "different": 45,
   "unclassified": 0,
-  "view_share": 0.255,
+  "view_share": 0.25,
   "found_by": {
-   "renderer": 34,
+   "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 43083,
+  "orphan_lines": 44131,
   "views_without_ir": 0
  }
 }

@@ -28,6 +28,7 @@ looks like a gate and never fails on a bad number is the most expensive kind of 
 
 from __future__ import annotations
 
+from explain_discovery_pages import DISCOVERY_PAGES  # pyrefly: ignore[missing-import]
 from explain_non_gates_lane import LANE_NON_GATES  # pyrefly: ignore[missing-import]
 from explain_non_gates_probes import PROBE_NON_GATES  # pyrefly: ignore[missing-import]
 from makefile_census import NonGate  # pyrefly: ignore[missing-import]
@@ -41,6 +42,7 @@ from makefile_census import NonGate  # pyrefly: ignore[missing-import]
 # came back for the third time (`explain_non_gates_probes.py`).
 NON_GATES: tuple[NonGate, ...] = (
     *LANE_NON_GATES,
+    *DISCOVERY_PAGES,
     *PROBE_NON_GATES,
     NonGate(
         target="adoption",

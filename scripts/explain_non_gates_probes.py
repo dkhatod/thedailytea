@@ -1,8 +1,8 @@
 """The composition probes' own non-gates: `engine-ab` and `bench`.
 
 Split out of `explain_non_gates.py` at its 700-line ceiling (the same seam as
-`explain_non_gates_lane.py`: a wall that recurs is a missing splice, not bad luck). Both verbs
-are human-driven evidence runs over the composer: the answer
+`explain_non_gates_lane.py` and `explain_discovery_pages.py`: a wall that recurs is a missing
+splice, not bad luck). Both verbs are human-driven evidence runs over the composer: the answer
 is the table or the JSON they write, never the exit code, and neither decides anything about
 the tree. Nothing here is code: it is the declaration that `explain_targets.census()` reads
 through `explain_non_gates.NON_GATES`.
