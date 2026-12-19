@@ -21,7 +21,7 @@
   default 300 s deadline; a loaded-machine attempt timed out at 305 s wall with 121 s user CPU
   while load avg was ~143, then passed alone at load ~44). critic membership+rundown 35 passed 0.27 s;
   More/cover pairing/pairing returns/desk forms 42 passed 13 s; opener fast 21 passed 0.45 s;
-  desk room/editor/truth 18 passed after updating the stale exact extent expectation (9.25, D149 reads keep selector pricing); ruff check/format clean; import contracts green; make log-lint green; sizes 0 over (21 changed files).
+  desk room/editor/truth 18 passed after updating the stale exact extent expectation (9.25, D149 reads keep selector pricing); sitting [a4]+[phone] 2 passed (417.17 s / 426 s wall); book+compose_plans 36 passed after printed() only counts real feature groups; verify-static-changed green; static_delta PASS; ruff check/format clean; import contracts green; make log-lint green; context-map green; sizes 0 over (22 changed files).
 
 ## Next command
 - Wait for /tmp/brc2-deskrest.log (remaining desk flow tests incl sitting).

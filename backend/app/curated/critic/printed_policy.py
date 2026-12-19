@@ -45,6 +45,11 @@ def words_of(primitive: Primitive) -> str:
     return " ".join(parts)
 
 
+FEATURE_GROUPS = frozenset(
+    {"body", "card", "tail", "pull", "head", "notice", "feature", "wall", "tape", "exhibit", "plate"}
+)
+
+
 def _print_class(primitive: Primitive) -> str | None:
     """The print class of a primitive that names an item, or None for an index or note.
 
@@ -56,7 +61,7 @@ def _print_class(primitive: Primitive) -> str | None:
     print, which is also what the page's own feature list states.
     """
     group = group_of(primitive)
-    if group in LIST_GROUPS or group in ("note", "numbers", "air"):
+    if not group or group in LIST_GROUPS or group in ("note", "numbers", "air"):
         return None
     if group == "preview":
         return "band" if (primitive.group_id or "").startswith("preview:band") else "preview"
@@ -66,7 +71,9 @@ def _print_class(primitive: Primitive) -> str | None:
         return "rundown"
     if group in (PAIRING_GROUP, ALSO_GROUP):
         return group
-    return "features"
+    if group in FEATURE_GROUPS:
+        return "features"
+    return None
 
 
 def printed(plan: PagePlan) -> dict[str, Printed]:
