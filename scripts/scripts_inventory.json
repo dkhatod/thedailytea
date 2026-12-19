@@ -183,6 +183,7 @@
         ],
         "docs": [
           "docs/harness/HOWTO-tooling.md",
+          "docs/harness/LANDING.md",
           "docs/projection-layer-design.md"
         ],
         "ci": []
@@ -1376,6 +1377,7 @@
         "docs": [
           "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
+          "docs/harness/LANDING.md",
           "docs/harness/MAP.md",
           "docs/harness/STUDIES.md",
           "docs/projection-layer-design.md",
@@ -2263,7 +2265,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 700,
+      "lines": 698,
       "callers": {
         "make": [
           "land-check",
@@ -2306,7 +2308,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "land_gate": {
       "role": "gate",
@@ -2348,7 +2350,9 @@
         "tests": [
           "scripts/tests/test_landing_obligations.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/harness/LANDING.md"
+        ],
         "ci": []
       },
       "selftest": [],
@@ -2357,7 +2361,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": null
+      "last_change": "2026-12-19"
     },
     "land_precheck": {
       "role": "gate",
@@ -2410,7 +2414,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "land_suite_config": {
       "role": "library",
@@ -4343,7 +4347,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "seam_impact": {
       "role": "library",

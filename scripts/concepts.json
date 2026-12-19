@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1143,
-  "inline": 1501,
-  "total": 2644
+  "inline": 1502,
+  "total": 2645
  },
  "concepts": [
   {
@@ -10448,6 +10448,16 @@
    "lines": 41
   },
   {
+   "name": "hermeticity",
+   "kind": "spec",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
+   "consumers": 7,
+   "lines": 45
+  },
+  {
    "name": "connect",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/lake.py",
@@ -10686,16 +10696,6 @@
    "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
    "consumers": 3,
    "lines": 42
-  },
-  {
-   "name": "hermeticity",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
-   "consumers": 3,
-   "lines": 45
   },
   {
    "name": "lake_path_text",

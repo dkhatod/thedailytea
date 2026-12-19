@@ -890,7 +890,7 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 22,
    "targets": [
     "land-check",
     "land-suite",
@@ -900,6 +900,7 @@
    ],
    "importers": [
     "scripts/known_reds.py",
+    "scripts/land_obligations.py",
     "scripts/land_precheck.py",
     "scripts/land_train.py",
     "scripts/tests_cmd.py",
@@ -910,7 +911,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 688,
+   "lines": 698,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -2110,13 +2111,14 @@
  ],
  "consumers": {
   "explain": {
-   "total": 80,
-   "code": 45,
-   "docs": 12,
-   "tests": 19,
+   "total": 84,
+   "code": 47,
+   "docs": 13,
+   "tests": 20,
    "records": 4,
    "code_files": [
     "Makefile",
+    "harness/landing_obligations.toml",
     "harness/report/report.html",
     "harness/scripts.toml",
     "harness/selftest.toml",
@@ -2147,6 +2149,7 @@
     "scripts/fact_seeds.py",
     "scripts/instruments.py",
     "scripts/land_gate.py",
+    "scripts/land_obligations.py",
     "scripts/makefile_census.py",
     "scripts/projection_quotes.py",
     "scripts/quick.py",
@@ -2172,6 +2175,7 @@
     "scripts/tests/test_explain_setup_steps.py",
     "scripts/tests/test_explain_targets.py",
     "scripts/tests/test_facts.py",
+    "scripts/tests/test_landing_obligations.py",
     "scripts/tests/test_piped.py",
     "scripts/tests/test_projection_quotes.py",
     "scripts/tests/test_scripts_package.py",
@@ -2253,15 +2257,16 @@
    ]
   },
   "tip-audit": {
-   "total": 71,
-   "code": 38,
+   "total": 74,
+   "code": 40,
    "docs": 7,
-   "tests": 25,
+   "tests": 26,
    "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
     "Makefile",
     "harness/core/selftest.py",
+    "harness/landing_obligations.toml",
     "harness/scripts.toml",
     "harness/selftest.toml",
     "pyproject.toml",
@@ -2275,6 +2280,7 @@
     "scripts/explain_shape_steps.py",
     "scripts/known_reds.py",
     "scripts/land_check.py",
+    "scripts/land_rows.py",
     "scripts/land_suite_config.py",
     "scripts/land_train.py",
     "scripts/measure.py",
@@ -2310,6 +2316,7 @@
     "scripts/tests/test_land_train.py",
     "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
+    "scripts/tests/test_landing_obligations.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_projection_census_consumers.py",
     "scripts/tests/test_projection_quotes.py",
@@ -3310,7 +3317,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44083,
+  "orphan_lines": 44093,
   "views_without_ir": 0
  }
 }
