@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-18T17:10:00-05:00", "stamp": "observed", "why": "lane start from 7152b96ef"}
+{"t": "2026-12-18T17:10:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/repo-scaffolding-2-renames-1-pass2 /tmp/wt-rs2p2 lane/repo-scaffolding-2-renames-1", "exit": 0, "why": "base worktree"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q scripts/tests/test_check_comments.py", "exit": 1, "why": "red first: pure move and re-pointed comment tests failed 2/31"}
 {"t": null, "stamp": "none", "cmd": "make warm-compose", "exit": 0, "why": "cold 334 s; plans pickle (305 MB, 30 days) written; exit 0"}
