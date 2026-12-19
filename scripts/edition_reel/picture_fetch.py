@@ -184,7 +184,15 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
     def __init__(self, allow_loopback: bool) -> None:
         self.allow_loopback = allow_loopback
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
         target = urllib.parse.urljoin(req.full_url, newurl)
         bad = validate_url(target, allow_loopback=self.allow_loopback)
         if bad is not None:
