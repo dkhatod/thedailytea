@@ -38,10 +38,10 @@
 - Checks: verify-static-changed green for 7 files; static_delta PASS (0 new, 0 pre-existing);
   sizes 7 changed files 0 over budget/ceiling (land_obligations 680/700, land_check 699/700,
   land_rows 532/700, skip_guard 288/700); seam 0; comments 0 unmarked; context_map green;
-  rederive clean (walls 4/4 current; sabotage ok red read 71/74 with 3 BASELINE RED,
-  parameter-proofs 17/17 green, scenarios 49 cases green); tip_audit 96/97 sole stale lander
-  suite receipt, walls 0 of 4 stale; log-lint 0 red; verify_changed scoped run recorded in
-  pass4 worklog.
+  rederive clean (walls 4/4 current green reads: sabotage 74/74, scenarios 49 cases,
+  parameter-proofs 17/17, parity green); tip_audit 96/97 sole stale lander suite receipt,
+  walls 0 of 4 stale; log-lint 0 red; verify_changed **green · 413 passed, 0 failed, 1 skipped ·
+  static 12.0 s + tests 343.8 s = 358.3 s · 32 of 885 files · run 20261219T134418-04c2e57add**.
 
 ## Next command (for the lander)
 - Run `make land-check BASE=<pre-merge sha> ARGS=--precheck` on the clean merged tree, commit

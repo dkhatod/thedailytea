@@ -29,10 +29,12 @@ name the two outside-receipt required gates.
 {"t":null,"stamp":"none","cmd":"uv run python scripts/context_map.py --write && --check","exit":0,"why":"green — context-map.json matches this tree (685 docs, 532 orphans)"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/tip_audit.py --require-tip","exit":1,"why":"96/97 checks pass, 1 red (sole stale lander suite receipt read at f3dab3b70); 0 of 4 walls STALE, walls 4/4 current (sabotage ok red read, parameter-proofs/scenarios/parity ok green)"}
 {"t":null,"stamp":"none","cmd":"uv run python scripts/verify_changed.py --base 18a09798b --plan","exit":0,"why":"32 attributable test files; full scoped gate row appended after its run"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/rederive.py (final clean tip)","exit":0,"why":"walls-refresh re-read sabotage green 74/74 guards bit (177.1 s) and scenarios green 49 cases (6.7 s) at 86530f51e; parameter-proofs/parity kept; every pin matches"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/verify_changed.py --base 18a09798b","exit":0,"why":"green · 413 passed, 0 failed, 1 skipped · static 12.0 s + tests 343.8 s = 358.3 s · selected 32 of 885 test file(s) · run 20261219T134418-04c2e57add"}
 ```
 
-**Wall clock:** untimed (t rows null, stamp none)   **Commands:** 22   **Guarded seconds:** unknown
-**Tip at start:** 18a09798bd05f286f979f021a6993d659b623c88   **Tip at end:** final sha in the report   **Files touched:** scripts/land_rows.py, scripts/land_obligations.py, scripts/land_check.py, scripts/tests/test_landing_obligations.py, scripts/tests/test_landing_receipt_evidence.py, scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py, docs/harness/LANDING.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, STATE.md
+**Wall clock:** untimed (t rows null, stamp none)   **Commands:** 24   **Guarded seconds:** unknown
+**Tip at start:** 18a09798bd05f286f979f021a6993d659b623c88   **Tip at end:** final sha in the report   **Files touched:** scripts/land_rows.py, scripts/land_obligations.py, scripts/land_check.py, scripts/tests/test_landing_obligations.py, scripts/tests/test_landing_receipt_evidence.py, scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py, docs/harness/LANDING.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, STATE.md, scripts/scripts_inventory.json, evidence/projection/census.json, docs/projection-layer-design.md, scripts/view.py, scripts/tip_stamps.json, evidence/context-map.json
 
 ## 1. Where I started, and why there
 Read the pass4 brief, HEAD.md and the pass3 review; created the pass4 worktree from pass3 tip
@@ -78,7 +80,7 @@ No unresolved question; the one-off selection's original seventh nodeid in pass3
 so the correction states the replayable 26/6 selection rather than inventing a 25/7 one.
 
 ## 6. Where I waited
-rederive's walls-refresh re-read 3/4 walls: sabotage 237.5 s (red read 71/74, 3 BASELINE RED), parameter-proofs 68.1 s, scenarios 6.6 s (total 259.0 s measured); owning tests 14.49 s, precheck unit 1.00 s.
+rederive's walls-refresh ran twice: first re-read 3/4 walls at fee3e1c9e (sabotage red read 71/74 with 3 BASELINE RED 237.5 s, parameter-proofs 68.1 s, scenarios 6.6 s, total 259.0 s), then at final tip 86530f51e re-read sabotage green 74/74 (177.1 s) and scenarios green 49 cases (6.7 s, total 244.1 s); verify_changed 358.3 s; owning tests 14.49 s; precheck unit 1.00 s.
 
 ## 7. What I would delete, and what I would keep
 Delete the vague "<7 scratch cases>" shorthand in worklogs (replaced by exact `-k`); keep the
@@ -93,7 +95,7 @@ not the artifact — is the trust anchor.
 - Precheck unit selection 26/6 in 1.00 s (evidenced); owning tests 68 passed 14.49 s (evidenced);
   pass3's 25/7 was unreplayable (evidenced by collect-only 32 tests and the 26/6 run).
 - Mutation counts 1/1/2/1 failed (evidenced by the runs above).
-- Static/delta/sizes/comments/seam/tip-audit/log-lint results above (evidenced by the commands in LOG); verify_changed plan names 32 test files (evidenced); full scoped run row appended after it finishes.
+- Static/delta/sizes/comments/seam/tip-audit/log-lint results above (evidenced by the commands in LOG); verify_changed green 413 passed, 0 failed, 1 skipped in 358.3 s over 32 selected files (run 20261219T134418-04c2e57add, evidenced); final walls reads sabotage 74/74 green, scenarios 49 green, parameter-proofs 17/17 green, parity green (evidenced by rederive/tip_audit).
 - Time saved/lost: not measured beyond the two-minute stale-`pyc` dead end (unevidenced).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
