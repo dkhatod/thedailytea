@@ -2939,8 +2939,8 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 55,
-   "universe": 21,
+   "paths": 56,
+   "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
     "harness/parameter_proofs.toml",
@@ -2997,6 +2997,7 @@
     "scripts/impact.py",
     "scripts/lanes.py",
     "scripts/law_check.py",
+    "scripts/owns.py",
     "scripts/parameter_inputs.py",
     "scripts/parameter_inputs_escape_rate.py",
     "scripts/parameter_inputs_pages.py",
@@ -3007,7 +3008,7 @@
    ]
   },
   "scenarios": {
-   "paths": 171,
+   "paths": 172,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3150,6 +3151,7 @@
     "scripts/edition_reel/tests/test_page_shots.py",
     "scripts/edition_reel/verdict_draft.py",
     "scripts/evidence.py",
+    "scripts/explain_discovery_pages.py",
     "scripts/explain_non_gates.py",
     "scripts/explain_non_gates_lane.py",
     "scripts/explain_non_gates_probes.py",
@@ -3243,7 +3245,7 @@
     "scripts/verify_tally.py"
    ]
   },
-  "universe_in_any": 35
+  "universe_in_any": 36
  },
  "flags": {
   "json": 29,
