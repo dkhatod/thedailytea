@@ -119,12 +119,16 @@ before the stamp commit. Put the stamp commit's real sha in STATE, not a nicknam
 ## Ambition and reframe
 
 *(Added in pass5 after review of pass4 found this section absent from the tracked pass4 blob; the
-work it describes is what pass4 actually did, recovered from its diff and commands.)*
+work it describes is what pass4 actually did, recovered from its diff and commands. Pass6 reworded
+the Altitude bullet to the auditable claim and re-signed scenarios.)*
 
 - **Altitude — the outcome:** the next reviewer re-derives nothing. Every provenance claim names
   the exact commit (`9c7d2eb36`, `9c24e08e7`, `b07129852`, `2c6b0267f`), not a nickname, and the
-  wall receipt (`scripts/tip_stamps.json` inputs digest) is the outside judge the author cannot
-  hand-edit.
+  wall receipt (`scripts/tip_stamps.json`) is auditable: `tip_stamps.current` recomputes the input
+  digest at HEAD and at the stamp sha, so a hand-edited sha or digest reds STALE; `tip_audit.walls`
+  accepts the recorded green state — the signer's word, not independent re-execution; independent
+  wall runs are separate evidence. *(Reworded in pass6: an earlier "cannot hand-edit" overstated
+  enforcement — `scripts/tip_stamps.json` is tracked and writable.)*
 - **Depth — the method:** raw git relationships, not prose: `git diff --name-only 9c7d2eb36..9c24e08e7`
   = 6 files; `git diff --name-only b07129852..9c24e08e7` = `STATE.md` + `evidence/context-map.json`
   only; the affected wall refreshed by clean-tree `rederive.py` (never a hand-edited stamp), with the

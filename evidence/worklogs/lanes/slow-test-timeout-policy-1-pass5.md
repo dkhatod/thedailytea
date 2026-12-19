@@ -1,7 +1,7 @@
 # slow-test-timeout-policy-1-pass5 — work log
 
 **Wall clock:** 2026-12-19T11:56:00-05:00 → 2026-12-19T12:20:00-05:00 (~24 min)   **Commands:** see LOG   **Guarded seconds:** unknown
-**Tip at start:** bb02f29b7   **Tip at end:** final sha in the report (this worklog commit + clean-tree rederive stamp commit follow)   **Files touched:** STATE.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass4.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass5.md, evidence/context-map.json, scripts/tip_stamps.json
+**Tip at start:** bb02f29b7   **Tip at end:** 8d903f63aa995f64840a505b38fa4f67bfb0f3b5   **Files touched:** STATE.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass4.md, evidence/worklogs/lanes/slow-test-timeout-policy-1-pass5.md, evidence/context-map.json, scripts/tip_stamps.json
 
 ## LOG
 
@@ -51,6 +51,9 @@ re-read was `~9 s` (sections 4, 6, 9) while the committed receipt `scripts/tip_s
 
 ## 3. Decisions, and what decided them
 
+- *(Pass6 followup: the header `Tip at end` above is now the real pass5 branch tip
+  `8d903f63aa995f64840a505b38fa4f67bfb0f3b5`, replacing the pass5 placeholder; this file is a
+  scenarios wall input, so that edit was re-signed by the pass6 clean-tree rederive.)*
 - Pass4 worklog `Tip at end` set to `bb02f29b7`, the real pass4 branch tip (short sha per house
   style); `Tip at start` `9c24e08e7` and the 5-file `Files touched` list unchanged.
 - Added `## Ambition and reframe` to the pass4 worklog, grounded in what pass4 actually did:
