@@ -152,9 +152,10 @@ walk chose `news@display_page` (0.179, `entry` **0.5**, 7 pages); the skip fell 
 (0.474, `entry` **0.0**, 8 pages). The family is now gated, not skipped: `flow/template_offers.py::template_offers`
 probes each desk with the composer's own fit rule and `arrange.walked` composes only the fitting
 alternatives to the first-fit template (`quiet-2026-11-10` phone 1 offered name vs 4 format names;
-`watching-2026-11-15` a4 3 vs 4; `nopictures-2026-11-13` a4 0 vs 4). The template offer still counts in
-the allowance denominator once, so `layout.candidate_budget` keeps its bound (watching a4 bound 2 at
-pre-`d8aec9326`, `746ebe584` and with the gate). Measured (this lane): cheap-day hash check 3 runs × 6
+`watching-2026-11-15` a4 3 vs 4; `nopictures-2026-11-13` a4 0 vs 4). The blind `templates_for(seed)`
+format names × scale steps still count in the allowance denominator once, so
+`layout.candidate_budget` keeps its bound (watching a4 bound 2 at pre-`d8aec9326`, `746ebe584` and
+with the gate). Measured (this lane): cheap-day hash check 3 runs × 6
 plans: pre-`d8aec9326` 3.4–3.7 s, skip 0.9–1.1 s, gated 1.1–1.4 s; gate probe 0.08 s over all 28
 corpus day/frame calls; post-fix cheap-day plans identical to pre-`d8aec9326` apart from `params.tried`
 (`4da91b33b`). The 16 December study stays true for its five warm issues — their 400 composes printed

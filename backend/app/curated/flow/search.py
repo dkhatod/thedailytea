@@ -119,9 +119,9 @@ def templates(
 ) -> tuple[Candidate, PagePlan, Rank]:
     """The templates that beat the first fit, one department at a time.
 
-    `offers` is `deskflow.template_offers`: the per-desk names that can actually change the
-    printed page. When the caller passes none (a direct caller building an incumbent by hand),
-    the format's whole order is tried as before.
+    `offers` is `flow/template_offers.py::template_offers`: the per-desk names that can actually
+    change the printed page. When the caller passes none (a direct caller building an
+    incumbent by hand), the format's whole order is tried as before.
     """
     candidate, composed, candidate_rank = incumbent
     chosen: Mapping[str, str] = {}

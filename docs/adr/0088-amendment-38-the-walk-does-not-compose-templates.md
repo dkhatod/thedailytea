@@ -73,12 +73,13 @@ display page beside the still hero).
    `nopictures-2026-11-13` a4: 0 vs 4). `search.templates` with no `offers` keeps the format's
    whole order for direct callers that build an incumbent by hand (`test_curated_crown.py`,
    `test_curated_budget.py`).
-2. **The offer still counts in the budget denominator, once.** `arrange.walked` adds the template
-   offer's would-be composes (offered names × scale steps) to `composed_calls`, keeping the
-   allowance `int(composed_calls × 0.10)` and therefore `layout.candidate_budget`'s bound unchanged
+2. **The template family still counts in the budget denominator, once.** `arrange.walked` adds the
+   blind `templates_for(seed)` format names × scale steps (4 on quiet phone, 12 on heavy phone,
+   not the offered names) to `composed_calls`, keeping the allowance
+   `int(composed_calls × 0.10)` and therefore `layout.candidate_budget`'s bound unchanged
    from `d8aec9326` (watching a4 bound 2 at `1b1fd36b5`, `746ebe584` and with the gate). Template
    composes record their candidate identity and cost through `offered_compose` without charging
-   `composed_calls` again, so the family's offer is charged once, not once as an offer and once as
+   `composed_calls` again, so the family is charged once, not once as an offer and once as
    work performed. Pruning or gating a family must not shrink an unrelated search:
    `docs/decisions.md` (14 December 2026) rules that a budget is an input, never a percentage of
    work performed.
