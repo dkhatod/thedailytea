@@ -224,6 +224,198 @@
       "hunk": 1,
       "why": "Both pr-base-static-green-1 and the merged tree fix the same E501 long docstring line; retained the already-merged wording `(owner tests)` (same truth, one line) instead of the lane's wrapped `(the owner tests by the diff)`, so the wrap-only hunk was dropped by hand reconciliation.",
       "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/base-reds-curated-2-pass2",
+      "path": "backend/app/curated/editor/desk_plan.py",
+      "why": "Merged editor/desk_plan.py differs from lane tip only by scaffolding's .plan -> .edition_plan import rename; hunks 3/4/7 match generic brace/cuts lines from an incoming branch behind base (line-based false positive).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/base-reds-curated-2-pass2",
+      "path": "backend/app/curated/flow/composition.py",
+      "why": "Lane's palette_for_look import moved to .plan_assemble by scaffolding; merged composition imports palette_for_look from plan_assemble and keeps mark_batch_items/replace_desk_pages from route_item_pages.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/base-reds-curated-2-pass2",
+      "path": "backend/app/curated/flow/page_end.py",
+      "why": "Scaffolding renamed flow/page_end.py to flow/pages/page_end.py; all five lane hunks (EditorialPlan, band_pool.desk_offer_ids, PrintedIds, blocked set and blocked arg) are merged at the new path.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/base-reds-curated-2-pass2",
+      "path": "backend/app/curated/flow/reading_front.py",
+      "why": "Merged reading_front.py is byte-identical to lane tip (git diff empty); hunks 3/4 are generic `)` line-based false positives from an incoming branch behind base.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/base-reds-curated-2-pass2",
+      "path": "backend/app/curated/flow/route_item_pages.py",
+      "why": "Lane's `from .plan import desk_of_group` became `from .plan_assemble import desk_of_group` after scaffolding's rename; same symbol kept.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/base-reds-curated-2-pass2",
+      "path": "backend/tests/test_curated_stories_phase2.py",
+      "why": "Lane's docstring hunk was dropped in the lane10 merge conflict and restored in commit 128c097e3; merged test keeps probes imports and the docstring, 402 lines at lane-9's 402 budget.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/ci-land-78-reds-1",
+      "path": "backend/app/services/picture_passes.py",
+      "why": "Line-based false positive at merge 45f518ff7: lane 1 moved the same `if not passes.cutouts:` block earlier in `_state_cutout`; the merged file keeps the moved block at line 257 (one copy) and lane 2 never edited this file.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/ci-land-78-reds-1",
+      "path": "scripts/tests/test_land_check.py",
+      "why": "Line-based false positive: lane's four env-capable fake signatures are present; the audit matched the same generic `def fake(argv, *, cwd=None, timeout=None):` text in a later lane's new comments-stage test (which passes no env).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/comment-pins-rebaseline-1",
+      "path": "scripts/tests/test_land_check.py",
+      "why": "Line-based false positive at merge 8f4d13e25: lane's new test_comments_stage `def fake` is present (comments stage passes no env); an identical signature line from lane 4's older test matched the same text.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-desk-paper-truth-1",
+      "path": "backend/tests/test_curated_variety.py",
+      "why": "Line-based false positive at merge 8715b170d (incoming lane forked at 8b4a44baa behind floor): merged test_curated_variety.py matches lane/curated-desk-paper-truth-1 tip except scaffolding's dev->probes import rename; all hunks present.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/app/curated/flow/arrange.py",
+      "why": "Scaffolding renamed flow/arrange.py to flow/settle/arrange.py; the lane's template-family walk and docstring hunks are merged there (reopened ADR 38 wording kept, walk import updated to candidate_walk); test_curated_walk_templates covers it.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/app/curated/flow/search.py",
+      "why": "Scaffolding renamed flow/search.py to flow/candidate_walk.py; lane's template_offers re-export, offers parameter, templates_for loop and docstring are merged there with path/import updates.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/app/curated/flow/template_offers.py",
+      "why": "Scaffolding renamed flow/templates.py to flow/page_templates.py; merged template_offers imports page_templates as templates so the restored template-family gate works after the rename.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/app/curated/flow/walk_compose.py",
+      "why": "Scaffolding renamed flow/search.py to flow/candidate_walk.py; merged walk_compose imports ComposeAt from candidate_walk (same symbol).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/tests/test_curated_template_wins.py",
+      "why": "Scaffolding renamed dev to probes; merged test imports app.curated.probes.review (same CORPUS and one_day_edition).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/tests/test_curated_walk_templates.py",
+      "why": "Docstring path updated to candidate_walk.template_offers/templates; both test cases are kept and pass against candidate_walk and settle.arrange.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/owner-tests-cap-1200-1",
+      "path": "docs/decisions.md",
+      "why": "Floor's fuller owner-tests note already records the same 1200 s cap decision and the env propagation added by ci-land-78; the lane's duplicate paragraph was not repeated.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/owner-tests-cap-1200-1",
+      "path": "scripts/land_precheck.py",
+      "why": "Same sentence re-wrapped: merged land_precheck.py keeps the floor's line break with identical content ('step caps (900 s default, 1200 s owner-tests) are untouched. What this cannot see, by construction').",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/owner-tests-cap-1200-1",
+      "path": "scripts/tests/test_land_check_workers.py",
+      "why": "Floor + ci-land-78 already pin the env-capable fake and OWNER_TESTS_CAP_ENV assertion in test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap; the lane's older non-env fake hunk was replaced by the HEAD version instead of duplicated.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/recon-verbs-debloat-1-pass2",
+      "path": "docs/lanes.md",
+      "why": "Lane removed the stale `make find pays it identically` clause from the old paragraph; the merged file applies the same removal to floor's newer paragraph (concept-index rebuild sentence kept, make find retired).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/recon-verbs-debloat-1-pass2",
+      "path": "harness/selftest.toml",
+      "why": "`make find` is retired by this lane; merged selftest.toml keeps scaffolding's `where` instrument and drops `find`, with instruments matching Makefile targets (vocab and test_tool_inventory green).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/recon-verbs-debloat-1-pass2",
+      "path": "scripts/explain_non_gates_lane.py",
+      "why": "Merged docstring/table keeps measure, search, config, concepts and adds scaffolding's where; the find NonGate is dropped with the retired make find target.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/recon-verbs-debloat-1-pass2",
+      "path": "scripts/tests/test_projection_census.py",
+      "why": "Lane's hard-coded selftest line pin was replaced by scaffolding's live `toml_lines.index` assertion for the same trap line numbers; the property is identical and no assertion weakened.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/flow/candidate_walk.py",
+      "why": "Scaffolding's local templates_for in candidate_walk was dropped in favour of the single owner flow/template_offers.py::templates_for restored by curated-template-wins; candidate_walk re-exports it so callers are unchanged.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/flow/deskflow.py",
+      "why": "Lane's inline PageFiller(..., template=page_templates.TEMPLATES[0], ...) is replaced by the identical shared helper template_offers.filler_for(state, desk, ids) restored by curated-template-wins; same fields/template, one owner.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/flow/page_templates.py",
+      "why": "Removed the lane's header comment claiming the whole-paper search is not run (ADR-0088 am. 38) because amendment 38 was reopened 19 Dec and the template family is composed behind the eligibility gate; code unchanged.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/flow/pages/page_end.py",
+      "why": "Scaffolding's local desk_offer_ids/DeskPlan import was replaced by base-reds-curated-2-pass2's shared flow/band_pool.py::desk_offer_ids (merged file uses it at line 381); no duplicate owner, import removed.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/flow/settle/arrange.py",
+      "why": "Scaffolding's older docstring claiming the template family is not composed was replaced by curated-template-wins' reopened walk wording with the renamed path flow/candidate_walk.py; code matches reopened ADR 38.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/vulture_whitelist.py",
+      "why": "Comment-only conflict with floor's already-updated whitelist wording; the merged whitelist has the same functional entries as lane10 plus __getattr__ for lazy flow packages; vulture ratchet 439 current / 0 new and comment gate green.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "harness/selftest.toml",
+      "why": "Scaffolding's find instrument is dropped with the retired make find target while its where instrument is kept; selftest instruments match Makefile targets.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "scripts/concept_families.py",
+      "why": "Kept floor's richer plan/memo example and updated its stale path to curated/flow/plan_assemble.py (scaffolding's band example is equivalent; the plan and memo words keep the report's scope).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "scripts/explain_non_gates_lane.py",
+      "why": "Kept scaffolding's where NonGate in the docstring/table and dropped find NonGate with the retired make find target; target list matches Makefile/explain_targets.",
+      "date": "2026-12-19"
     }
   ]
 }
