@@ -3,7 +3,8 @@
 Reports only; it moves nothing. A family is two or more members sharing the last word of their
 name — components by CamelCase (`Card`: `ReaderCard.svelte`, `SourceCard.svelte`) and Python
 modules by the last `_`-separated word of the filename stem (`plan`: `composition/plan.py`,
-`curated/editor/plan.py`, `curated/flow/plan_assemble.py`; `memo`: `breaks_memo.py`, `render_memo.py`). A
+`curated/editor/plan.py`, `curated/flow/plan_assemble.py`; `memo`: `breaks_memo.py`,
+`render_memo.py`). A
 shared word is the question "does this already exist?" that no lane can ask until it knows
 the word.
 
