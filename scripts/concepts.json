@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1138,
-  "inline": 1509,
-  "total": 2647
+  "shared": 1141,
+  "inline": 1511,
+  "total": 2652
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 212,
+   "consumers": 214,
    "lines": 310
   },
   {
@@ -1888,6 +1888,16 @@
    "lines": 50
   },
   {
+   "name": "Edition",
+   "kind": "class",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "Edition",
+   "area": "backend/curated",
+   "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
+   "consumers": 12,
+   "lines": 28
+  },
+  {
    "name": "FitCode",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1948,14 +1958,14 @@
    "lines": 88
   },
   {
-   "name": "Edition",
+   "name": "RundownGroup",
    "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "Edition",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "RundownGroup",
    "area": "backend/curated",
-   "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
+   "purpose": "One of the paper's sections, in the order the paper prints them.",
    "consumers": 11,
-   "lines": 28
+   "lines": 15
   },
   {
    "name": "render_primitives",
@@ -1988,12 +1998,12 @@
    "lines": 40
   },
   {
-   "name": "RundownGroup",
+   "name": "Placement",
    "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "RundownGroup",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "Placement",
    "area": "backend/curated",
-   "purpose": "One of the paper's sections, in the order the paper prints them.",
+   "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
    "consumers": 10,
    "lines": 15
   },
@@ -2036,16 +2046,6 @@
    "purpose": "The picture's own tones: the four printed colours unchanged, plus measured clusters.",
    "consumers": 9,
    "lines": 27
-  },
-  {
-   "name": "Placement",
-   "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "Placement",
-   "area": "backend/curated",
-   "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
-   "consumers": 9,
-   "lines": 15
   },
   {
    "name": "Refusal",
@@ -2958,6 +2958,16 @@
    "lines": 23
   },
   {
+   "name": "printed_cost",
+   "kind": "function",
+   "path": "backend/app/curated/editor/modes.py",
+   "symbol": "printed_cost",
+   "area": "backend/curated",
+   "purpose": "What this item spends of the sitting, from the words its mode prints.",
+   "consumers": 5,
+   "lines": 13
+  },
+  {
    "name": "printed_words_by_item",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -3566,16 +3576,6 @@
    "purpose": "What an episode says about its place in its series (§5, \"previously\").",
    "consumers": 4,
    "lines": 26
-  },
-  {
-   "name": "printed_cost",
-   "kind": "function",
-   "path": "backend/app/curated/editor/modes.py",
-   "symbol": "printed_cost",
-   "area": "backend/curated",
-   "purpose": "What this item spends of the sitting, from the words its mode prints.",
-   "consumers": 4,
-   "lines": 13
   },
   {
    "name": "printed_ids",
@@ -4374,6 +4374,16 @@
    "symbol": "by_name",
    "area": "backend/curated",
    "purpose": "The template the plan names, or None when the style has no template by that name.",
+   "consumers": 3,
+   "lines": 3
+  },
+  {
+   "name": "by_weight",
+   "kind": "function",
+   "path": "backend/app/curated/editor/order.py",
+   "symbol": "by_weight",
+   "area": "backend/curated",
+   "purpose": "Features in importance order, which is not the reading order (design §12.2).",
    "consumers": 3,
    "lines": 3
   },
@@ -5498,6 +5508,16 @@
    "lines": 12
   },
   {
+   "name": "ReadCandidate",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/reads.py",
+   "symbol": "ReadCandidate",
+   "area": "backend/curated",
+   "purpose": "One story a desk could open with: its weight and its printed minutes, if priced.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "Report",
    "kind": "class",
    "path": "backend/app/curated/critic/report.py",
@@ -6048,16 +6068,6 @@
    "lines": 178
   },
   {
-   "name": "by_weight",
-   "kind": "function",
-   "path": "backend/app/curated/editor/order.py",
-   "symbol": "by_weight",
-   "area": "backend/curated",
-   "purpose": "Features in importance order, which is not the reading order (design §12.2).",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "byline_close_line",
    "kind": "function",
    "path": "backend/app/curated/facts/body_chrome.py",
@@ -6136,6 +6146,16 @@
    "purpose": "Every section and rule the style declares must name things that exist.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "choose_reads",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/reads.py",
+   "symbol": "choose_reads",
+   "area": "backend/curated",
+   "purpose": "The strongest priced stories that fit the allowance and the desk's reading room.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "choose_treatment",
@@ -7436,6 +7456,16 @@
    "purpose": "Whether a heading is the page's rail title, not the article's own section head.",
    "consumers": 2,
    "lines": 11
+  },
+  {
+   "name": "read_allowance",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/reads.py",
+   "symbol": "read_allowance",
+   "area": "backend/curated",
+   "purpose": "How many reads this desk may open with: the edition shape's own numbers (D150/D151).",
+   "consumers": 2,
+   "lines": 24
   },
   {
    "name": "reading_front",
