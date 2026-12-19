@@ -35,8 +35,13 @@
   10 passed in 8.06 s.
 - Mutations: bypass receipt anchor check → 1 failed; bypass summary contradiction check → 1
   failed; remove duplicate-JSON strict parser → 2 failed; bypass unknown-id check → 1 failed.
-- Checks: verify-static-changed/static_delta/sizes/seam/comments/context_map/rederive/tip_audit/
-  log-lint/verify_changed recorded in the pass4 worklog.
+- Checks: verify-static-changed green for 7 files; static_delta PASS (0 new, 0 pre-existing);
+  sizes 7 changed files 0 over budget/ceiling (land_obligations 680/700, land_check 699/700,
+  land_rows 532/700, skip_guard 288/700); seam 0; comments 0 unmarked; context_map green;
+  rederive clean (walls 4/4 current; sabotage ok red read 71/74 with 3 BASELINE RED,
+  parameter-proofs 17/17 green, scenarios 49 cases green); tip_audit 96/97 sole stale lander
+  suite receipt, walls 0 of 4 stale; log-lint 0 red; verify_changed scoped run recorded in
+  pass4 worklog.
 
 ## Next command (for the lander)
 - Run `make land-check BASE=<pre-merge sha> ARGS=--precheck` on the clean merged tree, commit

@@ -17,10 +17,22 @@ name the two outside-receipt required gates.
 {"t":null,"stamp":"none","cmd":"mutation B: bypass summary contradiction check -> pytest -k self_contradicting","exit":1,"why":"1 failed: summary.failed=1 accepted on PASSED statuses"}
 {"t":null,"stamp":"none","cmd":"mutation C: drop duplicate-key JSON parser -> pytest -k duplicate_json_keys","exit":1,"why":"2 failed: duplicate artifact and receipt keys accepted"}
 {"t":null,"stamp":"none","cmd":"mutation D: bypass unknown-id check -> pytest -k unknown_duplicate","exit":1,"why":"1 failed: ghost-obligation accepted"}
+{"t":null,"stamp":"none","cmd":"git commit -m 'fix(landing): anchor precheck receipt, refuse contradictions, name outside gates'","exit":0,"why":"f4165f536 code, tests, docs, worklog, STATE"}
+{"t":null,"stamp":"none","cmd":"uv run ruff format <7 changed python files>","exit":0,"why":"2 files reformatted; first verify-static-changed had E501 wrap in test_land_suite_scope then format diff in test_landing_receipt_evidence"}
+{"t":null,"stamp":"none","cmd":"make verify-static-changed BASE=18a09798b","exit":0,"why":"green for 7 file(s) against 18a09798b"}
+{"t":null,"stamp":"none","cmd":"make log-lint","exit":0,"why":"237 enforced tracked logs, 0 red"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/rederive.py","exit":0,"why":"updated scripts_inventory.json, evidence/projection/census.json, docs/projection-layer-design.md, scripts/view.py; walls-refresh re-read 3/4 at fee3e1c9e (sabotage ok red 71/74, 3 BASELINE RED; parameter-proofs 17/17 green; scenarios 49 cases green), commits fee3e1c9e + 483e10c53"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/static_delta.py --base 18a09798b","exit":0,"why":"PASS — 0 new, 0 pre-existing"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/check_sizes.py --changed 18a09798b --base 18a09798b","exit":0,"why":"7 changed files, 0 over budget/ceiling; land_obligations 680/700, land_check 699/700, test_land_check 658/700, test_landing_obligations 648/700"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/check_comments.py --changed 18a09798b","exit":0,"why":"0 unmarked comments added"}
+{"t":null,"stamp":"none","cmd":"uv run python harness/bin/harness.py check --fail-on-seam --base 18a09798b","exit":0,"why":"no seam touches detected"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/context_map.py --write && --check","exit":0,"why":"green — context-map.json matches this tree (685 docs, 532 orphans)"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/tip_audit.py --require-tip","exit":1,"why":"96/97 checks pass, 1 red (sole stale lander suite receipt read at f3dab3b70); 0 of 4 walls STALE, walls 4/4 current (sabotage ok red read, parameter-proofs/scenarios/parity ok green)"}
+{"t":null,"stamp":"none","cmd":"uv run python scripts/verify_changed.py --base 18a09798b --plan","exit":0,"why":"32 attributable test files; full scoped gate row appended after its run"}
 ```
 
-**Wall clock:** untimed (t rows null, stamp none)   **Commands:** 10   **Guarded seconds:** unknown
-**Tip at start:** 18a09798bd05f286f979f021a6993d659b623c88   **Tip at end:** pending   **Files touched:** scripts/land_rows.py, scripts/land_obligations.py, scripts/land_check.py, scripts/tests/test_landing_obligations.py, scripts/tests/test_landing_receipt_evidence.py, scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py, docs/harness/LANDING.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, STATE.md
+**Wall clock:** untimed (t rows null, stamp none)   **Commands:** 22   **Guarded seconds:** unknown
+**Tip at start:** 18a09798bd05f286f979f021a6993d659b623c88   **Tip at end:** final sha in the report   **Files touched:** scripts/land_rows.py, scripts/land_obligations.py, scripts/land_check.py, scripts/tests/test_landing_obligations.py, scripts/tests/test_landing_receipt_evidence.py, scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py, docs/harness/LANDING.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass3.md, evidence/worklogs/lanes/landing-obligation-ledger-1-pass4.md, STATE.md
 
 ## 1. Where I started, and why there
 Read the pass4 brief, HEAD.md and the pass3 review; created the pass4 worktree from pass3 tip
@@ -66,7 +78,7 @@ No unresolved question; the one-off selection's original seventh nodeid in pass3
 so the correction states the replayable 26/6 selection rather than inventing a 25/7 one.
 
 ## 6. Where I waited
-No waits ≥ 30 s; owning tests 14.49 s, precheck unit 1.00 s.
+rederive's walls-refresh re-read 3/4 walls: sabotage 237.5 s (red read 71/74, 3 BASELINE RED), parameter-proofs 68.1 s, scenarios 6.6 s (total 259.0 s measured); owning tests 14.49 s, precheck unit 1.00 s.
 
 ## 7. What I would delete, and what I would keep
 Delete the vague "<7 scratch cases>" shorthand in worklogs (replaced by exact `-k`); keep the
@@ -81,6 +93,7 @@ not the artifact — is the trust anchor.
 - Precheck unit selection 26/6 in 1.00 s (evidenced); owning tests 68 passed 14.49 s (evidenced);
   pass3's 25/7 was unreplayable (evidenced by collect-only 32 tests and the 26/6 run).
 - Mutation counts 1/1/2/1 failed (evidenced by the runs above).
+- Static/delta/sizes/comments/seam/tip-audit/log-lint results above (evidenced by the commands in LOG); verify_changed plan names 32 test files (evidenced); full scoped run row appended after it finishes.
 - Time saved/lost: not measured beyond the two-minute stale-`pyc` dead end (unevidenced).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
