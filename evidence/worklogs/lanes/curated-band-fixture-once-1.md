@@ -13,7 +13,8 @@
 ```
 
 **Wall clock:** ~15:50 → 16:40 (50 min)   **Commands:** 9 named   **Guarded seconds:** ~140 s pytest
-**Tip at start:** 0d2fa215b   **Tip at end:** see final sha below   **Files touched:** 3 tests/fixtures + STATE + this worklog
+**Tip at start:** 0d2fa215b   **Tip at end:** b47e3955e3d8f7236b8f2ed6f0be96b95520f8df   **Files touched:** 12 (3 tests/fixtures + STATE + this worklog + 7 derived: context-map, report.md/html, concepts, size_budgets, test_check_sizes_write_tree pin, tip_stamps)
+**Commits (8):** 17767ff29, b953140a6, 7e1cdf0ab, f63b20772, e5415d81e, d11983150, 08f5e9d39, b47e3955e
 
 ## 1. Where I started, and why there
 Read docs/harness/HEAD.md, AGENTS.md, curated-desk-paper-truth-1-pass2 review/brief, the two failing test files,
