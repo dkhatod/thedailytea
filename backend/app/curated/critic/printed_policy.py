@@ -46,7 +46,19 @@ def words_of(primitive: Primitive) -> str:
 
 
 FEATURE_GROUPS = frozenset(
-    {"body", "card", "tail", "pull", "head", "notice", "feature", "wall", "tape", "exhibit", "plate"}
+    {
+        "body",
+        "card",
+        "tail",
+        "pull",
+        "head",
+        "notice",
+        "feature",
+        "wall",
+        "tape",
+        "exhibit",
+        "plate",
+    }
 )
 
 
