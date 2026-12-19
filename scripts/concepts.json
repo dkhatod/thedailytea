@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1142,
-  "inline": 1519,
-  "total": 2661
+  "shared": 1145,
+  "inline": 1526,
+  "total": 2671
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 224,
+   "consumers": 226,
    "lines": 207
   },
   {
@@ -1354,8 +1354,18 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 217,
+   "consumers": 219,
    "lines": 310
+  },
+  {
+   "name": "Reason",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "Reason",
+   "area": "backend/curated",
+   "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
+   "consumers": 211,
+   "lines": 32
   },
   {
    "name": "load_style",
@@ -1368,23 +1378,13 @@
    "lines": 9
   },
   {
-   "name": "Reason",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "Reason",
-   "area": "backend/curated",
-   "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 210,
-   "lines": 32
-  },
-  {
    "name": "EditorialPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 124,
+   "consumers": 125,
    "lines": 235
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 97,
+   "consumers": 100,
    "lines": 77
   },
   {
@@ -1404,7 +1404,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 94,
+   "consumers": 96,
    "lines": 346
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 89,
+   "consumers": 90,
    "lines": 45
   },
   {
@@ -1434,7 +1434,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 59,
+   "consumers": 60,
    "lines": 3
   },
   {
@@ -1444,7 +1444,7 @@
    "symbol": "CuratedModel",
    "area": "backend/curated",
    "purpose": "The base of every contract model: frozen, no extras, no coercion.",
-   "consumers": 56,
+   "consumers": 57,
    "lines": 4
   },
   {
@@ -1454,7 +1454,7 @@
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
-   "consumers": 48,
+   "consumers": 49,
    "lines": 51
   },
   {
@@ -1468,6 +1468,16 @@
    "lines": 2
   },
   {
+   "name": "Entry",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "Entry",
+   "area": "backend/curated",
+   "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
+   "consumers": 39,
+   "lines": 26
+  },
+  {
    "name": "Context",
    "kind": "class",
    "path": "backend/app/curated/critic/rules/base.py",
@@ -1476,16 +1486,6 @@
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
    "consumers": 38,
    "lines": 49
-  },
-  {
-   "name": "Entry",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "Entry",
-   "area": "backend/curated",
-   "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 37,
-   "lines": 26
   },
   {
    "name": "Item",
@@ -1518,6 +1518,16 @@
    "lines": 25
   },
   {
+   "name": "make_plan",
+   "kind": "function",
+   "path": "backend/app/curated/editor/edition_plan.py",
+   "symbol": "make_plan",
+   "area": "backend/curated",
+   "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
+   "consumers": 30,
+   "lines": 165
+  },
+  {
    "name": "height_of",
    "kind": "function",
    "path": "backend/app/curated/flow/measure/block_layout.py",
@@ -1526,16 +1536,6 @@
    "purpose": "A block's height: the deepest bottom any of its parts reaches.",
    "consumers": 29,
    "lines": 3
-  },
-  {
-   "name": "make_plan",
-   "kind": "function",
-   "path": "backend/app/curated/editor/edition_plan.py",
-   "symbol": "make_plan",
-   "area": "backend/curated",
-   "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
-   "consumers": 29,
-   "lines": 165
   },
   {
    "name": "Feature",
@@ -1564,8 +1564,18 @@
    "symbol": "style_document",
    "area": "backend/curated",
    "purpose": "The named style as plain data, for a caller that breaks one field.",
-   "consumers": 25,
+   "consumers": 26,
    "lines": 8
+  },
+  {
+   "name": "DeskPlan",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "DeskPlan",
+   "area": "backend/curated",
+   "purpose": "A desk's ordered ownership and references into the global plan.",
+   "consumers": 24,
+   "lines": 26
   },
   {
    "name": "sized",
@@ -1578,14 +1588,14 @@
    "lines": 170
   },
   {
-   "name": "DeskPlan",
+   "name": "FormDirection",
    "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "DeskPlan",
+   "path": "backend/app/curated/contracts/form_grammar.py",
+   "symbol": "FormDirection",
    "area": "backend/curated",
-   "purpose": "A desk's ordered ownership and references into the global plan.",
+   "purpose": "One selected route's five decisions, with one reason per decision.",
    "consumers": 23,
-   "lines": 26
+   "lines": 16
   },
   {
    "name": "Ledger",
@@ -1618,14 +1628,14 @@
    "lines": 14
   },
   {
-   "name": "FormDirection",
+   "name": "Palette",
    "kind": "class",
-   "path": "backend/app/curated/contracts/form_grammar.py",
-   "symbol": "FormDirection",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "Palette",
    "area": "backend/curated",
-   "purpose": "One selected route's five decisions, with one reason per decision.",
+   "purpose": "The resolved colours of the edition.",
    "consumers": 22,
-   "lines": 16
+   "lines": 52
   },
   {
    "name": "PictureCapacity",
@@ -1648,14 +1658,14 @@
    "lines": 11
   },
   {
-   "name": "Palette",
+   "name": "Primitive",
    "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "Palette",
+   "path": "backend/app/curated/contracts/block_language.py",
+   "symbol": "Primitive",
    "area": "backend/curated",
-   "purpose": "The resolved colours of the edition.",
+   "purpose": "One part of a block.",
    "consumers": 21,
-   "lines": 52
+   "lines": 345
   },
   {
    "name": "score",
@@ -1666,16 +1676,6 @@
    "purpose": "The judge `flow.compose` is handed: seven numbers about the whole edition, then the form and cover shares and minus the sequence cost (design §4.1).",
    "consumers": 21,
    "lines": 39
-  },
-  {
-   "name": "Primitive",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/block_language.py",
-   "symbol": "Primitive",
-   "area": "backend/curated",
-   "purpose": "One part of a block.",
-   "consumers": 20,
-   "lines": 345
   },
   {
    "name": "StoredVersion",
@@ -1698,6 +1698,16 @@
    "lines": 49
   },
   {
+   "name": "contrast_ratio",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "contrast_ratio",
+   "area": "backend/curated",
+   "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
+   "consumers": 18,
+   "lines": 8
+  },
+  {
    "name": "Length",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -1716,16 +1726,6 @@
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
    "lines": 180
-  },
-  {
-   "name": "contrast_ratio",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "contrast_ratio",
-   "area": "backend/curated",
-   "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
-   "consumers": 17,
-   "lines": 8
   },
   {
    "name": "Candidate",
@@ -1948,6 +1948,16 @@
    "lines": 62
   },
   {
+   "name": "render_primitives",
+   "kind": "function",
+   "path": "backend/app/curated/flow/measure/block_layout.py",
+   "symbol": "render_primitives",
+   "area": "backend/curated",
+   "purpose": "Measure a run of primitives, optionally inside a stated box (a page shape's row).",
+   "consumers": 12,
+   "lines": 30
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/critic/geometry.py",
@@ -1978,14 +1988,14 @@
    "lines": 15
   },
   {
-   "name": "render_primitives",
+   "name": "compile_effects",
    "kind": "function",
-   "path": "backend/app/curated/flow/measure/block_layout.py",
-   "symbol": "render_primitives",
+   "path": "backend/app/curated/flow/composition_effects.py",
+   "symbol": "compile_effects",
    "area": "backend/curated",
-   "purpose": "Measure a run of primitives, optionally inside a stated box (a page shape's row).",
+   "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
    "consumers": 11,
-   "lines": 30
+   "lines": 105
   },
   {
    "name": "Extent",
@@ -2028,16 +2038,6 @@
    "lines": 3
   },
   {
-   "name": "compile_effects",
-   "kind": "function",
-   "path": "backend/app/curated/flow/composition_effects.py",
-   "symbol": "compile_effects",
-   "area": "backend/curated",
-   "purpose": "One measured part or drawn picture becomes a plan primitive with its effects.",
-   "consumers": 10,
-   "lines": 105
-  },
-  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2046,6 +2046,16 @@
    "purpose": "The share of the picture's frame the reader's `cover` crop shows at its focal.",
    "consumers": 10,
    "lines": 25
+  },
+  {
+   "name": "EntryTitles",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "EntryTitles",
+   "area": "backend/curated",
+   "purpose": "The title variants the source stated for a next entry, and no others.",
+   "consumers": 9,
+   "lines": 6
   },
   {
    "name": "PicturePalette",
@@ -2148,16 +2158,6 @@
    "lines": 8
   },
   {
-   "name": "EntryTitles",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "EntryTitles",
-   "area": "backend/curated",
-   "purpose": "The title variants the source stated for a next entry, and no others.",
-   "consumers": 8,
-   "lines": 6
-  },
-  {
    "name": "PictureScale",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_scale.py",
@@ -2166,6 +2166,16 @@
    "purpose": "One placed picture's scale, written on the plan next to its box.",
    "consumers": 8,
    "lines": 28
+  },
+  {
+   "name": "PrimitiveRef",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/page_plan.py",
+   "symbol": "PrimitiveRef",
+   "area": "backend/curated",
+   "purpose": "A primitive's address in the plan, used to state the document order.",
+   "consumers": 8,
+   "lines": 5
   },
   {
    "name": "Provenance",
@@ -2306,16 +2316,6 @@
    "purpose": "The numbers the crop law trusts a subject by, and the measurement each came from.",
    "consumers": 7,
    "lines": 26
-  },
-  {
-   "name": "PrimitiveRef",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/page_plan.py",
-   "symbol": "PrimitiveRef",
-   "area": "backend/curated",
-   "purpose": "A primitive's address in the plan, used to state the document order.",
-   "consumers": 7,
-   "lines": 5
   },
   {
    "name": "ask",
@@ -2526,6 +2526,16 @@
    "purpose": "The pieces one page prints, in reading order.",
    "consumers": 6,
    "lines": 31
+  },
+  {
+   "name": "chord_for",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "chord_for",
+   "area": "backend/curated",
+   "purpose": "Mix one stated art colour into a night, an accent and a readable ink.",
+   "consumers": 6,
+   "lines": 28
   },
   {
    "name": "content_size",
@@ -2856,16 +2866,6 @@
    "purpose": "The edition's one record: one decision per move, built once from the plan and facts.",
    "consumers": 5,
    "lines": 81
-  },
-  {
-   "name": "chord_for",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "chord_for",
-   "area": "backend/curated",
-   "purpose": "Mix one stated art colour into a night, an accent and a readable ink.",
-   "consumers": 5,
-   "lines": 28
   },
   {
    "name": "collect_more",
@@ -6428,6 +6428,16 @@
    "lines": 39
   },
   {
+   "name": "cuts_for",
+   "kind": "function",
+   "path": "backend/app/curated/flow/cut_tables.py",
+   "symbol": "cuts_for",
+   "area": "backend/curated",
+   "purpose": "Every cut the style draws, loaded from its committed table (§2.6).",
+   "consumers": 2,
+   "lines": 3
+  },
+  {
    "name": "data_uri_px",
    "kind": "function",
    "path": "backend/app/curated/contracts/picture_facts.py",
@@ -6876,6 +6886,16 @@
    "purpose": "One part that draws something, measured at `w_px`; its place is set by `_place`.",
    "consumers": 2,
    "lines": 39
+  },
+  {
+   "name": "leaves",
+   "kind": "function",
+   "path": "backend/app/curated/flow/measure/block_layout.py",
+   "symbol": "leaves",
+   "area": "backend/curated",
+   "purpose": "The primitives that draw something, in reading order, through stacks and rows.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "lede",
@@ -7706,6 +7726,16 @@
    "purpose": "One seed per desk: the first matching route the style offers that desk.",
    "consumers": 2,
    "lines": 17
+  },
+  {
+   "name": "series_cover",
+   "kind": "function",
+   "path": "backend/app/curated/flow/composition_facts.py",
+   "symbol": "series_cover",
+   "area": "backend/curated",
+   "purpose": "The largest usable cover any item or entry states for this one franchise.",
+   "consumers": 2,
+   "lines": 10
   },
   {
    "name": "shape",
@@ -8814,7 +8844,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 33,
+   "consumers": 34,
    "lines": 88
   },
   {
