@@ -66,15 +66,23 @@ def _steps_running(fragment: str) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
-def test_a_ci_step_calls_the_floor_verb_with_a_base_computed_like_the_seam_gate() -> None:
+def test_a_ci_step_calls_the_floor_verb_with_the_last_landed_floor_as_its_base() -> None:
     workflow = _workflow()
     hits = _steps_running(FLOOR_VERB)
     assert len(hits) == 1, f"verify.yml calls {FLOOR_VERB!r} on {len(hits)} steps, not one: {hits}"
     job, step = hits[0]
     assert job == "backend", f"the floor runs in the backend job (Postgres + migrations), not {job}"
     lines = [line for line in _executed(step) if FLOOR_VERB in line]
-    assert lines == [f'{FLOOR_VERB} BASE="$COMPARE_BASE"'], (
-        f"the floor step must be the bare verb with the workflow's compare base: {lines}"
+    assert lines == [f'{FLOOR_VERB} BASE="$base"'], (
+        "the floor runs through the bare verb on one base variable — scripts/land_floor.py's "
+        f"answer, not a re-spelled check list: {lines}"
+    )
+    assert _executed(step)[0] == (
+        'base="$(uv run python scripts/land_floor.py '
+        '--compare-base "$COMPARE_BASE" --pr-base "$PR_BASE")"'
+    ), (
+        "the floor's base is derived by its one owner, scripts/land_floor.py (a PR's last landed "
+        f"floor; the PR base sha reserved for the seam gate): {_executed(step)}"
     )
     assert not step.get("continue-on-error"), "a red floor must fail the job"
     compare = str((workflow.get("env") or {}).get("COMPARE_BASE") or "")
@@ -84,7 +92,8 @@ def test_a_ci_step_calls_the_floor_verb_with_a_base_computed_like_the_seam_gate(
     )
     seam = [s for _, s in _steps_running("check --fail-on-seam")]
     assert seam and "COMPARE_BASE" in str(seam[0].get("env")), (
-        "the seam gate and the floor must read the one COMPARE_BASE expression, not two copies"
+        "the seam gate keeps the workflow's own COMPARE_BASE expression (the PR base): it asks "
+        "what *this* diff changed, not what landed since the last floor"
     )
     backend_checkout = _workflow()["jobs"]["backend"]["steps"][0]
     assert backend_checkout.get("with", {}).get("fetch-depth") == 0, (

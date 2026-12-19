@@ -1,0 +1,139 @@
+"""Which base a PR run's landing floor compares against: the last landed floor, not `main`.
+
+Owner ruling (18 Dec), measured on PR #129 at `746ebe584`: the PR's `make land-check` ran with
+`github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on `check_comments` —
+**8 389 unmarked comment(s) added since db5085eb`**, comments across the 713 commits from `main`
+that predate the why-marker rule. The land-77 receipt `8b4a44baa` is the last landed floor of the
+same tree and is green. Every case builds a real git repository in `tmp_path` and asks the one
+owner, `scripts/land_floor.py`.
+
+The walls receipt is the trap this file pins: `chore(receipt): walls green at this tree` sits
+between two land-suite receipts on this tree (`fc47ac0f1` above `8b4a44baa`), so a loose
+`^chore(receipt)` match would take a post-receipt walls refresh as the floor.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPTS = REPO / "scripts"
+for _path in (str(REPO), str(SCRIPTS)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import land_floor  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
+from harness.core import proc  # noqa: E402
+
+# why: the exact subject the lander commits, read off 746ebe584 · docs/harness/LANDING.md
+RECEIPT = "chore(receipt): land-suite green at this tree — 9065 passed, 0 failed, 602.2 s"
+# why: fc47ac0f1 sits between two land-suite receipts here, so a loose match sees it · land_floor
+WALLS = "chore(receipt): walls green at this tree — sabotage 69/69, parity 77"
+PR_BASE = "main-tip"
+BEFORE = "push-before-sha"
+
+
+def _git(cwd: Path, *args: str) -> str:
+    ran = proc.run(("git", *args), cwd=cwd, timeout=60)
+    assert ran.code == 0, f"git {' '.join(args)}: {ran.stderr}"
+    return str(ran.stdout).strip()
+
+
+def _commit(tree: Path, message: str) -> str:
+    _git(tree, "add", "-A")
+    _git(tree, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message)
+    return _git(tree, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    tree = tmp_path / "repo"
+    tree.mkdir()
+    _git(tree, "init", "-q", "-b", "main", ".")
+    _git(tree, "config", "user.email", "t@t")
+    _git(tree, "config", "user.name", "t")
+    (tree / "a.txt").write_text("one\n", encoding="utf-8")
+    _commit(tree, "base")
+    return tree
+
+
+def _receipt(tree: Path, marker: str, subject: str = RECEIPT) -> str:
+    """A commit whose subject is `subject`; `marker` is what moves the tree forward."""
+    (tree / "receipt.txt").write_text(f"{marker}\n", encoding="utf-8")
+    return _commit(tree, subject)
+
+
+def _work(tree: Path, marker: str) -> str:
+    (tree / "work.txt").write_text(f"{marker}\n", encoding="utf-8")
+    return _commit(tree, f"feat(lane): {marker}")
+
+
+def test_a_pr_head_that_is_a_receipt_compares_with_the_receipt_below_it(repo: Path) -> None:
+    floor = _receipt(repo, "land-77")
+    _work(repo, "land-78 work")
+    _receipt(repo, "land-78")
+    base, line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
+    assert base == floor, "the PR run compares with the last landed floor, not the PR base"
+    head = f"land-check base: {floor} (last landed floor; "
+    assert line == head + f"PR base {PR_BASE} reserved for the seam gate)", line
+
+
+def test_a_pr_head_above_the_receipt_compares_with_that_receipt(repo: Path) -> None:
+    floor = _receipt(repo, "land-77")
+    _work(repo, "the lane's own commit")
+    base, _line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
+    assert base == floor, "a work commit's base is the floor it sits on, one commit further back"
+
+
+def test_a_history_with_one_receipt_falls_back_to_the_pr_base(repo: Path) -> None:
+    _receipt(repo, "the only receipt")
+    base, line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
+    assert base == PR_BASE, "with no receipt before HEAD the PR base is the only base left"
+    assert "no land-suite receipt" in line, line
+
+
+def test_a_walls_receipt_is_not_the_land_suite_floor(repo: Path) -> None:
+    floor = _receipt(repo, "land-77")
+    _receipt(repo, "walls", WALLS)
+    base, _line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
+    assert base == floor, (
+        "the walls receipt is not a land-suite floor: a land-78 head must still compare with the "
+        f"land-suite receipt below it, not with {base}"
+    )
+
+
+def test_a_repository_with_no_receipt_at_all_falls_back_to_the_pr_base(repo: Path) -> None:
+    _work(repo, "a lane branch off main with no receipt in its history")
+    base, line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
+    assert base == PR_BASE, line
+
+
+def test_a_push_run_keeps_its_before_sha(repo: Path) -> None:
+    _receipt(repo, "land-77")
+    _receipt(repo, "land-78")
+    base, line = land_floor.resolve(BEFORE, "", root=repo)
+    assert base == BEFORE, "a push run compares with the previous push, never with a receipt"
+    assert line == f"land-check base: {BEFORE} (push run: the before sha)", line
+
+
+def test_the_cli_prints_the_floor_to_stdout_and_the_line_to_stderr(repo: Path) -> None:
+    floor = _receipt(repo, "land-77")
+    _receipt(repo, "land-78")
+    ran = proc.run(
+        [
+            sys.executable,
+            str(SCRIPTS / "land_floor.py"),
+            "--compare-base",
+            PR_BASE,
+            "--pr-base",
+            PR_BASE,
+        ],
+        cwd=repo,
+        timeout=60,
+    )
+    assert ran.code == 0, ran.stderr
+    assert str(ran.stdout).strip() == floor, (ran.stdout, ran.stderr)
+    assert f"land-check base: {floor} (last landed floor" in str(ran.stderr), ran.stderr
