@@ -1,7 +1,6 @@
-# STATE — lane/curated-band-fixture-once-1-pass2
+# STATE — lane/curated-band-gap-fill-1
 
-- Base lane/curated-band-fixture-once-1 @ b47e3955e3d8f7236b8f2ed6f0be96b95520f8df in /tmp/wt-band1p2; corpus present. Skip OptMem. Docs-only truth fix; no merge/push.
-- Pass2 fixes review followup metadata precision only: `evidence/worklogs/lanes/curated-band-fixture-once-1.md` keeps its existing `## Ambition and reframe` section (lines 84-95) intact; metadata now has `Tip at end` b47e3955e3d8f7236b8f2ed6f0be96b95520f8df, Files touched 12 (3 tests/fixtures + STATE + worklog + 7 derived), and the 8 parent commit shas 17767ff29, b953140a6, 7e1cdf0ab, f63b20772, e5415d81e, d11983150, 08f5e9d39, b47e3955e.
-- Added `evidence/worklogs/lanes/curated-band-fixture-once-1-pass2.md` with LOG, checks, Ambition/reframe pointing at the untouched parent section, and review-followup note.
-- Checks: verify-static-changed BASE=b47e3955e exit 0 docs-only 0 python arm (linters NOT MEASURED; doc sweeps/context-map green after LAST write); static_delta PASS 0/0/0; check_sizes whole tree 0 over (2267 files, 1507 budgets, 29 recorded ceiling debt); check-sizes-changed vacuous docs-only; comments 0 unmarked; log-lint 0; context-map check green after last write; rederive clean 0/4 walls to re-read after clean-tree scenarios refresh; tip-audit 97/98 (only lander suite receipt stale) 0/4 walls stale.
-- Next command: review curated-band-fixture-once-1-pass2; no merge/push.
+- Base lane/curated-band-fixture-once-1-pass2 @ 54ecb585c8d05b95c18ad413f6a39d88655878fa in /tmp/wt-bandgap1; corpus present. Skip OptMem. No merge/push.
+- Owner chooses product Fix A: bands draw from real More-row/unprinted material; when banded, strip the More row so once holds; retire band_paper fixture withholding hack.
+- Approach: add printed-id authority for More-row-only ids / strip rows; page_end offers More rows to bands (blocked excludes More-row-only ids) and strips selected More rows (primitives/rids/refs) after settle, repointing refs to band page. Red-first production station compose fullstory-2026-11-16 phone p9 band + slack + once 0; rewrite 9 integration tests to real compose; synthetic/truth pins green; mutations prove band selection/strip/duplicate.
+- Next command: run red-first truth test at base; implement product; rerun owning tests.
