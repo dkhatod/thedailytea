@@ -54,10 +54,19 @@ Script `/tmp/measure-more1p2.py` over `_real_days()` + `book.compose` a4/phone:
 - `check_sizes --changed --base 1e444d6e7`: 2 changed files, 0 over (186/186, 210/212).
 - `check_comments --changed 1e444d6e7`: 0 unmarked comments added.
 - `static_delta --base 1e444d6e7`: PASS, 0 introduced.
-- `make verify-static-changed BASE=1e444d6e7`: pending context-map refresh + final re-run.
-- `tip_audit`, `log-lint`, `rederive`, `context_map`: pending.
+- `make verify-static-changed BASE=1e444d6e7`: green after context-map refresh (2 files; context-map green; vulture/import-contracts skipped as not touched).
+- `rederive`: done on clean tree at `f67e9fca0`; `parameter-proofs` green 17/17 (185.3 s), `scenarios` green 49 cases (18.6 s); stamps recorded at `f67e9fca0`.
+- `context_map --check`: green after refresh; `tip_audit`: 96/97 (only `suite_green` lander receipt red); `log-lint`: 0 red.
 - Tests: own logic unchanged from `1e444d6e7` where base lane recorded owning files 10 passed; prose
   counts were measured independently instead of re-running the 670 s suite.
+
+## 10. Tools I did not use, and why (an enum, not a feeling)
+
+- `make find`: `not_used` — brief and review named the exact files and counts.
+- `make explain`: `not_run` — checks were run directly and green/red read from output.
+- `make cost`: `not_needed` — no wide gate started; bounded scripts and rederive only.
+- `make verdict`: `not_run` — no reds beyond context-map stale, fixed by `--write`.
+- `make lanes`: `not_run` — edits confined to this lane's worktree plus the shared study note.
 
 ## Three lines for the next lane
 
