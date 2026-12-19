@@ -8,10 +8,11 @@
 {"t": "~16:08", "stamp": "derived", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_edition_shape.py backend/tests/test_curated_band_pool.py", "exit": 0, "why": "after fixture/test update: 19 passed in 4.17 s"}
 {"t": "~16:14", "stamp": "derived", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_large_band.py backend/tests/test_page_end_side_picture.py backend/tests/test_page_end_hole.py backend/tests/test_curated_desk_paper_truth.py", "exit": 0, "why": "synthetic band tests + GAP-71/72 truth pins: 29 passed in 70.64 s"}
 {"t": "~16:16", "stamp": "derived", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_watching_aired.py backend/tests/test_curated_desk_flow.py::test_every_item_prints_once_and_no_item_is_foreign", "exit": 0, "why": "watching aired + desk-flow once neighbour: 8 passed in 8.77 s"}
-{"t": "2026-12-19T16:25:12Z", "stamp": "observed", "why": "mutation proof run next; write worklog/STATE; run static/size/comment/context_map/rederive/tip_audit/log-lint"}
+{"t": "2026-12-19T16:25:12Z", "stamp": "observed", "why": "mutation proof: page_end band_for pool emptied -> 9 failed / 10 passed; restored 19 passed"}
+{"t": "2026-12-19T16:36:06Z", "stamp": "observed", "cmd": "make verify-changed BASE=0d2fa215b", "exit": 0, "why": "32 passed, 0 failed, 0 skipped · 18 s tests + 13.4 s static; static-changed, static_delta PASS, sizes 0 over, comments 0 unmarked, seam none, context-map green, log-lint 0, tip-audit 97/98 red suite only 0/4 walls stale"}
 ```
 
-**Wall clock:** ~15:50 → 16:25 (35 min)   **Commands:** 5 named   **Guarded seconds:** ~88 s pytest
+**Wall clock:** ~15:50 → 16:40 (50 min)   **Commands:** 9 named   **Guarded seconds:** ~140 s pytest
 **Tip at start:** 0d2fa215b   **Tip at end:** see final sha below   **Files touched:** 3 tests/fixtures + STATE + this worklog
 
 ## 1. Where I started, and why there
@@ -36,7 +37,7 @@ No product code was edited.
 ## 3. Decisions, and what decided them
 - Fork A, tests-only, no product rewrite, no assertion weakening. New `_band_spares` owns the clean two-sentence spare facts;
   `_with_spares` uses it and still returns a real editor plan with real spare pairings.
-- New `_band_paper(style, plan, item_facts)` withholds only the `m*` ids from the compose facts (so desk rows/More rids
+- New `band_paper(style, plan, item_facts)` withholds only the `m*` ids from the compose facts (so desk rows/More rids
   never print them), monkeypatches `page_end.fill_last_page` to identity during compose, then invokes the real fill pass once
   with the full plan/facts. The helper asserts the spares are absent from `PrintedIds.of_pages`, `page.rids`, `page.feats`
   and every non-`preview:band:` primitive, so the fixture cannot silently drift back to printed spares.
@@ -78,6 +79,7 @@ untouched: they remain the product-mechanics proof; this lane only fixes the int
 - Mutation `page_end.py:429 if False and ...` → 9 failed / 10 passed (evidenced, 4.24 s); restored 19 passed (4.12 s).
 - Synthetic band + truth pins 26 + 3 = 29 passed (evidenced, 70.64 s); watching aired + desk-flow once 8 passed (8.77 s).
 - Product observation: 14 corpus days, bands 0, unprinted eligible material 0 (evidenced by probe at base; no code change).
+- Final checks: static_delta PASS 0/0/0; check_sizes 4 changed 0 over (band_pool 108/108, edition_shape 688/688, new helper 54/700); comments 0 unmarked; seam no seam touches; context_map green; rederive every pin matches (0/4 walls to re-read); log-lint 0; tip-audit 97/98 (only suite receipt stale; 0/4 walls stale; base 0d2fa215b measured 97/100 with 2 walls already stale before lane); verify-changed 32 passed / 0 failed / 0 skipped in 35.1 s.
 
 ## Ambition and reframe
 - **Altitude:** beyond making 9 reds green, the outcome is that the band ladder still meets genuinely unprinted material while
