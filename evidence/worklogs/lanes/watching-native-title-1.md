@@ -1,7 +1,14 @@
 # watching-native-title-1 — work log
 
 **Wall clock:** 2026-12-19T11:44:45-05:00 → 2026-12-19T11:52:17-05:00 (8 min; lane-start ran after the work began)   **Commands:** 16   **Guarded seconds:** unknown
-**Tip at start:** 0d2fa215b   **Tip at end:** 0d2fa215b   **Files touched:** 23
+**Tip at start:** 0d2fa215b   **Tip at end:** 46893505f   **Files touched:** 27
+
+**Pass 2 (`watching-native-title-1-pass2`):** this pass's claims about the phone frame (§3, §11)
+were false at 46893505f: page parts built a BlockContext without the frame's type scale and the
+vertical width-fit loop decayed the leading ratio, so phone spines printed size 22.0 / line 11.0
+(overlapping glyphs in `Text.svelte`). Pass 2 passes `frame.type_scale`, preserves the stated
+vertical leading ratio with a `line_px >= size_px` floor, adds phone/a4 proofs and renders both
+refetched nights at 100%; see `evidence/worklogs/lanes/watching-native-title-1-pass2.md`.
 
 ## LOG
 
@@ -13,7 +20,7 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_page_compositions.py", "exit": 0, "why": "7 passed in 80.23 s after re-pin and generic oracle"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/page_hashes.py --write", "exit": 0, "why": "6/6 unchanged"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 0d2fa215b", "exit": 0, "why": "PASS 0/0/0"}
-{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=0d2fa215b", "exit": 0, "why": "green for 12 python files"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=0d2fa215b", "exit": 0, "why": "green for 13 python files"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly --timeout=0 <7 owning test files>", "exit": 0, "why": "80 passed in 504.39 s"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_curated_desk_room.py backend/tests/test_curated_printed_sitting_corpus.py", "exit": 0, "why": "8 passed in 178.16 s"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 0d2fa215b", "exit": 0, "why": "2 curated seam checks passed"}
@@ -147,4 +154,10 @@ that adding the next section or a custom subsection needs Python again. The chos
 page part** (a declared box of style primitives bound to typed slots on the pages a section owns), whose
 distinguishing sign is that a data-only row change moves/disables the print and a second desk/custom id
 prints with no code edit.
+
+**Pass 2 correction to §11.** The claim that "phone fits the 22 px margin because vertical fitting now
+honours box width" was not enough: at 46893505f the phone frame printed A4's 44/54 cell with a leading
+ratio that decayed to 0.5 under width-fit (22.0/11.0, h121/132), overlapping glyphs. Pass 2 makes the
+frame's own type cell real in page parts and keeps the leading ratio (phone 36/44 token; 22 px box →
+22.0/27.0 h297 and 21.5/26.0 h312, measured on both refetched nights), with rendered PNG evidence.
 

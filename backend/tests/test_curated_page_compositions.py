@@ -34,15 +34,18 @@ from app.curated.probes.review import one_day_edition
 from app.curated.styles import load_style, style_document
 from app.services.curated_compose import compose_plans
 from tests.native_title_oracle import native_title_problems
+from tests.page_compositions_baseline import (
+    COMPOSED_DESKS,
+    EXCLUDED_ROLES,
+    NIGHTS,
+    keyed_pages,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
 #: `slow`: every node here composes the owner's two measured nights through the product composer
 #: (~60 s a night, 121 s the parameter's two arms; 13 Dec 2026); no bundle cache, so every run pays.
 pytestmark = pytest.mark.slow
-
-#: The two real nights the lane names: refetched, so the native titles exist for the spine.
-NIGHTS = ("day-2026-12-01-refetched", "day-2026-11-30-refetched")
 
 #: The one stated reason. A machine without the owner's corpus skips, not reds — `private_study.py`
 #: documents the rule: `harness-local/` is the owner's scratch and is not carried by a worktree.
@@ -238,32 +241,6 @@ def test_native_titles_print_on_the_owning_section_page(name: str) -> None:
 # ------------------------------------------------------------- the whole paper keeps its pages
 
 
-#: The desks whose pages this oracle excludes: a composed desk's page is what a form draws, so a
-#: lane that touches a form moves them by design.
-COMPOSED_DESKS = ("anime", "youtube")
-
-#: The roles excluded for the same reason: the colophon prints the paper's own findings, so it MUST
-#: change when the paper states a new reason.
-EXCLUDED_ROLES = ("colophon",)
-
-
-def _keyed_pages(plan: PagePlan) -> dict[str, list]:
-    """The plan's pages keyed by their desk and their ordinal within that desk.
-
-    A page number is not a key. The oracle first keyed by page number, so a composed desk that
-    gained one page moved every later page's number and reported forty pages "moved" for one
-    desk's new page (7 December 2026). A desk prints several pages and prints them in order, so
-    `news#2` is the second News page whatever sits above it.
-    """
-    out: dict[str, list] = {}
-    seen: dict[str, int] = {}
-    for page in plan.pages:
-        key = page.desk or str(page.role)
-        seen[key] = seen.get(key, 0) + 1
-        out[f"{key}#{seen[key]}"] = [one.model_dump(mode="json") for one in page.primitives]
-    return out
-
-
 @pytest.mark.parametrize("name", NIGHTS)
 def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     """Every page a different desk owns prints exactly what it printed before this lane.
@@ -273,14 +250,15 @@ def test_only_the_composed_desk_s_pages_move(name: str) -> None:
     19 December 2026: Watching's page-part native spines (owner decision A) plus audit cluster 2
     (cover type-front `4e054d17c`, editor leads `69b90f663`/`4782502ee`, tables/facts); the
     composed desks are excluded and every other department's page is compared primitive by
-    primitive, so unnamed changes fail.
+    primitive, so unnamed changes fail. Re-pin after inspecting the moved pages with
+    `uv run python backend/tests/page_compositions_baseline.py --write`.
     """
     frozen = json.loads((Path(__file__).parent / "page_compositions_baseline.json").read_text())
     plan = _night(name)
     want_pages = frozen.get(name, {})
     moved: list[str] = []
     compared = 0
-    for key, got in _keyed_pages(plan).items():
+    for key, got in keyed_pages(plan).items():
         desk, _ordinal = key.rsplit("#", 1)
         if desk in COMPOSED_DESKS or desk in EXCLUDED_ROLES:
             continue

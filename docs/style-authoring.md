@@ -269,7 +269,10 @@ then left margin, for the first two show titles on a page:
 ```
 
 - `box` is page-space per frame; `primitives` are the plate vocabulary (`text`, `shape`,
-  `picture`, `writing_mode`, `z`, effects).
+  `picture`, `writing_mode`, `z`, effects). The part renders with the frame's own type cell
+  (`frame.type_scale`), so the phone column of a token row is what prints there; a vertical run
+  that shrinks to fit its box keeps the stated leading ratio and never sets `line_px` below
+  `size_px`.
 - `item_index` chooses among the page's distinct slotted answers in print order (default 0), so
   episodes of one show print one spine and the next part takes the next show. A part with no
   matching item prints nothing and states no finding; a printed part records `page.part`.
@@ -277,7 +280,8 @@ then left margin, for the first two show titles on a page:
   desk/source or a reader-chosen custom id uses the same row with no Python change. The
   `section.spine` type role lives in `tokens.json`; tune its size and leading there.
 - Proof: `backend/tests/test_curated_page_parts.py` (data-only move/disable, second desk/source,
-  dynamic custom section/subsection ids, duplicate and unowned mutations);
+  dynamic custom section/subsection ids, duplicate and unowned mutations, phone+A4 type cell and
+  leading on both refetched nights);
 
 ## What you may not do
 
