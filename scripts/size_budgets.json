@@ -372,7 +372,7 @@
   "backend/app/curated/flow/room_monument.py": 70,
   "backend/app/curated/flow/room_photo.py": 178,
   "backend/app/curated/flow/room_support.py": 61,
-  "backend/app/curated/flow/route_item_pages.py": 173,
+  "backend/app/curated/flow/route_item_pages.py": 183,
   "backend/app/curated/flow/route_pages.py": 67,
   "backend/app/curated/flow/row.py": 355,
   "backend/app/curated/flow/screen_furniture.py": 202,
