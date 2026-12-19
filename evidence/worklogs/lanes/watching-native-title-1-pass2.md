@@ -1,7 +1,7 @@
 # watching-native-title-1-pass2 — work log
 
 **Wall clock:** 2026-12-19T16:38:09-05:00 → 2026-12-19T17:25:00-05:00 (47 min; worktree birth → final checks)   **Commands:** 35+   **Guarded seconds:** unknown
-**Tip at start:** 46893505f   **Tip at end:** 68aec126c (+ this worklog, the empty-page fix and rederived pins; report names the final sha)   **Files touched:** 19 (13 hand-touched + 6 derived pins)
+**Tip at start:** 46893505f   **Tip at end:** fad548ea7 (+ this worklog edit and rederived pins; report names the final sha)   **Files touched:** 19 (13 hand-touched + 6 derived pins)
 **Stamp anchors:** worktree birth 16:38:09; first fix commit 16:52:12; proof+writer commit 17:01:53; context refresh 17:02:23; pins 17:03:53; wall stamps 17:04:56 (all file/git anchors, not lane-start).
 
 ## LOG
@@ -223,6 +223,12 @@ alone per reader paid twice for one paper (the pass1 page cost).
 - Related tests (evidenced): 40 passed 7.12 s (desk_forms, refusals, compose_plans, shape_layout);
   35 passed 376.57 s (anime_look, screen_print, page_prints_only, desk_flow minus 3 captured_days);
   35 passed 179.09 s (page_parts 20 + page_compositions 7 + desk_page_content 8).
+- Final-tree re-render (evidenced): page_png recomposed both nights at fad548ea7 (50.4 s + 50.3 s,
+  then cache hits 3.6/3.7 s); n1 a4+phone and n2 phone plan.json are byte-identical to the earlier
+  render, n2 a4 pages/primitives are identical and only plan findings differ (route.selected 2->1,
+  judge_comparison removed; desk_forms runs after route selection and its pages are unchanged).
+  Pixel analysis on the final PNGs gives the same cell/gap numbers (A4 44/54, phone 22/27 and 21.5/26;
+  ink cells 11/11 and 12/12; 0 rows outside; min gaps 15/17 and 7/8).
 - No rendered pages were edited or committed (PNGs live in /tmp); no secrets or content logged.
 
 ## 10. Tools I did not use, and why
