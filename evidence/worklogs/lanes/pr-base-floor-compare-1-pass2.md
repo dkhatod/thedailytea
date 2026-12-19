@@ -97,6 +97,21 @@ manual 8 / one-shot 1 / orphan 0, scripts inventory green).
 - Local proof gap (reviewer + pass-1 numbers, not reproduced green): 13.6 s static, 262 of 883
   files / 2,923 tests selected, 603.1 s Error 124; pass-1 memguard exit 137 at 549 s and Error 143
   at 66.6 s (evidenced as reported, not re-run here).
+- `make verify-changed BASE=746ebe584` at `e04959ae4` (clean tree): **green**, 20 passed / 0
+  failed / 0 skipped · static 15.2 s + tests 49.8 s = **67.5 s** · selected **5 of 885** test
+  file(s) (880 not selected, none reached) · shadow selection 88 nodeids · selection id
+  `sel-20261219T035330-0a148b55` · wall-signal 4 current (evidenced).
+- `make verify-static-changed BASE=746ebe584`: green for 6 file(s), size 6 changed 0 over
+  budget/ceiling, comments 0 unmarked, context-map green (evidenced).
+- `harness/bin/harness.py check --fail-on-seam --base 746ebe584`: exit 0, no seam touches
+  (evidenced).
+- Walls refresh detached at `73e17c247`: parameter-proofs green in **68.4 s** (17 numbers, 17
+  proved, 0 red), scenarios green in **8.0 s** (49 cases); `tip_stamps.py --signal` 4 of 4
+  current at `52b6849f1` (evidenced).
+- `rederive.py` at `52b6849f1`: every pin matches this tree (evidenced).
+- `make tip-audit ARGS=--require-tip` at `e04959ae4`: **96/97 checks**, 1 red = lander-owned
+  `evidence/suite_green.json` stale at `f3dab3b70fdc`, **0 of 4 walls STALE** (parameter-proofs
+  and scenarios at `73e17c247`, parity `56178d956`, sabotage `6be76d140`) (evidenced).
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
 - make find — not_used (the review and brief named the files; the open question was git history!)
