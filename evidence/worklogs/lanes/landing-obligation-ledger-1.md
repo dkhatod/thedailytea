@@ -17,7 +17,7 @@
 ```
 
 **Wall clock:** unobserved start -> 2026-12-19T07:45Z   **Commands:** ~45   **Guarded seconds:** unknown
-**Tip at start:** 746ebe584   **Tip at end:** (pre-worklog commit; final sha in the report)   **Files touched:** 11
+**Tip at start:** 746ebe584   **Tip at end:** 2a98aee9b (pre-worklog commit; final sha in the report)   **Files touched:** 11 code/docs + 8 derived
 
 ## 1. Where I started, and why there
 
@@ -108,6 +108,24 @@ earlier, untimed, and no minute is invented for it.
 - Whole-tree `check_comments` is red at the base (+359/+38/+24/+7): **evidenced** (command above);
   recorded UNKNOWN, not fixed by this lane.
 - Seconds saved by refusing an UNKNOWN receipt: **unevidenced** (no red landing to time).
+- Rework proof: reverting `scripts/land_check.py` to 746ebe584 reds **15 of 17** tests in
+  `test_landing_obligations.py` (0.69 s); disabling the catalogue-orphan branch reds
+  `test_meta_gate_reds_a_fake_orphan_catalogue_gate`; disabling the workflow-script orphan branch
+  reds `test_meta_gate_reds_a_fake_workflow_gate_script_and_accepts_a_covered_one`; restored tree
+  17 passed in 0.89 s: **evidenced**.
+- Lines checked at the lane tip: `verify-changed --base 746ebe584` **green** 33 test files, 396
+  passed / 0 failed / 1 skipped, static 17.2 s + tests 430.4 s = **451.1 s**; `check_sizes --changed
+  746ebe584` 8 changed files, **0 over budget** (land_check 698/700, land_obligations 667/700);
+  `static_delta --base 746ebe584` **PASS** (0 introduced after the pyrefly fix in 4c6fb15cc);
+  `context_map --check` green; `check_comments --changed 746ebe584` 0 unmarked added;
+  `harness.py check --fail-on-seam --base 746ebe584` exit 0 (doc change, no seam touch);
+  `worklog_lint` 0 red; `rederive` fixed point; `tip_stamps --signal` 4 walls current;
+  `tip_audit --require-tip` **96/97** with 0 of 4 walls stale, 0 of 4 bad, the one red being the
+  suite receipt (stale at f3dab3b70 and written before the obligations block existed — the lander's
+  `make land-suite` at the landed tree): **evidenced** (commands in the report).
+- Not run: `make land-suite` (602.2 s floor receipt), `make verify-fast` / `make verify-full`
+  (forbidden in a lane), `make instruments`, `make sabotage` outside `rederive` (run inside
+  rederive: **74/74 guards bit** green at 3b8a184f5).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
