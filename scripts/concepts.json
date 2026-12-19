@@ -2508,6 +2508,16 @@
    "lines": 24
   },
   {
+   "name": "PrintedIds",
+   "kind": "class",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
+   "area": "backend/curated",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
+   "consumers": 6,
+   "lines": 53
+  },
+  {
    "name": "RoomSpec",
    "kind": "class",
    "path": "backend/app/curated/contracts/desk_records.py",
@@ -2806,16 +2816,6 @@
    "purpose": "One size a source offers this picture at, like a `srcset` entry (ADR-0116 amendment 01).",
    "consumers": 5,
    "lines": 28
-  },
-  {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 5,
-   "lines": 53
   },
   {
    "name": "RundownMore",

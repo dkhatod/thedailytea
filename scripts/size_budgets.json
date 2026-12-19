@@ -721,7 +721,7 @@
   "backend/tests/test_curated_drawing_second_consumer.py": 244,
   "backend/tests/test_curated_drop_cap.py": 107,
   "backend/tests/test_curated_edition_blocks.py": 427,
-  "backend/tests/test_curated_edition_shape.py": 710,
+  "backend/tests/test_curated_edition_shape.py": 688,
   "backend/tests/test_curated_editor.py": 711,
   "backend/tests/test_curated_editor_corpus.py": 535,
   "backend/tests/test_curated_editor_dedup.py": 175,
