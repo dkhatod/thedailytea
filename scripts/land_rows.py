@@ -5,6 +5,9 @@ the observer recorded, never from a parsed log: the run id the observer publishe
 caller's private file (`published_run_id`), and the `runs` row joined to its `git_snapshots`
 row (`run_row`). Both are read-only, fail-soft (`None` when a row is missing, never a crash),
 and re-exported from `land_check.py` where `run_suite` and its tests read them.
+`skipped_rows` is the fail-closed non-xfail skip read routed to `skip_guard.corpus_skipped`;
+`write_precheck`/`read_precheck` own `evidence/precheck_obligations.json` tied to the tree
+digest; `receipt_refusal` derives required statuses and never trusts per-status blocking flags.
 """
 
 from __future__ import annotations

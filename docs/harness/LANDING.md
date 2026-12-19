@@ -166,17 +166,26 @@ on the tree, or corpus-gated tests skipped while the corpus is on the tree) reds
 `local_green=true` only when this report owns no blocking non-PASSED row, and `deferred: <ids>`
 names the UNKNOWN rows another landing path owns (including `required_when = "always"` rows such
 as `ci-land-check`, `comment-pins-whole-tree`, `walls-refresh-at-tip`), so a deferred row is
-never counted green as if it ran. The three precheck rows (`merge-audit`, `static-changed`,
-`doc-freshness`) PASS in the precheck report; `make land-check` lists them deferred UNKNOWN
-naming their `land-precheck:<stage>` invoker; a precheck that stops at a red stage reports
-only the rows it ran. `make land-suite` writes `obligations:
-{local_green, summary, deferred, statuses}` plus `hermeticity: {declared, present, missing,
-values}` into `evidence/suite_green.json` and refuses (exit 2, no receipt) when a blocking
-obligation is not PASSED; `suite_green` in `tip_audit` refuses a receipt with no obligations
-block, with a status missing or not one of PASSED/FAILED/UNKNOWN, or with a blocking
-UNKNOWN/FAILED — derived from the per-obligation `state`, never from the receipt's own
-`local_green`/`summary` flags, so a statusless, shortened or hand-edited receipt cannot certify
-a landing.
+never counted green as if it ran. A precheck PASSED row is persisted, not stdout-only:
+`scripts/land_precheck.py` writes `evidence/precheck_obligations.json` through
+`land_rows.write_precheck` at the end of a green or stopped precheck with the precheck
+obligations block plus the tree's content `digest`, `sha` and `writer:
+scripts/land_precheck.py`. `suite_report` merges those three statuses into the suite receipt's
+obligations; `receipt_refusal` (called by `run_suite` and `suite_green`) derives
+requiredness from the ledger and tree context and never trusts per-status `blocking` or
+`summary`/`local_green` flags: every `lander:land-suite` row required on this tree
+(`always`, and `corpus` when the corpus is present) and every `land-precheck:` row must be
+PASSED, so a zero-PASSED receipt, an `UNKNOWN` tamper with `blocking: false`, and a stale,
+missing or non-writer precheck artifact are refused naming the obligation and invoker;
+genuinely deferred other-invoker UNKNOWN rows are allowed only when those required local rows
+PASS. `make land-check` still lists the three precheck rows deferred UNKNOWN naming their
+`land-precheck:<stage>` invoker; a precheck that stops at a red stage writes only the rows it
+ran. `make land-suite` writes `obligations: {local_green, summary, deferred, statuses}` plus
+`hermeticity: {declared, present, missing, values}` into `evidence/suite_green.json` and
+refuses (exit 2, no receipt) when a blocking obligation is not PASSED or precheck evidence is
+not current; `suite_green` in `tip_audit` refuses a receipt with no obligations block, a
+status missing or not one of PASSED/FAILED/UNKNOWN, or any required local/precheck row not
+PASSED, so a statusless, shortened, hand-edited or zero-PASSED receipt cannot certify a landing.
 
 **Where the corpus and local obligations run.** `corpus-gated-quality` has `required_when =
 "corpus"` and reads `[environments] corpus = "harness-local/corpus"`. With the corpus **absent**
@@ -185,14 +194,34 @@ harness-local/corpus` with the skipped-test count beside it, not blocking — th
 record carries it. With the corpus **present**, a skipped test whose reason names one of the row's
 `skip_markers` (`private corpus`, `captured corpus`, `harness-local/corpus`, …, never `open
 corpus`) is a required obligation UNKNOWN and the receipt is not written.
-`land_rows.skipped_reasons` reads the truth run's skip rows fail-closed: no `runs` row, an
+`land_rows.skipped_rows` reads the truth run's skip rows fail-closed: no `runs` row, an
 unreadable lake, or a recorded `skipped` count that disagrees with the non-xfail skipped rows is
 `None`, and `suite_report` makes `corpus-gated-quality` UNKNOWN blocking rather than "0 skips";
-xfail rows (`reason_code == "xfail"`) are not skips and never match a skip marker.
-`lane/corpus-quality-gate-1` adds `skip_guard.corpus_skipped` (`CORPUS_RE` /
-`is_corpus_guard`) with the same skipped-not-xfail, reason-names-corpus rule; both land in the
-same train and the merge must route through that one owner (`land_rows.skipped_reasons` and
-`land_obligations.corpus_skips` are the pre-merge copy, not a second contract). The local
+xfail rows (`reason_code == "xfail"`) are never returned and never match a skip marker.
+`land_obligations.corpus_skips` routes those rows through the one owner
+`skip_guard.corpus_skipped(rows, markers)` (`CORPUS_RE` / `is_corpus_guard` plus the
+ledger's lower-cased `skip_markers`), so `open corpus` never counts and a reason matching no
+ledger marker is not a corpus skip. Merge steps with `lane/corpus-quality-gate-1`
+(`28862f65`): merge corpus first, resolve `scripts/skip_guard.py` by keeping that lane's
+`CORPUS_RE`, `is_corpus_guard` and `corpus_skipped(rows, markers=None)` (the optional ledger
+marker filter is this lane's), keep `land_rows.skipped_rows` + `land_obligations.corpus_skips`
+as the fail-closed/route pair, delete the corpus lane's fail-soft `land_rows.corpus_skipped`,
+and rederive (`scripts/context_map.py --write`, `scripts/rederive.py`). Trial-merge conflicts
+measured at this tip: 19 files against `lane/corpus-quality-gate-1` (STATE.md,
+docs/concepts.md, docs/harness/LANDING.md, docs/projection-layer-design.md,
+evidence/context-map.json, evidence/projection/census.json, harness/report/report.html,
+harness/report/report.md, harness/scripts.toml, scripts/concepts.json, scripts/land_check.py,
+scripts/land_rows.py, scripts/scripts_inventory.json, scripts/skip_guard.py,
+scripts/tests/test_check_sizes_write_tree.py, scripts/tests/test_land_check.py,
+scripts/tests/test_land_suite_scope.py, scripts/tests/test_skip_guard.py, scripts/tip_stamps.json)
+and 15 against `land/land-79` (`03e32b06a`): STATE.md, docs/concepts.md,
+docs/projection-layer-design.md, evidence/context-map.json, evidence/projection/census.json,
+harness/report/report.html, harness/report/report.md, harness/scripts.toml,
+scripts/concepts.json, scripts/land_check.py, scripts/reachable_pins.json,
+scripts/scripts_inventory.json, scripts/tests/test_check_sizes_write_tree.py,
+scripts/tests/test_script_cli_imports.py, scripts/tip_stamps.json (not `land_rows.py`;
+`scripts/land_check.py` is its digest-exclusion line, `harness/scripts.toml` is unchanged by
+this lane and conflicts from the train base). The local
 lander steps
 `comment-pins` (`uv run python scripts/check_comments.py`, the whole-tree comment pins an
 orphaned `verify-static`-only gate never ran at landing) and `walls-refresh` (`make

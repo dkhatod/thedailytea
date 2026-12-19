@@ -46,6 +46,10 @@ uv run python scripts/land_precheck.py --base <pre-merge sha>
 make land-check BASE=<pre-merge sha> ARGS=--precheck
 ```
 
+At the end of a green or stopped run it persists the precheck obligations block as
+`evidence/precheck_obligations.json` tied to the tree digest (`land_rows.write_precheck`), which
+`land-suite` consumes and refuses when stale or missing.
+
 Exit: 0 all seven stages green or skipped (a skipped stage is printed as `skipped`), 1 the first
 red, 2 NOT MEASURED (no base, or a base that is not a commit sha in this repo).
 """

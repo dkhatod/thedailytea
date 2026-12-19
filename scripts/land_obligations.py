@@ -4,10 +4,12 @@
 into PASSED, FAILED or UNKNOWN, so a report can never be read as "everything that ran passed"
 while a row this report owns was skipped, never invoked, or exited non-zero. `land_check.py`
 prints the accounting and writes `evidence/suite_green.json`; `land_precheck.py` prints the
-same accounting for the rows the precheck owns; `receipt_refusal` refuses a receipt carrying a
-blocking UNKNOWN or FAILED (a deferred row is named in `deferred`, never counted PASSED);
-`meta_gate_problems` refuses a declared gate that claims landing with no invoker; the owning
-test is `scripts/tests/test_landing_obligations.py`.
+same accounting for the rows the precheck owns and persists them in
+`evidence/precheck_obligations.json` (`land_rows.write_precheck`); `suite_report` consumes that
+evidence and `receipt_refusal` refuses a receipt unless its required `lander:land-suite` rows and
+current `land-precheck:` evidence are PASSED (a genuinely deferred other-invoker row is named in
+`deferred`, never counted PASSED); `meta_gate_problems` refuses a declared gate that claims
+landing with no invoker; the owning test is `scripts/tests/test_landing_obligations.py`.
 
 The states, per row, in the report that executed its invoker:
 
