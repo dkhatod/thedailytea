@@ -3,7 +3,8 @@
 # Seven jobs:
 #   backend      the landing floor (`make land-check BASE=<base>`: one verb instead of a
 #                re-spelled check list — owner tests by the diff, parity trio, `check_sizes
-#                --changed`, static delta, pins re-derived, `tip-audit --require-tip`), plus the
+#                --changed`, static delta, whole-tree `check_comments.py`, pins re-derived,
+#                `tip-audit --require-tip`), plus the
 #                CI-only steps the floor does not cover: docs-drift, pip-audit, the fault drills
 #                D1/D2/D4, the seam gate, and the fast and slow pytest suites under the
 #                visibility observer against Postgres 17 (never SQLite — queue/lock/retention
@@ -213,9 +214,11 @@ jobs:
       # The landing floor, in CI: one verb instead of a re-spelled check list. `make land-check`
       # sequences the verbs the tree already owns -- the owner tests by the diff
       # (`scripts/verify_changed.py`: the scoped linters and the tests the change reaches), the
-      # parity trio, `check_sizes --changed`, the static delta, the pins re-derived from this
-      # tree and `tip-audit --require-tip` -- printing one line per step and exiting 0 only when
-      # all of them are green. It owns what this job used to spell out (ruff, pyrefly,
+      # parity trio, `check_sizes --changed`, the static delta, whole-tree `check_comments.py`
+      # (the unmarked-comment pins: `verify-static` owns the same gate but is local-only, so
+      # 700 commits of drift passed CI unnoticed until the 18 Dec rebaseline), the pins
+      # re-derived from this tree and `tip-audit --require-tip` -- printing one line per step and
+      # exiting 0 only when all of them are green. It owns what this job used to spell out (ruff, pyrefly,
       # lint-imports, check_sizes) and the tip-audit wall-certificate step, so neither is
       # repeated: one gate, one owner. First gate, because its cheap stages (tip-audit 2.2 s,
       # pins, sizes) are the fastest red this job can say.

@@ -6,8 +6,9 @@ checkout's 23 000 comments): an unmarked comment reds and names `file:line`; a t
 `//` or `/* */` inside a TS string are not comments; a frontend comment and a svelte `<!-- -->`
 are; a count above the pin reds and a lower count passes; `--write` lowers a row, refuses a raise
 with a named reason, and `--area` touches no other row. Every refusal exits **2** and the gate's
-red is the only **1**: a refused raise, an unreadable file, an unresolved base, a pin file with an
-unknown row - a caller that saw 1 would read a refusal as a red comment.
+red is the only **1**: a refused raise (one area or a bare whole-tree `--write`), an unreadable
+file, an unresolved base, a pin file with an unknown row - a caller that saw 1 would read a
+refusal as a red comment.
 
 The mutations that must keep these honest are run by hand and written in the worklog: dropping
 the marker regex reds `test_why_marker_is_allowed`, dropping the pin comparison reds
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -370,3 +372,35 @@ def test_svelte_style_block_still_counts_css_comments() -> None:
         (2, check_comments.WHY),
         (4, check_comments.UNMARKED),
     ]
+
+
+def test_whole_tree_write_refuses_a_raise_on_any_row(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The 18 Dec rebaseline changed the data, not the rule: a bare `--write` raises nothing."""
+    root = make_tree(
+        tmp_path, pins={**dict.fromkeys(check_comments.AREAS, 0), "scripts": 1, "harness": 1}
+    )
+    write(root, "scripts/tool.py", "# a\n# b\nx = 1\n")
+    write(root, "harness/t.py", "# c\n# d\nx = 1\n")
+    before = pins_of(root)
+    with pytest.raises(SystemExit) as refusal:
+        check_comments.main(["--write"], root=root)
+    assert refusal.value.code == 2
+    err = capsys.readouterr().err
+    assert "refuses a raise" in err
+    assert "scripts 1 -> 2" in err and "harness 1 -> 2" in err
+    assert pins_of(root) == before
+
+
+def test_docstring_counts_match_the_shipped_pins() -> None:
+    """The docstring states the shipped rows; a rebaseline that leaves it behind reds here."""
+    pins = check_comments.load_pins(SCRIPTS / "comment_pins.json")
+    intro = check_comments.__doc__.split("**The pin.**")[0]
+    stated = {int(digits.replace(" ", "")) for digits in re.findall(r"\d[\d ]*\d", intro)}
+    total = sum(pins.values())
+    assert {
+        total,
+        total - pins["frontend"],
+        *(pins[area] for area in check_comments.AREAS),
+    } <= stated

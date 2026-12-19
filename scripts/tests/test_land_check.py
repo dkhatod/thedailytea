@@ -154,7 +154,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     assert "stale" in moved_audit.findings[0].why
 
 
-def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
+def test_run_checks_sequences_the_eight_steps_in_order_and_aggregates_the_exit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -183,6 +183,8 @@ def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
             name = "sizes"
         elif "static_delta.py" in joined:
             name = "static delta"
+        elif "check_comments.py" in joined:
+            name = "comments"
         elif "rederive.py" in joined:
             name = "pins"
         elif argv[0] == "make" and "tip-audit" in argv:
@@ -199,11 +201,12 @@ def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
         "parity trio",
         "sizes",
         "static delta",
+        "comments",
         "pins",
         "tip-audit",
     ]
     out = capsys.readouterr().out
-    assert f"red — 1 of 7 step(s) red against {sha}" in out
+    assert f"red — 1 of 8 step(s) red against {sha}" in out
 
     calls.clear()
     red.clear()
@@ -214,10 +217,11 @@ def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
         "parity trio",
         "sizes",
         "static delta",
+        "comments",
         "pins",
         "tip-audit",
     ]
-    assert f"green — 7 of 7 step(s) green against {sha}" in capsys.readouterr().out
+    assert f"green — 8 of 8 step(s) green against {sha}" in capsys.readouterr().out
 
 
 def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
@@ -260,7 +264,35 @@ def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
     assert calls[0] == "wall-signal", f"the cheap signal runs before owner-tests: {calls}"
     assert "land-check: wall-signal" in out and "exit 1" in out, out
     assert "sabotage" in out, out
-    assert f"red — 1 of 7 step(s) red against {sha}" in out, out
+    assert f"red — 1 of 8 step(s) red against {sha}" in out, out
+
+
+def test_comments_stage_is_the_whole_tree_pin_gate(tmp_path: Path) -> None:
+    """The eighth stage runs `scripts/check_comments.py` with no flag: the pins, not a lane's diff.
+
+    Reverting the stage reds the order test above; switching it to `--changed`/`--area` (which
+    would pass a lane that left the tree over a pin) reds this one.
+    """
+    root = _repo(tmp_path)
+    sha = land_check.head_sha(root)
+    seen: list[tuple[str, ...]] = []
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            if argv[1:4] == ("rev-parse", "--verify", "--quiet"):
+                return Ran(0, sha + "\n", "", argv)
+            if argv[1:3] == ("status", "--porcelain"):
+                return Ran(0, "", "", argv)
+            if argv[1:3] == ("diff", "--name-only"):
+                return Ran(0, "", "", argv)
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        if "check_comments.py" in " ".join(argv):
+            seen.append(argv)
+        return Ran(0, "ok\n", "", argv)
+
+    assert land_check.run_checks(sha, root=root, run=fake) == 0
+    assert [one[1:] for one in seen] == [("scripts/check_comments.py",)], seen
 
 
 def test_suite_mode_refuses_a_dirty_tree_with_exit_2_and_writes_no_receipt(tmp_path: Path) -> None:
