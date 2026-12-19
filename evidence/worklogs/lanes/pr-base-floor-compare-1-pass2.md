@@ -9,6 +9,8 @@
 {"t": null, "stamp": "none", "cmd": "cd /tmp/wt-pbfc1p2 && uv run --offline python scripts/tip_stamps.py --signal", "exit": 1, "why": "reproduce blocker 3 part: scenarios stamp stale at 7a9029542 (1 of 172 inputs: pass-1 worklog moved); parameter-proofs already refreshed at a3aed8a5e by 6b63fcca9"}
 {"t": null, "stamp": "none", "cmd": "cd /tmp/wt-pbfc1p2 && uv run --offline pytest -q scripts/tests/test_land_floor.py", "exit": 1, "why": "red first: merge-head fixture picked the older first-parent receipt; green after head^@ walk (1 failed, 9 passed -> 10 passed in 2.01 s)"}
 {"t": null, "stamp": "none", "cmd": "cd /tmp/wt-pbfc1p2 && uv run --offline python scripts/scripts_inventory.py --write && uv run --offline pytest -q scripts/tests/test_scripts_inventory.py", "exit": 0, "why": "land_floor registered library/landing, ceiling 210 -> 211 with dated raise, inventory 211 scripts; 18 passed in 5.24 s"}
+{"t": null, "stamp": "none", "cmd": "cd /tmp/wt-pbfc1p2 && uv run --offline pytest -q scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py", "exit": 1, "why": "land-79 parity blocker: floor step is a run: | block so _floor_step_lines saw 0 floor verbs; 2 failed, 75 passed in 12.64 s"}
+{"t": null, "stamp": "none", "cmd": "cd /tmp/wt-pbfc1p2 && uv run --offline pytest -q scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py", "exit": 0, "why": "widened _FLOOR_CALL to accept inline or run-block floor line; 77 passed in 10.70 s"}
 ```
 
 ## 1. Where I started, and why there
@@ -71,6 +73,13 @@ See §9 for the numbers and the report for the command block. `rederive.py` on t
 every worktree-derived pin matched this tree (census 104, EXPECTED 210, reachable live 360 /
 manual 8 / one-shot 1 / orphan 0, scripts inventory green).
 
+**Parity guard (reported by comment-pins-rebaseline-1):** the parity trio failed with 2 red / 75
+passed in 12.64 s because `_floor_step_lines` matched only a single-line `run: make land-check`,
+and the floor step now wraps the verb in a `run: |` block after the `land_floor.py` base
+derivation. Widened `_FLOOR_CALL` to match the floor verb inline **or** as a block body line; the
+guard still requires exactly one floor-verb line, the line bare (no `|` or `;`) and no
+`continue-on-error` on the step. After: **77 passed in 10.70 s**.
+
 ## 7. What I would tell the next lane, in three lines
 - The floor walk is `head^@` now, so a merge head's second parent is searched; LANDING.md says so.
 - Adding a top-level script needs both the register row and the dated raise; `--write` re-derives
@@ -109,6 +118,9 @@ manual 8 / one-shot 1 / orphan 0, scripts inventory green).
   proved, 0 red), scenarios green in **8.0 s** (49 cases); `tip_stamps.py --signal` 4 of 4
   current at `52b6849f1` (evidenced).
 - `rederive.py` at `52b6849f1`: every pin matches this tree (evidenced).
+- Parity trio `pytest -q scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py
+  harness/tests/test_primitive_duplication.py`: **2 failed, 75 passed in 12.64 s** before the
+  `_FLOOR_CALL` widening; **77 passed in 10.70 s** after (evidenced).
 - `make tip-audit ARGS=--require-tip` at `e04959ae4`: **96/97 checks**, 1 red = lander-owned
   `evidence/suite_green.json` stale at `f3dab3b70fdc`, **0 of 4 walls STALE** (parameter-proofs
   and scenarios at `73e17c247`, parity `56178d956`, sabotage `6be76d140`) (evidenced).
