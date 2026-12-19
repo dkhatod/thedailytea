@@ -401,7 +401,7 @@
   "backend/app/curated/flow/pour_fill.py": 151,
   "backend/app/curated/flow/pour_membership.py": 90,
   "backend/app/curated/flow/pour_page.py": 204,
-  "backend/app/curated/flow/pour_section.py": 507,
+  "backend/app/curated/flow/pour_section.py": 506,
   "backend/app/curated/flow/pour_state.py": 179,
   "backend/app/curated/flow/printed.py": 70,
   "backend/app/curated/flow/printed_body.py": 65,

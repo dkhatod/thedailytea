@@ -453,7 +453,6 @@ class _PourSection(_PourState):
                 self._limit(section.head)
                 self.page.y += height_of(section.head)
             if section.head_below_px and (section.items or section.groups):
-                # `flow.js`'s head `below`: air yields to the stream's first item.
                 room = max(0, self.bottom - self.page.y - self.style.tokens.spacing_px[2])
                 below = min(section.head_below_px, room)
                 if first_px:
