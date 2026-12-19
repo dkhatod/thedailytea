@@ -416,6 +416,54 @@
       "path": "scripts/explain_non_gates_lane.py",
       "why": "Kept scaffolding's where NonGate in the docstring/table and dropped find NonGate with the retired make find target; target list matches Makefile/explain_targets.",
       "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "backend/app/curated/flow/templates.py",
+      "why": "Scaffolding renamed flow/templates.py to flow/page_templates.py; the lane template hunk is covered there (the stale comment removed by lane7 pass2, crowned comment updated to the settle/arrange path).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-template-wins-fix-1-pass2",
+      "path": "docs/composition-engine.md",
+      "why": "Line-based false positive at merge 4658b07e8 (incoming phone branch forked at d04faa03d before the template-bullet wording); merged composition-engine.md keeps the template bullet and projection quotes re-derive green.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/editor/plan_set.py",
+      "why": "Line-based false positive at merge 4658b07e8: merged editor/plan_set.py is byte-identical to lane/repo-scaffolding tip; the incoming phone branch forked before the rename.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/app/curated/flow/pour/pour_section.py",
+      "why": "Line-based false positive at merge 4658b07e8: incoming phone branch forked at d04faa03d before the scaffolding rename; merged pour/pour_section.py carries the phone _begin first_px changes and scaffolding.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/tests/test_curated_dev_review.py",
+      "why": "Line-based false positive: merged test is byte-identical to lane tip; incoming phone branch forked before the dev->probes rename.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/repo-scaffolding-2-renames-1-pass2",
+      "path": "backend/tests/test_curated_real_pictures.py",
+      "why": "Phone-pass2 body kept with probes imports (CORPUS, build_real_bundles, real_day_plans); the scaffolding probes import hunk is superseded by the pass2 conflict resolution adding real_day_plans.",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-phone-layout-truth-1-pass2",
+      "path": "backend/app/curated/flow/pour_section.py",
+      "why": "Scaffolding renamed flow/pour_section.py to flow/pour/pour_section.py; all six phone-lane hunks applied at the new path (verified _begin first_px changes).",
+      "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-phone-layout-truth-1-pass2",
+      "path": "backend/tests/test_curated_real_pictures.py",
+      "why": "Conflict resolved keeping the pass2 body and probes import (app.curated.probes.review), replacing the old dev.review line.",
+      "date": "2026-12-19"
     }
   ]
 }

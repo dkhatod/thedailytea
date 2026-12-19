@@ -406,3 +406,6 @@ The pins were re-written with `scripts/page_hashes.py --write` in `backend/tests
 are unchanged. **Provisional** until a rendered 100 % review of the moved colophon pages; what
 would change it is a measured back-page red that needs more foot air, which moves the owners row
 with the layout rather than raising the constant back.
+
+**Provisional — land-79 re-pins watching-2026-11-15 a4/phone after the base-reds merge (19 December 2026).**
+`scripts/page_hashes.py --write` on the merged land-79 line moved only `watching-2026-11-15` a4 (findings, ledger, pages[0] cover, reading_order, score) and phone (findings, ledger, pages[1] contents, 10 -> 9 pages, reading_order, score); `quiet-2026-11-10` a4 agrees with `curated-phone-layout-truth-1-pass2` 05704d4f6. The move is not the colophon constant alone: `base-reds-curated-2-pass2` changed the printed paper (D149/More/printed-id seams) and phone-pass2 moved `COLOPHON_FOOT_AIR_PX` 26 -> 12; their merge re-pins both watching plans as the tracked baseline record. Checked: `page_hashes.py --check` 6/6, `test_page_hashes.py`, `test_curated_real_pictures.py`. **Provisional** until a rendered 100 % review of the moved cover/contents/reading-order pages; what would change it is a measured page red naming a non-intended path, which would revert the product change rather than edit the pin.
