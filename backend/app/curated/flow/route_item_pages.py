@@ -45,9 +45,6 @@ def mark_batch_items(
     primitive; the page states the source item ids it represents so the critic's once
     rule and the contents read them.
     """
-    # A route whose entries are stated batches (a franchise's aired episodes) prints one band
-    # for them: the band carries no per-item primitive, so the page states the source item
-    # ids it represents. The critic's once rule and the contents read those ids.
     represented = [
         item_id for entry in entries if entry.batch is not None for item_id in entry.batch.item_ids
     ]

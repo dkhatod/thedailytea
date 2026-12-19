@@ -20,8 +20,6 @@ def prints_as_feature(sections: Sequence[Section], exhibit: Exhibit) -> bool:
     for section in sections:
         if ids.intersection(section.features):
             return True
-        # A page form (feature/wall) is one block item whose parts carry the items it drew;
-        # the pour cannot take one part out of it, so the exhibit leaves that page alone.
         for item in section.items:
             if item.item_id is None and any(
                 getattr(part, "item_id", None) in ids for part in item.parts

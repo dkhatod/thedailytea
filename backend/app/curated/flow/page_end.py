@@ -243,8 +243,6 @@ def fill_last_page(
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
     paper, balance_reasons = balance_last_spread(paper, frame, shape)
     printed = set(paper.printed_bodies)
-    # A band spotlights stories the paper has not printed anywhere: More's rows are already
-    # on `paper`, so the page's own printed-id authority is what keeps the band off them.
     blocked = printed | set(PrintedIds.of_pages(paper.pages).ids)
     drawn = {
         primitive.src

@@ -128,7 +128,6 @@ def compose_recipe(
     falls back to the composer's own bound and states why, so no article is cut
     short to satisfy a style number.
     """
-    # PageFiller is stateful; the main pour already ran these sections, so start fresh.
     built = fresh_sections(built)
     feature_ids = [
         feature.item_id

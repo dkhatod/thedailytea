@@ -12,20 +12,15 @@ from dataclasses import dataclass
 from app.curated.contracts.editorial import ALSO_PRINT_LIMIT, EditorialPlan
 from app.curated.contracts.page_plan import PagePlan, Primitive
 
-#: The groups that print an item as a row: a rundown row and a Coming up row alike.
 ROW_GROUPS = frozenset({"rundown", "end", "more"})
 
-#: The group that prints an item as one line beside its feature (page kit §5, pairing).
 PAIRING_GROUP = "pairing"
 
-#: The group that prints a story member under its principal (ADR a10 §4).
 ALSO_GROUP = "also"
 
-#: The pages that are whole pages rather than sections, and print a list, not a print.
 LIST_GROUPS = frozenset({"cover", "contents"})
 
 
-#: The three counted facts of page kit §5's "the numbers", by their group key.
 NUMBER_KEYS = ("longest", "shortest", "in_all")
 
 
@@ -87,8 +82,6 @@ def printed(plan: PagePlan) -> dict[str, Printed]:
     for page in plan.pages:
         for item in page.feats:
             _remember(found, item, "features", page.n)
-        # A More row the page states as a cut story's continuation is the story's own end,
-        # not a second print (ADR-0117; `flow/more_cuts.py` states `article.cut` with the item).
         continued = {
             str(one.params.get("item")) for one in page.reasons if one.code == "article.cut"
         }

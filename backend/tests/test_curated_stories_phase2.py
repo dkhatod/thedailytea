@@ -183,8 +183,6 @@ def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
             for primitive in page.primitives
             if (primitive.group_id or "").startswith("also:")
         ]
-        # D59: the ALSO block left the reading pages; any line that still prints must be
-        # measured to its column and carry its ledger key.
         overset = [
             line for primitive in also for line in primitive.lines if line.width_px > primitive.w_px
         ]

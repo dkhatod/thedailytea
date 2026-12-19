@@ -141,8 +141,6 @@ def build_desks(state: Built) -> None:
                 drawn_a_page = True if isinstance(taken, str) else drawn_a_page or bool(seated)
             if drawn_a_page:
                 if ids:
-                    # A desk keeps the stories its page forms had no room for as rows on the
-                    # pages after it: every story the plan places prints once, never dropped.
                     _append_rows(
                         state,
                         desk,

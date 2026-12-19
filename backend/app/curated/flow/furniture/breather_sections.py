@@ -21,8 +21,6 @@ def opener_page(section: Section) -> Section | None:
         section_id=OPENER,
         items=(),
         head=tuple(section.head),
-        # The feature keeps its claim: the running head names its section and the length of
-        # the article the page opens, exactly as a body page of that article would.
         features=tuple(section.features),
         starts_page=True,
         air=True,

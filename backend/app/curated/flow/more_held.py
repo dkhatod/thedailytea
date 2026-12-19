@@ -39,14 +39,10 @@ def held(
 ) -> list[Held]:
     """Every plan item the composed paper did not print, in the plan's own reading order."""
     owed: dict[str, Held] = {}
-    # A story member the edition commits to (its principal's ALSO line is its one place) is
-    # held first: an optional capped remainder must never take its row on the back page.
     for item_id in committed:
         if item_id in printed or item_id in owed:
             continue
         owed[item_id] = Held(item_id, desk_of.get(item_id, ""), len(owed), "held_by_fitter")
-    # The ledger's own `item_ids` are the desk's ranked order (best first): that is the
-    # strength the editor already stated, so it is the rank the back chooses by.
     for desk_id, numbers in desk_groups(ledger, spilled).items():
         for number in numbers:
             why = "capped_by_front" if number.key.endswith(".spilled") else "spilled_by_desk"
@@ -54,8 +50,6 @@ def held(
                 if item_id in printed or item_id in owed:
                     continue
                 owed[item_id] = Held(item_id, desk_of.get(item_id, desk_id), len(owed), why)
-    # A fitter can hold a plan item without any ledger count. It is still owed a row, after
-    # everything the counts state, in the plan's own reading order.
     for item_id in pool:
         if item_id in printed or item_id in owed:
             continue

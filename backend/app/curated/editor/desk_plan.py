@@ -608,16 +608,6 @@ def make_desk_plan(
     # headline and line. The ledger prices that set once; no second feature-only sum is
     # allowed to become the edition's figure.
     printed: dict[str, Mode] = {p.item.item_id: p.mode for p in features}
-    # A briefing, a watch grid, an agenda and a digest print even their features as
-    # rows. Only a lead or a feature desk sets the article's body, so the estimate
-    # prices the shape the paper will print, never the selector's unfulfilled mode.
-    desk_format = {desk.desk_id: desk.format for desk in desks}
-    for placement in features:
-        if (
-            placement.item.item_id != lead
-            and desk_format.get(membership[placement.item.item_id]) != "feature"
-        ):
-            printed[placement.item.item_id] = "notice"
     for item_id in owned:
         if item_id not in printed:
             printed[item_id] = "notice"
