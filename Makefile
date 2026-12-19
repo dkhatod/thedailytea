@@ -971,16 +971,20 @@ walls-refresh:
 # suite (`scripts/tests backend/tests harness/tests`, `land_suite_config.SUITE_PATHS`) on a clean
 # tree in parallel (`-n auto --dist loadfile -p no:randomly`; `LAND_SUITE_WORKERS=2` caps the width,
 # default `auto`, invalid refuses exit 2), writing `evidence/suite_green.json` `{digest, sha, scope,
-# passed, failed, skipped, xfail, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps
+# passed, failed, skipped, xfail, corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps
 # the digest); the receipt is read by tip-audit's `suite green at this tree` check and never
 # re-read by `walls-refresh`, and CI calls it on the merge candidate (push to `land/**`). One
 # script hosts both modes and owns the argv nightly's `scripts/known_reds.py` reuses; the verbs
-# and gates are unchanged.
-.PHONY: land-check land-suite
+# and gates are unchanged. `make land-corpus` runs the 20 corpus-backed curation-quality files
+# where `harness-local/corpus/real` exists (exit 2 NOT MEASURED elsewhere); `land-check` includes
+# the corpus-quality step, loud NOT MEASURED (exit 0) where the corpus is absent (CI).
+.PHONY: land-check land-suite land-corpus
 land-check:
 	uv run python scripts/land_check.py $(CALLER_BASE_ARG) $(if $(strip $(LANE)),--lane "$(strip $(LANE))",) $(ARGS)
 land-suite:
 	uv run python scripts/land_check.py --suite
+land-corpus:
+	uv run python scripts/land_check.py --corpus
 
 # --- The land train: k reviewed-clean branches, ONE `land-suite` at the train tip ----------
 # `make land-train LANES="lane/a lane/b"` (or `BRANCHES=`) merges the ordered list into a

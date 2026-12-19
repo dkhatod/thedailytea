@@ -43,6 +43,9 @@ from typing import Any
 #: `TEST_DATABASE_URL` and `DATABASE_URL` match while `harness-local/` and `ADR-0141` do not.
 ENV_NAME_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
 
+# why: every corpus guard's skip reason names the corpus so the receipt can count it · corpus-quality-gate-1
+CORPUS_RE = re.compile(r"\bcorpus\b", re.IGNORECASE)
+
 #: Skip reasons whose absence is untracked private material: a fresh clone legitimately skips
 #: these whole files, and the brief keeps them green-allowed. An explicit allowlist derived from
 #: the tree's actual guards (`test_skip_guard.py` scans every whole-file guard and fails until a
@@ -126,6 +129,24 @@ def is_private_material(reason: str | None) -> bool:
     """Whether the reason names absent private material (a legitimate whole-file guard)."""
     text = (reason or "").lower()
     return any(marker in text for marker in PRIVATE_MATERIAL_MARKERS)
+
+
+def is_corpus_guard(reason: str | None) -> bool:
+    """Whether a skip reason names the private corpus (a corpus-guarded curation test)."""
+    return bool(CORPUS_RE.search(reason or ""))
+
+
+def corpus_skipped(rows: Sequence[Mapping[str, Any]]) -> int:
+    """How many skipped rows are corpus guards: skipped, not xfail, reason names corpus."""
+    count = 0
+    for row in rows:
+        if row.get("outcome") != "skipped":
+            continue
+        if str(row.get("reason_code") or "") == "xfail":
+            continue
+        if is_corpus_guard(str(row.get("skip_reason") or "")):
+            count += 1
+    return count
 
 
 def _norm(path: str) -> str:

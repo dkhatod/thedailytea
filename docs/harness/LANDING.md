@@ -93,7 +93,7 @@ that merge `e4fb8afe4` reverted to 6 s. **What it cannot see:** derived and pin 
 is not a loss), a hunk present but semantically undone, a squash landing whose lane is not named with
 `--lane`, and whether a `why` is a good reason.
 
-**It is a precheck, never a gate.** `make land-check`'s six steps, its 1200 s owner-tests cap and `make land-suite`'s
+**It is a precheck, never a gate.** `make land-check`'s eight steps, its 1200 s owner-tests cap and `make land-suite`'s
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
 report page (commit-pinned, 150–280 s — the lander's refresh step), the whole suite when the selector falls
 back, attributes more than 25 test files, or exceeds the 240 s owning-tests stage budget (it prints
@@ -142,10 +142,45 @@ suites stay in their own jobs), and `-m slow` is included so it cannot hide that
 nightly `known_reds` ratchet stays `scripts/tests` only on purpose (its frozen list is a
 scripts/tests list; `suite_argv(..., tests="scripts/tests")`).
 
+## The corpus-quality stage (private corpus, not CI)
+
+**Decision (19 Dec, `corpus-quality-gate-1`):** `make land-suite` covers the whole Python suite,
+but the private corpus (`harness-local/corpus/real`, untracked) exists only in the owner's tree — not
+in CI, nightly or a fresh clone. Corpus-backed curation tests (page hashes, desk flow, stories live
+day, variety, exhibit, …) therefore skip in every automated gate: the land-78 receipt (9065 passed,
+279 skipped, fresh clone) skipped **197** corpus-guarded tests, while a repo-context tree with the
+corpus measured **35 assertion reds** at `746ebe584` (6 stale-baseline A / 20 real-quality B / 9 test-drift
+C; audit `records/studies/curation-quality-audit-2026-12-19.md`).
+
+- **`land-suite` receipt and `suite_green`:** `evidence/suite_green.json` now carries integer
+  `corpus_skipped` beside `skipped`/`xfail`, counted from the observed `test_results` rows
+  (`outcome='skipped'`, not `xfail`, reason naming the corpus via `skip_guard.is_corpus_guard`).
+  When it is >0 the run prints `land-suite: N corpus-guarded test(s) skipped (private corpus absent)
+  — curation table not measured here`; `tip-audit`'s `suite_green` refuses a receipt with no
+  integer `corpus_skipped`, and refuses a receipt reporting corpus skips when this tree has the
+  corpus directory (a corpus-present tree cannot pass by skipping them).
+- **`make land-corpus` / `land_check.py --corpus`:** refuses **exit 2 NOT MEASURED** when
+  `harness-local/corpus/real` is absent; where it exists, runs the 20 named files in
+  `land_suite_config.CORPUS_QUALITY_FILES` (page hashes, desk flow, stories, variety, exhibit,
+  page compositions, rhythm, video credit, real pictures, spine rules, reading front, pairing,
+  rest sheet, back-page geometry, drawing second consumer, picture shape, short-entry landings,
+  rundown source line, watching-aired), reds on any red test, and writes
+  `evidence/corpus_quality.json` only when green. Budget: 1800 s (two files exceed 300 s under
+  load: `test_curated_video_credit` 220.7 s, `test_curated_rhythm_corpus_order` 334.1 s untimed).
+- **`land-check`'s `corpus-quality` step:** in CI (corpus absent) it is **exit 0 with a loud
+  `NOT MEASURED — private corpus is not in this tree; the lander runs make land-corpus on the
+  repo-context tree`** line, never silent green; in a corpus-present tree it runs the 20 files and
+  reds with them. The lander runs `make land-corpus` on the repo-context tree before push; CI
+  cannot provide the private corpus.
+- **Honest current state:** the corpus stage lands red-capable; at `746ebe584` it reds the
+  corpus tree with those 35 assertion reds (classes A/B/C above). No test is skipped or weakened to pass.
+
 ## What the lander owes back
 
 - Re-measure **the pack's numbers** on the landed tree or in a detached worktree at the commit; a number it did
   not re-run cannot enter the message.
+- Run `make land-corpus` in the repo-context tree where the private corpus exists (CI has no corpus)
+  and report its receipt line; `land-suite` says `corpus_skipped` when it skipped corpus tests.
 - Print `git diff --cached --name-only` before committing, and commit by pathspec.
 - Report **what the creator got wrong**, in one line each — a landing that finds nothing has either a perfect
   creator or a lazy lander, and the second is commoner.

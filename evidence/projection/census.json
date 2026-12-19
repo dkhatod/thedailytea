@@ -890,9 +890,10 @@
    "module": "scripts/land_check.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 22,
    "targets": [
     "land-check",
+    "land-corpus",
     "land-suite",
     "land-train",
     "tests",
@@ -910,7 +911,7 @@
     "receipts",
     "tip_stamps"
    ],
-   "lines": 688,
+   "lines": 698,
    "tool": "",
    "cls": "different",
    "why": "gate runner: land-check sequences the existing verbs"
@@ -3290,11 +3291,11 @@
  },
  "explain_catalogue": {
   "gates": 51,
-  "targets": 117,
+  "targets": 118,
   "with_entry": 38,
   "aliases": 3,
   "non_gate": 76,
-  "unclassified": 0
+  "unclassified": 1
  },
  "counts": {
   "universe": 104,
@@ -3310,7 +3311,7 @@
    "renderer": 36,
    "printer": 60
   },
-  "orphan_lines": 44083,
+  "orphan_lines": 44093,
   "views_without_ir": 0
  }
 }

@@ -5,7 +5,7 @@ sequences the verbs the tree already owns -- `tip_stamps.py --signal` (the same 
 `make verify-changed` runs first; it grades the committed certificate at `HEAD`, not the worktree
 copy), `verify_changed.py` (the owner tests by the diff), the parity trio,
 `check_sizes.py --changed <base> --base <base>`, the static delta, the pins re-derived from this
-tree, and `make tip-audit ARGS=--require-tip` -- and prints one line per step with its exit code.
+tree, `make tip-audit ARGS=--require-tip` and the corpus-quality stage -- and prints one line per step with its exit code.
 Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
@@ -37,7 +37,7 @@ with exit 2 before pytest starts). `-n auto` still obeys the root `conftest.py` 
 clamp (`max_njobs`), and `workers` in the receipt records the knob's value, not the resolved width.
 
 `--lane <lane>` (`make land-check BASE=<sha> LANE=<lane>`, or `ARGS='--lane <lane>'`) adds the
-review-verdict rule in front of the seven stages: a diff that touches code (not docs/config only)
+review-verdict rule in front of the eight stages: a diff that touches code (not docs/config only)
 needs `harness-local/agent-workflow/reviews/<lane>.json` with a landable verdict and
 `blockers: []`, read through `scripts/review_verdict.py` (the validator that already owns the
 shape). A workflow YAML under `.github/workflows/` is code too: a change there moves the gate
@@ -67,7 +67,6 @@ import re
 import sys
 import tempfile
 import time
-import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -81,7 +80,9 @@ import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibli
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_corpus import corpus_step, run_corpus  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    corpus_skipped,
     failed_nodeids,
     junit_failed,
     published_run_id,
@@ -90,12 +91,14 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     skip_refusal,
 )
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_DIR,
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     SUITE_PATHS,
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
     clamped_workers,  # noqa: F401
+    corpus_skip_line,
     scope_covers,
     scope_refusal,
     suite_argv,
@@ -211,6 +214,8 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
     failed = receipt.get("failed") if isinstance(receipt, dict) else None
     counts_green = failed == 0 and isinstance(passed, int) and not isinstance(passed, bool)
     counts_green = counts_green and passed > 0
+    corpus = receipt.get("corpus_skipped") if isinstance(receipt, dict) else None
+    corpus_ok = isinstance(corpus, int) and not isinstance(corpus, bool) and corpus >= 0
     scope = receipt.get("scope") if isinstance(receipt, dict) else None
     if not isinstance(receipt, dict) or not receipt.get("digest"):
         audit.red("suite", subject, f"{RECEIPT} names no digest: run `make land-suite`")
@@ -238,7 +243,22 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             f"{RECEIPT} is not green (passed {passed!r}, failed {failed!r}):"
             " run `make land-suite` on a clean tree",
         )
+    elif not corpus_ok:
+        audit.red(
+            "suite",
+            subject,
+            f"{RECEIPT} names no integer corpus_skipped: run `make land-suite` on a clean tree",
+        )
+    elif corpus and (root / CORPUS_DIR).is_dir():
+        audit.red(
+            "suite",
+            subject,
+            f"{RECEIPT} reports {corpus} corpus-guarded skip(s) but the corpus is present in this"
+            " tree: run `make land-corpus`",
+        )
     else:
+        if corpus:
+            print(corpus_skip_line(corpus))
         audit.ok("suite", subject)
 
 
@@ -381,12 +401,10 @@ def run_checks(
         print(f"land-check: exit 2 — NOT MEASURED: BASE {base!r} is not a commit sha in this repo")
         return NOT_MEASURED
     if lane is not None:
-        # Cheap refusal first: the seven stages cost minutes, and a missing or blocked verdict is
-        # answered in one git call. The seven steps did not run, so say that rather than "0 of 7".
         code, detail = review_gate(base, lane, root, run)
         print(f"land-check: {'review':<12} · exit {code} · {detail}", flush=True)
         if code != 0:
-            print(f"land-check: red — review refused against {base}; the seven stages did not run")
+            print(f"land-check: red — review refused against {base}; the eight stages did not run")
             return code
     python = sys.executable
     steps: list[tuple[str, Callable[[], tuple[int, str]]]] = [
@@ -457,6 +475,7 @@ def run_checks(
                 )
             ),
         ),
+        ("corpus-quality", lambda: corpus_step(root, run, python)),
     ]
     red = 0
     for name, action in steps:
@@ -474,29 +493,6 @@ def run_checks(
 def _code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
     ran, detail = step
     return ran.code, detail
-
-
-def _junit_counts(path: Path) -> tuple[int, int, int] | None:
-    """`(passed, failed, skipped)` from the junit xml, or None when it did not report."""
-    try:
-        root = ET.parse(path).getroot()  # noqa: S314 - our own pytest wrote this junit report
-    except (OSError, ET.ParseError):
-        return None
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    tests = sum(int(s.get("tests", 0)) for s in suites)
-    failures = sum(int(s.get("failures", 0)) for s in suites)
-    errors = sum(int(s.get("errors", 0)) for s in suites)
-    skipped = sum(int(s.get("skipped", 0)) for s in suites)
-    if not suites or tests == 0:
-        return None
-    return tests - failures - errors - skipped, failures + errors, skipped
-
-
-def _observer_junit(run_id: str | None) -> Path | None:
-    """The native pytest junit the observer wrote for one run, or None without a run id."""
-    if not run_id:
-        return None
-    return run_root() / run_id / "native" / "pytest.xml"
 
 
 def record_selection(
@@ -588,7 +584,7 @@ def run_suite(
         if not ids:
             ids = failed_nodeids(run_id)
         if not ids:
-            native = _observer_junit(run_id)
+            native = run_root() / run_id / "native" / "pytest.xml" if run_id else None
             ids = junit_failed(native) if native is not None else []
         for one in ids:
             print(f"land-suite:   red: {one}")
@@ -603,6 +599,14 @@ def run_suite(
     refusal = skip_refusal(run_id)
     if refusal:
         print(f"land-suite: exit 2 — NOT MEASURED: {refusal}")
+        return NOT_MEASURED
+    corpus_count = corpus_skipped(run_id)
+    if corpus_count and (root / CORPUS_DIR).is_dir():
+        print(
+            "land-suite: exit 2 — NOT MEASURED: the truth run reports"
+            f" {corpus_count} corpus-guarded skip(s) while the corpus is present in this tree;"
+            " run `make land-corpus` on the repo-context tree"
+        )
         return NOT_MEASURED
     passed = row.get("passed")
     failed = row.get("failed")
@@ -632,6 +636,7 @@ def run_suite(
         "failed": failed,
         "skipped": skipped,
         "xfail": xfail,
+        "corpus_skipped": corpus_count,
         "tests": tests,
         "seconds": seconds,
         "workers": workers,
@@ -646,6 +651,8 @@ def run_suite(
         f" ({workers} workers; scope {', '.join(SUITE_PATHS)}); receipt written {RECEIPT}"
         f" (digest {receipt['digest'][:12]}, sha {receipt['sha'][:12]}, run {str(run_id)[:12]})"
     )
+    if corpus_count:
+        print(corpus_skip_line(corpus_count))
     return 0
 
 
@@ -670,13 +677,16 @@ def main(argv: list[str] | None = None) -> int:
         help="the fast merged-tree precheck before the suite (scripts/land_precheck.py): seven "
         "bounded stages, stopping at the first red; --base is the pre-merge sha",
     )
+    parser.add_argument("--corpus", action="store_true", help="run the corpus-quality stage")
     args = parser.parse_args(argv)
-    modes = [on for on in (args.suite, bool(args.lane), args.precheck) if on]
+    modes = [on for on in (args.suite, bool(args.lane), args.precheck, args.corpus) if on]
     if len(modes) > 1:
-        print("land-check: exit 2 — NOT MEASURED: --suite, --lane, --precheck differ in mode")
+        print("land-check: exit 2 — NOT MEASURED: --suite, --lane, --precheck, --corpus differ in mode")
         return NOT_MEASURED
     if args.suite:
         return run_suite(base=args.base)
+    if args.corpus:
+        return run_corpus()
     if args.precheck:
         import land_precheck  # pyrefly: ignore[missing-import] - a sibling script
 

@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 210,
+  "count": 211,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -2261,10 +2261,11 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 688,
+      "lines": 698,
       "callers": {
         "make": [
           "land-check",
+          "land-corpus",
           "land-suite"
         ],
         "scripts": [
@@ -2280,6 +2281,7 @@
           "scripts/tests/test_land_check_review.py",
           "scripts/tests/test_land_check_sizes.py",
           "scripts/tests/test_land_check_workers.py",
+          "scripts/tests/test_land_corpus.py",
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_land_suite_selection.py",
@@ -2303,6 +2305,29 @@
         "via": "import from scripts/tests_cmd.py"
       },
       "last_change": "2026-12-18"
+    },
+    "land_corpus": {
+      "role": "library",
+      "owner": "landing",
+      "lines": 146,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/land_check.py"
+        ],
+        "tests": [
+          "scripts/tests/test_land_corpus.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_land_corpus.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/land_check.py"
+      },
+      "last_change": null
     },
     "land_gate": {
       "role": "gate",
@@ -2362,11 +2387,12 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 192,
+      "lines": 226,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_check.py"
+          "scripts/land_check.py",
+          "scripts/land_corpus.py"
         ],
         "tests": [
           "scripts/tests/test_land_check_red.py"
@@ -2385,13 +2411,17 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 126,
+      "lines": 174,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_check.py"
+          "scripts/land_check.py",
+          "scripts/land_corpus.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_land_corpus.py",
+          "scripts/tests/test_land_suite_scope.py"
+        ],
         "docs": [],
         "ci": []
       },
@@ -4419,10 +4449,11 @@
     "skip_guard": {
       "role": "library",
       "owner": "landing",
-      "lines": 264,
+      "lines": 285,
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/land_corpus.py",
           "scripts/land_rows.py",
           "scripts/verify_changed.py"
         ],

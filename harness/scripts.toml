@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 210
+ceiling = 211
 measured = "2026-12-18"
 
 [scripts]
@@ -127,6 +127,7 @@ judge = { role = "view", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
+land_corpus = { role = "library", owner = "landing" }
 land_suite_config = { role = "library", owner = "landing" }
 land_precheck = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
@@ -348,3 +349,7 @@ why = "scripts/tip_signal.py pre-push wall signal split out of tip_stamps.py for
 [[raise]]
 date = "2026-12-18"
 why = "scripts/merge_audit.py: every merge resolution audited against each landed lane's hunks (rot #13, merge-resolution-audit-1)"
+
+[[raise]]
+date = "2026-12-19"
+why = "scripts/land_corpus.py corpus-quality stage split out of land_check.py for its 700-line ceiling (corpus-quality-gate-1)"

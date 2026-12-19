@@ -88,6 +88,7 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
                 "scope": list(land_check.SUITE_PATHS),
                 "passed": 2,
                 "failed": 0,
+                "corpus_skipped": 0,
             }
         ),
         encoding="utf-8",
@@ -113,6 +114,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
+        "corpus_skipped": 0,
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")
@@ -152,85 +154,6 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     land_check.suite_green(moved_audit, root)
     assert [one.state for one in moved_audit.findings] == [tip_audit.RED]
     assert "stale" in moved_audit.findings[0].why
-
-
-def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: Path) -> None:
-    """A receipt that does not say how many corpus-guarded tests it skipped is not green."""
-    root = _repo(tmp_path)
-    receipt = root / land_check.RECEIPT
-    base = {
-        "digest": land_check.tree_digest(root),
-        "sha": land_check.head_sha(root),
-        "scope": list(land_check.SUITE_PATHS),
-        "passed": 2,
-        "failed": 0,
-    }
-    receipt.write_text(json.dumps(base), encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-qm", "receipt without corpus count")
-    audit = tip_audit.Audit()
-    land_check.suite_green(audit, root)
-    assert [one.state for one in audit.findings] == [tip_audit.RED]
-    assert "corpus_skipped" in audit.findings[0].why
-    assert "make land-suite" in audit.findings[0].why
-
-    for bad in (True, "0", -1, None):
-        receipt.write_text(json.dumps({**base, "corpus_skipped": bad}), encoding="utf-8")
-        _git(root, "commit", "-qam", f"bad corpus count {bad!r}")
-        audit = tip_audit.Audit()
-        land_check.suite_green(audit, root)
-        assert [one.state for one in audit.findings] == [tip_audit.RED], bad
-        assert "corpus_skipped" in audit.findings[0].why
-
-
-def test_suite_check_names_corpus_skips_and_refuses_them_when_the_corpus_is_present(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """A fresh-clone green receipt says the corpus skips out loud; a corpus-present tree cannot."""
-    root = _repo(tmp_path)
-    receipt = root / land_check.RECEIPT
-    good = {
-        "digest": land_check.tree_digest(root),
-        "sha": land_check.head_sha(root),
-        "scope": list(land_check.SUITE_PATHS),
-        "passed": 2,
-        "failed": 0,
-        "corpus_skipped": 2,
-    }
-    receipt.write_text(json.dumps(good), encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-qm", "receipt with corpus skips")
-    audit = tip_audit.Audit()
-    land_check.suite_green(audit, root)
-    assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
-    assert (
-        "land-suite: 2 corpus-guarded test(s) skipped (private corpus absent)"
-        " — curation table not measured here"
-    ) in capsys.readouterr().out
-
-    present = _repo(tmp_path / "present")
-    corpus = present / "harness-local" / "corpus" / "real"
-    corpus.mkdir(parents=True)
-    (corpus / ".keep").write_text("corpus present\n", encoding="utf-8")
-    _git(present, "add", "-A")
-    _git(present, "commit", "-qm", "corpus present")
-    receipt = present / land_check.RECEIPT
-    receipt.write_text(
-        json.dumps(
-            {
-                **good,
-                "digest": land_check.tree_digest(present),
-                "sha": land_check.head_sha(present),
-            }
-        ),
-        encoding="utf-8",
-    )
-    _git(present, "add", "-A")
-    _git(present, "commit", "-qm", "receipt with corpus skips")
-    refused = tip_audit.Audit()
-    land_check.suite_green(refused, present)
-    assert [one.state for one in refused.findings] == [tip_audit.RED]
-    assert "corpus" in refused.findings[0].why and "present" in refused.findings[0].why
 
 
 def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(

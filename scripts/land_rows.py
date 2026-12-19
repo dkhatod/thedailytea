@@ -111,6 +111,40 @@ def skip_refusal(run_id: str | None) -> str:
     return skip_guard.audit_rows(grouped).refusal
 
 
+def corpus_skipped(run_id: str | None) -> int:
+    """How many skipped `test_results` rows of one observed run are corpus guards, or 0.
+
+    Counted by `skip_guard.corpus_skipped` (outcome skipped, reason_code not xfail, reason names
+    corpus). Fail-soft like the other readers: a missing lake or table reads as zero.
+    """
+    if not run_id:
+        return 0
+    try:
+        import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+        conn = lake.connect(read_only=True)
+    except Exception:
+        return 0
+    try:
+        rows = conn.execute(
+            "SELECT outcome, reason_code, skip_reason FROM test_results"
+            " WHERE run_id = ? AND outcome = 'skipped'",
+            [run_id],
+        ).fetchall()
+    except Exception:
+        return 0
+    finally:
+        with suppress(Exception):
+            conn.close()
+    return skip_guard.corpus_skipped(
+        [
+            {"outcome": outcome, "reason_code": reason_code, "skip_reason": skip_reason}
+            for outcome, reason_code, skip_reason in rows
+        ]
+    )
+
+
 def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
     """The failing nodeids of one observed run's `test_results` rows, or `[]`.
 
