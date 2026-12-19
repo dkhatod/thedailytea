@@ -98,6 +98,10 @@ def test_corpus_stage_present_green_runs_the_named_files_and_writes_a_receipt(
     receipt = json.loads((root / land_corpus.CORPUS_RECEIPT).read_text(encoding="utf-8"))
     assert receipt["passed"] == 2 and receipt["failed"] == 0
     assert receipt["files"] == list(files)
+    assert receipt["sha"] == land_check.head_sha(root)
+    assert receipt["digest"] == land_check.tree_digest(root)
+    assert receipt["hermeticity"]["present"] == [str(land_suite_config.CORPUS_DIR)]
+    assert receipt["hermeticity"]["missing"] == []
     assert "land-corpus: green" in capsys.readouterr().out
 
 
@@ -121,6 +125,33 @@ def test_a_deliberately_red_corpus_test_reds_the_corpus_stage(
     assert land_corpus.run_corpus(root=root, python=sys.executable) == 1
     out = capsys.readouterr().out
     assert "land-corpus: red" in out and "test_curated_red" in out, out
+    assert not (root / land_corpus.CORPUS_RECEIPT).exists()
+
+
+def test_corpus_stage_refuses_a_junit_skip_that_names_a_required_env_var(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    _corpus_dir(root)
+    monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
+
+    def fake(argv, *, cwd=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        junit = next(Path(a.split("=", 1)[1]) for a in argv if a.startswith("--junitxml="))
+        junit.parent.mkdir(parents=True, exist_ok=True)
+        junit.write_text(
+            '<testsuite tests="2" failures="0" errors="0" skipped="1">'
+            '<testcase classname="backend.tests.test_page_hashes" name="test_a"/>'
+            '<testcase classname="backend.tests.test_db" name="test_b">'
+            '<skipped message="no TEST_DATABASE_URL (set it to a disposable Postgres)"/>'
+            "</testcase></testsuite>",
+            encoding="utf-8",
+        )
+        return Ran(0, "1 passed, 1 skipped\n", "", argv)
+
+    assert land_corpus.run_corpus(root=root, run=fake, python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "TEST_DATABASE_URL" in out, out
     assert not (root / land_corpus.CORPUS_RECEIPT).exists()
 
 

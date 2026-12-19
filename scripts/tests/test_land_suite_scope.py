@@ -49,6 +49,79 @@ def _repo(tmp_path: Path) -> Path:
     return root
 
 
+def test_digest_excludes_the_corpus_receipt_too(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    before = land_check.tree_digest(root)
+    receipt = root / land_check.CORPUS_RECEIPT
+    receipt.write_text('{"digest": "x"}\n', encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "corpus receipt only")
+    assert land_check.tree_digest(root) == before, "committing the corpus receipt moved the digest"
+
+
+def test_suite_check_reads_the_corpus_receipt_and_refuses_a_stale_one(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    corpus_receipt = root / land_check.CORPUS_RECEIPT
+    corpus_receipt.write_text(
+        json.dumps(
+            {
+                "sha": "abc123456789",
+                "digest": "0" * 64,
+                "hermeticity": {
+                    "declared": [str(land_check.CORPUS_DIR)],
+                    "present": [str(land_check.CORPUS_DIR)],
+                    "missing": [],
+                    "values": {str(land_check.CORPUS_DIR): "present"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "stale corpus receipt")
+    receipt = root / land_check.RECEIPT
+    receipt.write_text(
+        json.dumps(
+            {
+                "digest": land_check.tree_digest(root),
+                "sha": land_check.head_sha(root),
+                "scope": list(land_check.SUITE_PATHS),
+                "passed": 2,
+                "failed": 0,
+                "corpus_skipped": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "suite receipt")
+    stale = tip_audit.Audit()
+    land_check.suite_green(stale, root)
+    assert [one.state for one in stale.findings] == [tip_audit.RED], stale.findings
+    assert land_check.CORPUS_RECEIPT in stale.findings[0].why
+    assert "make land-corpus" in stale.findings[0].why
+    corpus_receipt.write_text(
+        json.dumps(
+            {
+                "sha": land_check.head_sha(root),
+                "digest": land_check.tree_digest(root),
+                "hermeticity": {
+                    "declared": [str(land_check.CORPUS_DIR)],
+                    "present": [str(land_check.CORPUS_DIR)],
+                    "missing": [],
+                    "values": {str(land_check.CORPUS_DIR): "present"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "fresh corpus receipt")
+    fresh = tip_audit.Audit()
+    land_check.suite_green(fresh, root)
+    assert [one.state for one in fresh.findings] == [tip_audit.OK], fresh.findings
+
+
 def test_suite_argv_defaults_to_the_whole_python_suite() -> None:
     argv = land_check.suite_argv("py")
     assert argv[:3] == ("py", "-m", "pytest"), argv
@@ -181,10 +254,10 @@ def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: 
         assert "corpus_skipped" in audit.findings[0].why
 
 
-def test_suite_check_names_corpus_skips_and_refuses_them_when_the_corpus_is_present(
+def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_corpus_present(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A fresh-clone green receipt says the corpus skips out loud; a corpus-present tree cannot."""
+    """A fresh-clone green receipt says the corpus skips out loud; a corpus-present tree accepts it."""
     root = _repo(tmp_path)
     receipt = root / land_check.RECEIPT
     good = {
@@ -193,7 +266,7 @@ def test_suite_check_names_corpus_skips_and_refuses_them_when_the_corpus_is_pres
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
-        "corpus_skipped": 2,
+        "corpus_skipped": 197,
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")
@@ -202,7 +275,7 @@ def test_suite_check_names_corpus_skips_and_refuses_them_when_the_corpus_is_pres
     land_check.suite_green(audit, root)
     assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
     assert (
-        "land-suite: 2 corpus-guarded test(s) skipped (private corpus absent)"
+        "land-suite: 197 corpus-guarded test(s) skipped (private corpus absent)"
         " — curation table not measured here"
     ) in capsys.readouterr().out
 
@@ -225,7 +298,10 @@ def test_suite_check_names_corpus_skips_and_refuses_them_when_the_corpus_is_pres
     )
     _git(present, "add", "-A")
     _git(present, "commit", "-qm", "receipt with corpus skips")
-    refused = tip_audit.Audit()
-    land_check.suite_green(refused, present)
-    assert [one.state for one in refused.findings] == [tip_audit.RED]
-    assert "corpus" in refused.findings[0].why and "present" in refused.findings[0].why
+    accepted = tip_audit.Audit()
+    land_check.suite_green(accepted, present)
+    assert [one.state for one in accepted.findings] == [tip_audit.OK], accepted.findings
+    assert (
+        "land-suite: 197 corpus-guarded test(s) skipped (private corpus absent)"
+        " — curation table not measured here"
+    ) in capsys.readouterr().out

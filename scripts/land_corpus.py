@@ -27,6 +27,7 @@ from land_rows import junit_failed, red_nodeids  # noqa: E402  # pyrefly: ignore
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
     CORPUS_QUALITY_FILES,
+    CORPUS_RECEIPT,
     SuiteConfigError,
     corpus_argv,
     corpus_present,
@@ -34,7 +35,6 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
 )
 
 NOT_MEASURED = 2
-CORPUS_RECEIPT = "evidence/corpus_quality.json"
 CORPUS_JUNIT = ".cache/land_corpus_junit.xml"
 # why: two corpus files exceeded 300 s under load (220.7 s / 334.1 s untimed) · audit 19 Dec
 CORPUS_TIMEOUT = 1800
@@ -102,6 +102,9 @@ def _measure(root: Path, run, python: str | None) -> tuple[int, str, dict[str, o
             f" (passed {passed!r}, failed {failed!r})",
             None,
         )
+    import land_check  # pyrefly: ignore[missing-import] - a sibling script
+
+    present = corpus_present(root)
     receipt: dict[str, object] = {
         "corpus": str(CORPUS_DIR),
         "files": list(CORPUS_QUALITY_FILES),
@@ -112,6 +115,14 @@ def _measure(root: Path, run, python: str | None) -> tuple[int, str, dict[str, o
         "seconds": seconds,
         "workers": workers,
         "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sha": land_check.head_sha(root),
+        "digest": land_check.tree_digest(root),
+        "hermeticity": {
+            "declared": [str(CORPUS_DIR)],
+            "present": [str(CORPUS_DIR)] if present else [],
+            "missing": [] if present else [str(CORPUS_DIR)],
+            "values": {str(CORPUS_DIR): "present" if present else "absent"},
+        },
     }
     detail = f"green — {passed} passed, {skipped} skipped in {seconds} s ({workers} workers)"
     return 0, detail, receipt

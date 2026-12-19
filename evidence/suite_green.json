@@ -10,7 +10,6 @@
   "failed": 0,
   "skipped": 279,
   "xfail": 4,
-  "corpus_skipped": 197,
   "tests": 9348,
   "seconds": 602.2,
   "workers": "auto",

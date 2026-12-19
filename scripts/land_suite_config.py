@@ -32,6 +32,7 @@ SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests
 
 # why: corpus-backed tests run only where the untracked owner corpus exists · corpus-quality-gate-1
 CORPUS_DIR: Path = Path("harness-local/corpus/real")
+CORPUS_RECEIPT = "evidence/corpus_quality.json"
 
 CORPUS_QUALITY_FILES: tuple[str, ...] = (
     "backend/tests/test_page_hashes.py",

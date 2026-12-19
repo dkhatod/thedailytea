@@ -83,6 +83,8 @@ from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_corpus import corpus_step, run_corpus  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    _summary,
+    corpus_receipt_refusal,
     corpus_skipped,
     failed_nodeids,
     junit_failed,
@@ -93,6 +95,7 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
 )
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
+    CORPUS_RECEIPT,
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
     SUITE_PATHS,
@@ -110,8 +113,6 @@ from verdict_sources import sizes_argv  # noqa: E402  # pyrefly: ignore[missing-
 
 RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
-# why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_check
-OBSERVER_NOISE = ("observer:", "observer warning:")
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
 #: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
@@ -163,10 +164,10 @@ def dirty(root: Path = ROOT, run: Runner = proc.run) -> bool:
 
 
 def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
-    """sha256 over the sorted `git ls-files -s` lines, minus the receipt file's own line.
+    """sha256 over the sorted `git ls-files -s` lines, minus both receipts' own lines.
 
-    Content-addressed, not date- or sha-addressed: committing the receipt changes HEAD and adds
-    one tracked line, and both are dropped from the digest on purpose, so the tree the receipt
+    Content-addressed, not date- or sha-addressed: committing a receipt changes HEAD and adds
+    one tracked line, and both are dropped from the digest on purpose, so the tree a receipt
     certified is the tree this recomputes at.
     """
     ran = git(root, "ls-files", "-s", run=run)
@@ -175,7 +176,7 @@ def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
     lines = []
     for line in ran.stdout.splitlines():
         _meta, _, path = line.partition("\t")
-        if line.strip() and path != RECEIPT:
+        if line.strip() and path not in (RECEIPT, CORPUS_RECEIPT):
             lines.append(line)
     return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
@@ -250,38 +251,14 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             subject,
             f"{RECEIPT} names no integer corpus_skipped: run `make land-suite` on a clean tree",
         )
-    elif corpus and (root / CORPUS_DIR).is_dir():
-        audit.red(
-            "suite",
-            subject,
-            f"{RECEIPT} reports {corpus} corpus-guarded skip(s) but the corpus is present in this"
-            " tree: run `make land-corpus`",
-        )
     else:
-        if corpus:
-            print(corpus_skip_line(corpus))
-        audit.ok("suite", subject)
-
-
-def _summary(kind: str, ran: Ran) -> str:
-    """The one line that says what a step reported, never the whole child log."""
-    lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
-    lines = [line for line in lines if line and not line.startswith(OBSERVER_NOISE)]
-    patterns = {
-        "owner-tests": (
-            r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
-            r"|no python changed|whole suite|verify-changed: base"
-            r"|^verify-changed: exit 2 — NOT MEASURED"
-        ),
-        "wall-signal": r"^wall-signal: ",
-        "parity": r"\d+ (?:passed|failed)",
-        "sizes": r"changed file\(s\) checked|over budget|green",
-        "static-delta": r"static-delta|failing|introduced",
-        "tip-audit": r"^tip-audit: ",
-    }
-    found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
-    picked = found[-1] if found else (lines[-1] if lines else "no output")
-    return picked[:160]
+        refusal = corpus_receipt_refusal(root, got)
+        if refusal:
+            audit.red("suite", subject, refusal)
+        else:
+            if corpus:
+                print(corpus_skip_line(corpus))
+            audit.ok("suite", subject)
 
 
 # why: owner-tests fallback measured ~995 s on 4-vCPU PR-base (rot #15) · owner-approved 18 Dec 2026

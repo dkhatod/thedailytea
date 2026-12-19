@@ -352,4 +352,4 @@ why = "scripts/merge_audit.py: every merge resolution audited against each lande
 
 [[raise]]
 date = "2026-12-19"
-why = "scripts/land_corpus.py corpus-quality stage split out of land_check.py for its 700-line ceiling (corpus-quality-gate-1)"
+why = "scripts/land_corpus.py corpus-quality stage split out of land_check.py for its 700-line ceiling (corpus-quality-gate-1); merge note: landing-obligation-ledger-1 also raises 210->211 and land/land-79 adds a script, so the lander reconciles the combined ceiling from the merged top-level count (review measured 213 with land-79, 214 with ledger too), never takes either branch's 211"

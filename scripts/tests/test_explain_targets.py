@@ -209,7 +209,7 @@ def test_the_map_names_every_declared_non_gate_so_the_census_is_visible() -> Non
 
 # --- the surface ratchet: the three counts may only shrink --------------------------------------
 #: One owner; each count is read through its owner in `explain_targets`, never re-derived here.
-SURFACE_PINS: dict[str, int] = {"targets": 118, "deletion_queue": 33, "unaudited": 1}
+SURFACE_PINS: dict[str, int] = {"targets": 118, "deletion_queue": 32, "unaudited": 1}
 
 
 def test_the_surface_may_only_shrink() -> None:

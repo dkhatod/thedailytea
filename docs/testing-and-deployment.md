@@ -45,8 +45,10 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   **merge candidate** (push to `land/**`) also runs the `land-suite` job:
   `make land-suite` = the whole Python suite (`scripts/tests backend/tests harness/tests`,
   `SUITE_PATHS`) on a clean tree plus the `evidence/suite_green.json` receipt whose `scope`
-  names those dirs and whose `corpus_skipped` names how many corpus-guarded tests skipped (the
-  lander runs `make land-corpus` in the repo-context tree; CI cannot provide the private corpus) (floor `8b4a44baa` fresh clone, 4 workers: 718+239+117 s ≈ 18 min pytest;
+  names those dirs and whose `corpus_skipped` names how many corpus-guarded tests skipped
+  (the lander runs `make land-corpus` in the repo-context tree; CI cannot provide the private
+  corpus). The receipt digest ties the tree, so `suite_green` accepts a fresh-clone receipt in a
+  corpus-present tree; the truth run refuses corpus-present skips. (floor `8b4a44baa` fresh clone, 4 workers: 718+239+117 s ≈ 18 min pytest;
   job installs Postgres 17 + migrations + `frontend/node_modules`) — not a per-PR cost. Then the
   **CI-only** steps the floor does not cover: the whole-tree fast and slow `pytest` suites
   under the visibility observer (against Postgres 17), the fast fault drills D1/D2/D4, the
