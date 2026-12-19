@@ -4,6 +4,17 @@
 
 ```jsonl
 {"t": null, "stamp": "none", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "uv run python -c \"...blocker1...\"", "exit": 0, "why": "blocker1 True: docs/composition-engine.md has filler_for+opens, no _filler; search.py has no deskflow.template_offers; template_offers.py has def filler_for/opens"}
+{"t": null, "stamp": "none", "cmd": "uv run python -c \"...blocker2...\"", "exit": 0, "why": "blocker2 True: ADR am38 has no 'offered names × scale steps', arrange.py has templates_for(seed), test has templates_for(plan)"}
+{"t": null, "stamp": "none", "cmd": "git grep -n 'deskflow.template_offers' -- docs backend scripts harness; git grep -n '_filler\\b|_opening\\b' -- docs/composition-engine.md", "exit": 1, "why": "no matches: no stale symbol names remain in tracked docs/code"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches this tree; report page refreshed; stamps read parameter-proofs 17/17 and scenarios 49 cases green"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 29943ebb6", "exit": 0, "why": "PASS: 0 introduced, 0 pre-existing, 0 fixed (after dropping the × sign from the test docstring)"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 29943ebb6", "exit": 0, "why": "seam gate passed: executed 2 seam check(s) for curated"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=29943ebb6", "exit": 0, "why": "green for 2 file(s) against 29943ebb6 in 12.1 s; comments 0 unmarked; sizes 2 changed, 0 over budget; context-map green"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 29943ebb6", "exit": 0, "why": "2 changed file(s) checked, 0 over budget, 0 over ceiling (search.py 344/344)"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "own lane green: §10 and LOG blocks present"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 1, "why": "97/98 pass, 1 red: evidence/suite_green.json stale — lander's receipt (needs make land-suite; wide gate not run in this docs lane)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write; uv run python scripts/context_map.py --check", "exit": 0, "why": "context-map written at final tree; --check green"}
 ```
 
 **Lane:** `curated-template-wins-fix-1-pass2` · **Started:** `29943ebb6` (`lane/curated-template-wins-fix-1`)
