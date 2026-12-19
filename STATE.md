@@ -1,8 +1,7 @@
-# STATE — lane/curated-order-independence-1
+# STATE — lane/curated-order-independence-1-pass2
 
-- Worktree /tmp/wt-order1 from lane/curated-oracles-repin-1 @ d04faa03d; OptMem skipped.
-- DONE: product order-independence probe (14 files keyed by path; forward/reverse plan_mismatches 0, memo_key_mismatches 0); order test keys by file path via tests.curated_fixture.order_keys.day_rows (70/70 lines); fast duplicate-name guard test (mutation 1 failed, restored 1 passed).
-- PRE/POST: base red 504.81 s (room-wire 8883c2c5 vs c69930ae, 39 pages, share 0.435897; same audit signature); patched untimed green 433.72 s (TDTOBS_TEST_TIMEOUT_SECONDS=0 TDTOBS_FAULTHANDLER_SECONDS=0 --timeout=0 -o faulthandler_timeout=0).
-- REVIEW BUNDLE COLLISION checked: station_bundles 2 duplicate-name plans -> 1 key; cached_compose day/variant/source args identical for distinct plans; reported, not changed here.
-- CHECKS: verify-static-changed green 3 files; static_delta PASS; check_sizes 0 over/0 ceiling; check_comments 0; seam 0; context-map green; rederive clean; worklog_lint 0 red; tip_audit suite receipt stale only.
-- NEXT: final commit, rederive on clean tree, final context_map --check, report final sha. No merge/push.
+- Worktree /tmp/wt-order1p2 from lane/curated-order-independence-1 @ 0b2a658e0; OptMem skipped.
+- TEST-ONLY: added test_mismatched_paths_and_days_refuse_truncation to backend/tests/test_curated_order_keys.py (41/50 lines) pinning day_rows zip(strict=True) against silent truncation; no product change.
+- MUTATION: removed strict=True -> 1 failed (DID NOT RAISE ValueError), 1 passed; restored -> 2 passed in 0.10 s; fixture diff 0.
+- FAST OWNERS: 16 passed in 3.69 s (order_keys, order_independence, cache_isolation, flow_memo).
+- NEXT: verify-static-changed BASE=0b2a658e0, static_delta, check_sizes, seam, context_map, rederive, tip_audit, worklog/lint, final commit. No merge/push.
