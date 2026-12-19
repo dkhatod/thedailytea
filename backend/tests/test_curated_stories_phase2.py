@@ -163,6 +163,8 @@ requires_corpus = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private co
 @pytest.mark.slow
 @requires_corpus
 def test_the_live_day_prints_member_lines_with_keys_and_no_repeat() -> None:
+    """Under owner D59 a reading page carries only its own article: the live day's ALSO
+    members print once in More with their ledger key, and no story prints more than once."""
     from app.curated.probes import review
     from app.curated.probes.editors_read import editors_read
     from app.curated.styles import load_style

@@ -406,7 +406,7 @@ rows, one `owners_of` of 671 test files, whichever the load). Read the compositi
 wall clock moved ±20 % between runs at load averages 4.8–6.3 while the child count and the
 in-process numbers held, and a free path costs 0.2 ms of tool work because it never reads the
 process table. The first claim after a tracked file changes pays the concept index rebuild once
-(**0.91–1.21 s** measured), as `make search` does. `ps` is 27 ms of the rest and is what makes a
+(**0.91–1.21 s** measured). `ps` is 27 ms of the rest and is what makes a
 claim's pid name the lane instead of the command (`scripts/lanes_ledger.py::owner`); the cheaper
 lane-name-only identity would drop it to nothing and cost name-free `--release`. The per-run
 tables behind this section — the block's timings, the content record (inside the run-to-run spread,
