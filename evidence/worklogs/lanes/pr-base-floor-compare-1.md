@@ -136,6 +136,11 @@ pins go in a sibling file, not a budget raise.
   terminator is outside this worktree (two lanes were sharing the machine). Wall 103 s. The
   262-file land-78 selection is **not runnable to a verdict on this machine**; land-suite in CI owns
   it, and nothing in it failed before the kill (evidenced).
+- Independent review at `a3aed8a5e` on `746ebe584` with `verify-changed --base 8b4a44baa`:
+  static green **13.6 s** (0 unmarked comments), selection **262 of 883 test file(s)** (**2923
+  tests**), tests stage **603.1 s / Error 124 / exit 2 NOT MEASURED** while a concurrent
+  verify-changed run held CPU. The selected tests were not seen finish green here; that gap is
+  recorded again in `pr-base-floor-compare-1-pass2.md` §5 and CI's `land-suite` owns the proof.
 - Effort: ~35 minutes of lane work to the first commit, ~20 more for the land-check proof
   (evidenced for the timings above, unevidenced for the effort split).
 

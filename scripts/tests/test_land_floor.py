@@ -111,6 +111,43 @@ def test_a_repository_with_no_receipt_at_all_falls_back_to_the_pr_base(repo: Pat
     assert base == PR_BASE, line
 
 
+def test_a_merge_commit_head_picks_the_receipt_ancestor(repo: Path) -> None:
+    _receipt(repo, "land-77")
+    _work(repo, "the lane's own commit")
+    _git(repo, "checkout", "-qb", "side")
+    (repo / "side.txt").write_text("side\n", encoding="utf-8")
+    side = _commit(repo, RECEIPT)
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "side", "-m", "merge side")
+    base, _line = land_floor.resolve(PR_BASE, PR_BASE, root=repo)
+    assert base == side, (
+        "a merge head's second parent is a strict ancestor of the head: its receipt is the floor, "
+        f"not the older receipt on the first-parent line ({base})"
+    )
+
+
+def test_a_shallow_clone_falls_back_to_the_pr_base(repo: Path, tmp_path: Path) -> None:
+    _receipt(repo, "land-77")
+    _work(repo, "the lane's own commit")
+    clone = tmp_path / "shallow"
+    ran = proc.run(
+        ("git", "clone", "-q", "--depth", "1", repo.as_uri(), str(clone)),
+        cwd=tmp_path,
+        timeout=60,
+    )
+    assert ran.code == 0, ran.stderr
+    base, line = land_floor.resolve(PR_BASE, PR_BASE, root=clone)
+    assert base == PR_BASE, "depth-1 reaches no receipt; the PR base is the fallback"
+    assert "no land-suite receipt" in line, line
+
+
+def test_a_git_error_falls_back_to_the_pr_base_like_no_receipt(repo: Path) -> None:
+    _receipt(repo, "land-77")
+    base, line = land_floor.resolve(PR_BASE, PR_BASE, head="no-such-ref", root=repo)
+    assert base == PR_BASE, "a failed git log is no receipt, never a guessed base"
+    assert "no land-suite receipt" in line, line
+
+
 def test_a_push_run_keeps_its_before_sha(repo: Path) -> None:
     _receipt(repo, "land-77")
     _receipt(repo, "land-78")

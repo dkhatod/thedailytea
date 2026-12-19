@@ -4,9 +4,12 @@ Owner ruling (18 Dec), measured on PR #129 at 746ebe584: base `db5085eb` (`main`
 `check_comments` on 8 389 unmarked comments that predate the why-marker rule, while the land-77
 receipt `8b4a44baa` — the same tree's last landed floor — is green. One owner for the derivation:
 the newest `chore(receipt): land-suite green at this tree` commit that is a strict ancestor of the
-checked-out head, so a head that is itself a receipt compares with the receipt below it. No such
-ancestor (a shallow clone, or a branch with one receipt) falls back to the PR base and says so.
-The seam gate and the visibility row keep the PR base: they ask what *this* diff changed.
+checked-out head, so a head that is itself a receipt compares with the receipt below it. The
+walk is `git log --topo-order` from `head^@` — every strict ancestor, all parents of a merge
+head included — so a receipt merged in from a side branch is a candidate too. No such ancestor (a
+shallow clone, or a branch with one receipt) or a failed git log (a bad ref, not a repository)
+reads as no receipt, falls back to the PR base and says so. The seam gate and the visibility row
+keep the PR base: they ask what *this* diff changed.
 """
 
 from __future__ import annotations
@@ -24,9 +27,9 @@ RECEIPT = "chore(receipt): land-suite green at this tree"
 
 
 def floor(head: str, repo: Path) -> str:
-    """The newest land-suite receipt that is a strict ancestor of `head`, or "" if none."""
+    """The newest land-suite receipt strictly below `head`; "" if none or git fails."""
     done = proc.run(
-        ["git", "-C", str(repo), "log", "--topo-order", "--format=%H\t%s", f"{head}^"], timeout=120
+        ["git", "-C", str(repo), "log", "--topo-order", "--format=%H\t%s", f"{head}^@"], timeout=120
     )
     if done.code != 0:
         return ""

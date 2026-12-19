@@ -103,16 +103,21 @@ uncommitted edit records the day before the commit and drifts the moment it land
 ## What a PR run's land-check compares against
 
 **A PR run's `make land-check` compares against the last landed floor, not `main`**, while the seam
-gate keeps the PR base. The base comes from one owner, `scripts/land_floor.py`: the nearest
-`chore(receipt): land-suite green at this tree` commit below the checked-out PR head, and the PR
-base only when there is no such commit (a shallow clone, or a branch with one receipt). Owner ruling
-18 Dec, measured at `746ebe584`: `verify-changed --base db5085eb` (`main`, 4 086 commits back) is red
-on `8 389 unmarked comment(s) added since db5085eb` — comments that predate the why-marker rule —
-and `--base 8b4a44baa` (the land-77 receipt) is green. A push run keeps its `before` sha; the seam
-gate and the selector shadow row keep `github.event.pull_request.base.sha`, because they ask what
-*this* diff changed and not what landed since the last floor. **What it cannot see:** a floor that
-is not a land-suite receipt (`chore(receipt): walls green at this tree` is not one), and a PR whose
-history has no receipt at all falls back to the PR base and prints why`.
+gate keeps the PR base. The base comes from one owner, `scripts/land_floor.py`: the newest
+`chore(receipt): land-suite green at this tree` commit that is a strict ancestor of the
+checked-out PR head, and the PR base only when there is no such commit (a shallow clone, a branch
+with one receipt, or a failed `git log`). The walk is `git log --topo-order` from `head^@` — every
+strict ancestor, all parents of a merge head included — so a receipt merged in from a side branch
+is a candidate too, and a head that is itself a receipt compares with the receipt below it. Owner
+ruling 18 Dec, measured at `746ebe584`: `verify-changed --base db5085eb` (`main`, 4 086 commits
+back) is red on `8 389 unmarked comment(s) added since db5085eb` — comments that predate the
+why-marker rule — and `--base 8b4a44baa` (the land-77 receipt) is green. A push run keeps its
+`before` sha; the seam gate and the selector shadow row keep
+`github.event.pull_request.base.sha`, because they ask what *this* diff changed and not what landed
+since the last floor. **What it cannot see:** a floor that is not a land-suite receipt
+(`chore(receipt): walls green at this tree` is not one); a PR whose history has no receipt at all,
+or whose `git log` fails (a bad ref, not a repository), reads as no receipt and falls back to the
+PR base and prints why.
 
 ## The whole-suite receipt, and what it costs
 
