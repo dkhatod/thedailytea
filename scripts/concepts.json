@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 227,
+   "consumers": 228,
    "lines": 207
   },
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 213,
+   "consumers": 214,
    "lines": 9
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 101,
+   "consumers": 102,
    "lines": 77
   },
   {
@@ -1574,7 +1574,7 @@
    "symbol": "DeskPlan",
    "area": "backend/curated",
    "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 24,
+   "consumers": 25,
    "lines": 26
   },
   {
@@ -1708,6 +1708,16 @@
    "lines": 8
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 18,
+   "lines": 5
+  },
+  {
    "name": "Length",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -1726,16 +1736,6 @@
    "purpose": "The payload's body as contract blocks, without what the publisher wrapped in it.",
    "consumers": 17,
    "lines": 180
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 17,
-   "lines": 5
   },
   {
    "name": "Candidate",
@@ -8844,7 +8844,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 35,
+   "consumers": 36,
    "lines": 88
   },
   {
