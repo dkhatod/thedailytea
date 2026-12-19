@@ -199,10 +199,17 @@ def _makefile_argv() -> list[str]:
     return argv
 
 
+_FLOOR_CALL = re.compile(r"^\s*(?:run:\s*)?make land-check\b")
+
+
 def _floor_step_lines() -> list[str]:
-    """Every line of the workflow step that calls the floor verb, its `- name:` line included."""
+    """Every line of the workflow step that calls the floor verb, its `- name:` line included.
+
+    The floor verb is matched inline (`run: make land-check …`) or as a `run: |` block body
+    line, because the PR run wraps it with the `scripts/land_floor.py` base derivation above it.
+    """
     lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
-    hits = [i for i, line in enumerate(lines) if re.match(r"^\s*run: make land-check\b", line)]
+    hits = [i for i, line in enumerate(lines) if _FLOOR_CALL.match(line)]
     assert len(hits) == 1, f"the workflow calls the floor verb on {len(hits)} lines, not one"
     index = hits[0]
     start = next((i for i in range(index, -1, -1) if _STEP.match(lines[i])), 0)
@@ -292,7 +299,7 @@ def test_a_red_gate_names_the_version_it_measured_with() -> None:
 def test_the_workflow_floor_step_cannot_swallow_a_failure() -> None:
     """`|| true` on the line, or `continue-on-error` on the step, is green with the same verb."""
     step = _floor_step_lines()
-    check = next(line for line in step if re.match(r"^\s*run: make land-check\b", line))
+    check = next(line for line in step if _FLOOR_CALL.match(line))
     assert "|" not in check and ";" not in check, (
         f"the floor line must be the bare command — {check.strip()!r}"
     )
