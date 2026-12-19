@@ -132,6 +132,16 @@ carries (for example the poster-cover margin) are still code constants in `edito
 - Per desk the walk asks `arrange.walked` (`flow/arrange.py:129`) for its arrangement and
   `flow.search.rank` (`flow/search.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
+- **The template family is composed only where it can change the page.** `flow/template_offers.py::template_offers`
+  probes each desk with the composer's own material and fit rule (`filler_for`, `opens`: a template's opening
+  band must fill 0–90 % of the body box) and returns the fitting names other than the first-fit template the
+  incumbent already prints. `arrange.walked` calls `search.templates` only when that map is non-empty and
+  passes it as `offers`; the blind format-name family (`templates_for(seed)` names × scale steps) still counts
+  in the candidate-budget denominator once, so `layout.candidate_budget` keeps its bound and the editorial
+  axis trials stay at 10/issue. A department
+  still prints the template its page is built in and states `page.template` (**ADR-0088 amendment 38**,
+  reopened 19 December 2026 by the corpus template wins on `quiet-2026-11-10` phone and
+  `watching-2026-11-15` a4).
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.

@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1143,
-  "inline": 1501,
-  "total": 2644
+  "inline": 1507,
+  "total": 2650
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 219,
+   "consumers": 221,
    "lines": 207
   },
   {
@@ -1354,8 +1354,18 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 212,
+   "consumers": 214,
    "lines": 310
+  },
+  {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 210,
+   "lines": 9
   },
   {
    "name": "Reason",
@@ -1368,23 +1378,13 @@
    "lines": 32
   },
   {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 209,
-   "lines": 9
-  },
-  {
    "name": "EditorialPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 120,
+   "consumers": 121,
    "lines": 235
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 94,
+   "consumers": 96,
    "lines": 77
   },
   {
@@ -1728,6 +1728,16 @@
    "lines": 180
   },
   {
+   "name": "Candidate",
+   "kind": "class",
+   "path": "backend/app/curated/flow/choices.py",
+   "symbol": "Candidate",
+   "area": "backend/curated",
+   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
+   "consumers": 16,
+   "lines": 58
+  },
+  {
    "name": "Box",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1736,16 +1746,6 @@
    "purpose": "A rectangle in the paper's pixels: the one convention every geometry caller uses.",
    "consumers": 15,
    "lines": 31
-  },
-  {
-   "name": "Candidate",
-   "kind": "class",
-   "path": "backend/app/curated/flow/choices.py",
-   "symbol": "Candidate",
-   "area": "backend/curated",
-   "purpose": "One paper the judge may keep, with the reasons that made it admissible.",
-   "consumers": 15,
-   "lines": 58
   },
   {
    "name": "FormPredicate",
@@ -1766,6 +1766,16 @@
    "purpose": "The item's lead picture: `payload.image`, sized as far as it is stated.",
    "consumers": 15,
    "lines": 38
+  },
+  {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/dev/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 15,
+   "lines": 5
   },
   {
    "name": "render",
@@ -1798,16 +1808,6 @@
    "lines": 196
   },
   {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 14,
-   "lines": 5
-  },
-  {
    "name": "passes_predicate",
    "kind": "function",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -1816,6 +1816,16 @@
    "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
    "consumers": 14,
    "lines": 28
+  },
+  {
+   "name": "Built",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Built",
+   "area": "backend/curated",
+   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
+   "consumers": 13,
+   "lines": 52
   },
   {
    "name": "Preset",
@@ -1866,16 +1876,6 @@
    "purpose": "The editor's decision for one reading article, in source block order.",
    "consumers": 12,
    "lines": 53
-  },
-  {
-   "name": "Built",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Built",
-   "area": "backend/curated",
-   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
-   "consumers": 12,
-   "lines": 52
   },
   {
    "name": "Creator",
@@ -2278,6 +2278,16 @@
    "lines": 72
   },
   {
+   "name": "PageFiller",
+   "kind": "class",
+   "path": "backend/app/curated/flow/compose_page.py",
+   "symbol": "PageFiller",
+   "area": "backend/curated",
+   "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
+   "consumers": 7,
+   "lines": 564
+  },
+  {
    "name": "PictureCropRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -2468,16 +2478,6 @@
    "lines": 7
   },
   {
-   "name": "PageFiller",
-   "kind": "class",
-   "path": "backend/app/curated/flow/compose_page.py",
-   "symbol": "PageFiller",
-   "area": "backend/curated",
-   "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
-   "consumers": 6,
-   "lines": 564
-  },
-  {
    "name": "Pairing",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2606,6 +2606,16 @@
    "purpose": "An unbreakable item's parts as primitives, named the way the plan names it.",
    "consumers": 6,
    "lines": 20
+  },
+  {
+   "name": "rhythm",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rhythm.py",
+   "symbol": "rhythm",
+   "area": "backend/curated",
+   "purpose": "Measure every spread of one edition.",
+   "consumers": 6,
+   "lines": 13
   },
   {
    "name": "score",
@@ -2976,16 +2986,6 @@
    "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
    "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "rhythm",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rhythm.py",
-   "symbol": "rhythm",
-   "area": "backend/curated",
-   "purpose": "Measure every spread of one edition.",
-   "consumers": 5,
-   "lines": 13
   },
   {
    "name": "source_display_name",
@@ -8824,7 +8824,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 88
   },
   {
