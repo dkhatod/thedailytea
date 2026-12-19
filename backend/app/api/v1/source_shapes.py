@@ -16,7 +16,7 @@ import datetime as dt
 import uuid
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.services.sources import CHANNELS_MAX
 
@@ -76,6 +76,23 @@ SECRET_MAX = 4096
 class PaperOut(BaseModel):
     id: uuid.UUID
     name: str
+
+
+class PaperCreate(BaseModel):
+    """Create a paper: a name.
+
+    Its schedule starts from the reader's default cadence (changeable
+    afterwards in Paper Settings); the curated engine composes every paper."""
+
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name", mode="after")
+    @classmethod
+    def name_cannot_be_blank(cls, value: str) -> str:
+        clean = value.strip()
+        if not clean:
+            raise ValueError("a paper needs a name")
+        return clean
 
 
 class SourceOut(BaseModel):

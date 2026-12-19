@@ -1,14 +1,30 @@
-# The browser layer's full CI-eligible suite, on a schedule.
+# The full verification, on a schedule -- the slow Python lane included.
 #
-# `make verify-full` is the proof for a change, and it runs on the machine
-# making the change. This workflow is the other half: it keeps the ~300 tests
-# that are not `@smoke` honest in a second environment, so "green on my
-# machine" is checked by a runner instead of by a reviewer.
+# Owner ruling (16 Dec): "`verify-full` can be in CI nightly -- I just don't
+# wanna have to run it for each PR." So the whole proof lives here, on a cron
+# (`17 8 * * *`) and on demand; a PR runs the landing floor plus `verify.yml`'s
+# jobs, and `make verify-full` stays as the local one-command equivalent -- the
+# way to reproduce a nightly red without waiting a day, and the only place the
+# Playwright files that are local-only by design run.
+#
+# What it adds over a fast PR cut, in a second environment: the ~300 browser
+# tests that are not `@smoke`, the slow Python lane (`pytest backend/tests
+# harness/tests -m "slow"`), so "green on my machine" is checked by a runner
+# instead of by a reviewer.
 #
 # "CI-eligible" is defined in `frontend/playwright.config.ts`: its `testIgnore`
 # list (reader, gestures, page geometry) measures the font's line box and
 # disagrees between Linux and macOS, so those files stay local-only by design.
 # Actions sets CI=true, which is what turns that list on.
+#
+# Two Python lanes joined it (2026-12-13): `coverage` collects per-test
+# line coverage into the visibility lake for smart test selection, and
+# `drills` runs the fault-injection drills D1-D4. A third, `slow-tests`,
+# runs the slow half of `make verify-full` (see the job). All three run in
+# parallel with e2e below; none duplicates a lane this workflow already ran
+# (it ran no backend tests and no drills before). The `coverage` job also
+# runs the frontend Vitest suite once, observed, so its file-level
+# coverage lands in the same lake (PR runs collect nothing).
 #
 # A failure here is a report, not a merge gate. Nothing waits on it.
 name: nightly
@@ -27,7 +43,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Nothing here writes: checkout and a read-only token.
+# Nothing here writes except the Monday lake GC job, whose
+# actions:write scope is confined to that job alone (below).
 permissions:
   contents: read
 
@@ -58,3 +75,965 @@ jobs:
       # assertions the smoke subset only samples.
       - name: Playwright, CI-eligible suite
         run: npm run test:e2e
+
+  # Bombadil trial: one surface (the source-settings card on
+  # /papers/[slug]/sources), one invariant (a source's secret is write-only),
+  # 60 s per run, at most 3 runs, stop on first violation. Nightly only, never
+  # on a pull request; the job cap keeps the whole trial inside its approved
+  # ceiling (30 CI-minutes/night, 300 minutes over the trial). Traces are the
+  # reproduction record: a violation opens an evidence/reds.jsonl row citing
+  # `make bombadil-sources`.
+  bombadil-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      # Bombadil drives the runner's Chrome (ubuntu-latest ships it); it needs no
+      # Playwright browser install of its own.
+      - name: Bombadil trial — source settings
+        run: make bombadil-sources BOMBADIL_OUT="$GITHUB_WORKSPACE/harness-local/scratch/bombadil-sources"
+      - name: Upload action traces
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bombadil-sources-${{ github.run_id }}-${{ github.run_attempt }}
+          path: harness-local/scratch/bombadil-sources/
+          if-no-files-found: ignore
+
+  # Per-test coverage for the visibility lake, collected only here: the
+  # pytest plugin stays inert unless TDT_COVERAGE_NIGHTLY=1 (and the
+  # `coverage` package is a dev dependency), so PR runs pay nothing. The
+  # selection is the fast backend suite -- the same `-m "not slow"` lane
+  # verify.yml's backend job runs, here sharded with xdist and without
+  # `-x`, so one red test hides neither the rest nor their coverage.
+  # The frontend suite rides the same job and the same opt-in: Vitest's
+  # istanbul report is file-level only, so it feeds `test_coverage` but
+  # not the selector (which still consumes pytest runs alone).
+  # A separate job, in parallel with e2e: this workflow ran no backend
+  # tests before, so nothing is duplicated, and this lane's Postgres +
+  # coverage cost never extends the browser lane's critical path.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Serialized accumulation (spike assumption, unverified until two
+    # same-ref runs queue in practice): job-level concurrency overrides
+    # the workflow-level group for this job only, and queueing instead
+    # of cancelling means a queued run merges from the chain head its
+    # predecessor just uploaded -- never from the same prev in parallel.
+    concurrency:
+      group: nightly-lake-${{ github.ref }}
+      cancel-in-progress: false
+    # actions:read finds/downloads the previous lake. contents:read
+    # rides along because listing a scope nils every unlisted one and
+    # checkout still needs it. No write scope here: this job can never
+    # delete its own history (the GC job below owns that, alone).
+    permissions:
+      contents: read
+      actions: read
+    # Same values as verify.yml's backend job, whose Postgres shape this
+    # mirrors: without TEST_DATABASE_URL the DB-backed fast tests skip,
+    # and their lines would read as uncovered in the lake this job fills.
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort).
+      # Never a real secret; same dummy as verify.yml.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+      # libpq URL for the psql step (psql does not parse `+psycopg` specs).
+      PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      # Migrations land on the disposable database itself: the drift guard
+      # refuses any test database not at head. (Under xdist each worker
+      # then provisions and migrates its own database on this server.)
+      - name: Apply migrations to the disposable test database
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+      # Observed run, verdict deferred exactly as in verify.yml: capture
+      # the rc, upload evidence whatever happened, fail with the rc last.
+      # The observer preserves a failing child's rc and returns rc=2 only
+      # when tests passed but observation was untrustworthy, so a broken
+      # observation can never mask a test failure -- the test verdict is
+      # always the one that surfaces. Coverage collection itself is
+      # fail-soft by design (a broken collector disables itself and lands
+      # ok=False in the lake): it degrades the evidence, never the verdict.
+      - name: Backend tests with nightly coverage (observed)
+        run: |
+          coverage_rc=0
+          TDT_COVERAGE_NIGHTLY=1 uv run python harness/bin/observe run nightly-coverage -- uv run pytest backend/tests -q -m "not slow" -n auto --dist loadfile -p no:randomly || coverage_rc=$?
+          echo "NIGHTLY_COVERAGE_RC=$coverage_rc" >> "$GITHUB_ENV"
+          if [ "$coverage_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The frontend half of the same lane, once a night and never on a PR.
+      # Same opt-in env, same deferred verdict; the observer is Python so
+      # this job needs Node only for this step. `npx vitest --run` is what
+      # `npm run test:unit -- --run` resolves (the adapter needs a literal
+      # `vitest` token). The run dir is only knowable inside the observer,
+      # so the adapter injects the three flags itself when the env is set:
+      # `--coverage`, `--coverage.reporter=json`, and a `reportsDirectory`
+      # under the run dir. The suite runs from `frontend/` (discovery
+      # resolves `src/...` there) and the ingestor maps the absolute istanbul
+      # keys back to `frontend/src/...` against the repo root, so the lake
+      # keys match the pytest lane's.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend tree (nightly vitest coverage)
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Frontend tests with nightly coverage (observed)
+        working-directory: frontend
+        run: |
+          fe_coverage_rc=0
+          TDT_COVERAGE_NIGHTLY=1 uv run --locked python ../harness/bin/observe run nightly-fe-coverage --runner vitest --vitest-mode execute -- npx vitest --run || fe_coverage_rc=$?
+          echo "NIGHTLY_FRONTEND_COVERAGE_RC=$fe_coverage_rc" >> "$GITHUB_ENV"
+          if [ "$fe_coverage_rc" -eq 2 ]; then
+            echo "::warning title=visibility observer untrustworthy::Tests exited 0 but observation was untrustworthy (observer rc=2); the final gate will fail."
+          fi
+      # The observe wrapper auto-ingests its run; this explicit ingest is
+      # the guarantee spans/coverage sync even if a future runner bypasses
+      # the wrapper (same belt as verify.yml). Never masks the verdict.
+      - name: Ingest visibility lake
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe ingest
+      - name: Upload visibility evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-coverage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/runs/*/events.jsonl
+            .cache/tdt-visibility/runs/*/manifest.json
+            .cache/tdt-visibility/runs/*/snapshot.json
+            .cache/tdt-visibility/runs/*/summary.json
+            .cache/tdt-visibility/runs/*/summary.md
+            .cache/tdt-visibility/visibility.duckdb
+          if-no-files-found: warn
+          retention-days: 14
+      # --- Accumulated lake chain -------------------------------------
+      # The evidence artifact above is tonight only (14d). From here the
+      # lake persists: restore the previous run's nightly-lake artifact,
+      # merge tonight into it, prune, and re-upload as nightly-lake-*
+      # (90d, matching prune_lake's own horizon; the Monday GC below
+      # keeps the newest three as rollback points). Every step is
+      # always() + continue-on-error and writes no *_RC var, so a broken
+      # chain degrades history, never the verdict below.
+      # A1 (spike assumption, unverified until the first scheduled run
+      # proves it): the runs API lists this branch's completed runs
+      # newest-first and the artifacts API shows non-expired artifacts,
+      # so the first hit holding a nightly-lake-* artifact is the chain
+      # head. The current run id is excluded, so a re-run starts from
+      # the previous run's head (its own earlier attempt's lake survives
+      # only as that attempt's evidence artifact).
+      - name: Find previous nightly lake
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          runs_json=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?status=completed&per_page=10")
+          run_ids=$(printf '%s' "$runs_json" | jq -r --argjson current_id "$RUN_ID" --arg branch "$REF_NAME" '.workflow_runs[] | select(.id != $current_id) | select(.head_branch == $branch) | .id')
+          prev_run_id=""
+          prev_artifact_name=""
+          for run_id in $run_ids; do
+            artifact_name=$(gh api "repos/$REPO/actions/runs/$run_id/artifacts?per_page=100" | jq -r '[.artifacts[] | select(.expired == false) | select(.name | startswith("nightly-lake-"))][0].name // empty')
+            if [ -n "$artifact_name" ]; then
+              prev_run_id="$run_id"
+              prev_artifact_name="$artifact_name"
+              break
+            fi
+          done
+          if [ -n "$prev_run_id" ]; then
+            echo "PREV_RUN_ID=$prev_run_id" >> "$GITHUB_ENV"
+            echo "PREV_ARTIFACT_NAME=$prev_artifact_name" >> "$GITHUB_ENV"
+            echo "previous nightly lake: run=$prev_run_id artifact=$prev_artifact_name"
+          else
+            echo "::notice title=nightly lake::No previous nightly-lake artifact on this branch; tonight starts a fresh chain."
+          fi
+      # A5 (spike assumption, unverified until the first scheduled run
+      # proves it): gh run download with GH_TOKEN (actions:read above)
+      # fetches another run's artifact by id + name, so no
+      # download-artifact action pin is needed.
+      - name: Download previous nightly lake
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "${PREV_RUN_ID:-}" ] || [ -z "${PREV_ARTIFACT_NAME:-}" ]; then
+            echo "::notice title=nightly lake::No previous lake to download; merge step will start tonight as a fresh chain."
+            exit 0
+          fi
+          gh run download "$PREV_RUN_ID" --repo "$REPO" -n "$PREV_ARTIFACT_NAME" -D prev-lake
+      - name: Stage tonight nightly lake
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -f .cache/tdt-visibility/visibility.duckdb ]; then
+            mv .cache/tdt-visibility/visibility.duckdb tonight-lake.duckdb
+            echo "staged tonight lake as tonight-lake.duckdb"
+          else
+            echo "::warning title=nightly lake::No tonight lake found; the merge step will skip and no accumulated lake will be uploaded."
+          fi
+      - name: Merge previous lake with tonight
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ ! -f tonight-lake.duckdb ]; then
+            echo "::warning title=nightly lake::No staged tonight lake; skipping merge."
+            exit 0
+          fi
+          mkdir -p .cache/tdt-visibility
+          if [ -f prev-lake/visibility.duckdb ]; then
+            cp prev-lake/visibility.duckdb .cache/tdt-visibility/visibility.duckdb
+            if uv run python harness/bin/observe ingest --from tonight-lake.duckdb; then
+              echo "merged tonight into the previous nightly lake"
+            else
+              echo "::warning title=nightly lake::Merge of tonight into the previous lake failed; tonight becomes the fresh chain head."
+              cp tonight-lake.duckdb .cache/tdt-visibility/visibility.duckdb
+            fi
+          else
+            echo "no previous lake restored; tonight becomes the fresh chain head"
+            cp tonight-lake.duckdb .cache/tdt-visibility/visibility.duckdb
+          fi
+          # The memory rows ride the same chain as the lake: without this a night starts
+          # with a fresh memory.jsonl and the worth report exits 2 on `cost` before it
+          # reaches a single class.
+          if [ -f prev-lake/memory.jsonl ]; then
+            cp prev-lake/memory.jsonl .cache/tdt-visibility/memory.jsonl
+            echo "restored previous memory rows: $(wc -l < .cache/tdt-visibility/memory.jsonl) line(s)"
+          fi
+      # The --from merge path does not prune, so prune the accumulated
+      # lake explicitly (and checkpoint, so the uploaded file is never
+      # a torn main-file-plus-WAL pair).
+      - name: Prune accumulated nightly lake
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ ! -f .cache/tdt-visibility/visibility.duckdb ]; then
+            echo "::warning title=nightly lake::No accumulated lake to prune; skipping."
+            exit 0
+          fi
+          PYTHONPATH=harness/bin uv run python -c "
+          from tdt_test_visibility.lake import connect, prune_lake
+          conn = connect()
+          try:
+              pruned = prune_lake(conn)
+              conn.execute('CHECKPOINT')
+              runs = conn.execute('SELECT COUNT(*) FROM runs').fetchone()[0]
+              print(f'accumulated lake runs={runs} pruned={pruned}')
+          finally:
+              conn.close()
+          "
+      # Memory rows for the worth report's `cost` signal. `test_value.py` refuses to report
+      # without a peak_mb row ("an absent signal is not a zero") and nothing else a fresh
+      # runner runs writes one: `mem_profile.py` appends to
+      # `.cache/tdt-visibility/memory.jsonl`, which is gitignored. One bounded shard -- 10 of
+      # 584 backend test files (measured 3-8 s each, ~241 MB for test_config.py) -- is enough
+      # for the signal to be read honestly, and the artifact below carries the rows to the
+      # next night so peak MB accumulates instead of starting from zero. Advisory:
+      # continue-on-error, no *_RC var, the coverage verdict never reads it.
+      - name: Prime memory rows (advisory, never blocks)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: >-
+          uv run python scripts/mem_profile.py --globs 'backend/tests/test_*.py'
+          --shard 1/60 --cap-s 45
+      - name: Upload accumulated nightly lake
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-lake-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .cache/tdt-visibility/visibility.duckdb
+            .cache/tdt-visibility/memory.jsonl
+          if-no-files-found: warn
+          retention-days: 90
+      # Prime the kill maps the worth report reads. The maps are machine-local by design
+      # (.cache/tdt-visibility/test-value/kill-map/, docs/test-value.md), so a fresh runner
+      # has none and the report would exit 2 naming `kill-map` every night. The lake this
+      # job just accumulated carries per-line coverage, so the probe maps from source=lake
+      # (each mutant runs only the test files that executed the mutated line) instead of
+      # the whole importer set. The three modules are the ones chosen by test files naming
+      # them x commits touching them in 180 days, with a <=40 importer-file filter
+      # (services/compose 343, main 319, api/v1/editions 215; docs/test-value.md).
+      # Advisory and bounded: --max 12 --deadline 240 --timeout 30, continue-on-error, no
+      # *_RC var; a module that fails to build simply leaves its map missing and the report
+      # says so. `--deadline 120` was below `main`'s measured 174.82 s of mutation (211 s
+      # wall, one mutant hung past two 60 s attempts), so a fresh runner would have
+      # truncated it; 240 covers the measured worst case and the outer timeout
+      # (deadline + 120 s) still bounds the step, with `--timeout 30` capping the overshoot
+      # at two retries. A cold runner that still runs past the deadline gets a smaller map
+      # and the report's `skipped` count says so.
+      - name: Prime kill maps (advisory, never blocks)
+        if: always()
+        continue-on-error: true
+        run: |
+          for module in backend/app/services/compose.py backend/app/main.py backend/app/api/v1/editions.py; do
+            uv run python scripts/test_value.py --kill-map "$module" --max 12 --deadline 240 --timeout 30 || true
+          done
+      # Worth report, advisory (docs/test-value.md). The four measured signals (kill map,
+      # defect corpus, refusal codes, cost) joined into the class table, written to a file
+      # that outlives the run -- `--out` writes the page, and the artifact below keeps it
+      # 90 days; the missing-signal page lands there too, because which signal was absent
+      # is that night's finding. Runs after the accumulated lake exists: the cost signal is
+      # read from it. Non-blocking: continue-on-error, writes no *_RC var, and the coverage
+      # verdict below never reads it. Advisory because `unmeasured` is still 90 % of the
+      # suite (7 995 of 8 885 with the taxonomy lane's 5 maps; 8 093 with these 3, both
+      # 16 Dec) -- a blocking gate over 10 % coverage would be a lie with a check attached.
+      # Blocking would need unmeasured below half the collected tests (far more modules
+      # mapped than the three primed above) AND two consecutive green nights -- reachable
+      # now that the two priming steps above give a fresh runner both things the report
+      # refuses to run without: three kill maps (else exit 2 on `kill-map`) and a peak_mb
+      # row in memory.jsonl (else exit 2 on `cost` -- the lake alone is not enough, and
+      # nothing else in this job writes memory.jsonl) -- and only on a count regression,
+      # never as a deletion tool.
+      - name: Worth report (advisory, never blocks)
+        if: always()
+        continue-on-error: true
+        run: uv run python scripts/test_value.py --report --out harness/report/test-value.md
+      - name: Upload worth report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-test-value-${{ github.run_id }}-${{ github.run_attempt }}
+          path: harness/report/test-value.md
+          if-no-files-found: warn
+          retention-days: 90
+      # Selector escape-rate, shadow-only: score the latest recorded
+      # selection (selection_runs in the accumulated lake, recorded by
+      # verify.yml PR runs) against later runs via compute_escapes,
+      # which persists escaped_* back onto that row, and print one
+      # summary line. Thresholds are REPORTED not gated (from the
+      # spike: warn >=1 escape/30 PRs or rate>2% (n>=50 pairs),
+      # hold >5%; gating decision after >=12 evaluated windows,
+      # separate change) -- so this step never blocks the night:
+      # continue-on-error, writes no $GITHUB_ENV, and the snippet
+      # itself catches every exception, warns, and exits 0 (no recorded
+      # selections yet prints the shadow-clock line instead). The
+      # verdict below reads only the recorded coverage rc. Runs after
+      # the accumulated upload (the merged lake it scores is already
+      # packaged) and before the warn-only error budget, which keeps
+      # its place behind it; the nightly log line, recomputed each
+      # night over the accumulated lake, is the shadow signal.
+      - name: Compute selector escapes (shadow)
+        if: always()
+        continue-on-error: true
+        run: |
+          PYTHONPATH=harness/bin uv run python -c "
+          try:
+              from tdt_test_visibility.lake import connect
+              from tdt_test_visibility.selector import compute_escapes
+              conn = connect()
+              try:
+                  row = conn.execute(
+                      'SELECT run_id FROM selection_runs'
+                      ' ORDER BY created_at DESC, run_id DESC LIMIT 1'
+                  ).fetchone()
+                  if row is None:
+                      print('escapes: no recorded selections yet (shadow clock starts with first PR)')
+                  else:
+                      result = compute_escapes(conn, row[0])
+                      conn.execute('CHECKPOINT')
+                      escaped = result['escaped']
+                      excused = result['excused']
+                      rate_pct = result['rate'] * 100
+                      failures_total = result['failures_total']
+                      print(f'escapes: escaped={escaped} excused={excused} rate={rate_pct:.2f}% (failures_total={failures_total})')
+              finally:
+                  conn.close()
+          except Exception as exc:
+              print(f'::warning title=selector escapes::escapes computation failed (shadow only, not gating): {exc}')
+          "
+      # Nightly error budget, warn-only phase 1 -- plain report, no
+      # strict flag: the verdict table prints in the log (BREACH rows
+      # included), the step exits 0, and continue-on-error keeps even a
+      # report failure out of the verdict below, which reads only the
+      # recorded coverage rc. Plain rather than strict +
+      # continue-on-error (the verify.yml warn shape): strict exits 1
+      # on ANY breach, duration drift included, and drift is
+      # do-not-gate until a matched-nodeid p95 replaces the pooled
+      # metric -- a strict rc would dress that known-noisy metric as a
+      # step failure beside the two gate candidates (flake budget 2%,
+      # failure budget 5%) and teach readers to ignore the step. At
+      # gate promotion strictness must be scoped to flake+failure (or
+      # drift must earn its way back via matched-nodeid), never flipped
+      # on blindly.
+      # Window 3 over the accumulated persistent lake: the budget
+      # counts only complete runs and needs >=3 in-window for any
+      # verdict, so flake/failure first evaluate on night 3 (drift
+      # also needs a prior run: night 4). Verify.yml's window 20
+      # dilutes a nightly-scale signal across 20 PR runs and needs 21
+      # completes before drift can read at all.
+      # Graduation to gating: flake+failure may gate after
+      # >=12 evaluated W3 windows with no unexplained breaches; drift
+      # stays excluded until
+      # matched-nodeid p95 exists. Known follow-up (not
+      # this change): verify.yml's warn step stays strict at window 20
+      # until the lake persists there the way nightly accumulation
+      # does -- revisit then, not here.
+      - name: Error budget at window 3 (warn-only)
+        if: always()
+        continue-on-error: true
+        run: uv run python harness/bin/observe report error-budget --runs-window 3
+      - name: Coverage verdict (observed rc)
+        if: always()
+        run: |
+          rc="${NIGHTLY_COVERAGE_RC:-0}"
+          fe_rc="${NIGHTLY_FRONTEND_COVERAGE_RC:-0}"
+          if [ "$rc" = "0" ] && [ "$fe_rc" != "0" ]; then rc="$fe_rc"; fi
+          if [ "$rc" = "2" ]; then
+            echo "::error title=visibility observer untrustworthy::Observer returned rc=2; failing rather than trusting a blind run."
+          fi
+          exit "$rc"
+
+  # The slow half of `make verify-full` (`pytest backend/tests harness/tests
+  # -m slow`, 903 of 7 413 tests collected) -- the lane `coverage` above
+  # deliberately leaves out, since it runs `-m "not slow"`. The 16 Dec owner
+  # ruling (`verify-full` belongs in CI nightly, not in every PR) needs a
+  # runner for this half that is not an author's laptop: until this job, the
+  # only place those tests ran was verify.yml's `backend` job, on the pull
+  # request. That step still runs them today; this job is the same command in
+  # the nightly lane, so the ruling holds whichever way the PR cut goes.
+  #
+  # Postgres 17, the disposable TEST_DATABASE_URL and the migrations -- copied
+  # from `coverage` above, itself verify.yml's backend shape -- are what make
+  # these tests *execute* rather than skip: those invariants are Postgres-only
+  # (never SQLite), and a skipped slow test is a green row that proved nothing.
+  #
+  # A failure here is a report, not a merge gate: nightly gates nothing, and a
+  # PR runs the floor plus verify.yml's jobs, never this lane.
+  slow-tests:
+    runs-on: ubuntu-latest
+    # 30 min for this lane alone. verify.yml's backend job budgets 40 for the
+    # same suite plus the fast cut, the drills, the seam gate and the observer.
+    timeout-minutes: 30
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # Disposable CI key (>= 32 bytes per config.SecretsKeyTooShort).
+      # Never a real secret; same dummy as verify.yml.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+      # libpq URL for the psql step (psql does not parse `+psycopg` specs).
+      PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      # Migrations land on the disposable database itself: a test database
+      # that is not at head is refused by the drift guard, and the slow suite
+      # opens real connections rather than skipping.
+      - name: Apply migrations to the disposable test database
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          DATABASE_DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+      # The same command `make verify-full` runs for this half, unwrapped:
+      # this job fills no lake and selects nothing, so the observer would only
+      # add a second verdict to a report nobody gates on.
+      - name: Run slow tests (make verify-full's slow half)
+        run: uv run pytest backend/tests harness/tests -q -m slow
+
+  # Fault-injection drills (D1-D4): each injects an environment-level
+  # fault and asserts the stated fallback, not merely that nothing
+  # crashed. `make drills` runs all four when a Postgres is reachable
+  # (~15 s of drills; the job is mostly sync + service start). This
+  # workflow provisions no services for e2e, but D4 stamps a scratch
+  # database at head's parent revision and proves the drift guard needs
+  # a live server -- so this job carries verify.yml's Postgres shape
+  # and runs the full set, rather than splitting D4 away and letting
+  # the nightly claim a proof it never ran.
+  drills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      # D4 derives its server from TEST_DATABASE_URL (its fallback is a
+      # .env this checkout does not have) and creates/drops scratch
+      # databases on it; localhost stays inside its is-local guard.
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # libpq URL for the psql step: psql does not parse `+psycopg` specs.
+      PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+      # Disposable CI key, as in verify.yml. Never a real secret.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # The service creates only POSTGRES_DB=dailytea. D4 derives its server from
+      # TEST_DATABASE_URL (.../dailytea_test) and creates/drops scratch databases on it, so
+      # without this database the connection fails: database "dailytea_test" does not exist
+      # (nightly 49819398551). Same step as coverage/verify.yml.
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      - name: Fault drills D1-D4
+        run: make drills
+
+  # Contract fuzz (Schemathesis) over four operations: paper creation and
+  # listing, the providers list, and the editions list. A separate job, in
+  # parallel with e2e/coverage/drills, so a fuzz finding reads as its own
+  # nightly signal and never extends another lane's critical path. The job
+  # owns no seeded data: it provisions a scratch database (migrated to
+  # head by `harness/tests/schemathesis_app.py provision`), mints a real
+  # session cookie in a separate process (`mint` — a sign-up in-process
+  # would bind the async engine to a loop Schemathesis does not use), then
+  # fuzzes the ASGI app behind a cookie-injecting wrapper. The seed rotates
+  # daily; accepted failure classes live in the baseline, keyed by
+  # operation+check+status so they hold at any seed: ST202 on POST
+  # /v1/profiles (the free-form layout is validated server-side, so
+  # schema-valid layouts are rightly rejected), ST103 404 on the editions
+  # list (fuzzed profile ids that do not exist, until seeded ids exist),
+  # and ST103 400 on POST /v1/profiles (malformed-JSON bodies the coverage
+  # phase mutates into existence). Excluded checks, each for a stated
+  # reason: content_type_conformance (errors are problem+json by design,
+  # the spec declares application/json — one global mismatch, not per-op
+  # signal), response_headers_conformance (ETag/Cache-Control are
+  # deliberate and undeclared), ignored_auth and
+  # object_level_authorization (the injected cookie makes auth-replay
+  # checks meaningless; foreign-resource 404s are the backend tests' job).
+  # NUL generation stays on: profile validation rejects NUL strings with
+  # a 422 (the paper name in `services/papers.py`, layout strings in
+  # `services/layouts.py`), so the seed-777 psycopg 500 cannot recur —
+  # Postgres text/jsonb cannot store NUL at all.
+  schemathesis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
+      DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      DATABASE_DIRECT_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea
+      # The scratch database is provisioned from this server (the
+      # schemathesis_app helpers create/migrate/drop databases on it);
+      # localhost stays inside db_server's is-local guard.
+      TEST_DATABASE_URL: >-
+        postgresql+psycopg://dailytea:dailytea@localhost:5432/dailytea_test
+      # libpq URL for the psql step: psql does not parse `+psycopg` specs.
+      PSQL_URL: postgresql://dailytea:dailytea@localhost:5432/dailytea
+      # Disposable CI key, as in verify.yml. Never a real secret.
+      SECRETS_KEY: ci-only-not-a-real-secret-ci-only-not-a-real-secret
+      # SCHEMATHESIS_COOKIE_FILE is named per step, never here: `runner` exists
+      # only inside a step, and one job-level use makes GitHub reject the whole
+      # file (zero jobs, a run named after the path).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dailytea
+          POSTGRES_PASSWORD: dailytea
+          POSTGRES_DB: dailytea
+          POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dailytea -d dailytea"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # The service creates only POSTGRES_DB=dailytea; `schemathesis_app provision` and `mint`
+      # connect through TEST_DATABASE_URL (.../dailytea_test), so without it the step fails
+      # with database "dailytea_test" does not exist (nightly 49819398551). Same step as
+      # coverage/verify.yml.
+      - name: Create disposable test database
+        run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
+      - name: Provision scratch database
+        run: echo "SCHEMATHESIS_DATABASE_URL=$(uv run python -m harness.tests.schemathesis_app provision)" >> "$GITHUB_ENV"
+      # Separate process from the fuzz run, deliberately: the minted
+      # cookie crosses processes via the file, so no async engine is ever
+      # shared between the sign-up loop and Schemathesis's loop.
+      - name: Mint fuzz-user session cookie
+        env:
+          SCHEMATHESIS_COOKIE_FILE: ${{ runner.temp }}/schemathesis-cookie.txt
+        run: uv run python -m harness.tests.schemathesis_app mint
+      - name: Schemathesis contract fuzz (baseline-filtered)
+        env:
+          SCHEMATHESIS_COOKIE_FILE: ${{ runner.temp }}/schemathesis-cookie.txt
+        run: |
+          seed=$(( $(date +%s) % 100000 ))
+          uv run schemathesis run ./openapi.json \
+            --app harness.tests.schemathesis_app:app_wrapper \
+            --include-operation-id post_paper_v1_profiles_post \
+            --include-operation-id list_user_papers_v1_profiles_get \
+            --include-operation-id get_providers_v1_connections_providers_get \
+            --include-operation-id list_editions_v1_profiles__profile_id__editions_get \
+            --exclude-checks content_type_conformance,response_headers_conformance,ignored_auth,object_level_authorization \
+            -n 20 -w 1 --seed "$seed" \
+            --baseline harness/tests/schemathesis-baseline.json
+      - name: Drop scratch database
+        if: always()
+        run: |
+          if [ -n "$SCHEMATHESIS_DATABASE_URL" ]; then
+            uv run python -m harness.tests.schemathesis_app drop
+          fi
+
+  vulture-triage:
+    # Dead-code ratchet at vulture --min-confidence 60: fails ONLY on findings new vs backend/vulture_baseline.txt. @60 measured ~30% precision (spike census: ~530 findings on backend/app, bimodal confidence) -- far too noisy to gate PRs, and @100 already gates verify-static on the statically provable class. @60's value is as a nightly triage feed: the known-dead set rides in the baseline (tolerated, shrinkable by deleting code and regenerating), while NEW dead code turns the night red. Removals are notices, never failures -- a shrinking baseline is the welcome direction. The compare lives in ONE owner, scripts/vulture_ratchet.py (exit 0 green / 1 new findings with triage hint / 2 NOT MEASURED); the land path runs the same script in verify-static and in verify-static-changed when the diff touches backend/app, so a new dead def no longer waits for the night. A separate job, in parallel like drills/schemathesis: a seconds-long scan must not extend coverage's critical path or share its observed-rc verdict gate, and its red/green reads as its own signal. No continue-on-error: the ratchet is red on new findings by design.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # One owner: scripts/vulture_ratchet.py runs vulture @60, normalizes
+      # each finding to `path: kind 'name'` (strip `:line:` and the confidence
+      # suffix), diffs as sets against backend/vulture_baseline.txt and prints
+      # the annotations. Exit 0 green / 1 new findings / 2 NOT MEASURED (vulture
+      # failed, baseline unreadable, unparseable output). The land path runs
+      # the same script, so the argv and the compare cannot drift apart.
+      - name: Vulture @60 vs baseline (ratchet)
+        run: uv run python scripts/vulture_ratchet.py
+
+  # Instrument health: the three alarms that check the guards themselves, not the
+  # product. A guard whose assertion was quietly weakened still passes its own
+  # gate; only these notice, which is why they answer "did the police stop
+  # policing".
+  guards:
+    # `make sabotage` mutates one file per guard, asserts the gate goes red for
+    # that guard's own reason string, restores the file byte for byte and asserts
+    # green again (~38 s on this tree, 15/15 guards). Its discovery fails the run
+    # when a new guard has no mutation, so a guard cannot arrive unproven either.
+    # It runs in a DETACHED WORKTREE of tonight's revision, as the Makefile
+    # comment instructs: a mutation is a real edit for the length of one gate
+    # command, so it must never touch the checkout its neighbouring steps share.
+    # `make flake-test` bare is `--selftest` (~4 s): the flake hunt's classifier
+    # is patched to 'never unstable' and 'always unstable' and both must go red,
+    # then a 50/50 coin must be flagged beside a deterministic file that must
+    # not. A hunt whose detector rotted reports "measured nothing" as a green
+    # sweep, and bare `make flake-test` is the one command that catches that.
+    # Its own job, parallel like drills/schemathesis/vulture-triage: two
+    # instrument verdicts and a worktree must not extend the coverage lane's
+    # critical path, and a red here reads as its own signal. No continue-on-error:
+    # an alarm that goes quiet is exactly the red this job exists to raise.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          # Full history: `make selftest` runs the git-history instruments (impact-base, life,
+          # parameter-proofs, escapes) whose answers read commits a default shallow checkout does not
+          # have (nightly 49819398551). verify.yml's backend job asks for the same for its seam.
+          fetch-depth: 0
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # `make selftest`'s search-selftest row runs `rg` (scripts/check_search_truth.py); the
+      # ubuntu-latest image ships no ripgrep, so that row refused as NOT MEASURED (exit 2) in CI
+      # (nightly 49819398551).
+      - name: Install ripgrep
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+      # Two instrument selftests in one step, because they are one question: is a guard
+      # still guarding. `make instruments` (~3 s) hands every declared instrument one
+      # malformed input and requires a refusal -- non-zero *and* with the phrase it
+      # promised -- because a `capacity-report` printed a dash in every cpu_s column and
+      # exited 0, and a tool that answers what it cannot measure is indistinguishable from
+      # a tool that measured. The step maps to `flake-test`'s catalogue entry; either red
+      # prints its own tool's name, so nothing is lost by sharing the step.
+      - name: Flake instrument selftest (make flake-test)
+        run: |
+          make flake-test
+          make instruments
+      # `make selftest` (~5 s) is the fourth alarm and the one that had no invoker: it reads
+      # `harness/selftest.toml` and asserts each registered instrument answers, refuses, and that
+      # every `harness/**` entry point has a row. Wiring it here is what makes that registry true:
+      # on the tree this landed, running it by hand found `who` still registered as `make who` (a
+      # target the audit had already DEMOTEd) and `harness/bin/claims.py` with no row at all - three
+      # reds in a gate nothing ran. A manifest no job executes is a list, not a gate.
+      - name: Instrument registry (make selftest)
+        run: make selftest
+      # A worktree of the same revision, so the mutation lands somewhere
+      # disposable: `--detach` means no branch is ever left pointing at a
+      # mutated tree. The sync is explicit so a lock drift fails on its own line
+      # instead of surfacing as a strange red inside a guard.
+      - name: Sabotage tonight's revision in a detached worktree
+        run: |
+          worktree="$RUNNER_TEMP/sabotage-tree"
+          git worktree add --detach "$worktree" HEAD
+          cd "$worktree"
+          uv sync --locked
+          make sabotage
+
+  # Dependency hygiene, nightly and off the per-push path: two questions the
+  # per-push gates cannot ask.
+  deps:
+    # `deptry` asks whether the declared dependency sets still match the imports.
+    # An import of a package that only arrives transitively (starlette, dotenv and
+    # numpy in backend/app today) works until the parent upgrades or drops it, and
+    # then it is a crash in a diff that touched nothing. Scope is what this repo
+    # ships: backend/app is the product package and each plugins/ directory is its
+    # own package; scripts/ and harness/bin/ import siblings by bare name by
+    # design, which DEP001 would read as "missing from the dependencies" thousands
+    # of times. The known findings are named, one module at a time, in
+    # [tool.deptry] with the fix each needs -- any NEW module hitting a rule still
+    # turns the night red, which is the ratchet.
+    #
+    # `pip-audit` already runs per push in verify.yml, against the PR's lock. Here
+    # it runs against tonight's lock, which is the only way an advisory published
+    # against an unchanged pin -- a quiet week, no commits, no PR -- is ever
+    # caught. Same dated orjson exception verify.yml carries (owner-approved until
+    # 2027-01-31; no fixed 3.x release exists and scrapling[fetchers] needs it for
+    # the render path), kept verbatim so a night is red for a NEW advisory only,
+    # never for the known-unfixable one that already has an owner and an expiry
+    # date. PYSEC-2026-4403..4406.
+    #
+    # Its own job beside guards, e2e, coverage, drills and schemathesis: dependency
+    # news is not test news, and neither step may write the coverage lane's rc.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Dependency declarations vs imports (deptry)
+        run: uv run deptry backend/app plugins
+      # The locked, hashed export, as verify.yml audits it: `--no-emit-project`
+      # drops the `-e .` line pip-audit cannot install, `--disable-pip` skips the
+      # venv re-install. `uv run pip-audit` is the dev dependency the lock pins,
+      # not a floating `uvx pip-audit@x.y.z` the night cannot reproduce.
+      - name: Audit tonight's lock (pip-audit, PyPI CVEs)
+        run: |
+          uv export --frozen --no-emit-project > /tmp/tdt-reqs.txt
+          uv run pip-audit --disable-pip \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 \
+            -r /tmp/tdt-reqs.txt
+
+  # --- The harness suite that ran in no workflow (nightly-reds) ---------------
+  # `git grep -n scripts/tests .github/workflows/` printed nothing until this job,
+  # so `scripts/tests` -- the tests of the gates that make every other claim in
+  # this workflow true (sabotage, sizes, docs, the tools themselves) -- ran only
+  # when a lane typed it by hand. On 15 Dec 21 of those tests were red at the tip
+  # and twelve of them (`test_sabotage.py`, the suite of the wall that protects
+  # sabotage) had been red for a day: the lane that ran them attributed all 21 in
+  # a report and nothing ran them again.
+  #
+  # So the suite runs here, and the night is red in exactly one place: the frozen
+  # list in `scripts/tests/known_reds.toml`, one row per red with the reason it is
+  # red. `scripts/known_reds.py` refuses BOTH directions of drift -- a red the
+  # list does not name (a list that can grow silently) and a listed row whose red
+  # went green (a list that absorbs a fix, which leaves no way to tell which rows
+  # are still true). Its exit code is the job's: 0 agree, 1 finding, 3 measured
+  # nothing. Fixing a frozen red means deleting its row in the same commit.
+  scripts-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # v4 is an annotated tag: pin the commit it points to (38f3f104 =
+      # v4.2.0), not the tag-object SHA (zizmor ref-version-mismatch).
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      # The report is written where the artifact can reach it, and the console log
+      # is the same bytes: GitHub's default bash shell is `bash -e` without
+      # pipefail, so the pipe would otherwise report `tee`'s exit code and hand a
+      # red night a green step. `tee`, never `tail`: two truncated logs cost the
+      # lane that found this three extra runs of the 214 s suite.
+      - name: Run scripts/tests under the frozen red list
+        run: |
+          set -o pipefail
+          uv run python scripts/known_reds.py \
+            --junit-xml "$RUNNER_TEMP/scripts-tests.xml" 2>&1 | tee scripts-tests.log
+      # `if: always()`: the run this job keeps is the evidence for its own red.
+      # An artifact uploaded only on success is a log nobody has when they need it.
+      - name: Keep the run's output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-scripts-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            scripts-tests.log
+            ${{ runner.temp }}/scripts-tests.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Weekly retention GC for the accumulated-lake chain: scheduled runs
+  # only, and only on Mondays (ISO weekday 1, UTC -- the step checks,
+  # so widening the cron alone never widens this). Deletes every
+  # nightly-lake-* artifact except the newest three by created_at,
+  # leaving rollback points if a chain head merges badly. One
+  # per_page=100 page suffices: 90-day retention bounds the live set
+  # near one page, and anything older expires on its own.
+  # actions:write lives on this job alone; no checkout (explicit repo
+  # paths, gh CLI only).
+  nightly-lake-gc:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Delete all but the newest three nightly-lake artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$(date -u +%u)" != "1" ]; then
+            echo "::notice title=nightly lake gc::Not Monday in UTC; skipping."
+            exit 0
+          fi
+          artifact_ids=$(gh api "repos/$REPO/actions/artifacts?per_page=100" | jq -r '[.artifacts[] | select(.expired == false) | select(.name | startswith("nightly-lake-"))] | sort_by(.created_at) | reverse | .[3:][] | .id')
+          if [ -z "$artifact_ids" ]; then
+            echo "no nightly-lake artifacts beyond the newest three to delete"
+            exit 0
+          fi
+          for artifact_id in $artifact_ids; do
+            echo "deleting nightly-lake artifact id=$artifact_id (keeping newest 3)"
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$artifact_id"
+          done

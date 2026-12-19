@@ -81,9 +81,14 @@ def hand_back(state: Built, feature: Feature) -> list[str]:
 def return_pairing(state: Built, feature: Feature) -> None:
     """State where a reading page's paired items go; the cover keeps the lead's (§8.0).
 
-    A reading page prints no other story (D59, am.29 §13), so the paired items fall to the
-    printed-id authority (`printed_ids` -> `collect_more`). A pairing the **cover** already
-    printed is not returned: the cover holds it, and the notices must not print it again.
+    A reading page prints no other story (D59, am.29 §13), so the paired items return to
+    the rundown as ordinary rows (`state.returned`, read by `with_returned` and by the desk
+    that owns them), like a lead pairing the cover could not hold. They cannot fall only to
+    More: `collect_more` caps four rows per source on one page's budget, so a teaser a
+    capped source supplied would be stated `more.curated_out` and never print at all — a
+    lost item, the one outcome the plan's membership law forbids. A pairing the **cover**
+    already printed is not returned: the cover holds it, and the notices must not print it
+    again.
     """
     if state.pairing_on_cover and state.plan.lead == feature.item_id:
         state.paired.update(
@@ -93,7 +98,9 @@ def return_pairing(state: Built, feature: Feature) -> None:
             for item_id in pairing.item_ids
         )
         return
-    hand_back(state, feature)
+    for item_id in hand_back(state, feature):
+        if item_id not in state.returned and item_id not in state.paired:
+            state.returned.append(item_id)
 
 
 def return_also(state: Built, feature: Feature) -> None:

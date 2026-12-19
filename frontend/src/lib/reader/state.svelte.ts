@@ -9,8 +9,8 @@
  */
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
-	import { planFrame, planPages } from '../curated/reader';
-	import type { PagePlan } from '../curated/page-plan';
+import { planFrame, planPages } from '../curated/reader';
+import type { PagePlan } from '../curated/page-plan';
 import type { Mark } from './marks';
 import { mapFramePage } from './frameContinuity';
 import { deskLayout, type Desk } from './desk';
@@ -91,9 +91,9 @@ export class ReaderState {
 	}
 
 	/**
-	 * The curated plan, when this edition has one: the one field that decides which page
-	 * source the reader draws (ADR-0089 §7). `null` on a legacy edition, which draws its
-	 * placements exactly as before.
+	 * The curated plan, once it arrives: the one field that decides which page source the
+	 * reader draws (ADR-0089 §7). Every stored edition the API serves is current curated and
+	 * has one; a local sample edition without a plan draws its own fixture payload.
 	 *
 	 * It is a field *of the payload*, and the payload is proxy state, so the plan that
 	 * arrives after the reader mounts (`loadPlan`) reaches this derived value, the sheets
@@ -647,11 +647,10 @@ export class ReaderState {
 		// overlay mounts so the previous article's highlights never flash here.
 		this.marks = [];
 		const markBatch = this.marks;
-		// Only a curated edition omits the body on purpose. A legacy edition can
-		// omit it too, and its server expects that text to stay absent; do not
-		// hydrate it from a version id that happens to exist. Never ask for latest.
-		const needsSavedBody = !!this.edition.composerVersion?.startsWith('curated/')
-			&& !item.body?.length && !!item.itemVersionId;
+		// Every stored edition is current curated (ADR-0088 amendment 38): its detail omits
+		// the body on purpose, and its pinned saved version is the body's one source. Never
+		// ask for latest.
+		const needsSavedBody = !item.body?.length && !!item.itemVersionId;
 		this.articleLoad = needsSavedBody ? 'loading' : 'ready';
 		this.finishRead();
 		this.openRead(item);
@@ -683,14 +682,15 @@ export class ReaderState {
 
 	/**
 	 * Record that the article was opened from this paper (ADR-0096 §3c). Only an edition that
-	 * names its id counts: a sample edition and the Library's reader have none, so an item opened
-	 * from search is never recorded as an outcome. A failed call is dropped on purpose.
+	 * names its id counts: the Library's reader and any edition read without an API id have
+	 * none, so an item opened from search is never recorded as an outcome. A failed call is
+	 * dropped on purpose.
 	 */
 	private recordOpen(item: EditionItem) {
 		const editionId = this.source.editionId;
 		if (!editionId || !item.itemId || this.recordedReads.has(item.itemId)) return;
 		this.recordedReads.add(item.itemId);
-		void markRead(editionId, item.itemId);
+		void markRead(editionId, item.itemId, this.edition.readGeneration, this.edition.paperGeneration);
 	}
 
 	/** A new reading of the piece: how far it has been read is measured from here. */
@@ -712,7 +712,7 @@ export class ReaderState {
 		const step = nextDepthStep(visit.deepest, visit.sent);
 		if (step === null) return;
 		visit.sent = step;
-		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step });
+		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
 	}
 
 	/**
@@ -728,11 +728,12 @@ export class ReaderState {
 		if (visit.deepest > visit.sent) act.depth_bp = visit.deepest;
 		if (quickLeave(visit.openedAt, Date.now())) act.passed = true;
 		if (Object.keys(act).length === 0) return;
-		void recordRead(editionId, visit.itemId, { opened: true, ...act });
+		void recordRead(editionId, visit.itemId, { opened: true, ...act, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
 	}
 
 	/**
-	 * The items of the page or spread on screen now, from the plan's own refs. Empty on a legacy
+	 * The items of the page or spread on screen now, from the plan's own refs. Empty when the
+	 * edition has no plan yet.
 	 * edition, which has no page plan and so records no page pass (amendment 1 §14).
 	 */
 	itemsOnScreen(): string[] {
@@ -750,7 +751,7 @@ export class ReaderState {
 		for (const itemId of itemIds) {
 			if (!itemId || this.recordedReads.has(itemId) || this.recordedSeen.has(itemId)) continue;
 			this.recordedSeen.add(itemId);
-			void recordRead(editionId, itemId, { seen: true });
+			void recordRead(editionId, itemId, { seen: true, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
 		}
 	}
 
@@ -761,7 +762,7 @@ export class ReaderState {
 	dismiss(itemId: string) {
 		const editionId = this.source.editionId;
 		if (!editionId || !itemId) return;
-		void recordRead(editionId, itemId, { dismissed: true });
+		void recordRead(editionId, itemId, { dismissed: true, generation: this.edition.readGeneration, paper_generation: this.edition.paperGeneration });
 	}
 
 	async closeArticle() {
@@ -787,7 +788,7 @@ export class ReaderState {
 	async createMark(mark: Omit<Mark, 'id'>): Promise<Mark | null> {
 		const item = this.openItem;
 		if (!item?.itemVersionId) return null;
-		const stored = await createMarkRequest(item.itemVersionId, mark);
+		const stored = await createMarkRequest(item.itemVersionId, mark, this.source.editionId);
 		if (!stored) return null;
 		// 200 means the reader already had this range; keep one copy.
 		this.marks = [...this.marks.filter((entry) => entry.id !== stored.id), stored].sort(
@@ -846,9 +847,11 @@ export class ReaderState {
   const intent = ++this.frameIntent;
   this.pendingFrame = null;
   this.frameNotice = null;
-  const url = (name: string) => base.replace(/[^/]+$/, name);
-  const read = async (name: string) => {
-   const response = await fetch(url(name));
+  const url = (name: string, page?: number) => `${base.replace(/[^/]+$/, name)}${page === undefined ? '' : `?page=${page}`}`;
+  const read = async (name: string, page?: number) => {
+   // `include` matches the head preload's `crossorigin="use-credentials"` so the
+   // preloaded plan is reused instead of fetched a second time (read-path-1).
+   const response = await fetch(url(name, page), { credentials: 'include' });
    if (!response.ok) return { status: response.status, plan: null };
    const plan = await response.json() as PagePlan;
    const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
@@ -857,10 +860,14 @@ export class ReaderState {
    return { status: response.status, plan };
   };
   try {
-   let result = await read(frame);
+   // The first open reads the first sheet alone (`?page=1`); the rest arrives per page.
+   // A frame switch needs the whole plan to match the reader's place, so it reads it whole.
+   const old = this.plan;
+   const firstPage = old ? undefined : 1;
+   let result = await read(frame, firstPage);
    if (intent !== this.frameIntent) return;
    if (frame === 'phone' && result.status === 404) {
-    result = await read('a4');
+    result = await read('a4', firstPage);
     if (intent !== this.frameIntent) return;
     this.frameNotice = 'The phone edition is not available. Showing A4 instead.';
    }
@@ -868,7 +875,9 @@ export class ReaderState {
     this.frameNotice = 'The edition could not be loaded. Try again.';
     return;
    }
-   if (result.plan.frame_id === 'a4') { this.printPlan = result.plan; this.printNotice = null; }
+   const plan = result.plan;
+   const pages = plan.page_count ?? plan.pages.length;
+   if (plan.frame_id === 'a4') { this.printPlan = plan; this.printNotice = null; }
    if (frame === 'phone' && !this.printPlan) {
     void read('a4').then((print) => {
      if (intent !== this.frameIntent) return;
@@ -878,18 +887,40 @@ export class ReaderState {
      if (intent === this.frameIntent) this.printNotice = 'The A4 print edition could not be loaded. Try again.';
     });
    }
-   const old = this.plan;
    const remembered = this.awaitingInitialPlan && !this.interacted
-    ? readPosition(this.editionKey, result.plan.pages.length, result.plan.frame_id) : null;
-   const index = old ? mapFramePage(old, this.currentPageIndex(), result.plan) : remembered ?? 0;
-   if ((old && old.frame_id !== result.plan.frame_id && index === null) || (!old && this.interacted)) {
-    this.pendingFrame = result.plan;
+    ? readPosition(this.editionKey, pages, plan.frame_id) : null;
+   const index = old ? mapFramePage(old, this.currentPageIndex(), plan) : remembered ?? 0;
+   if ((old && old.frame_id !== plan.frame_id && index === null) || (!old && this.interacted)) {
+    this.pendingFrame = plan;
     this.frameNotice = 'Your place could not be matched in the other layout.';
     return;
    }
-   this.source.edition.pagePlan = result.plan;
+   this.source.edition.pagePlan = plan;
    this.awaitingInitialPlan = false;
    if (index !== null) this.gi = this.groupFor(index);
+   if (old || plan.pages.length >= pages) return;
+   let loaded = plan;
+   for (let n = loaded.pages.length + 1; n <= pages; n++) {
+    if (intent !== this.frameIntent) return;
+    const next = await read(frame, n);
+    if (intent !== this.frameIntent) return;
+    const page = next.plan?.pages.find((candidate) => candidate.n === n);
+    if (!page) {
+     this.requestedFrame = null;
+     this.frameNotice = 'The edition could not be loaded. Try again.';
+     return;
+    }
+    const order = next.plan?.reading_order ?? [];
+    loaded = {
+     ...loaded,
+     pages: [...loaded.pages, page],
+     // Each slice carries only its page's refs; merge them so the assembled plan ranks a
+     // reordered page the same as the whole plan does after a frame switch or print.
+     ...(order.length > 0 ? { reading_order: [...(loaded.reading_order ?? []), ...order] } : {})
+    };
+    this.source.edition.pagePlan = loaded;
+    if (loaded.frame_id === 'a4') this.printPlan = loaded;
+   }
   } catch {
    if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
   }

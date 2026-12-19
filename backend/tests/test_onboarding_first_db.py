@@ -7,8 +7,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.papers import DEFAULT_PAPER_NAME
 from tests.feeds import sign_up
-from tests.test_onboarding_db import EXPECTED_FEEDS
+from tests.test_onboarding_db import EXPECTED_FEEDS, EXPECTED_STARTER_NAMES
 
 pytestmark = pytest.mark.slow
 
@@ -32,10 +33,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
     profile = (
         (
             await session.execute(
-                text(
-                    "SELECT user_id, layout, schedule, next_compose_at, composer"
-                    " FROM profiles WHERE id = :p"
-                ),
+                text("SELECT user_id, name, schedule, next_compose_at FROM profiles WHERE id = :p"),
                 {"p": profile_id},
             )
         )
@@ -43,11 +41,10 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         .one()
     )
     assert profile["user_id"] == user_id
-    assert profile["composer"] == "curated"
+    assert profile["name"] == DEFAULT_PAPER_NAME
     # The scheduler owns the slot from here on (TASK-U0003): the paper starts
     # with its next one, not NULL.
     assert profile["next_compose_at"] is not None
-    assert profile["layout"]["name"] == "Front page"
     assert profile["schedule"] == {
         "schema": 1,
         "days": [1, 2, 3, 4, 5],
@@ -72,7 +69,7 @@ async def test_skip_onboarding_creates_front_page_sources_and_compose_job(
         "rss",
         "web_recipe",
     }
-    assert len(source_rows) == 19
+    assert len(source_rows) == len(EXPECTED_STARTER_NAMES)
     assert all("substack" in row["tags"] for row in source_rows if row["plugin_id"] == "substack")
 
     job = (

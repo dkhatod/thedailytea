@@ -17,7 +17,10 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from . import budget
+from .arrangement_offer import candidates
 from .choices import Candidate
+from .crown_rules import cast_desks, crown_pins, stated_a_crown
 from .deskflow import TEMPLATE_ORDER
 from .templates import CROWNED_CAST
 
@@ -69,25 +72,6 @@ def diagnostics(incumbent: Rank, trial: Rank) -> dict[str, float]:
     }
 
 
-def candidates(plan: EditorialPlan, style: Style) -> list[dict[str, str]]:
-    """The arrangement maps to try, in the reader's desk order, from style data.
-
-    No desk name is known here. A new section adds one `score.desk_options` row and joins
-    with no Python branch; a style without a Score keeps its old empty arrangement.
-    """
-    options = style.score.desk_options if style.score is not None else {}
-    defaults = {desk: names[0] for desk, names in options.items() if names}
-    maps: list[dict[str, str]] = [dict(defaults)]
-    printed = {desk.desk_id for desk in plan.desks if desk.item_ids}
-    for desk in plan.desks:
-        if desk.desk_id not in printed:
-            continue
-        for option in options.get(desk.desk_id, ())[1:]:
-            if option != defaults.get(desk.desk_id):
-                maps.append({**defaults, desk.desk_id: option})
-    return maps
-
-
 def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
     """The page templates each printed, non-feature department may try."""
     return {
@@ -114,6 +98,8 @@ def arrangements(
     best: tuple[Candidate, PagePlan, Rank] | None = None
     tried: list[str] = []
     for arrangement in candidates(plan, style):
+        if best is not None and budget.should_stop("walk", len(tried)):
+            break
         candidate = Candidate(dict(arrangement), {}, {}, plan, reasons=reasons)
         tried.append(candidate.name())
         composed, candidate_rank = rank(
@@ -142,10 +128,14 @@ def templates(
     """The templates that beat the first fit, one department at a time."""
     candidate, composed, candidate_rank = incumbent
     chosen: Mapping[str, str] = {}
+    tried = 0
     for desk, names in templates_for(plan).items():
         for name in names:
+            if budget.should_stop("walk", tried):
+                return candidate, composed, candidate_rank
             if name == chosen.get(desk):
                 continue
+            tried += 1
             trial = Candidate(
                 candidate.arrangements,
                 {**chosen, desk: name},
@@ -180,18 +170,28 @@ def crowns(
     *,
     incumbent: tuple[Candidate, PagePlan, Rank],
     template_desks: Sequence[str] | None = None,
+    reused: Callable[[int], None] | None = None,
 ) -> tuple[Candidate, PagePlan, Rank]:
-    """Crown each judged cast page; keep the best-ranked trial that clears the floor."""
+    """Crown each judged cast page; keep the best-ranked trial that clears the floor.
+
+    The incumbent paper already states the scale it won at (`PagePlan.scale_step`): the family
+    before this one chose it by walking every step of the ladder on this very candidate, so
+    `best_at` would compose the same `(frame, candidate, step)` keys a second time. `reused`
+    reports the walks this call declined, so the caller's allowance denominator keeps its bound
+    (`arrange.walked`; docs/decisions.md, 14 December 2026).
+    """
     candidate, composed, candidate_rank = incumbent
     searchable = tuple(template_desks) if template_desks is not None else tuple(templates_for(plan))
     measure = getattr(judge, "cast_pages", None) if judge is not None else None
     if judge is None or measure is None or len(candidate_rank) < 5 or candidate_rank[4] >= 0:
         return candidate, composed, candidate_rank
-    _, step = best_at(
-        style, plan, facts, cuts, frame, steps, candidate, compose_at, cost, pinned_step=None
-    )
+    step = composed.scale_step
+    if reused is not None:
+        reused(len(steps))
     accepted: dict[str, dict[int, str]] = {}
     while True:
+        if budget.should_stop("walk", 0):
+            return candidate, composed, candidate_rank
         named = tuple(measure(composed, frame))
         pins = crown_pins(composed, named)
         desks = [one for one in cast_desks(composed, pins) if one in searchable]
@@ -240,8 +240,12 @@ def crown_one_page(
 ) -> tuple[Candidate, PagePlan, Rank, dict[str, dict[int, str]]] | None:
     """The best-ranked crown that clears its judged page and strictly shrinks the floor."""
     found: tuple[Candidate, PagePlan, Rank, dict[str, dict[int, str]]] | None = None
+    tried = 0
     for desk in desks:
         for page, item in pins.items():
+            if tried and budget.should_stop("walk", tried):
+                return found
+            tried += 1
             crown = {**dict(accepted.get(desk, {})), page: item}
             trial = Candidate(
                 candidate.arrangements,
@@ -272,44 +276,6 @@ def crown_one_page(
             if found is None or trial_rank > found[2]:
                 found = (trial, paper, trial_rank, {**accepted, desk: crown})
     return found
-
-
-def stated_a_crown(paper: PagePlan, page: int) -> bool:
-    """Whether the trial's paper actually states a crown on the page it was asked to crown."""
-    return any(
-        one.code == "layout.desk_crowned" and one.params.get("page") == page
-        for one in paper.findings
-    )
-
-
-def crown_pins(paper: PagePlan, pages: Sequence[int]) -> dict[int, str]:
-    """The first item each judged cast page prints, as the crown's own lead."""
-    wanted = set(pages)
-    pins: dict[int, str] = {}
-    for page in paper.pages:
-        if page.n not in wanted:
-            continue
-        for primitive in page.primitives:
-            item_id = primitive.item_id or primitive.picture_item_id
-            if item_id is not None:
-                pins[page.n] = item_id
-                break
-    return pins
-
-
-def cast_desks(paper: PagePlan, pins: Mapping[int, str]) -> list[str]:
-    """The departments that print the judged cast pages, in page order, once each."""
-    found: dict[str, int] = {}
-    for page in paper.pages:
-        if page.n not in pins:
-            continue
-        for primitive in page.primitives:
-            group = primitive.group_id or ""
-            if not group.startswith(("rundown:desk:", "page:desk:")):
-                continue
-            found.setdefault(group.split(":", 3)[2], page.n)
-            break
-    return [desk for desk, _ in sorted(found.items(), key=lambda one: one[1])]
 
 
 def rank(
@@ -357,9 +323,21 @@ def best_at(
     *,
     pinned_step: float | None = None,
 ) -> tuple[PagePlan, float]:
-    """One candidate at the scale the style fills best (or the pinned crown scale)."""
+    """One candidate at the scale the style fills best (or the pinned crown scale).
+
+    Independent steps: a `batch` callback measures them together and collects them in order.
+    """
     best: tuple[float, float, PagePlan] | None = None
-    for step in (pinned_step,) if pinned_step is not None else steps:
+    picked = (pinned_step,) if pinned_step is not None else tuple(steps)
+    batch = getattr(compose_at, "batch", None) if pinned_step is None else None
+    if batch is not None and len(picked) > 1:
+        _charges, composed, step, _charged = batch(
+            style, candidate, facts, cuts, frame, picked, cost
+        )
+        return composed, step
+    for taken, step in enumerate(picked):
+        if taken and budget.should_stop("walk", taken):
+            break
         composed = compose_at(style, candidate, facts, cuts, frame, step)
         charged = cost(composed, step, style, frame)
         if best is None or charged < best[0]:

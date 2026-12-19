@@ -114,7 +114,7 @@ def test_row_limit_is_not_artificially_capped_by_the_schema() -> None:
     assert choice is not None and len(choice.stories) == 2
 
 
-def test_row_limit_is_a_data_only_knob() -> None:
+def test_row_limit_is_a_data_only_parameter() -> None:
     shape = STYLE.pages.shape("long")
     forms = [
         form.model_copy(update={"rows": 2}) if form.name == "rows" else form

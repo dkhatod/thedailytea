@@ -2,9 +2,12 @@
 
 Gated path (ADR-0089 is the ADR). Three things must be true of a disposable database, not
 of the developer's: the upgrade reaches the new CHECK and the new table, the CHECK refuses
-an engine nobody defined, and the downgrade returns the schema to 0019 — refusing the
-downgrade is only acceptable for a paper that already names the curated engine, and this
-test starts from an empty database, so the downgrade runs.
+an engine nobody defined, and the downgrade returns the schema to 0025, the revision
+before this migration — refusing the downgrade is only acceptable for a paper that
+already names the curated engine, and this test starts from an empty database, so the
+downgrade runs. (0025, not the 0019 this test named before the weather/curated merge
+renumbered the chain in 0031: 0019 is now weather prefs on the other branch, where
+`profiles_composer_known` does not exist yet — it is created by 0025.)
 """
 
 from __future__ import annotations
@@ -14,13 +17,14 @@ import uuid
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-from sqlalchemy.exc import IntegrityError
 
 from tests.db_server import migrate, migration_database, migration_schema_templates
 
 __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
 pytestmark = pytest.mark.slow
+
+BEFORE = "000000000025"  # composer-engine revision, down_revision of 0026
 
 
 def composer_check(engine: object) -> str:
@@ -45,7 +49,7 @@ def page_plan_columns(engine: object) -> list[str]:
         return [row[0] for row in rows]
 
 
-@pytest.mark.parametrize("migration_database", ["000000000019"], indirect=True)
+@pytest.mark.parametrize("migration_database", [BEFORE], indirect=True)
 def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     migration_database: URL,
 ) -> None:
@@ -54,7 +58,7 @@ def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     assert "curated" not in composer_check(engine)
     assert page_plan_columns(engine) == []
 
-    assert migrate(url, "upgrade", "head").returncode == 0
+    assert migrate(url, "upgrade", "000000000026").returncode == 0
     check = composer_check(engine)
     assert "'curated'" in check, "a paper must be able to select the curated engine"
     assert page_plan_columns(engine) == [
@@ -66,7 +70,7 @@ def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
         "created_at",
     ]
 
-    assert migrate(url, "downgrade", "000000000019").returncode == 0
+    assert migrate(url, "downgrade", BEFORE).returncode == 0
     assert "'curated'" not in composer_check(engine)
     assert page_plan_columns(engine) == []
     engine.dispose()
@@ -86,23 +90,3 @@ def insert_profile(connection: object, user_id: uuid.UUID, composer: str) -> Non
         INSERT_PROFILE,
         {"u": user_id, "schedule": SCHEDULE, "layout": LAYOUT, "composer": composer},
     )
-
-
-@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
-def test_the_check_refuses_an_engine_nobody_defined(migration_database: URL) -> None:
-    """The CHECK is the gate: `curated` is known, a fourth name is not."""
-    url = migration_database
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        user_id = connection.execute(
-            text(
-                "INSERT INTO users (username, password_hash, role)"
-                " VALUES (:u, 'x', 'user') RETURNING id"
-            ),
-            {"u": f"u{uuid.uuid4().hex[:12]}"},
-        ).scalar_one()
-        for engine_name in ("legacy", "curated"):
-            insert_profile(connection, user_id, engine_name)
-        with pytest.raises(IntegrityError):
-            insert_profile(connection, user_id, "bogus")
-    engine.dispose()

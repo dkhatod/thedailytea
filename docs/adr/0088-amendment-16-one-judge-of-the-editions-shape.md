@@ -1,5 +1,7 @@
 # ADR-0088 amendment 16: one judge of the edition's shape
 
+**TL;DR:** one judge of the edition shape; this draft is proposed, not merged.
+
 - **Status:** tracked draft, proposed to the owner; **not merged**. Gated tier: the owner merges
   it with the code. It supersedes the untracked
   `harness-local/agent-workflow/evidence/one-judge/ADR-0088-amendment-16-DRAFT.md` in the main
@@ -38,7 +40,7 @@ form every time.
    incumbent and kept only on a strict rank improvement; no product of dimensions is composed.
 
 2. **Admissible sets with reasons.** `editor/route.py::select_routes`,
-   `editor/order.py::eligible_leads`, `editor/plan.py::make_plan_set` and
+   `editor/plan.py::eligible_leads`, `editor/plan_set.py::make_plan_set` and
    `flow/furniture/covers.py::covers_for` emit every choice their existing rules allow, each with
    `{kind, code, params}` reasons. The first-match functions remain wrappers for callers that
    need one answer. A new reason code gains a sentence in the style's `words.json` and a

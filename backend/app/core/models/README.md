@@ -14,8 +14,8 @@ picture's subject (a mask, a box and a coverage).
   from on 2026-12-01, 4 574 861 bytes).
 - **Licence:** U-2-Net is Apache-2.0; the ONNX conversion is the one `rembg` ships under MIT.
 - **Distribution:** downloaded at build time and verified against the SHA-256 in `scripts/fetch_core_models.py`.
-- **Update rule:** replacing the file means replacing this note, the SHA in the module's test and the
-  measured CPU number in ADR-0094 amendment 03.
+- **Update rule:** replacing the file means replacing this note, the SHA-256 in
+  `scripts/fetch_core_models.py` and the measured CPU number in ADR-0094 amendment 03.
 
 `realesr-general-x4v3.onnx` — 4.9 MB, Real-ESRGAN's 4x general upscaler (the "v3" family, the one
 `realesr-animevideov3` belongs to), used by `core/upscale.py` to enlarge a poster's art past the size

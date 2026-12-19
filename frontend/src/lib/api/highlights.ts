@@ -53,7 +53,11 @@ export async function loadMarks(versionId: string): Promise<Mark[]> {
 }
 
 /** The stored mark, so the caller can keep exactly one copy of the range. */
-export async function createMark(versionId: string, mark: Omit<Mark, 'id'>): Promise<Mark | null> {
+export async function createMark(
+	versionId: string,
+	mark: Omit<Mark, 'id'>,
+	editionId?: string
+): Promise<Mark | null> {
 	try {
 		const response = await fetch(base(versionId), {
 			method: 'POST',
@@ -64,7 +68,10 @@ export async function createMark(versionId: string, mark: Omit<Mark, 'id'>): Pro
 				end_offset: mark.endOffset,
 				quote: mark.quote,
 				colour: mark.colour,
-				note: mark.note
+				note: mark.note,
+				// The edition this mark was made in, when the reader has one: the
+				// server verifies the version actually printed there (slice E2).
+				...(editionId ? { edition_id: editionId } : {})
 			})
 		});
 		if (!response.ok) return null;

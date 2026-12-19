@@ -1,0 +1,58 @@
+"""The harness shared by the source-plugin add DB tests (fixtures and the worker tick).
+
+Split from the two test modules so both keep one copy of the worker fixture and the add round
+trip; the paper is composed by the one curated engine (ADR-0088 am.38).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import httpx
+
+from app.db import Database
+from app.plugins.host import LoadedPlugin
+from app.worker import work_tick
+from tests.feeds import FakeWeb
+
+
+async def _post_with_worker(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    render: Any,
+    body: dict,
+) -> httpx.Response:
+    """Send the add request and run the worker until it is answered."""
+    request = asyncio.create_task(api.post("/v1/sources/plugin", json=body))
+    async with web.client() as http:
+        for _ in range(80):
+            await work_tick(
+                database.session_factory, "test-worker", plugins=plugins, http=http, render=render
+            )
+            if request.done():
+                break
+            await asyncio.sleep(0.1)
+    return await asyncio.wait_for(request, timeout=10)
+
+
+async def _listed(api: httpx.AsyncClient) -> list[dict]:
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    return (await api.get(f"/v1/profiles/{paper}/sources")).json()
+
+
+def _cover_png() -> bytes:
+    """A textured cover the curated picture facts accept: a flat fill refuses as void."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (1200, 800), (245, 245, 245))
+    draw = ImageDraw.Draw(image)
+    for x in range(0, 1200, 80):
+        draw.rectangle([x, 0, x + 39, 800], fill=(20, 30, 40))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()

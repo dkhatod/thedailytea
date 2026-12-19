@@ -30,7 +30,7 @@ def _frame_of(*desks):
     return next(one for one in walled_style(*desks).frames if one.frame_id == "a4")
 
 
-def test_knob_a_desk_row_sends_the_type_led_card_trim_to_trim() -> None:
+def test_parameter_a_desk_row_sends_the_type_led_card_trim_to_trim() -> None:
     tape = _laddered(6)
     framed = _card(_paper(tape, desks=(FORM_DESK,)))
     row = {**FORM_DESK, "feature": {**FORM_DESK["feature"], "card_trim_bleed": True}}

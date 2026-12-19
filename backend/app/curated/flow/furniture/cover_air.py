@@ -1,10 +1,11 @@
 """The cover's air: how a page's spare height is spent, named, and never a hole (§12.4).
 
 A cover is a whole page, so its spare height is a design decision, not leftover: a picture
-cover may breathe between its blocks, a rundown breathes around its street of rows, a quiet
-cover spends its spare in at most two stated fields, and a short page says so. The three
-closing furniture lines are stacked here too, because three separately rendered lines once
-printed on top of each other: a tail's gaps are stated, never left to y=0.
+cover may breathe between its blocks, a type cover breathes once and glues its block, a rundown
+breathes around its street of rows, a quiet cover spends its spare in at most two stated fields,
+and a short page says so. The three closing furniture lines are stacked here too, because three
+separately rendered lines once printed on top of each other: a tail's gaps are stated, never left
+to y=0.
 """
 
 from __future__ import annotations
@@ -33,6 +34,58 @@ def to_the_foot(parts: list[Part], room: int) -> list[Part]:
     a hole under the page's last line.
     """
     spread(parts, room)
+    return pin_foot(parts, room)
+
+
+def gaps_below_head(parts: list[Part], head: list[Part]) -> int:
+    """How many gaps stand between the masthead's last band and the page's closing furniture.
+
+    A band is every part that shares a y. This is the number of places a type front holds its
+    blocks apart, which the page reserves before it asks the lead for words.
+    """
+    bands = sorted({part.y_px for part in parts})
+    return max(0, len(bands) - len({part.y_px for part in head}) - 1)
+
+
+def one_band(
+    parts: list[Part], head: list[Part], room: int, glue_px: int
+) -> tuple[list[Part], int]:
+    """A type front breathes once: one band after the masthead, then its blocks glued.
+
+    A picture cover's parts may each take a breath (`spread`), and a type front took the same
+    spread: page one of `2026-12-01` left eleven bands of 51 to 73 px between the masthead, the
+    date line, the kicker, the headline, the credit and the rows, so the front read as floating
+    lines rather than one composed breath (the manager's read, and the rundown cover's own rule).
+    A printed type front breathes in one place - between the masthead and the lead - and holds
+    every block under it at one stated step, `glue_px`.
+
+    `glue_px` is not optional: `stack` puts one block directly under the next, so a page that is
+    not spread has no gap at all between its blocks, and "Also today" then opens on the last line
+    of the standfirst (measured on the first draft of this rule, 14 December). What the front could
+    not spend on the story is the band, in one place, where a reader reads it as a front page
+    rather than as a hole.
+    """
+    bands = sorted({part.y_px for part in parts})
+    head_bands = len({part.y_px for part in head})
+    if len(bands) <= head_bands:
+        return parts, 0
+    index_of = {y: index for index, y in enumerate(bands)}
+    # The gap each band stands below the masthead: -1 for the head's own, 0 for the first one under
+    # it, 1.. for every band after that. The 0 gap becomes the band; the 1.. gaps take `glue_px`.
+    below = {y: index_of[y] - head_bands for y in bands}
+    gaps = len(bands) - head_bands - 1
+    step = min(glue_px, max(0, room - height_of(parts)) // max(1, gaps))
+    shifts = {y: step * max(0, below[y]) for y in bands}
+    glued = [replace(part, y_px=part.y_px + shifts[part.y_px]) for part in parts]
+    band = max(0, room - height_of(glued))
+    final = {y: shifts[y] + (band if below[y] >= 0 else 0) for y in bands}
+    return pin_foot(
+        [replace(part, y_px=part.y_px + final[part.y_px]) for part in parts], room
+    ), band
+
+
+def pin_foot(parts: list[Part], room: int) -> list[Part]:
+    """The closing block stands on the foot, so the page has no hole under its last line."""
     if len(parts) < 2:
         return parts
     tail = parts[-1]
@@ -46,6 +99,28 @@ def to_the_foot(parts: list[Part], room: int) -> list[Part]:
         return parts
     above = max((part.y_px + part.height_px for part in parts[:-1]), default=0)
     return [*parts[:-1], replace(tail, y_px=max(above, foot))]
+
+
+def band_px(style: Style) -> int:
+    """The band a type front reserves before it asks the lead for its words.
+
+    The style's own deepest spacing step: `space.scale_px` doubles (6, 12, 24, 48), and the critic
+    reads a hole deeper than 48 px as dead air (`critic.fill.CELL_HOLE_PX`, `FOOT_HOLE_PX` above).
+    Reserving it means the front spends its room on the story and still breathes once, instead of
+    choosing between a full page and a clear one.
+    """
+    return max(style.tokens.spacing_px)
+
+
+def glue_px(style: Style) -> int:
+    """The step a type front holds between two of its blocks: the style's own stated spacing.
+
+    The first step at or above 24 px, the idiom `tail_gap` uses for the closing furniture: a
+    detail page's blocks stand further apart than a block's own lines (9 to 18 px) and closer
+    than the one band the front keeps for its breath.
+    """
+    spacing = style.tokens.spacing_px
+    return next((one for one in spacing if one >= 24), spacing[-1])
 
 
 def above_folio(box: PageBox, style: Style) -> PageBox:

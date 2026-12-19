@@ -1,8 +1,8 @@
 """One page of one night, always at this worktree's engine: `--day`, `--pages`, PNGs.
 
 Every visual lane needs the same thing: "show me page N of night D, A4 and phone, as the reader
-draws it, from the code in this worktree". The nightly export answers it in seven minutes and
-shoots contact sheets; two of its PNGs disagreed with the `day-*.json` beside them (CV1b's
+draws it, from the code in this worktree". The nightly export answered it in seven minutes and
+shot contact sheets; two of its PNGs disagreed with the `day-*.json` beside them (CV1b's
 sighting), and lanes crop pages out of reel sheets. This command composes one day with THIS
 worktree's engine, writes the page plans the dev route draws, and saves each asked page at the
 frame's own pixels through the real SvelteKit reader.
@@ -51,7 +51,7 @@ CORPUS = ROOT / "harness-local" / "corpus"
 #: Where a day may live, in the order a bare name is looked for. `real` and `refetched` hold the
 #: review station's days; `measured` and `nightly` hold the real nights the export writes.
 DAY_DIRS = ("real", "refetched", "measured", "nightly")
-#: The picture cache the offline router serves from, warmed by `make reel-warm`.
+#: The picture cache the offline router serves from, warmed by `make reel REEL_MODE=warm`.
 PICTURE_CACHE = ROOT / "harness-local" / "cache" / "edition-reel-pictures"
 DEFAULT_OUT = ROOT / "harness-local" / "evidence" / "page-render" / "latest"
 PORT_SLOT = 4193
@@ -348,6 +348,10 @@ def main(argv: list[str] | None = None) -> int:
             style_hash=style,
             cache_dir=scratch,
             desks=True,
+            # The warm directory the shooter serves from: a picture it holds no file for is absent
+            # material, and the page re-negotiates rather than printing a frame nobody can fill
+            # (ADR-0121 am.01). The count below still names every one of them.
+            picture_cache=Path(args.cache).expanduser().resolve(),
         )
     finally:
         if args.no_cache:

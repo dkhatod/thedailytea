@@ -1,0 +1,48 @@
+{
+  "pinned": 14,
+  "note": "One row per python file no selector rung reaches: no static importer, not a conftest, not a test helper in a test directory, not a declared load site, not matched by a [[visibility.data_edges]] row. scripts/tests/test_blind_inventory.py walks the selector's own graph and fails on a new blind file (declare its real consumer in harness/harness.toml [[visibility.data_edges]], or pin it here with a reason) and on a stale row (delete it and lower `pinned`). The list may only shrink: a row is a named gap, never a place to park a new module.",
+  "reasons": {
+    ".agents/skills/blank-page/scripts/find_refs.py": {
+      "why": "a skill's helper script; no repo recipe, workflow or test names or runs it"
+    },
+    "backend/app/curated/dev/rhythm.py": {
+      "why": "a dev measure CLI (`uv run python -m app.curated.dev.rhythm`) that scripts/measure.py names as a reporter; no pytest runs it"
+    },
+    "backend/app/curated/flow/composition_text.py": {
+      "why": "no importer in code or tests (backend/vulture_baseline.txt records its unused parts); dead code belongs to a deletion lane"
+    },
+    "backend/app/curated/flow/furniture/cover_inside.py": {
+      "why": "no importer in code or tests (backend/vulture_baseline.txt records its unused parts); dead code belongs to a deletion lane"
+    },
+    "backend/app/features/__init__.py": {
+      "why": "the reserved empty package; backend/tests/test_architecture.py asserts the layer exists and holds nothing else (a directory glob, not an import)"
+    },
+    "backend/app/ops.py": {
+      "why": "the operator CLI `python -m app.ops spotify-app set|show|clear` (ADR 0128); no test invokes it"
+    },
+    "backend/tests/fixtures/all_events/recapture.py": {
+      "why": "a one-shot fixture recapture script named in backend/tests/fixtures/all_events/README.md and PROVENANCE.json; no test runs it"
+    },
+    "evidence/tier/counts.py": {
+      "why": "`make tier-census` runs it and harness/selftest.toml registers it as the tier-census instrument; no pytest imports or launches it"
+    },
+    "frontend/scripts/subset-fonts.py": {
+      "why": "a hand-run font subsetting build tool (check_sizes.py exempts frontend/scripts/); no recipe, workflow or test names it"
+    },
+    "harness/scorecard/__main__.py": {
+      "why": "`python -m harness.scorecard` is `make scorecard`'s entry point; no pytest launches it (test_scorecard imports the package's main())"
+    },
+    "scripts/adr_index.py": {
+      "why": "`make verify-docs` runs `scripts/adr_index.py --check`; no pytest imports or launches it"
+    },
+    "scripts/fetch_models.py": {
+      "why": "a one-shot fetch documented at backend/app/core/models/README.md:55; the 1.4 GB model files are not in git and no gate can own the download (reachable_pins one-shot)"
+    },
+    "backend/app/core/edition_limits.py": {
+      "why": "page-ceiling limit read only by config error text and test/drill probe strings; no static import reaches it (both ceilings are read through app.config)"
+    },
+    "backend/app/worker_refresh.py": {
+      "why": "worker-side refresh batch module imported by app.worker and the worker tests; the static graph does not attribute the worker entry point, so the pin names the gap"
+    }
+  }
+}

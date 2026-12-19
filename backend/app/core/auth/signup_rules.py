@@ -38,7 +38,9 @@ def normalize_email(raw: str | None) -> str | None:
     email = raw.strip()
     if not email:
         return None
-    if len(email) > MAX_EMAIL_LENGTH or _EMAIL_RE.fullmatch(email) is None:
+    # The shape check's `[^@\s]` admits a NUL, which the text column cannot
+    # store; it is not a plausible address either way.
+    if "\x00" in email or len(email) > MAX_EMAIL_LENGTH or _EMAIL_RE.fullmatch(email) is None:
         raise InvalidEmailError("email is not valid")
     return email
 

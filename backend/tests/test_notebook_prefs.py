@@ -13,7 +13,7 @@ from tests import test_reader_prefs as reader_tests
 
 _reader = reader_tests._reader
 client = reader_tests.client
-database = reader_tests.database
+# No `database` re-export: it would shadow the identical one in `conftest.py`.
 
 pytestmark = pytest.mark.slow
 DEFAULTS = {

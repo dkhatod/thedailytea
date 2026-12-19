@@ -1,22 +1,19 @@
 """The paywall rule: a body prints only when it is the whole post (ADR-0070).
 
-The vocabulary is `app.composition.paywall`; the three consumers are the pool
-(`EditionReadRepo.load_pool`, proven in `test_paywall_pipeline.py`), the measure
-step (`composition.items.block_item`) and the edition read
-(`api.v1.edition_entries.item_entry`). This file pins the predicate they share and the two
-gates that run without a database.
+The vocabulary is `app.core.paywall`; the consumers are the pool
+(`EditionReadRepo.load_pool`, proven in `test_paywall_pipeline.py`) and the edition read
+(`api.v1.edition_entries.item_entry`). This file pins the predicate they share and the gate
+that runs without a database.
 """
 
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, datetime
 
 import pytest
 
 from app.api.v1.edition_entries import item_entry
-from app.composition.items import block_item
-from app.composition.paywall import (
+from app.core.paywall import (
     BodyState,
     PaywallState,
     Tally,
@@ -25,8 +22,6 @@ from app.composition.paywall import (
     classify,
     printable,
 )
-from app.composition.pipeline import ItemRef
-from app.repositories.editions import PoolCandidate
 
 NOW = datetime(2026, 11, 9, 12, 0, tzinfo=UTC)
 
@@ -141,42 +136,6 @@ def article(text: str, paywall: dict[str, object] | None) -> dict[str, object]:
     if paywall is not None:
         one["paywall"] = paywall
     return one
-
-
-def held(payload: dict[str, object]):
-    """One candidate as a block holds it, with no source name to print."""
-    return block_item(
-        PoolCandidate(
-            ref=ItemRef(
-                item_id=uuid.uuid4(),
-                item_version_id=uuid.uuid4(),
-                canonical_url="https://a.example/p/one",
-                published_at=NOW,
-                first_seen_at=NOW,
-                source_alias="alpha",
-                kind="article",
-            ),
-            source_id=uuid.uuid4(),
-            title="A post",
-            url="https://a.example/p/one",
-            payload=payload,
-        ),
-        {},
-    )
-
-
-def test_a_block_does_not_measure_a_body_it_cannot_prove() -> None:
-    item = held(article("paid post", marked("paid", "preview")))
-    assert item.text == "A post"  # the headline is public; the body is not
-    assert item.blocks == ()
-    assert item.summary is None
-
-
-def test_a_block_still_measures_a_whole_body() -> None:
-    item = held(article("free post", marked("free", "full")))
-    assert "Body of free post." in item.text
-    assert len(item.blocks) == 1
-    assert item.summary == "Deck of free post"
 
 
 # --- The last gate: the edition read hands over only a provable body ----------

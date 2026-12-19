@@ -64,7 +64,7 @@ def photo_ground(
         return None, Reason(
             kind="layout",
             code="room.ground",
-            params={"ground": "word", "why": why, "knob": "photo", **params},
+            params={"ground": "word", "why": why, "parameter": "photo", **params},
         )
 
     if not offers:
@@ -151,7 +151,7 @@ def photo_ground(
                 "px_w": facts.capacity.px_w or 0,
                 "focus": "stated" if facts.capacity.focus else "centre",
                 "scrim_open": photo.scrim_open, "scrim_max": round(max(blend), 2),
-                "contrast": round(worst, 2), "knob": "photo",
+                "contrast": round(worst, 2), "parameter": "photo",
             },
         )  # fmt: skip
     return refused(last or "no_picture")

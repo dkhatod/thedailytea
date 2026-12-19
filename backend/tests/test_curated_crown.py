@@ -340,7 +340,7 @@ def test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost(monkeypatch
     def cost(paper: PagePlan, _step: float, _style: Style, _frame: Frame) -> float:
         return 178.0 if paper is crowned else 100.0
 
-    monkeypatch.setattr(arrange, "templates_for", lambda plan: {"news": ("still_hero",)})
+    monkeypatch.setattr(search, "templates_for", lambda *_: {"news": ("still_hero",)})  # owner seam
     _, composed, rank = arrange._search_crowned(
         STYLE,
         edition,

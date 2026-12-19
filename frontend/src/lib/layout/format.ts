@@ -9,7 +9,7 @@ const LOCALE = 'en-US';
 /** `2026-10-12` becomes "Monday, October 12, 2026". */
 export function formatLongDate(localDate: string): string {
 	// No date is not a date: a stated date the caller does not have must not print `Invalid Date`
-	// or 1970 (2026-11-11 review, `docs/studies/image-and-masthead-evidence.md` §4).
+	// or 1970 (2026-11-11 review).
 	if (!localDate) return '';
 	return new Intl.DateTimeFormat(LOCALE, {
 		weekday: 'long',

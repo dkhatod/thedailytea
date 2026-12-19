@@ -97,7 +97,7 @@ def test_the_composer_plan_holds_the_editorial_plan_and_a_summary_per_frame() ->
 
 
 def test_a_frozen_layout_names_the_style_and_carries_no_legacy_schema() -> None:
-    """A curated edition freezes its style. No `schema` key, so `layout_schema` stays NULL."""
+    """A curated edition freezes its style, not a placed layout."""
     style = load_style()
     frozen = frozen_style(style)
     assert frozen["engine"] == "curated"

@@ -1,0 +1,157 @@
+{
+ "tool": "mutation_probe",
+ "module": "backend/app/services/source_tag_report.py",
+ "sha": "e12b5c9461497ac66b355ffb88b64058a3912d86",
+ "file_sha256": "ff35c9871f0934950927b8dd96b1f1a65c5c78d292c9b450468414bf536337e6",
+ "at": "2026-12-16T04:06:20+00:00",
+ "source": "importers",
+ "all_killers": true,
+ "mutants": [
+  {
+   "ident": "cmp@168#0",
+   "line": 168,
+   "kind": "cmp",
+   "note": "== -> !=",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.39,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "bool@65#0",
+   "line": 65,
+   "kind": "bool",
+   "note": "or -> and",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.47,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "negate@90#0",
+   "line": 90,
+   "kind": "negate",
+   "note": "not links -> not (not links)",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.4,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "early-return@139#0",
+   "line": 139,
+   "kind": "early-return",
+   "note": "return source -> pass",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.41,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "literal@81#0",
+   "line": 81,
+   "kind": "literal",
+   "note": "1 -> 2",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.36,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "await@66#0",
+   "line": 66,
+   "kind": "await",
+   "note": "await SourceRepository(session, user_id=user_id).tag_context() -> SourceRepository(session, user_id=user_id).tag_context()",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.32,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "cmp@192#0",
+   "line": 192,
+   "kind": "cmp",
+   "note": "== -> !=",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.36,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "bool@77#0",
+   "line": 77,
+   "kind": "bool",
+   "note": "or -> and",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.39,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "negate@118#0",
+   "line": 118,
+   "kind": "negate",
+   "note": "plugin_id not in by_plugin -> not (plugin_id not in by_plugin)",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.53,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  },
+  {
+   "ident": "early-return@193#0",
+   "line": 193,
+   "kind": "early-return",
+   "note": "return [] -> pass",
+   "verdict": "survived",
+   "detail": "",
+   "seconds": 1.62,
+   "files": [
+    "backend/tests/test_dk0164_tag_report_db.py",
+    "backend/tests/test_owned_paper_route.py"
+   ],
+   "killers": []
+  }
+ ],
+ "judged": 10,
+ "killed": 0,
+ "survived": 10,
+ "invalid": 0,
+ "skipped": 0,
+ "seconds": 14.24
+}

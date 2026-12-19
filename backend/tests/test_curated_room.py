@@ -1,9 +1,8 @@
 """A followed topic prints as a room: the headline leads, breadth is a counted gauge (DK0554).
 
 The wire's stories carry a title, a summary and the outlets that filed each one. The room form
-negotiates with that material (ADR-0121): the lead's breadth picks the tier (how large the
-headline sets), the page keeps the blocks that fit and says which it dropped. Each test states
-one rule:
+negotiates with that material (ADR-0121): the lead's breadth picks the tier (how large the headline
+sets), the page keeps the blocks that fit and says which it dropped. Each test states one rule:
 
 - the `world` desk prints a room page, and the lead's gauge holds one tick per outlet;
 - a busy night and a quiet night print different forms (headline size), by data;
@@ -150,7 +149,7 @@ def test_a_second_desk_prints_a_room_by_data_alone() -> None:
 
 
 def test_without_tiers_that_reach_the_lead_the_style_is_refused() -> None:
-    """The knob test: the tiers are the style's row, and a row that skips 0 is not a style."""
+    """The parameter test: the tiers are the style's row, and a row that skips 0 is not a style."""
     import pytest
     from pydantic import ValidationError
 
@@ -215,7 +214,7 @@ def test_the_ledger_is_a_room_read_closely_in_daylight() -> None:
     assert int(first) == len(seated) + 1, "the ledger does not rank on from the room"
 
 
-def test_the_ledger_ink_is_a_knob_and_a_second_desk_prints_one_by_data() -> None:
+def test_the_ledger_ink_is_a_parameter_and_a_second_desk_prints_one_by_data() -> None:
     """`ink: look` keeps the ledger on the room's dark stock; no engine line names the desk."""
     style = load_style()
     world = next(one for one in style.desks if one.id == "world")
@@ -233,7 +232,7 @@ def test_the_ledger_ink_is_a_knob_and_a_second_desk_prints_one_by_data() -> None
         update={"desks": tuple(dark if one.id == "world" else one for one in style.desks)}
     )
     paper = _paper(other, BREADTHS)
-    assert _ledger_page(paper).stock, "the knob moved nothing"
+    assert _ledger_page(paper).stock, "the parameter moved nothing"
 
 
 def test_no_headline_is_cut_mid_sentence_and_a_cut_summary_says_so() -> None:
@@ -329,7 +328,7 @@ def test_a_picture_that_fails_a_gate_leaves_the_word_and_says_which_gate() -> No
     assert none.params["why"] == "no_picture"
 
 
-def test_the_photo_knob_is_data_and_the_scrim_rises_until_the_text_passes() -> None:
+def test_the_photo_parameter_is_data_and_the_scrim_rises_until_the_text_passes() -> None:
     """Change only the floor: the same photograph is refused with `contrast`, or the scrim rises."""
     style = load_style()
     world = next(one for one in style.desks if one.id == "world")
@@ -492,7 +491,7 @@ def test_a_ground_word_steps_down_to_a_clear_band_or_is_dropped_and_says_so() ->
     # Text everywhere: no size is clear, so no word, with the reason.
     word, params = _ground(style, spec, "World", rows(*range(0, 1000, 60)), x0=0, w=700, h=1000)
     assert word is None and (params["ground"], params["why"]) == ("none", "covered"), params
-    # The knob is data: a permissive row keeps the full word over the same text.
+    # The parameter is data: a permissive row keeps the full word over the same text.
     loose = spec.model_copy(update={"ground_max_cover": 1.0})
     word, params = _ground(style, loose, "World", rows(*range(0, 1000, 60)), x0=0, w=700, h=1000)
     assert word is not None and params["scale"] == 1.0
@@ -528,7 +527,7 @@ def test_a_broad_lead_prints_its_breadth_as_a_monument_the_ticks_stand_beside() 
     assert numeral.tone == "accent"
 
 
-def test_a_quiet_night_has_no_monument_and_the_knob_is_data() -> None:
+def test_a_quiet_night_has_no_monument_and_the_parameter_is_data() -> None:
     """A lead two newsrooms filed sets its headline huge instead; a tier without the row is old."""
     style = load_style()
     assert not _numeral(_room_pages(_paper(style, [2, 1, 1, 1]))[0])
@@ -554,7 +553,7 @@ def test_a_quiet_night_has_no_monument_and_the_knob_is_data() -> None:
 
 
 def _with_room(style, **over):
-    """The world desk's room row with `over` stated, for a knob or a second consumer."""
+    """The world desk's room row with `over` stated, for a parameter or a second consumer."""
     world = next(one for one in style.desks if one.id == "world")
     first = world.compositions[0]
     room = _room_of(first).model_copy(update=over)
@@ -601,14 +600,15 @@ def test_a_second_desk_inherits_the_monument_by_data_alone() -> None:
 
 
 def test_a_few_newsrooms_stay_ticks_and_do_not_stretch_into_slabs() -> None:
-    """The mid night: six newsrooms print ticks at the knob's widest pitch, beside the numeral."""
+    """The mid night: six newsrooms print ticks at the parameter's widest pitch, beside the
+    numeral."""
     style = load_style()
     page = _room_pages(_paper(style, [6, 4, 2]))[0]
     gauge = _gauge(page)
     widest = 24
     assert gauge.w_px <= 6 * widest, "six ticks, not six slabs"
     narrow = _room_pages(_paper(_with_room(style, monument_max_pitch_px=60), [6, 4, 2]))[0]
-    assert _gauge(narrow).w_px > gauge.w_px, "the knob is data: a wider pitch widens the gauge"
+    assert _gauge(narrow).w_px > gauge.w_px, "the parameter is data: a wider pitch widens the gauge"
 
 
 def test_a_monument_that_does_not_fit_beside_stacks_and_says_so() -> None:

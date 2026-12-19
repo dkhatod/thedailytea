@@ -8,10 +8,10 @@ if it shows here.
 ## Two tiers
 
 ```sh
-make reel-warm   # explicit network: fill harness-local/cache/edition-reel-pictures
-make reel        # offline: compose/reuse, shoot, diff, index
-make reel-serve  # loopback index + verdict taps
-make reel-tests  # the falsifiers (also part of make verify-fast)
+make reel REEL_MODE=warm  # explicit network: fill harness-local/cache/edition-reel-pictures
+make reel                 # offline: compose/reuse, shoot, diff, index
+make reel REEL_MODE=serve # loopback index + verdict taps
+make reel-tests           # the falsifiers (also part of make verify-fast)
 ```
 
 `reel` never fetches. The shooter serves every non-loopback image request from the warmed
@@ -29,7 +29,7 @@ The reel reads `harness-local/corpus/real/day-*.json` (`reel.py:44`). The four E
 not there: they are `harness-local/corpus/measured/day-*.json`. `warm` therefore reads
 `corpus/measured` by default, and `run` reads `corpus/real`; `--corpus` names either. A corpus
 that holds no `day-*.json` fails loudly with the folder it looked in, never "warmed 0 days"
-(G41, 2 Dec 2026: `make reel-warm` exited 0 having fetched nothing). To compose the measured
+(G41, 2 Dec 2026: `make reel REEL_MODE=warm` exited 0 having fetched nothing). To compose the measured
 nights with `run`, still state the flag:
 `--corpus harness-local/corpus/measured --measured harness-local/corpus/measured`.
 
@@ -58,14 +58,14 @@ Page numbers are addresses, not stories: a repagination alone is not a change.
 
 ## Verdict path
 
-Open `make reel-serve`, press `P`/`N`/`U`, type one line, optionally tap one code, and save.
+Open `make reel REEL_MODE=serve`, press `P`/`N`/`U`, type one line, optionally tap one code, and save.
 The loopback server writes a `tdt.taste-ledger.input.v1` draft named for the reel and day,
 replaces that day's earlier quoted note line, then calls the ledger's unchanged `capture.py`.
 A failed capture is shown on the card; it is never swallowed. A repeat verdict replaces the
 same draft. The artifact is the exact A4 PNG the owner judged; member pages are never marked.
 The first-reaction text is saved separately and appears before every machine summary.
 
-The ledger lives at `harness-local/agent-workflow/evidence/taste-ledger` by default; pass
+The ledger lives at `harness-local/agent-workflow/scratch/taste-ledger` by default; pass
 `--ledger DIR` for a probe. Point it at a real copy of the ledger directory, not a symlink:
 `capture.py` derives its repository root from its own path and reads its canonical input
 path from there.

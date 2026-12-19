@@ -75,7 +75,7 @@ front states a marker and a late pass rewrites the same words in the same face
   no phrase. The rest is never named (decision 9).
 
 The pass runs after More's counts join the ledger (`flow/book.py:296-299`). The test
-`test_curated_more.py::test_the_front_counts_the_rows_more_prints` was red on the parent
+`test_curated_more_live.py::test_the_front_counts_the_rows_more_prints` was red on the parent
 revision with `Briefing · 27 stories · 30¾ min · 175 more` against ledger `more.desk.news = 17`.
 It is green now.
 
@@ -235,7 +235,7 @@ added to the set. The comment in `length.py` states that debt.
 |---|---|
 | `test_curated_more.py::test_every_held_item_gets_one_row_with_title_source_and_minutes` | a held item reaches one row with its own words |
 | `test_curated_more.py::test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_reason` | the per-source cap refuses with a reason |
-| `test_curated_more.py::test_the_front_counts_the_rows_more_prints` | the desk line equals the back's set |
+| `test_curated_more_live.py::test_the_front_counts_the_rows_more_prints` | the desk line equals the back's set |
 | `test_curated_more.py::test_compose_puts_the_back_last_with_the_fronts_spill_count` | More follows the body and reads the spill |
 | `test_curated_more.py::test_an_empty_back_prints_no_page` | a day that owes nothing prints nothing |
 | `test_curated_more.py::test_no_two_text_boxes_on_the_back_share_a_pixel_at_either_frame` | every block is measured |

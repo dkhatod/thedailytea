@@ -14,8 +14,8 @@ the command prints it as a finding, exactly as the nightly would. The stored ver
 words (its title, its summary, its body) are not replaced — this asks for the fields the rows
 name, which is what the policy decides, and a re-fetch of a whole item is the ingest's job.
 
-Its hosts: the nightly export states the same findings in `export-status.json`, and the Anime
-diptych prints the native title the moment a version states it (block `watch.diptych`).
+Its host: the Anime diptych prints the native title the moment a version states it (block
+`watch.diptych`); a field the source cannot answer for is printed as a finding, never filled.
 """
 
 from __future__ import annotations

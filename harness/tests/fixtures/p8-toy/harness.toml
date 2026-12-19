@@ -1,0 +1,16 @@
+# The whole adapter a second project writes: where its corpus is, and the one seam that is its
+# own. `harness/bin/env.py::configure(root)` reads this file, falling back when it is absent.
+version = 2
+
+[paths]
+corpus = "harness/corpus"
+
+[domain_paths]
+app = ["app.py"]
+
+[seam_warn]
+enabled = true
+warn_paths = ["app.py"]
+
+[seam_checks]
+"app.py" = ["python3 app.py"]

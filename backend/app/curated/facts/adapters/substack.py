@@ -15,7 +15,7 @@ def draft(version: StoredVersion) -> Draft:
 
     A post with no classification has no Substack paywall (the feed was not
     Substack's, or the source has no archive), and prints as it always did
-    (`app.composition.paywall`: absent means "this type has no paywall").
+    (`app.core.paywall`: absent means "this type has no paywall").
     """
     return feed_draft(version, whole=_whole(version.payload))
 

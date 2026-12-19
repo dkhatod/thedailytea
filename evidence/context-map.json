@@ -1,0 +1,1389 @@
+{
+  "context_files": [
+    {
+      "dir": "backend/app/core",
+      "path": "backend/app/core/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/curated",
+      "path": "backend/app/curated/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/curated/contracts",
+      "path": "backend/app/curated/contracts/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/curated/facts",
+      "path": "backend/app/curated/facts/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/curated/flow",
+      "path": "backend/app/curated/flow/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/repositories",
+      "path": "backend/app/repositories/CONTEXT.md"
+    },
+    {
+      "dir": "backend/app/services",
+      "path": "backend/app/services/CONTEXT.md"
+    },
+    {
+      "dir": "docs",
+      "path": "docs/CONTEXT.md"
+    },
+    {
+      "dir": "harness",
+      "path": "harness/CONTEXT.md"
+    },
+    {
+      "dir": "scripts",
+      "path": "scripts/CONTEXT.md"
+    }
+  ],
+  "data_edges": [
+    {
+      "glob": "backend/app/core/matte_worker.py",
+      "tests": [
+        "backend/tests/test_matte_process.py",
+        "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
+      "glob": "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py",
+      "tests": [
+        "backend/tests/test_migration_substack.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "backend/migrations/env.py",
+      "tests": [
+        "backend/tests/test_migration_curated_default.py",
+        "backend/tests/test_migration_curated_page_plans.py",
+        "backend/tests/test_migration_edition_status.py",
+        "backend/tests/test_migration_reader_depth.py",
+        "backend/tests/test_migration_source_names.py",
+        "backend/tests/test_migrate.py",
+        "backend/tests/test_test_database_head_guard.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "backend/migrations/versions/*.py",
+      "tests": [
+        "backend/tests/test_migration_graph.py",
+        "backend/tests/test_migration_curated_default.py",
+        "backend/tests/test_migration_curated_page_plans.py",
+        "backend/tests/test_migration_edition_status.py",
+        "backend/tests/test_migration_reader_depth.py",
+        "backend/tests/test_migration_source_names.py",
+        "backend/tests/test_retention.py",
+        "backend/tests/test_test_database_head_guard.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "backend/tests/fixtures/plugins/secretdemo/**",
+      "tests": [
+        "backend/tests/test_source_settings_db.py"
+      ]
+    },
+    {
+      "glob": "backend/vulture_whitelist.py",
+      "tests": [
+        "scripts/tests/test_vulture_ratchet.py",
+        "scripts/tests/test_static_argv_parity.py",
+        "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
+      "glob": "evidence/projection/census.json",
+      "tests": [
+        "scripts/tests/test_projection_census.py",
+        "scripts/tests/test_view.py"
+      ]
+    },
+    {
+      "glob": "evidence/projection/census.py",
+      "tests": [
+        "scripts/tests/test_projection_census.py",
+        "scripts/tests/test_projection_census_consumers.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "evidence/projection/census_classes*.py",
+      "tests": [
+        "scripts/tests/test_projection_census.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "evidence/projection/census_classes.py",
+      "tests": [
+        "scripts/tests/test_census_classes.py"
+      ]
+    },
+    {
+      "glob": "evidence/projection/census_classes_different.py",
+      "tests": [
+        "scripts/tests/test_census_classes.py",
+        "scripts/tests/test_projection_census.py"
+      ]
+    },
+    {
+      "glob": "evidence/projection/census_page_tools.py",
+      "tests": [
+        "scripts/tests/test_projection_census.py"
+      ]
+    },
+    {
+      "glob": "harness/bin/harness.py",
+      "tests": [
+        "harness/tests/test_friction.py",
+        "harness/tests/test_gate.py",
+        "harness/tests/test_gate_git.py",
+        "harness/tests/test_p8_toy.py",
+        "harness/tests/test_public_cli.py",
+        "harness/tests/test_seams_receipt.py",
+        "harness/tests/test_scrub.py",
+        "harness/tests/test_scrub_reserved.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py"
+      ]
+    },
+    {
+      "glob": "harness/tests/fixtures/p8-toy/*.py",
+      "tests": [
+        "harness/tests/test_p8_toy.py",
+        "harness/tests/test_primitive_duplication.py"
+      ]
+    },
+    {
+      "glob": "plugins/all_events/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_all_events.py",
+        "backend/tests/test_plugin_all_events_live.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/anilist/**",
+      "tests": [
+        "backend/tests/test_anilist_art_fields.py",
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_anilist.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/google_news/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_google_news_topic_desks.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_google_news.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/rss/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_parse_offload.py",
+        "backend/tests/test_plugin_rss.py",
+        "backend/tests/test_plugin_rss_paging.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/spotify/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_spotify.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/substack/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_parse_offload.py",
+        "backend/tests/test_plugin_substack.py",
+        "backend/tests/test_plugin_substack_archive.py",
+        "backend/tests/test_plugin_substack_login.py",
+        "backend/tests/test_plugins_catalog.py"
+      ]
+    },
+    {
+      "glob": "plugins/web_recipe/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_web_recipe.py",
+        "backend/tests/test_plugin_web_recipe_shape.py",
+        "backend/tests/test_plugins_catalog.py",
+        "backend/tests/test_recipes_api_db.py"
+      ]
+    },
+    {
+      "glob": "plugins/youtube/**",
+      "tests": [
+        "backend/tests/test_dk0164_kind_vocabulary.py",
+        "backend/tests/test_onboarding_suggestions.py",
+        "backend/tests/test_plugin_host_repo.py",
+        "backend/tests/test_plugin_source_name.py",
+        "backend/tests/test_plugin_youtube.py",
+        "backend/tests/test_plugin_youtube_owed.py",
+        "backend/tests/test_plugins_catalog.py",
+        "backend/tests/test_youtube_channel_cache.py"
+      ]
+    },
+    {
+      "glob": "scripts/brief_check.py",
+      "tests": [
+        "scripts/tests/test_brief_check.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/check_doc_freshness.py",
+      "tests": [
+        "scripts/tests/test_check_doc_freshness.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/check_doc_headings.py",
+      "tests": [
+        "scripts/tests/test_check_doc_headings.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/export_faces.py",
+      "tests": [
+        "backend/tests/test_curated_faces.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/export_tokens.py",
+      "tests": [
+        "backend/tests/test_curated_tokens.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/gen_page_roles.py",
+      "tests": [
+        "backend/tests/test_page_role_contract.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/gen_schema_doc.py",
+      "tests": [
+        "scripts/tests/test_gen_schema_doc.py",
+        "scripts/tests/test_blind_inventory.py"
+      ]
+    },
+    {
+      "glob": "scripts/instance_curated_fonts.py",
+      "tests": [
+        "backend/tests/test_curated_native_face.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/migrate.py",
+      "tests": [
+        "backend/tests/test_migrate.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/pytest_counts.py",
+      "tests": [
+        "scripts/tests/test_tests_cmd.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/repo_search.py",
+      "tests": [
+        "scripts/tests/test_repo_search.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/review_verdict.py",
+      "tests": [
+        "scripts/tests/test_review_verdict.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/seam_impact.py",
+      "tests": [
+        "harness/tests/test_seam_impact.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/setup.py",
+      "tests": [
+        "backend/tests/test_setup.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    },
+    {
+      "glob": "scripts/view.py",
+      "tests": [
+        "scripts/tests/test_projection_quotes.py",
+        "scripts/tests/test_land_train_derived_docs.py"
+      ]
+    },
+    {
+      "glob": "scripts/workflow_eval.py",
+      "tests": [
+        "scripts/tests/test_workflow_eval.py",
+        "harness/tests/test_primitive_duplication.py",
+        "harness/tests/test_named_paths.py",
+        "scripts/tests/test_script_cli_imports.py"
+      ]
+    }
+  ],
+  "doc_triggers": [
+    {
+      "note": "Regenerate TS client; CI fails on drift (\u00a710).",
+      "paths": [
+        "backend/app/api/",
+        "openapi.json"
+      ],
+      "tier": "auto"
+    },
+    {
+      "note": "Migration digest regenerates. Schema *decision*? Draft an ADR in docs/adr/.",
+      "paths": [
+        "backend/migrations/"
+      ],
+      "tier": "auto"
+    },
+    {
+      "note": "New reason code or ranker \u2192 contract test + reason-code appendix. Draft an ADR.",
+      "paths": [
+        "backend/app/rankers/"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "The curated engine's contracts (ADR-0088). A shape change \u2192 raise the schema version and amend the ADR.",
+      "paths": [
+        "backend/app/curated/"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "Touches a \u00a712 seam. Requires ADR + human review; may amend ARCHITECTURE.md.",
+      "paths": [
+        "backend/app/features/"
+      ],
+      "tier": "spec"
+    },
+    {
+      "note": "Plugin boundary. Review docs/plugins.md. New manifest field or SDK change \u2192 ADR.",
+      "paths": [
+        "backend/app/plugins/",
+        "backend/app/fetch/"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "Schema or scoping. Review docs/schema.md and docs/data-model.md. Schema change \u2192 ADR.",
+      "paths": [
+        "backend/app/repositories/",
+        "backend/migrations/",
+        "docs/schema.md"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "Layout or renderer contract. Review docs/composition-engine.md for the writer and reader contracts.",
+      "paths": [
+        "frontend/src/lib/renderers/"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "Auth or public API. Review docs/auth-and-api.md.",
+      "paths": [
+        "backend/app/core/auth/",
+        "backend/app/api/"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "Doc change. Verify the source-of-truth rule: one owner per fact.",
+      "paths": [
+        "docs/"
+      ],
+      "tier": "gated"
+    },
+    {
+      "note": "Interaction sequence. Verify the sequence still matches the code.",
+      "paths": [
+        "docs/user-flows.md"
+      ],
+      "tier": "gated"
+    }
+  ],
+  "governing_docs": {
+    "AGENTS.md": {
+      "governs": [
+        "Makefile",
+        "harness/harness.toml",
+        "scripts/check_sizes.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/README.md": {
+      "governs": [
+        "Makefile",
+        "scripts/concepts.py",
+        "scripts/check_doc_citations.py",
+        "scripts/check_doc_freshness.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/art-direction.md": {
+      "governs": [
+        "backend/app/curated/critic/art/",
+        "backend/app/curated/contracts/art.py",
+        "backend/app/curated/contracts/type_ground.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/bombadil-trial-design.md": {
+      "governs": [
+        "scripts/e2e_observation_class.py"
+      ],
+      "verified": "2026-12-16"
+    },
+    "docs/composition-engine-decisions.md": {
+      "governs": [
+        "backend/app/curated/editor/",
+        "backend/app/curated/contracts/breaks.py",
+        "backend/app/curated/facts/body_text.py",
+        "backend/app/services/curated_compose.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/data-model.md": {
+      "governs": [
+        "backend/migrations/versions/",
+        "backend/app/repositories/"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/extension-seams.md": {
+      "governs": [
+        "backend/app/core/retention.py",
+        "backend/migrations/versions/",
+        "backend/app/plugins/"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/harness/WORKFLOW-EVAL.md": {
+      "governs": [
+        "scripts/workflow_eval.py",
+        "scripts/workflow_eval_evidence.py",
+        "scripts/workflow_eval_page.py",
+        "scripts/workflow_eval_rules.json",
+        "scripts/workflow_eval_floor_snapshot.json"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/lanes.md": {
+      "governs": [
+        "scripts/lanes.py",
+        "scripts/lanes_claims.py",
+        "scripts/lanes_ledger.py",
+        "scripts/lanes_stale.py",
+        "scripts/lanes_content.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/postgres-architecture.md": {
+      "governs": [
+        "backend/migrations/versions/",
+        "backend/app/repositories/"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/review-rubric.md": {
+      "governs": [
+        "backend/app/curated/",
+        "pyproject.toml",
+        "harness/harness.toml",
+        "scripts/check_sizes.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/test-value.md": {
+      "governs": [
+        "scripts/test_value.py",
+        "scripts/value_report.py",
+        "scripts/mutation_probe.py",
+        "scripts/defect_replay.py"
+      ],
+      "verified": "2026-12-16"
+    },
+    "docs/testing-and-deployment.md": {
+      "governs": [
+        "Makefile",
+        ".github/workflows/",
+        "conftest.py",
+        "scripts/verify_tally.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/testing-visibility.md": {
+      "governs": [
+        "harness/bin/tdt_test_visibility/",
+        "harness/bin/observe",
+        "scripts/verdict.py",
+        "scripts/verdict_base.py",
+        "scripts/verify_shard.py",
+        "scripts/run_drills.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "docs/user-flows.md": {
+      "governs": [
+        "backend/app/api/v1/onboarding.py",
+        "backend/app/api/v1/onboarding_shapes.py",
+        "backend/app/services/onboarding.py",
+        "backend/app/services/onboarding_prepare.py",
+        "backend/app/services/onboarding_setup.py",
+        "backend/app/services/jobs.py",
+        "backend/app/core/job_keys.py",
+        "backend/app/worker.py"
+      ],
+      "verified": "2026-12-18"
+    },
+    "harness/README.md": {
+      "governs": [
+        "harness/bin/",
+        "scripts/explain.py",
+        "scripts/cost.py",
+        "scripts/defect_replay.py"
+      ],
+      "verified": "2026-12-18"
+    }
+  },
+  "link_graph": {
+    "adr_orphans": 171,
+    "adr_readme_links": 0,
+    "adr_total": 241,
+    "adr_unreachable": 188,
+    "documents": 681,
+    "markdown_links": 394,
+    "orphan_areas": {
+      ".agents/skills": 24,
+      "docs/adr": 172,
+      "docs/archive": 7,
+      "docs/harness": 27,
+      "other": 298
+    },
+    "orphan_bytes": 4698814,
+    "orphan_docs": 528,
+    "orphans": [
+      ".agents/skills/animate/SKILL.md",
+      ".agents/skills/animation-vocabulary/SKILL.md",
+      ".agents/skills/apple-design/SKILL.md",
+      ".agents/skills/be-ambitious/SKILL.md",
+      ".agents/skills/blank-page/SKILL.md",
+      ".agents/skills/blank-page/references/examples.md",
+      ".agents/skills/blank-page/references/finding-references.md",
+      ".agents/skills/blank-page/references/patterns.md",
+      ".agents/skills/blank-page/references/vocabulary.md",
+      ".agents/skills/brainstorming/SKILL.md",
+      ".agents/skills/brainstorming/builder-check-prompt.md",
+      ".agents/skills/brainstorming/visual-companion.md",
+      ".agents/skills/diagnosing-bugs/SKILL.md",
+      ".agents/skills/discernment-nudge/SKILL.md",
+      ".agents/skills/emil-design-eng/SKILL.md",
+      ".agents/skills/faster-chrome-devtools-skill/SKILL.md",
+      ".agents/skills/find-animation-opportunities/SKILL.md",
+      ".agents/skills/front-end-design/SKILL.md",
+      ".agents/skills/pr-writing/SKILL.md",
+      ".agents/skills/prune-tests/SKILL.md",
+      ".agents/skills/review-animations/SKILL.md",
+      ".agents/skills/svelte-code-writer/SKILL.md",
+      ".agents/skills/svelte-core-bestpractices/SKILL.md",
+      ".agents/skills/test-driven-development/SKILL.md",
+      "STATE.md",
+      "backend/AGENTS.md",
+      "backend/app/core/CONTEXT.md",
+      "backend/app/core/models/README.md",
+      "backend/app/curated/CONTEXT.md",
+      "backend/app/curated/contracts/CONTEXT.md",
+      "backend/app/curated/facts/CONTEXT.md",
+      "backend/app/curated/flow/CONTEXT.md",
+      "backend/app/repositories/CONTEXT.md",
+      "backend/app/services/CONTEXT.md",
+      "backend/tests/fixtures/all_events/README.md",
+      "backend/tests/fixtures/sources/itunes-listening/README.md",
+      "docs/CONTEXT.md",
+      "docs/adr/0001-username-primary-identifier.md",
+      "docs/adr/0006-signup-endpoint.md",
+      "docs/adr/0008-persistence-core-expressions.md",
+      "docs/adr/0010-amendment-01-link-evidence-is-version-significant.md",
+      "docs/adr/0010-amendment-02-a-figure-keeps-its-caption.md",
+      "docs/adr/0010-full-text-articles-body-blocks.md",
+      "docs/adr/0011-pages-are-the-unit-of-layout.md",
+      "docs/adr/0012-pagination-and-pointer-resolution-are-composer-stages.md",
+      "docs/adr/0013-composer-engine.md",
+      "docs/adr/0016-measured-uncropped-paper-placements.md",
+      "docs/adr/0018-sheets-are-shared.md",
+      "docs/adr/0019-a-section-finishes-its-stories.md",
+      "docs/adr/0020-a-front-page-teaser-points-inside.md",
+      "docs/adr/0021-a-picture-prints-at-its-own-size.md",
+      "docs/adr/0022-username-no-max-length.md",
+      "docs/adr/0023-onboarding-default-first-paper.md",
+      "docs/adr/0024-the-in-brief-rail-prints-at-the-thirteen-pixel-step.md",
+      "docs/adr/0025-wheel-gesture-rearming.md",
+      "docs/adr/0026-notebook-account-preferences-and-device-layout.md",
+      "docs/adr/0026-private-account-profile.md",
+      "docs/adr/0027-notebook-source-inspection-preserves-version-identity.md",
+      "docs/adr/0028-account-scoped-saved-reading-discovery.md",
+      "docs/adr/0029-edition-detail-item-identity.md",
+      "docs/adr/0030-note-set-aside-persisted.md",
+      "docs/adr/0032-the-composers-page-is-one-cursor.md",
+      "docs/adr/0033-a-sections-pages-are-a-budget.md",
+      "docs/adr/0034-e2e-smoke-gate-and-nightly.md",
+      "docs/adr/0035-saved-reading-search-defaults-to-printed-reading.md",
+      "docs/adr/0036-stealth-render-capability.md",
+      "docs/adr/0037-item-time-axis.md",
+      "docs/adr/0038-authoring-vocabulary-and-layout-editor.md",
+      "docs/adr/0039-looks-and-facets.md",
+      "docs/adr/0040-measurement-registry.md",
+      "docs/adr/0041-spare-space-holdovers-and-filler.md",
+      "docs/adr/0042-density-and-arrangement-are-looks.md",
+      "docs/adr/0043-substack-plugin-and-paid-posts.md",
+      "docs/adr/0043-the-paper-settings-surface.md",
+      "docs/adr/0044-a-blocks-height-is-a-share-of-the-page.md",
+      "docs/adr/0044-paper-status-reasons.md",
+      "docs/adr/0044-substack-login-for-paid-posts.md",
+      "docs/adr/0045-a-contents-block-points-at-later-sections.md",
+      "docs/adr/0045-anilist-plugin.md",
+      "docs/adr/0046-tags-replace-item-kinds.md",
+      "docs/adr/0046-youtube-plugin.md",
+      "docs/adr/0047-a-quiet-section-says-so.md",
+      "docs/adr/0048-the-paper-prints-an-index-line.md",
+      "docs/adr/0049-paginated-paper-settings-search.md",
+      "docs/adr/0050-block-source-selection-and-section-caps.md",
+      "docs/adr/0052-placement-aware-claims.md",
+      "docs/adr/0053-invariant-space-for-a-contents-block.md",
+      "docs/adr/0054-split-the-compose-service.md",
+      "docs/adr/0055-reconcile-edition-migration-history.md",
+      "docs/adr/0056-release-a-duplicate-cut-that-guarded-nothing.md",
+      "docs/adr/0057-split-the-walk-at-its-strategies.md",
+      "docs/adr/0058-hash-rendered-item-content.md",
+      "docs/adr/0059-a-blocks-spare-slots-come-from-the-archive.md",
+      "docs/adr/0060-no-filler-and-holdovers-stay-a-design-note.md",
+      "docs/adr/0061-a-refused-request-is-not-unreachable.md",
+      "docs/adr/0062-account-weather-preferences.md",
+      "docs/adr/0062-reader-page-limit-and-complete-stories.md",
+      "docs/adr/0063-account-appearance-preference.md",
+      "docs/adr/0063-preserve-body-indices-when-removing-a-plate.md",
+      "docs/adr/0064-a-page-may-end-short-and-a-voice-is-judged-by-its-reasons.md",
+      "docs/adr/0066-a-look-may-vary-type-and-plate-within-the-page-contract.md",
+      "docs/adr/0067-a-device-is-a-page-shape-with-measured-rows.md",
+      "docs/adr/0068-source-chrome-is-not-editorial-voice.md",
+      "docs/adr/0069-recipes-for-users-code-for-operators.md",
+      "docs/adr/0072-amendment-04-the-grid-is-the-boxes.md",
+      "docs/adr/0073-the-printed-page-is-the-witness.md",
+      "docs/adr/0076-amendment-01-two-facts-and-a-typed-payload.md",
+      "docs/adr/0076-block-settings-describe-intent.md",
+      "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md",
+      "docs/adr/0077-session-bound-weather-writes.md",
+      "docs/adr/0077-substack-links-a-reader-copies.md",
+      "docs/adr/0078-a-look-is-chosen-by-what-the-item-carries.md",
+      "docs/adr/0078-google-news-sources.md",
+      "docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md",
+      "docs/adr/0080-a-repeat-states-the-block-it-repeats.md",
+      "docs/adr/0081-a-voice-is-a-face-and-an-alignment.md",
+      "docs/adr/0082-the-composer-flag-binds-the-plan-to-the-edition.md",
+      "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md",
+      "docs/adr/0084-a-page-states-its-head-once.md",
+      "docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md",
+      "docs/adr/0085-amendment-01-an-advertisements-picture-is-its-text.md",
+      "docs/adr/0086-the-pin-is-this-paper.md",
+      "docs/adr/0087-a-page-holds-placements-not-an-item.md",
+      "docs/adr/0088-amendment-03-type-words-can-be-small-caps.md",
+      "docs/adr/0088-amendment-04-the-look-is-the-palette.md",
+      "docs/adr/0088-amendment-05-the-crowned-cast.md",
+      "docs/adr/0088-amendment-07-source-chrome-version.md",
+      "docs/adr/0088-amendment-08-exhibit-refusal.md",
+      "docs/adr/0088-amendment-11-art-direction.md",
+      "docs/adr/0088-amendment-13-one-honest-cut.md",
+      "docs/adr/0088-amendment-14-what-an-event-carries.md",
+      "docs/adr/0088-amendment-15-one-form-authority.md",
+      "docs/adr/0088-amendment-17-pictures-state-their-scale.md",
+      "docs/adr/0088-amendment-18-the-anime-ground-and-one-franchise.md",
+      "docs/adr/0088-amendment-19-a-form-contributes-pages.md",
+      "docs/adr/0088-amendment-20-role-cut-windows.md",
+      "docs/adr/0088-amendment-22-one-picture-fact-family.md",
+      "docs/adr/0088-amendment-23-one-form-route-seam.md",
+      "docs/adr/0088-amendment-24-the-block-language-has-a-layer.md",
+      "docs/adr/0088-amendment-25-release-batches.md",
+      "docs/adr/0088-amendment-26-the-page-picks-among-the-editors-endings.md",
+      "docs/adr/0088-amendment-27-one-front-one-lead.md",
+      "docs/adr/0088-amendment-29-the-main-article.md",
+      "docs/adr/0088-amendment-30-one-row-language-for-claims.md",
+      "docs/adr/0088-amendment-31-the-faces-and-the-mood.md",
+      "docs/adr/0088-amendment-32-the-art-directors-eye.md",
+      "docs/adr/0088-amendment-33-the-editions-own-mincho.md",
+      "docs/adr/0088-amendment-34-watching-prints-what-aired.md",
+      "docs/adr/0088-amendment-35-desk-character-is-a-row.md",
+      "docs/adr/0088-amendment-36-the-pages-words-and-the-publishers-name.md",
+      "docs/adr/0088-amendment-37-a-room-past-the-floor-owes-an-account.md",
+      "docs/adr/0088-amendment-37-two-quotations-large.md",
+      "docs/adr/0088-amendment-40-the-walk-declines-axis-trials-that-print-the-incumbent.md",
+      "docs/adr/0089-amendment-21-the-palette-ground.md",
+      "docs/adr/0089-amendment-22-oklch-picture-palette.md",
+      "docs/adr/0090-pictures-are-resized-for-the-page.md",
+      "docs/adr/0091-a-feed-fetches-the-full-story.md",
+      "docs/adr/0091-amendment-01-an-entry-kept-for-its-story.md",
+      "docs/adr/0091-amendment-02-a-fetched-page-trusts-its-extraction.md",
+      "docs/adr/0091-amendment-04-never-defer-past-the-window-and-backfill.md",
+      "docs/adr/0093-an-item-is-a-kind-over-facets.md",
+      "docs/adr/0094-a-picture-states-what-its-pixels-are.md",
+      "docs/adr/0094-amendment-02-a-picture-says-what-it-is-and-why-not.md",
+      "docs/adr/0094-amendment-03-a-picture-states-where-its-subject-is.md",
+      "docs/adr/0094-amendment-04-a-picture-may-be-enlarged-and-still-earn-its-size.md",
+      "docs/adr/0094-amendment-05-the-posters-facts.md",
+      "docs/adr/0094-amendment-06-the-posters-credits.md",
+      "docs/adr/0094-amendment-07-a-picture-offers-a-cut-out.md",
+      "docs/adr/0095-a-source-has-one-name.md",
+      "docs/adr/0096-amendment-1-what-the-memory-counts.md",
+      "docs/adr/0096-the-paper-remembers-in-ids.md",
+      "docs/adr/0097-non-article-facts-and-forms.md",
+      "docs/adr/0101-the-back-names-the-leftovers-and-the-paper-records-itself.md",
+      "docs/adr/0102-a-long-read-paces-itself-from-inside.md",
+      "docs/adr/0107-one-token-sheet-is-the-house-style.md",
+      "docs/adr/0108-cadence-is-computed-once-per-edit.md",
+      "docs/adr/0109-the-flatplan-is-one-scored-ledger.md",
+      "docs/adr/0110-a-source-declares-its-behaviour.md",
+      "docs/adr/0111-columns-are-data.md",
+      "docs/adr/0112-the-news-shapes-are-seven-primitives.md",
+      "docs/adr/0113-pictures-and-rhythm-are-shared-foundations.md",
+      "docs/adr/0115-the-front-matter-has-one-author-and-the-cover-rank-binds.md",
+      "docs/adr/0116-amendment-01-a-picture-states-its-renditions.md",
+      "docs/adr/0116-amendment-02-the-shot-is-a-fact.md",
+      "docs/adr/0119-a-chart-is-a-primitive-drawn-from-data.md",
+      "docs/adr/0119-amendment-01-a-chart-is-a-series-of-shapes.md",
+      "docs/adr/0120-a-desk-states-its-page-cap.md",
+      "docs/adr/0122-amendment-01-the-drawing-vocabulary.md",
+      "docs/adr/0123-importance-has-three-questions.md",
+      "docs/adr/0124-a-fact-is-present-or-absent-with-a-reason.md",
+      "docs/adr/0125-a-cut-out-is-served-only-where-the-server-proves-its-original.md",
+      "docs/adr/0127-a-picture-fact-belongs-to-its-address.md",
+      "docs/adr/0129-the-page-prints-an-address-the-item-states.md",
+      "docs/adr/0130-the-settle-bound-counts-every-body.md",
+      "docs/adr/0131-a-preview-is-not-a-feature.md",
+      "docs/adr/0132-a-wall-cannot-fit-an-unreadable-strip.md",
+      "docs/adr/0133-body-figures-have-picture-scope.md",
+      "docs/adr/0135-article-cards-and-extracted-repeats.md",
+      "docs/adr/0136-a-pictures-measurement-is-enrichment.md",
+      "docs/adr/0137-a-shape-may-fill-with-a-gradient.md",
+      "docs/adr/0143-a-section-can-claim-the-sources-platform.md",
+      "docs/adr/0144-a-source-can-name-the-story-destination.md",
+      "docs/adr/0148-a-route-states-its-material.md",
+      "docs/adr/0150-separate-source-lifecycle-from-paper-membership.md",
+      "docs/adr/0191-the-merge-gate-asks-for-evidence-not-a-suite-run.md",
+      "docs/adr/0193-a-shot-must-prove-it-rendered-the-plan-that-was-measured.md",
+      "docs/adr/0197-the-reader-gets-a-projected-split-precompressed-plan.md",
+      "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
+      "docs/adr/README.md",
+      "docs/agent-context/README.md",
+      "docs/agent-context/TEMPLATE.md",
+      "docs/archive/README.md",
+      "docs/archive/e2-probe.md",
+      "docs/archive/editorial-direction.md",
+      "docs/archive/paper-engine.md",
+      "docs/archive/paper-pages.md",
+      "docs/archive/review-scope.md",
+      "docs/archive/uncropped-paper-design.md",
+      "docs/bombadil-trial-design.md",
+      "docs/composer-extensibility.md",
+      "docs/harness/ANSWERING.md",
+      "docs/harness/BETA.md",
+      "docs/harness/CONTEXT-PLAN.md",
+      "docs/harness/DEVX-PLAN.md",
+      "docs/harness/EXEMPLARS.md",
+      "docs/harness/FLAKES.md",
+      "docs/harness/FRAMEWORK.md",
+      "docs/harness/HOWTO-change.md",
+      "docs/harness/INCREMENTAL.md",
+      "docs/harness/LANDING.md",
+      "docs/harness/LANE-RITUAL.md",
+      "docs/harness/LAW-QUEUE.md",
+      "docs/harness/LIFECYCLE.md",
+      "docs/harness/MANAGER.md",
+      "docs/harness/MAP.md",
+      "docs/harness/OBLIGATIONS.md",
+      "docs/harness/PERF.md",
+      "docs/harness/PLACEMENT.md",
+      "docs/harness/REVIEW.md",
+      "docs/harness/STANDARD-CHANGELOG-2026-12-14-early.md",
+      "docs/harness/STANDARD-CHANGELOG-2026-12-14.md",
+      "docs/harness/STANDARD-CHANGELOG.md",
+      "docs/harness/STUDIES.md",
+      "docs/harness/TEMPLATE.md",
+      "docs/harness/TOOLBELT.md",
+      "docs/harness/WORKFLOW-EVAL.md",
+      "docs/harness/WRITING.md",
+      "docs/in-brief-rail-design.md",
+      "docs/mockups/curated-edition/edition-1/README.md",
+      "docs/mockups/curated-edition/references/README.md",
+      "docs/onboarding/db-overview.md",
+      "docs/paper-flow-design.md",
+      "docs/projection-layer-design.md",
+      "evidence/adoption-sample/README.md",
+      "evidence/audit/TARGETS.md",
+      "evidence/blind-32.md",
+      "evidence/e2e-triage.md",
+      "evidence/ops/2026-12-14.md",
+      "evidence/proof/USE.md",
+      "evidence/reviews/GATES.md",
+      "evidence/reviews/INSTRUMENTS.md",
+      "evidence/reviews/ci.md",
+      "evidence/reviews/impact-honest.md",
+      "evidence/reviews/law-gate-5-forges.md",
+      "evidence/reviews/law-gate-6.md",
+      "evidence/reviews/process.md",
+      "evidence/reviews/raw-reasons.md",
+      "evidence/reviews/rev-code.md",
+      "evidence/session/UTILIZATION.md",
+      "evidence/tier/PROPOSAL.md",
+      "evidence/trial/CONTROL.md",
+      "evidence/trial/DESIGN.md",
+      "evidence/worklogs/lanes/adoption-instrument.md",
+      "evidence/worklogs/lanes/adoption-truth.md",
+      "evidence/worklogs/lanes/adoption-witness.md",
+      "evidence/worklogs/lanes/agent-docs-1.md",
+      "evidence/worklogs/lanes/agent-docs-2-trim.md",
+      "evidence/worklogs/lanes/arm-b1.md",
+      "evidence/worklogs/lanes/backend-reds-at-land77-1.md",
+      "evidence/worklogs/lanes/base-reds-2.md",
+      "evidence/worklogs/lanes/base-reds-3.md",
+      "evidence/worklogs/lanes/blind-selection-edges-pass2.md",
+      "evidence/worklogs/lanes/blind-selection-edges.md",
+      "evidence/worklogs/lanes/bombadil-design.md",
+      "evidence/worklogs/lanes/capacity-rung-dynamic-1.md",
+      "evidence/worklogs/lanes/census-coverage.md",
+      "evidence/worklogs/lanes/ci-calls-floor-pass2.md",
+      "evidence/worklogs/lanes/ci-calls-floor.md",
+      "evidence/worklogs/lanes/ci-green-after-land74-1-pass2.md",
+      "evidence/worklogs/lanes/ci-green-after-land74-1.md",
+      "evidence/worklogs/lanes/ci-green-after-land75-1.md",
+      "evidence/worklogs/lanes/ci-green-after-land76-1-pass2.md",
+      "evidence/worklogs/lanes/ci-green-after-land76-1.md",
+      "evidence/worklogs/lanes/ci-green-code.md",
+      "evidence/worklogs/lanes/ci-green-workflow.md",
+      "evidence/worklogs/lanes/ci-land-suite-headroom-1.md",
+      "evidence/worklogs/lanes/ci-owner-tests-red-pass2.md",
+      "evidence/worklogs/lanes/ci-owner-tests-red.md",
+      "evidence/worklogs/lanes/ci-owner-tests-timeout-1.md",
+      "evidence/worklogs/lanes/ci-red-after-land77-1.md",
+      "evidence/worklogs/lanes/ci-walls-baseline-1.md",
+      "evidence/worklogs/lanes/comment-gate-pass2.md",
+      "evidence/worklogs/lanes/comment-gate.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass2.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass3.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1-pass4.md",
+      "evidence/worklogs/lanes/compose-prefix-cache-1.md",
+      "evidence/worklogs/lanes/compose-walk-speed-1-pass2.md",
+      "evidence/worklogs/lanes/compose-walk-speed-1.md",
+      "evidence/worklogs/lanes/config-explain.md",
+      "evidence/worklogs/lanes/context-budget-floor-accept-1.md",
+      "evidence/worklogs/lanes/coverage-fixture-pollution.md",
+      "evidence/worklogs/lanes/crew-docs.md",
+      "evidence/worklogs/lanes/critic-axes-1-pass2.md",
+      "evidence/worklogs/lanes/critic-axes-1.md",
+      "evidence/worklogs/lanes/curated-prune-axes-trials-pass2.md",
+      "evidence/worklogs/lanes/curated-prune-axes-trials.md",
+      "evidence/worklogs/lanes/curated-prune-levers-2-pass2.md",
+      "evidence/worklogs/lanes/curated-prune-levers-2.md",
+      "evidence/worklogs/lanes/curated-prune-templates.md",
+      "evidence/worklogs/lanes/dead-code-prune-1.md",
+      "evidence/worklogs/lanes/defect-classes.md",
+      "evidence/worklogs/lanes/demo-name-removal.md",
+      "evidence/worklogs/lanes/demo-sample-removal-pass2.md",
+      "evidence/worklogs/lanes/demo-sample-removal.md",
+      "evidence/worklogs/lanes/denominator-build.md",
+      "evidence/worklogs/lanes/devx-home.md",
+      "evidence/worklogs/lanes/docs-art-direction-recuth-1.md",
+      "evidence/worklogs/lanes/docs-followups-sweep-pass2.md",
+      "evidence/worklogs/lanes/docs-followups-sweep.md",
+      "evidence/worklogs/lanes/docs-scrub-pre-existing-1.md",
+      "evidence/worklogs/lanes/docs-scrub-pre-existing-2.md",
+      "evidence/worklogs/lanes/docs-truth-pass2.md",
+      "evidence/worklogs/lanes/docs-truth-pass3.md",
+      "evidence/worklogs/lanes/docstring-union.md",
+      "evidence/worklogs/lanes/edition-api-leak-1.md",
+      "evidence/worklogs/lanes/empty-owner.md",
+      "evidence/worklogs/lanes/escape-at-landing-pass2.md",
+      "evidence/worklogs/lanes/escape-at-landing-pass3.md",
+      "evidence/worklogs/lanes/escape-at-landing.md",
+      "evidence/worklogs/lanes/escape-line-semantics.md",
+      "evidence/worklogs/lanes/eval-loop-1.md",
+      "evidence/worklogs/lanes/eval-loop-followups-1.md",
+      "evidence/worklogs/lanes/eval-loop-followups-2-pass2.md",
+      "evidence/worklogs/lanes/eval-loop-followups-2.md",
+      "evidence/worklogs/lanes/explain-step.md",
+      "evidence/worklogs/lanes/extraction-probes-1-pass2.md",
+      "evidence/worklogs/lanes/extraction-probes-1-pass3.md",
+      "evidence/worklogs/lanes/extraction-probes-1-pass4.md",
+      "evidence/worklogs/lanes/extraction-probes-1.md",
+      "evidence/worklogs/lanes/fe-impact.md",
+      "evidence/worklogs/lanes/floor-docs-gates-1.md",
+      "evidence/worklogs/lanes/floor-land-check-sizes-base-pass2.md",
+      "evidence/worklogs/lanes/floor-land-check-sizes-base.md",
+      "evidence/worklogs/lanes/floor-reds-1.md",
+      "evidence/worklogs/lanes/floor-reds-2.md",
+      "evidence/worklogs/lanes/followups-1.md",
+      "evidence/worklogs/lanes/followups-3.md",
+      "evidence/worklogs/lanes/fresh-clone-corpus-red-1.md",
+      "evidence/worklogs/lanes/grab-completeness-2-pass2.md",
+      "evidence/worklogs/lanes/grab-completeness-2.md",
+      "evidence/worklogs/lanes/harness-audit.md",
+      "evidence/worklogs/lanes/harness-router-no-card.md",
+      "evidence/worklogs/lanes/impact-deletion-selects.md",
+      "evidence/worklogs/lanes/impact-prod.md",
+      "evidence/worklogs/lanes/instrument-refusals.md",
+      "evidence/worklogs/lanes/instrument-review.md",
+      "evidence/worklogs/lanes/knob-rename.md",
+      "evidence/worklogs/lanes/land-devx.md",
+      "evidence/worklogs/lanes/land-final.md",
+      "evidence/worklogs/lanes/land-instrument.md",
+      "evidence/worklogs/lanes/land-law.md",
+      "evidence/worklogs/lanes/land-precheck-merged-1-pass2.md",
+      "evidence/worklogs/lanes/land-precheck-merged-1.md",
+      "evidence/worklogs/lanes/land-protect2.md",
+      "evidence/worklogs/lanes/land-q53.md",
+      "evidence/worklogs/lanes/land-q54.md",
+      "evidence/worklogs/lanes/land-q56.md",
+      "evidence/worklogs/lanes/land-q57.md",
+      "evidence/worklogs/lanes/land-q59.md",
+      "evidence/worklogs/lanes/land-q60.md",
+      "evidence/worklogs/lanes/land-q61.md",
+      "evidence/worklogs/lanes/land-q62.md",
+      "evidence/worklogs/lanes/land-q63.md",
+      "evidence/worklogs/lanes/land-q64.md",
+      "evidence/worklogs/lanes/land-q65.md",
+      "evidence/worklogs/lanes/land-q66.md",
+      "evidence/worklogs/lanes/land-q68.md",
+      "evidence/worklogs/lanes/land-quick.md",
+      "evidence/worklogs/lanes/land-reviews.md",
+      "evidence/worklogs/lanes/land-suite-coverage-gap-1.md",
+      "evidence/worklogs/lanes/land-suite-parallel.md",
+      "evidence/worklogs/lanes/land-train-derive-budgets.md",
+      "evidence/worklogs/lanes/land-train-derive-docs.md",
+      "evidence/worklogs/lanes/land-train-pass2.md",
+      "evidence/worklogs/lanes/land-train-tree-provision.md",
+      "evidence/worklogs/lanes/land-train.md",
+      "evidence/worklogs/lanes/landing-floor.md",
+      "evidence/worklogs/lanes/lane-base-reds-fix-redo-1.md",
+      "evidence/worklogs/lanes/lane-id.md",
+      "evidence/worklogs/lanes/lane-p7-night-dispatch-pass2.md",
+      "evidence/worklogs/lanes/law-gate.md",
+      "evidence/worklogs/lanes/law-log-reds.md",
+      "evidence/worklogs/lanes/law-track.md",
+      "evidence/worklogs/lanes/ledger-source.md",
+      "evidence/worklogs/lanes/legacy-composer-s2-backend.md",
+      "evidence/worklogs/lanes/legacy-composer-s2-frontend.md",
+      "evidence/worklogs/lanes/legacy-composer-s3-pass2.md",
+      "evidence/worklogs/lanes/legacy-composer-s3.md",
+      "evidence/worklogs/lanes/lint-imports-gate-redo-1.md",
+      "evidence/worklogs/lanes/log-instrument.md",
+      "evidence/worklogs/lanes/log-lint-preexisting-1.md",
+      "evidence/worklogs/lanes/log-lint-preexisting-2.md",
+      "evidence/worklogs/lanes/merge-heads.md",
+      "evidence/worklogs/lanes/merge-resolution-audit-1-pass2.md",
+      "evidence/worklogs/lanes/merge-resolution-audit-1.md",
+      "evidence/worklogs/lanes/nightly-coverage-red.md",
+      "evidence/worklogs/lanes/nightly-phantom.md",
+      "evidence/worklogs/lanes/nightly-reds.md",
+      "evidence/worklogs/lanes/obligations-spike-pass2.md",
+      "evidence/worklogs/lanes/obligations-spike.md",
+      "evidence/worklogs/lanes/open-edition-eval-1.md",
+      "evidence/worklogs/lanes/openapi-drift.md",
+      "evidence/worklogs/lanes/org-map.md",
+      "evidence/worklogs/lanes/p7-night-dispatch.md",
+      "evidence/worklogs/lanes/p8-seam.md",
+      "evidence/worklogs/lanes/page-plan-wire-1.md",
+      "evidence/worklogs/lanes/pending-lanes-path-1-pass2.md",
+      "evidence/worklogs/lanes/pending-lanes-path-1.md",
+      "evidence/worklogs/lanes/perf-loop-a-stages-pass2.md",
+      "evidence/worklogs/lanes/perf-loop-a-stages-pass3.md",
+      "evidence/worklogs/lanes/perf-loop-a-stages.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench-followups.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench-pass2.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench-pass3.md",
+      "evidence/worklogs/lanes/perf-loop-b-bench.md",
+      "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
+      "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
+      "evidence/worklogs/lanes/pr-base-static-green-1.md",
+      "evidence/worklogs/lanes/precheck-doc-bounds-1.md",
+      "evidence/worklogs/lanes/product-facts-red.md",
+      "evidence/worklogs/lanes/projection-doc-derived-pass2.md",
+      "evidence/worklogs/lanes/projection-doc-derived.md",
+      "evidence/worklogs/lanes/prune-2.md",
+      "evidence/worklogs/lanes/quick-clean-tree-sizes-pass2.md",
+      "evidence/worklogs/lanes/quick-clean-tree-sizes.md",
+      "evidence/worklogs/lanes/quick-fixes.md",
+      "evidence/worklogs/lanes/quick-honest.md",
+      "evidence/worklogs/lanes/quick-verdict.md",
+      "evidence/worklogs/lanes/read-path-1-pass2.md",
+      "evidence/worklogs/lanes/read-path-1.md",
+      "evidence/worklogs/lanes/recorder-gap.md",
+      "evidence/worklogs/lanes/refresh-10x-1.md",
+      "evidence/worklogs/lanes/refresh-decisions-1-pass2.md",
+      "evidence/worklogs/lanes/refresh-decisions-1.md",
+      "evidence/worklogs/lanes/repo-context-layers-pass2.md",
+      "evidence/worklogs/lanes/repo-context-layers-pass3.md",
+      "evidence/worklogs/lanes/repo-context-layers.md",
+      "evidence/worklogs/lanes/repo-hygiene-pass2.md",
+      "evidence/worklogs/lanes/repo-hygiene.md",
+      "evidence/worklogs/lanes/repo-scaffolding-1.md",
+      "evidence/worklogs/lanes/rev-code.md",
+      "evidence/worklogs/lanes/rev-gates.md",
+      "evidence/worklogs/lanes/review-verdict.md",
+      "evidence/worklogs/lanes/s3-qualifications-test.md",
+      "evidence/worklogs/lanes/sabotage-strict.md",
+      "evidence/worklogs/lanes/scoped-static-citations-1-pass2.md",
+      "evidence/worklogs/lanes/scoped-static-citations-1.md",
+      "evidence/worklogs/lanes/scripts-registry-gate-1-pass2.md",
+      "evidence/worklogs/lanes/scripts-registry-gate-1.md",
+      "evidence/worklogs/lanes/scripts-roles.md",
+      "evidence/worklogs/lanes/scrub-home-paths.md",
+      "evidence/worklogs/lanes/selection-cost-pass2.md",
+      "evidence/worklogs/lanes/selection-cost.md",
+      "evidence/worklogs/lanes/selection-record-default.md",
+      "evidence/worklogs/lanes/selection-shadow-dedupe.md",
+      "evidence/worklogs/lanes/settle-display.md",
+      "evidence/worklogs/lanes/size-budgets.md",
+      "evidence/worklogs/lanes/size-pins-rollback-1.md",
+      "evidence/worklogs/lanes/size-truth.md",
+      "evidence/worklogs/lanes/small-guards-1.md",
+      "evidence/worklogs/lanes/stale-wall-stamp-signal-1.md",
+      "evidence/worklogs/lanes/static-delta-current-side-1.md",
+      "evidence/worklogs/lanes/surface-prune.md",
+      "evidence/worklogs/lanes/surface-ratchet-pass2.md",
+      "evidence/worklogs/lanes/surface-ratchet.md",
+      "evidence/worklogs/lanes/telemetry-chain-pass2.md",
+      "evidence/worklogs/lanes/telemetry-default-on.md",
+      "evidence/worklogs/lanes/telemetry-drop-legacy-env.md",
+      "evidence/worklogs/lanes/telemetry-followups.md",
+      "evidence/worklogs/lanes/test-taxonomy-subset.md",
+      "evidence/worklogs/lanes/test-value-queue.md",
+      "evidence/worklogs/lanes/test-window-receipts.md",
+      "evidence/worklogs/lanes/tip-audit-pin-auto-1.md",
+      "evidence/worklogs/lanes/verdict-seven.md",
+      "evidence/worklogs/lanes/verify-changed-parallel.md",
+      "evidence/worklogs/lanes/verify-changed-plugin-edges-1.md",
+      "evidence/worklogs/lanes/verify-changed-skip-blind-1-pass2.md",
+      "evidence/worklogs/lanes/verify-changed-skip-blind-1.md",
+      "evidence/worklogs/lanes/verify-full-nightly-pass2.md",
+      "evidence/worklogs/lanes/verify-full-nightly.md",
+      "evidence/worklogs/lanes/view-claims.md",
+      "evidence/worklogs/lanes/view-failures.md",
+      "evidence/worklogs/lanes/visuals-10x-1.md",
+      "evidence/worklogs/lanes/visuals-10x-2.md",
+      "evidence/worklogs/lanes/vulture-ratchet-in-land.md",
+      "evidence/worklogs/lanes/wall-signal-followups-1.md",
+      "evidence/worklogs/lanes/walls-refresh-orphan-safe-1.md",
+      "evidence/worklogs/lanes/workflow-eval-1-pass2.md",
+      "evidence/worklogs/lanes/workflow-eval-1.md",
+      "evidence/worklogs/lanes/workflow-eval-followups-1.md",
+      "evidence/worklogs/lanes/workflow-eval-truth-1-pass2.md",
+      "evidence/worklogs/lanes/workflow-eval-truth-1-pass3.md",
+      "evidence/worklogs/lanes/workflow-eval-truth-1.md",
+      "evidence/worklogs/lanes/worklog-census-decouple-1.md",
+      "frontend/AGENTS.md",
+      "frontend/scripts/README-reader-gap.md",
+      "frontend/src/lib/studies/notebook/README.md",
+      "harness/CONTEXT.md",
+      "harness/corpus/README.md",
+      "harness/report/report.md",
+      "harness/report/test-value.md",
+      "harness/scenarios/README.md",
+      "harness/scorecard/scorecard.md",
+      "harness/session/README.md",
+      "harness/tests/fixtures/p8-toy/README.md",
+      "scripts/CONTEXT.md",
+      "scripts/edition_reel/README.md"
+    ],
+    "reachable_from_entries": 120,
+    "top_inbound": [
+      {
+        "inbound": 13,
+        "path": "docs/composition-engine.md"
+      },
+      {
+        "inbound": 13,
+        "path": "docs/data-model.md"
+      },
+      {
+        "inbound": 12,
+        "path": "docs/product-architecture.md"
+      },
+      {
+        "inbound": 10,
+        "path": "docs/README.md"
+      },
+      {
+        "inbound": 8,
+        "path": "docs/extension-seams.md"
+      }
+    ]
+  },
+  "owners": {
+    ".github/workflows/": [
+      "docs/testing-and-deployment.md"
+    ],
+    "Makefile": [
+      "AGENTS.md",
+      "docs/README.md",
+      "docs/testing-and-deployment.md"
+    ],
+    "backend/app/api/v1/onboarding.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/api/v1/onboarding_shapes.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/core/job_keys.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/core/retention.py": [
+      "docs/extension-seams.md"
+    ],
+    "backend/app/curated/": [
+      "docs/review-rubric.md"
+    ],
+    "backend/app/curated/contracts/art.py": [
+      "docs/art-direction.md"
+    ],
+    "backend/app/curated/contracts/breaks.py": [
+      "docs/composition-engine-decisions.md"
+    ],
+    "backend/app/curated/contracts/type_ground.py": [
+      "docs/art-direction.md"
+    ],
+    "backend/app/curated/critic/art/": [
+      "docs/art-direction.md"
+    ],
+    "backend/app/curated/editor/": [
+      "docs/composition-engine-decisions.md"
+    ],
+    "backend/app/curated/facts/body_text.py": [
+      "docs/composition-engine-decisions.md"
+    ],
+    "backend/app/plugins/": [
+      "docs/extension-seams.md"
+    ],
+    "backend/app/repositories/": [
+      "docs/data-model.md",
+      "docs/postgres-architecture.md"
+    ],
+    "backend/app/services/curated_compose.py": [
+      "docs/composition-engine-decisions.md"
+    ],
+    "backend/app/services/jobs.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/services/onboarding.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/services/onboarding_prepare.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/services/onboarding_setup.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/app/worker.py": [
+      "docs/user-flows.md"
+    ],
+    "backend/migrations/versions/": [
+      "docs/data-model.md",
+      "docs/extension-seams.md",
+      "docs/postgres-architecture.md"
+    ],
+    "conftest.py": [
+      "docs/testing-and-deployment.md"
+    ],
+    "harness/bin/": [
+      "harness/README.md"
+    ],
+    "harness/bin/observe": [
+      "docs/testing-visibility.md"
+    ],
+    "harness/bin/tdt_test_visibility/": [
+      "docs/testing-visibility.md"
+    ],
+    "harness/harness.toml": [
+      "AGENTS.md",
+      "docs/review-rubric.md"
+    ],
+    "pyproject.toml": [
+      "docs/review-rubric.md"
+    ],
+    "scripts/check_doc_citations.py": [
+      "docs/README.md"
+    ],
+    "scripts/check_doc_freshness.py": [
+      "docs/README.md"
+    ],
+    "scripts/check_sizes.py": [
+      "AGENTS.md",
+      "docs/review-rubric.md"
+    ],
+    "scripts/concepts.py": [
+      "docs/README.md"
+    ],
+    "scripts/cost.py": [
+      "harness/README.md"
+    ],
+    "scripts/defect_replay.py": [
+      "docs/test-value.md",
+      "harness/README.md"
+    ],
+    "scripts/e2e_observation_class.py": [
+      "docs/bombadil-trial-design.md"
+    ],
+    "scripts/explain.py": [
+      "harness/README.md"
+    ],
+    "scripts/lanes.py": [
+      "docs/lanes.md"
+    ],
+    "scripts/lanes_claims.py": [
+      "docs/lanes.md"
+    ],
+    "scripts/lanes_content.py": [
+      "docs/lanes.md"
+    ],
+    "scripts/lanes_ledger.py": [
+      "docs/lanes.md"
+    ],
+    "scripts/lanes_stale.py": [
+      "docs/lanes.md"
+    ],
+    "scripts/mutation_probe.py": [
+      "docs/test-value.md"
+    ],
+    "scripts/run_drills.py": [
+      "docs/testing-visibility.md"
+    ],
+    "scripts/test_value.py": [
+      "docs/test-value.md"
+    ],
+    "scripts/value_report.py": [
+      "docs/test-value.md"
+    ],
+    "scripts/verdict.py": [
+      "docs/testing-visibility.md"
+    ],
+    "scripts/verdict_base.py": [
+      "docs/testing-visibility.md"
+    ],
+    "scripts/verify_shard.py": [
+      "docs/testing-visibility.md"
+    ],
+    "scripts/verify_tally.py": [
+      "docs/testing-and-deployment.md"
+    ],
+    "scripts/workflow_eval.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_evidence.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_floor_snapshot.json": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_page.py": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ],
+    "scripts/workflow_eval_rules.json": [
+      "docs/harness/WORKFLOW-EVAL.md"
+    ]
+  },
+  "schema": 1,
+  "seam_checks": {
+    "backend/app/curated/": [
+      "uv run lint-imports",
+      "uv run pytest backend/tests/test_curated_book.py backend/tests/test_curated_compose_plans.py -q --durations=10"
+    ],
+    "backend/app/plugins/": [
+      "uv run pytest backend/tests/test_plugins_sdk.py backend/tests/test_plugins_manifest.py backend/tests/test_architecture.py -q --durations=10"
+    ],
+    "backend/app/repositories/": [
+      "uv run lint-imports",
+      "uv run pytest backend/tests/test_repositories.py::test_a_repository_cannot_be_built_without_a_user_id -q --durations=10"
+    ],
+    "backend/migrations/": [
+      "uv run pytest backend/tests/test_migration_graph.py -q --durations=10"
+    ],
+    "openapi.json": [
+      "uv run pytest backend/tests/test_openapi_edition_fields.py -q --durations=10"
+    ]
+  }
+}

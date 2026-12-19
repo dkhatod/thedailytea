@@ -166,7 +166,7 @@ def test_a_picture_is_never_upscaled_past_its_own_pixels() -> None:
 
 
 def test_the_preset_a_block_names_is_the_rhythm_the_page_obeys() -> None:
-    """The knob test: one word in the block, a different page, and no code between the two."""
+    """The parameter test: one word in the block, a different page, and no code between the two."""
     box = BoardBox(w=646, h=900)
     shelf = _parts(_scene(7), _shelf("shelf"), box)
     wall = _parts(_scene(7), _shelf("wall"), box)

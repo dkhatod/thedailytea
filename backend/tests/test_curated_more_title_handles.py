@@ -5,7 +5,7 @@ from tests.test_curated_more import STYLE, _busy_plan
 
 
 def test_more_story_titles_reach_the_page_with_identity_and_semantics():
-    plan, facts = _busy_plan(per_source=3, sources=2)
+    plan, facts = _busy_plan()
     paper = compose(style=STYLE, plan=plan, facts=facts)
     handles = [
         part

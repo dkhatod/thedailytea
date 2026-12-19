@@ -289,8 +289,12 @@ def own_picture_reason(
     )
 
 
-def designed_air(story: str, page: int, air_share: float) -> Reason:
-    """A page that keeps its air states it: the mark set in a calm field, never a silent hole."""
+def designed_air(story: str, page: int, air_share: float, mark: str = "end") -> Reason:
+    """A page that keeps its air states it: the mark set in a calm field, never a silent hole.
+
+    `mark` is the close the page actually states: `end` where a cut read's mark is set in the
+    field, `none` where the page's run ended without one and the air is all it has to state.
+    """
     return Reason(
         kind="layout",
         code="page_end.designed_air",
@@ -298,6 +302,6 @@ def designed_air(story: str, page: int, air_share: float) -> Reason:
             "item": story,
             "page": page,
             "air_share": round(air_share, 3),
-            "mark": "end",
+            "mark": mark,
         },
     )

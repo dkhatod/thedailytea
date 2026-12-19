@@ -369,7 +369,7 @@ def rendition_reasons(
     need: tuple[int, int],
     density: float,
 ) -> tuple[Reason, ...]:
-    """Why this size, naming the knobs: the host rule, the density, and any form that fell out.
+    """Why this size, naming the parameters: the host rule, the density, and any form that fell out.
 
     The printed file's own pixels against the pixels the style asked for (`have` / `need`), the
     host rule row that answered, and — when the file is under the ask — `rendition.below_density`.

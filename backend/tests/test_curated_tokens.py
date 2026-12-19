@@ -105,9 +105,9 @@ RECORD_MOCKUPS = {
 #: declaration it no longer owns is listed: an exemption cannot outlive its reason.
 PENDING: dict[str, dict[str, tuple[str, ...]]] = {}
 
-#: A sheet role with no block: CRAFT3 wires the long read's own standfirst. The test fails the
-#: moment a block prints it, so the wiring cannot land quietly.
-PENDING_WIRING = {"longread-standfirst": "craft3"}
+#: A role that left PENDING_WIRING when its block wired it (ADR 0115 am.01): the sheet and the
+#: block must both keep it, so the wiring cannot un-happen quietly.
+WIRED = {"longread-standfirst": "cover-opening-text"}
 
 #: A role another lane wires and the sheet must NOT hold yet: CRAFT2's cover lead. The test
 #: fails when the role appears, so the sheet and the plate cannot drift apart.
@@ -365,8 +365,8 @@ def test_a_phone_cell_is_a_setting_or_a_named_borrow() -> None:
 # --- 4. the roles other lanes own are named, and clear themselves ------------------------
 
 
-def _text_roles_in_blocks() -> set[str]:
-    """Every type role a block's text part names: the wiring the sheet must have."""
+def _text_roles_in_blocks(block: str) -> set[str]:
+    """Every type role one named block's text parts print: the wiring the sheet must have."""
     document = style_document()
     roles: set[str] = set()
 
@@ -376,20 +376,18 @@ def _text_roles_in_blocks() -> set[str]:
         for child in part.get("children", []):
             walk(child)
 
-    for block in document["blocks"].values():
-        for primitive in block["primitives"]:
-            walk(primitive)
+    for primitive in document["blocks"][block]["primitives"]:
+        walk(primitive)
     return roles
 
 
-def test_a_sheet_role_awaiting_a_wiring_has_no_block() -> None:
-    """PENDING_WIRING: the role is on the sheet and no block prints it; fails when one does."""
+def test_a_wired_role_is_printed_by_its_block() -> None:
+    """WIRED: the named block prints the role and the sheet holds it; a stale row fails."""
     style = load_style()
-    used = _text_roles_in_blocks()
-    for role, lane in PENDING_WIRING.items():
-        assert role in style.types, f"{role} left the sheet; PENDING_WIRING:{lane} is stale"
-        assert role not in used, (
-            f"{role} is wired now: delete PENDING_WIRING[{role!r}] ({lane}) and pin its block"
+    for role, block in WIRED.items():
+        assert role in style.types, f"{role} left the sheet; WIRED:{block} is stale"
+        assert role in _text_roles_in_blocks(block), (
+            f"{block} no longer prints {role}: WIRED is stale or the block was reverted"
         )
 
 

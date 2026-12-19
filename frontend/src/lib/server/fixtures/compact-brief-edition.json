@@ -166,7 +166,7 @@
         "parts": 2,
         "blockStart": 0,
         "blockEnd": 2,
-        "continuesOnPage": null,
+        "continuesOnPage": "A2",
         "continuedFromPage": null
       }
     },
@@ -419,7 +419,7 @@
         "blockStart": 3,
         "blockEnd": 3,
         "continuesOnPage": null,
-        "continuedFromPage": null
+        "continuedFromPage": "A1"
       }
     },
     {

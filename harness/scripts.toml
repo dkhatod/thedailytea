@@ -1,0 +1,350 @@
+# The scripts/ register: what every top-level `scripts/*.py` is for, who answers for it, and how
+# many there may be.
+#
+# `role` is `docs/harness/MAP.md`'s role set (gate · view · probe · library · registry · generated):
+# `gate` is a tool whose exit code is the answer (it refuses a tree or a rule); `view` reads and
+# renders stored data or the tree and decides nothing; `probe` is a human-run non-gate tool — an
+# experiment, a measure or an operation (it never judges the tree); `library` is imported by
+# another module and has no command surface of its own. `registry` and `generated` stay in the set
+# because they are MAP's; no top-level script is one today. `owner` is the subsystem that answers
+# for the script when it reds, listed below with the file that governs it.
+#
+# Registration: a top-level script a real root-`Makefile` recipe line runs is a make verb
+# (`harness.core.registry.script_commands`); every other top-level script needs a row here with
+# `role` + `owner`. The gate is `scripts/tests/test_scripts_inventory.py`;
+# `uv run python scripts/scripts_inventory.py --check` runs the same checks from a shell, and
+# `--write` regenerates the derived census `scripts/scripts_inventory.json`. Paths stay flat until
+# `repo-scaffolding-2-renames` moves files into `gates/`/`views/`/`probes/`; the role is here, not
+# in the path yet.
+#
+# Graduation (`docs/harness/MAP.md` "Graduation"): a new top-level script spends one slot of
+# `ceiling`. A merge that adds one retires one (delete file + row + test), or records a
+# `[[raise]]` row below with its date and a why a reviewer can argue with; the ratchet refuses a
+# silent raise. `base_ceiling` is the cap this ratchet opened at; it is pinned in
+# `scripts_inventory.OPENING_CEILING`, so re-basing it is a code change, never a register edit.
+#
+# owners:
+#   harness      docs/harness/README.md            the lane's law, catalogue, registers and reports
+#   docs         docs/README.md                    tracked documentation, its lints and generated pins
+#   sizes        scripts/check_sizes.py            line ceilings (budgets in scripts/size_budgets.json)
+#   landing      docs/harness/LANDING.md           verify/static/land floor and the land train
+#   lake         harness/bin/tdt_test_visibility/  runs/tests lake, coverage, flakes, mutation, cost
+#   composition  docs/composition-engine.md        the curated/composition engine and its page tools
+#   corpus       harness/corpus/                   harvested material, picture and model fetches
+#   product      backend/, frontend/               schema, settings, tokens, fonts, browser tests
+#
+# What this file cannot see: whether a role or owner is the right one (a row is a reviewed
+# decision); whether a make verb is a good verb (`scripts/explain_targets.py`); whether anything
+# calls a script (`scripts/reachable.py` owns invocation edges, and the census only quotes them).
+
+version = 1
+base_ceiling = 186
+ceiling = 210
+measured = "2026-12-18"
+
+[scripts]
+__init__ = { role = "library", owner = "harness" }
+adoption = { role = "probe", owner = "lake" }
+adr_index = { role = "gate", owner = "docs" }
+arm_trace = { role = "probe", owner = "harness" }
+base_refusal = { role = "library", owner = "landing" }
+brief_check = { role = "gate", owner = "harness" }
+check_doc_citations = { role = "gate", owner = "docs" }
+check_doc_freshness = { role = "gate", owner = "docs" }
+check_doc_headings = { role = "gate", owner = "docs" }
+check_examples = { role = "gate", owner = "docs" }
+check_perf = { role = "gate", owner = "composition" }
+check_perf_rules = { role = "library", owner = "composition" }
+check_read_cut = { role = "gate", owner = "docs" }
+check_search_truth = { role = "gate", owner = "harness" }
+check_sizes = { role = "gate", owner = "sizes" }
+check_sizes_base = { role = "library", owner = "sizes" }
+check_sizes_delta = { role = "view", owner = "sizes" }
+check_sizes_guard = { role = "library", owner = "sizes" }
+check_sizes_paths = { role = "library", owner = "sizes" }
+check_sizes_write = { role = "library", owner = "sizes" }
+claim_kit = { role = "library", owner = "harness" }
+concept_families = { role = "library", owner = "docs" }
+concept_scan = { role = "library", owner = "docs" }
+concepts = { role = "view", owner = "docs" }
+config_explain = { role = "view", owner = "product" }
+context_budget = { role = "library", owner = "harness" }
+context_budget_floor = { role = "library", owner = "harness" }
+context_map = { role = "view", owner = "harness" }
+corpus_guard = { role = "gate", owner = "corpus" }
+corpus_measure = { role = "probe", owner = "corpus" }
+cost = { role = "view", owner = "lake" }
+cover = { role = "view", owner = "composition" }
+curated_store = { role = "library", owner = "composition" }
+defect_replay = { role = "probe", owner = "lake" }
+denominator = { role = "gate", owner = "harness" }
+docs_dupes = { role = "gate", owner = "docs" }
+e2e_observation_class = { role = "library", owner = "product" }
+e2e_observation_rules = { role = "library", owner = "product" }
+escapes = { role = "view", owner = "lake" }
+evidence = { role = "view", owner = "harness" }
+explain = { role = "view", owner = "harness" }
+explain_brief = { role = "library", owner = "harness" }
+explain_discovery_pages = { role = "library", owner = "harness" }
+explain_gate_audit = { role = "library", owner = "harness" }
+explain_gate_instruments = { role = "library", owner = "harness" }
+explain_gate_lane = { role = "library", owner = "harness" }
+explain_gate_selfaudit = { role = "library", owner = "harness" }
+explain_gate_shape = { role = "library", owner = "harness" }
+explain_gates = { role = "library", owner = "harness" }
+explain_non_gates = { role = "library", owner = "harness" }
+explain_non_gates_lane = { role = "library", owner = "harness" }
+explain_non_gates_probes = { role = "library", owner = "harness" }
+explain_provenance = { role = "library", owner = "harness" }
+explain_provenance_perf = { role = "library", owner = "harness" }
+explain_provenance_rows = { role = "library", owner = "harness" }
+explain_queue = { role = "library", owner = "harness" }
+explain_setup_prerequisites = { role = "library", owner = "harness" }
+explain_shape_ci = { role = "library", owner = "harness" }
+explain_shape_setup = { role = "library", owner = "harness" }
+explain_shape_steps = { role = "library", owner = "harness" }
+explain_shapes = { role = "library", owner = "harness" }
+explain_targets = { role = "library", owner = "harness" }
+export_faces = { role = "gate", owner = "product" }
+export_tokens = { role = "probe", owner = "product" }
+fact_seeds = { role = "library", owner = "harness" }
+facts = { role = "view", owner = "harness" }
+fetch_core_models = { role = "probe", owner = "corpus" }
+fetch_models = { role = "probe", owner = "corpus" }
+flake_hunt = { role = "gate", owner = "lake" }
+flake_report = { role = "library", owner = "lake" }
+found_nothing = { role = "library", owner = "harness" }
+gen_page_roles = { role = "probe", owner = "product" }
+gen_schema_doc = { role = "probe", owner = "product" }
+harness_docs = { role = "gate", owner = "harness" }
+impact = { role = "view", owner = "lake" }
+impact_deletion = { role = "library", owner = "lake" }
+impact_frontend = { role = "library", owner = "lake" }
+import_contracts = { role = "gate", owner = "landing" }
+instance_curated_fonts = { role = "gate", owner = "product" }
+instruments = { role = "gate", owner = "harness" }
+judge = { role = "view", owner = "composition" }
+kill_map = { role = "library", owner = "lake" }
+known_reds = { role = "library", owner = "lake" }
+land_check = { role = "gate", owner = "landing" }
+land_suite_config = { role = "library", owner = "landing" }
+land_precheck = { role = "gate", owner = "landing" }
+land_gate = { role = "gate", owner = "landing" }
+land_rows = { role = "library", owner = "landing" }
+land_train = { role = "gate", owner = "landing" }
+lanes = { role = "view", owner = "harness" }
+lanes_claims = { role = "library", owner = "harness" }
+lanes_content = { role = "library", owner = "harness" }
+lanes_ledger = { role = "library", owner = "harness" }
+lanes_stale = { role = "library", owner = "harness" }
+law_check = { role = "gate", owner = "harness" }
+law_claims = { role = "library", owner = "harness" }
+law_page = { role = "library", owner = "harness" }
+life = { role = "view", owner = "harness" }
+life_derive = { role = "library", owner = "harness" }
+life_sources = { role = "library", owner = "harness" }
+makefile_census = { role = "library", owner = "harness" }
+measure = { role = "view", owner = "harness" }
+measure_printed = { role = "probe", owner = "corpus" }
+mem_profile = { role = "view", owner = "lake" }
+merge_audit = { role = "gate", owner = "landing" }
+migrate = { role = "probe", owner = "product" }
+mutation_catalogue = { role = "library", owner = "lake" }
+mutation_probe = { role = "probe", owner = "lake" }
+mutation_residue = { role = "library", owner = "lake" }
+mutation_select = { role = "library", owner = "lake" }
+ops = { role = "probe", owner = "harness" }
+ops_page = { role = "library", owner = "harness" }
+ops_queue = { role = "library", owner = "harness" }
+ops_types = { role = "library", owner = "harness" }
+owns = { role = "view", owner = "harness" }
+owns_index = { role = "library", owner = "harness" }
+page_end = { role = "view", owner = "composition" }
+page_hashes = { role = "probe", owner = "composition" }
+page_png = { role = "probe", owner = "composition" }
+parameter_inputs = { role = "library", owner = "harness" }
+parameter_inputs_escape_rate = { role = "library", owner = "harness" }
+parameter_inputs_pages = { role = "library", owner = "harness" }
+parameter_proofs = { role = "gate", owner = "harness" }
+peak = { role = "view", owner = "lake" }
+piped = { role = "view", owner = "harness" }
+plan_reader = { role = "library", owner = "composition" }
+pr_stack = { role = "probe", owner = "harness" }
+projection_doc = { role = "library", owner = "docs" }
+projection_quotes = { role = "library", owner = "docs" }
+pytest_counts = { role = "library", owner = "lake" }
+quarantine = { role = "probe", owner = "lake" }
+quick = { role = "gate", owner = "landing" }
+quick_affected = { role = "library", owner = "landing" }
+quick_page = { role = "library", owner = "landing" }
+reachable = { role = "gate", owner = "harness" }
+reachable_edges = { role = "library", owner = "harness" }
+reachable_graph = { role = "library", owner = "harness" }
+reader_floor = { role = "library", owner = "harness" }
+reap = { role = "probe", owner = "harness" }
+rederive = { role = "gate", owner = "harness" }
+rederive_docs = { role = "library", owner = "harness" }
+reds = { role = "view", owner = "lake" }
+reds_report = { role = "library", owner = "lake" }
+refetch_predating = { role = "probe", owner = "corpus" }
+repo_search = { role = "view", owner = "harness" }
+report = { role = "view", owner = "harness" }
+report_facts = { role = "library", owner = "harness" }
+review_verdict = { role = "library", owner = "harness" }
+reviews = { role = "view", owner = "harness" }
+run_drills = { role = "gate", owner = "product" }
+sabotage = { role = "gate", owner = "harness" }
+sabotage_catalogue = { role = "library", owner = "harness" }
+sabotage_catalogue_edges = { role = "library", owner = "harness" }
+sabotage_catalogue_gates = { role = "library", owner = "harness" }
+sabotage_catalogue_perf = { role = "library", owner = "harness" }
+sabotage_discovery = { role = "library", owner = "harness" }
+sabotage_selftest = { role = "library", owner = "harness" }
+scripts_inventory = { role = "gate", owner = "harness" }
+seam_impact = { role = "library", owner = "harness" }
+setup = { role = "probe", owner = "product" }
+showcase_png = { role = "probe", owner = "composition" }
+size_pins = { role = "library", owner = "sizes" }
+skip_guard = { role = "library", owner = "landing" }
+static_changed = { role = "gate", owner = "landing" }
+static_delta = { role = "gate", owner = "landing" }
+static_delta_env = { role = "library", owner = "landing" }
+static_delta_guard = { role = "library", owner = "landing" }
+static_delta_page = { role = "library", owner = "landing" }
+test_health = { role = "view", owner = "lake" }
+test_health_signals = { role = "library", owner = "lake" }
+test_redundancy = { role = "library", owner = "lake" }
+test_taxonomy = { role = "view", owner = "lake" }
+test_taxonomy_report = { role = "library", owner = "lake" }
+test_value = { role = "gate", owner = "lake" }
+tests_cap = { role = "library", owner = "lake" }
+tests_cmd = { role = "probe", owner = "lake" }
+tests_record = { role = "library", owner = "lake" }
+tests_reds = { role = "library", owner = "lake" }
+tip_audit = { role = "gate", owner = "landing" }
+tip_inputs = { role = "library", owner = "landing" }
+tip_stamps = { role = "gate", owner = "landing" }
+tip_signal = { role = "library", owner = "landing" }
+tree_source = { role = "library", owner = "harness" }
+trial_report = { role = "probe", owner = "lake" }
+unclaimed = { role = "library", owner = "harness" }
+upkeep = { role = "view", owner = "harness" }
+value_report = { role = "library", owner = "lake" }
+value_signals = { role = "library", owner = "lake" }
+verdict = { role = "gate", owner = "landing" }
+verdict_answer = { role = "library", owner = "landing" }
+verdict_base = { role = "library", owner = "landing" }
+verdict_lake = { role = "library", owner = "landing" }
+verdict_sources = { role = "library", owner = "landing" }
+verify_changed = { role = "gate", owner = "landing" }
+verify_commit = { role = "gate", owner = "landing" }
+verify_shard = { role = "probe", owner = "lake" }
+verify_stages = { role = "gate", owner = "landing" }
+verify_tally = { role = "gate", owner = "landing" }
+view = { role = "view", owner = "harness" }
+vocab = { role = "gate", owner = "docs" }
+vulture_ratchet = { role = "gate", owner = "product" }
+wall_process = { role = "library", owner = "landing" }
+workflow_eval = { role = "view", owner = "harness" }
+workflow_eval_evidence = { role = "library", owner = "harness" }
+workflow_eval_page = { role = "library", owner = "harness" }
+worktree_provision = { role = "library", owner = "landing" }
+
+# Raised by the floor merge at 18fa51fe7, which landed six top-level scripts while this register
+# was in review: one named row each. A [[raise]] row buys one slot; a silent bump is red.
+
+[[raise]]
+date = "2026-12-17"
+why = "gate the reader's waits against the perf baseline pin (eval-loop lane, origin/land/final5)"
+
+[[raise]]
+date = "2026-12-17"
+why = "row rules split out of check_perf.py for its 700-line budget (eval-loop lane)"
+
+[[raise]]
+date = "2026-12-17"
+why = "probe non-gates split out of explain_non_gates.py (bench lane)"
+
+[[raise]]
+date = "2026-12-17"
+why = "perf rows split out of explain_provenance_rows.py (census split)"
+
+[[raise]]
+date = "2026-12-17"
+why = "perf sabotage rows split out of the catalogue (census split)"
+
+[[raise]]
+date = "2026-12-17"
+why = "one owner for the @60 dead-code baseline ratchet (vulture lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the recorded context-budget floor split out of context_budget.py (context-budget-floor lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the redundancy rule split out of test_taxonomy.py (test-taxonomy-subset lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "plugin-edge sabotage rows split out of sabotage_catalogue_gates.py for its 700-line ceiling (verify-changed-plugin-edges lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the empty-run guard split out of static_delta.py (static-delta-current-side lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/check_comments.py comment gate (comment-gate-pass2 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/escape_rate.py landing escape reader (escape-at-landing-pass3 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/land_rows.py and scripts/parameter_inputs_escape_rate.py helpers split out for their 700-line budgets (escape-at-landing-pass3 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/obligations_check.py frozen obligations runner (obligations-spike-pass2 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the merged-tree precheck before the 430 s land-suite split out of land_check.py (rot #4, land-precheck-merged-1 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the process eval instrument (workflow-eval lane): reviews/git/stamps/census/reds/worklogs -> scoreboard + delta + rot"
+
+[[raise]]
+date = "2026-12-18"
+why = "the render page split out of workflow_eval.py for the 700-line budget (workflow-eval lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the evidence-file derivations split out of workflow_eval.py for the 700-line ceiling (workflow-eval lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/wall_process.py process groups shared by sabotage gates and the wall refresh (walls-refresh-orphan-safe-1 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/skip_guard.py the one owner of skipped-test refusals (verify-changed-skip-blind-1-pass2 lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "the static stage's attributed import-contract row (scripts/import_contracts.py, lint-imports gate redo lane)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/land_suite_config.py suite worker knob and xdist flags split out of land_check.py for its 700-line ceiling (land-77 merge)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/tip_signal.py pre-push wall signal split out of tip_stamps.py for its 700-line ceiling (land-77 merge)"
+
+[[raise]]
+date = "2026-12-18"
+why = "scripts/merge_audit.py: every merge resolution audited against each landed lane's hunks (rot #13, merge-resolution-audit-1)"

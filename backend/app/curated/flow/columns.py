@@ -84,6 +84,18 @@ class Fill:
     held: tuple[Item, ...] = ()
 
 
+def spans_columns(item: Item, widths: Sequence[int]) -> bool:
+    """Whether an item is measured wider than every column it would pour into.
+
+    A negotiated spanning picture (the beat leaf re-measures a body picture at the
+    content width, `flow/beat/stream`) spans the columns: no column may take it, so
+    the fill stops before it and the pour writes it as a band at the content's left
+    edge. One column cannot be spanned, and an item within the widest column is the
+    ordinary column item it always was.
+    """
+    return len(widths) > 1 and any(part.w_px > max(widths) for part in item.parts)
+
+
 def need(items: Sequence[Item], index: int, *, loose: bool = False) -> int:
     """The height this item needs here, counting what it must keep in the same column.
 

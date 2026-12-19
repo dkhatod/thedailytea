@@ -90,14 +90,14 @@ def test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle() ->
 
 
 def test_the_sheet_is_a_style_row() -> None:
-    """Knob test: with no sheet sections the rest keeps its running head and sits at the head.
+    """Parameter test: with no sheet sections the rest keeps its running head and sits at the head.
 
     The row is `beat.sheet_sections`. A rest page named there prints no running head and composes
     its block about the middle of the sheet; a rest page named nowhere keeps the running head and
     starts at the head edge. One data change, one different page.
     """
     sheet, frame = _rest(_compose("day-2026-12-01"))
-    restyle = lambda style: with_beat(style, sheet_sections=())  # noqa: E731 - one knob
+    restyle = lambda style: with_beat(style, sheet_sections=())  # noqa: E731 - one parameter
     plain_bundle = _compose("day-2026-12-01", restyle=restyle)
     plain, _ = _rest(plain_bundle)
     assert not any(one.get("group_id") == "head:page" for one in sheet["primitives"])

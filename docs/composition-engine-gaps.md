@@ -1,5 +1,7 @@
 # Composition engine: the extensibility gaps, verified
 
+**TL;DR:** the engine's open seams (GAP-01–GAP-08, GAP-10) and what is deliberately not in the engine; GAP-09's dated red-test snapshot is [archived](archive/composition-engine-gaps-gap-09-2026-12.md). Each row names its symptom, location and the seam a fix should become.
+
 | | |
 |---|---|
 | **Status** | Current (2 December 2026). Each gap was confirmed against the code on this tip and, where a measurement is named, against a real night's plan. |
@@ -190,96 +192,7 @@ must print byte-for-byte as they do today, and a five-method day must print a sh
 
 ### GAP-09 · Known red tests on this tip
 
-**Re-measured 7 December 2026 (TASK-DK0568).** The suite was run on this tip with
-`harness-local/corpus` moved aside, which is what a CI runner sees:
-
-```
-uv run pytest backend/tests -q -m "not slow" -n 6      # corpus absent
-```
-
-`75 failed, 4768 passed` before those two tasks. Measured again on `8003496e`, corpus absent and
-nothing else running: `20 failed, 4817 passed, 230 skipped, 4 xfailed`. The More row's title cap
-below made the twentieth green (`test_curated_lead_continuation.py` now passes in full: 3 passed),
-so **19 remain**. They are the table below;
-`[a4]`-style extras appear only when the corpus is present. What the tasks fixed, and why each was a
-stale oracle rather than a defect:
-
-| what moved | why |
-|---|---|
-| every test that forced `source_desks={"src1": "watching"}` to draw the anime form | the Anime desk holds that form since ADR-0148 (`anime.grid` → `desk_id: anime`), so the fixture must name the desk the route states |
-| `test_curated_desk_character` appended its own `anime` row and collided with the shipped one | the fixture's own rule is "a section the style adds can never collide with this fixture": it is `anime.sub` now |
-| `test_curated_desk_corpus` listed six seats | the style states eighteen sections (ADR-0134: departments are data), so the oracle names them |
-| `test_curated_clean_beacon` lost the YouTube still | `facts.pictures._still_base` kept the payload's path, so a payload naming a placeholder art rebuilt *that* address and the furniture rule refused `placeholder`. The still is rebuilt on the payload's **host** and the **video's own id** |
-| twenty corpus-reading nodes across ten files had no skip (`0b9d91e8`, `7d4e0a8f`) | `harness-local/` is untracked, so a runner without it must skip, not red (`private_study.py` states the rule) |
-| `test_curated_cap_handoff`, `test_curated_desk_handoff` | the run now reads the reader's desk choices and followed sources; both tests stub those reads |
-| `test_curated_tokens`, `test_curated_dev_skeleton` | one unnamed mockup (`settings-v6.html`) and one drifted committed fixture (`lead.json` regenerated) |
-| `test_curated_lead_continuation.py::test_oversized_lead_keeps_a_three_picture_plate_usable_and_together` | the plate drew no key register (deleted by `2dc94ab4`), so the oracle asserted a block that no longer existed — and `_register`, the function that drew it, was still in `flow/exhibit.py` with no caller. Deleted; the test now proves what a plate promises: three pictures on one page, numbered in order, inside the frame, each the lead's own |
-
-These are **not** fixed here: they belong to the lanes named below, and each row names the
-command or the measurement that shows it.
-
-| node | what it says | the lane it belongs to |
-|---|---|---|
-| `test_curated_ledger_cost.py::test_a_desks_estimated_printed_minutes_are_its_items_not_its_room`, `test_curated_ledger_fit.py::test_printed_costs_are_the_settled_costs_at_every_fit_step[-1.0, 0.0, 1.0]`, `::test_the_estimate_and_the_settlement_are_distinct_stages`, `test_curated_printed_minutes.py` (all four) | `item.<id>.printed` settles at `0.0` where the fixture's feature prints six paragraphs, so `sitting_words()` returns an empty `Keyed(text='')` and the masthead spells no minutes. One cause: the page prints the story's words as a row's headline and settles no item-owned body words | the editor/flow ledger (ADR-0088 amendment 13). Reproduced with `uv run pytest backend/tests/test_curated_ledger_fit.py -q`, and it already failed at `55d148a3^`, so it predates the departments |
-| `test_curated_form_renderer.py::test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box`, `::test_one_and_thirteen_shows_draw_different_structures` | the crossing numeral prints with `src=None` and two numerals print where one is expected | pre-existing since `Picture` moved into `contracts/facts.py`: the numeral's source is not carried on the part |
-| `test_curated_release_page.py::test_the_numeral_and_its_art_come_from_the_same_band`, `test_curated_numeral_ink.py::test_the_diptych_masthead_is_a_sibling_of_the_plate_row` | the numeral's art and its band are not the same band; the diptych masthead is not the plate row's sibling | the same seam as above: a `form` mark does not carry its picture |
-| `test_curated_shape_layout.py::test_a_rung_that_states_a_rule_still_earns_that_shape` | the reason is right (`shape.chosen`, `watch.hero2`) but both plates draw at 181 px, so the shape's own structure is not proved by the widths | the plate row's ratio (`watch.hero2`) |
-| `test_curated_exhibit_corpus.py::test_no_staged_page_prints_past_its_frame[phone]` | page 17 of `fullstory-2026-11-16` and of `live-2026-11-16` prints a `card`-group `picture` 12 px past the folio (y 446 + h 350, foot 784). Identical with and without the coda guard, and `[a4]` is clean | the card picture's placement on the phone frame — a separate offer from the page-end coda. Census: `app.curated.dev.review.read_house_bundles()` over both frames |
-| the cover rule, on the real day | `day-2026-11-16-desks` at phone width prints the cover's closing rule 19 px past the foot (`y=802, h=1`, foot 784), with the lead's words untouched | the cover's own placement (its closing rule is set from the content, not from the foot). Reader-visible, and independent of the lead's length |
-
-| `test_curated_release_page.py::test_an_anilist_show_card_is_a_watching_item_even_when_source_says_news` | `desk_for` answers `news` with `desk.stated`, so the reader's source move beats the `facts.shape == ranking` claim | the oracle, not the code: ADR-0134 §1.12 retires the source-named rule and §"A topic sits below the reader's own source move and above a bare kind" states the order the code now follows (`2dc94ab4`). The test predates that ADR and needs its ask rewritten: an *unstated* ranking card is claimed by Watching; a stated one lands where the reader put it |
-| `test_curated_edition_blocks.py::test_a_video_lead_prints_on_the_cover_alone`, `test_curated_exhibit.py::test_a_creator_suite_binds_each_picture_to_its_own_headline_with_hierarchy`, `test_curated_worker_failure.py::test_real_oversized_exhibit_fails_job_and_rolls_back` | the cover prints a follower band or loses the lead; and in the suite head a sub cell's headline prints at the `title` role, where the row's own comment says a sub sets it at the body role (`{d-reading-r1, d-reading-r2}` where the oracle expects the lead alone) | the cover and exhibit lanes. `test_curated_edition_blocks.py` passes as a file and fails in a wider run: the shared-state leak below |
-| `test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot` | no `fit.shape_refused` reaches the plan | recorded 2 December, unchanged |
-| `test_curated_dev_review.py::test_house_corpus_readers_get_independent_copies` | fails inside a wider run, passes alone | the module-level loader leak this section records |
-| `test_curated_shape_layout.py::test_no_primitive_leaves_the_page_on_the_real_two_show_day` | a `picture` prints above the page (`y_px < 0`, page 12) on `day-2026-12-01` | the real-day geometry (needs the corpus to see). A **printed defect**: something is drawn off the paper |
-| `test_curated_variety.py` (six nodes, corpus present only) | every pinned distance moved: the baselines were measured before the Anime desk held its own page | the variety baselines. They are a measurement of this tip, so they need re-pinning by the lane that changes the pages |
-
-**Also fixed 7 December, in the same lane:** the page end printed a coda 10 px under a story's last
-line without asking whether the foot had the room, so on `day-2026-11-16-desks` two phone pages put
-the coda's `credit` past the folio (14 px and 5 px). `page_end` now refuses that offer and states
-`page_end.coda_refused {item, page, need_px, room_px, cause: foot}`, which is ADR-0121's law: the
-material offers, the page decides, and a refusal names its measure.
-
-**Also fixed 7 December, the More row's title cap.** Page 33 of a lead with an 80-word title printed one
-back-list row's title 3 px past the foot and its rule 9 px past it. `_take` always took a column's
-first unit, so a row taller than the whole column poured and hung past the foot. A row now measures
-its title against the style's cap (`more.row.title_max_lines`, 4) and prints the most words that
-keep the cap, then an ellipsis; the critic names such a title `fitted.ellipsis` and the colophon
-prints **TITLES CUT**, so the row states no second reason for one fact.
-
-The number comes from the material, not from taste. Every title in 30 captured days rendered through
-`more-row` at the phone measure (346 px, 16.5/21 px): **10,177 titles** — 3,483 take one line, 5,223
-two, 1,461 three, **10 four, none five**. A cap of 2 would shorten 1,471 rows (14.5 %, one row in
-seven); a cap of 3 would shorten the ten; a cap of 4 shortens no captured row and still stops
-the 27-line title no paper sets as a list line.
-
-One invariant `_take` still breaks, and this lane does not fix it: **a unit taller than its own
-column should travel to the next page, never pour past the foot.** No captured day has one now that a
-title takes at most four lines, so the next real case must prove the rule before it is built.
-
-**Re-measured 3 December 2026.** Two of the five below were stale and are fixed: the exhibit tests
-asserted three cells where `suite_row._cells` deliberately prints two, and the picture-move tests
-stated no palette and no subject coverage, so the row they were testing could never fire on their
-fixture. One more was found and is **not** a stale assertion but a shared-state leak:
-
-| node | what happens | why it is not a product defect |
-|---|---|---|
-| `test_curated_form_renderer.py::test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box` | the crossing numeral prints with `src=None`, so it draws no cover | pre-existing since the facts refactor moved `Picture` into `contracts/facts.py`: the numeral's source is not carried on the part. Not caused by the board or the showroom, which do not touch `form` marks |
-| `test_curated_form_renderer.py::test_one_and_thirteen_shows_draw_different_structures` | two numerals print where one is expected, same root cause | as above |
-| `test_curated_boxes.py::test_a_real_day_draws_nothing_past_the_paper` | fails inside a full `pytest tests` run, passes alone (`uv run pytest tests/test_curated_boxes.py -q`: 2 passed) | a module-level loader is mutated by an earlier test file; the composed day is the same day in both runs. Find the leak before trusting any cross-file count |
-
-The five recorded on 2 December:
-
-Read them; do not fix them in a lane that does not own them. Each was run on this tip
-(`uv run pytest <node> -q`, 2 December 2026):
-
-| Node id | What it says when it fails | Why it is expected |
-|---|---|---|
-| `backend/tests/test_curated_compose_plans.py::test_the_fit_law_refuses_the_shape_that_used_to_overhang_the_foot` | `assert refused` is empty on both frames: no `fit.shape_refused` reaches the plan | The test asks for the refusal's record. Whether the diptych now fits, or the fallback stops stating why, is **not proved** by this lane |
-| `backend/tests/test_curated_release_page_land.py::test_a_counted_minute_never_prints_as_an_anime_runtime` | `assert '29 min' in []`: the continuation returns no lines for the plan | It asks that a stated 29-minute runtime prints; the plan it builds returns no lines. Why is **not proved** here |
-| `backend/tests/test_curated_pairing_reading_page.py::test_a_reading_page_prints_no_other_story` | A reading page carries another story's words | Consistent with the accepted "From More" band landing on a reading page (GAP-01); the ruling that accepts it is not in `docs/` |
-| `backend/tests/test_curated_pairing_reading_page.py::test_more_does_not_repeat_an_item_an_earlier_page_printed` | `More repeats a printed item` on `live-2026-11-16` and `day-2026-11-30`, both frames | Same: the band is accepted, the assertion predates it |
-| `backend/tests/test_curated_page_compositions.py::test_only_the_composed_desk_s_pages_move` | 41 pages of two refetched nights moved: cover, contents and other desks, not only the composed desk | The oracle is a byte baseline; it needs the accepted changes re-baselined, or the isolation it names is broken |
+Archived 17 December 2026 to [archive/composition-engine-gaps-gap-09-2026-12.md](archive/composition-engine-gaps-gap-09-2026-12.md) (16 KB, a dated snapshot). Recheck the current revision before trusting a row.
 
 ### GAP-10 · A day resolves differently in the two scripts
 
@@ -426,7 +339,7 @@ the frame's trim. No claim is the box as measured. **Lesson.** A picture keeps i
 (`shot_fit`), so a taller box only letterboxes it: the sides can be claimed, but a vertical lift of a picture
 is the block's (`breather.bled`). Falsifiers: `tests/test_curated_bleed_claim.py` (every edge, a second
 consumer, the phone's trim), `tests/test_curated_rest_plate.py`, `tests/test_curated_rest_sheet.py`.
-`beat.sheet_sections` names the pages that are whole sheets. Knob test for `sheet_sections = []` still owed
+`beat.sheet_sections` names the pages that are whole sheets. Parameter test for `sheet_sections = []` still owed
 (GAP-23: `compose_one` takes no style override).
 
 ### GAP-24 · A bleed has no mark the reader can read — **open**
@@ -443,12 +356,12 @@ which is `flow/suite_row.py`, already style data (`suite.lead.share`). Templates
 other desks) but did not cause this hole. **Seam.** `suite.arrangement` (`across|over`) and `suite.room_share`
 (words.json): the row offers the lead over its cast first and keeps it only when it fits the share of the body
 the frame allows, else it stays across; `suite_printed_ids` asks the plate itself, so the spare set and the page
-cannot disagree. Falsifiers: `tests/test_curated_suite_arrangement.py` (real night, knob = old paper, cramped
+cannot disagree. Falsifiers: `tests/test_curated_suite_arrangement.py` (real night, parameter = old paper, cramped
 share falls back). Open polish: a sub cell's picture is capped at 212 px (`suite-story-sub`) in a 323 px cell.
 
 ### GAP-23 · `compose_one` could not take a style change — **resolved 5 Dec (DK0554)**
 
-`compose_one(..., restyle=fn)` changes the loaded style before composing, uncached. Knob tests now exist for
+`compose_one(..., restyle=fn)` changes the loaded style before composing, uncached. Parameter tests now exist for
 `beat.sheet_sections` and `suite.arrangement`.
 
 ### GAP-26 · The critic's rows are not named by their rule — **resolved 5 Dec (DK0554)**
@@ -467,13 +380,13 @@ GAP-27 closed: the note under a list is its own group (`colophon:<section>:note`
 
 ### GAP-28 · The colophon has no style part of its own — **open**
 
-The closing plate's knobs (`beat.closing_plate_*`) live in `beat.json` because the colophon has no fragment, and its air constants (`INK_BAR_PX`, `COLOPHON_FOOT_AIR_PX`) are still Python. A `colophon.json` part would hold them all.
+The closing plate's parameters (`beat.closing_plate_*`) live in `beat.json` because the colophon has no fragment, and its air constants (`INK_BAR_PX`, `COLOPHON_FOOT_AIR_PX`) are still Python. A `colophon.json` part would hold them all.
 
 ### GAP-29 · The pour's tuning numbers are not style rows — **open (DK0555)**
 
-**Symptom.** Two numeric knobs ride the `labels` string channel: `pour.fill_floor`
+**Symptom.** Two numeric parameters ride the `labels` string channel: `pour.fill_floor`
 and `pour.max_trailing_slack_px` are read with `style.labels.get("...", "220")` — a missing
-key or a typo falls back to a number nobody stated, and neither knob is declared anywhere a
+key or a typo falls back to a number nobody stated, and neither parameter is declared anywhere a
 reader finds it. The same family sits in code: `head_height + 96 > self.bottom` in `_place`
 (load-bearing for page breaks, no comment), `spacing_px[1] * 6` in `_stands_hollow`,
 `FILLER_MAX_ROWS = 12`, `FILLER_MIN_ROOM_PX = 60` and `PAGES_ALLOWANCE = 20` in
@@ -499,7 +412,7 @@ needs the vestige.
 rendering) only because the metrics helpers — `_text`, `_rows`, `_initial_font_px`,
 `_reserve_initial`, `_half_up`, `_up` — are private to `flow/blocks.py`. A copy-paste into the
 critic or the renderer would compile and drift silently. **Location.**
-`backend/app/curated/flow/blocks.py:717-846`. **Seam wanted.** One named metrics module that
+`backend/app/curated/flow/block_text.py`. **Seam wanted.** One named metrics module that
 composition and critic import, so a second copy becomes a review event instead of a silent
 drift.
 
@@ -548,8 +461,8 @@ Do not read a document that omits them as claiming they exist.
   the rule is design only (`editor/__init__.py:1-10`, design §7.3).
 - **The body picture-set redesign.** A featured story's pictures still become one plate (GAP-03).
 - **A mask that holds print size.** The break-out waits for it (GAP-06).
-- **Debloat of `backend/app/composition/`.** The old pipeline still has live callers for legacy
-  editions. It is not dead; [`composition.md`](composition.md) covers it and is marked partly expired.
+- **Debloat of `backend/app/composition/`.** Closed: the legacy pipeline and its design page are
+  deleted (ADR-0088 amendment 38, migration 0043); the curated engine is the one path.
 
 ## What this file cannot tell you
 
@@ -583,7 +496,7 @@ Two tests are red at the baseline (not caused by this task): the phone's anime p
 
 ### GAP-34 · A reaching listing cut only at whole days — **closed**
 
-`_level` returns nothing unless a day fits whole, so a listing's last day left a hole the size of that day (phone p31: 255 px). `listing.reach.partial` lets the pour cut the last day at the foot, on a row, with its head. The cut is a style row; knob test in `test_curated_listing_reach.py`.
+`_level` returns nothing unless a day fits whole, so a listing's last day left a hole the size of that day (phone p31: 255 px). `listing.reach.partial` lets the pour cut the last day at the foot, on a row, with its head. The cut is a style row; parameter test in `test_curated_listing_reach.py`.
 
 ### GAP-35 · A followed topic has no route, and a headline-only wire story cannot survive the cut — **open**
 
@@ -591,7 +504,7 @@ Measured 5 December on a fixture night (`harness-local/corpus/real/room-wire-202
 
 ### GAP-36 · The beat engine decides what the page rarely receives — **partly closed**
 
-Measured on the 2 Dec night. (1) `beat.lead` is a stated reason with no consumer (`grep "beat.lead" backend/app` finds only the frame knob), so the over-lead changes nothing on the page. (2) The pool offered every still a story states (`06f24d` alone states 29) and the stream holds two image blocks of the whole night; all 12 flow decisions came back `outcome: unapplied`, because the form chose a still the stream does not hold. **Closed:** a flow slot now asks only about `landable` stills (`held_images` → `negotiate_beat(landable=)`), and a form's landing is one registry (`flow/beat/land.py`). **Open:** the lead has no landing; and the paper holds so few body pictures that a form has little to land on. That is a policy about how many of a story's stills the cut keeps, not a layout rule, and it waits for the owner.
+Measured on the 2 Dec night. (1) `beat.lead` is a stated reason with no consumer (`grep "beat.lead" backend/app` finds only the frame parameter), so the over-lead changes nothing on the page. (2) The pool offered every still a story states (`06f24d` alone states 29) and the stream holds two image blocks of the whole night; all 12 flow decisions came back `outcome: unapplied`, because the form chose a still the stream does not hold. **Closed:** a flow slot now asks only about `landable` stills (`held_images` → `negotiate_beat(landable=)`), and a form's landing is one registry (`flow/beat/land.py`). **Open:** the lead has no landing; and the paper holds so few body pictures that a form has little to land on. That is a policy about how many of a story's stills the cut keeps, not a layout rule, and it waits for the owner.
 
 ### GAP-37 · A beat row that said `enabled: false` still bid — **closed**
 
@@ -717,7 +630,7 @@ The room's photo ground is proved by fixtures (`test_curated_room.py`): a measur
 
 > The ledger row states `axis: true` and `ground: word`. A ledger whose slack holds the axis (`axis_px` + `gap_px`) sets the room's own axis block at its foot and states `room.slack {filled_by: axis}`; the topic's word follows by the same band measure. No filler form was needed: the second consumer of an existing block was the answer. The axis's day labels now keep inside the sheet and never land on each other (two stories of one day state it once). Still open: a ledger with fewer than `axis_min_items` stories stays short; the sheet's remaining form for that case (a pull quote) is not built. `room.py` was 828 lines; the photograph moved to `flow/room_photo.py` (669 + 178). The original text follows.
 
-The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the largest that fits, and a form that has no more material has no other move. A page is a negotiation with its material (law 1), so the answer is a second form for the slack (a pull quote, a timeline of the whole desk, the topic's word at full size), chosen by measured fit. Direction: a `slack` knob on `RoomSpec` that names a filler form by data, with a second consumer on another desk.
+The 2 Dec ledger has four rows and ends at 60 % of the sheet. The tier is the largest that fits, and a form that has no more material has no other move. A page is a negotiation with its material (law 1), so the answer is a second form for the slack (a pull quote, a timeline of the whole desk, the topic's word at full size), chosen by measured fit. Direction: a `slack` parameter on `RoomSpec` that names a filler form by data, with a second consumer on another desk.
 
 ### GAP-66 · A room's picture is judged only by size and refusal; a muddy photograph still passes — **answered 6 December**
 
@@ -729,7 +642,7 @@ The photo gate refuses by structured reasons (`no_picture`, `refused`, `too_smal
 
 > `RoomSpec.ground_max_cover` (0.12) and `ground_steps` (1, .8, .64, .5): when the least covered band is still covered above the cap, the word steps down in size and looks again; no size clear, no word, and `room.ground {ground: none, why: covered}` says so. The original text follows.
 
-On the mid and quiet nights (M5) every band of the room is partly covered, so the foot wins and the word runs 40 px under the last row's outlets line. It is faint (5 %) and still a collision a reader sees. The word is always as wide as the sheet; a negotiation would also offer a smaller size that fits the clear band, or none (`covered` over a knob). Direction: `ground_max_cover` on `RoomSpec`; above it the word steps down in size, then is dropped with `room.ground {ground: none, why: covered}`.
+On the mid and quiet nights (M5) every band of the room is partly covered, so the foot wins and the word runs 40 px under the last row's outlets line. It is faint (5 %) and still a collision a reader sees. The word is always as wide as the sheet; a negotiation would also offer a smaller size that fits the clear band, or none (`covered` over a parameter). Direction: `ground_max_cover` on `RoomSpec`; above it the word steps down in size, then is dropped with `room.ground {ground: none, why: covered}`.
 
 ### GAP-68 · A kept-out story's reason words do not vary by cause — **open** (corrected 6 December)
 
@@ -774,7 +687,7 @@ Addendum to GAP-73 (6 December): `test_only_the_composed_desk_s_pages_move` was 
 
 ### GAP-76 · A feature page's card has no floor against a title that fills the room — **open**
 
-Seen 6 December while testing `FeatureSpec.card_trim_bleed`. With `title_floor_px` 90 and a long title, `feature_page` places the card at a negative `y_px` and the compose fails on `Primitive.y_px >= 0` (also with the knob off). The title fits first and the card takes what is left, with no floor. Not a current paper (the house floor is 44), but any desk row that raised the floor would fail the whole edition, not its page. A page that cannot place its card should say so and print the title alone.
+Seen 6 December while testing `FeatureSpec.card_trim_bleed`. With `title_floor_px` 90 and a long title, `feature_page` places the card at a negative `y_px` and the compose fails on `Primitive.y_px >= 0` (also with the parameter off). The title fits first and the card takes what is left, with no floor. Not a current paper (the house floor is 44), but any desk row that raised the floor would fail the whole edition, not its page. A page that cannot place its card should say so and print the title alone.
 
 Closed in passing (GAP-73): `test_curated_screen_print.py` read feature and wall reasons from the paper's `findings`; they ride their pages since GAP-51. Two of the 66 baseline reds were this stale read and now pass.
 
@@ -796,7 +709,7 @@ Live 5 Dec a4: `ma.unplanned` on p4, p9 and p11 (26-31 %). The negotiation alrea
 
 Foundation, not three fixes: a page-end offer should ask again for the room it leaves (a second offer under the first; a spotlight whose picture is cut to the hole; a tail absorbed by the page before). Falsifier: the live 5 Dec a4 critic count (3 `ma.unplanned`) must reach 0 with no `designed_air` on a page over the floor.
 
-GAP-78 progress (6 December): the page end now asks again for the room an offer leaves. (1) A side picture's column takes a band at the column's own width and height, the windows read as the column's area share (`page_end.fill_last_page`, step 4b). (2) A band form that states `rows` stacks whole rows in any column count (`band._rendered`); the `rows` form states 3 (`rules.json`). Live 5 Dec a4: `ma.unplanned` 3 -> 1 (p9, p11 gone). Falsifiers: `test_the_room_a_side_picture_leaves_is_asked_again`, `test_knob_band_rows_stack_pairs_into_the_hole` (both fail without the code). 80 neighbouring tests green; the corpus oracle did not move. Open: p4, the 69-word tail page.
+GAP-78 progress (6 December): the page end now asks again for the room an offer leaves. (1) A side picture's column takes a band at the column's own width and height, the windows read as the column's area share (`page_end.fill_last_page`, step 4b). (2) A band form that states `rows` stacks whole rows in any column count (`band._rendered`); the `rows` form states 3 (`rules.json`). Live 5 Dec a4: `ma.unplanned` 3 -> 1 (p9, p11 gone). Falsifiers: `test_the_room_a_side_picture_leaves_is_asked_again`, `test_parameter_band_rows_stack_pairs_into_the_hole` (both fail without the code). 80 neighbouring tests green; the corpus oracle did not move. Open: p4, the 69-word tail page.
 
 GAP-78 correction (6 December), Option A measured and refused: p3 cannot absorb p4's tail. The tail is 324 px of 306 px-wide text (two paragraphs of 54 px and one of 216 px); p3's picture is 205 px, so absorbing it means dropping the lead's picture to save a page, a worse paper. The other lever, a larger `rows` band for p4 (`rows` max_share 0.60, `rows` 5), was measured too: it prints on p4 and starves p9 and p11, because the More pool of the live night holds 9 stories, and `ma.unplanned` stays at 3. The pool is the budget: three holes of this size need about 14 stories. Remaining design question: allocate the pool across holes by need (the emptiest page first, each hole its smallest legal band), or change the layout (a horizontal spotlight; a two-column tail). Not done; the committed state (`d9d29b17`, 1 `ma.unplanned` on the live a4) stands.
 

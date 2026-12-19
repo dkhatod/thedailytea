@@ -1,5 +1,11 @@
 # Database schema
 
+**TL;DR:** the concrete Postgres catalog: §2 is the ER diagram sketch, §3 the DDL by area (§3.4
+covers `editions`, `edition_page_plans` and `edition_plan_wire`), §5 the extension rules. Section 3
+is generated from the live database, not edited by hand; invariants and retention are in
+`docs/data-model.md`. The diagram is a sketch; generated expressions appear as `...`, and triggers,
+policies and migration order need the migrations.
+
 | | |
 |---|---|
 | **Status** | Catalog snapshot. Migrations define the schema. Rationale lives in `docs/data-model.md`. |
@@ -83,8 +89,6 @@ erDiagram
         jsonb schedule
         int schedule_schema
         timestamptz next_compose_at
-        jsonb layout
-        int layout_schema
         timestamptz archived_at
     }
     sources {
@@ -308,7 +312,7 @@ CREATE INDEX connection_states_expires_at_idx ON connection_states USING btree (
 ### 3.2 Papers
 
 A *paper* (also called a profile) is one configured newspaper: a
-schedule, a layout, and a set of linked sources. `profiles` holds the
+schedule and a set of linked sources. `profiles` holds the
 configuration and `profile_sources` the links, which is why a source can serve
 several papers at once. `profile_desks` records section choices per paper.
 
@@ -319,17 +323,12 @@ CREATE TABLE profiles (
     name TEXT NOT NULL,
     schedule JSONB NOT NULL,
     next_compose_at TIMESTAMPTZ,
-    layout JSONB NOT NULL,
-    layout_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
     schedule_schema INT NOT NULL GENERATED ALWAYS AS ... STORED,
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    composer TEXT DEFAULT 'legacy' NOT NULL,
     PRIMARY KEY (id),
-    CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text, 'curated'::text]))),
     UNIQUE (id, user_id),
-    CHECK ((jsonb_typeof(layout) = 'object'::text)),
     CHECK ((jsonb_typeof(schedule) = 'object'::text))
 );
 ALTER TABLE profiles ADD CONSTRAINT profiles_user_id_fkey
@@ -361,6 +360,24 @@ ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
 CREATE INDEX profile_sources_source_id_idx ON profile_sources USING btree (source_id);
 CREATE INDEX profile_sources_user_id_idx ON profile_sources USING btree (user_id);
+```
+
+``` sql
+CREATE TABLE follow_episodes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    profile_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    opened_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    closed_at TIMESTAMPTZ,
+    PRIMARY KEY (id),
+    CHECK (((closed_at IS NULL) OR (closed_at >= opened_at)))
+);
+ALTER TABLE follow_episodes ADD CONSTRAINT follow_episodes_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+ALTER TABLE follow_episodes ADD CONSTRAINT follow_episodes_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX follow_episodes_open_uq ON follow_episodes USING btree (user_id, profile_id, source_id) WHERE (closed_at IS NULL);
 ```
 
 ``` sql
@@ -484,6 +501,7 @@ CREATE TABLE source_runs (
 );
 ALTER TABLE source_runs ADD CONSTRAINT source_runs_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX source_runs_id_user_uq ON source_runs USING btree (id, user_id);
 CREATE INDEX source_runs_source_started_idx ON source_runs USING btree (source_id, started_at DESC);
 CREATE INDEX source_runs_user_id_idx ON source_runs USING btree (user_id);
 ```
@@ -502,6 +520,7 @@ CREATE TABLE items (
 );
 ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
+CREATE UNIQUE INDEX items_id_source_user_uq ON items USING btree (id, source_id, user_id);
 CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
 CREATE INDEX items_user_id_idx ON items USING btree (user_id);
 ```
@@ -522,17 +541,22 @@ CREATE TABLE item_versions (
     content_hash_version SMALLINT NOT NULL,
     fetched_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
+    revision BIGINT NOT NULL,
+    source_run_id BIGINT,
     PRIMARY KEY (id),
     CHECK (((canonical_url IS NULL) = (canonical_url_version IS NULL))),
     CHECK ((content_hash_version >= 1)),
     UNIQUE (id, user_id),
+    UNIQUE (item_id, revision),
     CHECK ((jsonb_typeof(payload) = 'object'::text)),
     CHECK ((schema_version >= 1)),
     CHECK ((type <> ''::text))
 );
 ALTER TABLE item_versions ADD CONSTRAINT item_versions_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE RESTRICT;
-CREATE INDEX item_versions_item_fetched_idx ON item_versions USING btree (item_id, fetched_at DESC);
+ALTER TABLE item_versions ADD CONSTRAINT item_versions_source_run_id_user_fkey
+  FOREIGN KEY (source_run_id, user_id) REFERENCES source_runs(id, user_id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX item_versions_id_item_user_uq ON item_versions USING btree (id, item_id, user_id);
 CREATE INDEX item_versions_uid_canonical_idx ON item_versions USING btree (user_id, canonical_url) WHERE (canonical_url IS NOT NULL);
 CREATE INDEX item_versions_user_id_idx ON item_versions USING btree (user_id);
 ```
@@ -557,9 +581,8 @@ CREATE INDEX recipes_user_id_created_idx ON recipes USING btree (user_id, create
 
 ### 3.4 Editions
 
-An edition preserves the published result. Curated pages live in
-`edition_page_plans`; `edition_items` records membership. Legacy editions
-store placement on the membership rows. Cuts are subject to retention.
+An edition preserves the result: `edition_page_plans` curated pages, `edition_plan_wire`
+the reader's slices, `edition_items` membership and legacy placement; cuts retained.
 
 ``` sql
 CREATE TABLE editions (
@@ -580,10 +603,8 @@ CREATE TABLE editions (
     page_count INT,
     geometry JSONB,
     type_spec JSONB,
-    layout_schema INT GENERATED ALWAYS AS ... STORED,
     notes JSONB,
     composer_plan JSONB,
-    composer_reasons JSONB,
     PRIMARY KEY (id),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
@@ -697,6 +718,86 @@ ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_fkey
 ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
+```
+
+``` sql
+CREATE TABLE edition_plan_wire (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    frame_id TEXT NOT NULL,
+    page_n SMALLINT NOT NULL,
+    gzip BYTEA NOT NULL,
+    etag TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, frame_id, page_n),
+    CHECK ((etag <> ''::text)),
+    CHECK ((octet_length(gzip) > 0)),
+    CHECK ((page_n >= 0))
+);
+ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_edition_id_fkey
+  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
+ALTER TABLE edition_plan_wire ADD CONSTRAINT edition_plan_wire_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX idx_edition_plan_wire_user ON edition_plan_wire USING btree (user_id, edition_id);
+```
+
+``` sql
+CREATE TABLE publication_requests (
+    user_id UUID NOT NULL,
+    profile_id UUID NOT NULL,
+    request_key TEXT NOT NULL,
+    edition_id UUID NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, profile_id, request_key),
+    UNIQUE (edition_id)
+);
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+ALTER TABLE publication_requests ADD CONSTRAINT publication_requests_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE qualifications (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    profile_id UUID NOT NULL,
+    source_id UUID NOT NULL,
+    item_id UUID NOT NULL,
+    item_version_id UUID NOT NULL,
+    evidence_key TEXT NOT NULL,
+    edition_id UUID,
+    decided_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((evidence_key <> ''::text)),
+    UNIQUE (user_id, profile_id, item_version_id, evidence_key),
+    UNIQUE (id, user_id)
+);
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_edition_id_user_fkey
+  FOREIGN KEY (edition_id, user_id) REFERENCES editions(id, user_id) ON DELETE CASCADE;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_item_id_source_id_user_fkey
+  FOREIGN KEY (item_id, source_id, user_id) REFERENCES items(id, source_id, user_id) ON DELETE RESTRICT;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_item_version_id_item_id_user_fkey
+  FOREIGN KEY (item_version_id, item_id, user_id) REFERENCES item_versions(id, item_id, user_id) ON DELETE RESTRICT;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_profile_id_user_fkey
+  FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
+ALTER TABLE qualifications ADD CONSTRAINT qualifications_source_id_user_fkey
+  FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE CASCADE;
+```
+
+``` sql
+CREATE TABLE qualification_matches (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    qualification_id UUID NOT NULL,
+    rule_key TEXT NOT NULL,
+    reason JSONB NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((jsonb_typeof(reason) = 'object'::text)),
+    UNIQUE (qualification_id, rule_key)
+);
+ALTER TABLE qualification_matches ADD CONSTRAINT qualification_matches_qualification_id_user_fkey
+  FOREIGN KEY (qualification_id, user_id) REFERENCES qualifications(id, user_id) ON DELETE CASCADE;
 ```
 
 ### 3.5 Instance-level
@@ -819,6 +920,10 @@ CREATE TABLE item_highlights (
     note TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    origin_edition_id UUID,
+    origin_title TEXT,
+    origin_url TEXT,
+    origin_source_name TEXT,
     PRIMARY KEY (id),
     CHECK ((block_index >= 0)),
     CHECK ((colour = ANY (ARRAY['amber'::text, 'sky'::text, 'rose'::text, 'sage'::text]))),
@@ -828,6 +933,8 @@ CREATE TABLE item_highlights (
 );
 ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_item_version_id_fkey
   FOREIGN KEY (item_version_id) REFERENCES item_versions(id) ON DELETE RESTRICT;
+ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_origin_edition_id_fkey
+  FOREIGN KEY (origin_edition_id) REFERENCES editions(id) ON DELETE SET NULL;
 ALTER TABLE item_highlights ADD CONSTRAINT item_highlights_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 CREATE UNIQUE INDEX item_highlights_once_idx ON item_highlights USING btree (user_id, item_version_id, block_index, start_offset, end_offset);
@@ -877,11 +984,14 @@ CREATE TABLE note_sources (
     item_id UUID NOT NULL,
     position INT DEFAULT 0 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    item_version_id UUID,
     PRIMARY KEY (note_id, item_id),
     CHECK (("position" >= 0))
 );
 ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_id_user_fkey
   FOREIGN KEY (item_id, user_id) REFERENCES items(id, user_id) ON DELETE CASCADE;
+ALTER TABLE note_sources ADD CONSTRAINT note_sources_item_version_id_user_fkey
+  FOREIGN KEY (item_version_id, user_id) REFERENCES item_versions(id, user_id) ON DELETE RESTRICT;
 ALTER TABLE note_sources ADD CONSTRAINT note_sources_note_id_user_fkey
   FOREIGN KEY (note_id, user_id) REFERENCES notes(id, user_id) ON DELETE CASCADE;
 CREATE INDEX note_sources_item_idx ON note_sources USING btree (item_id);
@@ -974,6 +1084,23 @@ ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
+### 3.7 Ungrouped tables
+
+Review these tables and assign them to a section in GROUPS.
+
+``` sql
+CREATE TABLE read_clearings (
+    user_id UUID NOT NULL,
+    scope_key TEXT NOT NULL,
+    generation BIGINT DEFAULT 0 NOT NULL,
+    cleared_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (user_id, scope_key),
+    CHECK ((generation >= 0))
+);
+ALTER TABLE read_clearings ADD CONSTRAINT read_clearings_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
 <!-- GENERATED-DDL: end -->
 
 ---
@@ -998,8 +1125,8 @@ ALTER TABLE weather_prefs ADD CONSTRAINT weather_prefs_user_id_fkey
   one.
 - Add columns only when nullability and default are clear.
 - Never `UPDATE` a row in `item_versions` or `editions`. That breaks history.
-- **Every persisted JSON or derived value carries its version.** `schedule` and
-  `layout` carry a generated `*_schema` column; `canonical_url` and
+- **Every persisted JSON or derived value carries its version.** `schedule`
+  carries a generated `schedule_schema` column; `canonical_url` and
   `content_hash` carry a `*_version`. A change to the derivation is a backfill
   scoped by that version.
 - **Every append-heavy table has a retention policy.** The registry test covers

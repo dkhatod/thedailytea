@@ -1,5 +1,7 @@
 # Plugins and ingestion
 
+**TL;DR:** source of truth for plugin manifests, the SDK, the shared fetch layer, the trust model, failure handling and source configuration; first-party and third-party plugins share one structure.
+
 > Source of truth for: plugin manifest, SDK, shared fetch layer, trust model,
 > failure handling, source configuration.
 
@@ -159,7 +161,7 @@ dropped-in plugin, render through the generic fallback, so plugin types need no
 frontend rebuild.
 
 **An item may carry its own time axis.** A type names the payload key that
-holds it (`app.composition.itemtime`; today only `event` → `payload.starts_at`).
+holds it (`app.core.itemtime`; today only `event` → `payload.starts_at`).
 The composer then ages that item by when it *happens*, not by when it was first
 fetched: an event three weeks out stays inside every section window until it
 starts, and a `soonest_first` section orders upcoming events by their start
@@ -170,7 +172,7 @@ a drifted payload never breaks the pool.
 populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
-`docs/composition.md` §2 step 8).
+`docs/composition-engine.md`).
 
 **`payload.open_at`** may be `"source"` when the source URL is where the full story is read, even if the payload has a summary. The reader opens a valid HTTP(S) item URL in a new tab. A missing or unrecognised value uses the in-paper reader; video and audio retain their platform behavior. This is an item fact, not a plugin-ID or URL-host rule (ADR-0144).
 
@@ -204,14 +206,14 @@ stays `preview`. A preview is half a story and an `unknown` body is a post whose
 proof was lost; neither prints. A claim that is present but unreadable — an
 explicit `null`, a string, a pair of values nobody defined — is refused too,
 while an **absent** key is "this type has no paywall". The rule lives in
-`app.composition.paywall` and is applied at the pool, at the measure step and at
+`app.core.paywall` and is applied at the pool, at the measure step and at
 the edition read. The claim is part of the content hash, so a change in it
 appends a version (docs/adr/0070).
 
 The key is **absent** on a type with no paywall, so no other plugin needs to
 write it. A plugin that can meet a paywall writes these exact keys and values;
 `backend/tests/test_plugin_substack.py` parses them back with
-`app.composition.paywall`, so the writer and the reader cannot drift.
+`app.core.paywall`, so the writer and the reader cannot drift.
 
 **The `longform` type tag** marks items above roughly 1500 words or 20 minutes.
 It is populated by the plugin when the source's metadata supports the estimate,
@@ -284,7 +286,7 @@ version.
   today the RSS plugin does not set them; the page falls back to the `WxH` in
   the source URL, and prints a picture by its size class (a divider as a line, a
   small picture at its own size, a photograph across the story's measure) —
-  `docs/page-contract.md` §6, ADR-0021. The six block kinds are unchanged.
+  ADR-0021. The six block kinds are unchanged.
 - Extraction is best-effort and never loses text. It is skipped for short bodies
   (under 200 visible characters), which are article fragments with nothing to
   strip. It is also rejected when the trim keeps less than 60% of the text the
@@ -377,13 +379,17 @@ plugin with its name, version, config schema, `timeout_s` and `auth_provider`
 The shared fetch layer is the only route to the network. It does the
 following:
 
-- Sets timeouts, response size caps, and per-host rate and concurrency limits.
+- Sets timeouts, response size caps, and a **per-host budget** (ADR-0091 am. 03):
+  a token bucket (`HOST_BURST = 8`, `HOST_RATE_PER_S = 32`), a concurrency cap
+  (`HOST_CONCURRENCY = 16`), and a deferral window from `Retry-After`
+  (seconds or HTTP-date) or `Cache-Control: max-age`. A deferred request is
+  answered `429` with `Retry-After` and `X-Tea-Host-Budget: deferred` — a return
+  flag, never an exception; the plugin queues the work, nothing is dropped.
 - Blocks SSRF. It rejects private, loopback and link-local ranges. It checks
   after DNS resolution and again on every redirect.
-- Uses conditional GETs (ETag, `If-Modified-Since`) and retry with backoff.
-- Caches unauthenticated GET responses by URL, with a short TTL. A request from
-  a source with secrets **bypasses the cache**, so private content cannot leak
-  across users.
+- Conditional GETs are a plugin's own `ctx.state` (store the exact `ETag` /
+  `Last-Modified` bytes, send `If-None-Match` / `If-Modified-Since`); retry with
+  backoff and a shared response cache are not built yet.
 
 ## 6. Failure handling
 

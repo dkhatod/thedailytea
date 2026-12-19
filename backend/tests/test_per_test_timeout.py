@@ -20,7 +20,7 @@ PROBE = ROOT / ".cache" / "pytest-timeout-probe"
 def _run(source: str) -> subprocess.CompletedProcess[str]:
     PROBE.mkdir(parents=True, exist_ok=True)
     (PROBE / "test_probe.py").write_text(source)
-    env = {**os.environ, "TDT_TEST_TIMEOUT_SECONDS": "1"}
+    env = {**os.environ, "TDTOBS_TEST_TIMEOUT_SECONDS": "1"}
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "test_probe.py"],
         cwd=PROBE,

@@ -88,7 +88,6 @@ async def verify_session(session: AsyncSession, raw_token: str) -> Authenticated
     now = now_utc()
     if is_expired(
         expires_at=record["expires_at"],
-        last_seen_at=record["last_seen_at"],
         created_at=record["created_at"],
         now=now,
     ):
@@ -118,17 +117,6 @@ async def revoke_session(session: AsyncSession, raw_token: str) -> None:
         text("DELETE FROM sessions WHERE token_hash = :digest"),
         {"digest": tokens.hash_token(raw_token)},
     )
-
-
-async def revoke_session_by_id(
-    session: AsyncSession, *, user_id: uuid.UUID, session_id: uuid.UUID
-) -> None:
-    """Revoke one of `user_id`'s sessions, or raise `NotFoundError` (404).
-
-    A session that is not `user_id`'s is reported as not found, not forbidden
-    (§3), so a caller cannot probe for another user's session ids.
-    """
-    await SessionRepository(session, user_id=user_id).revoke(session_id)
 
 
 async def revoke_other_sessions(
@@ -244,10 +232,3 @@ async def disable_user(session: AsyncSession, *, user_id: uuid.UUID) -> None:
     )
     # Disabling must end existing sessions, not just block new logins.
     await SessionRepository(session, user_id=user_id).revoke_all()
-
-
-async def enable_user(session: AsyncSession, *, user_id: uuid.UUID) -> None:
-    """Re-enable an account (§2). Sessions were cut; the user signs in again."""
-    await session.execute(
-        text("UPDATE users SET disabled_at = NULL WHERE id = :id"), {"id": user_id}
-    )

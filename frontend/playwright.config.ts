@@ -52,10 +52,7 @@ export default defineConfig({
 			port: previewPort,
 			reuseExistingServer: !!process.env.CI,
 			env: {
-				// Sample editions for the slugs demo, quiet and limited: the real
-				// API does not return media or bylines yet.
-				SAMPLE_EDITIONS: '1',
-				// Any other slug is read from the stand-in API above.
+				// Every paper and edition is read from the stand-in API above.
 				INTERNAL_API_URL: `http://localhost:${fakeApiPort}`
 			}
 		}

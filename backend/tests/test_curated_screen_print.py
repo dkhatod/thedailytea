@@ -131,12 +131,12 @@ def test_a_screen_prints_from_the_rendition_its_box_needs() -> None:
         )
 
 
-def test_knob_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
+def test_parameter_the_size_floor_row_decides_whether_a_screen_dominates() -> None:
     """The row says how far the wall may go for one dominant screen, and the sheet obeys it.
 
     `WallSpec.size_floor` is the stated share the least screen may print of the tallest. At the
     house's 0.62 the wall is a contact sheet of near-equal screens; at 0.25 one screen takes the
-    measure and the rest stand beside it. This is the knob the owner's "one dominant when its
+    measure and the rest stand beside it. This is the parameter the owner's "one dominant when its
     pixels allow" lives in — a row, not a line.
     """
     low_floor = {**FORM_DESK["wall"], "size_floor": 0.25}

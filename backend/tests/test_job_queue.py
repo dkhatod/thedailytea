@@ -29,8 +29,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
+from tests.fixtures_db import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 from tests.support import make_user
-from tests.test_pictures_api import _no_committed_row_leaks  # noqa: F401 - autouse fixture
 
 pytestmark = pytest.mark.slow
 
@@ -180,7 +180,7 @@ async def test_enqueue_creates_a_pending_compose_job(session: AsyncSession) -> N
     assert rows[0]["id"] == job_id
     assert rows[0]["kind"] == "compose"
     assert rows[0]["state"] == "pending"
-    assert rows[0]["dedupe_key"] == f"compose:{profile}:manual"
+    assert rows[0]["dedupe_key"] == f"compose:{user}:{profile}:manual"
 
 
 async def test_enqueue_is_idempotent_per_dedupe_key(session: AsyncSession) -> None:
@@ -192,6 +192,19 @@ async def test_enqueue_is_idempotent_per_dedupe_key(session: AsyncSession) -> No
     rows = await _jobs(session, user)
     assert len(rows) == 1
     assert first == second
+
+
+async def test_enqueue_key_is_isolated_per_user(session: AsyncSession) -> None:
+    """Slice F14: the same paper+slot enqueued by two readers is two jobs,
+    never the other reader's returned by ON CONFLICT."""
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await _profile(session, user)
+    first = await _enqueue(session, user_id=user, profile_id=profile)
+    second = await _enqueue(session, user_id=other, profile_id=profile)
+    assert first != second
+    assert len(await _jobs(session, user)) == 1
+    assert len(await _jobs(session, other)) == 1
 
 
 async def test_enqueue_allows_a_new_job_after_the_previous_one_finished(

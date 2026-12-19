@@ -278,8 +278,8 @@ def test_second_consumer_anilist_cover_takes_its_rendition_by_data() -> None:
     assert small.picture.url == ANILIST, "a small cell keeps the small file"
 
 
-def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> None:
-    """Change one row of the table and the chosen file changes: the knob is the data (law 2/3)."""
+def test_parameter_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> None:
+    """Change one row of the table and the file changes: the parameter is the data (law 2/3)."""
     real = json.loads(table.TABLE.read_text())
     for rule in real["rules"]:
         if rule["id"] == "anilist-cover":
@@ -297,7 +297,7 @@ def test_knob_a_host_rule_row_changes_the_chosen_file(tmp_path, monkeypatch) -> 
     assert after.picture.facts.capacity.px_w == 400
 
 
-def test_knob_the_density_row_asks_for_twice_the_box() -> None:
+def test_parameter_the_density_row_asks_for_twice_the_box() -> None:
     """D187: the style's `picture_density` row decides the file, and 1x and 2x disagree.
 
     A 400 x 225 box holds at 480 px (hqdefault) at 1x and needs 800 at 2x, which only

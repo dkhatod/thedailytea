@@ -24,7 +24,6 @@ async def read_prefs(
     user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AppearancePrefsResponse:
-    request.state.audit_user = str(user.id)
     saved, prefs = await service.read_prefs(session, user_id=user.id)
     response.headers["Cache-Control"] = "private, no-store"
     return AppearancePrefsResponse(
@@ -62,7 +61,6 @@ async def save_prefs(
     session: AsyncSession = Depends(get_session),
     if_none_match: Annotated[Literal["*"] | None, Header()] = None,
 ) -> AppearancePrefsResponse | JSONResponse:
-    request.state.audit_user = str(user.id)
     expected_token = session_write_token(request, b"appearance-write-v1")
     supplied_token = request.headers.get("X-Appearance-Token", "")
     if not supplied_token.isascii() or not hmac.compare_digest(supplied_token, expected_token):

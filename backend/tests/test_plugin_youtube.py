@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.composition.versions import content_hash
+from app.core.ingest_versions import content_hash
 from app.plugins.host import PluginHost
 from app.plugins.sdk import TypedFailure
 from app.services.ingest import HostContext

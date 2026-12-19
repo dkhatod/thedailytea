@@ -47,7 +47,6 @@ async def list_reads(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> ReadSetPayload:
-    request.state.audit_user = str(user.id)
     items = await read_state_of(session, user_id=user.id, edition_id=edition_id)
     if items is None:
         raise NotFoundError()
@@ -62,9 +61,13 @@ async def mark_read(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     marked = await mark_item_read(
-        session, user_id=user.id, edition_id=edition_id, item_id=payload.item_id
+        session,
+        user_id=user.id,
+        edition_id=edition_id,
+        item_id=payload.item_id,
+        generation=payload.generation,
+        paper_generation=payload.paper_generation,
     )
     if not marked:
         raise NotFoundError()
@@ -80,7 +83,6 @@ async def record_read_act(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     on_edition = await record_act(
         session,
         user_id=user.id,
@@ -91,6 +93,8 @@ async def record_read_act(
         passed=payload.passed,
         depth_bp=payload.depth_bp,
         dismissed=payload.dismissed,
+        generation=payload.generation,
+        paper_generation=payload.paper_generation,
     )
     if not on_edition:
         raise NotFoundError()
@@ -105,7 +109,6 @@ async def mark_unread(
     user: auth_service.AuthenticatedUser = Depends(require_user),
     session: AsyncSession = Depends(get_session),
 ) -> None:
-    request.state.audit_user = str(user.id)
     unmarked = await mark_item_unread(
         session, user_id=user.id, edition_id=edition_id, item_id=item_id
     )
@@ -121,6 +124,5 @@ async def forget_what_i_opened(
     session: AsyncSession = Depends(get_session),
 ) -> None:
     """Clear what the reader opened, how far they read and their passes. Dismissals survive."""
-    request.state.audit_user = str(user.id)
     await forget_opens(session, user_id=user.id)
     await session.commit()

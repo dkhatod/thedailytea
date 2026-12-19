@@ -1,4 +1,4 @@
-"""The steep's negotiation knobs, as style rows: the numbers `CURATION.md` states.
+"""The steep's negotiation parameters, as style rows: the numbers `CURATION.md` states.
 The owner's laws name the checks; this module holds their numbers so the paper's art
 director changes them by editing `styles/magazine/beat.json`, never by touching code:
 - **the cap** — full-page pictures per edition, news maximum one
@@ -81,7 +81,7 @@ class BeatFormRow(CuratedModel):
 
 
 class BeatStyle(CuratedModel):
-    """The steep's knobs. Every number here is one a designer would tune."""
+    """The steep's parameters. Every number here is one a designer would tune."""
 
     #: The cap: full-page pictures per edition, news maximum one. The one slot
     #: prices salience x scene; a picture alone never buys rank.

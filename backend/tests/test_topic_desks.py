@@ -21,7 +21,7 @@ def test_a_claimed_topic_adds_nothing() -> None:
 
 
 def test_the_front_sections_run_news_topics_then_anime_then_the_rest() -> None:
-    """The reader's main sections come first; moving a position moves the section (knob)."""
+    """The reader's main sections come first; moving a position moves the section (parameter)."""
     ids = [row.id for row in sorted(load_style("magazine").desks, key=lambda r: r.position)]
     assert ids[0] == "news" and ids.index("anime") == ids.index("substack") + 1
     assert ids.index("anime") < ids.index("youtube") < ids.index("more")

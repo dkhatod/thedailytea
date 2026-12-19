@@ -55,8 +55,8 @@ async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uu
     suffix = uuid.uuid4().hex
     profile_id = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P', '{\"schema\": 1}', '{\"schema\": 1}') RETURNING id"
+            "INSERT INTO profiles (user_id, name, schedule)"
+            " VALUES (:u, 'P', '{\"schema\": 1}') RETURNING id"
         ),
         {"u": user_id},
     )
@@ -76,8 +76,9 @@ async def _seed_paper(session: AsyncSession, user_id: uuid.UUID) -> dict[str, uu
     version_id = await session.scalar(
         text(
             "INSERT INTO item_versions"
-            " (item_id, type, schema_version, payload, content_hash, content_hash_version, user_id)"
-            " VALUES (:i, 'article', 1, '{}', :h, 1, :u) RETURNING id"
+            " (item_id, type, schema_version, payload, content_hash,"
+            "  content_hash_version, user_id, revision)"
+            " VALUES (:i, 'article', 1, '{}', :h, 1, :u, 1) RETURNING id"
         ),
         {"i": item_id, "h": b"\x00" + suffix.encode(), "u": user_id},
     )
@@ -281,24 +282,21 @@ async def test_schedule_requires_a_schema_version(session: AsyncSession) -> None
     await _expect_violation(
         session,
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P', '{\"days\": [\"mon\"]}', '{\"schema\": 1}')"
+            "INSERT INTO profiles (user_id, name, schedule)"
+            " VALUES (:u, 'P', '{\"days\": [\"mon\"]}')"
         ),
         {"u": user_id},
     )
 
     computed = await session.scalar(
         text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P', '{\"schema\": 2}', '{\"schema\": 1}') RETURNING schedule_schema"
+            "INSERT INTO profiles (user_id, name, schedule)"
+            " VALUES (:u, 'P', '{\"schema\": 2}')"
+            " RETURNING schedule_schema"
         ),
         {"u": user_id},
     )
     assert computed == 2
-    layout_schema = await session.scalar(
-        text("SELECT layout_schema FROM profiles WHERE user_id = :u"), {"u": user_id}
-    )
-    assert layout_schema == 1
 
 
 async def test_canonical_url_requires_a_version(session: AsyncSession) -> None:
@@ -309,8 +307,10 @@ async def test_canonical_url_requires_a_version(session: AsyncSession) -> None:
         text(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, payload, content_hash,"
-            "  content_hash_version, canonical_url, user_id)"
-            " VALUES (:i, 'article', 1, '{}', :h, 1, 'https://x/1', :u)"
+            "  content_hash_version, canonical_url, user_id, revision)"
+            " VALUES (:i, 'article', 1, '{}', :h, 1, 'https://x/1', :u,"
+            "  (SELECT COALESCE(MAX(revision), 0) + 1 FROM item_versions"
+            "   WHERE item_id = :i AND user_id = :u))"
         ),
         {"i": ids["item_id"], "h": b"\x01", "u": user_id},
     )
@@ -596,38 +596,6 @@ async def test_the_role_set_is_closed(session: AsyncSession) -> None:
         ),
         {"e": ids["edition_id"], "v": ids["version_id"], "r": _REASONS, "u": user_id},
     )
-
-
-async def test_layout_schema_is_derived_from_the_frozen_layout(session: AsyncSession) -> None:
-    """No writer can set it, so it cannot disagree with the JSON it describes."""
-    user_id = await make_user(session)
-    ids = await _seed_paper(session, user_id)  # seeds frozen_layout '{"schema": 1}'
-    derived = await session.scalar(
-        text("SELECT layout_schema FROM editions WHERE id = :e"), {"e": ids["edition_id"]}
-    )
-    assert derived == 1
-
-    profile_id = await session.scalar(
-        text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'P2', '{\"schema\": 1}', '{\"schema\": 3}') RETURNING id"
-        ),
-        {"u": user_id},
-    )
-    edition_id = await session.scalar(
-        text(
-            "INSERT INTO editions"
-            " (profile_id, number, local_date, composed_at, trigger, status,"
-            "  frozen_layout, frozen_sources, composer_version, user_id)"
-            " VALUES (:p, 1, current_date, now(), 'manual', 'ready',"
-            "  '{\"schema\": 3}', '{}', 'v2', :u) RETURNING id"
-        ),
-        {"p": profile_id, "u": user_id},
-    )
-    derived = await session.scalar(
-        text("SELECT layout_schema FROM editions WHERE id = :e"), {"e": edition_id}
-    )
-    assert derived == 3
 
 
 async def test_a_story_split_between_pages_is_two_rows(session: AsyncSession) -> None:

@@ -9,7 +9,7 @@ number and the paper's page count changes. These tests are the form's falsifiers
   wall off the feature's page;
 - **the ground**: a page a form draws prints on its desk's Look, never on the paper's cream;
 - **the wall's own measurements**: floor, once, pixels, lettering, collision;
-- **the two knobs** (`page_cap`, `envelope_margin`) and **the second consumer**: a board of
+- **the two parameters** (`page_cap`, `envelope_margin`) and **the second consumer**: a board of
   pictures sized by the copy's own length, two pages of wall, one data row and no engine line
   naming it.
 
@@ -229,10 +229,10 @@ def _lettered_still():
     )
 
 
-# --------------------------------------------------------------------------- the two knobs
+# --------------------------------------------------------------------------- the two parameters
 
 
-def test_the_page_cap_is_a_knob() -> None:
+def test_the_page_cap_is_a_parameter() -> None:
     """Change one data row (`page_cap` 1 → 2) and the wall moves to a page of its own."""
     one_page = _paper(videos(9), desks=({**FORM_DESK, "page_cap": 1},))
     two_pages = _paper(videos(9), desks=(FORM_DESK,))
@@ -274,7 +274,7 @@ def test_a_form_takes_the_page_the_budget_pays_for() -> None:
     assert any(text.startswith("wall:") for text in _groups(drawn.pages[1]))
 
 
-def test_the_envelope_margin_is_a_knob() -> None:
+def test_the_envelope_margin_is_a_parameter() -> None:
     """Change one data row (`envelope_margin`) and the same screens are assigned differently."""
     row: dict[str, Any] = {**FORM_DESK, "page_cap": 2}
     tight = {**row, "wall": {**row["wall"], "envelope_margin": 0.0}}
@@ -288,7 +288,7 @@ def test_the_envelope_margin_is_a_knob() -> None:
         return [(one.x_px, one.y_px, one.w_px, one.h_px) for one in _screens(pages[0])]
 
     assert boxes(tight) != boxes(loose), (
-        "the envelope margin moved no screen: the knob is not read from the row"
+        "the envelope margin moved no screen: the parameter is not read from the row"
     )
 
 

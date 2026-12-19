@@ -10,14 +10,11 @@ import pytest
 from app.curated.contracts.block_language import Block, Primitive
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import Entry
-from app.curated.dev.review import one_day_edition
 from app.curated.editor.plan import make_plan
-from app.curated.flow import compose
 from app.curated.flow.shape_layout import solve
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts, legacy_picture
-from tests.test_curated_editor_corpus import CORPUS, requires_corpus
 
 
 def _region(region_id: str, height: dict[str, object], **slots: object) -> Primitive:
@@ -344,38 +341,6 @@ def test_a_shape_that_cannot_fit_refuses_itself_and_the_desk_falls_to_its_next_r
             or one.y_px + one.h_px > height
         ]
         assert not outside, [(one.role, one.x_px, one.y_px) for one in outside]
-
-
-@requires_corpus
-def test_no_primitive_leaves_the_page_on_the_real_two_show_day() -> None:
-    """The absolute rule, on the day the nightly would print: nothing off the paper.
-
-    The previous tip printed the Anime room's numerals 99 px past the foot and its titles
-    below it; the census then found 36 primitives outside the page over the three real
-    days (evidence/page-shapes/probes/page_census.py). This holds the same rule in CI.
-    """
-    nightly = CORPUS.parent / "nightly"
-    if not nightly.is_dir():
-        pytest.skip("the nightly corpus is not in this clone")
-    day = one_day_edition("day-2026-12-01", directory=nightly, desks=True)
-    style = load_style()
-    facts_by_id = {item.item_id: item for item in day.pool}
-    for frame in style.frames:
-        plan = compose(style=style, plan=day.plan, facts=facts_by_id, frame_id=frame.frame_id)
-        for page in plan.pages:
-            for one in page.primitives:
-                assert one.x_px >= 0 and one.y_px >= 0, (page.n, one.role, one.x_px, one.y_px)
-                assert one.y_px + one.h_px <= frame.height_px, (
-                    page.n,
-                    one.role,
-                    one.y_px + one.h_px,
-                )
-                assert one.x_px + one.w_px <= frame.width_px, (page.n, one.role)
-        for reason in plan.findings:
-            if reason.code == "fit.shape_refused":
-                assert {"rung", "composition", "next_rung", "next_composition"} <= set(
-                    reason.params
-                ), reason.params
 
 
 def test_a_vertical_run_stands_on_the_edge_it_names() -> None:

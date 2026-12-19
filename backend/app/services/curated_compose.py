@@ -31,6 +31,8 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compose_families import OnStage, compose_workers
+from app.curated import fanout as fanout_mod
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
@@ -48,10 +50,10 @@ from app.curated.editor import (
     PreviewPresetRefused,
     edit,
 )
-from app.curated.editor.desks import stated_rooms
+from app.curated.editor.desks import desk_items, stated_rooms
 from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
-from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts import FactsError
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
@@ -59,11 +61,15 @@ from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
 from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.furniture.end import goodbye_words
+from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
 from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
+from app.services.curated_facts import _left_out as _left_out
+from app.services.curated_facts import _stored as _stored
+from app.services.curated_facts import facts_context_key, facts_with_memo
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).
@@ -84,6 +90,7 @@ __all__ = [
     "CuratedComposeService",
     "CuratedFailure",
     "CuratedPlans",
+    "CuratedQuestionRefused",
     "CuratedRun",
     "cap_source_pool",
     "compose_plans",
@@ -106,7 +113,7 @@ STYLE_NAME = "magazine"
 #: How far back the editor remembers (plan §8.0): the last week's paper and reads.
 HISTORY_DAYS = 7
 
-#: Every reason about which engine decided uses this kind (`composer_record.REASON_KIND`).
+#: Every reason about which engine decided uses this kind.
 REASON_KIND = "composer"
 
 #: The group a notice prints in: the plan's "still to come" section (`RundownGroup`).
@@ -143,6 +150,28 @@ def cap_source_pool(
             for item in overflow
         )
     return [item for item in candidates if item.ref.item_id in kept_ids], excluded
+
+
+class CuratedQuestionRefused(ValueError):
+    """A preview question the curated engine cannot answer without giving the wrong answer.
+
+    `fullest` is answered one desk at a time — that desk's own history is dropped and every
+    other desk prints what it prints today — so a question that names no desk has no answer:
+    drawing today's paper under the fullest name is the one thing a preview must never do.
+    `sketch` and a draft `layout` were the legacy engine's questions: the curated engine
+    composes the reader's own supply and never draws an unsaved layout, so it refuses them.
+    """
+
+    code = "curated-question-refused"
+
+    def __init__(self, question: str) -> None:
+        self.question = question
+        super().__init__(f"the curated engine cannot answer the `{question}` question")
+
+    @property
+    def reason(self) -> dict[str, object]:
+        """The refusal in the shape every reason takes (`{kind, code, params}`)."""
+        return {"kind": REASON_KIND, "code": self.code, "params": {"question": self.question}}
 
 
 class CuratedFailure(ValueError):
@@ -292,6 +321,8 @@ def compose_plans(
     frames: Sequence[str] = (),
     goodbye: str = "",
     variants: tuple[PlanVariant, ...] = (),
+    on_stage: OnStage | None = None,
+    executor: fanout_mod.Executor | None = None,
 ) -> CuratedPlans:
     """Compose and judge every frame the style declares, or the frames named here.
 
@@ -306,51 +337,58 @@ def compose_plans(
     critic: dict[str, Mapping[str, object]] = {}
     #: The print frame's decision: empty until its own plan is composed.
     words: dict[str, int] = {}
-    for frame_id in frame_ids:
-        with _refused_at("compose"):
-            page_plan = compose_book(
-                style=style,
-                plan=editorial,
-                facts=facts,
-                frame_id=frame_id,
-                # The judge states the art law too (ORDER.md Layer 2): handed the three
-                # documents the critic may read, its `axis_findings` writes every
-                # art-direction finding onto the plan's carrier (C2).
-                judge=RhythmJudge(style.judge_axes, style=style, editorial=editorial, facts=facts),
-                goodbye=goodbye,
-                variants=variants,
-                sequence_reason=sequence_reason,
-                cut_ends=words or None,
-            )
-            if not words:
-                words = printed_cut_ends(page_plan)
-            critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
-            _refuse_unsettable(
-                next(frame for frame in style.frames if frame.frame_id == frame_id), page_plan
-            )
-        if page_plan.score is not None:
-            bound = bind_score(page_plan.score, page_plan, page_plan.score.binding)
-            bound_ok = bound.measured is not None
-            # On a match, the bound record's `critic.sequence` replaces the pre-binding
-            # reading by the same writer. On a refusal, keep that reading and add only
-            # the mismatch reason: one contour, one decision, no duplicate prose.
-            previous = (
-                [one for one in page_plan.findings if one.code != "critic.sequence"]
-                if bound_ok
-                else list(page_plan.findings)
-            )
-            added = (
-                bound.reasons[len(page_plan.score.reasons) :]
-                if bound_ok
-                else [one for one in bound.reasons if one.code == "critic.score_binding_mismatch"]
-            )
-            page_plan = page_plan.model_copy(
-                update={
-                    "score": bound if bound_ok else None,
-                    "findings": [*previous, *added],
-                }
-            )
-        page_plans[frame_id] = page_plan
+    with StageTotals(on_stage) as stages:
+        for frame_id in frame_ids:
+            with _refused_at("compose"):
+                page_plan = compose_book(
+                    style=style,
+                    plan=editorial,
+                    facts=facts,
+                    frame_id=frame_id,
+                    # The judge states the art law too (ORDER.md Layer 2): handed the three
+                    # documents the critic may read, its `axis_findings` writes every
+                    # art-direction finding onto the plan's carrier (C2).
+                    judge=RhythmJudge(
+                        style.judge_axes, style=style, editorial=editorial, facts=facts
+                    ),
+                    goodbye=goodbye,
+                    variants=variants,
+                    sequence_reason=sequence_reason,
+                    cut_ends=words or None,
+                    on_stage=stages.sink,
+                    executor=executor,
+                )
+                if not words:
+                    words = printed_cut_ends(page_plan)
+                critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
+                _refuse_unsettable(
+                    next(frame for frame in style.frames if frame.frame_id == frame_id), page_plan
+                )
+            if page_plan.score is not None:
+                bound = bind_score(page_plan.score, page_plan, page_plan.score.binding)
+                bound_ok = bound.measured is not None
+                # On a match, the bound record's `critic.sequence` replaces the pre-binding
+                # reading by the same writer. On a refusal, keep that reading and add only
+                # the mismatch reason: one contour, one decision, no duplicate prose.
+                previous = (
+                    [one for one in page_plan.findings if one.code != "critic.sequence"]
+                    if bound_ok
+                    else list(page_plan.findings)
+                )
+                added = (
+                    bound.reasons[len(page_plan.score.reasons) :]
+                    if bound_ok
+                    else [
+                        one for one in bound.reasons if one.code == "critic.score_binding_mismatch"
+                    ]
+                )
+                page_plan = page_plan.model_copy(
+                    update={
+                        "score": bound if bound_ok else None,
+                        "findings": [*previous, *added],
+                    }
+                )
+            page_plans[frame_id] = page_plan
     winner = next(
         (
             one.params.get("variant")
@@ -363,44 +401,6 @@ def compose_plans(
     if variants and isinstance(winner, int) and 0 <= winner < len(variants):
         chosen = variants[winner].plan
     return CuratedPlans(editorial=chosen, page_plans=page_plans, critic=critic, facts=facts)
-
-
-def _left_out(candidate: PoolCandidate, code: str, **params: object) -> dict[str, object]:
-    """One item the engine could not read, in the shape every reason takes.
-
-    Two codes: `no_adapter` (its source's plugin states nothing this engine can read, with
-    the plugin named) and `facts` (its stored version states too little to make facts, with
-    the exception's class name and nothing it said). The sentence `build_facts` raises is
-    written for a developer and can name item text, so it stays in the log: a stored reason
-    is `{kind, code, params}` and no prose.
-    """
-    return {
-        "item_id": str(candidate.ref.item_id),
-        "reason": {"kind": "refusal", "code": code, "params": params},
-    }
-
-
-def _stored(
-    candidate: PoolCandidate,
-    *,
-    outlet: str | None,
-    plugin_id: str,
-    stated_name: str | None = None,
-) -> StoredVersion:
-    """One pool candidate as the facts builder reads it: one immutable version."""
-    return StoredVersion(
-        item_id=str(candidate.ref.item_id),
-        version_id=str(candidate.ref.item_version_id),
-        source_id=str(candidate.source_id),
-        plugin_id=plugin_id,
-        type=candidate.item_type,
-        payload=candidate.payload,
-        title=candidate.title,
-        url=candidate.url,
-        published_at=candidate.ref.published_at,
-        outlet=outlet,
-        stated_name=stated_name,
-    )
 
 
 class CuratedComposeService:
@@ -420,8 +420,20 @@ class CuratedComposeService:
         self._desks = ProfileDeskRepository(session, user_id=user_id)
         self._style_name = style_name
 
-    async def run(self, profile: Profile, *, now: datetime) -> CuratedRun:
-        """Decide one curated edition: its header, its facts, its plan, its pages."""
+    async def run(
+        self,
+        profile: Profile,
+        *,
+        now: datetime,
+        fullest_desk: str | None = None,
+        on_stage: OnStage | None = None,
+    ) -> CuratedRun:
+        """Decide one curated edition: its header, its facts, its plan, its pages.
+
+        `fullest_desk` is the preview's second question (ADR-0047): one desk shown without
+        the paper's memory of it. It is the only desk whose history is dropped; every other
+        desk, and the 7-day carry-over rule itself, print what they print today.
+        """
         sources = await self._reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
         loaded = await self._reads.load_pool(
             profile_id=profile.id,
@@ -439,7 +451,8 @@ class CuratedComposeService:
         )
         style = load_style(self._style_name)
         candidates, capped = cap_source_pool(loaded.candidates, sources)
-        facts, left_out = await self.facts(candidates, sources)
+        with timed(on_stage, "compose.facts"):
+            facts, left_out = await self.facts(candidates, sources)
         left_out.extend(capped)
         style = await followed_style(
             self._session, user_id=profile.user_id, profile_id=profile.id, style=style
@@ -452,18 +465,22 @@ class CuratedComposeService:
         for entry in capped:
             source_id = source_by_item[str(entry["item_id"])]
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-        variants = await self.editorial_set(
-            profile=profile,
-            now=now,
-            day=day,
-            edition_id=edition_id,
-            facts=facts,
-            sources=sources,
-            capped=capped_counts,
-            words_per_minute=style.words_per_minute,
-            cut_rule=style.body_cut,
-            style=style,
-        )
+        executor = fanout_mod.executor(compose_workers())
+        with timed(on_stage, "compose.editorial"):
+            variants = await self.editorial_set(
+                profile=profile,
+                now=now,
+                day=day,
+                edition_id=edition_id,
+                facts=facts,
+                sources=sources,
+                capped=capped_counts,
+                words_per_minute=style.words_per_minute,
+                cut_rule=style.body_cut,
+                style=style,
+                fullest_desk=fullest_desk,
+                executor=executor,
+            )
         return CuratedRun(
             edition_id=edition_id,
             number=number,
@@ -476,6 +493,8 @@ class CuratedComposeService:
                 facts=facts,
                 goodbye=goodbye_words(getattr(profile, "schedule", None), now),
                 variants=variants.variants,
+                on_stage=on_stage,
+                executor=executor,
             ),
             left_out=tuple(left_out),
         )
@@ -488,7 +507,7 @@ class CuratedComposeService:
         An item whose stored version states nothing printable — no title, a body the
         builder cannot measure — is not material: it is left out of the pool the editor
         reads, the way the paywall gate already leaves out a body the paper cannot prove
-        is whole (`app.composition.paywall`). An engine that refused the whole paper for
+        is whole (`app.core.paywall`). An engine that refused the whole paper for
         one unprintable item would let one source stop the paper. A plugin with no
         adapter of its own is not unprintable: the builder reads the item envelope
         (`facts.adapters.generic`), so plan §8.0's "any plugin prints" holds here too.
@@ -515,13 +534,16 @@ class CuratedComposeService:
         ]
         source_pictures = source_picture_posts(versions)
         named = names_by_host(versions)
+        siblings = tuple(name for name in outlets.values() if name)
+        context_key = facts_context_key(source_pictures, named, siblings)
         for candidate, stored in zip(candidates, versions, strict=True):
             try:
-                facts = build_facts(
+                facts = facts_with_memo(
                     stored,
-                    siblings=tuple(name for name in outlets.values() if name),
+                    siblings=siblings,
                     source_pictures=source_pictures,
                     named_hosts=named,
+                    context_key=context_key,
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))
@@ -539,23 +561,49 @@ class CuratedComposeService:
         facts: Mapping[str, ItemFacts],
         sources: Sequence[Source],
         capped: Mapping[str, int] | None = None,
+        fullest_desk: str | None = None,
+        cut_rule: CutRule | None = None,
+        style: Style | None = None,
     ) -> Edition:
-        """The editor's input: default preset, no favourites, one week of history."""
+        """The editor's input: default preset, no favourites, one week of history.
+
+        `fullest_desk` is the preview's second question: that desk's own items lose the
+        paper's memory of them, and every other desk keeps it. Only `featured` and `opened`
+        are dropped, so the carry-over rule still applies — history off is not a window
+        opened.
+        """
         memory = await self._history.read(
             profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
         )
         source_names = {str(source.source_id): source.name for source in sources}
         source_desks = {str(source.source_id): source.desk for source in sources}
         chosen = editor_choices(await self._desks.list(profile.id))
+        rooms = {**stated_rooms(source_desks), **chosen.rooms}
+        history = History(featured=memory.featured, opened=memory.opened)
+        if fullest_desk is not None:
+            forgotten = desk_items(
+                facts.values(),
+                desk=fullest_desk,
+                source_desks=source_desks,
+                cut_rule=cut_rule,
+                style=style,
+                rooms=rooms,
+                hidden=chosen.hidden,
+                order=chosen.order,
+            )
+            history = History(
+                featured={k: v for k, v in memory.featured.items() if k not in forgotten},
+                opened=frozenset(one for one in memory.opened if one not in forgotten),
+            )
         return Edition(
             edition_id=str(edition_id),
             date=day,
             pool=list(facts.values()),
             reader_name=profile.name,
             facts_version=SCHEMA_VERSION,
-            history=History(featured=memory.featured, opened=memory.opened),
+            history=history,
             source_desks=source_desks,
-            desk_rooms={**stated_rooms(source_desks), **chosen.rooms},
+            desk_rooms=rooms,
             desk_hidden=chosen.hidden,
             desk_order=chosen.order,
             source_treatment={str(source.source_id): source.treatment for source in sources},
@@ -609,6 +657,8 @@ class CuratedComposeService:
         words_per_minute: int = 238,
         cut_rule: CutRule,
         style: Style | None = None,
+        fullest_desk: str | None = None,
+        executor: fanout_mod.Executor | None = None,
     ) -> PlanSet:
         """The incumbent and every admissible form and lead of this one day."""
         day_edition = await self._edition(
@@ -619,6 +669,9 @@ class CuratedComposeService:
             facts=facts,
             sources=sources,
             capped=capped,
+            fullest_desk=fullest_desk,
+            cut_rule=cut_rule,
+            style=style,
         )
         with _refused_at("edit"):
             return make_plan_set(
@@ -626,4 +679,5 @@ class CuratedComposeService:
                 words_per_minute=words_per_minute,
                 cut_rule=cut_rule,
                 style=style,
+                executor=executor,
             )

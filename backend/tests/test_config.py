@@ -27,9 +27,8 @@ VALID_URL = "postgresql://user:pw@localhost:5432/dailytea"
 def make_settings(**overrides: Any) -> Settings:
     """Build Settings with valid required fields, plus per-test overrides.
 
-    `Any` is deliberate: tests pass deliberately-wrong values (bad URLs, short
-    keys, unknown modes) to prove they are rejected. A precise signature would
-    make the negative tests untypecheckable.
+    `Any` is deliberate: tests pass deliberately-wrong values (bad URLs, short keys, unknown modes)
+    to prove they are rejected. A precise signature would make the negative tests untypecheckable.
     """
     base: dict[str, Any] = {"database_url": VALID_URL, "secrets_key": VALID_KEY}
     return Settings(**{**base, **overrides})
@@ -183,6 +182,12 @@ def test_per_edition_ceiling_defaults_to_200() -> None:
     assert make_settings().max_item_versions_per_edition == 200
 
 
+def test_edition_pages_max_defaults_to_100() -> None:
+    """The page ceiling parameter: default 100, operator-settable, always positive."""
+    assert make_settings().edition_pages_max == 100
+    assert make_settings(edition_pages_max=7).edition_pages_max == 7
+
+
 def test_lead_time_defaults_to_15_minutes() -> None:
     assert make_settings().ingest_lead_time_minutes == 15
 
@@ -196,6 +201,7 @@ def test_cut_retention_defaults_to_six_months() -> None:
     "field",
     [
         "max_item_versions_per_edition",
+        "edition_pages_max",
         "max_layout_bytes",
         "max_source_config_bytes",
         "max_sources_per_user",
@@ -305,3 +311,19 @@ def test_cookie_is_secure_outside_development(environment: str) -> None:
 def test_unknown_environment_raises(environment: str) -> None:
     with pytest.raises(ValidationError):
         make_settings(environment=environment)
+
+
+def test_corpus_parameter_env_vars_known(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """TDT_CORPUS_DIR et al. are declared fields, not unknown-env typos.
+
+    The curated dev constants read these names directly; without fields the
+    typo guard rejects every Settings construction that inherits them
+    (DB fixtures under an absent-corpus lane hit exactly this).
+    """
+    monkeypatch.setenv("TDT_CORPUS_DIR", str(tmp_path / "absent-corpus"))
+    monkeypatch.setenv("TDT_REFETCHED_CORPUS", str(tmp_path / "absent-refetched"))
+    monkeypatch.setenv("TDT_MEASURED_CORPUS", str(tmp_path / "absent-measured"))
+    settings = make_settings()
+    assert settings.corpus_dir == tmp_path / "absent-corpus"
+    assert settings.refetched_corpus == tmp_path / "absent-refetched"
+    assert settings.measured_corpus == tmp_path / "absent-measured"

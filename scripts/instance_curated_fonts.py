@@ -10,15 +10,15 @@ woff2's sha256 so a later edit to either cannot pass unseen.
 The six cuts are the fixed interface of step 1 (DK0370): Fraunces at the titles'
 optical size (44) and at the masthead's (96), Newsreader at text size (16). Opsz is
 baked in — the reader sets `font-optical-sizing: none` and no variation settings — and
-the instancing is measured: `harness-local/agent-workflow/evidence/dk0370/font-cuts.md`.
+the instancing is measured: `harness-local/agent-workflow/scratch/dk0370/font-cuts.md`.
 
 Run by hand (deliberately NOT part of the build; fontTools is not a project dependency):
 
     uv run python scripts/instance_curated_fonts.py
 
-A BUILD STEP (`make faces`), not a hand run: `make faces-check` proves the committed files
-are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and `verify-fast`
-runs it. Rebuild when
+A BUILD STEP (`FACES_WRITE=1 make faces-check`), not a hand run: `make faces-check` proves the
+committed files are the ones `styles/magazine/faces.json` states (`bytes` and `sha256`), and
+`verify-fast` runs it. Rebuild when
 - A cut id, weight, style or optical size changes (the fixed interface changes).
 - The upstream variable font is updated (Google Fonts `main`; a new version is a new look).
 

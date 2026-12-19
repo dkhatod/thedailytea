@@ -2,12 +2,12 @@
 
 `api/v1/editions.py` carried two layers: the rows the reader draws and the routes that decide
 what a caller may see. The rows are this module — the join's columns, the body's last gate
-(`app.composition.paywall`) and the source name a reader sees — and the routes are that file. It
+(`app.core.paywall`) and the source name a reader sees — and the routes are that file. It
 grew past its recorded budget with one field (`plan_index_rows`), so the layer moved rather than
 the number.
 
-Split by layer, not by feature: the stored edition and the preview both call `item_entry`, and
-they still do, through an import. Nothing about the API's surface changes.
+Split by layer, not by feature: the stored edition and the curated preview call `item_entry`,
+so the two paths cannot drift.
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, cast
 
-from app.composition.facets import facets_of
-from app.composition.paywall import printable
+from app.core.facets import facets_of
+from app.core.paywall import printable
 from app.schemas.editions import EditionItemEntry, FacetArt, FacetView
 
 
@@ -60,7 +60,7 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
     # The last gate before a body reaches a browser: a story the pool refused
     # cannot be in this row, and one that somehow is must not hand over text the
-    # paper cannot prove is the whole post (`app.composition.paywall`,
+    # paper cannot prove is the whole post (`app.core.paywall`,
     # docs/adr/0070). The summary, the deck and the plate do print: they are what
     # the source publishes to everyone.
     body = payload.get("body") if printable(payload) else None
@@ -76,12 +76,12 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
         open_at="source" if open_at == "source" else "reader",
         published_at=published_at,
         source=source_name(reasons, frozen_sources),
+        source_id=source_id_of(reasons, frozen_sources),
         summary=payload.get("summary"),
         body=body,
         author=payload.get("author"),
         image=payload.get("image"),
         reasons=reasons,
-        sketch=bool(r.get("sketch")),
         page=r["page"],
         row=r["row"],
         col=r["col"],
@@ -104,17 +104,39 @@ def item_entry(r: Mapping[str, Any]) -> EditionItemEntry:
     return entry
 
 
-def source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
-    """The source's display name via the matched_feed reason (ADR-0010)."""
+def _matched_alias(reasons: list[dict[str, object]]) -> str | None:
+    """The alias the matched_feed reason names, or None."""
     for reason in reasons:
         if reason.get("code") != "matched_feed":
             continue
         params = reason.get("params")
         alias = params.get("alias") if isinstance(params, dict) else None
-        if not isinstance(alias, str):
-            return None
-        source = frozen_sources.get(alias)
-        if isinstance(source, dict) and isinstance(source.get("name"), str):
-            return source["name"]
-        return alias
+        return alias if isinstance(alias, str) else None
+    return None
+
+
+def source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
+    """The source's display name via the matched_feed reason (ADR-0010)."""
+    alias = _matched_alias(reasons)
+    if alias is None:
+        return None
+    source = frozen_sources.get(alias)
+    if isinstance(source, dict) and isinstance(source.get("name"), str):
+        return source["name"]
+    return alias
+
+
+def source_id_of(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
+    """The frozen snapshot's stable source id for this item (slice D/G2).
+
+    Identity comes from the snapshot frozen at compose — never from
+    matching today's names or aliases, which a reused alias or rename
+    would silently reassign to a different outlet.
+    """
+    alias = _matched_alias(reasons)
+    if alias is None:
+        return None
+    source = frozen_sources.get(alias)
+    if isinstance(source, dict) and isinstance(source.get("source_id"), str):
+        return source["source_id"]
     return None

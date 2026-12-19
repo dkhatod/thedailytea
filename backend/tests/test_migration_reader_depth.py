@@ -21,6 +21,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
 from tests.db_server import migrate, migration_database, migration_schema_templates
+from tests.schema_seed import insert_profile
 
 __all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
@@ -53,21 +54,16 @@ def seed_printed_item(connection: object) -> tuple[uuid.UUID, uuid.UUID, uuid.UU
         ),
         {"s": source_id, "u": user_id},
     ).scalar_one()
-    profile_id = connection.execute(  # type: ignore[attr-defined]
-        text(
-            "INSERT INTO profiles (user_id, name, schedule, layout)"
-            " VALUES (:u, 'paper', '{\"schema\": 1}'::jsonb, '{\"schema\": 1}'::jsonb)"
-            " RETURNING id"
-        ),
-        {"u": user_id},
-    ).scalar_one()
+    # The seed runs at 0029 (layout/composer still exist) and at head (0043 dropped them):
+    # reader-depth facts do not depend on either column.
+    profile_id = insert_profile(connection, user_id=user_id, name="paper")
     edition_id = connection.execute(  # type: ignore[attr-defined]
         text(
             "INSERT INTO editions (profile_id, number, local_date, composed_at, trigger, status,"
             " frozen_layout, frozen_sources, composer_version, user_id)"
             " VALUES (:p, 1, '2026-11-24', now(), 'manual', 'ready',"
             " '{\"schema\": 1}'::jsonb, '{}'::jsonb,"
-            " 'legacy/1', :u) RETURNING id"
+            " 'curated/13', :u) RETURNING id"
         ),
         {"p": profile_id, "u": user_id},
     ).scalar_one()

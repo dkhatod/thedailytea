@@ -7,6 +7,11 @@
 | **Deciders** | Dhruv Khatod |
 | **Related** | TASK-DK0082; `docs/testing-and-deployment.md` §1; `.github/workflows/verify.yml`, `.github/workflows/nightly.yml`; `frontend/playwright.config.ts`; `TEST-EFFICIENCY-REPORT.md` §2, §4 |
 
+> **Superseded in part (16 Dec 2026 owner ruling):** the full verification runs in CI nightly; `make
+> verify-full` is the local equivalent. The "`make verify-full` stays the proof that gates a review"
+> line and Decision item 5 below are the 23 November record; `docs/testing-and-deployment.md` §1
+> ("Where the full Playwright suite runs") owns the current rule.
+
 ## Context
 
 The browser layer was the only test layer with no CI presence: `verify.yml`

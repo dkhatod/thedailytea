@@ -81,7 +81,7 @@ describe('the reader records an open as an outcome', () => {
 	it('posts nothing when the reader belongs to no edition', async () => {
 		stubDom();
 		const fetchSpy = recording();
-		// A sample paper and the Library's article view carry no edition id.
+		// The Library's article view carries no edition id.
 		const state = reader({});
 
 		await state.openArticle(item());

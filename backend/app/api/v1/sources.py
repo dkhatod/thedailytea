@@ -23,7 +23,6 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, get_settings, require_same_origin
@@ -38,6 +37,7 @@ from app.api.v1.source_shapes import (
     DraftCoverageIn,
     DraftCoverageOut,
     FetchNowResponse,
+    PaperCreate,
     PaperOut,
     SecretStatus,
     SectionCoverageOut,
@@ -61,9 +61,14 @@ from app.services.paper_settings_search import (
     search_sources,
     search_tags,
 )
-from app.services.papers import get_or_create_default, get_paper, list_paper_sources
+from app.services.papers import (
+    create_paper,
+    get_or_create_default,
+    get_paper,
+    list_paper_sources,
+    list_papers,
+)
 from app.services.recipes import install_recipe
-from app.services.source_tag_report import tag_dry_run
 from app.services.sources import (
     RESERVED_TAGS,
     FollowResult,
@@ -134,9 +139,9 @@ async def _followed(
 ) -> AddSourceResponse:
     """Commit a follow, check it with a first fetch when asked, and answer.
 
-    A source that is already followed is left alone. One that was just added
-    must read once: if the first fetch fails it is removed and the request is
-    refused, so a link nothing can read is never kept (`verify_new_source`).
+    Only a new or restored account source needs a first fetch. Linking an
+    active source to another paper must not repeat this check: failure can
+    archive the source for every paper (`verify_new_source`).
 
     `allow_empty` is for a configured plugin source: its first fetch may
     legitimately hold nothing (an events listing on a quiet day), so "no items"
@@ -147,13 +152,14 @@ async def _followed(
     """
     await session.commit()
     checked = False
-    if verify and not result.already_following:
+    if verify and result.needs_first_fetch:
         checked = await verify_new_source(
             session,
             user_id=user.id,
             source_id=result.source_id,
             allow_empty=allow_empty,
             keep_when_down=keep_when_down,
+            expected_updated_at=result.source_updated_at,
         )
     return AddSourceResponse(
         source_id=result.source_id,
@@ -346,6 +352,33 @@ async def post_fetch_now(
     return FetchNowResponse(finished=result.finished, source=_source_out(result.source))
 
 
+@router.post("/profiles", response_model=PaperOut, status_code=201)
+async def post_paper(
+    body: PaperCreate,
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> PaperOut:
+    """Create another paper for this reader (slice D3; frontend wiring later)."""
+    profile = await create_paper(
+        session,
+        user_id=user.id,
+        name=body.name,
+        max_papers=settings.max_profiles_per_user,
+    )
+    await session.commit()
+    return PaperOut(id=profile.id, name=profile.name)
+
+
+@router.get("/profiles", response_model=list[PaperOut])
+async def list_user_papers(
+    user: AuthenticatedUser = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[PaperOut]:
+    papers = await list_papers(session, user_id=user.id)
+    return [PaperOut(id=p.id, name=p.name) for p in papers]
+
+
 @router.get("/profiles/default", response_model=PaperOut)
 async def get_default_paper(
     user: AuthenticatedUser = Depends(current_user),
@@ -462,85 +495,3 @@ async def get_paper_sources(
 ) -> list[SourceOut]:
     linked = await list_paper_sources(session, user_id=user.id, profile_id=profile_id)
     return [_source_out(ls) for ls in linked]
-
-
-class TagChangeOut(BaseModel):
-    """One source's tags before and after a proposed default-tag change."""
-
-    source_id: uuid.UUID
-    alias: str
-    before: list[str]
-    after: list[str]
-    converted: list[str]
-    added: list[str]
-
-
-class SelectionImpactOut(BaseModel):
-    """One stored selector whose item set a tag change would alter."""
-
-    section_key: str
-    block_key: str | None
-    gained: list[str]
-    lost: list[str]
-    items_before: int
-    items_after: int
-
-
-class ProfileTagReportOut(BaseModel):
-    profile_id: uuid.UUID
-    name: str
-    impacts: list[SelectionImpactOut]
-
-
-class TagDryRunOut(BaseModel):
-    """What a default-tag change would do. Read-only: nothing is applied."""
-
-    any_change: bool
-    changes: list[TagChangeOut]
-    profiles: list[ProfileTagReportOut]
-
-
-@router.get("/sources/tag-dry-run", response_model=TagDryRunOut)
-async def get_tag_dry_run(
-    user: AuthenticatedUser = Depends(current_user),
-    session: AsyncSession = Depends(get_session),
-) -> TagDryRunOut:
-    """Report the tag edits a default-tag change would make, per paper.
-
-    ADR-0052: this runs before any backfill. It names each affected selector and
-    counts the items it would take, using the composer's own matcher. It writes
-    nothing, so a reader can look before anything changes.
-    """
-    report = await tag_dry_run(session, user_id=user.id)
-    return TagDryRunOut(
-        any_change=report.any_change,
-        changes=[
-            TagChangeOut(
-                source_id=change.source_id,
-                alias=change.alias,
-                before=list(change.before),
-                after=list(change.after),
-                converted=list(change.converted),
-                added=list(change.added),
-            )
-            for change in report.changes
-        ],
-        profiles=[
-            ProfileTagReportOut(
-                profile_id=profile.profile_id,
-                name=profile.name,
-                impacts=[
-                    SelectionImpactOut(
-                        section_key=impact.section_key,
-                        block_key=impact.block_key,
-                        gained=list(impact.gained),
-                        lost=list(impact.lost),
-                        items_before=impact.items_before,
-                        items_after=impact.items_after,
-                    )
-                    for impact in profile.impacts
-                ],
-            )
-            for profile in report.profiles
-        ],
-    )

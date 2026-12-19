@@ -11,6 +11,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.edition_cuts import (
+    EditionCutEntry as EditionCutEntry,
+)
+from app.schemas.edition_cuts import (
+    EditionCutsResponse as EditionCutsResponse,
+)
+
 
 class EditionSummary(BaseModel):
     id: str
@@ -63,15 +70,14 @@ class EditionItemEntry(BaseModel):
     open_at: Literal["reader", "source"] = "reader"
     published_at: datetime | None = None
     source: str | None = None
+    # The frozen snapshot's stable source id (slice D/G2): identity for the
+    # Atlas comes from here, never from matching display names.
+    source_id: str | None = None
     summary: str | None = None
     body: list[dict[str, object]] | None = None
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
-    # A sample the preview's sketch composed, not a stored item: the reader draws
-    # placeholder type in the rows the composer measured (ADR-0047 §4). `body` is
-    # empty for it, because the words were borrowed to measure, not to print.
-    sketch: bool = False
     # Where the composer placed this item (docs/composer-design.md §5.1). Null
     # on editions composed before schema 3, which the reader still flows.
     page: str | None = None
@@ -186,6 +192,8 @@ class EditionDetailResponse(BaseModel):
     # The same quiet sections as a line each, with the page and row they print
     # on. Absent for an edition composed before notes existed.
     notes: list[EditionNote] = Field(default_factory=list)
+    # Distinct printed pictures still owed measured facts (ADR-0127): the reader-visible debt.
+    owed_pictures: int = 0
     # The page the edition was composed for, frozen with it.
     page_count: int | None = None
     geometry: dict[str, object] | None = None
@@ -194,6 +202,11 @@ class EditionDetailResponse(BaseModel):
     # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
     # states none, and then the reader counts them itself (`TASK-DK0351`).
     plan_index_rows: int | None = None
+    # The reader's clearing generations when this detail was read (slice D):
+    # act writes present them back, and a forget since then fences them out.
+    # `paper_generation` is scoped to this edition's paper.
+    read_generation: int = 0
+    paper_generation: int = 0
 
 
 class EditionPreviewResponse(EditionDetailResponse):
@@ -206,8 +219,7 @@ class EditionPreviewResponse(EditionDetailResponse):
 
     ms: int
     # Which question this preview answered: `today` (window and seen set as
-    # authored), `fullest` (both off, every cap kept, real items only) or
-    # `sketch` (the allowance met with sample type).
+    # authored) or `fullest` (one desk's window and seen set off, every cap kept).
     mode: str = "today"
     fill: list[SectionFill] = Field(default_factory=list)
     # A shape that needs more paper than any paper holds stops at the ceiling
@@ -215,17 +227,7 @@ class EditionPreviewResponse(EditionDetailResponse):
     # how many stories the last page could not take.
     page_ceiling: int
     ceiling_cuts: int = 0
-
-
-class EditionCutEntry(BaseModel):
-    section_key: str
-    item_id: str | None = None
-    item_version_id: str | None = None
-    source_id: str | None = None
-    title: str | None = None
-    url: str | None = None
-    reasons: list[dict[str, object]]
-
-
-class EditionCutsResponse(BaseModel):
-    items: list[EditionCutEntry]
+    # The curated paper's plan, inline, for the frame it counts its pages on (ADR-0089 §6):
+    # the plan *is* the page, so the preview draws it with no edition to ask. The whole set
+    # of frames is refused as too big to carry inline.
+    page_plans: dict[str, object] | None = None

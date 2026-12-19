@@ -168,7 +168,7 @@ def select(
             if best is None:
                 break
             item, net, weight, reasons = best
-            mode = mode_of(item, edition.preset, remaining_minutes=remaining)
+            mode = mode_of(item, edition.preset)
             picks.append(
                 Placement(
                     item=item,
@@ -306,7 +306,7 @@ def _one_brief(
     _, _, weight, item, reasons = max(
         scored, key=lambda row: (row[0], row[1], row[2], row[3].item_id)
     )
-    mode = mode_of(item, edition.preset, remaining_minutes=sitting)
+    mode = mode_of(item, edition.preset)
     if ignore_history:
         # The rung states itself, because a repeated story is a decision the reader is owed:
         # `{kind, code, params}` naming the history that shut the day's fresh material out.
@@ -375,7 +375,7 @@ def _best(
             ]
         net = points - penalties.get(item.item_id, 0)
         weight = max(0, net)
-        mode = mode_of(item, edition.preset, remaining_minutes=remaining)
+        mode = mode_of(item, edition.preset)
         if not _has_room(edition, mode, readings=readings, notices=notices):
             continue
         # The room this feature needs is what the paper will print of it, never the

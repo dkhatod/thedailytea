@@ -4,7 +4,8 @@
 rows. An item is a feature, a pairing line or a row, once; a printed page number is the page
 the item is on; a full article prints every block once and in order; one note explains one
 reason of its own item; the three counted facts come from the whole pool; with the colour
-off nothing draws a tint; and a picture that is not beside words fills its column.
+off nothing draws a tint; a picture that is not beside words fills its column; and a story
+shows no more of its own quotations large than the paper allows (owner ruling, 14 Dec 2026).
 """
 
 from __future__ import annotations
@@ -268,6 +269,42 @@ def picfill(ctx: Context) -> list[RuleRow]:
 def _prints_words(box: Box) -> bool:
     """Does this box print text a reader reads?"""
     return box.primitive is not None and box.primitive.type in ("text", "rows")
+
+
+def quotes(ctx: Context) -> list[RuleRow]:
+    """Owner ruling, 14 December 2026: no story shows more large quotations than the paper allows.
+
+    The count is the page's and the limit is the style's (`quotes_displayed`), so a paper that
+    allows three is judged by three. A display quote is a `body:{block}` group that prints a
+    rule under the quotation's text: the style's `quote-block` is rule, text, rule, and a
+    paragraph prints no rule at all — so the plan says which treatment a block took without
+    this rule guessing at a size.
+
+    Named limit: a style whose `quote-block` prints no rule is invisible here, because the plan
+    then carries no mark of the treatment. The page kit says so beside the rule.
+    """
+    cap = ctx.style.quotes_displayed
+    rows: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        ruled = {
+            primitive.group_id
+            for primitive in page.primitives
+            if primitive.type == "rule" and primitive.group_id
+        }
+        per_item: dict[str, set[int]] = {}
+        for primitive in page.primitives:
+            group = primitive.group_id or ""
+            if primitive.type != "text" or primitive.kind != "quote" or group not in ruled:
+                continue
+            if not group.startswith("body:") or primitive.block_index is None:
+                continue
+            per_item.setdefault(primitive.item_id or "", set()).add(primitive.block_index)
+        for item_id, blocks in sorted(per_item.items()):
+            if len(blocks) > cap:
+                rows.append(
+                    _row("quotes.over_cap", page.n, item=item_id, shown=len(blocks), cap=cap)
+                )
+    return rows
 
 
 def _beside(picture: Box, other: Box) -> bool:

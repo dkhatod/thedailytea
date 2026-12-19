@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+
 from app.curated.contracts.facts import BodyEdit
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body_chrome import (
@@ -86,9 +88,61 @@ def test_a_byline_of_a_writer_named_close_is_kept() -> None:
     assert not facts.body_edits
 
 
-def test_a_sentence_that_ends_in_close_is_kept() -> None:
-    line = "The shop on the corner is close to the station."
-    facts = build_facts(version([paragraph(STORY), paragraph(line), paragraph(MORE)]))
+@pytest.mark.parametrize(
+    ("line", "first"),
+    [
+        pytest.param(
+            "The shop on the corner is close to the station.",
+            False,
+            id="test_a_sentence_that_ends_in_close_is_kept",
+        ),
+        pytest.param(
+            "Download the report and read the appendix before the hearing.",
+            True,
+            id="test_an_instruction_to_download_a_report_is_kept",
+        ),
+        pytest.param(
+            "The app is now available for download, and enrollment starts today, with the council "
+            "looking for up to 200,000 households to take part. Participants over 21 must bring a "
+            "proof of address and a phone that can run the software.",
+            True,
+            id="test_a_paragraph_about_an_app_launch_is_kept",
+        ),
+        pytest.param(
+            "Rumman Chowdhury - former science envoy for AI and chief executive of Humane",
+            False,
+            id="test_one_credit_line_alone_is_kept",
+        ),
+        pytest.param(
+            "The writer is a news reporter for the paper and lives by the harbour.",
+            False,
+            id="test_a_bio_that_opens_with_a_capital_is_kept",
+        ),
+        pytest.param(
+            "The hearing resumes Nov 16, 2026, 11:00 AM in the old town hall, where the council "
+            "will hear the harbour master's report.",
+            False,
+            id="test_a_sentence_carrying_a_date_and_a_time_is_kept",
+        ),
+        pytest.param(
+            "So I cleared it.",
+            False,
+            id="test_a_genuine_one_line_paragraph_is_kept",
+        ),
+        pytest.param(
+            "Ana Ruiz is a reporter at the paper and has covered the harbour for years.",
+            False,
+            id="test_a_real_sentence_that_starts_with_a_name_and_is_a_is_kept",
+        ),
+    ],
+)
+def test_a_kept_line_of_writer_prose(line: str, first: bool) -> None:
+    body = (
+        [paragraph(line), paragraph(STORY), paragraph(MORE)]
+        if first
+        else [paragraph(STORY), paragraph(line), paragraph(MORE)]
+    )
+    facts = build_facts(version(body))
     assert line in text_of(facts)
     assert not facts.body_edits
 
@@ -126,24 +180,6 @@ def test_a_qr_code_install_line_is_removed_with_an_edit() -> None:
     assert BodyEdit(kind="promo", text=line) in facts.body_edits
 
 
-def test_an_instruction_to_download_a_report_is_kept() -> None:
-    line = "Download the report and read the appendix before the hearing."
-    facts = build_facts(version([paragraph(line), paragraph(STORY), paragraph(MORE)]))
-    assert line in text_of(facts)
-    assert not facts.body_edits
-
-
-def test_a_paragraph_about_an_app_launch_is_kept() -> None:
-    line = (
-        "The app is now available for download, and enrollment starts today, with the council "
-        "looking for up to 200,000 households to take part. Participants over 21 must bring a "
-        "proof of address and a phone that can run the software."
-    )
-    facts = build_facts(version([paragraph(line), paragraph(STORY), paragraph(MORE)]))
-    assert line in text_of(facts)
-    assert not facts.body_edits
-
-
 # --- the person panel ------------------------------------------------------------
 
 
@@ -159,13 +195,6 @@ def test_a_speaker_panel_is_removed_line_by_line() -> None:
     for line in lines:
         assert line not in text_of(facts)
         assert BodyEdit(kind="chrome", text=line) in facts.body_edits
-
-
-def test_one_credit_line_alone_is_kept() -> None:
-    line = "Rumman Chowdhury - former science envoy for AI and chief executive of Humane"
-    facts = build_facts(version([paragraph(STORY), paragraph(line), paragraph(MORE)]))
-    assert line in text_of(facts)
-    assert not facts.body_edits
 
 
 def test_the_author_box_the_page_split_in_two_is_removed() -> None:
@@ -195,13 +224,6 @@ def test_the_author_box_the_page_split_in_two_is_removed() -> None:
 def test_a_name_line_on_its_own_is_kept() -> None:
     facts = build_facts(version([paragraph(STORY), paragraph("Ana Ruiz"), paragraph(MORE)]))
     assert "Ana Ruiz" in text_of(facts)
-    assert not facts.body_edits
-
-
-def test_a_bio_that_opens_with_a_capital_is_kept() -> None:
-    line = "The writer is a news reporter for the paper and lives by the harbour."
-    facts = build_facts(version([paragraph(STORY), paragraph(line), paragraph(MORE)]))
-    assert line in text_of(facts)
     assert not facts.body_edits
 
 
@@ -316,16 +338,6 @@ def test_a_page_dateline_is_removed_with_an_edit() -> None:
     assert BodyEdit(kind="chrome", text=stamp) in facts.body_edits
 
 
-def test_a_sentence_carrying_a_date_and_a_time_is_kept() -> None:
-    line = (
-        "The hearing resumes Nov 16, 2026, 11:00 AM in the old town hall, where the council "
-        "will hear the harbour master's report."
-    )
-    facts = build_facts(version([paragraph(STORY), paragraph(line), paragraph(MORE)]))
-    assert line in text_of(facts)
-    assert not facts.body_edits
-
-
 # --- the preserve set the brief names: a genuine sentence is never deleted --------
 
 
@@ -381,13 +393,6 @@ def test_a_recipe_step_keeps_every_word() -> None:
     assert not facts.body_edits
 
 
-def test_a_genuine_one_line_paragraph_is_kept() -> None:
-    line = "So I cleared it."
-    facts = build_facts(version([paragraph(STORY), paragraph(line), paragraph(MORE)]))
-    assert line in text_of(facts)
-    assert not facts.body_edits
-
-
 def test_no_rule_removes_a_block_that_reads_as_prose() -> None:
     lines = [
         "The harbour board met on Thursday and voted to dredge the channel.",
@@ -437,13 +442,6 @@ def test_a_name_and_a_bio_alone_in_the_article_are_kept() -> None:
     )
     assert name in text_of(facts)
     assert bio in text_of(facts)
-    assert not facts.body_edits
-
-
-def test_a_real_sentence_that_starts_with_a_name_and_is_a_is_kept() -> None:
-    line = "Ana Ruiz is a reporter at the paper and has covered the harbour for years."
-    facts = build_facts(version([paragraph(STORY), paragraph(line), paragraph(MORE)]))
-    assert line in text_of(facts)
     assert not facts.body_edits
 
 

@@ -6,24 +6,17 @@ names the consumer-visible failure it catches, not the helper it exercises.
 
 from __future__ import annotations
 
-from copy import deepcopy
 from datetime import UTC, date, datetime
 
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.common import Reason
-from app.curated.contracts.facts import BatchRange, Entry
-from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.editor.desks import desk_for
 from app.curated.facts.adapters import anilist
 from app.curated.facts.types import StoredVersion
 from app.curated.flow.composition_facts import entries_for, has_aired
-from app.curated.flow.form_primitives import _kicker, _meta
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
-from tests.curated_form_fixtures import DIRECTION
-
-STYLE = load_style()
 
 
 def test_an_anilist_ranking_card_is_a_watching_item_by_the_shape_it_states() -> None:
@@ -46,57 +39,6 @@ def test_a_generic_source_keeps_its_stated_news_desk() -> None:
     item = facts(kind="article", source="src-bbc", series="A film", series_id="bbc:1")
     item = item.model_copy(update={"source_name": "BBC", "shape": "ranking"})
     assert desk_for(item, {"src-bbc": "news"}, HOUSE_RULE, load_style())[0] == "news"
-
-
-def test_the_typed_batch_prints_the_range_and_its_own_air_time() -> None:
-    batch = BatchRange(
-        first=7,
-        last=9,
-        count=3,
-        aired_from=datetime(2026, 11, 25, 14, tzinfo=UTC),
-        aired_to=datetime(2026, 11, 27, 14, tzinfo=UTC),
-        item_ids=("a", "b", "c"),
-    )
-    entry = Entry(
-        entry_id="anilist:195516:9", series="The Apothecary Diaries", episode=9, batch=batch
-    )
-    assert _meta([entry], style=STYLE) == "Ep 07\u201309 \u00b7 Fri 27 Nov \u00b7 14:00"
-
-
-def test_a_single_episode_keeps_the_style_word_without_python_range_formatting() -> None:
-    entry = Entry(entry_id="anilist:195516:9", series="The Apothecary Diaries", episode=9)
-    assert _meta([entry], style=STYLE) == "Ep 09"
-
-
-def test_a_one_episode_batch_does_not_claim_a_range() -> None:
-    batch = BatchRange(
-        first=9,
-        last=9,
-        count=1,
-        item_ids=("anilist:195516",),
-        limits=(
-            Reason(kind="editor", code="batch.from_next_airing", params={"next": 10, "episode": 9}),
-        ),
-    )
-    entry = Entry(
-        entry_id="anilist:195516", series="The Apothecary Diaries", episode=9, batch=batch
-    )
-    assert _meta([entry], style=STYLE) == "Ep 09"
-
-
-def test_six_weekly_episodes_do_not_force_the_binge_label() -> None:
-    direction = FormDirection.model_validate(
-        {
-            **deepcopy(DIRECTION),
-            "kicker": {
-                "code": "new",
-                "vocabulary": ["binge_drop", "new"],
-                "predicate": {"path": "entries", "op": "present"},
-            },
-        }
-    )
-    rows = [Entry(entry_id=f"e{episode}", episode=episode) for episode in range(1, 7)]
-    assert _kicker(direction, STYLE, rows) != "Binge drop"
 
 
 def test_an_aired_episode_keeps_its_own_banner_as_band_material() -> None:

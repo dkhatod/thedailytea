@@ -1,0 +1,229 @@
+{
+  "_doc": "Reasoned conflict resolutions for scripts/merge_audit.py. One row per hunk a merge dropped on purpose: branch (the lane label the audit printed), path, hunk (1-based; omit for the whole path), date, and a why a reviewer can argue with. A row without a why refuses the audit (exit 2).",
+  "overrides": [
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "backend/app/http_compression.py",
+      "hunk": 1,
+      "why": "Hand-reconciled comment-only conflict: kept the floor's longer comment for the same fix; the lane's one-line why marker described the same change, so its comment hunk was dropped, not a code hunk.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "frontend/src/lib/curated/wire-identity.render.test.ts",
+      "hunk": 1,
+      "why": "Hand-reconciled comment-only conflict: kept the floor's longer comment for the same fix; the lane's one-line why marker described the same change, so its comment hunk was dropped, not a code hunk.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "harness/tests/test_capacity_profile.py",
+      "hunk": 1,
+      "why": "Hand-reconciled comment-only conflict: kept the floor's longer comment for the same fix; the lane's one-line why marker described the same change, so its comment hunk was dropped, not a code hunk.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "scripts/lanes_claims.py",
+      "hunk": 1,
+      "why": "Hand-reconciled comment-only conflict: kept the floor's longer comment for the same fix; the lane's one-line why marker described the same change, so its comment hunk was dropped, not a code hunk.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "scripts/life_sources.py",
+      "hunk": 1,
+      "why": "Hand-reconciled comment-only conflict: kept the floor's longer comment for the same fix; the lane's one-line why marker described the same change, so its comment hunk was dropped, not a code hunk.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "scripts/tests/pyrefly_suppressions.toml",
+      "hunk": 1,
+      "why": "Line-based false positive: the removed `[[suppression]]` marker line still occurs in other rows; the lane's removed rows for lanes_claims.py and life_sources.py are absent from the merged tree, and the row content was reconciled with capacity lane 8.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "scripts/tests/pyrefly_suppressions.toml",
+      "hunk": 2,
+      "why": "Line-based false positive: the removed `[[suppression]]` marker line still occurs in other rows; the lane's removed rows for lanes_claims.py and life_sources.py are absent from the merged tree, and the row content was reconciled with capacity lane 8.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "scripts/tests/test_land_train_derived_docs.py",
+      "hunk": 2,
+      "why": "Hand-reconciled comment-only conflict: kept the floor's longer comment for the same fix; the lane's one-line why marker described the same change, so its comment hunk was dropped, not a code hunk.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-owner-tests-timeout-1",
+      "path": "scripts/impact.py",
+      "hunk": 3,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-owner-tests-timeout-1; line-based audit matched a moved conditional line.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-owner-tests-timeout-1",
+      "path": "scripts/impact.py",
+      "hunk": 4,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-owner-tests-timeout-1; line-based audit matched a moved conditional line.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-red-after-land77-1",
+      "path": "scripts/tests/test_receipt_lane.py",
+      "hunk": 2,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-red-after-land77-1; line offsets moved inside the cleanly merged test file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-red-after-land77-1",
+      "path": "scripts/tests/test_receipt_lane.py",
+      "hunk": 3,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-red-after-land77-1; line offsets moved inside the cleanly merged test file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-red-after-land77-1",
+      "path": "scripts/tests/test_receipt_lane.py",
+      "hunk": 4,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-red-after-land77-1; line offsets moved inside the cleanly merged test file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-red-after-land77-1",
+      "path": "scripts/tests/test_receipt_lane.py",
+      "hunk": 8,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-red-after-land77-1; line offsets moved inside the cleanly merged test file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-red-after-land77-1",
+      "path": "scripts/tests/test_receipt_lane.py",
+      "hunk": 13,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/ci-red-after-land77-1; line offsets moved inside the cleanly merged test file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": ".github/workflows/verify.yml",
+      "hunk": 2,
+      "why": "Lane 1's scripts/tests-only land-suite comment was superseded by lane/land-suite-coverage-gap-1's whole-Python-suite truth (scripts/tests backend/tests harness/tests; Postgres + node_modules) merged with lane/ci-land-suite-headroom-1; the stale scripts/tests-only sentence was intentionally not restored.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "backend/tests/test_reason_coverage.py",
+      "hunk": 1,
+      "why": "Both lanes removed the same uncovered codes from the composition block; kept lane/backend-reds-at-land77-1-pass2's section header so the now-empty composition block stays labelled.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/ci-green-after-land76-1-pass2",
+      "path": "docs/testing-and-deployment.md",
+      "hunk": 1,
+      "why": "Reconciled lane1's browser-install truth with lane/floor-docs-gates-1's seven-stage/MAP_CHECK rewrite and lane/land-suite-coverage-gap-1's land-suite scope paragraph; the final text keeps harness/tests/test_verify_jobs_browser.py as the browser-install holder with lane7's MAKEFLAGS wording, so lane1's exact sentence is not verbatim.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/backend-reds-at-land77-1-pass2",
+      "path": "backend/app/services/compose.py",
+      "hunk": 2,
+      "why": "Merged file is byte-identical to the lane tip (git diff lane/backend-reds-at-land77-1-pass2 HEAD -- backend/app/services/compose.py empty); the audit matched an import line whose context moved in a clean merge.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/backend-reds-at-land77-1-pass2",
+      "path": "backend/app/services/compose.py",
+      "hunk": 3,
+      "why": "Merged file is byte-identical to the lane tip (git diff lane/backend-reds-at-land77-1-pass2 HEAD -- backend/app/services/compose.py empty); the audit matched an import line whose context moved in a clean merge.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/backend-reds-at-land77-1-pass2",
+      "path": "docs/testing-and-deployment.md",
+      "hunk": 1,
+      "why": "Lane/floor-docs-gates-1 rewrote and linked the same 'Where the full Playwright suite runs' paragraph (nightly ruling link); the lane's duplicate rewording was reconciled into lane7's version during the lane7 merge.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/floor-docs-gates-1",
+      "path": "docs/testing-and-deployment.md",
+      "hunk": 2,
+      "why": "Hand reconciliation of the browser-install sentence: kept lane7's MAKEFLAGS rewrite and kept lane/ci-green-after-land76-1-pass2's harness/tests/test_verify_jobs_browser.py holder (the browser install lives in that split file), so lane7's exact 'test_verify_jobs.py holds both installs' line was replaced.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/capacity-rung-dynamic-1",
+      "path": "harness/core/capacity.py",
+      "hunk": 3,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/capacity-rung-dynamic-1",
+      "path": "harness/core/capacity.py",
+      "hunk": 9,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/capacity-rung-dynamic-1",
+      "path": "harness/core/capacity_guard.py",
+      "hunk": 4,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/capacity-rung-dynamic-1",
+      "path": "harness/core/capacity_guard.py",
+      "hunk": 5,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/capacity-rung-dynamic-1",
+      "path": "harness/core/capacity_profile.py",
+      "hunk": 5,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/capacity-rung-dynamic-1",
+      "path": "harness/core/capacity_profile.py",
+      "hunk": 15,
+      "why": "Line-based false positive: merged tree is byte-identical to lane/capacity-rung-dynamic-1; line-based audit matched generic `)`/`try:` lines that remain in the file.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/workflow-eval-truth-1-pass3",
+      "path": "scripts/workflow_eval.py",
+      "hunk": 4,
+      "why": "Line-based false positive: merged scripts/workflow_eval.py is byte-identical to lane/workflow-eval-truth-1-pass3 (git diff --stat lane/workflow-eval-truth-1-pass3 HEAD -- scripts/workflow_eval.py empty); the audit matched generic `)` lines at the later pr-base merge whose incoming branch carried an older copy.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/workflow-eval-truth-1-pass3",
+      "path": "scripts/workflow_eval.py",
+      "hunk": 13,
+      "why": "Line-based false positive: merged scripts/workflow_eval.py is byte-identical to lane/workflow-eval-truth-1-pass3 (git diff --stat lane/workflow-eval-truth-1-pass3 HEAD -- scripts/workflow_eval.py empty); the audit matched generic `)` lines at the later pr-base merge whose incoming branch carried an older copy.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/workflow-eval-truth-1-pass3",
+      "path": "scripts/workflow_eval.py",
+      "hunk": 14,
+      "why": "Line-based false positive: merged scripts/workflow_eval.py is byte-identical to lane/workflow-eval-truth-1-pass3 (git diff --stat lane/workflow-eval-truth-1-pass3 HEAD -- scripts/workflow_eval.py empty); the audit matched generic `)` lines at the later pr-base merge whose incoming branch carried an older copy.",
+      "date": "2026-12-18"
+    },
+    {
+      "branch": "lane/pr-base-static-green-1",
+      "path": "scripts/land_train.py",
+      "hunk": 1,
+      "why": "Both pr-base-static-green-1 and the merged tree fix the same E501 long docstring line; retained the already-merged wording `(owner tests)` (same truth, one line) instead of the lane's wrapped `(the owner tests by the diff)`, so the wrap-only hunk was dropped by hand reconciliation.",
+      "date": "2026-12-18"
+    }
+  ]
+}

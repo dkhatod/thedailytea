@@ -702,7 +702,7 @@ def card_picture(
         refusal = classify(
             picture, alt=alt_of(picture.url), maker=maker, rules=load_rules()
         ).refusal
-        if refusal in ("author_image", "source_chrome", "beacon"):
+        if refusal in ("author_image", "source_chrome", "promotional_mark", "beacon"):
             continue
         if capacity.px_w is None or capacity.px_w < CARD_MIN_WIDTH_PX:
             continue

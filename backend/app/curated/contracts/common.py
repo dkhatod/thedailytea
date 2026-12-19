@@ -40,11 +40,13 @@ type ItemKind = Literal[
 ]
 
 #: The kinds of body block a source can carry (design §11, page kit §5).
-type BlockKind = Literal["paragraph", "heading", "quote", "list", "image", "code", "divider"]
+type BlockKind = Literal[
+    "paragraph", "heading", "quote", "list", "image", "code", "divider", "table"
+]
 
 #: The block kinds whose words a reader reads as prose. One definition, owned by the
 #: contracts, so the facts counter and the printed-atom counter cannot drift.
-PROSE_KINDS = frozenset({"paragraph", "heading", "quote", "list", "code"})
+PROSE_KINDS = frozenset({"paragraph", "heading", "quote", "list", "code", "table"})
 
 #: How much of an item the edition prints.
 type Mode = Literal["full", "preview", "notice"]
@@ -139,6 +141,9 @@ class Reason(CuratedModel):
         "body",
         # The one colour a page takes from its art (ADR-0113 §2, `flow/accent.py`).
         "accent",
+        # What the material itself could not give: a picture this run could not serve
+        # (ADR-0121 amendment 01, `facts/absence.py`).
+        "material",
     ]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)

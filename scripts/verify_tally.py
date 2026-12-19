@@ -44,8 +44,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".cache" / "verify-tally"
 
-#: The trees verify-fast's pytest runs. Keep this equal to the Makefile's list.
-TREES = ("backend/tests", "harness/tests", "scripts/edition_reel/tests")
+# `scripts/` is not a package on pyrefly's search path (pyproject owns that list) and the harness
+# is a package: the repo root goes on the path so the one process runner can be imported.
+sys.path.insert(0, str(ROOT))
+
+from harness.core import proc  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
+
+#: The trees verify-fast's pytest runs. Keep this equal to the Makefile's list -- it was three of
+#: the four (`scripts/tests`, 35 files, absent), which read every `scripts/` module as having no
+#: test at all in the evidence gate; `test_the_trees_are_the_ones_the_makefile_runs` guards it.
+TREES = ("backend/tests", "harness/tests", "scripts/edition_reel/tests", "scripts/tests")
 
 #: The verify-fast pytest flags, minus `-x`: the point is to keep going.
 PYTEST_FLAGS = ("-q", "-m", "not slow", "-p", "no:randomly")
@@ -56,12 +64,21 @@ PYTEST_FLAGS_ALL = ("-q", "-p", "no:randomly")
 PRINT = threading.Lock()
 
 
-def test_files() -> list[str]:
-    """Every test module the fast gate runs, in a stable order."""
+def test_files(*, root: Path | None = None) -> list[str]:
+    """Every test module the fast gate runs in `root`, in a stable order.
+
+    `root` is the tree being asked about, which is not always this checkout's: a proof that runs
+    in a detached tree at an old sha must select the files *that* tree has, or pytest is handed a
+    path the tree does not contain and the row reads RED for the selector's mistake
+    (measured 14 Dec 2026). It is read **at call time**, so patching this module's `ROOT` points
+    every caller at its own tree; a default bound at import silently keeps answering about the
+    checkout, which read the real repo's 686 names under a fixture's scratch root.
+    """
+    root = ROOT if root is None else root
     found: list[str] = []
     for tree in TREES:
         found.extend(
-            str(path.relative_to(ROOT)) for path in sorted((ROOT / tree).glob("test_*.py"))
+            str(path.relative_to(root)) for path in sorted((root / tree).glob("test_*.py"))
         )
     return found
 
@@ -249,36 +266,66 @@ def full_baseline(*, skip: Path) -> Path | None:
     return None
 
 
-def changed_paths(rev: str) -> list[str]:
+def changed_paths(
+    rev: str, *, root: Path = ROOT, suffixes: tuple[str, ...] = (".py",)
+) -> list[str]:
     """The product files this branch changed against `rev`, committed or not.
 
     `git diff <rev>` compares the revision to the working tree, so a lander's committed
     branch and an agent's uncommitted work are both measured — the question is "what did
     this branch touch", not "what did it commit".
+
+    `root` is the tree the question is asked *in*: a detached worktree at a sha, never the shared
+    checkout, whose diff also carries every other lane's uncommitted work. `suffixes` is the same
+    git question asked about another language (`(".svelte", ".ts")` is a frontend row), so the
+    "what changed" call has one owner instead of one per caller.
     """
-    result = subprocess.run(  # noqa: S603 - a fixed git command, no shell
-        ["git", "diff", "--name-only", rev],  # noqa: S607 - git is on PATH
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
+    result = proc.run(["git", "diff", "--name-only", rev], cwd=root)
+    if result.code != 0:
         raise SystemExit(f"verify-tally: cannot diff against {rev!r}: {result.stderr.strip()}")
-    return [line for line in result.stdout.splitlines() if line.endswith(".py")]
+    return [line for line in result.stdout.splitlines() if line.endswith(suffixes)]
 
 
-def tests_for(paths: Sequence[str], files: Sequence[str]) -> list[str]:
-    """The test files that reach any changed module, found by reading them once.
+def _same_stem(module: str, test: str) -> bool:
+    """Whether a test file's own name IS the module's: `test_layouts` for `layouts.py`.
 
-    A test reaches a module by naming it — `app.curated.editor.order`, `editor/order.py`,
-    `from app.curated.editor import order` — or by its own file name carrying the module's
-    stem. Naming is the honest test: an import graph walk would need the tree to import,
-    and a test that patches a module by path (which several do) does not import it.
+    Equality after stripping the pytest prefix/suffix, never a substring: `test_who_owns` is a
+    question, not a test of `who.py` (it matched there, measured 14 Dec).
     """
-    keys: set[str] = set()
-    stems: set[str] = set()
-    for one in paths:
+    bare = Path(test).stem.removeprefix("test_").removesuffix("_test")
+    return module != "__init__" and bare == module
+
+
+def _imported(text: str, name: str) -> bool:
+    """Whether `text` imports the bare module name -- the only way a bare word names a module.
+
+    As a substring, `who` matched 331 of 663 test files and `facts` 297 (measured 14 Dec), so a
+    file that merely *says* the word claimed to test the module: that is the shape a false green
+    is made of. An import statement is the cheap, precise signal (`import verdict_answer as ...`).
+    """
+    return f"import {name}" in text or f"from {name} import" in text
+
+
+def owners_of(
+    modules: Sequence[str], files: Sequence[str], *, root: Path | None = None
+) -> dict[str, tuple[str, ...]]:
+    """The test files that name each module, one row per module — read each test file once.
+
+    The per-module shape is what the evidence gate asks for ("which module has no executed
+    test?") and the union is what `--changed` selects, so both come from here: two partitions
+    of one question would eventually disagree, and the one that disagreed would be the gate.
+
+    A test reaches a module by naming its path or its dotted name (`app.curated.editor.order`,
+    `editor/order.py`, `from app.curated.editor import order`), by importing its bare name when
+    it is importable flat (`import verdict_answer`, the `scripts/` house style), or by carrying
+    the module's own stem in its file name. Naming is the honest test: an import graph walk
+    would need the tree to import, and a test that patches a module by path (which several do)
+    does not import it.
+    """
+    root = ROOT if root is None else root
+    spelled: dict[str, set[str]] = {}
+    bare: dict[str, str] = {}
+    for one in modules:
         # A module is named from a package root, so `backend/tests/x.py` is
         # `tests.x` in an import and `backend/tests/x.py` in a patch target.
         roots = [
@@ -289,20 +336,41 @@ def tests_for(paths: Sequence[str], files: Sequence[str]) -> list[str]:
                 else []
             ),
         ]
-        keys.add(one)
-        for root in roots:
-            dotted = root.removesuffix(".py").replace("/", ".")
-            keys.add(dotted)
-            keys.add(dotted.replace(".", "/"))
-        stems.add(Path(one).stem)
-    chosen: list[str] = []
+        keys: set[str] = {one}
+        for part in roots:
+            dotted = part.removesuffix(".py").replace("/", ".")
+            if "." in dotted or "/" in dotted:
+                keys.add(dotted)
+                keys.add(dotted.replace(".", "/"))
+            elif not bare.get(one):
+                bare[one] = dotted  # a single token: only an import statement may claim it
+        spelled[one] = keys
+    owners: dict[str, list[str]] = {one: [] for one in modules}
     for test in files:
-        text = (ROOT / test).read_text(encoding="utf-8", errors="ignore")
-        if any(key in text for key in keys) or any(
-            stem in Path(test).stem and stem != "__init__" for stem in stems
-        ):
-            chosen.append(test)
-    return chosen
+        text = (root / test).read_text(encoding="utf-8", errors="ignore")
+        stem = Path(test).stem
+        for module, keys in spelled.items():
+            if (
+                any(key in text for key in keys)
+                or (bare.get(module) and _imported(text, bare[module]))
+                or _same_stem(Path(module).stem, stem)
+                or Path(module).name == Path(test).name
+            ):
+                owners[module].append(test)
+    return {one: tuple(sorted(found)) for one, found in owners.items()}
+
+
+def tests_for(paths: Sequence[str], files: Sequence[str], *, root: Path | None = None) -> list[str]:
+    """The test files that reach any changed module: the union of `owners_of`, nothing else.
+
+    One pass, not one pass per module: `owners_of` answers for many modules at once and reads
+    every test file to do it, so asking it per module multiplied the reads by the size of the
+    diff. On a PR-sized branch that was 514 modules x 686 files = **17.7 s before the first test
+    started** (measured 14 Dec 2026 by `verify-commit`); the union is the same answer either way,
+    which is why the cost was invisible in every output.
+    """
+    owners = owners_of(paths, files, root=root)
+    return sorted({one for found in owners.values() for one in found})
 
 
 #: Red names this run added over its baseline; `main` exits 1 when it is not empty.

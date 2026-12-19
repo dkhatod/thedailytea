@@ -21,11 +21,6 @@ AVATARS = [
     "https://2.gravatar.com/avatar/e7ccfd42722fdb89c0fdea2f473152c14ab978bc1974acc4d6?s=40&d=identicon",
     "https://avatars.githubusercontent.com/u/95752873?s=60&v=4",
 ]
-LOGOS = [
-    "https://www.wired.com/verso/static/wired-us/assets/logo-reverse.svg",
-    "https://s2.dev/s2-logotype.svg?dpl=dpl_5psJNq3YzTCo9RfBNnqod4EKsNu2",
-    "http://groundworkcollaborative.org/wp-content/themes/groundwork/assets/img/logo-04.svg",
-]
 BADGES = [
     "https://github.com/OpenTodoApp/OpenTodo/actions/workflows/ci.yml/badge.svg",
     "https://github.com/OpenTodoApp/OpenTodo/raw/main/docs/images/badges/app-store.svg",
@@ -47,7 +42,7 @@ def body_of(*urls: str) -> list[dict[str, object]]:
     ]
 
 
-@pytest.mark.parametrize("url", AVATARS + LOGOS + BADGES + PLACEHOLDERS)
+@pytest.mark.parametrize("url", AVATARS + BADGES + PLACEHOLDERS)
 def test_furniture_is_not_a_picture(url: str) -> None:
     assert is_beacon(url) is True
 

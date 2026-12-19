@@ -777,6 +777,21 @@ export function lastSuccessText(iso: string | null | undefined, format: (d: Date
 	return iso ? format(new Date(iso)) : 'Never';
 }
 
+/** The reader's own date and clock: one voice for every surface that states a fetch time. */
+const FETCH_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' });
+export function fetchFormat(at: Date): string {
+	return FETCH_TIME.format(at);
+}
+
+/**
+ * When one source was last fetched successfully, from the page's own rows: a
+ * source settings card is opened over a page that already holds them. Null when
+ * the row is gone or the fetch never worked, so `lastSuccessText` says "Never".
+ */
+export function lastSuccessOf(sources: Source[], id: string | null | undefined): string | null {
+	return (id && sources.find((one) => one.id === id)?.last_success_at) || null;
+}
+
 /** The host a feed lives on, for the line under a source's name. */
 export function feedHost(url: string | null | undefined): string {
 	if (!url) return '';

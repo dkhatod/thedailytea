@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, Protocol
 
-from app.curated.contracts.page_plan import Page, Primitive, drawn_box
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame
 
 
@@ -157,11 +157,6 @@ def furniture_area(frame: Frame) -> Box:
     page or the left and right margins, and this box is what says so.
     """
     return Box(frame.margin_left_px, 0, frame.content_px, frame.height_px)
-
-
-def boxes_of(page: Page) -> list[Box]:
-    """One page's primitives, as the rectangles the reader paints into (transform bounds)."""
-    return [Box(*drawn_box(p), p) for p in page.primitives]
 
 
 #: The pages that print a running head: a body page and the contents. The cover and the back
@@ -316,3 +311,6 @@ def measured_slack(frame: Frame, page: Page) -> int:
     # No jump line holds a line at the foot (page kit §4, the owner's decision): the text runs
     # to the column's foot and the folio alone stands below it.
     return max(content.bottom - deepest, 0)
+
+
+from .box_memo import boxes_of as boxes_of  # noqa: E402 - re-export

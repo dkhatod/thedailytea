@@ -7,7 +7,7 @@ in one piece, two columns end within a line, and only a page that may breathe le
 
 from __future__ import annotations
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import FitCode, Reason
 from tests.test_curated_critic_fixture import (
     BOTTOM,
     COLS,
@@ -16,10 +16,12 @@ from tests.test_curated_critic_fixture import (
     PLENTY,
     STYLE,
     TOP,
+    World,
     content,
     filled,
     page,
     picture,
+    plan_of,
     plenty,
     rule,
     text,
@@ -90,6 +92,142 @@ def test_slack_reports_a_foot_over_one_sixth_of_the_page() -> None:
     """Page kit §8: slack is lawful up to one sixth of a page and no more."""
     shallow = filled(1, left=TOP + 24 * 25, right=TOP + 24 * 25)
     assert world_of([shallow, plenty(2)]).codes("slack") == ["slack.over_limit"]
+
+
+def floor_px() -> int:
+    """The room the style says a reader notices: above it, a gap and not air (§7.5)."""
+    return int(STYLE.labels["pour.max_trailing_slack_px"])
+
+
+def measured_slack(page_one) -> int:
+    """The critic's own foot measure, so a test asserts what the rule measures."""
+    from app.curated.critic.geometry import measured_slack as measure
+
+    return measure(FRAME, page_one)
+
+
+def test_the_paper_s_floor_is_one_number_and_it_is_the_style_s() -> None:
+    """The pour chooses with this number and the critic judges with it: one owner, the style.
+
+    A threshold the flow reads from a `.get(..., "220")` default and the critic reads from
+    nowhere is a number with no owner; the label is the owner, and both fallbacks are held to
+    it here so neither can drift from the data that decides a page's shape.
+    """
+    from app.curated.critic.rules import space as space_rules
+    from app.curated.flow.pour_section import ROOM_FLOOR_PX as flow_floor
+
+    assert STYLE.labels["pour.max_trailing_slack_px"] == str(flow_floor)
+    assert flow_floor == space_rules.ROOM_FLOOR_PX
+
+
+def test_the_paper_s_floor_is_narrower_than_the_one_sixth_law() -> None:
+    """Two numbers, two jobs: the law is the widest a foot may be, the floor is the widest
+    a foot may be *unexplained*. A floor at or under the law would name nothing."""
+    assert STYLE.fit.slack_max_px < floor_px()
+
+
+def test_room_names_a_foot_past_the_paper_s_own_floor() -> None:
+    """§7.5's own words: a room above the style's floor is a gap the reader sees, not air.
+
+    The one-sixth law (`slack.over_limit`) is the widest a foot may lawfully be; the floor is
+    the paper's own statement about the room a reader notices, so a page past it owes an
+    account, and this rule is the one that asks for it.
+    """
+    gap = filled(1, left=TOP + 24 * 25, right=TOP + 24 * 25)
+    assert floor_px() < gap.slack_px, "the probe stands above the floor"
+    rows = world_of([gap, plenty(2)]).rows("room")
+    assert [row.code for row in rows] == ["room.unexplained"]
+    assert rows[0].page == 1
+    assert rows[0].params["slack_px"] == gap.slack_px
+    assert rows[0].params["floor_px"] == floor_px()
+    assert rows[0].params["cause"] == "foot"
+
+
+def test_room_names_a_hole_down_one_column_under_a_full_foot() -> None:
+    """The owner's A/B ruling (14 December): foot slack alone cannot judge a page.
+
+    The pane the owner rejected had a **smaller** foot than the one he kept and an 83 px hole
+    down one column, 46 % more interior air. So a page whose foot is full is still named when
+    one column stops for 700 px and the other runs on: material exists that the page could
+    have carried, and the foot measure alone says nothing is wrong.
+    """
+    stack = [text(LEFT, TOP, h=24)]
+    stack += [text(LEFT, TOP + 24 * n, h=24) for n in range(30, 37)]
+    stack += [text(COLS[1], TOP + 24 * n, h=24) for n in range(0, 37)]
+    short = page(1, stack)
+    short = short.model_copy(update={"slack_px": measured_slack(short)})
+    world = world_of([short, plenty(2)])
+    assert world.rows("slack") == [], "the foot is full: the one-sixth law has nothing to say"
+    rows = world.rows("room")
+    assert [row.code for row in rows] == ["room.unexplained"]
+    assert rows[0].params["cause"] == "hole"
+    assert rows[0].params["hole_px"] > floor_px()
+    assert rows[0].params["slack_px"] == measured_slack(short)
+
+
+def test_room_excuses_the_page_that_reserved_a_frame_the_run_cannot_serve() -> None:
+    """The owner's ruling on absent material: a gap the cache caused is not the paper's.
+
+    `contracts/absence` states `material.picture.absent` per *source*, and a plan composed
+    without that pass still holds the frame it reserved: the page's gap is the run's capability,
+    not a page that ran short. Read by source identity, never by item — the item's own body
+    prints on such a page with no frame at all, so an item-level exemption would excuse the
+    page's real room (the 1 Dec paper's pages 22 and 28, both of which print an item whose
+    picture the cold cache lacked and neither of which holds a picture).
+    """
+    from app.curated.contracts.common import Reason
+    from tests.test_curated_critic_fixture import picture, plan_of
+
+    url = "https://example.test/p.jpg"
+    frame = picture(COLS[0], TOP + 24, 306, 300).model_copy(update={"src": url})
+    framed = page(1, [text(LEFT, TOP), frame])
+    framed = framed.model_copy(update={"slack_px": measured_slack(framed)})
+    world = world_of([framed, plenty(2)])
+    assert world.codes("room") == ["room.unexplained"], "the frame is not the offence"
+    absent = plan_of([framed, plenty(2)]).model_copy(
+        update={
+            "findings": [
+                Reason(
+                    kind="material",
+                    code="material.picture.absent",
+                    params={"item": "a1", "url": url},
+                )
+            ]
+        }
+    )
+    assert World(absent, world.editorial, world.facts).codes("room") == [], (
+        "a frame the run could not fill is the run's fault, not the page's"
+    )
+
+
+def test_room_excuses_a_page_that_states_what_the_room_is_for() -> None:
+    """A page that names its account is not a page that ran short.
+
+    The pour, the end panel and the colophon all leave room on purpose and say so in the
+    page's fit record; a page that breathes owns its void; and the edition's own findings
+    name a page whose air is designed (`page_end.designed_air`).
+    """
+    gap = filled(1, left=TOP + 24 * 25, right=TOP + 24 * 25)
+    stated = gap.model_copy(
+        update={"fit": [FitCode(step=5, code="fit.more_last_page", params={"rows": 6})]}
+    )
+    assert world_of([stated, plenty(2)]).codes("room") == []
+    assert world_of([gap.model_copy(update={"air": True}), plenty(2)]).codes("room") == []
+    last = gap.model_copy(update={"n": 2})
+    assert world_of([plenty(1), last]).codes("room") == [], "the last page owns its room"
+    designed = plan_of([gap, plenty(2)]).model_copy(
+        update={
+            "findings": [
+                Reason(
+                    kind="layout",
+                    code="page_end.designed_air",
+                    params={"item": "a1", "page": 1, "air_share": 0.32, "mark": "end"},
+                )
+            ]
+        }
+    )
+    world = world_of([gap, plenty(2)])
+    assert World(designed, world.editorial, world.facts).codes("room") == []
 
 
 def test_slack_passes_a_lawful_foot() -> None:

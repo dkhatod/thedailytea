@@ -127,6 +127,9 @@ def values_for_rows(rows: Sequence[Entry], scene: Scene) -> Slots:
     """
     total = scene.total or len(scene.rows)
     values = dict(values_for(rows, scene.style, scene.direction, scene.route, total))
+    # A repeat's `requires` reads the slots: `entries` states the scene's own rows, so a
+    # bands repeat that bills the followers passes exactly when the scene carries any.
+    values["entries"] = str(len(scene.rows) or len(rows))
     values["route.desk"] = _desk(
         scene.rows, total, route=scene.route, style=scene.style, episodes=scene.episodes
     )

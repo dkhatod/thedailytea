@@ -446,7 +446,7 @@ def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
 def test_a_half_pixel_type_size_round_trips_through_the_pour() -> None:
     """A type size and its line height are metrics (TypePx), not boxes: a half survives.
 
-    The sheet states 10.5 and 13.5 (`tokens.json`, `blocks._half_up` keeps them), so a page
+    The sheet states 10.5 and 13.5 (`tokens.json`, `block_text._half_up` keeps them), so a page
     primitive that a desk procedure states at those numbers must come back unchanged instead
     of being quantised to 11 and 14 by the round trip.
     """

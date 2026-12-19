@@ -1,0 +1,11 @@
+# Quarantined tests: a flaky test gets a deadline, not an exemption.
+#
+# Read by `conftest.py` (a held entry skips the test, with this file and its date in the
+# reason) and by `make verdict`, which prints the count. `expires` is the LAST day the test
+# may be skipped; the day after it the test runs and a failure is a failure.
+#
+#   make flake-quarantine NODEID="<path>::<test>" WHY="one sentence" DAYS=14
+#   make flake-quarantine ARGS=--list
+#
+# Edit by hand if you like, in this format: a line this reader cannot honour (no reason, an
+# unknown key, a date in prose) refuses the whole run rather than being quietly ignored.

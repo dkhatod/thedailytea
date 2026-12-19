@@ -83,6 +83,7 @@ class KeptMarkOut(BaseModel):
     colour: str
     item_title: str | None
     item_url: str | None
+    source_name: str | None = None
 
     @classmethod
     def from_row(cls, row: KeptMark) -> KeptMarkOut:
@@ -94,6 +95,7 @@ class KeptMarkOut(BaseModel):
             colour=row.colour,
             item_title=row.item_title,
             item_url=row.item_url,
+            source_name=row.source_name,
         )
 
 

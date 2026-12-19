@@ -5,8 +5,9 @@ skip without `TEST_DATABASE_URL`, so contributors see skips, not failures.
 
 This module holds plain functions: settings for a test app, and the row helpers
 a test seeds and sweeps with. The async fixtures (`database`, `session`,
-`cleanup`) live in `conftest.py` so every test module can use them without an
-import, and the disposable database itself belongs to `db_server.py`.
+`cleanup`) live in `fixtures_db.py`, imported by `conftest.py` so every test
+module can use them without an import, and the disposable database itself
+belongs to `db_server.py`.
 """
 
 from __future__ import annotations
@@ -38,8 +39,7 @@ def app_settings(
 ) -> Settings:
     """Settings for database tests, built explicitly rather than from `.env`.
 
-    The throttle limits are high by default so tests that sign up or log in
-    many times do not trip them. Throttle tests pass a low value.
+    Throttle limits are high so tests do not trip them; throttle tests pass a low value.
     """
     return Settings(
         signup_attempts_per_hour=signup_attempts_per_hour,
@@ -51,6 +51,7 @@ def app_settings(
         database_direct_url=PostgresDsn(db_url()),
         secrets_key=SecretStr("k" * 32),
         **connection_settings(connections),
+        telemetry=False,
     )
 
 

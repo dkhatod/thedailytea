@@ -1,4 +1,4 @@
-"""The showcase's own falsifiers: the two tones, the readable masthead, and the z knob.
+"""The showcase's own falsifiers: the two tones, the readable masthead, and the z parameter.
 
 Three claims the drawing vocabulary makes at 100 %, measured on the cover-A specimen (the owner's
 fifth proof) rather than on a promise:
@@ -8,7 +8,7 @@ fifth proof) rather than on a promise:
 * **type in depth stays readable**: the masthead's chalk pixels clear 4.5:1 against the art under
   them — the reading that `textTone` used to fold away (round 3's defect);
 * **the stated stack is data**: swapping the masthead's and the cut-out's `z` rows — nothing else
-  — changes the printed page, which is the knob for the vocabulary's order.
+  — changes the printed page, which is the parameter for the vocabulary's order.
 
 Slow: each shot is a cold compose plus the real reader (~30 s). `make verify-full` runs them.
 """
@@ -27,19 +27,25 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(REPO / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the shared ink and material helpers
 
 import showcase_png  # noqa: E402  # pyrefly: ignore[missing-import]
+from private_material import missing_showcase  # noqa: E402  # pyrefly: ignore[missing-import]
+from shot_ink import rgb  # noqa: E402  # pyrefly: ignore[missing-import]
+
+MISSING_MATERIAL = missing_showcase(showcase_png.SHOWCASES, showcase_png.CORPUS)
+pytestmark = pytest.mark.skipif(MISSING_MATERIAL is not None, reason=MISSING_MATERIAL or "")
+
+pytestmark = pytest.mark.skipif(
+    not all(
+        (showcase_png.SHOWCASES / name).is_file() for name in ("cover-a.json", "cover-duotone.json")
+    ),
+    reason="the showcase definitions are not in this clone (harness-local/ is untracked)",
+)
 
 #: The cover's own inks, as the specimen's plan states them.
 INK = (0x1B, 0x22, 0x1F)
 ACCENT = (0x87, 0x42, 0x0A)
-
-
-def _rgb(colour: object) -> tuple[int, int, int]:
-    if isinstance(colour, tuple):
-        return (int(colour[0]), int(colour[1]), int(colour[2]))
-    level = int(colour) if isinstance(colour, (int, float)) else 0
-    return (level, level, level)
 
 
 def _luminance(one: tuple[int, int, int]) -> float:
@@ -83,7 +89,7 @@ def _inside(image: Image.Image, box: tuple[int, int, int, int]) -> list[tuple[in
     pixels = image.load()
     assert pixels is not None
     return [
-        _rgb(pixels[px, py])
+        rgb(pixels[px, py])
         for py in range(max(0, y), min(image.height, y + h))
         for px in range(max(0, x), min(image.width, x + w))
     ]
@@ -138,7 +144,7 @@ def test_the_masthead_clears_the_art_it_stands_on(tmp_path: Path) -> None:
 
 
 @pytest.mark.slow
-def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
+def test_parameter_the_z_order_changes_the_cover(tmp_path: Path) -> None:
     """Swap two `z` rows and nothing else: the page changes, with zero code."""
     definition = json.loads((showcase_png.SHOWCASES / "cover-a.json").read_text())
     image = _shot(definition, tmp_path)
@@ -161,14 +167,14 @@ def test_knob_the_z_order_changes_the_cover(tmp_path: Path) -> None:
         walk(entry["primitives"])
     after = _shot(swapped, tmp_path / "zswap").tobytes()
 
-    # The whole page is compared: the knob is "one row of data, a different drawing", and a page
+    # The whole page is compared: the parameter is "one row of data, a different drawing", and a page
     # that moves by thousands of pixels proves the stated order draws it.
     moved = sum(1 for one, other in zip(before, after, strict=True) if one != other)
     assert moved > 5_000, f"only {moved} bytes of the page moved with the z row"
 
 
 @pytest.mark.slow
-def test_knob_the_grain_strength_is_a_row(tmp_path: Path) -> None:
+def test_parameter_the_grain_strength_is_a_row(tmp_path: Path) -> None:
     """The noise row's `alpha` is the grain's strength: raise only that row, the art's texture rises.
 
     The alpha used to be a constant in the reader (`Filters.svelte`), so a designer could state a
@@ -185,23 +191,6 @@ def test_knob_the_grain_strength_is_a_row(tmp_path: Path) -> None:
     band = (art[0] + 40, art[1] + 720, art[2] - 80, 260)
     moved = _moved(quiet, loud, band)
     assert moved > 4_000, f"only {moved} pixels of the ground moved with the grain's alpha row"
-
-
-def test_second_consumer_a_second_page_states_its_own_grain() -> None:
-    """Two pages, two strengths, no code: the atelier's plate keeps its own grain row.
-
-    The cover's field states 0.10 (the photograph already carries its own screen); the atelier's
-    profile panel states a light print grain on paper. Both compose through their own definitions
-    and the plan carries each page's number, which is what makes the row a form rather than a
-    constant with a name.
-    """
-    values = {}
-    for name in ("cover-a", "atelier"):
-        bundle, _day = showcase_png.compose(name, "a4")
-        page = bundle["frames"][0]["plan"]["pages"][0]
-        values[name] = _grain_alphas(page["primitives"])
-    assert values["cover-a"] == [0.1], values["cover-a"]
-    assert values["atelier"] and values["atelier"] != values["cover-a"], values["atelier"]
 
 
 def _with_grain(definition: dict[str, object], alpha: float) -> dict[str, object]:
@@ -240,19 +229,6 @@ def _moved(first: Image.Image, second: Image.Image, box: tuple[int, int, int, in
     return moved
 
 
-def _grain_alphas(rows: list[dict[str, object]]) -> list[float]:
-    """Every stated grain strength on a page, in drawing order."""
-    found: list[float] = []
-    for one in rows:
-        treatment = one.get("filter")
-        if isinstance(treatment, dict) and treatment.get("kind") == "noise":
-            found.append(float(treatment["alpha"]))
-        children = one.get("children")
-        if isinstance(children, list):
-            found.extend(_grain_alphas(children))
-    return found
-
-
 @pytest.mark.slow
 def test_the_art_has_no_smeared_rows(tmp_path: Path) -> None:
     """No long run of one colour along a row in the art: a smear is stretched edge pixels.
@@ -278,15 +254,15 @@ def test_the_art_has_no_smeared_rows(tmp_path: Path) -> None:
     for y in range(art[1] + 700, min(image.height, art[1] + art[3]) - 8):
         run = 1
         start = left
-        previous = _rgb(pixels[left, y])
+        previous = rgb(pixels[left, y])
         for x in range(left + 1, right):
-            here = _rgb(pixels[x, y])
+            here = rgb(pixels[x, y])
             if here == previous:
                 run += 1
             else:
                 run, start, previous = 1, x, here
             if run > longest:
-                above = _rgb(pixels[start, y - 6])
+                above = rgb(pixels[start, y - 6])
                 streak = max(abs(previous[at] - above[at]) for at in range(3)) > 12
                 longest, where = (run, (x, y)) if streak else (longest, where)
     assert longest < 160, f"a {longest} px streak at {where}: the art is smeared"

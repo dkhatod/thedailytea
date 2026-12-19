@@ -16,6 +16,7 @@ import SourceManager from '../../../../lib/paper/SourceManager.svelte';
 import SourceSetupCard from '../../../../lib/settings/SourceSetupCard.svelte';
 import SourceSettingsCard from '../../../../lib/settings/SourceSettingsCard.svelte';
 import SettingsPopup from '../../../../lib/settings/SettingsPopup.svelte';
+import { lastSuccessOf } from '../../../../lib/paper/sources';
 import { page } from '$app/state';
 import { changedDesks, draftsFrom, move, payload, type DeskDraft, type Room } from '../../../../lib/settingsV5/deskChoices';
 import { LOOKS } from '../../../../lib/settingsV5/looks';
@@ -197,6 +198,7 @@ function undoForget() {
 			<a href="?view=paper#arrival">Arrival <small>{arrivalLine(days, time)}</small></a>
 			<a href="?view=paper#look">Look <small>Paper</small></a>
 			<a href="?view=library" aria-current={data.view === 'library' ? 'page' : undefined}>Sources <small>{inPaper.length}</small></a>
+			<a href={`/papers/${data.slug}/atlas`} data-testid="atlas-door">Atlas <small>How it grew</small></a>
 		</nav>
 		<a class="back" href={data.latest ? `${readerBase(data.slug)}/${data.latest}` : `${readerBase(data.slug)}`}>&larr; Open today’s paper</a>
 	</aside>
@@ -251,7 +253,7 @@ function undoForget() {
 							<li class:removing={changes[source.id]?.remove === true}>
 								<div class="source-name">
 									<strong>{source.name}</strong>
-									<span>{source.alias ?? 'No alias'} · {source.failing ? 'failing' : source.health} · {source.kinds.join(', ') || 'unknown kind'}</span>
+									<span>{source.alias ?? 'No alias'} · {source.failing ? 'failing' : source.health} · {source.kinds.join(', ') || 'unknown kind'}{#if source.in_paper} · <a href={`/papers/${data.slug}/atlas?source=${encodeURIComponent(source.id)}`}>See it in the Atlas</a>{/if}</span>
 								</div>
 								<label>
 									<span>Section</span>
@@ -348,7 +350,7 @@ function undoForget() {
 		{#if data.sourceWorkspace.openSetup}
 			<SourceSetupCard plugin={data.sourceWorkspace.openSetup} link={data.sourceWorkspace.setupLink ?? ''} section={page.url.searchParams.get('section') ?? ''} result={form as never} action="?/setupSource" closeHref="?view=library" />
 		{:else if data.sourceWorkspace.openSettings}
-			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
+			<SourceSettingsCard settings={data.sourceWorkspace.openSettings} knownTags={data.sourceWorkspace.tags} lastSuccessAt={lastSuccessOf(data.sourceWorkspace.sources, data.sourceWorkspace.openSettings.id)} action={`?settings=${encodeURIComponent(data.sourceWorkspace.openSettings.id)}&/saveSource`} result={form as never} closeHref="?view=library" />
 		{/if}
 	</SettingsPopup>
 {/if}
@@ -439,7 +441,7 @@ function undoForget() {
 	.memory p { max-width: 62ch; }
 	.hint { color: var(--pp-ink-2); font-size: 14px; }
 	.bar { position: fixed; z-index: 5; bottom: 22px; left: calc(50% + 124px); display: flex; align-items: center; gap: 16px; padding: 12px 14px 12px 20px; border-radius: 12px; background: var(--pp-coffee); color: var(--pp-paper); box-shadow: 0 22px 40px -18px rgb(0 0 0 / 60%); transform: translate(-50%, 140%); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
-	.bar.on { transform: translate(-50%, 0); }
+	.bar.on { transform: translate(-50%, 0); } @media (scripting: none) { .bar { transform: translate(-50%, 0); } }
 	.bar em { color: inherit; font-style: normal; }
 	.bar .btn { border-color: var(--pp-paper); background: var(--pp-paper); color: var(--pp-coffee); }
 	.bar .btn.ghost { border-color: var(--pp-paper); background: transparent; color: var(--pp-paper); }

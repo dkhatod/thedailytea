@@ -13,6 +13,16 @@ human decision is actually required.
    check a corrected link directly; test a behavior change at its consumer.
    Report the outcome, checks and limits in the PR.
 
+A branch large enough that one diff stops being a review is reviewed as
+[three stacks](scripts/pr_stack.py): `make pr-stack` classifies every
+changed path by the question a reviewer asks — harness, lake, paper — and
+prints the plan without writing; `ARGS=--apply` builds `stack/1-harness`,
+`stack/2-lake` and `stack/3-art` from the branch's own commits, oldest first,
+each keeping its message and trailing `Slice of <sha>.`; `ARGS=--paths` lists
+each file's stack. A path no rule in `scripts/stack_rules.json` names exits 3
+and is printed rather than dropped, and the last stack's tree is compared with
+the tip's before the run is called green.
+
 No task file or work log is required. Keep administrative notes out of this
 public repo.
 

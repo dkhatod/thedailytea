@@ -154,7 +154,7 @@ own. The article keeps its body and prints no second head, so every word prints 
 
 At most one page of air per edition, at the seam, never the last section
 (`flow/furniture/breather.py:242-257`, `with_rest`;
-`test_curated_breather.py::test_a_rest_sits_after_the_section_it_answers_and_closes_its_page`,
+`test_curated_breather.py::test_the_rest_sits_after_the_section_it_answers_and_closes_its_page`,
 `::test_a_rest_is_never_the_last_section`). The rest never writes the edition's drawn-file
 registry: it reads it, so the composer's next trial is not poisoned
 (`flow/furniture/breather.py:47-57`; `test_curated_opener.py::test_the_rest_never_marks_a_file_drawn`).

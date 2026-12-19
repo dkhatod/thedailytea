@@ -28,6 +28,11 @@ def normalize_feed(raw: str) -> FeedSource:
     value = raw.strip()
     if not value:
         raise InvalidSourceError("paste a link to an RSS or Atom feed")
+    # A NUL in the path or query survives URL parsing and would be stored in
+    # the source config (jsonb), which cannot hold one — refused here with
+    # the same answer as a host that does not parse, never stored.
+    if "\x00" in value:
+        raise InvalidSourceError("that does not look like a feed link")
     url = value if "://" in value else f"https://{value}"
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):

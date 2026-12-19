@@ -63,7 +63,7 @@ async def _paper_with_source(api: httpx.AsyncClient, users: list[str], handle: s
 async def _secret_source(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID:
     """A `secretdemo` source with no token yet. No API adds one, so insert it."""
     config = {"url": "https://private.example/api"}
-    source_id, _ = await SourceRepository(session, user_id=user_id).create_or_unarchive(
+    source_id, *_ = await SourceRepository(session, user_id=user_id).create_or_unarchive(
         plugin_id="secretdemo",
         name="Private",
         config=config,

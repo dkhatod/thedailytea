@@ -1,0 +1,120 @@
+{
+  "rules": {
+    "404_not_403": {
+      "docs": [
+        "docs/auth-and-api.md",
+        "docs/composition-engine-operating.md",
+        "docs/composition-engine.md",
+        "docs/connect-spotify.md",
+        "docs/data-model.md",
+        "docs/development-setup.md",
+        "docs/notebook-source-discovery-design.md",
+        "docs/plugins.md",
+        "docs/postgres-architecture.md",
+        "docs/postgres-design.md",
+        "docs/postgres-implementation-brief.md",
+        "docs/user-flows.md",
+        "frontend/scripts/README-reader-gap.md",
+        "frontend/src/lib/studies/notebook/README.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "append_only": {
+      "docs": [
+        "docs/data-model.md",
+        "docs/decisions.md",
+        "docs/development-setup.md",
+        "docs/extension-seams.md",
+        "docs/harness/BETA.md",
+        "docs/harness/CONTEXT-PLAN.md",
+        "docs/harness/FRAMEWORK.md",
+        "docs/harness/INCREMENTAL.md",
+        "docs/harness/LAW-QUEUE.md",
+        "docs/harness/LIFECYCLE.md",
+        "docs/onboarding/db-overview.md",
+        "docs/schema.md",
+        "docs/testing-visibility.md",
+        "harness/session/README.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "never_log_secrets": {
+      "docs": [
+        "backend/AGENTS.md",
+        "docs/bombadil-trial-design.md",
+        "docs/development-setup.md",
+        "docs/job-failure-observability-design.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "never_update": {
+      "docs": [
+        "docs/data-model.md",
+        "docs/onboarding/db-overview.md",
+        "docs/postgres-design.md",
+        "docs/testing-and-deployment.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "plugins_sdk": {
+      "docs": [
+        "docs/ARCHITECTURE.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "reasons_shape": {
+      "docs": [
+        "docs/ARCHITECTURE.md",
+        "docs/auth-and-api.md",
+        "docs/composition-engine-gaps.md",
+        "docs/composition-engine.md",
+        "docs/curated-edition-design.md",
+        "docs/development-setup.md",
+        "docs/harness/TOOLBELT.md",
+        "docs/postgres-design.md",
+        "docs/testing-visibility.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "user_id": {
+      "docs": [
+        "docs/auth-and-api.md",
+        "docs/composition-engine.md",
+        "docs/data-model.md",
+        "docs/decision-guide.md",
+        "docs/development-setup.md",
+        "docs/onboarding/db-overview.md",
+        "docs/postgres-architecture.md",
+        "docs/postgres-design.md",
+        "docs/schema.md",
+        "docs/user-flows.md"
+      ],
+      "owner": "AGENTS.md"
+    },
+    "verify_fast": {
+      "docs": [
+        "docs/KNOWN-ISSUES.md",
+        "docs/composition-engine-gaps.md",
+        "docs/composition-engine-operating.md",
+        "docs/decisions.md",
+        "docs/development-setup.md",
+        "docs/extension-seams.md",
+        "docs/harness/ADOPTION.md",
+        "docs/harness/HEAD.md",
+        "docs/harness/HOWTO-tooling.md",
+        "docs/harness/INCREMENTAL.md",
+        "docs/harness/LIFECYCLE.md",
+        "docs/harness/STANDARD-CHANGELOG-2026-12-14-early.md",
+        "docs/postgres-implementation-brief.md",
+        "docs/projection-layer-design.md",
+        "docs/testing-and-deployment.md",
+        "docs/testing-visibility.md",
+        "harness/corpus/README.md",
+        "scripts/edition_reel/README.md"
+      ],
+      "owner": "AGENTS.md"
+    }
+  },
+  "schema": 1,
+  "scope": "tracked *.md excluding docs/adr/, docs/archive/, evidence/ and the rule owner AGENTS.md"
+}

@@ -1,9 +1,9 @@
 """The page end's furniture and the drop cap that opens a read (NR1f/NR1g, owner D170/D185).
 
 The drop cap is a typographer's measure: its ink spans `initial_lines` body lines, by the face's
-own cap-height metric (`flow.blocks._initial_font_px`), and a paragraph that opens on a quotation
-mark takes none (`flow.pieces`' `cap_index`). These are the fixture that proves the 'L' the
-handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
+own cap-height metric (`flow.block_text._initial_font_px`), and a paragraph that opens on a
+quotation mark takes none (`flow.pieces`' `cap_index`). These are the fixture that proves the 'L'
+the handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
 """
 
 from __future__ import annotations

@@ -12,8 +12,12 @@ from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part
 from .branch_layout import _place
-from .errors import FlowError
-from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
+
+#: A cover that sets its lead in type prints the lead's own words as its standfirst, so a deck line
+#: the resolver refused is an empty row: it must not leave its glue under the headline, where the
+#: credit hangs off the headline's foot (the 14 December review: 48 px, more than a line). The
+#: pictured front's `cover-lead` states no deck line at all, and it is not named here.
+TYPE_LEAD_PREFIX = "cover-lead-type"
 
 
 @dataclass(frozen=True)
@@ -62,26 +66,6 @@ def render_primitives(
     return RenderResult(parts=parts, findings=tuple(stated))
 
 
-@fit_lead_head
-def render(
-    style: Style,
-    block_name: str,
-    ctx: BlockContext,
-    w_px: int,
-    cuts: Mapping[str, Cut],
-    *,
-    box: tuple[int, int, int, int] | None = None,
-) -> list[Part]:
-    """The block's parts in reading order, each measured at `w_px` (or its column of a row)."""
-    if block_name in LEAD_HEAD_BLOCKS:
-        ctx = replace(ctx, omit_empty_deck_gap=True)
-    block = style.blocks.get(block_name)
-    if block is None:
-        raise FlowError(f"the style has no block `{block_name}`")
-    result = render_primitives(style, block.primitives, ctx, w_px, cuts, box=box)
-    return _opened(result.parts) if ctx.open else result.parts
-
-
 def height_of(parts: Sequence[Part]) -> int:
     """A block's height: the deepest bottom any of its parts reaches."""
     return max((part.y_px + part.height_px for part in parts), default=0)
@@ -109,3 +93,6 @@ def _opened(parts: Sequence[Part]) -> list[Part]:
         drop = first.glue_px
         rest = list(parts)
     return [replace(part, y_px=part.y_px - drop) for part in rest]
+
+
+from .render_memo import render as render  # noqa: E402 - re-export

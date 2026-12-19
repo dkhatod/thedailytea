@@ -81,11 +81,18 @@ ROOT = Path(__file__).resolve().parents[4]
 #: Where the station reads its bundles: untracked, fixture and real days together.
 BUNDLES = ROOT / "harness-local" / "review"
 
-#: The owner's captured days. Untracked, and possibly absent.
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
+#: The owner's captured days. Untracked, and possibly absent. `TDT_CORPUS_DIR`
+#: points somewhere else (import-time read, like `MATTE_TOOLS`): a lane can
+#: simulate the absent-corpus world on a machine that has one.
+CORPUS = Path(
+    os.environ.get("TDT_CORPUS_DIR") or ROOT / "harness-local" / "corpus" / "real"
+).expanduser()
 
 #: The same days re-fetched with their full stories (DK0395's live capture). Untracked.
-REFETCHED = ROOT / "harness-local" / "corpus" / "refetched"
+#: `TDT_REFETCHED_CORPUS` points somewhere else, like `CORPUS`.
+REFETCHED = Path(
+    os.environ.get("TDT_REFETCHED_CORPUS") or ROOT / "harness-local" / "corpus" / "refetched"
+).expanduser()
 
 #: Measured copies of the captured days: a capture predates ingest's picture desk, so this
 #: directory holds the same days after a run measured their pictures (`contrast`, the file's
@@ -439,16 +446,6 @@ def _box(frame: Frame) -> dict[str, Any]:
         },
         "columns": columns,
     }
-
-
-def _sentence(style: Style, reason: Any) -> dict[str, str]:
-    """A reason as the edition prints it: the style's sentence, filled, and its control."""
-    text = style.reason_text.get(reason.code)
-    says = text.says if text is not None else ""
-    for name, value in reason.params.items():
-        says = says.replace("{" + name + "}", str(value))
-    control = text.control if text is not None else ""
-    return {"says": says, "control": style.labels.get(f"setby.{control.lower()}", control)}
 
 
 def _reason(reason: Reason) -> dict[str, Any]:

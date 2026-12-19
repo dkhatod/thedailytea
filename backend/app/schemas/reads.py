@@ -9,6 +9,10 @@ from pydantic import BaseModel, Field, model_validator
 
 class ReadMarkPayload(BaseModel):
     item_id: uuid.UUID
+    # The clearing generations this write was issued under, when the client
+    # carries them (slice D fence); absent writes are accepted unfenced.
+    generation: int | None = Field(default=None, ge=0)
+    paper_generation: int | None = Field(default=None, ge=0)
 
 
 class ReadActPayload(BaseModel):
@@ -24,6 +28,8 @@ class ReadActPayload(BaseModel):
     passed: bool = False
     depth_bp: int | None = Field(default=None, ge=0, le=10000)
     dismissed: bool = False
+    generation: int | None = Field(default=None, ge=0)
+    paper_generation: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _states_an_act(self) -> ReadActPayload:

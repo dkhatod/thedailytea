@@ -294,7 +294,7 @@ flowchart LR
 
 | Question | Go to |
 |---|---|
-| Exact DDL, current | `docs/schema.md` §3 — **generated** from the live DB by `scripts/gen_schema_doc.py`; CI `--check`s it. Never hand-edit. |
+| Exact DDL, current | `docs/schema.md` §3 — **generated** from the live DB by `scripts/gen_schema_doc.py`; `make schema-doc ARGS=--check` compares it (manual: no CI step runs it). Never hand-edit. |
 | Why a constraint/relationship exists | `docs/data-model.md` §8 (invariants) |
 | Full interaction sequences | `docs/user-flows.md` (5 flows) |
 | Retention registry (code) | `backend/app/core/retention.py` |

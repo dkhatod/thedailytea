@@ -14,13 +14,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from app.curated.contracts.body_cut import PreviewGrid
-from app.curated.contracts.common import Reason
 from app.curated.contracts.edition_shape import BandForm, EditionShape
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from . import memo as memo_mod
 from .picture_moves import picture_treatment
 from .pieces import block_item, item_words
 from .row import fit_brief, preview_grid
@@ -75,80 +75,6 @@ def printable(
         if item_id in facts
         and fit_brief(style, cuts, facts[item_id], cell, type_scale, grid.brief_lines)
     ]
-
-
-def choose_band(
-    style: Style,
-    shape: EditionShape,
-    frame_id: str,
-    cuts: Mapping[str, Cut],
-    facts: Mapping[str, ItemFacts],
-    ids: Sequence[str],
-    *,
-    story: str,
-    page: int,
-    page_has_picture: bool,
-    share: float,
-    hole_px: int,
-    width: int,
-    type_scale: TypeScale | None,
-    used: frozenset[str] | set[str],
-) -> tuple[BandChoice | None, list[Reason]]:
-    """Choose the form that leaves this page the least air, at the least taste.
-
-    Every viable form is measured, not taken by a fixed order: a form that anchors to the foot
-    fills the page to the foot, while a card after the coda leaves the air under it, so the
-    measured page air decides first (owner, D224: no page gets worse). A form this edition
-    already printed carries a small penalty, so variety holds where the page's air is equal;
-    the family's preference breaks the last tie. A hard window or need still refuses a form
-    outright, and the reason names it.
-    """
-    reasons: list[Reason] = []
-    # **A figure makes a pick pop** (owner, 3 December 2026). The form is chosen by the air it
-    # leaves, so a picture form loses to a rows form whenever the rows sit tighter. When the pool
-    # holds a picture the style's own rows can cut, the picture form may spend the style's
-    # `figure.band_bonus` of air: the band then prints a figure instead of a rule and a head, and
-    # a band with no figure prints exactly as it did.
-    figure = any(
-        one in facts and picture_treatment(style, facts[one])[0] != "column" for one in ids
-    )
-    best: tuple[float, BandChoice] | None = None
-    candidates = sorted(shape.band_forms, key=lambda one: -one.preference)
-    for form in candidates:
-        cause = _refusal(form, share, page_has_picture, frozenset())
-        if cause is not None:
-            reasons.append(form_reason(story, page, share, form.name, cause, shape))
-            continue
-        band, refusal = _fitted(
-            style,
-            shape,
-            frame_id,
-            cuts,
-            facts,
-            ids,
-            form=form,
-            story=story,
-            width=width,
-            type_scale=type_scale,
-            hole_px=hole_px,
-        )
-        if band is None:
-            reasons.append(form_reason(story, page, share, form.name, refusal, shape))
-            continue
-        # A foot anchor moves the remaining gap above the band; it does not remove it.
-        air = max(0, hole_px - KICKER_AIR_PX - band.height_px) / max(1, hole_px)
-        score = air + (0.03 if form.name in used else 0.0) - form.preference * 0.0001
-        popping = figure and form.picture
-        if popping:
-            score -= style.figure.band_bonus
-        if best is None or score < best[0]:
-            cause_name = (
-                "chosen_figure" if popping else "chosen_repeat" if form.name in used else "chosen"
-            )
-            best = (score, replace(band, cause=cause_name))
-    if best is None:
-        return None, reasons
-    return best[1], reasons
 
 
 def _fitted(
@@ -209,6 +135,59 @@ def _refusal(
 
 
 def _rendered(
+    style: Style,
+    shape: EditionShape,
+    frame_id: str,
+    cuts: Mapping[str, Cut],
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    form: BandForm,
+    story: str,
+    width: int,
+    type_scale: TypeScale | None,
+) -> BandChoice | str:
+    """The form's parts for this pool, or the cause that refused it (memoised per request).
+
+    The band is the page end's largest measured question: every form and row count asks the
+    same stories at the same widths across every candidate of the walk. The answer depends
+    only on the frozen style, shape, cuts, facts, ids, form, story, width and scale, so the
+    request's memo keeps it (see `flow.memo`).
+    """
+    memo = memo_mod.active()
+    if memo is None:
+        return _rendered_uncached(
+            style,
+            shape,
+            frame_id,
+            cuts,
+            facts,
+            ids,
+            form=form,
+            story=story,
+            width=width,
+            type_scale=type_scale,
+        )
+    answer = memo_mod.band_answer(
+        memo,
+        _rendered_uncached,
+        style,
+        shape,
+        frame_id,
+        cuts,
+        facts,
+        ids,
+        form,
+        story,
+        width,
+        type_scale,
+    )
+    if isinstance(answer, BandChoice):
+        return replace(answer, parts=list(answer.parts))
+    return answer
+
+
+def _rendered_uncached(
     style: Style,
     shape: EditionShape,
     frame_id: str,
@@ -445,42 +424,5 @@ def _height(parts: Sequence[Primitive]) -> int:
     return max(one.y_px + one.h_px for one in parts) - min(one.y_px for one in parts)
 
 
-def form_reason(
-    story: str, page: int, share: float, form: str, cause: str, shape: EditionShape
-) -> Reason:
-    """Why a form was chosen or skipped: the measured facts, never prose (D182/D183)."""
-    row = next((one for one in shape.band_forms if one.name == form), None)
-    return Reason(
-        kind="editor",
-        code="page_end.band_form",
-        params={
-            "item": story,
-            "page": page,
-            "hole_share": round(share, 3),
-            "form": form,
-            "cause": cause,
-            "family": ",".join(one.name for one in shape.band_forms),
-            "band_max": shape.band_max,
-            **(
-                {"min_share": row.min_share, "max_share": row.max_share, "rows": row.rows}
-                if row is not None
-                else {}
-            ),
-        },
-    )
-
-
-def _unplaced(story: str, page: int, share: float, form: str, cause: str, height: int) -> Reason:
-    """Why a band that won its page still did not print: the measure that refused it."""
-    return Reason(
-        kind="layout",
-        code="page_end.band_unplaced",
-        params={
-            "item": story,
-            "page": page,
-            "hole_share": round(share, 3),
-            "form": form,
-            "cause": cause,
-            "band_height_px": height,
-        },
-    )
+from .band_choose import choose_band as choose_band  # noqa: E402 - re-export
+from .band_reason import form_reason as form_reason  # noqa: E402 - re-export

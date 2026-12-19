@@ -385,8 +385,9 @@ describe('opening a curated excerpt', () => {
 	it('opens an item that already carries its body without a version read', async () => {
 		const { calls } = api();
 		const state = reader();
-		// A legacy edition detail carries the body and the same version id. Its
-		// open must stay local even though the id could name a saved version.
+		// A row that already carries its body needs no version read even though the
+		// id could name a saved version (ADR-0088 amendment 38: there is no legacy
+		// edition detail to gate this on).
 		const item = curatedItem({ body: [{ kind: 'paragraph', text: LEGACY_TEXT }] });
 		await state.openArticle(item);
 
@@ -394,20 +395,7 @@ describe('opening a curated excerpt', () => {
 		expect(calls).not.toContain(`/api/item-versions/${OLD_VERSION}`);
 	});
 
-	it('does not hydrate a bodyless legacy item even when its saved version exists', async () => {
-		const { calls } = api();
-		const item = curatedItem();
-		const state = reader([item], '3');
-		await state.openArticle(item);
-
-		// The legacy server omitted this body on purpose; a valid version id is
-		// not permission to supply text it chose not to send.
-		expect(state.articleLoad).toBe('ready');
-		expect(overlay(state)).not.toContain(OLD_TEXT);
-		expect(calls).not.toContain(`/api/item-versions/${OLD_VERSION}`);
-	});
-
-	it('leaves a bodyless non-curated item without a version id on its ordinary path', async () => {
+	it('leaves a bodyless item without a version id on its ordinary path', async () => {
 		const { calls } = api();
 		const item = curatedItem({ itemVersionId: undefined });
 		const state = reader([item]);

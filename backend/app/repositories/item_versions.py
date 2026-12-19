@@ -37,7 +37,7 @@ class ItemVersionRead(BaseRepository):
                 item_versions.c.user_id == self.user_id,
                 item_versions.c.item_id == item_id,
             )
-            .order_by(item_versions.c.fetched_at.desc(), item_versions.c.id.desc())
+            .order_by(item_versions.c.revision.desc())
             .limit(1)
         )
 

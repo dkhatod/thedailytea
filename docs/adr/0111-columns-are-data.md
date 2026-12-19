@@ -34,7 +34,7 @@ became:
 | the page's column count is the frame's | `flow/pages.py:106,112,129`; `flow/pour.py:92`; `critic/grid.py:199` |
 | the first column's width is *the* column width | `flow/furniture/more.py:216,464,526`; `flow/furniture/colophon.py:101,252`; `flow/main_article.py:123`; `flow/lead.py:58`; `flow/book.py:337` |
 | a page that needs one column **forges a frame** | `flow/furniture/more.py:92` — `frame.model_copy(update={"columns_px": [frame.content_px], "gutter_px": 0})` |
-| a page that needs another width for a whole section states `Section.width_px` (one width, one column) | `flow/pour.py:191-193` (`_columns_of`), swapped in at `:173` |
+| a page that needs another width for a whole section states `Section.width_px` (one width, one column) | `flow/pour_section.py::_columns_of`, swapped in per section |
 | a band may span at most the frame's columns | `contracts/rules.py:114`; `flow/openers.py:55-57` |
 
 Three failures follow, and all three are measured in the News study:

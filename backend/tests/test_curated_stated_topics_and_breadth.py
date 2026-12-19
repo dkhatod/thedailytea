@@ -190,7 +190,7 @@ def test_breadth_is_the_square_root_of_newsrooms_under_a_cap() -> None:
     assert reason.params == {"outlets": 4, "term": "2.0", "cap": "3.0"}
 
 
-def test_the_breadth_row_is_the_knob_and_not_a_python_constant() -> None:
+def test_the_breadth_row_is_the_parameter_and_not_a_python_constant() -> None:
     """One row changes what dominance is worth: a bigger cap, a different price."""
     without, _ = _breadth(9, cap=3.0)
     generous, _ = _breadth(9, cap=9.0)
@@ -247,7 +247,7 @@ def test_the_ledger_is_a_list_of_newsrooms_and_the_style_spends_the_names() -> N
 
 
 def test_the_ledger_spends_names_by_a_row_and_not_by_a_constant() -> None:
-    """The knob test: one row changes how many names the line prints."""
+    """The parameter test: one row changes how many names the line prints."""
     many = ["Reuters", "AP", "BBC", "Al Jazeera"] + [f"Outlet {n}" for n in range(11)]
     tight = load_style().model_copy(
         update={"labels": {**load_style().labels, "coverage.names": "1"}}

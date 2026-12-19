@@ -1,0 +1,163 @@
+# The parameter-proof registry — `uv run python scripts/parameter_proofs.py` reads this file and nothing else.
+#
+# Sabotage (`scripts/sabotage.py`) mutates *code* and asks whether a guard bites. It cannot see a
+# wrong **number**: on 15 Dec four counted claims were wrong and every one was caught by a human
+# asking, not by a test — `impact-base` attributed 0 of 15 real commits, "nothing imports this"
+# printed about a file whose change reddened 8 tests, a spawn counter that counted
+# `subprocess.CompletedProcess` (a result) as a spawn (pin 117, true 115), and a size budget at
+# 100 % that was said to "cannot detect growth" and did (715/715 + one line → "1 over budget").
+#
+# A **parameter proof** is one input whose effect is predicted: change it, assert the number moves *in
+# that direction*, put the tree back byte for byte (`git status --porcelain` asserted unchanged).
+# Ad hoc, those were luck; here one row registers each one, and a row without a proof is printed
+# as `no proof` and exits 2 — red, not debt.
+#
+# Every field is required; a missing field is a config error, not a default. `proves` is the
+# sentence a reader gets instead of the number, and `proof` names the function in
+# `scripts/parameter_inputs.py` that must move it (the page that runs them is `scripts/parameter_proofs.py`).
+# Exactly one of `proof` / `unproved` is required:
+# `unproved` is the honest row for an instrument nobody has built a parameter for yet, and the reason
+# is printed with it, because "no proof" with no reason is the failure this file exists to end.
+#
+#   name     what the page prints
+#   entry    the file that computes the number
+#   command  how a lane runs it, as a person types it
+#   number   which number on that page this proves (one phrase, the unit a lane acts on)
+#   proves   one line: what the proof establishes that reading the code cannot
+#   proof    the function in `scripts/parameter_inputs.py`; its line says the before/after numbers
+#   unproved why this number has no parameter yet — the reader's question is "what would it take?"
+
+[[instrument]]
+name = "check-sizes"
+entry = "scripts/check_sizes.py"
+command = "make check-sizes"
+number = "files over budget"
+proves = "the tightest row is a gate, not a display: a 100 % budget reds on one more line"
+proof = "one_line_at_budget_reds_the_size_gate"
+
+[[instrument]]
+name = "spawn-pins"
+entry = "harness/tests/test_primitive_duplication.py"
+command = "uv run pytest harness/tests/test_primitive_duplication.py -q"
+number = "raw subprocess spawns per top directory"
+proves = "the counter counts a spawn and not a result: the pin agrees with the tree at 117, and the pre-fix counter printed 119"
+proof = "a_result_type_is_not_a_spawn"
+
+[[instrument]]
+name = "selftest-count"
+entry = "harness/core/selftest.py"
+command = "make selftest"
+number = "instruments registered in harness/selftest.toml"
+proves = "the count is read from the manifest, so one more row is one more instrument and a row missing a field is refused rather than defaulted"
+proof = "one_more_row_is_one_more_instrument"
+
+[[instrument]]
+name = "doc-citation-census"
+entry = "scripts/check_doc_citations.py"
+command = "uv run python scripts/check_doc_citations.py"
+number = "doc lines citing a target that does not exist"
+proves = "the census is read off the tree it sweeps, not a list beside it: one phantom citation on a temp page is one more citation read and one more finding"
+proof = "a_phantom_citation_moves_the_doc_census"
+
+[[instrument]]
+name = "capacity-report"
+entry = "harness/core/capacity_report.py"
+command = "make capacity-report"
+number = "rows priced, and n per command class"
+proves = "one more receipt is one more row in the class its command matches, and a gate receipt does not land in the pytest row"
+proof = "a_receipt_moves_the_capacity_price"
+
+[[instrument]]
+name = "claims"
+entry = "harness/bin/claims.py"
+command = "make claims"
+number = "resolved claims the score counts, and the OVERALL n"
+proves = "an outcome row is what scores: a prediction alone counts 0, its judgement counts 1, and removing the outcome returns 0"
+proof = "a_judged_row_moves_the_claim_score"
+
+[[instrument]]
+name = "denominator"
+entry = "scripts/denominator.py"
+command = "make denominator"
+number = "the claims row's measured/eligible, and the header's PARTIAL count"
+proves = "a rate with no store prints UNKNOWN and one resolved row denominates it `1/1`, with the header's census moving with it"
+proof = "a_register_row_moves_the_denominator"
+
+[[instrument]]
+name = "tier-census"
+entry = "evidence/tier/counts.py"
+command = "make tier-census"
+number = "rows per tier, and whether PROPOSAL.md carries the line"
+proves = "one row added to table.tsv is one more in its tier, and the pinned page reds (exit 1) rather than agreeing"
+proof = "a_table_row_moves_the_tier_census"
+
+[[instrument]]
+name = "parameter-proofs"
+entry = "scripts/parameter_proofs.py"
+command = "make parameter-proofs"
+number = "numbers registered on this page"
+proves = "the count is read from the manifest, so one more row is one more number and a row with both a proof and an unproved reason is refused"
+proof = "a_phantom_row_moves_the_proof_count"
+
+[[instrument]]
+name = "impact-fan-in"
+entry = "scripts/impact.py"
+command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
+number = "fan-in per changed file"
+proves = "a file with two importers reports 2, one importer reports 1, and neither is inferred from the edit"
+proof = "an_importer_moves_the_fan_in"
+
+[[instrument]]
+name = "impact-selected-tests"
+entry = "scripts/impact.py"
+command = "uv run python scripts/impact.py <FILE> --root <CHECKOUT>"
+number = "tests the selector keeps for a change"
+proves = "one test that reaches the change is `tests 1 reached`, and deleting it is 0"
+proof = "a_test_moves_the_selected_count"
+
+[[instrument]]
+name = "scenarios"
+entry = "harness/scenarios/run.py"
+command = "make scenarios"
+number = "cases judged, and the instruments below their floor"
+proves = "the case count is the corpus on disk and not a typed 48: one more labelled case is one more judged, and it does not fall below a floor"
+proof = "a_labelled_case_moves_the_scenario_count"
+
+[[instrument]]
+name = "trial-report"
+entry = "scripts/trial_report.py"
+command = "make trial-report"
+number = "sessions it folds the receipts into, and how many of them discovered a scoped tool"
+proves = "per session, not per invocation: one more guarded run inside a session moves no count, one more session moves the session count, and a 20 h gap collapses two sessions back into one"
+proof = "a_new_session_moves_the_discovery_count"
+[[instrument]]
+name = "owns"
+entry = "scripts/owns.py"
+command = "make owns"
+number = "owners of one term, and how many each kind holds"
+proves = "the rows are derived from the tree it indexes, not a map beside it: one more constant whose own name carries the term is one more `constant` owner and one more in the total, and deleting it puts the count back"
+proof = "an_owner_moves_the_owns_page"
+
+[[instrument]]
+name = "adoption"
+entry = "scripts/adoption.py"
+command = "make adoption"
+number = "sessions that used a scoped command, of the sessions in the lake"
+proves = "the rate counts sessions and not invocations: one lane's one bare-pytest row reads `0 of 1`, the same row spelled `make tests` reads `1 of 1`, and a lake with no row at all is `0 of 0 measured` rather than the same green zero"
+proof = "a_scoped_command_moves_the_rate"
+
+[[instrument]]
+name = "escapes"
+entry = "scripts/escapes.py"
+command = "make escapes"
+number = "decidable defects, the escapes among them, and escapes per landed gate per week"
+proves = "the escapes are derived from evidence/reds.jsonl and git, not a typed count: one more reds row naming a guard that already existed at its entry sha is one more escape and one more decidable defect, and deleting it puts the reading back"
+proof = "a_phantom_red_moves_the_escape_count"
+
+[[instrument]]
+name = "escape-rate"
+entry = "scripts/escape_rate.py"
+command = "make escape-rate"
+number = "recorded selections, judged landings, and the escaped not-selected failure pairs"
+proves = "the rate is derived from the lake's recorded selections and their full `land-suite` truth runs: an empty lake is NOT MEASURED, one selection judged by a green `land-suite` run at its sha is 0 escapes, one unselected test failing in that run is 1 escaped of 1 pair, and reverting the failure puts it back"
+proof = "a_recorded_selection_moves_the_escape_rate"

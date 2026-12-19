@@ -57,8 +57,6 @@ export const MOVE_END_MS = MOTION.move + 60;
 export const SLIDE_END_MS = MOTION.slide + 20;
 /** The hero is removed a hair after it lands, with the world already veiled. */
 export const FLIGHT_END_MS = MOTION.flight + 20;
-/** The zoom's own flag outlives its shorter transition. */
-export const ZOOM_END_MS = MOTION.zoom + 60;
 
 /**
  * The contract as custom properties, set once on the reader surface. Every

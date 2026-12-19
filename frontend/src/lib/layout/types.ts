@@ -453,7 +453,7 @@ export interface Edition {
    * the fallback for an edition composed before the plan stated the count (`TASK-DK0351`).
    */
   planIndexRows?: number;
-  /** `profiles.name`, e.g. "flipersome's Daily Tea". */
+  /** `profiles.name`, e.g. "My paper". */
   paperName: string;
   number: number;
   /** `YYYY-MM-DD` in the owner's timezone. */
@@ -472,6 +472,9 @@ export interface Edition {
   notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
+  /** Clearing generations this detail was read under; act writes present them back. */
+  readGeneration?: number;
+  paperGeneration?: number;
   geometry?: PageGeometry;
   typeSpec?: TypeSpec;
 }
@@ -486,8 +489,8 @@ export interface EditionPageData {
   slug: string;
   /**
    * `editions.id`, so the reader can record that an article was opened from this paper
-   * (ADR-0096 §3c). Absent on a sample edition, which no API answers for: the reader then
-   * posts nothing, because there is no edition to record against.
+   * (ADR-0096 §3c). Absent when the reader has no edition id (the Library's article view):
+   * the reader then posts nothing, because there is no edition to record against.
    */
   editionId?: string;
   edition: Edition;

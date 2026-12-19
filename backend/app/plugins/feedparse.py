@@ -28,7 +28,7 @@ from html import unescape
 from urllib.parse import urlsplit
 
 from app.plugins import feedpicture
-from app.plugins.blocks import html_to_blocks
+from app.plugins.blocks import block_word_texts, html_to_blocks
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -379,11 +379,14 @@ def _belongs(block: dict[str, object], article_text: str) -> bool | None:
     kind = block.get("kind")
     if kind == "image":
         return None
-    items = block.get("items")
-    if kind == "list" and isinstance(items, list):
-        candidates = [str(entry) for entry in items if str(entry).strip()]
-        if not candidates:
-            return True
+    # Compound blocks (list, table, any future kind) belong when a majority
+    # of their word-strings appear in the extract: one matching cell no
+    # longer smuggles a boilerplate table through, and a real table whose
+    # cells trafilatura kept (include_tables=True) survives page=True.
+    candidates = [text for text in block_word_texts(block) if text.strip()]
+    if not candidates:
+        return True
+    if kind == "table" or kind == "list":
         matched = sum(1 for candidate in candidates if _prefix(candidate) in article_text)
         return matched * 2 > len(candidates)
     text = block.get("text")
@@ -396,12 +399,7 @@ def _text_length(blocks: list[dict[str, object]]) -> int:
     """Characters of body text in a block list, for the extraction guard."""
     total = 0
     for block in blocks:
-        text = block.get("text")
-        if isinstance(text, str):
-            total += len(text)
-        items = block.get("items")
-        if isinstance(items, list):
-            total += sum(len(str(item)) for item in items)
+        total += sum(len(text) for text in block_word_texts(block))
     return total
 
 
@@ -529,6 +527,10 @@ def _summary_from_blocks(body: list[dict[str, object]]) -> str:
         if kind == "list" and isinstance(items, list):
             joined = " ".join(str(entry) for entry in items if str(entry).strip())
             if joined:
+                return _summary(joined)
+        if kind == "table":
+            joined = " ".join(block_word_texts(block))
+            if joined.strip():
                 return _summary(joined)
     return ""
 

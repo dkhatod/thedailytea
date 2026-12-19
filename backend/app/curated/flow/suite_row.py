@@ -13,12 +13,13 @@ from dataclasses import replace
 
 from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.page_plan import PrimitiveRole
 from app.curated.contracts.picture_facts import content_size, of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .block_layout import height_of
-from .blocks import Part
+from .block_layout import height_of, leaves
+from .blocks import ROLE_BY_TYPE, UNKNOWN_ROLE, Part
 from .columns import Item
 from .exhibit import WIDE_MIN_PX, Exhibit
 from .fits import fit_words
@@ -233,10 +234,41 @@ def suite_head(
             group,
         )
 
-    def put(unit: Item, index: int, group: str, x: int, y: int) -> list[Part]:
+    def stated_title_role(block_name: str) -> PrimitiveRole:
+        """The reader role a block's own headline treatment states, before any promotion.
+
+        The renderer promotes every real item's title slot to `title` (a headline is a
+        headline), but a suite's hierarchy is the caller's to state: the lead's treatment
+        states `title`, the desktop sub's (`band-lead-title`, no row in `ROLE_BY_TYPE`)
+        states `body`, and the phone sub's (`cell-title`) states `title`. A subordinate
+        cell therefore sets its headline at the role its treatment states, and only the
+        lead carries the `title` role on the wide row.
+        """
+        block = style.blocks.get(block_name)
+        if block is None:
+            return UNKNOWN_ROLE
+        for primitive in leaves(block.primitives):
+            if primitive.text == "{item.title}":
+                return ROLE_BY_TYPE.get(primitive.style or "body", UNKNOWN_ROLE)
+        return UNKNOWN_ROLE
+
+    def put(
+        unit: Item,
+        index: int,
+        group: str,
+        x: int,
+        y: int,
+        *,
+        title_role: PrimitiveRole | None = None,
+    ) -> list[Part]:
         return [
             replace(
-                part, x_px=x + part.x_px, y_px=y + part.y_px, item_id=ids[index], group_id=group
+                part,
+                x_px=x + part.x_px,
+                y_px=y + part.y_px,
+                item_id=ids[index],
+                group_id=group,
+                role=title_role if title_role is not None and part.role == "title" else part.role,
             )
             for part in unit.parts
         ]
@@ -253,10 +285,18 @@ def suite_head(
                 lines = int(style.labels[lead_brief_key]) if lead_brief_key else None
             else:
                 lines = int(style.labels[f"{brief_key}.over" if over else brief_key])
-            unit, group = build(
-                index, lead_block if position == 0 else sub_block, widths[position], lines
+            block_name = lead_block if position == 0 else sub_block
+            unit, group = build(index, block_name, widths[position], lines)
+            out.extend(
+                put(
+                    unit,
+                    index,
+                    group,
+                    x,
+                    y,
+                    title_role=stated_title_role(block_name) if position else None,
+                )
             )
-            out.extend(put(unit, index, group, x, y))
             if narrow or (over and position == 0):
                 x, y = 0, y + unit.height_px + gutter
             else:
@@ -299,16 +339,19 @@ def suite_head(
         words_px = width_px - plate_px - gutter
         out = put(lead, lead_index, group, 0, top_px)
         y, foot = plate_y, top_px + room
+        poster_sub_block = style.labels["suite.poster.sub.block"]
         for index in order[1:]:
             sub, sub_group = build(
                 index,
-                style.labels["suite.poster.sub.block"],
+                poster_sub_block,
                 words_px,
                 int(style.labels["suite.poster.sub.brief_lines"]),
             )
             if y + sub.height_px > foot:
                 break
-            out.extend(put(sub, index, sub_group, 0, y))
+            out.extend(
+                put(sub, index, sub_group, 0, y, title_role=stated_title_role(poster_sub_block))
+            )
             y += sub.height_px + gutter
         if y == plate_y:
             return None

@@ -1,9 +1,10 @@
 /**
- * The look catalogue's names, mirrored from the backend (ADR-0039 §5).
+ * The look catalogue's names (ADR-0039 §5).
  *
- * The backend table (`backend/app/composition/looks.py`) is the source of
- * truth for the closed set. `looks.parity.test.ts` reads that file and fails
- * when the two lists differ, so a look can never exist on one side only.
+ * The backend table (`backend/app/composition/looks.py`) that mirrored this
+ * closed set was deleted with the legacy composer (ADR-0088 am.38). This list is
+ * now the reader's own render vocabulary for stored looks; `looks.parity.test.ts`
+ * fails when the looks fixture names a look this list cannot print.
  *
  * `Line`, `Row`, `Tile`, `Agenda` and `Contents` are the stacked looks; `Story`
  * and `Brief` keep the page's own paths, which measure a body block

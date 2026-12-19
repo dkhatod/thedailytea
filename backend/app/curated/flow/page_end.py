@@ -1,7 +1,8 @@
 """A page's end: the mark a cut story closes on, and the hole a page leaves there.
 
-Two jobs, one place, because they are the same question asked of the same page: "what does the
-material put at the end?" (owner, D138/D162; ADR-0121's negotiation lands here next).
+Two jobs, one question asked of the same page — "what does the material put at the end?"
+(owner, D138/D162; ADR-0121's negotiation lands here next). The mark's own code is
+`page_end_mark`'s; the hole's is here.
 
 `mark_cut_stories` runs after the pour, on the composed pages, so the mark cannot be lost by a
 later pass: the printed end is the authority (`PrintedBody`), not the builder's request.
@@ -13,12 +14,11 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import permutations
-from typing import NamedTuple, TypedDict
+from typing import NamedTuple
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.page_plan import (
-    EndMark,
     Page,
     PagePlan,
     Primitive,
@@ -28,82 +28,15 @@ from app.curated.contracts.style import Style
 
 from .band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_end_field import _calm_field, _coda_parts, _rationed
+from .page_end_hole import Hole, page_hole_entries, page_holes
+from .page_end_mark import _closed as _closed
+from .page_end_mark import continuing_reads as continuing_reads
+from .page_end_mark import look as look
+from .page_end_mark import mark_cut_stories as mark_cut_stories
+from .page_end_mark import page_end_marks as page_end_marks
+from .page_end_mark import printed_cut_ends as printed_cut_ends
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 from .page_side_offer import side_picture
-
-
-def look(style: Style, depth: str = "") -> EndMark | None:
-    """The shape's end-mark look: size, gap, shape and ink, all style data (owner, D162)."""
-    shape = style.pages.shape(depth or style.pages.default_shape)
-    return shape.end_mark
-
-
-def continuing_reads(plan: EditorialPlan, printed: Mapping[str, object]) -> set[str]:
-    """Every story the paper prints in part: its at_break cut holds the rest for More.
-
-    The mark and the coda close a read that continues, whether the frame shortened the editor's
-    cut or printed all of it (owner, D138/D170): the reader always learns the story goes on.
-    """
-    found: set[str] = set()
-    for feature in plan.features:
-        cut = feature.cut
-        if cut is None or cut.kind != "at_break" or feature.item_id not in printed:
-            continue
-        found.add(feature.item_id)
-    return found
-
-
-def printed_cut_ends(paper: PagePlan) -> dict[str, int]:
-    """The words one composed frame decided, per cut story: each body's printed end block.
-
-    The print frame composes first and states what every later frame lays out (ruling D134:
-    "the print frame decides the words; every later frame lays out the same words"). It is the
-    same number `PrintedBody.end_block` records, so the reader, the critic and the next frame
-    read one figure.
-    """
-    return {item_id: body.end_block for item_id, body in paper.printed_bodies.items()}
-
-
-def mark_cut_stories(paper: PagePlan, plan: EditorialPlan, style: Style) -> PagePlan:
-    """Put the story's end mark on the last line of every read the paper prints in part.
-
-    The mark is a field of the last body primitive, never an item of its own: the pour cannot
-    take the words and leave the mark, and a column that is exactly full still prints it.
-    """
-    mark = look(style, plan.inputs.preset.time)
-    if mark is None:
-        return paper
-    cut = continuing_reads(plan, paper.printed_bodies)
-    if not cut:
-        return paper
-    # The story closes on ONE page: the last page its own paragraphs print on.
-    closing: dict[str, int] = {}
-    for page in paper.pages:
-        for primitive in page.primitives:
-            if primitive.item_id in cut and (primitive.group_id or "").startswith("body:"):
-                closing[primitive.item_id] = page.n
-    pages: list[Page] = []
-    for page in paper.pages:
-        primitives = list(page.primitives)
-        last: int | None = None
-        for index, primitive in enumerate(primitives):
-            if (
-                primitive.type == "text"
-                and primitive.item_id in cut
-                and closing.get(primitive.item_id) == page.n
-                and (primitive.group_id or "").startswith("body:")
-            ):
-                last = index
-        if last is not None:
-            primitives[last] = _closed(primitives[last], mark)
-        pages.append(page.model_copy(update={"primitives": primitives}))
-    return paper.model_copy(update={"pages": pages})
-
-
-def _closed(primitive: Primitive, mark: EndMark) -> Primitive:
-    """One primitive with the mark on its last line."""
-    return primitive.model_copy(update={"end_mark": mark})
-
 
 # --------------------------------------------------------------------------- the read's close
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
@@ -194,16 +127,6 @@ class _Settled:
 
 #: How many holes' orders are measured whole (4! = 24); more keep the sorted order.
 POOL_ORDERS_MAX = 4
-
-
-class _Hole(TypedDict):
-    """What a page's foot keeps for the ration: its story, its ink's depth and the offers."""
-
-    story: str
-    top: int | float
-    share: float
-    coda: list[Primitive]
-    own: list[Primitive]
 
 
 @dataclass
@@ -309,9 +232,15 @@ def fill_last_page(
     offer or refusal leaves a `page_end.*` reason naming the fact that decided it.
     """
     shape = style.pages.shape(plan.inputs.preset.time)
-    if not page_end_marks(paper):
-        return paper
     frame = next(one for one in style.frames if one.frame_id == paper.frame_id)
+    # A hole is a page whose run has ended, whether or not it printed a mark (owner): a page
+    # that closes with a trailing rule and no body under it, or with a foot gap past the
+    # shape's `band_min_share`, is a hole even when no cut read closed on it. This measure only
+    # answers "is there anything to do at all"; `page_hole_entries` below measures again on the
+    # balanced paper, which is the one the ladder serves.
+    offered = page_holes(paper, frame, shape.band_min_share)
+    if not offered and not page_end_marks(paper):
+        return paper
     foot = frame.height_px - frame.margin_bottom_px
     width = frame.width_px - frame.margin_left_px - frame.margin_right_px
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
@@ -325,7 +254,7 @@ def fill_last_page(
     }
     # 2-3. The furniture and the own offer: every read that closed on its mark gets its coda
     #      line, then its own picture when the page still keeps more than the floor's air.
-    holes: dict[int, _Hole] = {}
+    holes: dict[int, Hole] = {}
     room: dict[int, tuple[int, int, int]] = {}  # page -> (left, width, top) of a column's room
     reasons: list[Reason] = [*balance_reasons]
     for page in paper.pages:
@@ -450,22 +379,36 @@ def fill_last_page(
                 )
         holes[page.n] = {
             "story": story,
+            "owner": story,
+            "offers": desk_offer_ids(plan.desks, story) if plan.desks else None,
+            "picture": any(
+                primitive.type == "picture" and primitive.item_id == story
+                for primitive in page.primitives
+            ),
             "top": content_top,
             "share": max(0, foot - content_top) / max(1, foot),
             "coda": coda,
             "own": own,
         }
+    # 3b. **A page whose run has ended is a hole** (owner): a briefing desk leaves its last page
+    #     under a closing rule with nothing to put there, and no cut read closed on it, so the
+    #     mark-based loop above never saw it. It has no read of its own, so balance, the coda and
+    #     the article's own picture have nothing to offer: the band ladder is asked, and the air
+    #     the page keeps is stated like any other choice. What it may be offered is its own
+    #     desk's unprinted material, and never a story the paper already prints.
+    by_number = {one.n: one for one in paper.pages}
+    for number, hole in page_hole_entries(paper, plan, frame, shape.band_min_share, foot).items():
+        holes.setdefault(number, hole)
     # 4. The ration: every hole that can take a band is measured first, and the offers that
     #    make their page legal are spent before the ones that only shrink a hole; then the
     #    edition cap and the spread gap decide. The largest hole is not automatically first:
     #    a band that cannot fill a page is no better than the page's own air (D221).
     candidates: list[tuple[int, BandChoice, float, list[Reason], _Column | None, float]] = []
     used_forms: set[str] = set()
-    by_number = {one.n: one for one in paper.pages}
 
     def band_for(
         number: int,
-        story: str,
+        owner: str,
         share: float,
         top: int,
         avoid: frozenset[str] | set[str],
@@ -483,15 +426,11 @@ def fill_last_page(
                 facts,  # type: ignore[arg-type]
                 min_blurb_chars=shape.blurb_min_chars,
                 words=words,
-                eligible_ids=desk_offer_ids(plan.desks, story) if plan.desks else None,
+                eligible_ids=holes[number]["offers"],
             )
             if item_id in facts and item_id not in avoid
         ]
-        page = by_number[number]
-        has_picture = column is not None or any(
-            primitive.type == "picture" and primitive.item_id == story
-            for primitive in page.primitives
-        )
+        has_picture = column is not None or holes[number]["picture"]
         return choose_band(
             style,
             shape,
@@ -499,7 +438,7 @@ def fill_last_page(
             cuts,  # type: ignore[arg-type]
             facts,  # type: ignore[arg-type]
             pool,
-            story=story,
+            story=owner,
             page=number,
             page_has_picture=has_picture,
             share=share,
@@ -512,23 +451,28 @@ def fill_last_page(
     for number in sorted(holes, key=lambda one: -holes[one]["share"]):
         if by_number[number].air:
             continue
-        story = str(holes[number]["story"])
+        owner = str(holes[number]["owner"])
         share = holes[number]["share"]
         top = int(holes[number]["top"])
         name = shape.name or shape.default_name
         if shape.band_max <= 0:
-            reasons.append(_rationed(story, number, share, shape, "no_family", name))
+            reasons.append(_rationed(owner, number, share, shape, "no_family", name))
             continue
         if share < shape.band_min_share:
-            reasons.append(_rationed(story, number, share, shape, "hole_too_small", name))
+            reasons.append(_rationed(owner, number, share, shape, "hole_too_small", name))
             continue
         if share > shape.band_max_share:
-            reasons.append(_rationed(story, number, share, shape, "hole_too_large", name))
+            reasons.append(_rationed(owner, number, share, shape, "hole_too_large", name))
             continue
-        choice, causes = band_for(number, story, share, top, frozenset())
+        if holes[number]["offers"] is not None and not holes[number]["offers"]:
+            # Nothing of this page's own is left unprinted: the air is all it has to state, and
+            # the band is never asked to choose from a pool the page cannot spend.
+            reasons.append(_rationed(owner, number, share, shape, "no_material", name))
+            continue
+        choice, causes = band_for(number, owner, share, top, frozenset())
         if choice is None:
             reasons.extend(causes)
-            reasons.append(_rationed(story, number, share, shape, "no_form_fits", name))
+            reasons.append(_rationed(owner, number, share, shape, "no_form_fits", name))
             continue
         # The air the page keeps is the room the band leaves, wherever it stands: a band
         # anchored to the foot slides down and leaves its gap above it, so it is not "legal"
@@ -540,7 +484,7 @@ def fill_last_page(
     # height, never over the picture. These asks stand in the same list as the foot bands, so
     # the pool is spent where it makes a page legal first (the pool is the budget, GAP-78).
     for number, (left, column_width, column_top) in room.items():
-        story = str(holes[number]["story"])
+        owner = str(holes[number]["owner"])
         px = foot - column_top - KICKER_AIR_PX
         # The windows are shares of the page: a column's room is its area over the page's.
         area = column_width / max(1, width)
@@ -548,7 +492,7 @@ def fill_last_page(
         if share < shape.band_min_share or share > shape.band_max_share:
             continue
         column = _Column(left, column_width, column_top, px)
-        choice, causes = band_for(number, story, share, column_top, frozenset(), column=column)
+        choice, causes = band_for(number, owner, share, column_top, frozenset(), column=column)
         reasons.extend(causes if choice is None else [])
         if choice is None:
             continue
@@ -569,7 +513,7 @@ def fill_last_page(
         if key not in memo:
             memo[key] = band_for(
                 number,
-                str(holes[number]["story"]),
+                str(holes[number]["owner"]),
                 holes[number]["share"],
                 column.top if column else int(holes[number]["top"]),
                 taken,
@@ -583,7 +527,7 @@ def fill_last_page(
         state = _Settled(air=sum(one[5] for one in candidates))
         for index in order:
             number, choice, _, causes, column, _need = candidates[index]
-            story = str(holes[number]["story"])
+            owner = str(holes[number]["owner"])
             share = holes[number]["share"]
             name = shape.name or shape.default_name
             if state.taken.intersection(choice.stories):
@@ -594,7 +538,7 @@ def fill_last_page(
                 if choice is None:
                     state.reasons.extend(causes)
                     state.reasons.append(
-                        _rationed(story, number, share, shape, "stories_taken", name)
+                        _rationed(owner, number, share, shape, "stories_taken", name)
                     )
                     continue
             state.reasons.extend(causes)
@@ -603,19 +547,19 @@ def fill_last_page(
                 state.sides[number] = (column.left, column.top)
             elif len(state.chosen) >= ration:
                 state.reasons.append(
-                    _rationed(story, number, share, shape, "edition_rationed", name)
+                    _rationed(owner, number, share, shape, "edition_rationed", name)
                 )
                 continue
             elif any(abs(number - other) <= shape.band_spread_gap for other in state.chosen):
                 state.reasons.append(
-                    _rationed(story, number, share, shape, "neighbouring_spread", name)
+                    _rationed(owner, number, share, shape, "neighbouring_spread", name)
                 )
                 continue
             else:
                 state.chosen.append(number)
             state.choices[number] = choice
             state.reasons.append(
-                form_reason(story, number, share, choice.form, choice.cause, shape)
+                form_reason(owner, number, share, choice.form, choice.cause, shape)
             )
             state.taken.update(choice.stories)
             state.forms.add(choice.form)
@@ -655,7 +599,7 @@ def fill_last_page(
         primitives.extend(closing["coda"])
         primitives.extend(closing["own"])
         choice = choices.get(page.n)
-        if choice is None and not closing["own"]:
+        if choice is None and not closing["own"] and closing["story"]:
             # No offer took this page: the coda moves into the calm field it leaves, centred,
             # so the air is the page's rest and not a hole the reader cannot name. The field
             # is page-wide, so it may begin below the deepest ink on either column, never
@@ -707,7 +651,16 @@ def fill_last_page(
         )
         air = (foot - deepest) / max(1, foot)
         if air > shape.empty_floor:
-            reasons.append(designed_air(str(closing["story"]), page.n, air))
+            reasons.append(
+                designed_air(
+                    str(closing["owner"]),
+                    page.n,
+                    air,
+                    # A page with no read has no mark to set in the field: it states the air it
+                    # keeps, without claiming a close it never had.
+                    mark="end" if closing["story"] else "none",
+                )
+            )
     order = [
         PrimitiveRef(page_n=page.n, index=index)
         for page in pages
@@ -715,13 +668,3 @@ def fill_last_page(
     ]
     filled = paper.model_copy(update={"pages": pages, "reading_order": order})
     return filled.model_copy(update={"findings": [*filled.findings, *reasons]})
-
-
-def page_end_marks(paper: PagePlan) -> list[tuple[int, str]]:
-    """The reads that closed on their mark, with the page each closed on."""
-    found: list[tuple[int, str]] = []
-    for page in paper.pages:
-        for primitive in page.primitives:
-            if primitive.end_mark is not None and primitive.item_id:
-                found.append((page.n, primitive.item_id))
-    return found

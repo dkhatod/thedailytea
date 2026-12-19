@@ -12,7 +12,7 @@ from collections.abc import Sequence
 
 from . import compose_page
 from .blocks import Part
-from .columns import Item, fill_column
+from .columns import Item, fill_column, spans_columns
 from .fits import share_gaps, share_px
 from .pour_membership import _feature_printed, _rundown_row_id, own_end
 from .pour_state import _PourState, _Taken
@@ -39,12 +39,25 @@ class _PourFill(_PourState):
         placed: list[list[Item]] = []
         index = start
         for column in range(len(self.column_widths)):
-            fill = fill_column(pending, index, height, loose=column == 0)
+            # A spanning item ends the fill: columns take only what stands before
+            # it, and the pour writes it as a band of its own (`_place`).
+            span_at = next(
+                (
+                    at
+                    for at in range(index, len(pending))
+                    if spans_columns(pending[at], self.column_widths)
+                ),
+                len(pending),
+            )
+            fill = fill_column(pending[:span_at], index, height, loose=column == 0)
             index = fill.next_index
             placed.append(list(fill.items))
             pending[index:index] = list(fill.held)
+            if index < len(pending) and spans_columns(pending[index], self.column_widths):
+                break
             if fill.held:
                 continue
+        placed.extend([] for _ in range(len(self.column_widths) - len(placed)))
         return _Taken(placed, index, sum(1 for column in placed for _ in column))
 
     def _level(self, items: Sequence[Item], start: int, limit: int) -> _Taken | None:

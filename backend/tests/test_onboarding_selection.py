@@ -18,11 +18,15 @@ async def test_selection_unlinks_only_unselected_sources_from_this_paper(monkeyp
     await onboarding_setup.apply_initial_source_selection(
         session, user_id=user_id, profile_id=profile_id, shown={keep, drop}, selected={keep}
     )
-    session.execute.assert_awaited_once()
-    assert session.execute.await_args.args[1] == {
+    # One unlink writer (LibraryRepository.remove_links): lock the paper,
+    # close the episode, delete the link — in that order, same transaction.
+    calls = session.execute.await_args_list
+    assert len(calls) == 3
+    assert "DELETE FROM profile_sources" in str(calls[-1].args[0])
+    assert calls[-1].args[1] == {
         "user_id": user_id,
         "profile_id": profile_id,
-        "source_id": drop,
+        "ids": [drop],
     }
 
 
@@ -45,8 +49,9 @@ async def test_newly_added_sources_not_shown_are_left_alone(monkeypatch) -> None
     await onboarding_setup.apply_initial_source_selection(
         session, user_id=user_id, profile_id=profile_id, shown={shown}, selected=set()
     )
-    session.execute.assert_awaited_once()
-    assert session.execute.await_args.args[1]["source_id"] == shown
+    calls = session.execute.await_args_list
+    assert len(calls) == 3
+    assert calls[-1].args[1]["ids"] == [shown]
 
 
 @pytest.mark.parametrize("already_onboarded", [False, True])

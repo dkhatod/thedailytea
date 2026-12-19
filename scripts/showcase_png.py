@@ -273,7 +273,7 @@ def compose(name: str, frame_id: str = "") -> tuple[dict[str, Any], str]:
 def compose_definition(
     definition: dict[str, Any], frame_id: str = ""
 ) -> tuple[dict[str, Any], str]:
-    """One showcase definition (in memory) as the bundle: the knob's own entry point."""
+    """One showcase definition (in memory) as the bundle: the parameter's own entry point."""
     name = str(definition.get("name", "showcase"))
     style = _style_with(definition)
     base = one_day_edition(definition["base"], directory=CORPUS / "measured", desks=True)

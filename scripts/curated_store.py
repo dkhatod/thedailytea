@@ -1,8 +1,8 @@
 """Two read-only questions about the dev store that a script beside the engine asks.
 
-`nightly_export.py` and `refetch_predating.py` both need to know where the store is (`.env`)
+`refetch_predating.py` needs to know where the store is (`.env`)
 and when each stored version was written — the clock is what makes "this version predates the
-field" a fact instead of a guess (`app/curated/facts/predates.py`). One module, two hosts, and
+field" a fact instead of a guess (`app/curated/facts/predates.py`). One module, one host, and
 no second copy of the `.env` parse.
 
 Neither function writes, and neither reads item text: an id and a timestamp, nothing else.

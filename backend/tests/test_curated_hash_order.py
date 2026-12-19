@@ -10,33 +10,43 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
+from app.curated.dev.review import CORPUS
+
 ROOT = Path(__file__).resolve().parents[2]
 
 #: The private captures the probe composes; absent on any machine without `harness-local/`.
-CORPUS = ROOT / "harness-local" / "corpus" / "real"
 
 requires_corpus = pytest.mark.skipif(
     not CORPUS.is_dir(),
     reason="the private corpus is absent; harness-local/ is untracked",
 )
 
+# Measured on the present corpus (see `slow` below): loading every captured day to use
+# two peaked at ~1.7 GB in each subprocess, while `one_day_plans` for just these two
+# days peaks at ~0.64 GB and prints identical digests, plans and pools included.
 PROBE = """
 import hashlib
 from app.curated.critic.rhythm import score
-from app.curated.dev.review import real_day_plans
+from app.curated.dev.review import one_day_plans
 from app.curated.flow import compose, cuts_for
 from app.curated.styles import load_style
 
-days = ("live-2026-11-16-desks", "heavy-2026-11-14-desks")
+days = (
+    ("live-2026-11-16-desks", "live-2026-11-16"),
+    ("heavy-2026-11-14-desks", "heavy-2026-11-14"),
+)
 frames = ("a4", "phone")
 style = load_style()
 cuts = cuts_for(style)
-for name, plan, pool in real_day_plans():
-    if name not in days:
+for name, base in days:
+    try:
+        _named, plan, pool = one_day_plans(base, desks=True)[0]
+    except FileNotFoundError:
         continue
     facts = {item.item_id: item for item in pool}
     for frame in frames:
@@ -70,9 +80,15 @@ def _frame_digests(seed: int) -> str:
     return result.stdout
 
 
+# Compose is the cost, not the judge (~1-2% of it) or the style load (~0s): one seed
+# composes both days in both frames in ~70s, mostly the large live day. The two seeds
+# are independent processes, so they run concurrently: same digests, half the wall.
+# ~70s with the corpus present belongs in the `slow` lane, not `verify-fast`.
 @requires_corpus
+@pytest.mark.slow
 def test_two_hash_seeds_print_the_same_paper() -> None:
     """The item order the paper prints must not depend on a process's hash seed."""
-    first, second = _frame_digests(0), _frame_digests(1)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first, second = executor.map(_frame_digests, (0, 1))
     assert first, "the corpus is absent, so no frame was composed"
     assert first == second, f"seed 0:\n{first}seed 1:\n{second}"

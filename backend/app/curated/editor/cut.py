@@ -13,25 +13,14 @@ from typing import Literal
 from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.minutes import WordAtom, printed_atom_words
-from app.curated.facts.body_text import legal_start
+from app.curated.facts.body_index import body_index
 from app.curated.facts.breaks import state_breaks
+from app.curated.facts.once import once
 
 #: A break is a good ending when it closes a thought, opens the next section or was
 #: put there by the author. A break that trails off or hangs a list open is not one.
 GOOD_ENDING_CODES = frozenset({"author_divider", "ends_thought", "before_subhead", "topic_shift"})
 BAD_ENDING_CODES = frozenset({"ends_ellipsis", "open_quote"})
-
-
-def body_atom(item: ItemFacts, index: int) -> WordAtom:
-    """The one body atom for a source block, with its role, kind and group."""
-    block = item.body[index]
-    return WordAtom(
-        words=block.words or 0,
-        role="body",
-        block_kind=block.kind,
-        group_id=f"body:{index}",
-    )
 
 
 def body_words(item: ItemFacts, upto: int | None = None) -> int:
@@ -41,20 +30,12 @@ def body_words(item: ItemFacts, upto: int | None = None) -> int:
     (a username list, a `TL;DR:` summary) is not the article, so no cut prices it and no
     byline states its minutes (M2, ruling 30 Nov 2026).
     """
-    end = len(item.body) if upto is None else min(upto + 1, len(item.body))
-    start = legal_start(item.body)
-    return printed_atom_words(
-        [body_atom(item, index) for index in range(start, end)], body_only=True
-    )
+    return body_index(item).words(upto)
 
 
 def paragraphs(item: ItemFacts, upto: int | None = None) -> int:
     """Word-bearing paragraphs in the prefix a cut would print, past the head chrome."""
-    end = len(item.body) if upto is None else min(upto + 1, len(item.body))
-    start = legal_start(item.body)
-    return sum(
-        block.kind == "paragraph" and (block.words or 0) > 0 for block in item.body[start:end]
-    )
+    return body_index(item).paragraphs(upto)
 
 
 def cut_candidates(
@@ -73,8 +54,9 @@ def cut_candidates(
         return ()
     if item.unrecoverable is not None or not item.body:
         return ()
-    total = body_words(item)
-    start = legal_start(item.body)
+    index = body_index(item)
+    total = index.total
+    start = index.start
     out: list[BodyCut] = []
     for break_ in state_breaks(
         item.body,
@@ -84,9 +66,9 @@ def cut_candidates(
         end = break_.after_block
         if end < start:
             continue
-        words = body_words(item, end)
+        words = index.words(end)
         codes = {one.code for one in break_.reasons}
-        if words < rule.min_printed_words or paragraphs(item, end) < rule.min_printed_paragraphs:
+        if words < rule.min_printed_words or index.paragraphs(end) < rule.min_printed_paragraphs:
             continue
         limit = rule.lead_page_fit_words if role == "lead" else rule.page_fit_words
         if words > limit:
@@ -122,15 +104,36 @@ def choose_cut(
     *,
     role: Literal["featured", "lead"] = "featured",
 ) -> BodyCut | None:
-    """This editor's one decision: full when it fits a page, else an ordered cut."""
+    """This editor's one decision: full when it fits a page, else an ordered cut.
+
+    One body has one answer per rule and role, so the compose asks once: the selector, the
+    desk ledger, the direction and the feature's own cut price the same item through this
+    call, and a 4,463-item paper asked it 208,793 times (evidence/press-speed/compose-counts).
+    """
+    return once(
+        item,
+        ("cut", rule, words_per_minute, role),
+        lambda: _choose_cut(item, rule, words_per_minute, role=role),
+    )
+
+
+def _choose_cut(
+    item: ItemFacts,
+    rule: CutRule,
+    words_per_minute: int,
+    *,
+    role: Literal["featured", "lead"] = "featured",
+) -> BodyCut | None:
+    """The cut itself: read the body once and state the ending the rule admits."""
     if item.length_issue is not None:
         return None
     if item.text_extent != "full" or item.unrecoverable is not None or not item.body:
         return None
     length = item.length.value if item.length is not None else 0
-    total = body_words(item)
+    index = body_index(item)
+    total = index.total
     if length <= rule.full_print_max_minutes or total <= rule.min_printed_words:
-        start = legal_start(item.body)
+        start = index.start
         return BodyCut(
             kind="full",
             start_block=start,
