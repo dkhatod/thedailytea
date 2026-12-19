@@ -2345,7 +2345,7 @@
     "land_obligations": {
       "role": "library",
       "owner": "landing",
-      "lines": 671,
+      "lines": 680,
       "callers": {
         "make": [],
         "scripts": [
@@ -2406,7 +2406,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 440,
+      "lines": 532,
       "callers": {
         "make": [],
         "scripts": [
@@ -4926,6 +4926,7 @@
           "scripts/tests/test_land_check.py",
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_landing_obligations.py",
+          "scripts/tests/test_landing_receipt_evidence.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",

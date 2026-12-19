@@ -2258,10 +2258,10 @@
    ]
   },
   "tip-audit": {
-   "total": 74,
+   "total": 75,
    "code": 40,
    "docs": 7,
-   "tests": 26,
+   "tests": 27,
    "records": 1,
    "code_files": [
     ".github/workflows/verify.yml",
@@ -2318,6 +2318,7 @@
     "scripts/tests/test_land_train_derived_docs.py",
     "scripts/tests/test_land_train_refusals.py",
     "scripts/tests/test_landing_obligations.py",
+    "scripts/tests/test_landing_receipt_evidence.py",
     "scripts/tests/test_parameter_proofs.py",
     "scripts/tests/test_projection_census_consumers.py",
     "scripts/tests/test_projection_quotes.py",
