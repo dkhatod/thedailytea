@@ -28,6 +28,8 @@ IDENTITY = "[user]\n\tname = Harness Test\n\temail = harness@example.com\n"
 #: faulthandler dumps its stack at 60 s. `slow` is the explicit allowance.
 #: `TDTOBS_TEST_TIMEOUT_SECONDS` is an internal probe override, not a reader setting.
 DEFAULT_TIMEOUT_S = 300.0
+# why: 1.59x the 566 s worst measured slow test, inside the 1200 s owner cap · harness/test owner
+SLOW_TIMEOUT_S = 900.0
 
 # --- a stuck test says which test it is ---------------------------------------
 #
@@ -226,11 +228,16 @@ def pytest_unconfigure(config: pytest.Config) -> None:
     _WATCHDOG.update(stop=None, thread=None)
 
 
+def _is_slow(item: pytest.Item) -> bool:
+    """The one `slow` predicate: the SIGALRM exemption and the longer body deadline share it."""
+    return item.get_closest_marker("slow") is not None
+
+
 def _no_timeout_reason(item: pytest.Item, seconds: float) -> str | None:
     """Why this node gets no per-test SIGALRM alarm, or None when it is armed."""
     if seconds <= 0:
         return f"TDTOBS_TEST_TIMEOUT_SECONDS={seconds:g}"
-    if item.get_closest_marker("slow"):
+    if _is_slow(item):
         return "slow"
     if threading.current_thread() is not threading.main_thread():
         return "not the main thread"
@@ -287,10 +294,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     reasons = ", ".join(sorted(set(_EXEMPT.values())))
     shown = ", ".join(nodes[:3]) + (f" +{len(nodes) - 3} more" if len(nodes) > 3 else "")
     plural = "node" if len(nodes) == 1 else "nodes"
+    other = session.config.getini("timeout")
     lines = [
         f"timeout guard: {len(nodes)} {plural} ran with no per-test alarm ({reasons}): {shown}",
-        "timeout guard: pytest-timeout's 300 s body deadline still applies; the 60 s stack "
-        "dump still names the node.",
+        f"timeout guard: pytest-timeout still bounds the body ({SLOW_TIMEOUT_S:g} s for slow "
+        f"items, {other} s otherwise); the 60 s stack dump still names the node.",
     ]
     if session.config.option.verbose > 0:
         lines += [f"timeout guard:   {nodeid} - {_EXEMPT[nodeid]}" for nodeid in nodes]
@@ -393,6 +401,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     A ledger that cannot be read refuses the run instead of being ignored. Ignoring it would
     un-quarantine everything quietly, which is the one failure direction that hides a flake.
     """
+    for item in items:
+        if _is_slow(item):
+            item.add_marker(pytest.mark.timeout(SLOW_TIMEOUT_S))
     quarantine = _quarantine()
     try:
         ledger = quarantine.read()

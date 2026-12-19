@@ -26,30 +26,21 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / ".cache" / "pytest-hang-guard-probe"
 
 
-def _run(source: str, *args: str, alarm: str = "0") -> subprocess.CompletedProcess[str]:
+def _run(
+    source: str, *args: str, alarm: str = "0", extra: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run one probe file with the shipped ini, plus `args` (a `-o` override)."""
     PROBE.mkdir(parents=True, exist_ok=True)
     (PROBE / "test_probe.py").write_text(source)
+    selection = ["test_probe.py"]
+    for name, text in (extra or {}).items():
+        (PROBE / name).write_text(text)
+        selection.append(name)
     env = {**os.environ, "TDTOBS_TEST_TIMEOUT_SECONDS": alarm}
 
     # `args` come from the test bodies below, never from a reader or the network.
     return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "pytest", "-q", *args, "test_probe.py"],
-        cwd=PROBE,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-
-
-def _run_files(files: dict[str, str], *args: str, alarm: str = "0") -> subprocess.CompletedProcess[str]:
-    PROBE.mkdir(parents=True, exist_ok=True)
-    for name, source in files.items():
-        (PROBE / name).write_text(source)
-    env = {**os.environ, "TDTOBS_TEST_TIMEOUT_SECONDS": alarm}
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "pytest", "-q", *args, *files],
+        [sys.executable, "-m", "pytest", "-q", *args, *selection],
         cwd=PROBE,
         env=env,
         capture_output=True,
@@ -121,27 +112,26 @@ def test_an_unmarked_test_is_stopped_at_the_configured_deadline() -> None:
 
 def test_two_workers_with_loadfile_keep_the_slow_allowance() -> None:
     """`-n 2 --dist loadfile` must not lose the slow marker on a worker."""
-    result = _run_files(
-        {
-            "test_marked.py": (
-                "import time\n\nimport pytest\n\n"
-                "@pytest.mark.slow\ndef test_marked_sleeps_past_the_deadline():\n    time.sleep(2.2)\n"
-            ),
-            "test_fast.py": "def test_fast():\n    assert True\n",
-        },
+    result = _run(
+        "import time\n\nimport pytest\n\n"
+        "@pytest.mark.slow\ndef test_marked_sleeps_past_the_deadline():\n"
+        "    time.sleep(2.2)\n",
         "-n",
         "2",
         "--dist",
         "loadfile",
         "-o",
         "timeout=1",
+        extra={"test_fast.py": "def test_fast():\n    assert True\n"},
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_the_slow_deadline_is_fifteen_minutes() -> None:
     """900 s is 1.59x the worst measured 566.19 s slow corpus test, inside the 1200 s owner cap."""
-    spec = importlib.util.spec_from_file_location("root_conftest_timeout_policy", ROOT / "conftest.py")
+    spec = importlib.util.spec_from_file_location(
+        "root_conftest_timeout_policy", ROOT / "conftest.py"
+    )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

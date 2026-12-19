@@ -97,7 +97,10 @@ is not a loss), a hunk present but semantically undone, a squash landing whose l
 receipt are unchanged; this weakens nothing and replaces no receipt. **What it cannot see:** the walls and the
 report page (commit-pinned, 150–280 s — the lander's refresh step), the whole suite when the selector falls
 back, attributes more than 25 test files, or exceeds the 240 s owning-tests stage budget (it prints
-`skipped` and names the count or the budget), sabotage, and the frontend suites. **Order matters:** commit the resolution, *then* re-derive, because a pin derived from an
+`skipped` and names the count or the budget), sabotage, and the frontend suites. Owning-tests
+selects through `verify_changed`, so a slow-marked corpus test it picks keeps `conftest.py`'s 900 s
+`pytest-timeout` body deadline ([test timeouts](../testing-and-deployment.md)); the 240 s precheck
+budget and the 1200 s owner-tests cap remain the outer bounds. **Order matters:** commit the resolution, *then* re-derive, because a pin derived from an
 uncommitted edit records the day before the commit and drifts the moment it lands.
 
 ## The whole-suite receipt, and what it costs

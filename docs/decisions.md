@@ -339,3 +339,15 @@ was considered and rejected (cpu_s +4 %). Unchanged on the owner's instruction: 
 `TIMEOUT 600`, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and the backend job's
 `timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves 40 min tight is
 a follow-up, not edited here.
+
+**Provisional — `slow`-marked tests get a 900 s `pytest-timeout` body deadline, not 300 s (19 December
+2026).** The default 300 s body deadline killed honest `slow` corpus tests:
+`test_curated_rhythm_corpus_order.py`'s order test measured 334.1 s (audit), 433.72 s (lane),
+504.81 s (pre-patch) and 566.19 s (reviewer under load), and `test_curated_video_credit` 220.7 s.
+Root `conftest.py` now applies a 900 s `pytest-timeout` marker to `slow`-marked items (1.59× the
+worst measured, inside `land_check`'s 1200 s owner-tests cap) through the same `slow` predicate that
+exempts them from the 300 s SIGALRM alarm; unmarked items keep `pyproject.toml`'s 300 s. Outer bounds
+are unchanged: `make tests`/`verify-changed`'s 600 s memguard selection cap, `land_check`'s 1200 s
+owner-tests cap, `land-suite`'s 3600 s pytest child and the CI jobs' 35/40 min. Reproduced with a
+2 s slow probe under `-o timeout=1` (passes; an unmarked 2 s probe fails). **Provisional** until a
+slow test approaches 900 s or an owner revisits the 600 s memguard cap.
