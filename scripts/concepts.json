@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 221,
+   "consumers": 222,
    "lines": 207
   },
   {
@@ -1618,6 +1618,16 @@
    "lines": 52
   },
   {
+   "name": "PictureCapacity",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/picture_facts.py",
+   "symbol": "PictureCapacity",
+   "area": "backend/curated",
+   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
+   "consumers": 22,
+   "lines": 90
+  },
+  {
    "name": "compose",
    "kind": "function",
    "path": "backend/app/curated/flow/book.py",
@@ -1646,16 +1656,6 @@
    "purpose": "Words the paper prints, and the ledger numbers those words state.",
    "consumers": 21,
    "lines": 11
-  },
-  {
-   "name": "PictureCapacity",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/picture_facts.py",
-   "symbol": "PictureCapacity",
-   "area": "backend/curated",
-   "purpose": "What the picture can hold: pixels, shape, focus and the quiet map from one decode.",
-   "consumers": 21,
-   "lines": 90
   },
   {
    "name": "Primitive",
@@ -2818,6 +2818,16 @@
    "lines": 19
   },
   {
+   "name": "aspect_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/picture_width.py",
+   "symbol": "aspect_of",
+   "area": "backend/curated",
+   "purpose": "A picture's shape: what its facts state, else its kind's style row (§5a).",
+   "consumers": 5,
+   "lines": 13
+  },
+  {
    "name": "box_of",
    "kind": "function",
    "path": "backend/app/curated/flow/pieces.py",
@@ -3316,16 +3326,6 @@
    "purpose": "Drawn width of one line, from the shipped font's own advances.",
    "consumers": 4,
    "lines": 4
-  },
-  {
-   "name": "aspect_of",
-   "kind": "function",
-   "path": "backend/app/curated/flow/picture_width.py",
-   "symbol": "aspect_of",
-   "area": "backend/curated",
-   "purpose": "A picture's shape: what its facts state, else its kind's style row (§5a).",
-   "consumers": 4,
-   "lines": 13
   },
   {
    "name": "canonical_id",
@@ -5635,7 +5635,7 @@
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
    "consumers": 2,
-   "lines": 463
+   "lines": 462
   },
   {
    "name": "_Taken",
