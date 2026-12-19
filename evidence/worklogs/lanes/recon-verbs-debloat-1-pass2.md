@@ -69,7 +69,7 @@ See the report; owning tests `test_adoption`, `test_owns`, `test_measure`, `test
 `test_lanes_claim_verbs`, `test_script_cli_imports`. Walls: parameter-proofs **17/17**,
 scenarios 49, parity 77, sabotage **69/69 BITE**. `vocab.py` 0 red, `log-lint` 0 red,
 `rederive.py` every pin matches, `context_map.py --check` green at the final tip. Final
-`log-lint`: §10 219 enforced, LOG 221 enforced, 0 red; `tip-audit --require-tip`: 92/93 (the one
+`log-lint`: §10 219 enforced, LOG 221 enforced, 0 red; `tip-audit --require-tip`: 91/92 (the one
 red is the lander's `suite green` receipt, absent on a lane), all four walls green at the stamp.
 `make verify-changed BASE=8b4a44baa` selects 1014 nodes: one bounded call reached 902/1014 in
 510 s with no failure printed and was stopped at the call ceiling; a detached rerun was still
