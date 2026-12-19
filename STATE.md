@@ -22,11 +22,11 @@
      `land_obligations.corpus_skips` routes rows through `skip_guard.corpus_skipped(rows,
      markers)` with the ledger's `skip_markers` (so `open corpus` never counts). `skip_guard.py`
      adds `CORPUS_RE`, `is_corpus_guard`, `corpus_skipped(rows, markers=None)`. Merge steps and
-     exact trial-merge conflicts are in `docs/harness/LANDING.md`: 19 conflicts vs
+     exact trial-merge conflicts are in `docs/harness/LANDING.md`: 18 conflicts vs
      `lane/corpus-quality-gate-1` (`28862f65`; adds `land_rows.py`, `skip_guard.py`,
-     `test_skip_guard.py`, `test_land_check.py`, `test_land_suite_scope.py`, `LANDING.md`) and
-     15 vs `land/land-79` (`03e32b06a`; includes `land_check.py`, `harness/scripts.toml`,
-     derived; not `land_rows.py`).
+     `test_skip_guard.py`, `test_land_check.py`, `test_land_suite_scope.py`, `LANDING.md`;
+     census auto-merges after final rederive) and 15 vs `land/land-79` (`03e32b06a`; includes
+     `land_check.py`, `harness/scripts.toml`, derived; not `land_rows.py`).
 - Split new tests into `scripts/tests/test_landing_receipt_evidence.py` (248 lines) to keep
   `test_landing_obligations.py` under the 700-line ceiling; updated fixture repos in
   `test_land_check_red.py` and `test_land_suite_selection.py` with precheck evidence.

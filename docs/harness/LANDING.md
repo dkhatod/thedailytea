@@ -207,13 +207,14 @@ ledger marker is not a corpus skip. Merge steps with `lane/corpus-quality-gate-1
 marker filter is this lane's), keep `land_rows.skipped_rows` + `land_obligations.corpus_skips`
 as the fail-closed/route pair, delete the corpus lane's fail-soft `land_rows.corpus_skipped`,
 and rederive (`scripts/context_map.py --write`, `scripts/rederive.py`). Trial-merge conflicts
-measured at this tip: 19 files against `lane/corpus-quality-gate-1` (STATE.md,
+measured at this tip: 18 files against `lane/corpus-quality-gate-1` (STATE.md,
 docs/concepts.md, docs/harness/LANDING.md, docs/projection-layer-design.md,
-evidence/context-map.json, evidence/projection/census.json, harness/report/report.html,
-harness/report/report.md, harness/scripts.toml, scripts/concepts.json, scripts/land_check.py,
-scripts/land_rows.py, scripts/scripts_inventory.json, scripts/skip_guard.py,
-scripts/tests/test_check_sizes_write_tree.py, scripts/tests/test_land_check.py,
-scripts/tests/test_land_suite_scope.py, scripts/tests/test_skip_guard.py, scripts/tip_stamps.json)
+evidence/context-map.json, harness/report/report.html, harness/report/report.md,
+harness/scripts.toml, scripts/concepts.json, scripts/land_check.py, scripts/land_rows.py,
+scripts/scripts_inventory.json, scripts/skip_guard.py, scripts/tests/test_check_sizes_write_tree.py,
+scripts/tests/test_land_check.py, scripts/tests/test_land_suite_scope.py,
+scripts/tests/test_skip_guard.py, scripts/tip_stamps.json; `evidence/projection/census.json`
+auto-merges after the final rederive)
 and 15 against `land/land-79` (`03e32b06a`): STATE.md, docs/concepts.md,
 docs/projection-layer-design.md, evidence/context-map.json, evidence/projection/census.json,
 harness/report/report.html, harness/report/report.md, harness/scripts.toml,

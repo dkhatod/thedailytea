@@ -23,7 +23,7 @@ through `skip_guard` with exact merge conflicts.
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed d6d7e341c", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/bin/harness.py check --fail-on-seam --base d6d7e341c", "exit": 0, "why": "no seam touches detected"}
 {"t": null, "stamp": "none", "cmd": "git merge-tree --write-tree --name-only --messages HEAD land/land-79", "exit": 1, "why": "15 conflicts (includes land_check.py, harness/scripts.toml, derived; not land_rows.py)"}
-{"t": null, "stamp": "none", "cmd": "git merge-tree --write-tree --name-only --messages HEAD lane/corpus-quality-gate-1", "exit": 1, "why": "19 conflicts (adds land_rows.py, skip_guard.py, test_skip_guard.py, test_land_check.py, test_land_suite_scope.py)"}
+{"t": null, "stamp": "none", "cmd": "git merge-tree --write-tree --name-only --messages HEAD lane/corpus-quality-gate-1", "exit": 1, "why": "18 conflicts (adds land_rows.py, skip_guard.py, test_skip_guard.py, test_land_check.py, test_land_suite_scope.py; census auto-merges after final rederive)"}
 {"t": null, "stamp": "none", "cmd": "scripts/context_map.py --write; scripts/rederive.py", "exit": 0, "why": "context-map, concepts, inventory, census, size pins and report refreshed; parameter-proofs 17/17, scenarios 49 cases, sabotage 74/74 green after context-map was refreshed at the tree"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "0 red after the opening row says why: lane start"}
 {"t": null, "stamp": "none", "cmd": "uv run make verify-static-changed BASE=d6d7e341c", "exit": 0, "why": "green for 13 changed files"}
@@ -32,7 +32,7 @@ through `skip_guard` with exact merge conflicts.
 ```
 
 **Wall clock:** untimed start → 2026-12-19T12:50Z   **Commands:** ~55   **Guarded seconds:** unknown
-**Tip at start:** d6d7e341c   **Tip at end:** final sha in the report   **Files touched:** 17
+**Tip at start:** d6d7e341c   **Tip at end:** final sha in the report   **Files touched:** 23
 
 ## 1. Where I started, and why there
 
@@ -85,10 +85,11 @@ exact dedupe conflict. The code and tests were written red-first, then docs and 
   routes rows through `skip_guard.corpus_skipped(rows, ledger_markers)`. `skip_guard.py` now has
   `CORPUS_RE`, `is_corpus_guard` and `corpus_skipped(rows, markers=None)`, so the ledger excludes
   `open corpus` while the corpus lane's default predicate stays. Merge steps with the corpus
-  lane and exact trial-merge conflicts are recorded in `docs/harness/LANDING.md`: 19 conflicts
-  against `lane/corpus-quality-gate-1` (`28862f65`) and 15 against `land/land-79`
-  (`03e32b06a`; includes `land_check.py`, `harness/scripts.toml`, derived; not
-  `land_rows.py`).
+  lane and exact trial-merge conflicts are recorded in `docs/harness/LANDING.md`: 18 conflicts
+  against `lane/corpus-quality-gate-1` (`28862f65`; adds `land_rows.py`, `skip_guard.py`,
+  `test_skip_guard.py`, `test_land_check.py`, `test_land_suite_scope.py`; census auto-merges
+  after the final rederive) and 15 against `land/land-79` (`03e32b06a`; includes
+  `land_check.py`, `harness/scripts.toml`, derived; not `land_rows.py`).
 
 ## 4. Dead ends, with their price
 
