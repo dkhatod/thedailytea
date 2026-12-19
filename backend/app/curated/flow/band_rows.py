@@ -19,19 +19,6 @@ def _is_more_row(primitive: Any) -> bool:
     return _family(getattr(primitive, "group_id", None)) == MORE
 
 
-def more_row_ids(pages: Sequence[Any]) -> frozenset[str]:
-    """The ids whose printed presence is a More row."""
-    found: set[str] = set()
-    for page in pages:
-        if getattr(page, "section", "") == MORE:
-            found.update(getattr(page, "rids", ()) or ())
-        for primitive in getattr(page, "primitives", ()):
-            item_id = getattr(primitive, "item_id", None)
-            if item_id and _is_more_row(primitive):
-                found.add(item_id)
-    return frozenset(found)
-
-
 def more_rows(pages: Sequence[Any]) -> list[tuple[str, str]]:
     """The desk id and item id of every More row, in the page's own row order."""
     seen: set[str] = set()
