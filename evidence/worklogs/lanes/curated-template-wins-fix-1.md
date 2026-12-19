@@ -71,9 +71,9 @@
    §3 bullet); ADR index regenerated (`scripts/adr_index.py --write`); `templates.py` and test
    comments updated.
 5. **Splits to stay inside size budgets** (0 over): `template_offers.py` and
-   `walk_compose.py` are new modules; no budget raised or lowered; `check_sizes --changed`:
-   arrange 286/309, deskflow 667/684, search 344/347, templates 251/251, 9 changed files, 0 over,
-   0 over ceiling.
+   `walk_compose.py` are new modules; no budget raised; `rederive.py` lowered the three stale
+   rows to the shrunk sizes. Final `check_sizes --changed`: arrange 279/279, deskflow 663/663,
+   search 344/344, templates 249/249, 0 over budget, 0 over ceiling.
 
 ## Red-first oracle
 
@@ -166,7 +166,7 @@
 - `uv run python scripts/check_comments.py --changed 746ebe584`: **0 unmarked comments added**
   (added comments carry `# why: … · ADR-0088`; explanation moved into docstrings/ADR).
 - `uv run python scripts/check_sizes.py --changed`: **0 over budget, 0 over ceiling** (arrange
-  286/286, deskflow 663/663, search 344/344, templates 251/251 after derived lowering; no raise).
+  279/279, deskflow 663/663, search 344/344, templates 249/249 after derived lowering; no raise).
 - `uv run python scripts/tip_audit.py --require-tip`: **96/97 pass**, 1 red —
   `evidence/suite_green.json` stale (requires `make land-suite` at this tree, a wide gate this
   lane did not run; the 4 walls are current at the final commit).
