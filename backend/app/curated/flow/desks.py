@@ -206,12 +206,7 @@ def rows(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> list[Item]:
-    """A desk's rows, in its format: briefs, events by day, watch tiles, or a digest.
-
-    `groups` is the reading order's own groups, already narrowed to this desk: the digest
-    prints each group's name and the number of rows under it, the other formats print the
-    rows alone (a brief is a line, an event states its own day).
-    """
+    """A desk's rows in its format, with the clearance between them."""
     spec = format_spec(style, desk)
     block = spec.row_block
     head_block = spec.group_block
@@ -220,6 +215,7 @@ def rows(
         # not name a department. An item with no value keeps its place at the end.
         groups = _grouped(style, spec, facts, groups)
     items: list[Item] = []
+    clearance = style.tokens.spacing_px[0]
     for label, ids in groups:
         present = [item_id for item_id in ids if item_id in facts]
         if not present:
@@ -239,7 +235,10 @@ def rows(
                     counted=spec.group_count,
                 )
             )
-        for item_id in present:
+            items.append(gap(clearance))
+        for position, item_id in enumerate(present):
+            if position:
+                items.append(gap(clearance))
             items.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
     return items
 
@@ -259,16 +258,16 @@ def returned_rows(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> list[Item]:
-    """Items the cover did not hold, printed as rundown rows (page kit §5, "returned").
-
-    A video lead's pairing prints on the cover or nowhere (§8.0): a cover that cannot hold it
-    hands its items to the rows, so the paper still names what it printed beside the lead.
-    """
-    return [
-        _row(style, "rundown-row", facts[item_id], width, cuts, type_scale)
-        for item_id in ids
-        if item_id in facts
-    ]
+    """Items the cover did not hold, printed as spaced rundown rows."""
+    clearance = style.tokens.spacing_px[0]
+    out: list[Item] = []
+    for item_id in ids:
+        if item_id not in facts:
+            continue
+        if out:
+            out.append(gap(clearance))
+        out.append(_row(style, "rundown-row", facts[item_id], width, cuts, type_scale))
+    return out
 
 
 def listed(

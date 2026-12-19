@@ -3290,6 +3290,7 @@
           "backend/tests/test_page_hashes.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/testing-visibility.md"
         ],
         "ci": []

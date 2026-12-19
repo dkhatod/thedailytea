@@ -1,24 +1,29 @@
 """Every picture a real day draws has the shape something states (page kit §5a).
 
-A real day's pictures often state no size at all, and the manager's review of heavy-2026-11-14
-found the lead's opener drawn square while the style's row for an unsized picture said 3:2:
-a path that asked the facts for the shape instead of the style. These tests read a real day's
-*bundle* - the cover, the opener, the body, the notices, both frames - and ask the same
-question of every picture primitive: is this box the shape the style states?
-
-The corpus is private and optional: without it the tests skip, and the flow's own tests still
-pin the rule (test_curated_sections.py's `unsized` cases).
+These tests read a real day's *bundle* - the cover, the opener, the body, the notices, both
+frames - and ask of every picture primitive whose picture it is and whether its box is the shape
+the style states. The corpus is private and optional: without it the tests skip, and the flow's
+own tests still pin the rule (test_curated_sections.py's `unsized` cases).
 """
 
 from __future__ import annotations
 
 import pytest
 
-from app.curated.contracts.facts import Picture
-from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import PictureStretch, Style
-from app.curated.probes.review import CORPUS, build_real_bundles
+from app.curated.probes.review import CORPUS, build_real_bundles, real_day_plans
 from app.curated.styles import load_style
+from tests.picture_corpus_facts import (
+    PAPER_ART,
+    addresses,
+    bundle_pictures,
+    bundle_pools,
+    by_address,
+    find_picture,
+    owned,
+    shape_ratio,
+    strip_lead_shape,
+)
 
 #: The day the manager reviewed, which has pictures with and without facts' shapes.
 DAY = "heavy-2026-11-14"
@@ -31,19 +36,13 @@ pytestmark = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus 
 
 @pytest.fixture(scope="module")
 def bundles() -> dict[str, dict]:
-    """The real bundles, composed and copied once for the whole module.
-
-    Every test here reads this snapshot. A test that edits one must copy it first.
-    """
+    """The real bundles, composed and copied once for the whole module."""
     return build_real_bundles()
 
 
 @pytest.fixture(scope="module")
 def real_days() -> list:
-    """The captured legacy days and their facts, read once for the whole module.
-
-    The tests read the plans and pool; the unsized case copies the facts it changes.
-    """
+    """The captured legacy days and their facts, read once for the whole module."""
     from app.curated.probes.review import _real_days
 
     return list(_real_days())
@@ -60,18 +59,6 @@ def _with_unsized_row(shape: str) -> Style:
             + [PictureStretch(picture_kind="unspecified", shrink=0.6, grow=1.6, aspect=shape)]
         }
     )
-
-
-def _pictures(bundle: dict) -> list[dict]:
-    """Every picture primitive in every frame of one bundle."""
-    return [
-        primitive
-        for frame in bundle["frames"]
-        if frame["plan"] is not None
-        for page in frame["plan"]["pages"]
-        for primitive in page["primitives"]
-        if primitive["type"] == "picture"
-    ]
 
 
 def _src_on(bundle: dict, page_n: int, frame_id: str = "a4") -> list[str]:
@@ -105,82 +92,65 @@ def test_a_real_days_lead_picture_appears_once_on_the_spread(bundles: dict) -> N
     assert not twice, f"the same picture on both pages: {twice}"
 
 
-def _addresses(facts) -> dict[str, set[str]]:
-    """Every picture address the facts state, by item: its own, its stated forms, its body's.
+def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict) -> None:
+    """§2.10: every picture names an owner whose own addresses prove its `src`.
 
-    A picture's facts state more than one address: the one the payload named (`Picture.url`) and
-    the forms the source publishes for the same shot (`PictureFacts.renditions`, derived from that
-    address by the host's own row in `contracts/rendition_rules.json`). The composer prints the
-    form the box needs — measured on `fullstory-2026-11-16`, `ff2666f9` prints `sddefault` while the
-    payload names `hqdefault` — so the item's own addresses are the set, not the one address. The
-    form really exists: a HEAD of `https://i3.ytimg.com/vi/JbD5kXOxK4I/{mq,hq,sd,maxres}default.jpg`
-    answers 200, 200, 200, 200 (4.9/9.5/30/57 KB), and the payload states that host and video id.
-    An address outside this set is still an invention, and the test still fails on it.
+    Generated paper art cannot name an owner and prints as ground furniture.
     """
-    out: dict[str, set[str]] = {}
-    for item in facts:
-        urls: set[str] = set()
-        if item.picture is not None:
-            urls |= {item.picture.url} if item.picture.url else set()
-            urls |= {one.url for one in of(item.picture).renditions}
-        for block in item.body:
-            if block.kind != "image" or block.picture is None:
-                continue
-            if block.picture.url:
-                urls.add(block.picture.url)
-            urls |= {one.url for one in of(block.picture).renditions}
-        out[item.item_id] = urls
-    return out
-
-
-def test_every_picture_names_the_item_whose_picture_it_is(bundles: dict, real_days: list) -> None:
-    """§2.10: a picture primitive says whose picture it prints, and it is that item's.
-
-    A picture without the field borrows the page's item (the inspector showed a Verge image
-    under a YouTube item's name), and the cover's list and a notice's still carried none at all.
-    Every picture in both frames of every day must name an item, and its `src` must be one of
-    that item's own addresses. The pair is taken per day: two captured days can hold the same
-    item id with different payloads, so a day is judged against its own pool.
-    """
-    for name, _plan, pool in real_days:
-        buckets = _addresses(pool)
-        bundle = bundles.get(name)
-        assert bundle is not None, f"no bundle for {name}"
+    pools = bundle_pools(bundles, real_day_plans())
+    checked = 0
+    paper: list[dict] = []
+    for name, bundle in bundles.items():
+        buckets = addresses(pools[name])
         for frame in bundle["frames"]:
             if frame["plan"] is None:
                 continue
             for page in frame["plan"]["pages"]:
                 for one in page["primitives"]:
-                    if one["type"] != "picture" or not one["src"]:
+                    if one["type"] != "picture":
+                        continue
+                    src = one["src"]
+                    where = f"{name}/{frame['frame']['frame_id']} p{page['n']}"
+                    assert src, f"{where}: picture has no address"
+                    if src.startswith(PAPER_ART):
+                        paper.append(one)
                         continue
                     owner = one.get("picture_item_id")
-                    assert owner, f"{name}/{frame['frame']['frame_id']} p{page['n']}: no owner"
+                    assert owner, f"{where}: no owner"
                     assert owner in buckets, f"{name}: the owner {owner} has no facts"
-                    assert one["src"] in buckets[owner], (
-                        f"{name} p{page['n']}: {one['src'][-40:]} is not {owner[:8]}'s picture"
+                    assert owned(buckets[owner], src), (
+                        f"{where}: {src[-40:]} is not {owner[:8]}'s picture"
                     )
+                    checked += 1
+    assert checked, "the corpus prints owned pictures"
+    assert paper, "the corpus prints generated paper art"
+    assert all(
+        one.get("role") == "ground" and not one.get("item_id") and not one.get("picture_item_id")
+        for one in paper
+    ), "paper art is generated ground furniture, never an item's picture"
 
 
 def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states(
-    bundles: dict,
+    bundles: dict, real_days: list
 ) -> None:
-    """No picture in a real day's bundle is square unless something says it is square.
-
-    The box the plan states is what a reader sees, and the box's shape is the facts' shape or
-    the style's. A square box for a picture nobody stated is the defect the review found: the
-    plan drew 306x306 where the style said 3:2.
-    """
+    """Every picture box matches its own shape fact, or the style's for an unsized picture."""
     style = load_style()
     bundle = bundles.get(DAY)
     assert bundle is not None, f"the corpus does not hold {DAY}"
-    pictures = _pictures(bundle)
+    pool = next(one[2] for one in real_days if one[0] == DAY)
+    by_url = by_address(pool)
+    pictures = bundle_pictures(bundle)
     assert pictures, "the day draws pictures"
-    square = [
-        one
-        for one in pictures
-        if one["w_px"] == one["h_px"] and style.aspect_for(None, None) != "1:1"
-    ]
-    assert not square, f"{len(square)} pictures drawn square: {square[:2]}"
+    wrong: list[tuple[str, int, int, int]] = []
+    for one in pictures:
+        if (one["src"] or "").startswith(PAPER_ART):
+            continue
+        picture = find_picture(by_url, one["src"])
+        assert picture is not None, f"no shape fact for {one['src'][-40:]}"
+        expected = round(one["w_px"] / shape_ratio(style, picture))
+        if abs(one["h_px"] - expected) > 2:
+            wrong.append((one["src"][-40:], one["w_px"], one["h_px"], expected))
+    assert not wrong, f"{len(wrong)} pictures off their stated shape: {wrong[:2]}"
 
 
 def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
@@ -203,12 +173,8 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
     from app.curated.flow.book import compose
 
     _name, plan, pool = next(one for one in real_days if one[0] == DAY)
-    stripped = Picture()
     facts = {
-        item.item_id: item.model_copy(update={"picture": stripped})
-        if item.item_id == plan.lead
-        else item
-        for item in pool
+        item.item_id: strip_lead_shape(item) if item.item_id == plan.lead else item for item in pool
     }
     style = _with_unsized_row("3:2")
     composed = compose(style=style, plan=plan, facts=facts, frame_id="a4")
@@ -216,9 +182,11 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
         primitive
         for page in composed.pages
         for primitive in page.primitives
-        if primitive.type == "picture"
+        if primitive.type == "picture" and not (primitive.src or "").startswith(PAPER_ART)
     ]
     assert boxes, "the day draws pictures"
-    for box in boxes:
-        if box.item_id == plan.lead or box.group_id in (None, ""):
-            assert box.w_px != box.h_px, "the cover's and the opener's pictures are square"
+    targets = [box for box in boxes if box.item_id == plan.lead or box.group_id in (None, "")]
+    assert any(box.group_id in (None, "") for box in boxes), "the cover prints its picture"
+    assert targets, "the cover's and the opener's pictures print"
+    for box in targets:
+        assert abs(box.h_px - round(box.w_px * 2 / 3)) <= 2, (box.w_px, box.h_px)

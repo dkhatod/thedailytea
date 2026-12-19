@@ -1,9 +1,7 @@
 """The cover chooser: one typed rule per family, all of it style data.
 
-The style's `covers.json` states every family: the measured facts that admit it, the
-blocks that draw it, the word the folio prints and the rank the editor gives it. This module
-measures the day, keeps the families the day admits, ranks them by their stated precedence
-and emits one typed reason for each choice. It holds no family table and no per-family branch.
+The style's `covers.json` states every family's measured facts, blocks, folio word and rank;
+this module measures the day, ranks the families it admits and emits one typed reason.
 """
 
 from __future__ import annotations
@@ -173,13 +171,7 @@ def cover_shape(
 
 
 def printed_count(plan: EditorialPlan) -> int:
-    """Every item the day prints: its features and its briefs.
-
-    One author for the day's size. The cover's own measures (`plan.printed_count`,
-    `plan.brief_count`), the quiet day's floor and the contents-page rule read these two
-    numbers, so no caller counts the plan a second way (set 22's census: `words.py` kept a
-    second sum, and the two disagreed by every desk brief the day printed).
-    """
+    """Every item the day prints: its features and its briefs."""
     return len(plan.features) + brief_count(plan)
 
 
@@ -192,7 +184,12 @@ def brief_count(plan: EditorialPlan) -> int:
 
 def _can_dominate(lead: ItemFacts) -> bool:
     """Whether the lead's picture can carry the cover, measured from typed facts."""
-    return lead.picture is not None and has_still(lead) and can_dominate(lead.picture)
+    picture = lead.picture
+    if picture is None or not has_still(lead):
+        return False
+    capacity = of(picture).capacity
+    unsized = capacity.shape is None and capacity.px_w is None and capacity.px_h is None
+    return can_dominate(picture) or unsized
 
 
 def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:

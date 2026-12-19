@@ -369,7 +369,7 @@ CHART_NOTE_AIR_PX = 5
 CHART_BLOCK_AIR_PX = 10
 #: The air a column keeps above the folio: a record that pours to the last pixel prints into the
 #: page's foot, and the critic's frame rule refuses it (measured on the 30 November render).
-COLOPHON_FOOT_AIR_PX = 26
+COLOPHON_FOOT_AIR_PX = 12
 
 #: The block one chart's sentence prints in: the record's own note, so its type is the page's.
 CHART_NOTE_BLOCK = "colophon-note"

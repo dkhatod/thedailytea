@@ -390,3 +390,19 @@ stages" in the `OWNER_TESTS_CAP` entry above now reads "other seven". Reversibil
 step tuple; the red then returns to being invisible in CI.
 
 **Confirmed — a desk's front is reads and its list is briefs; reads keep selector-mode pricing (owner D149; quoted from the code comments that carry it, recorded 19 December 2026).** The ruling has no tracked text in `docs/`; its tracked carriers are the engine comments: `backend/app/curated/flow/reading_front.py` "A desk's front is reads and its list is briefs (owner, D149)" and `backend/app/curated/flow/deskflow.py` "(owner, D149: turning Long reads off never demotes the day's best articles to rows)". `backend/tests/test_curated_desk_room.py::test_the_desks_together_never_spend_more_than_the_sitting` re-pins `plan.extent.read == 9.25` with the marker `why: D149 reads keep selector mode pricing · ADR-0088` because `editor/desk_plan.py` prices a desk's features by selector mode (its earlier notice demotion is gone); the 1.0 -> 9.25 pin is that fix's number, not a new ruling. **Provisional** only as a citation: if the owner's original D149 wording is archived, quote it here and drop the code-comment citation.
+
+**Provisional — the colophon's foot air is 12 px, not 26 (19 December 2026).**
+`COLOPHON_FOOT_AIR_PX` in `backend/app/curated/flow/furniture/colophon.py` is 12 px: at 26 px
+the colophon's next owners row did not fit column 1 and poured onto a nearly empty following page
+(the baseline owning run measured the a4 back page p41 at 113 px of empty sheet and
+`quiet-2026-11-10` a4 printed four pages); at 12 px the row fits and the record stays above the
+folio. `backend/tests/test_curated_back_page_geometry.py` is green on the change. Composing the
+cheap days with `COLOPHON_FOOT_AIR_PX` 12 vs 26 moves 3 of 6 plans — `quiet-2026-11-10` a4
+`pages[2]` colophon (4 -> 3 pages, `reading_order`), `watching-2026-11-15` a4 `pages[6]`
+colophon, and `watching-2026-11-15` phone `pages[8]` and `pages[9]` colophon
+(`reading_order`) — and no non-colophon page; every differing primitive sits on a colophon page.
+The pins were re-written with `scripts/page_hashes.py --write` in `backend/tests/page_hashes.json`
+(lane `curated-phone-layout-truth-1-pass2`); the oracles repin's findings-only `tried` digests
+are unchanged. **Provisional** until a rendered 100 % review of the moved colophon pages; what
+would change it is a measured back-page red that needs more foot air, which moves the owners row
+with the layout rather than raising the constant back.

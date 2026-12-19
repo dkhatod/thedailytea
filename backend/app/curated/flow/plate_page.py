@@ -6,13 +6,8 @@ screentone, spine and numeral all stated in `blocks.json`. This module is the on
 prints such a page as a **desk's page** — the missing half, because until now the atelier was
 reachable only from the lane tool `scripts/showcase_png.py`.
 
-The contract is the block's own: every primitive of the named block states its `box` per frame
-(`contracts/block_language.py::Primitive.box`) in **page space**, and every part is measured by
-`flow/block_layout.render_primitives` and turned into a plan primitive by
-`flow/composition_effects.compile_effects` — the composer's own two functions, so the plate
-learns nothing new and a new hand-drawn page is a block in `blocks.json`.
-
-Nothing here names a desk, a block, a section or a composition. `PlateSpec` names the block.
+The contract is the block's own: every primitive states its `box` per frame in **page space**,
+measured by `flow/block_layout.render_primitives` and compiled by `composition_effects`.
 """
 
 from __future__ import annotations
@@ -99,7 +94,8 @@ def plate_page(
     # The art is the franchise's own cover, not only this item's: an airing row states the
     # show's words and a sibling row states its cover, and `composition_facts.series_cover`
     # is the one rule that already answers which cover a franchise offers (ADR-0121 item 1).
-    picture = item.picture if _usable(item) else series_cover(list(items), list(item.entries))
+    same = [one for one in items if one.series_id == item.series_id] if item.series_id else []
+    picture = item.picture if _usable(item) else series_cover(same or [item], list(item.entries))
     ctx = BlockContext(
         values=_values(style, list(item.entries), desk_id),
         item=item,
