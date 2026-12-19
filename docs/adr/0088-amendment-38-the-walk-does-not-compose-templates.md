@@ -1,5 +1,7 @@
 # ADR-0088 amendment 38: the curated walk composes templates only where they can change the paper
 
+**TL;DR:** the curated walk composes the template family only where the material opens on a second template that can change the page; the family is restored behind the eligibility gate (`flow/template_offers.py::template_offers`), not skipped and not unconditional.
+
 - **Status:** tracked draft, proposed to the owner; **not merged**. Gated tier
   (`harness/harness.toml` doc trigger `backend/app/curated/`): the owner merges it with the code.
   **Reopened 2026-12-19:** the corpus falsified the 16 December premise ("0 wins"); the family is

@@ -50,6 +50,21 @@
       ]
     },
     {
+      "glob": "backend/app/curated/flow/settle/arrange.py",
+      "tests": [
+        "backend/tests/test_curated_book.py",
+        "backend/tests/test_curated_compose_settle.py",
+        "backend/tests/test_curated_crown.py",
+        "backend/tests/test_curated_j5_judge.py"
+      ]
+    },
+    {
+      "glob": "backend/app/curated/probes/rhythm.py",
+      "tests": [
+        "scripts/tests/test_measure.py"
+      ]
+    },
+    {
       "glob": "backend/migrations/deferred/20261030_0900_0015_substack_plugin.py",
       "tests": [
         "backend/tests/test_migration_substack.py",
@@ -629,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 682,
+    "documents": 696,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 299
+      "other": 313
     },
-    "orphan_bytes": 4710337,
-    "orphan_docs": 529,
+    "orphan_bytes": 4857304,
+    "orphan_docs": 543,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -922,6 +937,8 @@
       "evidence/worklogs/lanes/backend-reds-at-land77-1.md",
       "evidence/worklogs/lanes/base-reds-2.md",
       "evidence/worklogs/lanes/base-reds-3.md",
+      "evidence/worklogs/lanes/base-reds-curated-2-pass2.md",
+      "evidence/worklogs/lanes/base-reds-curated-2.md",
       "evidence/worklogs/lanes/blind-selection-edges-pass2.md",
       "evidence/worklogs/lanes/blind-selection-edges.md",
       "evidence/worklogs/lanes/bombadil-design.md",
@@ -945,6 +962,7 @@
       "evidence/worklogs/lanes/ci-walls-baseline-1.md",
       "evidence/worklogs/lanes/comment-gate-pass2.md",
       "evidence/worklogs/lanes/comment-gate.md",
+      "evidence/worklogs/lanes/comment-pins-rebaseline-1.md",
       "evidence/worklogs/lanes/compose-prefix-cache-1-pass2.md",
       "evidence/worklogs/lanes/compose-prefix-cache-1-pass3.md",
       "evidence/worklogs/lanes/compose-prefix-cache-1-pass4.md",
@@ -957,11 +975,14 @@
       "evidence/worklogs/lanes/crew-docs.md",
       "evidence/worklogs/lanes/critic-axes-1-pass2.md",
       "evidence/worklogs/lanes/critic-axes-1.md",
+      "evidence/worklogs/lanes/curated-oracles-repin-1.md",
       "evidence/worklogs/lanes/curated-prune-axes-trials-pass2.md",
       "evidence/worklogs/lanes/curated-prune-axes-trials.md",
       "evidence/worklogs/lanes/curated-prune-levers-2-pass2.md",
       "evidence/worklogs/lanes/curated-prune-levers-2.md",
       "evidence/worklogs/lanes/curated-prune-templates.md",
+      "evidence/worklogs/lanes/curated-template-wins-fix-1-pass2.md",
+      "evidence/worklogs/lanes/curated-template-wins-fix-1.md",
       "evidence/worklogs/lanes/dead-code-prune-1.md",
       "evidence/worklogs/lanes/defect-classes.md",
       "evidence/worklogs/lanes/demo-name-removal.md",
@@ -1066,6 +1087,7 @@
       "evidence/worklogs/lanes/open-edition-eval-1.md",
       "evidence/worklogs/lanes/openapi-drift.md",
       "evidence/worklogs/lanes/org-map.md",
+      "evidence/worklogs/lanes/owner-tests-cap-1200-1.md",
       "evidence/worklogs/lanes/p7-night-dispatch.md",
       "evidence/worklogs/lanes/p8-seam.md",
       "evidence/worklogs/lanes/page-plan-wire-1.md",
@@ -1080,6 +1102,9 @@
       "evidence/worklogs/lanes/perf-loop-b-bench.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1-pass2.md",
       "evidence/worklogs/lanes/plan-gzip-q-precedence-1.md",
+      "evidence/worklogs/lanes/pr-base-fallback-fit-1.md",
+      "evidence/worklogs/lanes/pr-base-floor-compare-1-pass2.md",
+      "evidence/worklogs/lanes/pr-base-floor-compare-1.md",
       "evidence/worklogs/lanes/pr-base-static-green-1.md",
       "evidence/worklogs/lanes/precheck-doc-bounds-1.md",
       "evidence/worklogs/lanes/product-facts-red.md",
@@ -1093,6 +1118,8 @@
       "evidence/worklogs/lanes/quick-verdict.md",
       "evidence/worklogs/lanes/read-path-1-pass2.md",
       "evidence/worklogs/lanes/read-path-1.md",
+      "evidence/worklogs/lanes/recon-verbs-debloat-1-pass2.md",
+      "evidence/worklogs/lanes/recon-verbs-debloat-1.md",
       "evidence/worklogs/lanes/recorder-gap.md",
       "evidence/worklogs/lanes/refresh-10x-1.md",
       "evidence/worklogs/lanes/refresh-decisions-1-pass2.md",
@@ -1103,6 +1130,8 @@
       "evidence/worklogs/lanes/repo-hygiene-pass2.md",
       "evidence/worklogs/lanes/repo-hygiene.md",
       "evidence/worklogs/lanes/repo-scaffolding-1.md",
+      "evidence/worklogs/lanes/repo-scaffolding-2-renames-1-pass2.md",
+      "evidence/worklogs/lanes/repo-scaffolding-2-renames-1.md",
       "evidence/worklogs/lanes/rev-code.md",
       "evidence/worklogs/lanes/rev-gates.md",
       "evidence/worklogs/lanes/review-verdict.md",

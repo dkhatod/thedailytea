@@ -8,10 +8,6 @@
 | **Audience** | A contributor who has read [`composition-engine.md`](composition-engine.md) and now wants to see, shoot or extend a paper. |
 | **Source of truth for** | How to produce and read a paper end to end; what each command proves and does not prove; how a corpus day resolves; the `*parameter*` and `*second_consumer*` test convention and the gate that greps it. |
 
-The engine is described in [`composition-engine.md`](composition-engine.md). The style author's
-worked examples are in [`style-authoring.md`](style-authoring.md). This file is the operator's page:
-what to run, what it tells you, and what it cannot tell you.
-
 ## The ways to see a paper
 
 | Command | What it is | What it proves | What it does not prove |
@@ -307,9 +303,8 @@ with `EXT_WAIVER="<reason>"`, and the reason is logged.
   paper still composes. It is the falsifier for "the mechanism is general": if the second consumer needs
   code, the mechanism is a one-desk branch with a name.
 
-Both are cheap to write and expensive to skip: they are the difference between a style system and a
-pile of special cases. A lane that cannot honestly write one states the waiver; inventing a test to
-satisfy the grep hides a hardcoded path.
+A lane that cannot honestly write one states the waiver; inventing a test to satisfy the grep hides a
+hardcoded path.
 
 ## Extending the engine without code
 

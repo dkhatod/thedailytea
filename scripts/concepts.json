@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1143,
-  "inline": 1507,
-  "total": 2650
+  "shared": 1142,
+  "inline": 1521,
+  "total": 2663
  },
  "concepts": [
   {
@@ -1354,8 +1354,18 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 214,
+   "consumers": 216,
    "lines": 310
+  },
+  {
+   "name": "Reason",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/common.py",
+   "symbol": "Reason",
+   "area": "backend/curated",
+   "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
+   "consumers": 210,
+   "lines": 32
   },
   {
    "name": "load_style",
@@ -1368,23 +1378,13 @@
    "lines": 9
   },
   {
-   "name": "Reason",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/common.py",
-   "symbol": "Reason",
-   "area": "backend/curated",
-   "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 209,
-   "lines": 32
-  },
-  {
    "name": "EditorialPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 121,
+   "consumers": 124,
    "lines": 235
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 96,
+   "consumers": 97,
    "lines": 77
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 88,
+   "consumers": 89,
    "lines": 45
   },
   {
@@ -1474,7 +1474,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 49
   },
   {
@@ -1484,7 +1484,7 @@
    "symbol": "Entry",
    "area": "backend/curated",
    "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 26
   },
   {
@@ -1504,7 +1504,7 @@
    "symbol": "Section",
    "area": "backend/curated",
    "purpose": "One section of the edition: its head (if any) and the items poured after it.",
-   "consumers": 31,
+   "consumers": 34,
    "lines": 56
   },
   {
@@ -1514,13 +1514,13 @@
    "symbol": "RuleRow",
    "area": "backend/curated",
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
-   "consumers": 29,
+   "consumers": 30,
    "lines": 25
   },
   {
    "name": "height_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/block_layout.py",
+   "path": "backend/app/curated/flow/measure/block_layout.py",
    "symbol": "height_of",
    "area": "backend/curated",
    "purpose": "A block's height: the deepest bottom any of its parts reaches.",
@@ -1530,7 +1530,7 @@
   {
    "name": "make_plan",
    "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "make_plan",
    "area": "backend/curated",
    "purpose": "One cut of one day: the features, the order, the pairings and the rundown.",
@@ -1584,8 +1584,28 @@
    "symbol": "DeskPlan",
    "area": "backend/curated",
    "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 22,
+   "consumers": 23,
    "lines": 26
+  },
+  {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 23,
+   "lines": 119
+  },
+  {
+   "name": "compose",
+   "kind": "function",
+   "path": "backend/app/curated/flow/book.py",
+   "symbol": "compose",
+   "area": "backend/curated",
+   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
+   "consumers": 23,
+   "lines": 282
   },
   {
    "name": "FormDirection",
@@ -1598,16 +1618,6 @@
    "lines": 16
   },
   {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 22,
-   "lines": 119
-  },
-  {
    "name": "Palette",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_plan.py",
@@ -1618,19 +1628,9 @@
    "lines": 52
   },
   {
-   "name": "compose",
-   "kind": "function",
-   "path": "backend/app/curated/flow/book.py",
-   "symbol": "compose",
-   "area": "backend/curated",
-   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 22,
-   "lines": 282
-  },
-  {
    "name": "real_day_plans",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "real_day_plans",
    "area": "backend/curated",
    "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
@@ -1770,7 +1770,7 @@
   {
    "name": "one_day_edition",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_edition",
    "area": "backend/curated",
    "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
@@ -1786,6 +1786,16 @@
    "purpose": "One furniture block, measured at the width the page gives it.",
    "consumers": 15,
    "lines": 25
+  },
+  {
+   "name": "Built",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Built",
+   "area": "backend/curated",
+   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
+   "consumers": 14,
+   "lines": 52
   },
   {
    "name": "PictureFacts",
@@ -1816,16 +1826,6 @@
    "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
    "consumers": 14,
    "lines": 28
-  },
-  {
-   "name": "Built",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Built",
-   "area": "backend/curated",
-   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
-   "consumers": 13,
-   "lines": 52
   },
   {
    "name": "Preset",
@@ -1898,6 +1898,16 @@
    "lines": 50
   },
   {
+   "name": "Edition",
+   "kind": "class",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "Edition",
+   "area": "backend/curated",
+   "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
+   "consumers": 12,
+   "lines": 28
+  },
+  {
    "name": "FitCode",
    "kind": "class",
    "path": "backend/app/curated/contracts/common.py",
@@ -1916,6 +1926,16 @@
    "purpose": "When the item happened: an instant, and what kind of instant it is.",
    "consumers": 12,
    "lines": 15
+  },
+  {
+   "name": "_row",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rules/base.py",
+   "symbol": "_row",
+   "area": "backend/curated",
+   "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
+   "consumers": 12,
+   "lines": 3
   },
   {
    "name": "block_item",
@@ -1948,29 +1968,19 @@
    "lines": 88
   },
   {
-   "name": "Edition",
+   "name": "RundownGroup",
    "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "Edition",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "RundownGroup",
    "area": "backend/curated",
-   "purpose": "One cut of one day: the pool, the reader's choices, and what came before.",
+   "purpose": "One of the paper's sections, in the order the paper prints them.",
    "consumers": 11,
-   "lines": 28
-  },
-  {
-   "name": "_row",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rules/base.py",
-   "symbol": "_row",
-   "area": "backend/curated",
-   "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
-   "consumers": 11,
-   "lines": 3
+   "lines": 15
   },
   {
    "name": "render_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/block_layout.py",
+   "path": "backend/app/curated/flow/measure/block_layout.py",
    "symbol": "render_primitives",
    "area": "backend/curated",
    "purpose": "Measure a run of primitives, optionally inside a stated box (a page shape's row).",
@@ -1998,19 +2008,19 @@
    "lines": 40
   },
   {
-   "name": "RundownGroup",
+   "name": "Placement",
    "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "RundownGroup",
+   "path": "backend/app/curated/editor/types.py",
+   "symbol": "Placement",
    "area": "backend/curated",
-   "purpose": "One of the paper's sections, in the order the paper prints them.",
+   "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
    "consumers": 10,
    "lines": 15
   },
   {
    "name": "_real_days",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "_real_days",
    "area": "backend/curated",
    "purpose": "Each captured day as the legacy plan, poured through the facts builder and the editor.",
@@ -2046,16 +2056,6 @@
    "purpose": "The picture's own tones: the four printed colours unchanged, plus measured clusters.",
    "consumers": 9,
    "lines": 27
-  },
-  {
-   "name": "Placement",
-   "kind": "class",
-   "path": "backend/app/curated/editor/types.py",
-   "symbol": "Placement",
-   "area": "backend/curated",
-   "purpose": "One feature: the item, its mode, its clamped and net scores, and its reasons.",
-   "consumers": 9,
-   "lines": 15
   },
   {
    "name": "Refusal",
@@ -2130,7 +2130,7 @@
   {
    "name": "Edition",
    "kind": "class",
-   "path": "backend/app/curated/flow/plan.py",
+   "path": "backend/app/curated/flow/plan_assemble.py",
    "symbol": "Edition",
    "area": "backend/curated",
    "purpose": "What the plan needs to name itself: the edition, its section and its item.",
@@ -2458,6 +2458,16 @@
    "lines": 21
   },
   {
+   "name": "Exhibit",
+   "kind": "class",
+   "path": "backend/app/curated/flow/exhibit.py",
+   "symbol": "Exhibit",
+   "area": "backend/curated",
+   "purpose": "What earned the treatment: its trigger, the items it prints and the pictures it draws.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "Filter",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_draw.py",
@@ -2550,7 +2560,7 @@
   {
    "name": "fixture_editions",
    "kind": "function",
-   "path": "backend/app/curated/dev/fixture_inputs.py",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
    "symbol": "fixture_editions",
    "area": "backend/curated",
    "purpose": "The mockup's editorial plans, prepared for a new composition.",
@@ -2560,7 +2570,7 @@
   {
    "name": "fixture_facts",
    "kind": "function",
-   "path": "backend/app/curated/dev/fixture_inputs.py",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
    "symbol": "fixture_facts",
    "area": "backend/curated",
    "purpose": "Every item in the converted mockup, keyed by its item id.",
@@ -2600,7 +2610,7 @@
   {
    "name": "item_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "item_primitives",
    "area": "backend/curated",
    "purpose": "An unbreakable item's parts as primitives, named the way the plan names it.",
@@ -2748,16 +2758,6 @@
    "lines": 6
   },
   {
-   "name": "Exhibit",
-   "kind": "class",
-   "path": "backend/app/curated/flow/exhibit.py",
-   "symbol": "Exhibit",
-   "area": "backend/curated",
-   "purpose": "What earned the treatment: its trigger, the items it prints and the pictures it draws.",
-   "consumers": 5,
-   "lines": 19
-  },
-  {
    "name": "Favourites",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2808,6 +2808,16 @@
    "lines": 28
   },
   {
+   "name": "PrintedIds",
+   "kind": "class",
+   "path": "backend/app/curated/flow/printed.py",
+   "symbol": "PrintedIds",
+   "area": "backend/curated",
+   "purpose": "The ids the paper will print, from real emitted material, never intent.",
+   "consumers": 5,
+   "lines": 53
+  },
+  {
    "name": "RundownMore",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2855,12 +2865,12 @@
    "area": "backend/curated",
    "purpose": "The back page's set: the strongest leftovers, a page's worth, four per source.",
    "consumers": 5,
-   "lines": 105
+   "lines": 112
   },
   {
    "name": "column_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "column_primitives",
    "area": "backend/curated",
    "purpose": "One column's primitives, and the deepest y they reach.",
@@ -2966,6 +2976,16 @@
    "purpose": "Each source's publishing cadence, in days, from the dates already in the pool.",
    "consumers": 5,
    "lines": 23
+  },
+  {
+   "name": "printed_cost",
+   "kind": "function",
+   "path": "backend/app/curated/editor/modes.py",
+   "symbol": "printed_cost",
+   "area": "backend/curated",
+   "purpose": "What this item spends of the sitting, from the words its mode prints.",
+   "consumers": 5,
+   "lines": 13
   },
   {
    "name": "printed_words_by_item",
@@ -3228,16 +3248,6 @@
    "lines": 27
   },
   {
-   "name": "PrintedIds",
-   "kind": "class",
-   "path": "backend/app/curated/flow/printed.py",
-   "symbol": "PrintedIds",
-   "area": "backend/curated",
-   "purpose": "The ids the paper will print, from real emitted material, never intent.",
-   "consumers": 4,
-   "lines": 53
-  },
-  {
    "name": "PullQuote",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -3290,7 +3300,7 @@
   {
    "name": "_PageState",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_state.py",
+   "path": "backend/app/curated/flow/pour/pour_state.py",
    "symbol": "_PageState",
    "area": "backend/curated",
    "purpose": "One page while it is being filled.",
@@ -3300,7 +3310,7 @@
   {
    "name": "_pixel",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "_pixel",
    "area": "backend/curated",
    "purpose": "A page coordinate as the plan states it: a whole pixel, never a half.",
@@ -3518,19 +3528,9 @@
    "lines": 11
   },
   {
-   "name": "once",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rules/membership.py",
-   "symbol": "once",
-   "area": "backend/curated",
-   "purpose": "`check.mjs` `once`: each item is a feature, a pairing line or a row, once (§9).",
-   "consumers": 4,
-   "lines": 15
-  },
-  {
    "name": "page_plan",
    "kind": "function",
-   "path": "backend/app/curated/flow/plan.py",
+   "path": "backend/app/curated/flow/plan_assemble.py",
    "symbol": "page_plan",
    "area": "backend/curated",
    "purpose": "The plan around the pages: its provenance, its palette and its reading order.",
@@ -3540,7 +3540,7 @@
   {
    "name": "parts_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "parts_primitives",
    "area": "backend/curated",
    "purpose": "A block's parts as primitives, at the places the block measured them.",
@@ -3570,7 +3570,7 @@
   {
    "name": "pour",
    "kind": "function",
-   "path": "backend/app/curated/flow/pour.py",
+   "path": "backend/app/curated/flow/pour/pour.py",
    "symbol": "pour",
    "area": "backend/curated",
    "purpose": "Pour every section onto pages, and say what room the last page leaves.",
@@ -3586,16 +3586,6 @@
    "purpose": "What an episode says about its place in its series (§5, \"previously\").",
    "consumers": 4,
    "lines": 26
-  },
-  {
-   "name": "printed_cost",
-   "kind": "function",
-   "path": "backend/app/curated/editor/modes.py",
-   "symbol": "printed_cost",
-   "area": "backend/curated",
-   "purpose": "What this item spends of the sitting, from the words its mode prints.",
-   "consumers": 4,
-   "lines": 13
   },
   {
    "name": "printed_ids",
@@ -4030,7 +4020,7 @@
   {
    "name": "PlanSet",
    "kind": "class",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "PlanSet",
    "area": "backend/curated",
    "purpose": "The incumbent and every alternate form and lead of one edition.",
@@ -4040,7 +4030,7 @@
   {
    "name": "PlanVariant",
    "kind": "class",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "PlanVariant",
    "area": "backend/curated",
    "purpose": "One whole paper the judge may choose, with the decision that made it.",
@@ -4130,7 +4120,7 @@
   {
    "name": "Spine",
    "kind": "class",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "Spine",
    "area": "backend/curated",
    "purpose": "Two columns filled independently to one bottom datum.",
@@ -4170,7 +4160,7 @@
   {
    "name": "Template",
    "kind": "class",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "Template",
    "area": "backend/curated",
    "purpose": "One page's shape: the bands that open it, and the bands that fill it.",
@@ -4220,7 +4210,7 @@
   {
    "name": "_PourState",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_state.py",
+   "path": "backend/app/curated/flow/pour/pour_state.py",
    "symbol": "_PourState",
    "area": "backend/curated",
    "purpose": "The session state a pour carries between sections, declared once.",
@@ -4230,7 +4220,7 @@
   {
    "name": "_body_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_body_pages",
    "area": "backend/curated",
    "purpose": "The pages one body's own paragraphs print on: a continuation is still that story.",
@@ -4250,7 +4240,7 @@
   {
    "name": "_desk_page_cap",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_desk_page_cap",
    "area": "backend/curated",
    "purpose": "The pages the item's desk allows one reading piece, or None for no cap.",
@@ -4260,7 +4250,7 @@
   {
    "name": "_fill_share",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_fill_share",
    "area": "backend/curated",
    "purpose": "How much of its page a body's last page fills: the number the fill ladder measures.",
@@ -4380,7 +4370,7 @@
   {
    "name": "build_fixture_bundles",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "build_fixture_bundles",
    "area": "backend/curated",
    "purpose": "Every fixture edition's bundle, by edition id: the committed artifacts' content.",
@@ -4390,10 +4380,20 @@
   {
    "name": "by_name",
    "kind": "function",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "by_name",
    "area": "backend/curated",
    "purpose": "The template the plan names, or None when the style has no template by that name.",
+   "consumers": 3,
+   "lines": 3
+  },
+  {
+   "name": "by_weight",
+   "kind": "function",
+   "path": "backend/app/curated/editor/order.py",
+   "symbol": "by_weight",
+   "area": "backend/curated",
+   "purpose": "Features in importance order, which is not the reading order (design §12.2).",
    "consumers": 3,
    "lines": 3
   },
@@ -4490,7 +4490,7 @@
   {
    "name": "desk_of_group",
    "kind": "function",
-   "path": "backend/app/curated/flow/plan.py",
+   "path": "backend/app/curated/flow/plan_assemble.py",
    "symbol": "desk_of_group",
    "area": "backend/curated",
    "purpose": "The desk a primitive's group names, or empty when it names none.",
@@ -4510,7 +4510,7 @@
   {
    "name": "editors_read",
    "kind": "function",
-   "path": "backend/app/curated/dev/editors_read.py",
+   "path": "backend/app/curated/probes/editors_read.py",
    "symbol": "editors_read",
    "area": "backend/curated",
    "purpose": "Return structured, content-free findings for defects visible in *plan*.",
@@ -4560,7 +4560,7 @@
   {
    "name": "fit_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/fits.py",
+   "path": "backend/app/curated/flow/measure/fits.py",
    "symbol": "fit_words",
    "area": "backend/curated",
    "purpose": "Set the most words that fit, then mark the cut (one rule for every ellipsis).",
@@ -4640,7 +4640,7 @@
   {
    "name": "head_primitives",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "head_primitives",
    "area": "backend/curated",
    "purpose": "The head's parts, at the content's left edge, each where its block put it.",
@@ -4680,7 +4680,7 @@
   {
    "name": "keeps_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_keep.py",
+   "path": "backend/app/curated/flow/pages/page_keep.py",
    "symbol": "keeps_pages",
    "area": "backend/curated",
    "purpose": "Whether a move leaves the reader at least the words it kept.",
@@ -4850,7 +4850,7 @@
   {
    "name": "one_day_plans",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_plans",
    "area": "backend/curated",
    "purpose": "The station's one-day shape, for callers that only need plan and facts.",
@@ -4870,7 +4870,7 @@
   {
    "name": "own_picture",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_offers.py",
+   "path": "backend/app/curated/flow/pages/page_offers.py",
    "symbol": "own_picture",
    "area": "backend/curated",
    "purpose": "The article's own next picture, at its own size: the page's own material, never forced.",
@@ -4880,7 +4880,7 @@
   {
    "name": "pack_page",
    "kind": "function",
-   "path": "backend/app/curated/flow/board.py",
+   "path": "backend/app/curated/flow/settle/board.py",
    "symbol": "pack_page",
    "area": "backend/curated",
    "purpose": "Fill one page with as much of `entries` as fits, in the entries' own order.",
@@ -4900,7 +4900,7 @@
   {
    "name": "page_holes",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_end_hole.py",
+   "path": "backend/app/curated/flow/pages/page_end_hole.py",
    "symbol": "page_holes",
    "area": "backend/curated",
    "purpose": "Every page the band ladder may be offered, with the depth its ink reaches.",
@@ -4936,16 +4936,6 @@
    "purpose": "One uniform preview block: outlet, headline, first lines and minutes per cell.",
    "consumers": 3,
    "lines": 101
-  },
-  {
-   "name": "printed",
-   "kind": "function",
-   "path": "backend/app/curated/critic/reading.py",
-   "symbol": "printed",
-   "area": "backend/curated",
-   "purpose": "Each item the plan prints, by the groups and the first page that print it.",
-   "consumers": 3,
-   "lines": 25
   },
   {
    "name": "printed_cut",
@@ -5310,7 +5300,7 @@
   {
    "name": "Executor",
    "kind": "class",
-   "path": "backend/app/curated/fanout.py",
+   "path": "backend/app/curated/runtime/fanout.py",
    "symbol": "Executor",
    "area": "backend/curated",
    "purpose": "The seam the walk composes through; a test drives a fake one, never a real pool.",
@@ -5380,7 +5370,7 @@
   {
    "name": "Growable",
    "kind": "class",
-   "path": "backend/app/curated/flow/fits.py",
+   "path": "backend/app/curated/flow/measure/fits.py",
    "symbol": "Growable",
    "area": "backend/curated",
    "purpose": "A head's picture that may take the room its page leaves (§7.5 step 2).",
@@ -5528,6 +5518,16 @@
    "lines": 12
   },
   {
+   "name": "ReadCandidate",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/reads.py",
+   "symbol": "ReadCandidate",
+   "area": "backend/curated",
+   "purpose": "One story a desk could open with: its weight and its printed minutes, if priced.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "Report",
    "kind": "class",
    "path": "backend/app/curated/critic/report.py",
@@ -5620,7 +5620,7 @@
   {
    "name": "Zone",
    "kind": "class",
-   "path": "backend/app/curated/flow/templates.py",
+   "path": "backend/app/curated/flow/page_templates.py",
    "symbol": "Zone",
    "area": "backend/curated",
    "purpose": "One zone of a band: the block that prints it, its span, and what it needs.",
@@ -5630,7 +5630,7 @@
   {
    "name": "_PourSection",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_section.py",
+   "path": "backend/app/curated/flow/pour/pour_section.py",
    "symbol": "_PourSection",
    "area": "backend/curated",
    "purpose": "One section's placement: its material, its head, and its stream, page by page.",
@@ -5640,7 +5640,7 @@
   {
    "name": "_Taken",
    "kind": "class",
-   "path": "backend/app/curated/flow/pour_state.py",
+   "path": "backend/app/curated/flow/pour/pour_state.py",
    "symbol": "_Taken",
    "area": "backend/curated",
    "purpose": "What one page's columns took: the items, where the pour stands, and how many.",
@@ -5710,7 +5710,7 @@
   {
    "name": "_depth",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_ends.py",
+   "path": "backend/app/curated/flow/settle/settle_ends.py",
    "symbol": "_depth",
    "area": "backend/curated",
    "purpose": "The reader's length, as the edition shape names it (`preset.time`).",
@@ -5750,7 +5750,7 @@
   {
    "name": "_last_body_page",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_last_body_page",
    "area": "backend/curated",
    "purpose": "The last page that prints one cut's body.",
@@ -5800,7 +5800,7 @@
   {
    "name": "_over_cap",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_over_cap",
    "area": "backend/curated",
    "purpose": "Bodies printing more pages than their desk allows one story on this frame.",
@@ -5810,7 +5810,7 @@
   {
    "name": "_over_patience",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle_measure.py",
+   "path": "backend/app/curated/flow/settle/settle_measure.py",
    "symbol": "_over_patience",
    "area": "backend/curated",
    "purpose": "Bodies whose printed reading asks for more time than the house allows one story.",
@@ -5830,7 +5830,7 @@
   {
    "name": "_placed",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "_placed",
    "area": "backend/curated",
    "purpose": "Every item id the plan accounts for.",
@@ -5840,7 +5840,7 @@
   {
    "name": "_placements",
    "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "_placements",
    "area": "backend/curated",
    "purpose": "The printed features back in the selector's shape, for the lead emitter.",
@@ -5870,7 +5870,7 @@
   {
    "name": "accent_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_accent.py",
+   "path": "backend/app/curated/flow/pages/page_accent.py",
    "symbol": "accent_pages",
    "area": "backend/curated",
    "purpose": "Every page that prints an article takes that article's accent; the rest keep theirs.",
@@ -5880,7 +5880,7 @@
   {
    "name": "accent_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_accent.py",
+   "path": "backend/app/curated/flow/pages/page_accent.py",
    "symbol": "accent_words",
    "area": "backend/curated",
    "purpose": "A page's accent as the colophon states it: its colour word, and how it was found.",
@@ -5900,7 +5900,7 @@
   {
    "name": "accepts",
    "kind": "function",
-   "path": "backend/app/curated/flow/search.py",
+   "path": "backend/app/curated/flow/candidate_walk.py",
    "symbol": "accepts",
    "area": "backend/curated",
    "purpose": "D3: no first-tier key worsens, own key improves, edition cost within +10%.",
@@ -5920,7 +5920,7 @@
   {
    "name": "align_folios",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_names.py",
+   "path": "backend/app/curated/flow/pages/page_names.py",
    "symbol": "align_folios",
    "area": "backend/curated",
    "purpose": "Draw every folio from the name its page's running head actually printed.",
@@ -5940,7 +5940,7 @@
   {
    "name": "answer_key",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "answer_key",
    "area": "backend/curated",
    "purpose": "The owner's lead and picks per captured day, by day name.",
@@ -6078,16 +6078,6 @@
    "lines": 178
   },
   {
-   "name": "by_weight",
-   "kind": "function",
-   "path": "backend/app/curated/editor/order.py",
-   "symbol": "by_weight",
-   "area": "backend/curated",
-   "purpose": "Features in importance order, which is not the reading order (design §12.2).",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "byline_close_line",
    "kind": "function",
    "path": "backend/app/curated/facts/body_chrome.py",
@@ -6166,6 +6156,16 @@
    "purpose": "Every section and rule the style declares must name things that exist.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "choose_reads",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/reads.py",
+   "symbol": "choose_reads",
+   "area": "backend/curated",
+   "purpose": "The strongest priced stories that fit the allowance and the desk's reading room.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "choose_treatment",
@@ -6688,16 +6688,6 @@
    "lines": 3
   },
   {
-   "name": "group_of",
-   "kind": "function",
-   "path": "backend/app/curated/critic/reading.py",
-   "symbol": "group_of",
-   "area": "backend/curated",
-   "purpose": "A primitive's group, without its key: `rundown:read` is a rundown row.",
-   "consumers": 2,
-   "lines": 3
-  },
-  {
    "name": "group_stories",
    "kind": "function",
    "path": "backend/app/curated/editor/stories.py",
@@ -6740,7 +6730,7 @@
   {
    "name": "index_of",
    "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
+   "path": "backend/app/curated/probes/review.py",
    "symbol": "index_of",
    "area": "backend/curated",
    "purpose": "What the station's index needs from every bundle, without the pages.",
@@ -6800,7 +6790,7 @@
   {
    "name": "items_by_id",
    "kind": "function",
-   "path": "backend/app/curated/editor/plan.py",
+   "path": "backend/app/curated/editor/edition_plan.py",
    "symbol": "items_by_id",
    "area": "backend/curated",
    "purpose": "The pool, keyed the way the rest of the engine names items.",
@@ -6820,7 +6810,7 @@
   {
    "name": "items_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_parts.py",
+   "path": "backend/app/curated/flow/pages/page_parts.py",
    "symbol": "items_of",
    "area": "backend/curated",
    "purpose": "The same primitives as one unbreakable item: a page a desk owns and the pour cannot split.",
@@ -6880,7 +6870,7 @@
   {
    "name": "law_share",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_air.py",
+   "path": "backend/app/curated/flow/pages/page_air.py",
    "symbol": "law_share",
    "area": "backend/curated",
    "purpose": "The share of a sheet that may stand empty: the style's own row, and no second copy.",
@@ -7170,7 +7160,7 @@
   {
    "name": "outer_edges",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "outer_edges",
    "area": "backend/curated",
    "purpose": "The trim edges column `number` (1-based) of `count` stands against.",
@@ -7180,7 +7170,7 @@
   {
    "name": "own_end",
    "kind": "function",
-   "path": "backend/app/curated/flow/pour_membership.py",
+   "path": "backend/app/curated/flow/pour/pour_membership.py",
    "symbol": "own_end",
    "area": "backend/curated",
    "purpose": "Where the run of items that belong to the page's own piece ends (§13).",
@@ -7190,7 +7180,7 @@
   {
    "name": "own_picture_reason",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_offers.py",
+   "path": "backend/app/curated/flow/pages/page_offers.py",
    "symbol": "own_picture_reason",
    "area": "backend/curated",
    "purpose": "The article's own picture took the page end: the size it earned and the air it saved.",
@@ -7478,6 +7468,16 @@
    "lines": 11
   },
   {
+   "name": "read_allowance",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/reads.py",
+   "symbol": "read_allowance",
+   "area": "backend/curated",
+   "purpose": "How many reads this desk may open with: the edition shape's own numbers (D150/D151).",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
    "name": "reading_front",
    "kind": "function",
    "path": "backend/app/curated/flow/reading_front.py",
@@ -7580,7 +7580,7 @@
   {
    "name": "room_page_palette",
    "kind": "function",
-   "path": "backend/app/curated/flow/beat/room.py",
+   "path": "backend/app/curated/flow/beat/dark_room.py",
    "symbol": "room_page_palette",
    "area": "backend/curated",
    "purpose": "The room's page palette: the plan's own colours on the room's ground.",
@@ -7640,7 +7640,7 @@
   {
    "name": "rule_primitive",
    "kind": "function",
-   "path": "backend/app/curated/flow/write.py",
+   "path": "backend/app/curated/flow/page_primitives.py",
    "symbol": "rule_primitive",
    "area": "backend/curated",
    "purpose": "The rule between two sections on one page (§7.2).",
@@ -7690,7 +7690,7 @@
   {
    "name": "score_verdicts",
    "kind": "function",
-   "path": "backend/app/curated/editor/score.py",
+   "path": "backend/app/curated/editor/taste_score.py",
    "symbol": "score_verdicts",
    "area": "backend/curated",
    "purpose": "Score one cut against the owner's verdicts, keyed by the items of that edition.",
@@ -7720,7 +7720,7 @@
   {
    "name": "shelf_parts",
    "kind": "function",
-   "path": "backend/app/curated/flow/board_cells.py",
+   "path": "backend/app/curated/flow/settle/board_cells.py",
    "symbol": "shelf_parts",
    "area": "backend/curated",
    "purpose": "One page of a board: the packer's boxes, drawn, and the plan that states every reason.",
@@ -7950,7 +7950,7 @@
   {
    "name": "unstated_air",
    "kind": "function",
-   "path": "backend/app/curated/flow/page_air.py",
+   "path": "backend/app/curated/flow/pages/page_air.py",
    "symbol": "unstated_air",
    "area": "backend/curated",
    "purpose": "The pages over the law that state nothing, as page -> (share of the sheet, slack px).",
@@ -7990,7 +7990,7 @@
   {
    "name": "wash_pages",
    "kind": "function",
-   "path": "backend/app/curated/flow/beat/room.py",
+   "path": "backend/app/curated/flow/beat/dark_room.py",
    "symbol": "wash_pages",
    "area": "backend/curated",
    "purpose": "The page after a room takes the room's colour at the style's wash share.",
@@ -8075,7 +8075,7 @@
    "area": "backend/curated",
    "purpose": "The edition's sections with the rest placed after the wall it answers.",
    "consumers": 2,
-   "lines": 16
+   "lines": 17
   },
   {
    "name": "words_kept",
@@ -8084,16 +8084,6 @@
    "symbol": "words_kept",
    "area": "backend/curated",
    "purpose": "The share of the mattering lettering's area a crop keeps.",
-   "consumers": 2,
-   "lines": 6
-  },
-  {
-   "name": "words_of",
-   "kind": "function",
-   "path": "backend/app/curated/critic/reading.py",
-   "symbol": "words_of",
-   "area": "backend/curated",
-   "purpose": "Every word a primitive prints: its lines, and a picture's own label.",
    "consumers": 2,
    "lines": 6
   },

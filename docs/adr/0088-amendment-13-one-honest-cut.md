@@ -20,8 +20,8 @@ Seven places decide how much of an article prints (EngineMap §4): `Preset.artic
 `modes.enough_to_read` and `more_to_read`, `modes.sits_well`, the `article`/`text_extent` gate,
 `contracts.minutes.preview_words` and its callers, `rules.json` `section_rules` and its fit
 move, and `flow.preview_cut` with `settle/settlement.py:74`. They disagree. A fit step
-changes the count by one paragraph. A desk format can turn a feature into a row after the
-editor priced a body; amendment 12 then states minutes no frame printed.
+changes the count by a paragraph. A desk format can turn a feature into a row after the
+editor priced a body; amendment 12 states minutes no frame printed.
 
 `facts/breaks.py` already states every legal paragraph break with a score and reasons
 (`ItemFacts.breaks`). No production consumer reads that fact. Amendment 10 §3 specified

@@ -249,7 +249,7 @@ discover  scripts/verdict_answer.py
   who     3 importer(s) of 2189 text(s) surveyed (python imports only) — scripts/tests/test_verdict.py, …
   tests   2 test file(s) of 672 test file(s) scanned (that name it; `make verdict` measures which ran) — …
   gate    0 check(s) in harness/harness.toml [seam_checks] (no domain/no tier doc trigger; no prefix in that table matches this path)
-  near    2 concept(s) of 2430 concept(s) indexed (ranked for "verdict_answer"; `make search TERM=<word>` finds its spellings) — Verdict · scripts/verdict_answer.py (this file), …
+  near    2 concept(s) of 2430 concept(s) indexed (ranked for "verdict_answer"; `make search TERM=<word>` finds them) — Verdict · scripts/verdict_answer.py (this file), …
   next    make explain ARGS=<gate> — harness: what does the gate that owns this prove?
 ```
 
@@ -314,8 +314,7 @@ files to measure them, so counting it would report every path it names as reache
 The four answers say what a claim *touches*; a lane still has to know which command answers it.
 The record is blunt about that gap (`docs/harness/ADOPTION.md`): the claim kit is
 run by **4 of 4** lanes, and `make find` (retired 18 Dec), `make explain` and `make cost` were reported `not_known`
-**4, 3 and 4** times in 107 rows of 22 work logs (that audit is untracked, under
-`harness-local/agent-workflow/`) — presence was never the problem, **naming at the moment of need**
+**4, 3 and 4** times in 107 rows of 22 work logs (untracked, `harness-local/agent-workflow/`) — presence was never the problem, **naming at the moment of need**
 is. So the same command ends with at most **three** verbs, one line each, each with the question it
 answers. Three is the ceiling because a wall of verbs is the failure mode, not the fix.
 

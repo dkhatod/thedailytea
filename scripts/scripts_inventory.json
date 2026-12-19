@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 211,
+  "count": 212,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -35,8 +35,7 @@
       "lines": 588,
       "callers": {
         "make": [
-          "adoption",
-          "lake"
+          "adoption"
         ],
         "scripts": [
           "scripts/parameter_inputs.py",
@@ -171,7 +170,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 623,
+      "lines": 670,
       "callers": {
         "make": [
           "check-comments",
@@ -183,6 +182,7 @@
           "scripts/tests/test_check_comments.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/projection-layer-design.md"
         ],
@@ -196,7 +196,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "check_doc_citations": {
       "role": "gate",
@@ -232,7 +232,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -298,7 +298,7 @@
     "check_examples": {
       "role": "gate",
       "owner": "docs",
-      "lines": 679,
+      "lines": 678,
       "callers": {
         "make": [],
         "scripts": [
@@ -637,7 +637,28 @@
         "state": "live",
         "via": "import from scripts/lanes_claims.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
+    },
+    "comment_git": {
+      "role": null,
+      "owner": null,
+      "lines": 85,
+      "callers": {
+        "make": [],
+        "scripts": [
+          "scripts/check_comments.py"
+        ],
+        "tests": [],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": null,
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/check_comments.py"
+      },
+      "last_change": "2026-12-18"
     },
     "concept_families": {
       "role": "library",
@@ -658,7 +679,7 @@
         "state": "live",
         "via": "import from scripts/concepts.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "concept_scan": {
       "role": "library",
@@ -684,11 +705,10 @@
     "concepts": {
       "role": "view",
       "owner": "docs",
-      "lines": 681,
+      "lines": 640,
       "callers": {
         "make": [
-          "concepts",
-          "find"
+          "concepts"
         ],
         "scripts": [
           "scripts/claim_kit.py",
@@ -714,9 +734,9 @@
       "test": "scripts/tests/test_concepts.py",
       "reached": {
         "state": "live",
-        "via": "make find"
+        "via": "make concepts"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "config_explain": {
       "role": "view",
@@ -793,9 +813,11 @@
     "context_map": {
       "role": "view",
       "owner": "harness",
-      "lines": 530,
+      "lines": 538,
       "callers": {
-        "make": [],
+        "make": [
+          "where"
+        ],
         "scripts": [
           "scripts/context_budget.py"
         ],
@@ -803,15 +825,19 @@
           "scripts/tests/test_context_map.py"
         ],
         "docs": [
+          "docs/agent-context/README.md",
+          "docs/projection-layer-design.md",
           "docs/testing-and-deployment.md"
         ],
         "ci": []
       },
-      "selftest": [],
+      "selftest": [
+        "instrument"
+      ],
       "test": "scripts/tests/test_context_map.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_context_map.py"
+        "via": "make where"
       },
       "last_change": "2026-12-18"
     },
@@ -859,7 +885,7 @@
         "state": "live",
         "via": "import from scripts/measure_printed.py"
       },
-      "last_change": "2026-12-04"
+      "last_change": "2026-12-18"
     },
     "cost": {
       "role": "view",
@@ -1192,7 +1218,7 @@
         "state": "live",
         "via": "make explain"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "explain_brief": {
       "role": "library",
@@ -1237,7 +1263,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-18"
     },
     "explain_gate_audit": {
       "role": "library",
@@ -1286,7 +1312,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 382,
+      "lines": 385,
       "callers": {
         "make": [],
         "scripts": [
@@ -1414,12 +1440,12 @@
         "state": "live",
         "via": "import from scripts/explain_targets.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "explain_non_gates_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 273,
+      "lines": 278,
       "callers": {
         "make": [],
         "scripts": [
@@ -1460,7 +1486,7 @@
         "state": "live",
         "via": "import from scripts/explain_non_gates.py"
       },
-      "last_change": "2026-12-17"
+      "last_change": "2026-12-18"
     },
     "explain_provenance": {
       "role": "library",
@@ -1509,7 +1535,7 @@
     "explain_provenance_rows": {
       "role": "library",
       "owner": "harness",
-      "lines": 653,
+      "lines": 637,
       "callers": {
         "make": [],
         "scripts": [
@@ -1666,7 +1692,7 @@
     "explain_targets": {
       "role": "library",
       "owner": "harness",
-      "lines": 159,
+      "lines": 145,
       "callers": {
         "make": [],
         "scripts": [
@@ -1683,7 +1709,6 @@
           "scripts/tests/test_tool_inventory.py"
         ],
         "docs": [
-          "docs/agent-context/README.md",
           "docs/decisions.md",
           "docs/development-setup.md",
           "docs/harness/LAW-QUEUE.md",
@@ -1699,7 +1724,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_facts.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "export_faces": {
       "role": "gate",
@@ -1819,6 +1844,7 @@
           "docs/adr/0196-a-context-file-states-what-a-gate-pins-or-points-at-the-owner.md",
           "docs/agent-context/README.md",
           "docs/development-setup.md",
+          "docs/harness/HOWTO-tooling.md",
           "docs/third-party-assets.md"
         ],
         "ci": []
@@ -2157,7 +2183,7 @@
         "state": "live",
         "via": "make faces-check"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "instruments": {
       "role": "gate",
@@ -2262,7 +2288,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 698,
+      "lines": 706,
       "callers": {
         "make": [
           "land-check",
@@ -2836,7 +2862,7 @@
         "state": "live",
         "via": "make measure"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "measure_printed": {
       "role": "probe",
@@ -2860,7 +2886,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_measure_printed.py"
       },
-      "last_change": "2026-12-02"
+      "last_change": "2026-12-18"
     },
     "mem_profile": {
       "role": "view",
@@ -3205,7 +3231,7 @@
         "state": "live",
         "via": "make owns"
       },
-      "last_change": "2026-12-15"
+      "last_change": "2026-12-18"
     },
     "owns_index": {
       "role": "library",
@@ -3226,7 +3252,7 @@
         "state": "live",
         "via": "import from scripts/owns.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "page_end": {
       "role": "view",
@@ -3251,7 +3277,7 @@
         "state": "manual",
         "via": "`make page-end`"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-18"
     },
     "page_hashes": {
       "role": "probe",
@@ -3274,7 +3300,7 @@
         "state": "live",
         "via": "import from backend/tests/test_page_hashes.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-18"
     },
     "page_png": {
       "role": "probe",
@@ -3332,7 +3358,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_parameter_proofs.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "parameter_inputs_escape_rate": {
       "role": "library",
@@ -3406,7 +3432,7 @@
         "state": "live",
         "via": "make parameter-proofs"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "peak": {
       "role": "view",
@@ -4378,6 +4404,7 @@
         ],
         "docs": [
           "docs/development-setup.md",
+          "docs/harness/HOWTO-tooling.md",
           "docs/harness/LANDING.md"
         ],
         "ci": []
@@ -4416,7 +4443,7 @@
         "state": "live",
         "via": "import from scripts/edition_reel/tests/test_showcase_vocabulary.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-18"
     },
     "size_pins": {
       "role": "library",
@@ -4520,6 +4547,7 @@
           "scripts/tests/test_static_delta_latent.py"
         ],
         "docs": [
+          "docs/decisions.md",
           "docs/harness/LANDING.md",
           "docs/harness/STUDIES.md",
           "docs/projection-layer-design.md",
@@ -5025,7 +5053,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 698,
+      "lines": 696,
       "callers": {
         "make": [
           "trial-report"
@@ -5079,7 +5107,7 @@
     "upkeep": {
       "role": "view",
       "owner": "harness",
-      "lines": 579,
+      "lines": 580,
       "callers": {
         "make": [
           "upkeep"
@@ -5102,7 +5130,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_upkeep.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-18"
     },
     "value_report": {
       "role": "library",
@@ -5318,7 +5346,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 574,
+      "lines": 575,
       "callers": {
         "make": [
           "verify-changed"

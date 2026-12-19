@@ -59,21 +59,21 @@ Three consequences hold everywhere below:
 | # | Stage | Entry point | It decides |
 |---|---|---|---|
 | 1 | Facts | `facts.build_facts` (`backend/app/curated/facts/build.py::build_facts`) | What one stored item version may print: title, creator, outlet, length, deck, date, body blocks, pictures. |
-| 2 | Editorial plan | `editor.edit` = `make_plan` (`backend/app/curated/editor/__init__.py::edit`, `editor/edition_plan.py::make_plan`) | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
-| 3 | Plan set | `make_plan_set` (`backend/app/curated/editor/edition_plan.py::make_plan`) | The incumbent plan and every admissible form and lead of the day, as variants. |
+| 2 | Editorial plan | `backend/app/curated/editor/__init__.py::edit`, `editor/edition_plan.py::make_plan` | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
+| 3 | Plan set | `backend/app/curated/editor/edition_plan.py::make_plan` | The incumbent plan and every admissible form and lead of the day, as variants. |
 | 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
 | 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
-| 6 | Pour | `flow.pour.pour` (`flow/pour/pour.py::pour`) | Which column and page every part lands on; the page's slack. |
+| 6 | Pour | `flow/pour/pour.py::pour` | Which column and page every part lands on; the page's slack. |
 | 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py::build_desks`) | Which desks this day prints, in the reader's order, each printed once. |
 | 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py::desk_forms`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py::chosen_compositions`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
 | 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py::stage_exhibits`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
 | 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py::cover_page`), `furniture.contents.contents_pages` (`flow/furniture/contents.py::contents_pages`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
 | 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py::render_composition`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
 | 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
-| 13 | Page end | `flow.pages.page_end_mark.mark_cut_stories` (`flow/pages/page_end_mark.py::mark_cut_stories`), `flow.pages.page_end.fill_last_page` (`flow/pages/page_end.py::fill_last_page`) | The end mark a cut story closes on, and the one offer that fills the hole below it. |
+| 13 | Page end | `flow/pages/page_end_mark.py::mark_cut_stories`, `flow/pages/page_end.py::fill_last_page` | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
 | 15 | Colophon | `flow.book._with_colophon` (`flow/book_furniture.py::_with_colophon`), `furniture/colophon.py` | The paper's making-of page: the numbers it printed, the accents, the inks, the charts. |
-| 16 | Ground, folios, ledger | `flow.ground.printed_paper` (`flow/ground.py::printed_paper`), `flow.pages.page_names.align_folios` (`flow/pages/page_names.py::align_folios`), `flow.plan_assemble.page_plan` (`flow/plan_assemble.py::page_plan`) | Each page's stock and palette, every folio number, the final `PagePlan`. |
+| 16 | Ground, folios, ledger | `flow/ground.py::printed_paper`, `flow/pages/page_names.py::align_folios`, `flow/plan_assemble.py::page_plan` | Each page's stock and palette, every folio number, the final `PagePlan`. |
 | 17 | Critic | `critic.critique` (`critic/report.py::critique`) | The structured findings and one badness number per page and per edition. |
 | 18 | Reader | `frontend/src/lib/curated/Page.svelte`, `frontend/src/lib/reader/Sheet.svelte` | Nothing. It draws the plan's primitives at the plan's own pixels. |
 
@@ -132,16 +132,11 @@ carries (for example the poster-cover margin) are still code constants in `edito
 - Per desk the walk asks `arrange.walked` (`flow/settle/arrange.py:129`) for its arrangement and
   `flow.candidate_walk.rank` (`flow/candidate_walk.py:315`) for the ranked candidates. The judge is the critic's
   rhythm score plus the art-direction findings; without a judge the cheapest arrangement wins.
-- **The template family is composed only where it can change the page.** `flow/template_offers.py::template_offers`
-  probes each desk with the composer's own material and fit rule (`filler_for`, `opens`: a template's opening
-  band must fill 0–90 % of the body box) and returns the fitting names other than the first-fit template the
-  incumbent already prints. `arrange.walked` calls `search.templates` only when that map is non-empty and
-  passes it as `offers`; the blind format-name family (`templates_for(seed)` names × scale steps) still counts
-  in the candidate-budget denominator once, so `layout.candidate_budget` keeps its bound and the editorial
-  axis trials stay at 10/issue. A department
-  still prints the template its page is built in and states `page.template` (**ADR-0088 amendment 38**,
-  reopened 19 December 2026 by the corpus template wins on `quiet-2026-11-10` phone and
-  `watching-2026-11-15` a4).
+- **The template family composes only where it can change the page.** `flow/template_offers.py::template_offers`
+  probes desks with `filler_for`/`opens` (0–90 % body band) and offers names other than the first fit;
+  `arrange.walked` calls `candidate_walk.templates` only for a non-empty map. `templates_for(seed)` counts
+  once in `layout.candidate_budget` (axis trials stay 10/issue); desks state `page.template`
+  (ADR-0088 amendment 38, reopened 19 December 2026).
 - `settle_winner` (`flow/compose_settle.py:36`) settles the ledger of the winning arrangement and
   recomposes it **pinned** at the step it was drawn at (`flow/book.py:214`). The search's reasons ride
   along, so a settling pass never prints a paper without its record.
