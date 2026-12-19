@@ -57,7 +57,7 @@ Keep the pre-existing `station_keys` path-name branch untouched so 30 unique cor
 ## 9. Honest numbers
 - Red-first: 1 failed in 0.11 s (`same-e19446655e36 == same-e19446655e36`); green guard 3 passed in 1.03 s; mutations drop-facts (same-31990927ca0e) and old-prefix (same-e19446655e36) each 1 failed.
 - Owning fast tests: 24 passed in 7.56 s. Probe: 30 plans, 30 unique names, 30 unique keys, keys==names, 10 inner ids; 171.3 s.
-- Checks: verify-static-changed green 2 files (comments 0, sizes 0 over); static_delta PASS (0 new/0 pre-existing); seam gate exit 0 (1 seam touch vs 79547c52e, 3 cumulative vs 0b2a658e0; 2 seam checks); rederive clean; context_map green; tip_audit 97/98 with walls fresh and only lander suite receipt red.
+- Checks: verify-static-changed green 2 files (comments 0, sizes 0 over); static_delta PASS (0 new/0 pre-existing); seam gate exit 0 (1 seam touch vs 79547c52e, 3 cumulative vs 0b2a658e0; 2 seam checks); rederive clean; context_map green; tip_audit 96/97 with walls fresh and only lander suite receipt red.
 - NOT MEASURED: full `make verify-changed` (106 attributable files vs 79547c52e; 118 vs 0b2a658e0 incl slow corpus/order tests) and the full slow corpus suite; owning 24 tests + probe + guard/mutations run instead.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
