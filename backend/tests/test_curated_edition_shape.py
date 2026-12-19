@@ -9,14 +9,12 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 from __future__ import annotations
 
 from app.curated.contracts.breaks import state_breaks
-from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.editor import PRESETS
 from app.curated.flow import cut_trace
-from app.curated.flow.book import compose, cuts_for
-from app.curated.flow.pages import page_end
-from app.curated.flow.printed import PrintedIds
+from app.curated.flow.book import compose
 from app.curated.styles import load_style
+from tests.curated_band_fixtures import band_paper, band_spares
 from tests.curated_editor_fixtures import edit, with_a_stated_break
 from tests.test_curated_editor import edition, facts
 
@@ -280,64 +278,18 @@ def test_second_consumer_a_desk_read_ends_on_the_same_mark() -> None:
     assert marks[0].size_px == style.pages.shape("short").end_mark.size_px
 
 
-def _band_spares(spares: int):
-    """Two sentences: the whole line passes the band's blurb gate, and its first sentence fits."""
-    clean = (
-        "The pier is rebuilt. "
-        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
-    )
-    return [
-        facts(
-            f"m{index}",
-            minutes=2,
-            words=200,
-            ways=2,
-            source=f"m{index}",
-            title=f"A spare story {index}",
-        ).model_copy(
-            update={"body": (BodyBlock(kind="paragraph", text=clean, words=len(clean.split())),)}
-        )
-        for index in range(spares)
-    ]
-
-
 def _with_spares(style, materials: int = 4, spares: int = 3):
     """A plan whose reads fill the front AND whose More pool still holds `spares` stories."""
     pool = [
         with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"a{index}"))
         for index in range(materials)
     ]
-    pool += _band_spares(spares)
+    pool += band_spares(spares)
     plan = edit(edition(*pool, source_desks={item.source_id: "news" for item in pool}), style=style)
     item_facts = {item.item_id: item for item in pool}
     found = cut_trace.numbers(plan, item_facts, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
     return plan.model_copy(update={"ledger": ledger}), item_facts
-
-
-def _band_paper(style, plan, item_facts):
-    unprinted = {item_id for item_id in item_facts if item_id.startswith("m")}
-    poured = {item_id: item for item_id, item in item_facts.items() if item_id not in unprinted}
-    real = page_end.fill_last_page
-    page_end.fill_last_page = lambda paper, *args, **kwargs: paper
-    try:
-        paper = compose(style=style, plan=plan, facts=poured, frame_id="a4")
-    finally:
-        page_end.fill_last_page = real
-    assert unprinted.isdisjoint(PrintedIds.of_pages(paper.pages).ids)
-    frame = next(one for one in style.frames if one.frame_id == "a4")
-    filled = real(paper, plan, style, item_facts, cuts_for(style), type_scale=frame.type_scale)
-    stray = [
-        primitive.item_id
-        for page in filled.pages
-        for primitive in page.primitives
-        if primitive.item_id in unprinted
-        and not (primitive.group_id or "").startswith("preview:band:")
-    ]
-    assert not stray, stray
-    assert unprinted.isdisjoint(item_id for page in filled.pages for item_id in page.rids)
-    assert unprinted.isdisjoint(item_id for page in filled.pages for item_id in page.feats)
-    return filled
 
 
 def _bands(paper) -> list:
@@ -366,8 +318,8 @@ def test_parameter_band_ration_prints_a_different_paper() -> None:
     strict = _with_band_share(_one_page_cap(STYLE), 0.9, per_edition=1)
     open_plan, open_facts = _with_spares(generous)
     tight_plan, tight_facts = _with_spares(strict)
-    open_paper = _band_paper(generous, open_plan, open_facts)
-    tight_paper = _band_paper(strict, tight_plan, tight_facts)
+    open_paper = band_paper(generous, open_plan, open_facts)
+    tight_paper = band_paper(strict, tight_plan, tight_facts)
     assert len(_bands(open_paper)) > 0, "a band at share 0 prints"
     assert len(_bands(tight_paper)) == 0, "no band at share 0.9"
     # The refusal states its parameter and its value, so the colophon can print it.
@@ -407,7 +359,7 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
         ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
-    pool += _band_spares(2)
+    pool += band_spares(2)
     plan = edit(
         edition(
             *pool,
@@ -418,7 +370,7 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
     )
     found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
-    paper = _band_paper(
+    paper = band_paper(
         style, plan.model_copy(update={"ledger": ledger}), {item.item_id: item for item in pool}
     )
     assert len(paper.printed_bodies) == 2, "the second shape row opens two reads"
@@ -464,7 +416,7 @@ def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
         ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
-    pool += _band_spares(2)
+    pool += band_spares(2)
     plan = edit(
         edition(
             *pool,
@@ -475,7 +427,7 @@ def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
     )
     found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
-    paper = _band_paper(
+    paper = band_paper(
         style, plan.model_copy(update={"ledger": ledger}), {item.item_id: item for item in pool}
     )
     codes = {one.code for one in paper.findings}
@@ -543,7 +495,7 @@ def test_parameter_band_family_preference_chooses_the_form() -> None:
     forms = []
     for style in (rows_first, briefs_first):
         plan, facts = _with_spares(style)
-        paper = _band_paper(style, plan, facts)
+        paper = band_paper(style, plan, facts)
         forms.append(
             [
                 one.params["form"]
@@ -561,8 +513,8 @@ def test_parameter_band_columns_reshape_the_band() -> None:
     narrow = _with_band_columns(_with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1), 1)
     wide_plan, wide_facts = _with_spares(wide)
     narrow_plan, narrow_facts = _with_spares(narrow)
-    wide_paper = _band_paper(wide, wide_plan, wide_facts)
-    narrow_paper = _band_paper(narrow, narrow_plan, narrow_facts)
+    wide_paper = band_paper(wide, wide_plan, wide_facts)
+    narrow_paper = band_paper(narrow, narrow_plan, narrow_facts)
     assert len(_band_cells(wide_paper)) == 2, "two columns print two stories"
 
     # The parameter reshapes the band it cannot fit across. A one-column band now keeps the day's
@@ -577,7 +529,7 @@ def test_band_cell_prints_its_brief_never_a_bare_headline() -> None:
     """D172/D174: a band cell is a story (credit, headline, line, minutes), never a headline."""
     style = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
     plan, facts = _with_spares(style)
-    paper = _band_paper(style, plan, facts)
+    paper = band_paper(style, plan, facts)
     cells = _band_cells(paper)
     assert cells, "the band prints a cell"
     printed = [
@@ -724,7 +676,7 @@ def _only_rows(style, rows: int):
 def _band_stories(style) -> set[str]:
     base = _one_page_cap(style)
     plan, pool = _with_spares(base, spares=8)
-    paper = _band_paper(base, plan, pool)
+    paper = band_paper(base, plan, pool)
     return {one.item_id for one in _bands(paper) if one.item_id}
 
 
