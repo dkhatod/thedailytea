@@ -17,6 +17,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     lake,
@@ -42,6 +43,21 @@ def _repo(tmp_path: Path) -> Path:
     (root / "evidence").mkdir()
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "base")
+    ledger = land_obligations.load()
+    assert ledger is not None
+    exits = {
+        "land-precheck:merge-audit": 0,
+        "land-precheck:static": 0,
+        "land-precheck:doc-freshness": 0,
+    }
+    land_rows.write_precheck(
+        root,
+        land_obligations.receipt_block(
+            land_obligations.evaluate(ledger, exits, corpus_on_tree=False)
+        ),
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "precheck evidence")
     return root
 
 
