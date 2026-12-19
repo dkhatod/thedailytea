@@ -38,7 +38,7 @@ def _live_panel() -> tuple[str, EditorialPlan, dict[str, ItemFacts]]:
 
 
 def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
-    """`rundown_more`: 259 items on live-2026-11-16 print nowhere unless the end panel says so.
+    """`rundown_more`: 257 items on live-2026-11-16 print nowhere unless the end panel says so.
 
     The owner's decision (plan §8.0): the rundown keeps the rows the paper can print, then one
     line a source — `BBC News, 24 more` — so every item stays reachable. The panel carries them,
@@ -68,10 +68,10 @@ def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
 
 
 def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
-    """Owner decision 59: the live day keeps the four rows that name a host, and no more.
+    """Owner decision 59: the live day keeps the 10 raw domain rows; 17 merged rows print.
 
     These rows were the finding that ended Facts-keep F1: dropping them lost the reader's
-    only pointer to 22 items. The host is the source's own statement (ADR-0095), so the row
+    only pointer to 138 items. The host is the source's own statement (ADR-0095), so the row
     prints `theverge.com, 18 more` and never a name the paper invented.
     """
     from app.curated.dev.review import _real_days
@@ -133,11 +133,11 @@ def test_the_phone_back_cover_keeps_air_between_its_head_and_its_first_source_ro
 
 
 def test_the_phone_back_cover_keeps_its_last_source_row_clear_of_the_folio() -> None:
-    """Decision 59's 19 rows must not run into the folio on the one-column phone back (AD Keep2).
+    """Decision 59's 19 raw entries print 17 rows; none may run into the folio.
 
-    The a4 back sets the rows in two levels; the phone has one 342 px column and cannot split
-    a host name across two. The rows may be closer together, but the paper's own number must
-    stay readable. Ids only: no source text or item content leaves the process.
+    The one-column phone back (AD Keep2) has one 342 px column and cannot split a host name;
+    the a4 back sets the rows in two levels. The rows may be closer together, but the paper's
+    own number must stay readable. Ids only: no source text or item content leaves the process.
     """
     from app.curated.dev.review import _real_days
     from app.curated.flow import book
