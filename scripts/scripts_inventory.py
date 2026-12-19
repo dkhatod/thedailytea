@@ -287,7 +287,7 @@ def _reached(root: Path) -> dict[str, dict[str, str]]:
 
 
 def _last_change(root: Path) -> dict[str, str]:
-    """Last commit date touching each top-level script, read in one `git log` pass."""
+    """Last commit date touching each top-level `scripts/*.py` script, in one `git log` pass."""
     done = proc.run(
         ("git", "log", "--format=@%cs", "--name-only", "--", "scripts/"),
         cwd=root,
@@ -300,7 +300,7 @@ def _last_change(root: Path) -> dict[str, str]:
     for line in str(done.stdout).splitlines():
         if line.startswith("@"):
             date = line[1:].strip()
-        elif line.strip().startswith("scripts/") and "/" not in line.strip()[8:]:
+        elif re.fullmatch(r"scripts/[^/]+\.py", line.strip()):
             found.setdefault(Path(line.strip()).stem, date)
     return found
 

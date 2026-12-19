@@ -50,7 +50,7 @@ def test_a_red_step_prints_the_failing_nodeids_the_one_line_summary_hid(
 ) -> None:
     """CI showed `exit 1` and one line; pytest's `FAILED ...` summary was captured and lost."""
 
-    def red(argv, *, cwd=None, timeout=None):
+    def red(argv, *, cwd=None, env=None, timeout=None):
         return Ran(
             1,
             "F\n\nFAILED scripts/tests/test_view.py::test_x - AssertionError: 412 == 413\n"

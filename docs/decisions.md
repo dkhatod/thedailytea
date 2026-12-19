@@ -336,6 +336,9 @@ lands, when the two probes should sit together.
 other stages; `pr-base-fallback-fit-1`, rot #15), over the old 900 s cap, while memory fits
 (guard single-process peak 3,051 MB < 6,144 MB); 1200 s leaves ~205 s headroom. The 8-vCPU runner
 was considered and rejected (cpu_s +4 %). Unchanged on the owner's instruction: `Makefile`
-`TIMEOUT 600`, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and the backend job's
-`timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves 40 min tight is
-a follow-up, not edited here.
+`TIMEOUT 600` as the manual default, `verify-fast` `KIT_CAP`/`KIT_TIMEOUT`, `memguard` caps and
+the backend job's `timeout-minutes: 40`; whether the measured ~995 s plus the other CI steps leaves
+40 min tight is a follow-up, not edited here. The owner-tests path carries its cap into the child:
+`land_check` sets `TDTOBS_OWNER_TESTS_CAP=1200` on that step and `verify_changed` passes
+`TIMEOUT=<cap - measured static - 30 s>` to the selected `make tests`, so the 600 s Makefile default
+never kills a 1200 s-budgeted child (manual `make tests`/`verify-changed` keep 600 s).

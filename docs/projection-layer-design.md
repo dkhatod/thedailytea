@@ -98,7 +98,7 @@ which is why the name rule alone undercounted the page population.
 |---|---|---|---|---|---|
 | **explain** | `scripts/explain.py` + `explain_brief.py` | catalogue: 51 gates, 117 targets, 38 with an entry, 3 aliases, **76 declared non-gate**, 0 unclassified | `scripts/explain_*.py` tables (not a store; the tables *are* the data) | default brief, `--map` = old page, `--from-log`, `--list`; no `--json` | 378 B default / 21 388 B map / 1 337 B one gate (`sabotage`) (measured) |
 | **selftest** | `harness/core/selftest.py` + `selftest_page.py` | every instrument registered in `harness/selftest.toml`: answer, refuse, invoker, registration | `harness/selftest.toml`, registry of files on tree | default brief, `--full` = old page, `--only`, `--allow-dirty`; no `--json` | brief 630–858 B / `--full` 4 702–5 067 B (observed range across clean worktrees at `cc73f6f5d`, exit 1, 5 reds: brief 743–858 B here and 636 B in a second clean worktree, `--full` 4 951–5 067 B here and 4 842 B there; red rows and timings move it, and the low bound 630/4 702 is the green-trial-report reading; `e201aa01f` recorded 5 108 B) |
-| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 97 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 413 B (measured) |
+| **tip-audit** | `scripts/tip_audit.py` (+ `tip_inputs.py`, `tip_stamps.py`) | one line per validation wall (`wall · number · sha · state`), 98 checks | `scripts/tip_stamps.json`, `harness/parameter_proofs.toml`, import closure of each wall's command | one page, `--require-tip`, `--record`; no brief/full/json | 413 B (measured) |
 | **scorecard** | `harness/scorecard/__init__.py` (+ `facts.py`, `capture.py`; reuses `scripts/report_facts.py`) | what the harness costs and whether anyone uses it, from the receipts lake | `<runs>/receipts.jsonl`, `harness-local/.../worklogs`, committed sources | markdown + HTML + `--json`, `--check`, `--md` | `--json` 8 600–8 710 B, exit 2 (observed range across clean worktrees at `cc73f6f5d`: 8 704 B here, 8 673 B in a second; `harness-local/` worklogs move it, and the range assumes a coworktree-style clean worktree that carries `harness-local/` — a bare `git worktree add` without it gives 7 904 B, below the floor) |
 
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
@@ -198,7 +198,7 @@ named patterns.
 | `scripts/harness_docs.py` | 316 | printer | harness-docs, law-check, verify-docs | — | gate: docs/harness/ has no second home; exit is the verdict |
 | `scripts/instance_curated_fonts.py` | 260 | printer | faces-check | styles | builds font assets and the width table |
 | `scripts/instruments.py` | 199 | printer | instruments | receipts | gate: every declared instrument must refuse a malformed input |
-| `scripts/land_check.py` | 688 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, receipts, tip_stamps | gate runner: land-check sequences the existing verbs |
+| `scripts/land_check.py` | 698 | printer | land-check, land-suite, land-train, tests, tip-audit | escalation, receipts, tip_stamps | gate runner: land-check sequences the existing verbs |
 | `scripts/land_train.py` | 677 | printer | land-train | budgets, concepts, escalation, tip_stamps | batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip |
 | `scripts/law_check.py` | 680 | printer | law-check | — | gate: law-rule statuses; exit is the verdict |
 | `scripts/obligations_check.py` | 496 | printer | obligations | — | gate runner: frozen obligations; pass/VIOLATED/NOT MEASURED, exit is the verdict |
@@ -219,7 +219,7 @@ named patterns.
 | `scripts/test_value.py` | 674 | printer | test-health, test-taxonomy, test-value | collected | measures test worth; the page is value_report.py |
 | `scripts/tests_cmd.py` | 276 | printer | tests | — | runs one pytest selection under memguard; summary echo |
 | `scripts/verdict.py` | 517 | printer | verdict | escalation, explain_tables | driver of the verdict page; page is verdict_answer.py |
-| `scripts/verify_changed.py` | 549 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
+| `scripts/verify_changed.py` | 574 | printer | verify-changed | — | gate runner: scoped gate composed of three pieces |
 | `scripts/verify_stages.py` | 147 | printer | verify-commit, verify-fast | — | gate runner: runs a gate's stages |
 | `scripts/vocab.py` | 524 | printer | verify-docs, verify-static, vocabulary | — | gate: make targets named by pages exist |
 | `scripts/vulture_ratchet.py` | 173 | printer | verify-static | — | gate: vulture @60 dead-code ratchet vs baseline; exit is the verdict |
@@ -380,7 +380,7 @@ floor):
 ### Which walls' inputs a change would stale (measured from `tip_inputs.wall_inputs`)
 
 The four validation walls and their derived+declared input sets at `cc73f6f5d`: sabotage 52,
-parameter-proofs 56, scenarios 172, parity 39 paths. A change to any file in a wall's set makes that
+parameter-proofs 56, scenarios 174, parity 39 paths. A change to any file in a wall's set makes that
 wall's certificate `STALE`; the lane that moves it re-reads and signs that wall (`walls-refresh`).
 
 | File a P4 change would touch | sab | parameter | scen | parity |
@@ -462,7 +462,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   factor instead of a range: `test-taxonomy --report` 2 197 B + 2 × repo path (2 235 B at a 19-char
   path, 2 243 B at 23) and `test_value --report` refusal 442 B + 1 × repo path (461 B at 19 chars,
   465 B at 23) — subtract the printed repo path and the bytes are constant, so compute the expected
-  bytes from your checkout's resolved path length. **Only `tip-audit` 413 B / 97 checks reproduces
+  bytes from your checkout's resolved path length. **Only `tip-audit` 413 B / 98 checks reproduces
   exactly in any clean worktree**, because it prints only shas and certificate states: on the
   `4aee42709` tree all four certificates read green, so all four rows say
   `green read` and the page is 413 B (a `red read` is 2 B shorter: 411 B, 409 B

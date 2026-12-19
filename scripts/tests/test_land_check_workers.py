@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -69,7 +70,7 @@ def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
         "   lake: 1 receipt(s) folded in\n"
     )
 
-    def red(argv, *, cwd=None, timeout=None):
+    def red(argv, *, cwd=None, env=None, timeout=None):
         return Ran(1, output, "", tuple(str(a) for a in argv))
 
     ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, red)
@@ -81,9 +82,9 @@ def test_the_owner_tests_summary_shows_the_counts_line_a_red_run_printed(
 def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap(tmp_path: Path) -> None:
     """Owner-approved 18 Dec: the fallback measured ~995 s (> 900 s); only this step rises."""
     sha = "a" * 40
-    seen: dict[str, float | None] = {}
+    seen: dict[str, Any] = {}
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         joined = " ".join(argv)
         if argv[0] == "git":
@@ -96,10 +97,13 @@ def test_owner_tests_step_runs_under_the_owner_approved_1200_s_cap(tmp_path: Pat
             raise AssertionError(argv)
         if "verify_changed.py" in joined:
             seen["owner-tests"] = timeout
+            seen["owner-env"] = env or {}
         elif "tip_stamps.py" in joined:
             seen["wall-signal"] = timeout
         return Ran(0, "ok\n", "", argv)
 
     assert land_check.run_checks(sha, root=tmp_path, run=fake) == 0
     assert seen["owner-tests"] == 1200, seen
+    env: dict[str, str] = seen["owner-env"]
+    assert env.get(land_check.OWNER_TESTS_CAP_ENV) == "1200", seen
     assert seen["wall-signal"] == 900, "the other stages keep the 900 s default"

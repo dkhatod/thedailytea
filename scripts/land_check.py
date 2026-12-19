@@ -92,6 +92,7 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     DEFAULT_WORKERS,  # noqa: F401
     DIST_FLAGS,  # noqa: F401
+    OWNER_TESTS_CAP_ENV,
     SUITE_PATHS,
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
@@ -268,9 +269,17 @@ def _summary(kind: str, ran: Ran) -> str:
 OWNER_TESTS_CAP = 1200
 
 
-def _step(kind: str, argv: Sequence[str], root: Path, run: Runner, timeout: float = 900):
+def _step(
+    kind: str,
+    argv: Sequence[str],
+    root: Path,
+    run: Runner,
+    timeout: float = 900,
+    env: dict[str, str] | None = None,
+):
     started = time.monotonic()
-    ran = run(tuple(argv), cwd=root, timeout=timeout)
+    extra = {"env": env} if env is not None else {}
+    ran = run(tuple(argv), cwd=root, timeout=timeout, **extra)
     detail = f"{_summary(kind, ran)} ({time.monotonic() - started:.1f} s)"
     if ran.code != 0:
         ids = red_nodeids(ran.stdout + "\n" + ran.stderr)
@@ -405,6 +414,7 @@ def run_checks(
                     root,
                     run,
                     timeout=OWNER_TESTS_CAP,
+                    env={**os.environ, OWNER_TESTS_CAP_ENV: str(OWNER_TESTS_CAP)},
                 )
             ),
         ),

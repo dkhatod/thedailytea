@@ -715,7 +715,7 @@
         "state": "live",
         "via": "make find"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-17"
     },
     "config_explain": {
       "role": "view",
@@ -2261,7 +2261,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 688,
+      "lines": 698,
       "callers": {
         "make": [
           "land-check",
@@ -2385,11 +2385,12 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 126,
+      "lines": 129,
       "callers": {
         "make": [],
         "scripts": [
-          "scripts/land_check.py"
+          "scripts/land_check.py",
+          "scripts/verify_changed.py"
         ],
         "tests": [],
         "docs": [],
@@ -4184,7 +4185,7 @@
     "sabotage_catalogue_edges": {
       "role": "library",
       "owner": "harness",
-      "lines": 181,
+      "lines": 198,
       "callers": {
         "make": [],
         "scripts": [
@@ -4205,7 +4206,7 @@
     "sabotage_catalogue_gates": {
       "role": "library",
       "owner": "harness",
-      "lines": 696,
+      "lines": 700,
       "callers": {
         "make": [],
         "scripts": [
@@ -4298,7 +4299,8 @@
           "scripts/rederive_docs.py"
         ],
         "tests": [
-          "scripts/tests/test_scripts_inventory.py"
+          "scripts/tests/test_scripts_inventory.py",
+          "scripts/tests/test_scripts_inventory_last_change.py"
         ],
         "docs": [
           "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
@@ -5290,7 +5292,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 549,
+      "lines": 574,
       "callers": {
         "make": [
           "verify-changed"

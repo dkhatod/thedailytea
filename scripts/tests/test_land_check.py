@@ -162,7 +162,7 @@ def test_run_checks_sequences_the_seven_steps_in_order_and_aggregates_the_exit(
     calls: list[str] = []
     red = {"sizes": 1}
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         joined = " ".join(argv)
         if argv[0] == "git":
@@ -233,7 +233,7 @@ def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
     sha = land_check.head_sha(root)
     calls: list[str] = []
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         joined = " ".join(argv)
         if argv[0] == "git":
@@ -513,7 +513,7 @@ def test_pins_refuses_a_dirty_tree_and_reds_naming_a_rewritten_stale_pin(tmp_pat
 
     (root / "dirty.txt").unlink()
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         if argv[0] == "git":
             if argv[1:3] == ("diff", "--name-only"):
                 return Ran(0, "scripts/reachable_pins.json\n", "", tuple(argv))
@@ -540,7 +540,7 @@ def test_the_owner_tests_summary_names_the_skip_refusal_not_a_green_line(
         ' Postgres)" — set TEST_DATABASE_URL\n'
     )
 
-    def refused(argv, *, cwd=None, timeout=None):
+    def refused(argv, *, cwd=None, env=None, timeout=None):
         return Ran(2, output, "", tuple(str(a) for a in argv))
 
     ran, detail = land_check._step("owner-tests", ("py", "x"), tmp_path, refused)
