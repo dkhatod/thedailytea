@@ -19,17 +19,17 @@
 - pass4 docs-only followup of review(`slow-test-timeout-policy-1-pass3`) followup 1: pass3 worklog
   `Tip at end` set to its real branch tip `9c24e08e7` (`Tip at start` `9c7d2eb36` and the 6-file
   `Files touched` already matched `git diff --name-only 9c7d2eb36..9c24e08e7`); this STATE Proof
-  names `9c24e08e7` as the final pass3 commit; pass4 worklog added; `scripts/tip_stamps.json`
-  scenarios refreshed from clean-tree rederive and committed at `STAMPSHA`.
+  names `9c24e08e7` as the final pass3 commit; pass4 worklog added; clean-tree rederive at f5c410527
+  re-read scenarios green in 6.7 s (49 cases), stamps committed at `2c6b0267f`.
 
 ## Proof
 - Pass3 final clean tree `9c24e08e7` (identical to `b07129852` except `STATE.md` and
   `evidence/context-map.json`, which no wall reads): `rederive.py` at 9c24e08e7 every pin matches,
   0 of 4 walls STALE; `tip_audit --require-tip` 96/97 checks, only lander-owned `suite_green`
   receipt stale, 0 of 4 walls STALE.
-- Pass4 final clean tree (this docs commit on top of the pass4 stamp commit `STAMPSHA`):
-  `rederive.py` every pin matches, 0 of 4 walls to re-read, 0 of 4 walls STALE; `tip_audit
-  --require-tip` 96/97 checks, only lander-owned `suite_green` receipt stale.
+- Pass4 stamp commit `2c6b0267f` (this STATE/context-map docs commit on top of it moves no wall
+  input): `rederive.py` at 2c6b0267f every pin matches, 0 of 4 walls to re-read; `tip_audit
+  --require-tip` 96/97 checks, only lander-owned `suite_green` receipt stale, 0 of 4 walls STALE.
 - `verify-static-changed BASE=9c24e08e7`: exit 0, docs-only arm — 0 python files differ, the linters
   were NOT run (NOT MEASURED by design); inventory tests passed; `static_delta --base 9c24e08e7`:
   PASS new 0 pre-existing 0.
