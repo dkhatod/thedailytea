@@ -69,8 +69,11 @@ See the report; owning tests `test_adoption`, `test_owns`, `test_measure`, `test
 `test_lanes_claim_verbs`, `test_script_cli_imports`. Walls: parameter-proofs **17/17**,
 scenarios 49, parity 77, sabotage **69/69 BITE**. `vocab.py` 0 red, `log-lint` 0 red,
 `rederive.py` every pin matches, `context_map.py --check` green at the final tip. Final
-`log-lint`: §10 219 enforced, LOG 221 enforced, 0 red; `tip-audit`: 91/92 (the one red is the
-lander's `suite green` receipt, absent on a lane).
+`log-lint`: §10 219 enforced, LOG 221 enforced, 0 red; `tip-audit --require-tip`: 92/93 (the one
+red is the lander's `suite green` receipt, absent on a lane), all four walls green at the stamp.
+`make verify-changed BASE=8b4a44baa` selects 1014 nodes: one bounded call reached 902/1014 in
+510 s with no failure printed and was stopped at the call ceiling; a detached rerun was still
+running at write-up (§10). Owning tests ran directly and green.
 
 ## 5. Honest numbers
 
@@ -94,5 +97,6 @@ four old kit verbs minus `make find`.
 - `make find` / `make lake` — `not_present`: retired on this branch.
 - `make owns` / `make measure` — `not_used`: restored by this lane; their tests ran, not the pages.
 - `make search` / `make concepts` — `not_used`: `git grep` and the lane-log count answered this pass.
-- `make verify-changed` — ran in the background against `BASE=8b4a44baa` (scoped); owning tests
-  run directly as well.
+- `make verify-changed` — `blocked`: 1014 selected nodes did not finish in one bounded call
+  (902/1014 in 510 s, no failure printed); a detached rerun was still running at write-up; owning
+  tests run directly.

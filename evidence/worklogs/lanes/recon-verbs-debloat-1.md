@@ -75,8 +75,8 @@ Owning tests green (counts in the report): `test_concepts`, `test_check_examples
 `test_blind_inventory`, `test_scripts_inventory`, `test_worklog_lint`, `test_owns`,
 `test_measure`. `explain ARGS=--map`: **117 → 115 targets**, alias 3 → 2, non-gates 76 → 75,
 queue 32 → 31, 0 unclassified. `vocab.py`: 11 red → **0**, **51 planned (admitted absent)** at the
-pass-1 tip (not 47; 47 after the pass-2 restore, when the four owns/measure mentions became live);
-`check_doc_citations`: 0. `rederive.py`: every pin matches (census 104, sizes, inventory, EXPECTED
+pass-1 tip (not 47; the pass-2 restore made the four owns/measure mentions live again, 47 then and
+48 at the final tip); `check_doc_citations`: 0. `rederive.py`: every pin matches (census 104, sizes, inventory, EXPECTED
 208, reachable 358/8/1/0, quotes, report, stamps). Walls: sabotage **69/69 BITE**, parameter-proofs
 17/17, scenarios 49, parity 77 passed. `log-lint`: §10 0 red, LOG 0 red (**218 enforced** §10 /
 **220** LOG; not 219 §10).
@@ -117,7 +117,7 @@ again (§3). §10 is one row per tool considered or `none needed: <why>`; fresh-
 
 ## 9. Honest numbers
 
-**+180 net** tracked lines vs the floor (60 changed, +633 / −453; pass 2 restored owns/measure).
+**+194 net** tracked lines vs the floor (60 changed, +646 / −452; pass 2 restored owns/measure).
 Targets **117 → 115**; queue **32 → 31**; aliases **3 → 2**; non-gates **76 → 75**; scripts/ceiling
 **209 → 209**; §10 rows per log **5 → 0–n**. Unevidenced: minutes saved per lane from removing them.
 

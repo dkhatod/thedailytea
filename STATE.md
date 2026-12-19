@@ -15,7 +15,12 @@ Final state (pass 2 on `5c9380315`; awaiting the last rederive + checks + report
   again.
 - Pass-1 worklog §3/§4/§8/§10 amended (vocab 51 admitted absent at the pass-1 tip -> 47 now;
   log-lint 218 enforced §10 / LOG 220; make find rows 110/73/31/4).
-- Next: `context_map.py --write` LAST, `rederive.py`, `walls-refresh` (sabotage had 3 baseline
-  reds from the stale context-map), `tip-audit --require-tip`, `verify-changed BASE=8b4a44baa`.
-- Last thing that worked: rederive green (census 104, quotes, EXPECTED 208, reachable 358),
-  parameter-proofs 17/17, scenarios 49, parity 77.
+- Checks at this tip: `rederive.py` every pin matches (census 104, EXPECTED 208, reachable
+  358/8/1/0); walls green (sabotage 69/69 BITE, parameter-proofs 17/17, scenarios 49, parity 77);
+  `check_sizes --changed` 25 files 0 over budget/ceiling; static_delta PASS; seam 0; `log-lint`
+  0 red (§10 219 enforced, LOG 221 enforced); `vocab.py` 0 red; `context_map.py --check` green;
+  `tip-audit --require-tip` 92/93 (the red is the lander's `suite green` receipt).
+- `verify-changed BASE=8b4a44baa` (1014 nodes) did not finish in one bounded call (902/1014 in
+  510 s, no failure printed); a detached rerun was still running at write-up. Owning tests ran
+  directly green (adoption 31, owns/measure/explain/parameter/verify/trial/worklog_lint 183,
+  census 10, explain/concepts/census/inventory 149).
