@@ -629,17 +629,17 @@
     "adr_readme_links": 0,
     "adr_total": 240,
     "adr_unreachable": 187,
-    "documents": 667,
+    "documents": 668,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 171,
       "docs/archive": 7,
       "docs/harness": 28,
-      "other": 285
+      "other": 286
     },
-    "orphan_bytes": 4559305,
-    "orphan_docs": 515,
+    "orphan_bytes": 4568706,
+    "orphan_docs": 516,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -921,6 +921,7 @@
       "evidence/worklogs/lanes/arm-b1.md",
       "evidence/worklogs/lanes/base-reds-2.md",
       "evidence/worklogs/lanes/base-reds-3.md",
+      "evidence/worklogs/lanes/base-reds-curated-2-pass2.md",
       "evidence/worklogs/lanes/base-reds-curated-2.md",
       "evidence/worklogs/lanes/blind-selection-edges-pass2.md",
       "evidence/worklogs/lanes/blind-selection-edges.md",
