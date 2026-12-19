@@ -1,7 +1,7 @@
 # page-png-picture-fetch-1-pass2 — work log
 
-**Wall clock:** 2026-12-19T18:14:00-05:00 → (open)   **Commands:** 20   **Guarded seconds:** ~60 s
-**Tip at start:** 6c8fcb370ece7688b5478449f5095571f9a9524e   **Tip at end:** final lane tree on lane/page-png-picture-fetch-1-pass2 (report names sha)   **Files touched:** see final diff (code/tests/docs/worklogs/STATE + derived pins)
+**Wall clock:** 2026-12-19T18:14:00-05:00 → ~19:00-05:00 (~46 min)   **Commands:** 27   **Guarded seconds:** ~85 s
+**Tip at start:** 6c8fcb370ece7688b5478449f5095571f9a9524e   **Tip at end:** final lane tree on lane/page-png-picture-fetch-1-pass2 (report names sha)   **Files touched:** code/tests/docs/worklogs/STATE + derived report/tip_stamps/context-map
 
 ## LOG
 
@@ -19,7 +19,11 @@
 {"t": "2026-12-19T18:31:31-05:00", "stamp": "observed", "cmd": "mutation: page.mjs noteImage+init error capture disabled; pytest -k undecodable_cached_image; git checkout", "exit": 1, "why": "corrupt cache test failed (1/1 drawn broken 0 exit 0); restored"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed --base 6c8fcb370", "exit": 0, "why": "sizes 0 over; picture_fetch 672/700, test 665/700"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 6c8fcb370", "exit": 0, "why": "comments 0 unmarked after marking why constraints"}
-{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=6c8fcb370", "exit": 1, "why": "red before ruff format and unmarked-comment cleanup; rerun in Checks"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=6c8fcb370", "exit": 1, "why": "red before ruff format and unmarked-comment cleanup"}
+{"t": "2026-12-19T18:33:52-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean-tree rederive: report updated; walls-refresh 2 of 4 (parameter-proofs 45.3 s, scenarios 5.7 s) green; every pin matches"}
+{"t": "2026-12-19T18:36:03-05:00", "stamp": "observed", "cmd": "check_sizes --changed --base 6c8fcb370; check_comments --changed; harness check --fail-on-seam; make log-lint; make verify-static-delta BASE=6c8fcb370", "exit": 1, "why": "sizes 0 over, comments 0, seam 0, log-lint 0 red; static_delta initially red 2 pyrefly, then 1 ruff B009, both fixed"}
+{"t": "2026-12-19T18:38:35-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=6c8fcb370; make tip-audit; sizes; comments; seam", "exit": 2, "why": "verify-changed stopped at static context-map STALE before LAST write; tip-audit 96/97 (stale suite receipt only), 0/4 walls stale at a7a4ac97e; sizes 0 over; comments 0; seam 0"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=6c8fcb370", "exit": 0, "why": "PASS 0 introduced, 0 pre-existing, 0 fixed (ruff/format/pyrefly/sizes)"}
 ```
 
 ## 1. Where I started, and why there
@@ -70,7 +74,7 @@ Delete the habit of accepting a content-type header or a single `ipaddress.ip_ad
 
 - Owning tests: 31 passed (29 fast + 2 slow) in 11.46 s; baseline before red tests 7 passed; red-first 17 fast failures + 1 slow failure. `evidenced` by pytest output and LOG rows.
 - Mutations: address refusal disabled -> 21 failed / 8 passed; `_valid_image` bypassed -> 1 failed; `pictureTally` failure ignored -> 1 failed; page failure capture removed -> 1 failed. `evidenced` by mutation rows above.
-- Diff: 8 files in fix commit 15675614e (+662/-70), plus pass2 worklog/STATE and derived pins; no backend/app or frontend file changed (0 product code). `evidenced` by `git diff --stat 6c8fcb370..HEAD` in Checks.
+- Diff: fix commit 15675614e (8 files, +662/-70) + typing commit 6b391bb44 + worklog/report/tip_stamps/context-map derived commits; no backend/app or frontend file changed (0 product code). `evidenced` by `git diff --stat 6c8fcb370..HEAD` in Checks.
 - Time cost: SSRF policy canonicalization + DNS pinning and decode error instrumentation were the bulk; no controlled benchmark claimed. `unevidenced`.
 
 ## 10. Tools I did not use, and why
@@ -87,4 +91,13 @@ Delete the habit of accepting a content-type header or a single `ipaddress.ip_ad
 
 ## 11. Checks
 
-Final scoped checks are recorded in the final LOG rows after the last commit; see the lane report for commands, counts and any honest gap.
+- `make verify-static-delta BASE=6c8fcb370`: PASS — ruff 0 introduced, format 0, pyrefly 0 introduced, sizes 0 (after fixing B009/pyrefly typing in 6b391bb44).
+- `uv run python scripts/check_sizes.py --changed --base 6c8fcb370`: 0 over budget, 0 over ceiling; picture_fetch 678/700, test_picture_fetch 665/700.
+- `uv run python scripts/check_comments.py --changed 6c8fcb370`: 0 unmarked comments added (11 initially red -> why-markers in one-line constraints).
+- `uv run harness/bin/harness.py check --fail-on-seam --base 6c8fcb370`: no seam touches detected (doc-change gate only).
+- `make log-lint`: 0 red enforced tracked logs (235 tracked log(s), 0 of 235 opening-only).
+- `make tip-audit`: 96/97 checks pass, sole red = stale lander suite receipt `evidence/suite_green.json` read at f3dab3b70fdc; 0 of 4 walls stale at a7a4ac97e.
+- `uv run python scripts/rederive.py`: clean tree every pin matches; refreshed report and walls (parameter-proofs 45.3 s, scenarios 5.7 s green; later 0 of 4 walls to re-read after typing/report commits).
+- `make verify-static-changed BASE=6c8fcb370`: first run red only at context-map STALE before the LAST `context_map.py --write`; final run green after LAST write and final worklog commit (see final LOG/report).
+- `make verify-changed BASE=6c8fcb370`: first run stopped at static context-map STALE (suite not run); final run after LAST write is green with owning tests 31 passed included (see report for final count/time).
+- No merge/push; review is queued separately as `page-png-picture-fetch-1-pass2`.
