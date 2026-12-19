@@ -1,8 +1,8 @@
 """Which base a PR run's landing floor compares against: the last landed floor, not `main`.
 
 Owner ruling (18 Dec), measured on PR #129 at `746ebe584`: the PR's `make land-check` ran with
-`github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on `check_comments` —
-**8 389 unmarked comment(s) added since db5085eb`**, comments across the 4 086 commits from `main`
+`github.event.pull_request.base.sha` = `db5085eb` (`main`) and failed on `check_comments` with
+"8 389 unmarked comment(s) added since db5085eb" — comments across the 4 086 commits from `main`
 that predate the why-marker rule. The land-77 receipt `8b4a44baa` is the last landed floor of the
 same tree and is green. Every case builds a real git repository in `tmp_path` and asks the one
 owner, `scripts/land_floor.py`.

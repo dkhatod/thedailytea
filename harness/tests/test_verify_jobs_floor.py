@@ -2,11 +2,10 @@
 
 Owner ruling (18 Dec): PR #129 at 746ebe584 ran `make land-check` with base `db5085eb` (`main`) and
 failed on 8 389 unmarked comment(s) added since it -- comments across the 4 086 commits from `main`
-that predate the why-marker rule (4 086 commits since `db5085eb`) -- while the land-77 receipt
-`8b4a44baa` is green. The floor
-step therefore hands its base to one owner (`scripts/land_floor.py`); the seam gate and the
-selector shadow row keep the PR base, because they ask what *this* diff changed. The derivation
-itself is proved on real git fixtures in `scripts/tests/test_land_floor.py`.
+that predate the why-marker rule -- while the land-77 receipt `8b4a44baa` is green. The floor step
+therefore hands its base to one owner (`scripts/land_floor.py`); the seam gate and the selector
+shadow row keep the PR base, because they ask what *this* diff changed. The derivation itself is
+proved on real git fixtures in `scripts/tests/test_land_floor.py`.
 """
 
 from __future__ import annotations
