@@ -68,14 +68,17 @@ See the report; owning tests `test_adoption`, `test_owns`, `test_measure`, `test
 `test_worklog_lint`, `test_projection_census`, `test_concepts`, `test_check_examples`,
 `test_lanes_claim_verbs`, `test_script_cli_imports`. Walls: parameter-proofs **17/17**,
 scenarios 49, parity 77, sabotage **69/69 BITE**. `vocab.py` 0 red, `log-lint` 0 red,
-`rederive.py` every pin matches, `context_map.py --check` green at the final tip.
+`rederive.py` every pin matches, `context_map.py --check` green at the final tip. Final
+`log-lint`: §10 219 enforced, LOG 221 enforced, 0 red; `tip-audit`: 91/92 (the one red is the
+lander's `suite green` receipt, absent on a lane).
 
 ## 5. Honest numbers
 
 `explain ARGS=--map`: **115 targets** (117 base − find − lake), alias 2, non-gates 75, queue 31,
 0 unclassified. Scripts 208 (`scripts.toml` ceiling 209, EXPECTED 208). Census 104 modules.
-`vocab.py`: 47 planned (admitted absent) after the restore (51 at the pass-1 tip, when the four
-owns/measure mentions were admitted absent).
+`vocab.py`: 0 red, 48 planned (admitted absent) at this tip (47 right after the restore; 51 at the
+pass-1 tip, when the four owns/measure mentions were admitted absent; this lane's own docs add one
+admitted mention).
 
 ## 8. Handoff
 
@@ -91,4 +94,5 @@ four old kit verbs minus `make find`.
 - `make find` / `make lake` — `not_present`: retired on this branch.
 - `make owns` / `make measure` — `not_used`: restored by this lane; their tests ran, not the pages.
 - `make search` / `make concepts` — `not_used`: `git grep` and the lane-log count answered this pass.
-- `make verify-changed` — `not_run`: reported by the owner; owning tests run directly.
+- `make verify-changed` — ran in the background against `BASE=8b4a44baa` (scoped); owning tests
+  run directly as well.
