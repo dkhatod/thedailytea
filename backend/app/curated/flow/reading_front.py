@@ -3,7 +3,8 @@
 Owner, D150/D151: a desk's front is READS — its strongest features while the edition's page
 budget allows — and the rest of the day's articles print as briefs. Every number this module
 reads is style data (`pages.shapes`, the desk row's `page_cap`, its room); nothing here names a
-desk, a count or a page.
+desk, a count or a page. The allowance and the choice live in `contracts/reads`, so the editor
+that commits the plan and the flow that prints it take the same first stories.
 """
 
 from __future__ import annotations
@@ -12,6 +13,9 @@ from collections.abc import Sequence
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
+from app.curated.contracts.reads import ReadCandidate
+from app.curated.contracts.reads import choose_reads as _choose_reads
+from app.curated.contracts.reads import read_allowance as _read_allowance
 from app.curated.contracts.style import Style
 
 from .desks import DeskPlan
@@ -19,29 +23,8 @@ from .section_types import Built
 
 
 def read_allowance(style: Style, desk: DeskPlan, depth: str = "") -> int:
-    """How many reads this desk may open with: the edition shape's own numbers (D150/D151).
-
-    The shape is the reader's length (`preset.time`), and it states the page target and the read
-    bounds for the PRINT frame — the frame the edition counts its pages on, `style.frames[0]`.
-    Every frame reads the same numbers, so the phone opens the same reads as the sheet. One read
-    costs at most its desk's `page_cap` pages and the rest of the paper takes about as many pages
-    again, so the reads may take half the budget. A style that states no target lets the reading
-    room decide alone.
-    """
-    shape = style.pages.shape(depth)
-    frame = next(
-        (one for one in shape.frames if one == style.frames[0].frame_id),
-        next(iter(shape.frames), ""),
-    )
-    numbers = shape.frames.get(frame)
-    if numbers is None:
-        return 1
-    row = style.desk_row(desk.desk_id)
-    cap = max(1, (row.page_cap if row is not None and row.page_cap else 1))
-    if numbers.page_target <= 0:
-        return max(1, numbers.reads_max)
-    affordable = numbers.page_target // (2 * cap)
-    return max(numbers.reads_min, min(numbers.reads_max, affordable))
+    """How many reads this desk opens with: the edition shape's numbers (D150/D151)."""
+    return _read_allowance(style, desk.desk_id, depth)
 
 
 def _target(style: Style, depth: str) -> int:
@@ -103,21 +86,20 @@ def reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> 
     depth = state.plan.inputs.preset.time
     allowance = read_allowance(state.style, desk, depth)
     spends = _ledger_numbers(state)
-    taken: list[Feature] = []
-    spent = 0.0
-    for feature in sorted(pours, key=lambda one: -one.weight):
-        minutes = spends.get(f"item.{feature.item_id}.printed")
-        if minutes is None:
-            # An unpriced cut (a plan without a ledger) prints as a brief: the paper never promises
-            # a read it cannot length.
-            continue
-        if len(taken) >= allowance:
-            break
-        if taken and spent + minutes > room:
-            break
-        taken.append(feature)
-        spent += minutes
-    taken_ids = {feature.item_id for feature in taken}
+    taken_ids = set(
+        _choose_reads(
+            [
+                ReadCandidate(
+                    item_id=feature.item_id,
+                    weight=feature.weight,
+                    minutes=spends.get(f"item.{feature.item_id}.printed"),
+                )
+                for feature in pours
+            ],
+            allowance=allowance,
+            room=room,
+        )
+    )
     for feature in pours:
         if feature.item_id in taken_ids:
             continue
@@ -136,5 +118,6 @@ def reading_front(state: Built, desk: DeskPlan, features: Sequence[Feature]) -> 
             )
         )
     # The reads print in the reader's order, never in the order they were chosen.
+    taken = [feature for feature in pours if feature.item_id in taken_ids]
     order = {feature.item_id: index for index, feature in enumerate(features)}
     return sorted(taken, key=lambda one: order[one.item_id])

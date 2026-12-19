@@ -1,6 +1,6 @@
 """Desk-aware selection and assembly, separate from the legacy editor path."""
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
@@ -21,7 +21,8 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import floor_quarter, printed_words
 from app.curated.contracts.style import Style
 
-from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
+from .brief_stop import capped_briefs, seat_briefing_features
+from .constants import RUNDOWN_ROWS, SITTING_MINUTES
 from .dedup import merge_rule, without_repeats
 from .desk_listing import listing_rows, listing_spec, untimed_listings, with_listing
 from .desks import desk_for, open_desks
@@ -232,48 +233,6 @@ def _extent(
     )
 
 
-def capped_briefs(
-    groups: Sequence[RundownGroup],
-    pool: Sequence[ItemFacts],
-    membership: Mapping[str, str],
-    shares: Mapping[str, int],
-    *,
-    desk_ids: tuple[str, ...],
-    desk_meta: Mapping[str, tuple[str, str]],
-) -> tuple[list[RundownGroup], dict[str, list[str]], dict[str, int]]:
-    """A briefing desk's briefs, cut to its cap; the rest keyed by the desk that dropped them.
-
-    A briefing is a quick format, so its page is sized by a count and not by the sitting
-    (`constants.BRIEFS_PER_DESK`). The cap is the smaller of that constant and the desk's
-    share of the minutes: a one-minute brief is what a share buys at the least, so a
-    five-minute sitting never lists ten. Returns the groups without the dropped rows, the
-    dropped ids by desk, and the cap each briefing desk was held to.
-    """
-    caps = {
-        desk: min(BRIEFS_PER_DESK, max(1, shares.get(desk, 0)))
-        for desk in desk_ids
-        if desk_meta[desk][1] == "briefing"
-    }
-    if not caps:
-        return list(groups), {}, {}
-    listed: Counter[str] = Counter()
-    dropped: dict[str, list[str]] = defaultdict(list)
-    for group in groups:
-        for item_id in group.item_ids:
-            desk = membership[item_id]
-            if desk not in caps:
-                continue
-            listed[desk] += 1
-            if listed[desk] > caps[desk]:
-                dropped[desk].append(item_id)
-    removed = {item_id for ids in dropped.values() for item_id in ids}
-    kept = [
-        group.model_copy(update={"item_ids": [i for i in group.item_ids if i not in removed]})
-        for group in groups
-    ]
-    return [group for group in kept if group.item_ids], dict(dropped), caps
-
-
 def make_desk_plan(
     edition: Edition,
     *,
@@ -338,6 +297,30 @@ def make_desk_plan(
         lead_override=lead_override,
         eligibility=eligibility,
     )
+    # why: estimate prices the printed cut, not the source body · owner, 30 November 2026
+    cuts = {
+        placement.item.item_id: printed_cut(
+            placement.item,
+            placement.mode,
+            cut_rule,
+            words_per_minute,
+            lead=placement.item.item_id == lead,
+        )
+        for placement in features
+    }
+    # why: a briefing prints its reads then its brief stop; the rest wait in More · D149; ADR-0100
+    features, brief_slots, brief_dropped = seat_briefing_features(
+        features,
+        style=style,
+        edition=edition,
+        membership=membership,
+        desk_ids=desk_ids,
+        desk_meta=desk_meta,
+        shares=shares,
+        lead=lead,
+        cuts=cuts,
+        words_per_minute=words_per_minute,
+    )
     feature_ids = [placement.item.item_id for placement in features]
     also_by_feature, whole_stories, story_more = prepared.lines_for(feature_ids)
     also_ids = {line.item_id for lines in also_by_feature.values() for line in lines}
@@ -349,7 +332,11 @@ def make_desk_plan(
     order = reading_order(features, lead) if lead else []
     pairs = []
     for desk in desk_ids:
-        desk_pool = [item for item in kept_pool if membership[item.item_id] == desk]
+        desk_pool = [
+            item
+            for item in kept_pool
+            if membership[item.item_id] == desk and item.item_id not in brief_dropped
+        ]
         desk_features = [p for p in features if membership[p.item.item_id] == desk]
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
@@ -363,7 +350,13 @@ def make_desk_plan(
         bids=style.bid_terms.priced(),
     )
     groups, dropped_briefs, brief_caps = capped_briefs(
-        groups, kept_pool, membership, shares, desk_ids=desk_ids, desk_meta=desk_meta
+        groups,
+        kept_pool,
+        membership,
+        shares,
+        desk_ids=desk_ids,
+        desk_meta=desk_meta,
+        reserved=brief_slots,
     )
     by_id = {item.item_id: item for item in edition.pool}
     # A listing desk prints its own rows (the agenda's week), which neither the selector nor the
@@ -456,20 +449,6 @@ def make_desk_plan(
     for item in edition.pool:
         if (item.item_id not in owned and item.item_id not in also_ids) or item.item_id in merged:
             left_by_desk[membership[item.item_id]].append(item.item_id)
-    # One cut per full feature, decided before the ledger prices it: the estimate must price
-    # the words the page prints, not the source's whole body (owner, 30 November 2026). The
-    # same mapping sets each feature's own cut below, so `_with_direction` finds it decided
-    # and the head, the ledger and the page cannot state two lengths.
-    cuts = {
-        placement.item.item_id: printed_cut(
-            placement.item,
-            placement.mode,
-            cut_rule,
-            words_per_minute,
-            lead=placement.item.item_id == lead,
-        )
-        for placement in features
-    }
     # Every figure a desk states about its minutes prices the same cut: a desk's seat, its
     # room line, the feature's own cut and the ledger all read `cuts`, so the paper cannot
     # print one length over the words and another in the index (owner, 30 November 2026).
