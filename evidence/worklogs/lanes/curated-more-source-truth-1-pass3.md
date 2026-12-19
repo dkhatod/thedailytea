@@ -11,7 +11,7 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base b00229375", "exit": 0, "why": "PASS: 0 introduced, 0 pre-existing, 0 fixed"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=b00229375", "exit": 0, "why": "green for 1 file; 20 passed; format/ruff/pyrefly clean"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_ledger_source_lines.py -q", "exit": 0, "why": "4 passed in 0.41 s"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean tree after prose commit: report refreshed at 82fa0b16d, scenarios wall stamp refreshed at fef16efe1 (49 cases); second run every pin matches"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean tree after prose commit: report refreshed at 82fa0b16d, scenarios wall stamp refreshed at fef16efe1 (49 cases); second run reported pins matching then. CORRECTED in pass4: the report pin written here carried a spurious `1205 fixed by this tree` static delta row; live static_delta at 82fa0b16d/fd7e4d733 is 0/0/0 and report.py --check exited 1 at fd7e4d733 (see pass4 worklog)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py", "exit": 0, "why": "96/97 checks pass; only suite_green lander receipt red (read at f3dab3b70fdc); 0 of 4 walls stale"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/worklog_lint.py", "exit": 0, "why": "0 red enforced (236 tracked work logs); LOG enforced 238, 0 red"}
 ```
@@ -57,7 +57,11 @@ Probe `/tmp/measure-more1p2.py` over `_real_days()` + `book.compose` a4/phone at
   clean; import-contracts skipped as not touched).
 - Owning test: `backend/tests/test_curated_ledger_source_lines.py` 4 passed in 0.41 s.
 - `rederive.py`: exit 0 on clean tree; report page refreshed at `82fa0b16d`, scenarios wall stamp
-  refreshed at `fef16efe1` (49 cases, 13.9 s), every pin matches.
+  refreshed at `fef16efe1` (49 cases, 13.9 s). **Correction (pass4):** this did not leave a
+  reproducible page — the report it wrote pinned `1205 fixed by this tree` while live
+  `static_delta --base origin/main` at 82fa0b16d/fd7e4d733 is 0/0/0, so `report.py --check`
+  exited 1 at fd7e4d733. Fixed in pass4 by rederive on the clean final tip; see
+  `curated-more-source-truth-1-pass4.md`.
 - `tip_audit.py`: 96/97 (only `suite_green` lander receipt red); `worklog_lint.py`: 0 red.
 - `context_map.py --write` then `--check` run last; green (see final commit).
 - Wide gates (`verify-fast`/`verify-full`) not run per lane rule; the change is docstring prose.
@@ -76,4 +80,24 @@ Probe `/tmp/measure-more1p2.py` over `_real_days()` + `book.compose` a4/phone at
 2. `test_curated_ledger_source_lines.py` is 134/134 lines (budget equals size); a prose fix must
    keep the line count or the size check reddens.
 3. Rederive on a clean tree refreshes report + wall stamps; commit those derived pins, then run
-   `context_map --write` last.
+   `context_map --write` last. A clean rederive can still freeze a live value that later measures
+   differently (pass4's report pin bug): re-run `report.py --check` on the committed tree.
+
+## Correction (pass4, 19 Dec)
+
+- The report pin written by this lane at `fef16efe1` (`harness/report/report.{md,html}`,
+  measured at `82fa0b16d`) claimed `static delta | 0 introduced (...) · 1205 fixed by this tree`.
+  At clean tip `fd7e4d733` live `uv run python scripts/static_delta.py --base origin/main`
+  measures **0 introduced / 0 pre-existing / 0 fixed** for ruff, format, pyrefly and sizes (run
+  three times: twice by the pass3 review, once by pass4 on a fresh worktree), so
+  `uv run python scripts/report.py --check` exited 1 (`1205 fixed` committed vs `0 fixed` live).
+- Truthful history: this lane did run `rederive.py` on a clean tree at `82fa0b16d`; the live
+  static-delta measurement reported by that run carried the spurious `1205 fixed` base-side
+  count, the writer quoted it, and the second clean rederive run (committed as `d61ffc7d4`)
+  found `report.py --check` green, so no report rewrite happened then. The same source files
+  measure 0/0/0 later with no source change, so the `1205` was a transient base-side static_delta
+  measurement, not a property of the tree. Its stdout was never saved, so the exact base-side
+  anomaly is not reconstructible from commits or logs (see pass4 worklog).
+- Fix (pass4): rederived on the clean final tip, committed the refreshed
+  `harness/report/report.{md,html}` (static delta row 0 fixed) and the refreshed derived stamps,
+  and verified `report.py --check` exits 0. No product/test logic changed in pass4.

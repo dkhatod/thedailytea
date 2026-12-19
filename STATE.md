@@ -1,7 +1,9 @@
-# STATE — lane/curated-more-source-truth-1-pass3
+# STATE — lane/curated-more-source-truth-1-pass4
 
-- Worktree /tmp/wt-more1p3 from lane/curated-more-source-truth-1-pass2 @ b00229375 (corpus present).
-- DONE: docstring-only prose fix in backend/tests/test_curated_ledger_source_lines.py: `four rows` -> 10 host rows, `22 items` -> 138 items (measured live-2026-11-16 at tip). No logic/assertion change; 134/134 lines (same count). Grep found no other stale count prose in tests/docs.
-- Measured at b00229375 (live-2026-11-16): 19 raw entries, 257 items, 17 merged rows, 10 raw domain rows, 138 items in host rows, theverge 18, AniList 10/7/6 -> 23, a4/phone 17 rows.
-- Checks green: sizes 0 over (134/134); comments 0 unmarked; static_delta PASS; verify-static-changed green (20 passed); owning ledger test 4 passed; rederive exit 0 (report at 82fa0b16d, scenarios stamp at fef16efe1); tip_audit 96/97 (only suite_green lander receipt red); log-lint 0 red; context_map written/checked green in last commit.
-- Next command: none — lane complete; hand off final sha to manager. No merge/push.
+- Worktree /tmp/wt-more1p4 from lane/curated-more-source-truth-1-pass3 @ fd7e4d733 (corpus present via .worktreeinclude).
+- DONE (in progress at this commit): pass3 worklog rederive claim corrected; pass4 worklog records the honest root cause and the checks below. No product or test logic changed.
+- Blocker: at clean fd7e4d733 `uv run python scripts/report.py --check` exited 1 — committed `harness/report/report.{md,html}` pinned `static delta | ... 1205 fixed by this tree` (measured at 82fa0b16d) vs live `0 fixed` from `uv run python scripts/static_delta.py --base origin/main` (0 introduced / 0 pre-existing / 0 fixed for ruff, format, pyrefly, sizes).
+- Root cause (honest): fef16efe1 was a clean-tree rederive whose live static_delta base-side measurement reported 1205 fixed and the writer quoted it; d61ffc7d4 (06:44:35) and fd7e4d733 (06:47:59) changed only scripts/tip_stamps.json, so report.py --check stayed green then, and review at ~06:59 measured 0/0/0 with identical linted sources. The static_delta stdout was not recorded and 1205 was not reproducible on origin/main in probes, so the exact base-side anomaly is not reconstructible from commits/logs. Same phantom-fixed class as LAW-QUEUE §61 / static_delta_env.py.
+- Fix: on the clean committed tip run `uv run python scripts/rederive.py` (writer, not hand-edit), commit refreshed `harness/report/report.{md,html}` plus any derived stamps it updates, and verify `uv run python scripts/report.py --check` exits 0 at the final tip.
+- Checks so far: static_delta --base origin/main 0/0/0 at clean fd7e4d733; baseline report --check exit 1. Final checks recorded in the pass4 worklog and manager report.
+- Next command: `uv run python scripts/rederive.py` on the clean tree, then commit derived pins; run `context_map.py --check` last. No merge/push.
