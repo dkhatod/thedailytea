@@ -1,13 +1,18 @@
-# ADR-0088 amendment 38: the curated walk does not compose the template family
+# ADR-0088 amendment 38: the curated walk composes templates only where they can change the paper
 
 - **Status:** tracked draft, proposed to the owner; **not merged**. Gated tier
   (`harness/harness.toml` doc trigger `backend/app/curated/`): the owner merges it with the code.
-- **Date:** 2026-12-16
+  **Reopened 2026-12-19:** the corpus falsified the 16 December premise ("0 wins"); the family is
+  composed behind an eligibility gate (`flow/template_offers.py::template_offers`), not never and not
+  unconditionally.
+- **Date:** 2026-12-16, amended 2026-12-19
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`) and by reference amendment 16 §1
   and §12 (the one-judge walk and its counted-composition budget).
 - **Related:** `harness-local/agent-workflow/records/studies/curated-prune-2026-12-16.md` (probe,
-  data and the re-run at `8c4d8e04f` under `after/`); `docs/decisions.md` (14 December 2026: "a
-  budget is an input, never a percentage of work performed"); `docs/composition-engine.md` §3;
+  data and the re-run at `8c4d8e04f` under `after/`); the 19 December audit
+  `harness-local/agent-workflow/records/studies/curation-quality-audit-2026-12-19.md` (top
+  finding 1, lane `curation-quality-regression-audit-1`, base `746ebe584`); `docs/decisions.md`
+  ("a budget is an input, never a percentage of work performed", 14 December 2026); `docs/composition-engine.md` §3;
   `backend/app/curated/flow/arrange.py`, `flow/search.py`, `flow/deskflow.py`.
 
 ## Context
@@ -18,83 +23,138 @@ Amendment 16 §1 makes the template family one of the candidates the curated wal
 `composer='curated'`), and a re-run at base `8c4d8e04f` on a fresh scratch DB reproduced every
 number:
 
-- **The family never wins.** 16 template candidates per issue, 80 composes per issue (two frames
-  × eight desk templates × five scale steps); **0 wins in 5/5 issues** (0 of 400 composes).
-- **Every compose prints the incumbent arrangement paper.** All 400 composes printed the default
+- **The family never won on those five issues.** 16 template candidates per issue, 80 composes per
+  issue (two frames × eight desk templates × five scale steps); **0 wins in 5/5 issues** (0 of 400
+  composes).
+- **Every compose printed the incumbent arrangement paper.** All 400 composes printed the default
   arrangement's paper at that frame and step byte-for-byte (hash equal over the 5 steps × 16
   candidates per issue); the desk's first-fit template already is the page
   (`flow/deskflow.py::_composer`).
-- **It is the largest single cost in the walk.** Re-run at `8c4d8e04f`: **17.8 s/issue = 45.1 %**
+- **It was the largest single cost in the walk.** Re-run at `8c4d8e04f`: **17.8 s/issue = 45.1 %**
   of compose (compose p50 40.14 s, mean 39.48 s); the study at `b88af8a04` measured 22.9 s/issue =
   48.2 % (compose p50 48.10 s).
 
+### Falsified by the corpus (19 December 2026)
+
+The audit at `746ebe584` composed captured corpus days and found the family wins where a desk's
+material opens on a second template. Pre-`d8aec9326` (`1b1fd36b5`) vs at `746ebe584`:
+
+- **`quiet-2026-11-10` phone:** the walk chose `news@briefing_lead` (`page.template` score 0.159,
+  judge `entry` 1.0, 21 primitives on the news page, `reading_order` 105, ledger print share
+  0.1597). With the family skipped it fell back to `still_hero` (0.384, `entry` 0.0, 19 primitives,
+  order 103, print share 0.0378) — **2 primitives and 2 reading-order entries lost**.
+- **`watching-2026-11-15` a4:** the walk chose `news@display_page` (0.179, `entry` 0.5, 7 pages,
+  hole share 0.402). With the family skipped it fell back to `still_hero` (0.474, `entry` 0.0,
+  8 pages, hole share 0.783) — **a page and half the entry score lost**.
+- **Cheap-day hashes:** baseline `883b201f2` == pre-`d8aec9326` `1b1fd36b5` **6/6**; at
+  `746ebe584` **6/6 moved** (quiet phone and watching a4 pages; the other four findings-only from
+  `4da91b33b`). Pre-`d8aec9326` template wins appeared in **2 of 24 captured-day desk plans
+  measured** (12 of 14 corpus days; 4 plans were not composed when the all-day probe was
+  time-boxed), so the Provisional clause in `docs/decisions.md` was triggered.
+
+The study's 400 identical composes are not contradicted: `_composer` tries the walk's named
+template first and **falls back to the format's first fit when the material cannot open on it**,
+so naming a template the material cannot fill prints the incumbent page. Those five issues' desks
+opened on one template each; the corpus days' news desk opens on a second one (a briefing lead or a
+display page beside the still hero).
+
 ## Decision
 
-1. **The walk does not compose the template family.** `arrange.walked` no longer calls
-   `search.templates`; it walks arrangements, crowns and the style-declared axes.
-   `search.templates` stays for a caller that builds an incumbent directly (`test_curated_crown.py`),
-   and `search.templates_for` stays for the crown's cast desks. A department still prints the
-   first-fit template its material opens on and states `page.template`.
-2. **The offer still counts in the budget denominator.** `arrange.walked` adds the template
+1. **The walk composes the template family behind an eligibility gate.** `flow/template_offers.py`
+   exposes `template_offers(style, plan, facts, cuts, frame)`: it builds the composer's own probe
+   state and filler (`filler_for`) and asks the composer's own fit rule (`opens`, the 0–90 % body
+   band) which templates each desk's material can open on. It returns, per desk id, the fitting
+   names **other than the desk's first-fit template** (the paper the incumbent already prints).
+   `arrange.walked` calls `search.templates` only when that map is non-empty and passes it as
+   `offers`; `search.templates` composes one candidate per offered name × scale step. A day whose
+   desks open on one template each — the five warm issues' case — spends **no** template compose; a
+   day whose material opens on a second template composes only those alternatives (quiet phone: 1
+   offered name vs 4 format names; watching a4: 3 vs 4; heavy-2026-11-14 phone: 3 vs 12;
+   `nopictures-2026-11-13` a4: 0 vs 4). `search.templates` with no `offers` keeps the format's
+   whole order for direct callers that build an incumbent by hand (`test_curated_crown.py`,
+   `test_curated_budget.py`).
+2. **The offer still counts in the budget denominator, once.** `arrange.walked` adds the template
    offer's would-be composes (offered names × scale steps) to `composed_calls`, keeping the
-   allowance `int(composed_calls × 0.10)` and therefore `layout.candidate_budget`'s bound
-   unchanged. Pruning a never-winning family must not shrink the editorial axes' budget: the
-   five-issue re-run kept the same 10 axis trials per issue (50 composes, identical to before),
-   and `docs/decisions.md` (14 December 2026) rules that a budget may not be inferred from what
-   work happened to run.
+   allowance `int(composed_calls × 0.10)` and therefore `layout.candidate_budget`'s bound unchanged
+   from `d8aec9326` (watching a4 bound 2 at `1b1fd36b5`, `746ebe584` and with the gate). Template
+   composes record their candidate identity and cost through `offered_compose` without charging
+   `composed_calls` again, so the family's offer is charged once, not once as an offer and once as
+   work performed. Pruning or gating a family must not shrink an unrelated search:
+   `docs/decisions.md` (14 December 2026) rules that a budget is an input, never a percentage of
+   work performed.
 3. **No contract or schema change.** No reason code, field or style row is added. Findings are
-   identical apart from the `edition_id`-derived `binding` hashes (below).
+   identical apart from the `params.tried` diff `4da91b33b` already established on cheap days; the
+   pages are identical to pre-`d8aec9326`. A department still prints the template its page is
+   built in and states `page.template`.
 
 ## Consequences
 
 ### Positive
 
-- Measured at base `8c4d8e04f` over five warm issues (before → after, fresh scratch DBs cloned from
-  one seed and one fetch, pool 199): **156 → 76 composes per issue (-80)**; compose p50
-  **40.14 → 25.03 s** (-15.11 s, -37.6 %) at a higher per-compose cost during the after run
-  (214 → 251 ms per compose, load average ~11-13). A paired edition-7 run back-to-back at the
-  same load (base then changed, cloned DBs `dailytea_cpt_1216c`/`_d`): compose **51.77 → 24.95 s**
-  (-26.82 s, -51.8 %), 156 → 76 composes, with the template family measuring 23.26 s of the base
-  run; its `edition_items` (77 rows), normalized findings and non-derived plan bytes are identical
-  (229 `edition_id`-derived leaves, 0 other).
-- **The paper is unchanged.** `edition_items` identical on all five issues (77 rows each, same
-  order); every page-plan leaf identical apart from `edition_id`-derived hashes (229 leaves per
-  issue: cut-trace number keys, `cut_id`, and the `binding` hash, which hashes the editorial
-  plan's own `edition_id`); findings identical apart from those `binding` values; the editorial
-  axis trials unchanged (10/issue, 50 composes).
+- **The corpus wins are restored.** `quiet-2026-11-10` phone prints `news@briefing_lead`
+  (`entry` 1.0, 21 primitives, order 105); `watching-2026-11-15` a4 prints `news@display_page`
+  (`entry` 0.5, 7 pages). After the gate all six cheap-day plans are identical to pre-`d8aec9326`
+  apart from `params.tried` (the cheap-day hash check reports findings-only on 6/6).
+- **Most of the skip's saving is kept, and it is kept where it mattered.** Cheap-day hash check
+  (6 plans, three runs each): pre-`d8aec9326` **3.4–3.7 s**, `746ebe584` skip **0.9–1.1 s**, gated
+  **1.1–1.4 s**. On the two-day/four-plan probe (`quiet-2026-11-10`, `watching-2026-11-15`,
+  both frames): pre **3.16 s**, skip **1.09 s**, gated **1.69 s** (single runs). The gate costs
+  **0.08 s over 28 calls** (all 14 corpus days × 2 frames; 0.5–4.8 ms per call).
+- **No blind 80 composes return.** A day whose desks have no second fitting template composes
+  none (`nopictures-2026-11-13` a4 offers `{}` against 4 format names). The five warm issues of
+  the study, whose 400/400 composes printed the incumbent page, offer none by the same rule;
+  their exact DBs are not in this worktree, so that saving is carried by construction and the
+  corpus probe, not re-timed here.
 
 ### Negative
 
-- If a later day or profile is one where a template candidate would change the printed paper, the
-  walk will not find it: cross-day and cross-profile safety are unmeasured. Falsifier: a paper on
-  a second day or profile where a template candidate wins; then re-open the family behind a
-  measured gate (e.g. only when a template can change the paper) rather than restoring the
-  unconditional search.
+- **The probe can offer a template the real compose then declines, never the reverse.** The probe
+  holds the desk's unpaired ids and an empty `drawn` set, while the real compose may have claimed
+  a still on the cover or paired an item; a template can thus pass the probe and still fall back to
+  the first fit (a wasted compose, never a lost win). A template the real compose picks differently
+  without a fitting alternative cannot exist: `_composer`'s only other branch is the fallback to
+  the first fit.
+- **A future second-template win outside the corpus is not predicted from evidence.** The gate runs
+  wherever the material opens on a second template, so such a win is found by the same search; a
+  day with no second fitting template has no candidate to win by `_composer`'s own definition.
+- **Pins still need refreshing, in the repin lane, not here.** `backend/tests/page_hashes.json`
+  has six entries that differ from this tree only in `findings` (`params.tried` from
+  `4da91b33b`); `page_compositions_baseline.json`'s two refetched nights were already stale
+  before this change (audit cluster 2). Hand to `curated-oracles-repin-1`; this lane adds the
+  corpus oracle `backend/tests/test_curated_template_wins.py` (red at `746ebe584`: 2 failed,
+  1 passed; green after) and keeps `test_curated_walk_templates`'s no-candidate firewall.
 
 ### Neutral
 
-- The rule `floor(N × 0.10)` itself is unchanged; this amendment only keeps `N` from shrinking
-  because a family was pruned. Making the budget a configured input (the 14 December ruling's
-  full form) remains a separate change.
+- The rule `floor(N × 0.10)` itself is unchanged; this amendment keeps `N` from shrinking because
+  a family was gated. Making the budget a configured input (the 14 December ruling's full form)
+  remains a separate change.
 
 ## Alternatives considered
 
+- **Keep the 16 December skip** (no template search): rejected — the corpus measured real lost
+  wins on two days; re-pinning the hashes would have hidden the regression.
+- **Revert `d8aec9326` unconditionally**: rejected — it restores the blind family (16 candidates ×
+  steps per issue on the five warm issues whose 400 composes printed the incumbent paper); the
+  gate composes only fitting alternatives and costs 0.5–4.8 ms to decide.
+- **Evaluate each template at one step only** (the incumbent's settled step): rejected for now —
+  it is cheaper still, but it can miss a win at another scale step and leaves the same blind
+  candidate count; the eligibility gate preserves the full scale walk on the candidates that can
+  change the page.
 - **Delete the template machinery entirely** (`flow/templates.py`, `TEMPLATE_ORDER`, first fit):
-  rejected — departments still print first-fit templates and state `page.template`; only the
-  whole-paper search over them is the dead cost.
-- **Skip the family and drop its composes from `composed_calls`** (control: budget 10 → 2, 8 of 10
-  editorial axis trials lost): rejected — a reason parameter a reader sees
-  (`layout.candidate_budget`) and an unrelated search would shrink as a side effect of a cheaper
-  compose, which `docs/decisions.md` rules out.
-- **Reuse the incumbent paper for template candidates instead of skipping them**: rejected — the
-  oracle cache is a separate, larger lever; this lane's smallest honest change is to stop offering
-  a family that never changes the paper.
+  rejected — departments still print templates and state `page.template`.
+- **Reuse the incumbent paper for template candidates instead of composing them**: rejected — the
+  oracle cache is a separate, larger lever; a template candidate must compose to change a page.
 
 ## References
 
 - Study: `harness-local/agent-workflow/records/studies/curated-prune-2026-12-16.md` and
   `.../data/curated-prune-2026-12-16/after/` (this lane's before/after runs and `compare.py`).
+- Audit: `harness-local/agent-workflow/records/studies/curation-quality-audit-2026-12-19.md` top
+  finding 1 (lane `curation-quality-regression-audit-1`, base `746ebe584`, audit `14acb4ad`).
 - Probe: `records/studies/data/curated-prune-2026-12-16/probe_prune.py` (monkeypatch in the probe
   process only); fresh scratch DBs `dailytea_cpt_1216` / `_b`, seeded from dev `dailytea`
   read-only and migrated to `000000000042`.
 - `docs/decisions.md`: "a budget is an input, never a percentage of work performed" (14 Dec 2026).
+- Tests: `backend/tests/test_curated_template_wins.py` (corpus oracle, red-first),
+  `backend/tests/test_curated_walk_templates.py` (gate wiring + no-candidate firewall).

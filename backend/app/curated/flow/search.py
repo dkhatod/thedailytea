@@ -21,7 +21,7 @@ from . import budget
 from .arrangement_offer import candidates
 from .choices import Candidate
 from .crown_rules import cast_desks, crown_pins, stated_a_crown
-from .deskflow import TEMPLATE_ORDER
+from .template_offers import template_offers, templates_for  # noqa: F401 - re-exported for arrange
 from .templates import CROWNED_CAST
 
 Score = float | tuple[float, ...]
@@ -72,15 +72,6 @@ def diagnostics(incumbent: Rank, trial: Rank) -> dict[str, float]:
     }
 
 
-def templates_for(plan: EditorialPlan) -> dict[str, tuple[str, ...]]:
-    """The page templates each printed, non-feature department may try."""
-    return {
-        desk.desk_id: TEMPLATE_ORDER[desk.format]
-        for desk in plan.desks
-        if desk.item_ids and desk.format in TEMPLATE_ORDER
-    }
-
-
 def arrangements(
     style: Style,
     plan: EditorialPlan,
@@ -124,12 +115,18 @@ def templates(
     judge: Judge | None,
     *,
     incumbent: tuple[Candidate, PagePlan, Rank],
+    offers: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[Candidate, PagePlan, Rank]:
-    """The templates that beat the first fit, one department at a time."""
+    """The templates that beat the first fit, one department at a time.
+
+    `offers` is `deskflow.template_offers`: the per-desk names that can actually change the
+    printed page. When the caller passes none (a direct caller building an incumbent by hand),
+    the format's whole order is tried as before.
+    """
     candidate, composed, candidate_rank = incumbent
     chosen: Mapping[str, str] = {}
     tried = 0
-    for desk, names in templates_for(plan).items():
+    for desk, names in (templates_for(plan) if offers is None else offers).items():
         for name in names:
             if budget.should_stop("walk", tried):
                 return candidate, composed, candidate_rank

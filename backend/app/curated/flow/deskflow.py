@@ -46,6 +46,7 @@ from .reading_front import reading_front
 from .row import meta_words
 from .section_types import SECTION_ARTICLE, Built, Offers, make_section
 from .sections import _flush_notices, _mixed, _notices, _place
+from .template_offers import filler_for, opens
 
 
 def build_desks(state: Built) -> None:
@@ -504,26 +505,8 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
     The choice leaves `page.template` on the section, so a reader of the record sees which
     template printed and what the search scored it (ADR-0088 amendment 01's layout reason).
     """
-    frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
-    filler = PageFiller(
-        style=state.style,
-        cuts=state.cuts,
-        facts=state.facts,
-        ids=tuple(ids),
-        template=templates.TEMPLATES[0],
-        content_px=state.frame_width,
-        column_px=state.column_width,
-        gutter_px=state.gutter_px,
-        desk_id=desk.desk_id,
-        line_px=frame.line_px if frame is not None else 24,
-        ledger=state.plan.ledger,
-        band_gap_px=state.style.tokens.spacing_px[1],
-        type_scale=state.type_scale,
-        drawn=state.drawn,
-    )
+    filler = filler_for(state, desk, ids)
     options = _options(state, desk)
-    # A band that fills more than nine tenths of the page cannot share it with its cast, so a
-    # template that opens on one is not a page this department can print (§15 rule 3).
     body_px = _body_px(state)
     if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
         # The crowned pass (arrange._search_crowned) asks this department to crown the lead of
@@ -534,7 +517,7 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
         (
             (one, height)
             for one in options
-            if 0 < (height := filler.opening_px(one)) <= body_px * 0.9
+            if (height := opens(filler, one, body_px))
         ),
         (options[0] if options else filler.template, 0),
     )

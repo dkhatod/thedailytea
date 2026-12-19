@@ -1,19 +1,20 @@
 """Departments as named arrangements, and the one judge that chooses a whole paper.
 
-The walk is greedy: arrangements, then the editorial variants (form and lead), then cover
-layouts, then the crown last because it reacts to the final plan. The template family is not
-composed: it never beat the incumbent arrangement in the measured walk (ADR-0088 amendment 38).
-`flow/search.py` owns the bounded search bodies; this module orchestrates the axes and keeps
-thin aliases for callers that learned the helpers here. Nothing draws, and the critic is never
-imported: the caller hands in a judge, a cost and (for the whole-paper contour) its reason
-builder.
+The walk is greedy: arrangements, then the templates the material opens a second one for,
+then the editorial variants (form and lead), then cover layouts, then the crown last because
+it reacts to the final plan. The template family composes only the desks where a template can
+change the printed page (ADR-0088 amendment 38, reopened by the corpus template wins); a day
+whose material opens on one template per desk spends no template compose. `flow/search.py`
+owns the bounded search bodies; this module orchestrates the axes and keeps thin aliases for
+callers that learned the helpers here. Nothing draws, and the critic is never imported: the
+caller hands in a judge, a cost and (for the whole-paper contour) its reason builder.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -22,7 +23,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import axes, axes_batch, compose_batch, paper_shape, search
+from . import axes, axes_batch, paper_shape, search
 from . import budget as compose_budget
 from . import memo as memo_mod
 from . import score as score_flow
@@ -48,6 +49,7 @@ from .choices import Candidate, Composed, Variant
 from .errors import FlowError
 from .stage_timer import OnStage, timed
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
+from .walk_compose import WalkComposes
 from .walk_reasons import _comparison as _comparison
 
 __all__ = [
@@ -116,63 +118,18 @@ def walked(
 
     # One counter for the whole incumbent walk: the allowance is ten per cent of the
     # compositions that would have happened without the new axes, not a fixed slot count.
-    composed_calls = 0
-    last_identity = [""]
-    step_costs: dict[str, dict[float, float]] = {}
     memo = memo_mod.active()
 
     def identity_of(chosen: Candidate) -> str:
         """One candidate's identity per request: the cost ledger, the walk, the binding."""
         return memo.identity_for(chosen) if memo is not None else chosen.identity()
 
-    def counted_compose(
-        used_style: Style, trial: Candidate, used_facts, used_cuts, used_frame, step
-    ) -> PagePlan:
-        nonlocal composed_calls
-        composed_calls += 1
-        last_identity[0] = identity_of(trial)
-        return compose_at(used_style, trial, used_facts, used_cuts, used_frame, step)
-
-    def counted_cost(paper: PagePlan, step: float, used_style: Style, used_frame: Frame) -> float:
-        charged = cost(paper, step, used_style, used_frame)
-        step_costs.setdefault(last_identity[0], {})[step] = charged
-        return charged
-
-    def counted_batch(
-        style: Style,
-        chosen: Candidate,
-        facts: Mapping[str, ItemFacts],
-        cuts: Mapping[str, Cut],
-        frame: Frame,
-        step_list: Sequence[float],
-        _ignored_cost: Callable[[PagePlan, float, Style, Frame], float],
-    ) -> tuple[list[tuple[float, float]], PagePlan, float, float]:
-        """A scale walk's composes in one batch: the same count and cost ledger as serial.
-
-        The batch measures with the pure `cost`; this records the charges under the
-        candidate's identity, charges one call per step and returns the winning paper. A direct
-        caller's compose carries no `.batch` (only `book._compose_at` builds one), so the steps
-        measure here serially, in step order, with the same count and cost ledger.
-        """
-        nonlocal composed_calls
-        raw_batch = getattr(compose_at, "batch", None)
-        if raw_batch is None:
-            charges, paper, step, charged = compose_batch.serial_steps(
-                compose_at, style, chosen, facts, cuts, frame, step_list, cost
-            )
-        else:
-            charges, paper, step, charged = raw_batch(
-                style, chosen, facts, cuts, frame, step_list, cost
-            )
-        composed_calls += len(step_list)
-        identity = identity_of(chosen)
-        last_identity[0] = identity
-        bucket = step_costs.setdefault(identity, {})
-        for one, value in charges:
-            bucket[one] = value
-        return charges, paper, step, charged
-
-    cast(Any, counted_compose).batch = counted_batch
+    composes = WalkComposes(compose_at, identity_of, cost)
+    counted_compose = composes.counted()
+    # The template family's offer already stands in the allowance's denominator (below), so a
+    # template candidate records its identity and cost without charging the counter twice.
+    offered_compose = composes.offered()
+    counted_cost = composes.charged
 
     reused_steps: list[int] = []
 
@@ -191,8 +148,30 @@ def walked(
         )
     candidate, composed, rank = best
     # Declined offers keep their place in the allowance's denominator (arrangement_offer).
-    composed_calls += declined_offers(seed, style) * len(steps)
-    composed_calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
+    composes.calls += declined_offers(seed, style) * len(steps)
+    # The template family composes only where a template can change the printed page: the
+    # desk's material opens a second template, and the offer is not the first-fit one the
+    # incumbent already prints (ADR-0088 amendment 38; the study's 0 wins/400 was five warm
+    # synthetic issues, the corpus finds wins on quiet-2026-11-10 phone and watching-2026-11-15
+    # a4). The offer still counts in the allowance's denominator — even when the gate offers
+    # nothing — so the editorial axes' budget keeps its bound (`layout.candidate_budget`):
+    # pruning a family must not silently shrink an unrelated search (docs/decisions.md).
+    composes.calls += sum(len(names) for names in templates_for(seed).values()) * len(steps)
+    offers = search.template_offers(style, seed, facts, cuts, frame)
+    if offers:
+        candidate, composed, rank = search.templates(
+            style,
+            seed,
+            facts,
+            cuts,
+            frame,
+            steps,
+            offered_compose,
+            counted_cost,
+            judge,
+            incumbent=(candidate, composed, rank),
+            offers=offers,
+        )
     with timed(on_stage, "compose.crowns"):
         candidate, composed, rank = search.crowns(
             style,
@@ -209,11 +188,11 @@ def walked(
             reused=reused_steps.append,  # the crown reads `composed.scale_step`, not `best_at`
         )
 
-    costs = step_costs.get(identity_of(candidate), {})
+    costs = composes.costs_for(identity_of(candidate))
     if style.score is not None and candidate.score is None:
         candidate = scored(style, candidate, seed, facts)
     pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
-    budget = int((composed_calls + sum(reused_steps)) * 0.10)
+    budget = int((composes.calls + sum(reused_steps)) * 0.10)
     winner = 0 if base is not None else -1
     comparisons: list[Reason] = []
     with timed(on_stage, "compose.axes_trials"):
@@ -253,9 +232,7 @@ def walked(
                 continue
             if index in precomputed and rank == initial_rank:
                 trial_rank, paper = precomputed[index]
-                composed_calls += 1
-                bucket = step_costs.setdefault(identity_of(trial), {})
-                bucket[pinned] = -trial_rank[1]
+                composes.record_trial(identity_of(trial), pinned, -trial_rank[1])
                 if paper is None and search.accepts(rank, trial_rank, slot=axis.slot):
                     raise FlowError("fan-out rank lost the paper of an accepted trial")
             else:

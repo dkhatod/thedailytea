@@ -202,7 +202,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0088** — amendment 37: a room past the floor owes an account — amendment 37: a room past the floor owes an account
 - **ADR-0088** — amendment 37 — two quotations large, the rest read in the measure — amendment 37 — two quotations large, the rest read in the measure *(prose)*
 - **ADR-0088** — amendment 38 — the legacy engine is deleted — amendment 38 — the legacy engine is deleted *(prose)*
-- **ADR-0088** — amendment 38: the curated walk does not compose the template family — amendment 38: the curated walk does not compose the template family *(tracked)*
+- **ADR-0088** — amendment 38: the curated walk composes templates only where they can change the paper — amendment 38: the curated walk composes templates only where they can change the paper *(tracked)*
 - **ADR-0088** — amendment 39: the walk reuses the crown's composed step and declines tie arrangements — amendment 39: the walk reuses the crown's composed step and declines tie arrangements *(tracked)*
 - **ADR-0088** — amendment 40: the walk declines axis trials that would print the incumbent — amendment 40: the walk declines axis trials that would print the incumbent *(tracked)*
 - **ADR-0088** — the curated engine sets the pages, and the reader draws them — the curated engine sets the pages, and the reader draws them

@@ -1,8 +1,11 @@
-"""The curated walk spends no template candidate, and pruning the family keeps its budget.
+"""The walk composes templates only where they can change a page, and keeps its budget.
 
 Study curated-prune-2026-12-16: 16 template candidates / 80 composes per issue over five warm
 issues, 0 wins, every compose printing the incumbent arrangement paper byte-for-byte, 22.9 s/issue
-(48.2 % of compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). ADR-0088 amendment 38.
+(48.2 % of compose); re-run at base 8c4d8e04f: 17.8 s/issue (45.1 %). The private corpus then
+falsified the skip (quiet-2026-11-10 phone briefing_lead, watching-2026-11-15 a4 display_page:
+backend/tests/test_curated_template_wins.py): flow/template_offers.py gates the family to the
+fitting alternatives so a no-second-template day still spends zero candidates. ADR-0088 am. 38.
 """
 
 from __future__ import annotations
@@ -104,12 +107,18 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
     counts: Counter[str] = Counter()
     offers_seen: list[Any] = []
     real_templates = search.templates
+    real_trials = axes.trials
 
     @wraps(real_templates)
     def counting_templates(*args: Any, **kwargs: Any) -> Any:
         counts["template_calls"] += 1
         offers_seen.append(kwargs.get("offers"))
         return real_templates(*args, **kwargs)
+
+    @wraps(real_trials)
+    def counting_trials(**kwargs: Any) -> Any:
+        counts["composes_before_axes"] = counts["composes"]
+        return real_trials(**kwargs)
 
     def compose_at(*args: Any) -> Any:
         counts["composes"] += 1
@@ -123,6 +132,7 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
 
     monkeypatch.setattr(search, "template_offers", lambda *a, **k: {"news": ("briefing_lead",)})
     monkeypatch.setattr(search, "templates", counting_templates)
+    monkeypatch.setattr(axes, "trials", counting_trials)
     arrange.walked(
         style=style,
         plan=plan,
@@ -137,4 +147,6 @@ def test_the_walk_composes_only_the_templates_that_can_change_the_paper(
     arrangements = len(search.candidates(plan, style))
     assert counts["template_calls"] == 1, "the walk did not compose the offered template"
     assert offers_seen == [{"news": ("briefing_lead",)}], offers_seen
-    assert counts["composes"] == (arrangements + 1) * len(steps), counts
+    # One arrangement and one offered template, each at every scale step; the axis trials
+    # after them are unchanged by the gate.
+    assert counts["composes_before_axes"] == (arrangements + 1) * len(steps), counts

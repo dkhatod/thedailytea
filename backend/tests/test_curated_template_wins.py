@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.style import Frame
 from app.curated.critic.rhythm import rhythm
 from app.curated.dev.review import CORPUS, one_day_edition
 from app.curated.styles import load_style
@@ -27,7 +29,7 @@ from app.services.curated_compose import compose_plans
 REASON = "the measured corpus is absent; harness-local/corpus is not carried by a worktree"
 
 
-def _composed(day: str, frame_id: str) -> tuple[object, object]:
+def _composed(day: str, frame_id: str) -> tuple[PagePlan, Frame]:
     """One captured day's plan in one frame, through the product's own composer."""
     style = load_style()
     one = one_day_edition(day, directory=CORPUS, desks=True)
@@ -36,11 +38,9 @@ def _composed(day: str, frame_id: str) -> tuple[object, object]:
     return plans.page_plans[frame_id], next(f for f in style.frames if f.frame_id == frame_id)
 
 
-def _templates(plan: object) -> list[str]:
+def _templates(plan: PagePlan) -> list[str]:
     return [
-        str(one.params.get("name"))
-        for one in plan.findings  # type: ignore[attr-defined]
-        if one.code == "page.template"
+        str(one.params.get("name")) for one in plan.findings if one.code == "page.template"
     ]
 
 
@@ -58,9 +58,9 @@ def test_quiet_day_phone_keeps_its_briefing_lead_template_win() -> None:
         "the walk lost quiet-2026-11-10 phone's template win: page.template "
         f"{_templates(plan)!r} (briefing_lead is the win, still_hero is the regression)"
     )
-    scored = rhythm(plan, frame=frame)  # type: ignore[arg-type]
+    scored = rhythm(plan, frame=frame)
     assert scored.entry_score == 1.0, (
-        f"quiet-2026-11-10 phone entry {scored.entry_score}: the win's entry is 1.0, still_hero is 0.0"
+        f"quiet-2026-11-10 phone entry {scored.entry_score}: the win's entry is 1.0, still_hero 0.0"
     )
 
 
@@ -73,10 +73,10 @@ def test_watching_day_a4_keeps_its_display_page_template_win() -> None:
         "the walk lost watching-2026-11-15 a4's template win: page.template "
         f"{_templates(plan)!r} (display_page is the win, still_hero is the regression)"
     )
-    scored = rhythm(plan, frame=frame)  # type: ignore[arg-type]
+    scored = rhythm(plan, frame=frame)
     assert scored.entry_score == 0.5, (
-        f"watching-2026-11-15 a4 entry {scored.entry_score}: the win's entry is 0.5, still_hero 0.0"
+        f"watching-2026-11-15 a4 entry {scored.entry_score}: win 0.5, still_hero 0.0"
     )
-    assert len(plan.pages) == 7, (  # type: ignore[attr-defined]
-        f"watching-2026-11-15 a4 printed {len(plan.pages)} pages; the template win prints 7, still_hero 8"  # type: ignore[attr-defined]
+    assert len(plan.pages) == 7, (
+        f"watching-2026-11-15 a4 printed {len(plan.pages)} pages; the win prints 7, still_hero 8"
     )

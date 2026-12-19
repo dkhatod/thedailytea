@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1143,
-  "inline": 1501,
-  "total": 2644
+  "inline": 1502,
+  "total": 2645
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 219,
+   "consumers": 220,
    "lines": 207
   },
   {
@@ -1354,8 +1354,18 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 212,
+   "consumers": 213,
    "lines": 310
+  },
+  {
+   "name": "load_style",
+   "kind": "function",
+   "path": "backend/app/curated/styles/__init__.py",
+   "symbol": "load_style",
+   "area": "backend/curated",
+   "purpose": "The named style, merged from its fragments and validated against the contract.",
+   "consumers": 210,
+   "lines": 9
   },
   {
    "name": "Reason",
@@ -1368,23 +1378,13 @@
    "lines": 32
   },
   {
-   "name": "load_style",
-   "kind": "function",
-   "path": "backend/app/curated/styles/__init__.py",
-   "symbol": "load_style",
-   "area": "backend/curated",
-   "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 209,
-   "lines": 9
-  },
-  {
    "name": "EditorialPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 120,
+   "consumers": 121,
    "lines": 235
   },
   {
@@ -1768,6 +1768,16 @@
    "lines": 38
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/dev/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 15,
+   "lines": 5
+  },
+  {
    "name": "render",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page.py",
@@ -1796,16 +1806,6 @@
    "purpose": "The item's body as column items: lines, headings and quotes, measured (§7.3).",
    "consumers": 14,
    "lines": 196
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/dev/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 14,
-   "lines": 5
   },
   {
    "name": "passes_predicate",
@@ -2608,6 +2608,16 @@
    "lines": 20
   },
   {
+   "name": "rhythm",
+   "kind": "function",
+   "path": "backend/app/curated/critic/rhythm.py",
+   "symbol": "rhythm",
+   "area": "backend/curated",
+   "purpose": "Measure every spread of one edition.",
+   "consumers": 6,
+   "lines": 13
+  },
+  {
    "name": "score",
    "kind": "function",
    "path": "backend/app/curated/editor/signals.py",
@@ -2976,16 +2986,6 @@
    "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
    "consumers": 5,
    "lines": 7
-  },
-  {
-   "name": "rhythm",
-   "kind": "function",
-   "path": "backend/app/curated/critic/rhythm.py",
-   "symbol": "rhythm",
-   "area": "backend/curated",
-   "purpose": "Measure every spread of one edition.",
-   "consumers": 5,
-   "lines": 13
   },
   {
    "name": "source_display_name",
@@ -8824,7 +8824,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 32,
+   "consumers": 33,
    "lines": 88
   },
   {
