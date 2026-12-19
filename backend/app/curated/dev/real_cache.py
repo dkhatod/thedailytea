@@ -57,7 +57,7 @@ def cached_plans(
         corpus_hash.update(f"{path.parent.name}/{path.name}".encode())
         corpus_hash.update(helper.file_sha256(path).encode())
     key = helper.input_key(
-        day="__real_day_plans__",
+        day="__real_day_plans_by_path__",
         # The plan layer's own stage, not the whole engine: a `flow/` edit cannot change a plan.
         engine_sha=_compose_days().stages.key("plan"),
         corpus_sha256=corpus_hash.hexdigest(),
@@ -112,7 +112,7 @@ def cached_bundle(
 
     helper = _compose_days()
     corpus, refetched, measured = paths
-    day = name.removesuffix("-refetched-desks").removesuffix("-desks")
+    day = name.removesuffix("-desks")
     source = next((root for root in (corpus, refetched) if (root / f"{day}.json").is_file()), None)
     if source is None:
         # A plan with no corpus file (a test's synthetic day) has no input to key on.
@@ -120,7 +120,9 @@ def cached_bundle(
     answer_hash = hashlib.sha256(
         json.dumps(answers, sort_keys=True, default=str, ensure_ascii=False).encode()
     ).hexdigest()
-    variant = f"station:{name}:{style_hash(style)}:{answer_hash}"
+    from app.curated.dev.bundle_keys import plan_digest
+
+    variant = f"station:{name}:{style_hash(style)}:{answer_hash}:{plan_digest(plan, pool)}"
     result = helper.cached_compose(
         day,
         corpus_dir=source,
@@ -144,8 +146,10 @@ def station_bundles(
     desks_of: Callable[[str], tuple[dict[str, str], bool]] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Every real-day bundle the station hands to its readers, one cached entry per day."""
+    from app.curated.dev.bundle_keys import station_keys
+
     return {
-        name: cached_bundle(
+        key: cached_bundle(
             name,
             plan,
             pool,
@@ -155,16 +159,8 @@ def station_bundles(
             cuts=cuts,
             desks_of=desks_of,
         )
-        for name, plan, pool in plans
+        for key, (name, plan, pool) in zip(station_keys(plans), plans, strict=True)
     }
-
-
-def _named_source_desks(name: str) -> tuple[dict[str, str], bool]:
-    """The stated desks of one captured day, from the day's own file."""
-    from app.curated.dev.desk_provenance import named_source_desks
-    from app.curated.dev.review import CORPUS, REFETCHED
-
-    return named_source_desks(name, (REFETCHED, CORPUS))
 
 
 def build_real_bundles(
@@ -186,6 +182,7 @@ def build_real_bundles(
     """
     from copy import deepcopy
 
+    from app.curated.dev.desk_provenance import station_source_desks
     from app.curated.dev.review import (
         CORPUS,
         MEASURED,
@@ -211,7 +208,7 @@ def build_real_bundles(
         answers=answer_key(),
         style=house,
         cuts=cuts_for(house),
-        desks_of=_named_source_desks,
+        desks_of=station_source_desks,
     )
     if style is None and not names:
         _house = bundles

@@ -40,6 +40,13 @@ def named_source_desks(name: str, directories: Sequence[Path]) -> tuple[dict[str
     return {}, False
 
 
+def station_source_desks(name: str) -> tuple[dict[str, str], bool]:
+    """The stated desks of one captured day, from the day's own file."""
+    from app.curated.dev.review import CORPUS, REFETCHED
+
+    return named_source_desks(name, (REFETCHED, CORPUS))
+
+
 def unstated_reason(edition_id: str) -> Reason:
     """The typed note that reaches the loop-state page check on an older day."""
     return Reason(kind="limit", code="source_desks.unstated", params={"edition": edition_id})

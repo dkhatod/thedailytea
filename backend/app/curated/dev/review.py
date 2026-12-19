@@ -556,7 +556,7 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]
             for name, plan, pool in (
                 *_real_days(),
                 *_corpus_plans(CORPUS, tag="-desks", desks=True),
-                *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
+                *_corpus_plans(REFETCHED, tag="-desks", desks=True),
             )
         ),
         paths=(CORPUS, REFETCHED, MEASURED),
@@ -579,11 +579,11 @@ def _edition_from_path(path: Path, *, desks: bool, preset: Preset, label: str) -
     )
 
 
-def _edited_day(edition: Edition, tag: str) -> tuple[str, EditorialPlan, list[ItemFacts]]:
+def _edited_day(ed: Edition, tag: str, key: str = "") -> tuple[str, EditorialPlan, list[ItemFacts]]:
     """The same edition the station uses, with the product's cut and art route."""
     house = load_style()
-    plan = edit(edition, cut_rule=house.body_cut, style=house)
-    return (f"{edition.edition_id}{tag}", plan, list(edition.pool))
+    plan = edit(ed, cut_rule=house.body_cut, style=house)
+    return (f"{key or ed.edition_id}{tag}", plan, list(ed.pool))
 
 
 def _corpus_plans(
@@ -605,7 +605,7 @@ def _corpus_plans(
     if not directory.is_dir():
         return []
     return [
-        _edited_day(_edition_from_path(p, desks=desks, preset=chosen, label=named), tag)
+        _edited_day(_edition_from_path(p, desks=desks, preset=chosen, label=named), tag, p.stem)
         for p in sorted(directory.glob("*.json"))
     ]
 
