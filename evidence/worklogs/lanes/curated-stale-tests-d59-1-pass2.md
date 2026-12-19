@@ -13,10 +13,12 @@
 {"t": "2026-12-19T05:37:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/rederive.py && uv run python scripts/context_map.py --write", "exit": 0, "why": "size budget 110 -> 109; context-map written"}
 {"t": "2026-12-19T05:38:00-05:00", "stamp": "observed", "cmd": "make verify-static-changed BASE=71547a82aa9d1dc9f88e8a85d9a578c5850137f9", "exit": 0, "why": "CODE 0; only pre-existing doc-freshness review-rubric note"}
 {"t": "2026-12-19T05:39:00-05:00", "stamp": "observed", "cmd": "static_delta --base 71547a82; check_sizes --changed; check_comments --changed; harness check --fail-on-seam --base 71547a82", "exit": 0, "why": "PASS 0 introduced; 0 over; 0 unmarked comments; no seam touches"}
+{"t": "2026-12-19T05:52:00-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=71547a82aa9d1dc9f88e8a85d9a578c5850137f9", "exit": 0, "why": "green: 14 passed, 0 failed, 0 skipped; static 18.9 s + tests 435.6 s = 457.8 s; 3 changed test files"}
+{"t": "2026-12-19T05:53:00-05:00", "stamp": "observed", "cmd": "uv run python scripts/tip_audit.py --require-tip", "exit": 0, "why": "96/97; only lander suite_green receipt stale at f3dab3b70fdc"}
 ```
 
-**Wall clock:** 2026-12-19T05:20:00-05:00 → 2026-12-19T05:52:00-05:00 (32 min)   **Commands:** 10   **Guarded seconds:** unknown
-**Tip at start:** 71547a82a   **Tip at end:** (final commit in handoff)   **Files touched:** 9
+**Wall clock:** 2026-12-19T05:20:00-05:00 → 2026-12-19T05:54:00-05:00 (34 min)   **Commands:** 12   **Guarded seconds:** unknown
+**Tip at start:** 71547a82a   **Tip at end:** f4dd6a0ff   **Files touched:** 10
 
 ## 1. Where I started, and why there
 Read the pass2 brief, `docs/harness/HEAD.md` and `harness-local/agent-workflow/reviews/curated-stale-tests-d59-1.json` on base `71547a82`; created `/tmp/wt-stale1p2` with `git coworktree add` (corpus present, skip OptMem). The three blockers were all real on the base: the note said band primitives sit only in `preview:band:<story>` / `tape:<item>`, cited D173 (absent from the tree and history) and misread D221, and the pairing test accepted any real desk in the edition.
@@ -40,7 +42,7 @@ Paid: reading `flow/band.py` (`_rendered_uncached` line 247, `_spotlight` lines 
 No tracked owner record for the 2 December "From More" band acceptance (archived GAP-09 itself says the ruling that accepts it is not in `docs/`), so the note is Provisional and cites GAP-01/GAP-09 plus code carriers. The AniList label file remains absent (unrelated skip). No isolated product mutation changes only the named room-wire pair count; the 429 pin is proved by the capture-drop mutation.
 
 ## 6. Where I waited
-The pairing reading-page node took 160.37 s green and 150.26 s as the wrong-desk mutant; the fast batch took 18.02 s; static gates ~1 min.
+The pairing reading-page node took 160.37 s green and 150.26 s as the wrong-desk mutant; the fast batch took 18.02 s; static gates ~1 min; scoped verify-changed took 457.8 s (static 18.9 s + 3 test files 435.6 s).
 
 ## 7. What I would delete, and what I would keep
 Deleted in this lane: the stale line references in GAP-01 and the false band-owner sentence in the decisions note. Keep: the 429 named-capture pin and the exact `desk:{page.desk}` equality — both are cheap and stop the two scope leaks the review named.
@@ -49,7 +51,7 @@ Deleted in this lane: the stale line references in GAP-01 and the false band-own
 The band has two owner shapes, not one: `band:<owner>`, `preview:band:<owner>`, `preview:band-rows:<owner>` with owner a cut story id or `desk:{page.desk}`, plus the picture `tape:<item>`. Never accept "any real desk"; `page.desk` is the contract and p28 is `desk:news` not the feature's desk. Check the tracked carrier before writing a D-number: D173 does not exist, D183 is the ration, D221 is the offer order.
 
 ## 9. Honest numbers
-Evidenced: 160.37 s green pairing node, 150.26 s wrong-desk mutant red, 2.92 s room-wire mutant red, 18.02 s fast batch, 110→109 line budget lowered. Unevidenced: about 10 min saved by not re-running the unchanged phase2/kicker/drawing mutation nodes (their code paths are untouched); not counted in any total.
+Evidenced: 160.37 s green pairing node, 150.26 s wrong-desk mutant red, 2.92 s room-wire mutant red, 18.02 s fast batch, 110→109 line budget lowered, 457.8 s scoped verify-changed green (14 passed, 0 skipped; static 18.9 s + tests 435.6 s). Unevidenced: about 10 min saved by not re-running the unchanged phase2/kicker/drawing mutation nodes (their code paths are untouched); not counted in any total.
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 - `make find`: `not_used` — the review named exact files and symbols; read them directly.
