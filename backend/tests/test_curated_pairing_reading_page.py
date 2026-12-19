@@ -19,7 +19,6 @@ def test_a_reading_page_prints_no_other_story() -> None:
     off = []
     misowned = []
     for day_name, day in real_nights():
-        desks = {desk.desk_id for desk in day.plan.desks if desk.item_ids}
         for frame in ("a4", "phone"):
             for page in plan_of(day, frame).pages:
                 if page.role != "body" or not page.feats:
@@ -35,7 +34,7 @@ def test_a_reading_page_prints_no_other_story() -> None:
                     if owner is None:
                         off.append((day_name, frame, page.n, primitive.item_id[:8], group[:28]))
                     elif owner.startswith("desk:"):
-                        if owner.removeprefix("desk:") not in desks:
+                        if owner != f"desk:{page.desk}":
                             misowned.append((day_name, frame, page.n, group))
                     elif owner not in own:
                         misowned.append((day_name, frame, page.n, group))

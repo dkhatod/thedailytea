@@ -5,7 +5,7 @@ event join; a common word or a chain that never reaches the principal does not. 
 pairwise source guard, two items from one source join only when each matches the principal.
 The private-corpus test is the outside judge: id-and-label only, no corpus text is copied
 into this file, and an unlabelled grouping fails unless its capture is the named 2 December
-room-wire set that arrived after the 22 November label files.
+room-wire set (429 pairs today) that arrived after the 22 November label files.
 """
 
 from __future__ import annotations
@@ -247,7 +247,7 @@ def test_corpus_groups_are_true_and_recover_gold() -> None:
     recall = len(hits) / len(positives) if positives else 0.0
     assert not false_on_gold, f"{len(false_on_gold)} gold-negative pairs grouped"
     assert not (UNLABELLED_CAPTURES & labelled), "a named unlabelled capture gained labels"
-    assert not stray, (
-        f"{len(stray)} grouped pairs outside the named unlabelled captures have no same label"
-    )
+    named = len(unlabelled) - len(stray)
+    assert named == 429, f"{named} grouped pairs on the named room-wire captures (429 accepted)"
+    assert not stray, f"{len(stray)} grouped pairs outside the named captures have no label"
     assert recall >= MIN_RECALL, f"gold recall {recall:.3f} ({len(hits)}/{len(positives)})"

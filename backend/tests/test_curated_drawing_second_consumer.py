@@ -156,7 +156,7 @@ def _page(item: ItemFacts, style: Style, entries: tuple[Entry, ...]) -> list[Pri
 
 
 def test_second_consumer_the_clip_and_z_stack_draws_a_second_host() -> None:
-    """The atelier's break-out rows draw a news photograph as they draw an anime cover."""
+    """The atelier's break-out rows draw two news articles on the news desk's reading form."""
     host_a, host_b = _hosts()
     style = _style_with(PLATE_ROWS)
     first = _page(host_a, style, _entries("duration", 2.51))

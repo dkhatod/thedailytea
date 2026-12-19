@@ -27,12 +27,12 @@ that no page prints; one says 27 printed items are not in the editorial plan
 rows in `critic.findings` with codes `once.twice`, `once.missing`, `once.foreign`). The same six
 duplicates are on the phone frame.
 
-**Location.** The rule is `backend/app/curated/critic/rules/membership.py:39`. The duplicate is made by
-two decisions that never meet: the More set is built from the ids the body printed
-(`flow/more_entries.py:105`, `printed_ids` at `:240`) while the accepted "From More" band on a cut
-story's last page (`flow/page_end.py:241`) prints a More entry on a body page. The only reservation in
-the engine is the cover's still, `flow/book.py:531` (`_cover_claim`); nothing owns an **item** across
-pages.
+**Location.** The rule is `backend/app/curated/critic/rules/membership.py` `once`. The duplicate is
+made by two decisions that never meet: the More set is built from the ids the body printed
+(`flow/more_entries.py` `collect_more`, `printed_ids`) while the accepted "From More" band on a cut
+story's last page (`flow/band.py`, served by `fill_last_page` in `flow/page_end.py`) prints a More
+entry on a body page. The only reservation in the engine is the cover's still, `flow/book.py`
+(`_cover_claim`); nothing owns an **item** across pages.
 
 **Seam.** One reservation ledger (a one-placer): an item, once placed, is refused to every later
 placer, and the refusal is a `once.*` reason the colophon can print. **That mechanism is not in the
