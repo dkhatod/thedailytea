@@ -1,7 +1,7 @@
 # owner-tests-cap-1200-1 — work log
 
-**Wall clock:** 2026-12-18T17:54:10-05:00 → (open)   **Commands:** in the LOG block
-**Tip at start:** 8b4a44baa (origin/land/final5 floor)   **Tip at end:** (this lane's final commit)
+**Wall clock:** 2026-12-18T17:54:10-05:00 → (final)   **Commands:** in the LOG block
+**Tip at start:** 8b4a44baa (origin/land/final5 floor)   **Tip at end:** (this commit, after derived pins and map)
 **Files touched:** scripts/land_check.py, scripts/land_precheck.py, scripts/tests/test_land_check_workers.py,
 docs/harness/LANDING.md, docs/decisions.md, plus re-derived inventory/census/quotes/report/stamps/map and this log.
 
@@ -27,6 +27,16 @@ docs/harness/LANDING.md, docs/decisions.md, plus re-derived inventory/census/quo
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 2, "why": "static red: I001 pre-existing import-block blank line in touched test_land_check_workers.py"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 2, "why": "static red: check_comments 3 unmarked comments in land_check.py; marked as '# why: ... · owner-approved 18 Dec 2026'"}
 {"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 2, "why": "tests red after 468 s: 349 passed, 2 failed (projection census stale after later prose edits; land_precheck derived-pins red same cause)"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (final prose, clean tree x2)", "exit": 0, "why": "inventory/census/quotes/report refreshed; walls sabotage red 66/69, parameter-proofs green 17/17 68.4 s, scenarios green 49 7.8 s at b201cae2b"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "after final derived docs: 667 doc(s); context_map.py --check green"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "sabotage re-read green 69/69 in 252.5 s at b3181b3bd after the map was fresh; 0 of 4 stale"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=8b4a44baa", "exit": 0, "why": "green: static 18.9 s + tests 451.1 s = 473.9 s; 351 passed, 0 failed, 1 skipped (27 files)"}
+{"t": null, "stamp": "none", "cmd": "make tip-audit ARGS=--require-tip", "exit": 1, "why": "91/92 pass, 1 red = suite receipt (lander's), 0 of 4 wall(s) STALE, all four read green"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "218 tracked §10 blocks, 0 red; 220 tracked LOG blocks, 0 red"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed --base 8b4a44baa", "exit": 0, "why": "3 changed file(s), 0 over budget; land_check.py 694/700"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 8b4a44baa", "exit": 0, "why": "PASS: 0 introduced, 10 pre-existing"}
+{"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 8b4a44baa", "exit": 0, "why": "no seam touches detected"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "final idempotent: every pin matches this tree; 0 of 4 wall(s) to re-read"}
 ```
 
 ## 1. Where I started, and why there
@@ -68,7 +78,8 @@ this stage; `verify.yml` names the 40 min backend job budget and no 900.
   Dec 2026` lines (15255d362, ~15 s).
 - `make walls-refresh` re-read sabotage while the context-map was stale and recorded a red reading
   (66/69; all 3 BASELINE REDs were verify-static-changed-target, doc-headings, context-map-check);
-  re-reading after context_map --write is the fix, not a code defect (~280 s).
+  re-reading after context_map --write is the fix, not a code defect (~280 s); re-read after the final
+  map commit gave sabotage green 69/69 in 252.5 s (b3181b3bd).
 - First clean-tree walls refresh parameter-proofs call timed out at the 900.0 s wall cap with no
   verdict (NOT RECORDED); retry completed green 17/17 in 211.2 s (~1,100 s lost).
 
@@ -82,8 +93,9 @@ force re-reading a red wall whose inputs still match; the tree moving is the des
 - `make lane-start` waited 69 s in the capacity lock (cpu 4/4 held by two observe runs, position 3).
 - Owning tests: 232.14 s wall (six test files, 69 passed).
 - Walls refresh: 430.2 s first attempt (one parameter-proofs timeout at 900.1 s), then 211.2 s retry.
-- `make verify-changed BASE=8b4a44baa`: 468.0 s for the selected 27 test files (349 passed, 2 failed
-  on stale derived pins, 1 skipped).
+- `make verify-changed BASE=8b4a44baa`: 468.0 s red (349 passed, 2 failed on stale derived pins),
+  then 473.9 s green at the final walls/map (351 passed, 0 failed, 1 skipped, 27 files).
+- Walls refresh total spent: 430.2 s first, 211.2 s retry, 501.7 s final, 252.5 s sabotage re-read.
 
 ## 7. What I would delete, and what I would keep
 - Delete: the duplicate 900-cap wording in `land_precheck.py` (now updated instead, because the
