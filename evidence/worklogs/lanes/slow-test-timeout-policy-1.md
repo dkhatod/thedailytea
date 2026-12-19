@@ -23,7 +23,10 @@
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=746ebe584; static_delta; check_sizes; seam; check_comments", "exit": 0, "why": "static gate green for 2 changed python files; delta PASS; sizes 0 over; seam 0; comments 0 unmarked"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (first run)", "exit": 1, "why": "2 reds: lander suite receipt plus context-map-check anchor INEFFECTIVE (doc verified date moved 18 -> 19)"}
 {"t": null, "stamp": "none", "cmd": "update sabotage_catalogue_gates.py context-map-check anchor 2026-12-19 -> 2026-12-18; sabotage.py --only context-map-check", "exit": 0, "why": "row bites: red context-map STALE 11.38 s, green verify-static-changed 19.99 s; 74 guards with mutation"}
-{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py on clean tree; make sabotage wall refresh", "exit": 0, "why": "sabotage green 74/74 guards bit in 288.9 s; every pin matches; walls-refresh 0 stale on next run"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py; make walls-refresh", "exit": 0, "why": "at cd5052122: pins match; stale walls re-read — parameter-proofs 17/17 green 127.8 s, scenarios 49 green 15.2 s, sabotage red 351.4 s (context-map-check anchor INEFFECTIVE after doc verified date moved 18 -> 19); stamped 601693972"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "at 0f14596aa: second pre-fix sabotage re-read red 261.1 s (same anchor); stamped e319f190c"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "at 7b19fff4b after anchor fix: sabotage green 74/74 guards bit 289.1 s; stamped 3e4e87bf6"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "at cb02dd627 final worklog tree: scenarios 49 re-read green 10.3 s; stamped 32f8bc849"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py --require-tip (final)", "exit": 1, "why": "96/97 checks pass; only suite green receipt stale (lander-owned); 0 of 4 walls STALE"}
 ```
 
@@ -66,8 +69,9 @@ diff first to keep our edits out of `verify_changed.py`/`land_check.py`/`land_ro
 - Trying to prove the policy with `make tests ... EXTRA="-o timeout=1"` on whole test files: the tests' own subprocesses
   exceed the 1 s body deadline; 6 s wasted. Used a two-file ignored probe selection instead.
 - Moving `docs/testing-and-deployment.md`'s `verified:` date 18 → 19 silently broke sabotage row `context-map-check`, whose
-  anchor was the literal old date; tip_audit caught it as INEFFECTIVE (one 261 s wall re-read before the fix). Updated
-  the row's find/replace to 19 → 18; single row then bit in 31.5 s and the full wall went 74/74 green.
+  anchor was the literal old date; tip_audit caught it as INEFFECTIVE (two pre-fix red wall re-reads: 351.4 s at
+  cd5052122 and 261.1 s at 0f14596aa). Updated the row's find/replace to 19 → 18; single row then bit in 31.5 s
+  and the full wall went 74/74 green at 7b19fff4b (289.1 s, certificate).
 
 ## 5. What I could not find
 No measured runtime for the 566 s slow node on this host this lane: the corpus was present but the brief says not to burn
@@ -98,7 +102,11 @@ call site in tests or the raw-runner pin reds. Prove timeout policy with a pure 
 - Gate proxy: 2 passed in 2.83 s (4 s guarded, `-n 2 --dist loadfile`, `-o timeout=1`); unmarked sleeper exits 1
   (1 passed 9 failed, 15 s) — evidenced in this lane. Full 566 s node not run (unevidenced saving ~360 s).
 - Mutation: removing marker loop fails 2 policy tests; restored 7 passed in 13.13 s — evidenced.
-- Sabotage wall after anchor fix: 74/74 guards bit, 288.9 s, green at 7b19fff4b — evidenced in rederive log.
+- Wall refresh provenance (certificates in `scripts/tip_stamps.json` history): at cd5052122 parameter-proofs 17/17
+  green 127.8 s, scenarios 49 green 15.2 s, sabotage red 351.4 s (commit 601693972); at 0f14596aa sabotage red
+  261.1 s (e319f190c); at 7b19fff4b sabotage green 74/74 289.1 s (3e4e87bf6); at cb02dd627 scenarios green 10.3 s
+  (32f8bc849).
+- Sabotage wall after anchor fix: 74/74 guards bit, 289.1 s, green at 7b19fff4b — evidenced in certificate 3e4e87bf6.
 - tip_audit --require-tip: 96/97 checks pass; only the lander suite receipt is stale; 0 of 4 walls STALE at 3e4e87bf6 — evidenced.
 - Comments: 0 unmarked added since 746ebe584; ruff check/format green on changed python.
 
