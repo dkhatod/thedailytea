@@ -34,7 +34,7 @@ def test_the_gap_days_print_every_desk_item_once_on_the_sheet() -> None:
             assert not once(Context.of(paper, plan, by_id, STYLE)), f"{name}/{frame}"
 
 
-def _station_phone(name: str):
+def _station_frame(name: str, frame_id: str):
     sys.path.insert(0, str(ROOT / "scripts" / "edition_reel"))
     from compose_days import DEFAULT_COMPOSE_CACHE, cached_compose, engine_key, style_sha256
 
@@ -49,7 +49,7 @@ def _station_phone(name: str):
         picture_cache=PICTURE_CACHE,
     )
     frame = next(
-        one for one in result["bundle"]["frames"] if one["frame"]["frame_id"] == "phone"
+        one for one in result["bundle"]["frames"] if one["frame"]["frame_id"] == frame_id
     )
     return PagePlan.model_validate(frame["plan"])
 
@@ -58,7 +58,7 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     if not CORPUS.is_dir():
         return
     plan, by_id = _day("fullstory-2026-11-16")
-    paper = _station_phone("fullstory-2026-11-16")
+    paper = _station_frame("fullstory-2026-11-16", "phone")
     page = next(one for one in paper.pages if one.n == 9)
     bands = [
         one.item_id
@@ -84,8 +84,24 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     assert all(
         item not in set(bands)
         for other in paper.pages
+        if other.section == "more"
         for item in (*other.rids, *other.refs)
-    ), "the stripped More row is gone from rids and refs too"
+    ), "the stripped More row is gone from More's rids and refs too"
+    assert all(
+        other.refs[item] == page.n
+        for other in paper.pages
+        for item in bands
+        if item in other.refs
+    ), "a remaining reference points to the band's page"
+    wide = _station_frame("fullstory-2026-11-16", "a4")
+    wide_bands = [
+        (one.n, one.slack_px)
+        for one in wide.pages
+        if any((part.group_id or "").startswith("preview:band:") for part in one.primitives)
+    ]
+    assert wide_bands, "a4 also fills its real gap from More"
+    assert min(slack for _, slack in wide_bands) <= 60, wide_bands
+    assert not once(Context.of(wide, plan, by_id, STYLE)), "a4 also prints each story once"
 
 
 def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:

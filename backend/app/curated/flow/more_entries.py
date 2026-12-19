@@ -25,6 +25,7 @@ from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Style
 
+from .band_rows import unprinted_pool as unprinted_pool
 from .keyed import Keyed
 from .more_cuts import CutRow
 from .more_cuts import by_item as cuts_by_item
@@ -612,15 +613,6 @@ def _desk_of(plan: EditorialPlan) -> dict[str, str]:
         for item_id in desk.item_ids:
             routed.setdefault(item_id, desk.desk_id)
     return routed
-
-
-def unprinted_pool(plan: EditorialPlan) -> list[str]:
-    """Every item the plan placed, in More's own reading order: the band's source pool (D172).
-
-    This is the one authority for "what More would list": `_pool` already states it for the back
-    page, and a band reading a second list would drift from it.
-    """
-    return _pool(plan)
 
 
 def _pool(plan: EditorialPlan) -> list[str]:

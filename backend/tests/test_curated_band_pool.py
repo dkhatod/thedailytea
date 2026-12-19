@@ -16,7 +16,7 @@ ranked stories, measures which fit, and names `band_max` of those. Each test sta
 from __future__ import annotations
 
 from app.curated.flow import pages
-from tests.curated_band_fixtures import band_paper
+from app.curated.flow.book import compose
 from tests.test_curated_edition_shape import (
     STYLE,
     _bands,
@@ -57,7 +57,7 @@ def _paper(style, monkeypatch):
 
     monkeypatch.setattr(pages.page_end, "more_pool", recording)
     plan, item_facts = _starved(style)
-    return band_paper(style, plan, item_facts), seen
+    return compose(style=style, plan=plan, facts=item_facts, frame_id="a4"), seen
 
 
 def test_stories_ranked_first_that_cannot_fit_no_longer_starve_the_band(monkeypatch) -> None:
@@ -94,7 +94,7 @@ def test_two_bands_never_print_the_same_story(monkeypatch) -> None:
         _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=3), spares=6
     )
     style = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=3)
-    paper = band_paper(style, plan, item_facts)
+    paper = compose(style=style, plan=plan, facts=item_facts, frame_id="a4")
     per_page = [
         {
             one.item_id

@@ -42,6 +42,8 @@ from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame
 
+from ..band_rows import plan_more_rows, printed_elsewhere
+
 #: The roles whose ink rides in the page's margin, never in its working area: a folio and the
 #: running masthead print past the foot and say nothing about the room a band has.
 MARGIN = ("folio", "masthead")
@@ -195,14 +197,17 @@ def page_hole_entries(
     choice. What it may be offered is its own desk's unprinted material, and never a story the
     paper already prints.
     """
-    already = printed_items(paper)
+    already = set(printed_elsewhere(paper.pages))
     found: dict[int, Hole] = {}
     for number, top in page_holes(paper, frame, min_share).items():
         page = next(one for one in paper.pages if one.n == number)
+        offers = desk_items(plan.desks, page.desk) | {
+            item for desk, item in plan_more_rows(plan) if desk == page.desk
+        }
         found[number] = {
             "story": "",
             "owner": f"desk:{page.desk}",
-            "offers": desk_items(plan.desks, page.desk) - already,
+            "offers": offers - already,
             "picture": any(one.type == "picture" for one in page.primitives),
             "top": top,
             "share": max(0, foot - top) / max(1, foot),

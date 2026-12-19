@@ -28,7 +28,7 @@ from app.curated.contracts.style import Style
 
 from ..band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from ..band_pool import desk_offer_ids
-from ..printed import PrintedIds
+from ..band_rows import more_offers, printed_elsewhere, strip_more_rows
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -243,7 +243,7 @@ def fill_last_page(
     # 1. The penultimate page gives back what the last page needs: both end near one depth.
     paper, balance_reasons = balance_last_spread(paper, frame, shape)
     printed = set(paper.printed_bodies)
-    blocked = printed | set(PrintedIds.of_pages(paper.pages).ids)
+    blocked = frozenset(printed) | printed_elsewhere(paper.pages)
     drawn = {
         primitive.src
         for page in paper.pages
@@ -378,7 +378,7 @@ def fill_last_page(
         holes[page.n] = {
             "story": story,
             "owner": story,
-            "offers": desk_offer_ids(plan.desks, story) if plan.desks else None,
+            "offers": desk_offer_ids(plan.desks, story, plan) if plan.desks else None,
             "picture": any(
                 primitive.type == "picture" and primitive.item_id == story
                 for primitive in page.primitives
@@ -415,17 +415,31 @@ def fill_last_page(
         forms: set[str] | None = None,
     ) -> tuple[BandChoice | None, list[Reason]]:
         """The band this hole's page can take, from the stories no other band has taken."""
+        available = more_pool(
+            plan,
+            blocked,
+            shape.band_pool,
+            facts,  # type: ignore[arg-type]
+            min_blurb_chars=shape.blurb_min_chars,
+            words=words,
+            eligible_ids=holes[number]["offers"],
+        )
+        if len(available) < shape.band_pool:
+            extra = more_offers(
+                plan,
+                paper.pages,
+                blocked,
+                facts,
+                owner,
+                holes[number]["offers"],
+                avoid,
+                shape.band_pool - len(available),
+                set(available),
+            )
+            available = [*available, *extra]
         pool = [
             item_id
-            for item_id in more_pool(
-                plan,
-                blocked,
-                shape.band_pool,
-                facts,  # type: ignore[arg-type]
-                min_blurb_chars=shape.blurb_min_chars,
-                words=words,
-                eligible_ids=holes[number]["offers"],
-            )
+            for item_id in available
             if item_id in facts and item_id not in avoid
         ]
         has_picture = column is not None or holes[number]["picture"]
@@ -584,10 +598,15 @@ def fill_last_page(
     choices, sides = best.choices, best.sides
     reasons.extend(best.reasons)
     used_forms.update(best.forms)
+    moved = {
+        item_id: page
+        for page, choice in choices.items()
+        for item_id in choice.stories
+    }
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
     pages: list[Page] = []
-    for page in paper.pages:
+    for page in strip_more_rows(paper.pages, best.taken):
         primitives = list(page.primitives)
         closing = holes.get(page.n)
         if closing is None:
@@ -644,8 +663,20 @@ def fill_last_page(
             else move
             for move in page.fit
         ]
+        refs = {
+            key: moved.get(key, value) for key, value in page.refs.items()
+        }
+        if choice is not None:
+            refs.update({item_id: page.n for item_id in choice.stories})
         pages.append(
-            page.model_copy(update={"primitives": primitives, "slack_px": slack, "fit": fit})
+            page.model_copy(
+                update={
+                    "primitives": primitives,
+                    "slack_px": slack,
+                    "fit": fit,
+                    "refs": refs,
+                }
+            )
         )
         air = (foot - deepest) / max(1, foot)
         if air > shape.empty_floor:
