@@ -1,5 +1,25 @@
 # composition-naming-context-1 — readable composition paths and six context cards
 
+**Wall clock:** 2026-12-20T07:42:00+00:00 → 2026-12-20T08:10:00+00:00   **Commands:** ~70   **Guarded seconds:** ~85 (tests/checks)
+**Tip at start:** 898b9f10f   **Tip at end:** final lane commit follows this log   **Files touched:** 277 code/test/doc/derived paths (34 renames) + 6 cards + worklog
+
+## LOG
+
+```jsonl
+{"t": "2026-12-20T07:42:00+00:00", "stamp": "observed", "why": "lane start"}
+{"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/composition-naming-context-1 /private/tmp/wt-rename 898b9f10f", "exit": 0, "why": "created isolated lane worktree; read AGENTS.md, AGENT-SKILLS.md, HANDOFF-CURRENT.md §9, SWARM-BOARD.md, reframe/be-ambitious/no-comments"}
+{"t": null, "stamp": "none", "cmd": "git mv + AST import/path rewrite for 34 curated modules; update tests/docs/pins", "exit": 0, "why": "mechanical rename stage committed cb464fdb0; no aliases/behavior/deletions; protected files not moved; map published to lander/legacy/test-framework"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_naming.py test_curated_book.py test_curated_compose_plans.py -q", "exit": 0, "why": "42 passed after rename and import repair"}
+{"t": null, "stamp": "none", "cmd": "uv add context cards + index/task-map links + context map", "exit": 0, "why": "six docs/agent-context/composition-*.md cards committed 6332d166e; docs/README stayed 6132 B byte-neutral"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py; scripts/context_map.py --write", "exit": 0, "why": "derived pins concepts/inventory/size/test_check_sizes_write_tree updated 7160cb444; report refreshed 29973ec0d; clean-tree stamps sabotage run stopped after time"}
+{"t": null, "stamp": "none", "cmd": "uv run ruff check --fix .; wrap 11 docstring lines; repair .facts.picture_sizes -> .facts.renditions and 3 bare aliases", "exit": 0, "why": "static delta introduced 128 -> 0; committed 4938451f0"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest backend/tests/test_curated_naming.py test_curated_book.py test_curated_compose_plans.py test_curated_picture_renditions.py test_curated_body_cut.py test_curated_large_band.py -q", "exit": 0, "why": "102 passed in 13.70 s"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=898b9f10f; make verify-static-delta BASE=898b9f10f", "exit": 0, "why": "changed green for 276 files; delta PASS 0 introduced; sizes 0 over budget; comments 0"}
+{"t": null, "stamp": "none", "cmd": "scripts/context_map.py --check; scripts/concepts.py --check; scripts/check_doc_citations.py; scripts/rederive_docs.py", "exit": 0, "why": "map green, concepts green, citations green, rederive_docs exit 0"}
+{"t": null, "stamp": "none", "cmd": "cold-card-check agent (read only docs/agent-context/README.md + composition cards)", "exit": 0, "why": "answered hidden precedence editor/desks.py::desk_for and final counts flow/desk_more_count.py::restated_details in 19 s"}
+{"t": null, "stamp": "none", "cmd": "uv run python harness/bin/harness.py check --fail-on-seam --base 898b9f10f; make log-lint", "exit": 0, "why": "seam gate passed for curated; log-lint green after adding LOG and §10"}
+```
+
 Lane `lane/composition-naming-context-1`, base `898b9f10f`, branch commits
 `cb464fdb0` (mechanical renames), `6332d166e` (cards), `7160cb444` / `29973ec0d`
 (derived pins/report), `4938451f0` (import order + attribute-name repair), final worklog commit.
@@ -98,6 +118,15 @@ Base 898b9f10f T1 minimal routed set = 76547 B; final = 76596 B (+49 B from long
 path citations in docs/composition-engine.md and docs/composition-engine-decisions.md).
 Recorded floor remains 73820 B; `context_budget.py --check` is red on the pre-existing T1 floor
 (73820 -> 76596) and unchanged on always-read/L3/T2/T3. Always-read stack stays 13431 B.
+
+## 10. Tools I did not use, and why (an enum, not a feeling)
+
+- make verdict — not_run (no merge/push; lander owns fresh-clone verification)
+- make verify-fast / make verify-full — not_run (wide suites belong to lander; focused owning batch run)
+- make where — not_used (context_map --check and direct path reads)
+- make concepts --families — not_used (duplicate stems measured by test_curated_naming)
+- make engine-ab — not_used (no behavior change; parity covered by tests)
+- make lanes — not_used (single isolated worktree)
 
 ## Risks / follow-ups
 
