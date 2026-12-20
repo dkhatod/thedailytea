@@ -143,7 +143,7 @@
       "budget_bytes": 0,
       "files": 544,
       "id": "L4",
-      "measured_bytes": 5057634,
+      "measured_bytes": 5057655,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -190,7 +190,7 @@
       "adr_readme_links": 0,
       "adr_total": 182,
       "documents": 699,
-      "orphan_bytes": 5164925,
+      "orphan_bytes": 5164946,
       "orphan_docs": 553,
       "reachable_from_entries": 130
     },
@@ -214,7 +214,7 @@
       "T2": 44899,
       "T3": 47340
     },
-    "tracked_doc_bytes": 7038393,
+    "tracked_doc_bytes": 7038414,
     "tracked_doc_files": 699,
     "unverified_pages": 683,
     "verified_pages": 16
@@ -409,7 +409,7 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 7038393,
+    "bytes": 7038414,
     "files": 699,
     "lines": 92270,
     "present_files": 699
