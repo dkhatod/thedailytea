@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 713,
+    "documents": 714,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 330
+      "other": 331
     },
-    "orphan_bytes": 5079172,
-    "orphan_docs": 560,
+    "orphan_bytes": 5090771,
+    "orphan_docs": 561,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -983,6 +983,7 @@
       "evidence/worklogs/lanes/curated-band-gap-fill-1.md",
       "evidence/worklogs/lanes/curated-desk-paper-truth-1-pass2.md",
       "evidence/worklogs/lanes/curated-desk-paper-truth-1.md",
+      "evidence/worklogs/lanes/curated-eligibility-freeze-1.md",
       "evidence/worklogs/lanes/curated-oracles-repin-1.md",
       "evidence/worklogs/lanes/curated-phone-layout-truth-1-pass2.md",
       "evidence/worklogs/lanes/curated-phone-layout-truth-1.md",
