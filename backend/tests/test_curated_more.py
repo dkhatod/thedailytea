@@ -208,42 +208,36 @@ def test_a_more_row_prints_no_preview_picture() -> None:
 
 
 def test_a_column_that_fills_carries_its_remaining_rows_to_the_next_page() -> None:
-    """ADR-0101 §1: a day over the page's room continues, never drops a row."""
+    """Every row continues to later pages, never dropped."""
     from app.curated.flow.furniture.more import more_pages
-    from app.curated.flow.more_entries import PER_SOURCE_CAP, collect_more
+    from app.curated.flow.more_entries import collect_more
 
     plan, by_id = _overflow_plan()
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert len(entries.entries) > PER_SOURCE_CAP  # more than one source can supply
+    assert len(entries.entries) > 4
     for frame_id in ("a4", "phone"):
         pages = more_pages(STYLE, plan, by_id, entries, FRAMES[frame_id], CUTS)
         printed = [item_id for page in pages for item_id in page.rids]
         assert printed == list(entries.item_ids), (frame_id, len(printed), len(entries.entries))
 
 
-def test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_reason() -> None:
+def test_every_source_keeps_every_member_and_pages_state_their_own_set() -> None:
     from app.curated.flow.furniture.more import more_pages
-    from app.curated.flow.more_entries import PER_SOURCE_CAP, collect_more
+    from app.curated.flow.more_entries import collect_more
 
     plan, by_id = _busy_plan(per_source=7, sources=2)
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert entries.entries, "the desk held items and the back took none"
-    per_source: dict[str, int] = {}
-    for entry in entries.entries:
-        per_source[entry.source_id] = per_source.get(entry.source_id, 0) + 1
-    assert max(per_source.values()) <= PER_SOURCE_CAP
-    curated = [r for r in entries.reasons if r.code == "more.curated_out"]
-    assert curated, "the leftovers of a capped source must state why they are not here"
-    assert {r.params["cause"] for r in curated} <= {"over_source", "over_sources", "over_page"}
-    page = more_pages(STYLE, plan, by_id, entries, FRAMES["a4"], CUTS)[0]
-    # The page's own count of rows is the set, and no page prints a count of the rest.
+    assert len(entries.entries) == 14
+    assert not [r for r in entries.reasons if r.code == "more.curated_out"]
+    pages = more_pages(STYLE, plan, by_id, entries, FRAMES["a4"], CUTS)
+    rows = [item for page in pages for item in _rows(page)]
+    assert rows == list(entries.item_ids)
     head = next(
         p
-        for p in page.primitives
+        for p in pages[0].primitives
         if p.lines and "ITEMS" in " ".join(line.text for line in p.lines).upper()
     )
     assert str(len(entries.entries)) in " ".join(line.text for line in head.lines)
-    assert not [item for item in _rows(page) if item not in entries.item_ids]
 
 
 def test_the_page_head_counts_what_the_page_prints() -> None:
@@ -554,17 +548,16 @@ def test_a_row_with_no_printed_minutes_states_why() -> None:
     assert not any("min" in text for text in texts)
 
 
-def test_an_anilist_run_prints_one_keyed_line() -> None:
-    """Owner decision 7/45: a chart-worthy source is one line, never four feed rows."""
+def test_an_anilist_run_prints_every_member_as_its_own_row() -> None:
     from app.curated.flow.more_entries import collect_more
 
     pool = [facts(f"t{n}", minutes=2, source="src-anilist", group_rows=True) for n in range(5)]
     plan = edit(edition(*pool, source_desks={"src-anilist": "news"}))
     by_id = {item.item_id: item for item in pool}
     entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
-    assert entries.entries == (), "a group with no story row is not printed"
-    assert any(reason.code == "more.grouped_source" for reason in entries.reasons)
-    assert any(reason.code == "more.curated_out" for reason in entries.reasons)
+    assert set(entries.item_ids) == {item.item_id for item in pool}
+    assert all(entry.reason.code == "more.to_more" for entry in entries.entries)
+    assert all(item.group_rows for item in by_id.values())
 
 
 def test_the_mark_is_a_glyph_not_a_second_page_number() -> None:

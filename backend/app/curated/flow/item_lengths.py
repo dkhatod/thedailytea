@@ -7,12 +7,14 @@ same keyed body figure, and that rule is about pricing, not about column geometr
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from urllib.parse import urlparse
 
 from app.curated.contracts.body_cut import BodyCut
 from app.curated.contracts.editorial import (
     EditorialPlan,
     Ledger,
+    LedgerNumber,
     format_minutes,
 )
 from app.curated.contracts.facts import ItemFacts, source_display_name
@@ -20,6 +22,7 @@ from app.curated.contracts.form import form_of
 from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import Style
 
+from .item_description import _description
 from .keyed import Keyed, keyed
 
 
@@ -226,6 +229,7 @@ def printed_length(
     short: bool = False,
     cut: BodyCut | None = None,
     end_block: int | None = None,
+    cut_numbers: Mapping[str, LedgerNumber] | None = None,
 ) -> Keyed:
     """An item's stated slot, priced by the words this frame prints of it.
 
@@ -245,15 +249,18 @@ def printed_length(
     if stated is not None:
         return stated
     if ledger is not None and (cut is not None or facts.item_id is not None):
-        # An edited cut's head states the same body figure as its tail. The key is
-        # unique per item in this frame; a full cut leaves no cut key at all.
-        cut_keys = [
-            number
-            for key, number in ledger.numbers.items()
-            if key.startswith(f"item.{facts.item_id}.cut.") and key.endswith(".printed")
-        ]
+        if cut_numbers is not None:
+            number = cut_numbers.get(facts.item_id)
+        else:
+            cut_keys = [
+                number
+                for key, number in ledger.numbers.items()
+                if key.startswith(f"item.{facts.item_id}.cut.") and key.endswith(".printed")
+            ]
+            number = cut_keys[0] if len(cut_keys) == 1 else None
         explicit = getattr(cut, "printed_number", None)
-        number = explicit or (cut_keys[0] if len(cut_keys) == 1 else None)
+        if explicit is not None:
+            number = explicit
         if number is not None:
             value = format_minutes(number.value)
             return keyed(number, f"{value} min" if short else f"{value} min read")
@@ -278,22 +285,3 @@ def _short_length(style: Style, facts: ItemFacts, ledger: Ledger | None) -> Keye
     words = style.labels.get("length.short", "{n} min")
     number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
     return keyed(number, words.replace("{n}", value))
-
-
-def _description(facts: ItemFacts) -> str:
-    """The source's own first sentence, for a video that states no deck.
-
-    A video's facts hold no deck, so the `watch` head prints the opening sentence of the
-    source's own description instead of an empty line (page kit §5, the owner's decision of
-    16 November). One sentence, cut at the first full stop, question mark or exclamation, and
-    no word the source did not write.
-    """
-    paragraph = next(
-        (block.text for block in facts.body if block.kind == "paragraph" and block.text), ""
-    )
-    text = " ".join(paragraph.split())
-    for end in (". ", "? ", "! "):
-        at = text.find(end)
-        if at >= 0:
-            return text[: at + 1]
-    return text

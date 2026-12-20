@@ -10,7 +10,6 @@ later pass: the printed end is the authority (`PrintedBody`), not the builder's 
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import permutations
@@ -27,7 +26,7 @@ from app.curated.contracts.page_plan import (
 from app.curated.contracts.style import Style
 
 from ..band_pool import desk_offer_ids
-from ..band_rows import more_offers, more_rows, printed_elsewhere, restate_more, strip_more_rows
+from ..band_rows import more_offers, printed_elsewhere
 from ..page_end_band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
@@ -37,72 +36,14 @@ from .page_end_mark import look as look
 from .page_end_mark import mark_cut_stories as mark_cut_stories
 from .page_end_mark import page_end_marks as page_end_marks
 from .page_end_mark import printed_cut_ends as printed_cut_ends
+from .page_end_words import BLURB_POLICY as BLURB_POLICY
+from .page_end_words import _blurb_key as _blurb_key
+from .page_end_words import blurb_of as blurb_of
 from .page_offers import balance_last_spread, designed_air, own_picture, own_picture_reason
 from .page_side_offer import side_picture
 
 # --------------------------------------------------------------------------- the read's close
 #: The furniture a read always closes with (owner, D138/D170). One coda line, set as furniture.
-
-
-def blurb_of(item: object, min_chars: int) -> str:
-    """The story's own clean summary, when it is long enough to print (D170/D172).
-
-    The facts layer already chose the one line a row prints (`facts.brief`, else `deck`), and
-    cleaned the source's chrome out of it; a video with no deck falls back to its own first
-    paragraph. A story with no such line of `min_chars` cannot bid: the band never slots in a
-    headline with nothing under it (owner, D183's 'not ad-like' rule).
-    """
-    from ..makeup_row import echoes_title
-
-    title = str(getattr(item, "title", "") or "")
-    summary = (getattr(item, "brief", None) or getattr(item, "deck", None) or "").strip()
-    if len(summary) >= min_chars and not echoes_title(summary, title):
-        return summary
-    for block in getattr(item, "body", ()):
-        if getattr(block, "kind", "") != "paragraph":
-            continue
-        text = (getattr(block, "text", "") or "").strip()
-        if len(text) >= min_chars and not echoes_title(text, title):
-            return text
-    return ""
-
-
-#: The blurb predicate's own version. Bump it when `blurb_of`'s rule changes (its threshold is
-#: read from `row.TITLE_ECHO` into every key), so a cached verdict can never outlive its rule.
-BLURB_POLICY = 1
-
-
-def _blurb_key(item: object, min_chars: int) -> bytes:
-    """The content one blurb verdict depends on, as a digest.
-
-    A verdict is a reading of the item's own material: its title, the brief-or-deck line the
-    facts chose (brief first, deck second, exactly as `blurb_of` reads it), every paragraph in
-    its own order, the style's `min_blurb_chars`, and the two policy numbers. A copied or
-    re-measured item with the same version but other words therefore earns a different key.
-
-    Each field is length-prefixed before it enters the digest. A `\\x00`-joined key would read
-    `title="AA\\x00BB"` and `title="AA", brief="BB\\x00"` as one material, and one paragraph
-    holding a break as the two the author wrote around it: two items, one verdict.
-    """
-    from ..makeup_row import TITLE_ECHO
-
-    digest = hashlib.sha256()
-    fields = [
-        f"{BLURB_POLICY}:{TITLE_ECHO!r}",
-        str(getattr(item, "title", "") or ""),
-        (getattr(item, "brief", None) or getattr(item, "deck", None) or "").strip(),
-    ]
-    fields.extend(
-        (getattr(block, "text", "") or "").strip()
-        for block in getattr(item, "body", ())
-        if getattr(block, "kind", "") == "paragraph"
-    )
-    for part in fields:
-        encoded = part.encode()
-        digest.update(len(encoded).to_bytes(8, "big"))
-        digest.update(encoded)
-    digest.update(min_chars.to_bytes(8, "big"))
-    return digest.digest()
 
 
 class _Column(NamedTuple):
@@ -597,18 +538,8 @@ def fill_last_page(
     moved = {item_id: page for page, choice in choices.items() for item_id in choice.stories}
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
-    old_more_rows = more_rows(paper.pages)
-    stripped = restate_more(
-        strip_more_rows(paper.pages, best.taken),
-        old_more_rows,
-        plan,
-        facts,
-        style,
-        frame,
-        cuts,
-    )
     pages: list[Page] = []
-    for page in stripped:
+    for page in paper.pages:
         primitives = list(page.primitives)
         closing = holes.get(page.n)
         if closing is None:

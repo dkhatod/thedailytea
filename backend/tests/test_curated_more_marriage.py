@@ -116,28 +116,27 @@ def test_missing_length_prints_nothing_not_a_dash() -> None:
     assert words.count("2 min") == 1
 
 
-def test_counts_and_numbers_follow_the_printed_lines_after_folds() -> None:
+def test_counts_and_numbers_follow_every_printed_row() -> None:
     pool = [
         facts("a1", minutes=2, title="Same", source="src1"),
         facts("a2", minutes=2, title="Same", source="src1"),
         facts("b1", minutes=2, title="Other", source="src1"),
     ]
     plan, _by_id, entries, pages = _compose(pool)
-    assert len(entries.entries) == 2, "the duplicate title is one printed line"
+    assert len(entries.entries) == 3, "equal titles stay individual rows"
     page = pages[0]
     numbers = [
         _text(p) for p in page.primitives if p.group_id and p.group_id.startswith("more:number:")
     ]
     assert len(numbers) == len(entries.entries)
-    assert numbers == ["01", "02"]
+    assert numbers == ["01", "02", "03"]
     head = " ".join(_text(p) for p in page.primitives if p.group_id == "more:head")
-    assert "2 ITEM" in head.upper()
-    assert "1 ITEM" not in head.upper()
+    assert "3 ITEMS" in head.upper()
     ledger_count = plan.ledger.numbers.get("more.desk.news")
     assert ledger_count is None or int(ledger_count.value) == len(entries.entries)
 
 
-def test_batches_and_duplicate_titles_fold_with_every_id_in_the_reason() -> None:
+def test_batches_and_repeated_titles_stay_individual_rows() -> None:
     pool = [
         facts(
             "e7",
@@ -164,14 +163,12 @@ def test_batches_and_duplicate_titles_fold_with_every_id_in_the_reason() -> None
     ]
     _, _, entries, pages = _compose(pool)
     titles = [entry.title for entry in entries.entries]
-    assert any("Ep 7\u20138" in title for title in titles)
-    assert sum(1 for title in titles if "Coming up on your list" in title) == 1
+    assert "The Apothecary Diaries: Episode 7" in titles
+    assert "The Apothecary Diaries: Episode 8" in titles
+    assert sum(1 for title in titles if "Coming up on your list" in title) == 2
     codes = {reason.code for reason in entries.reasons}
-    assert {"more.batch_line", "more.duplicate_title"} <= codes
-    for reason in entries.reasons:
-        if reason.code in ("more.batch_line", "more.duplicate_title"):
-            assert "," in str(reason.params.get("item_ids", ""))
-    assert "\u00d72" in _page_text(pages[0])
+    assert not ({"more.batch_line", "more.duplicate_title"} & codes)
+    assert "\u00d72" not in _page_text(pages[0])
 
 
 def test_a_short_group_is_never_split_when_a_column_ends_on_its_head() -> None:
@@ -354,7 +351,7 @@ def test_desk_head_counts_numbered_rows_not_group_notes() -> None:
     assert not [entry for entry in entries.entries if entry.reason.code == "more.grouped_source"]
     primitives = [part for part in pages[0].primitives if part.lines]
     numbered = [part for part in primitives if (part.group_id or "").startswith("more:number:")]
-    assert len(numbered) == 6, f"one line per printed row, numbered: {len(numbered)}"
+    assert len(numbered) == 7, f"one line per printed row, numbered: {len(numbered)}"
     per_desk: dict[str, int] = {}
     for part in numbered:
         assert part.group_id is not None
@@ -555,7 +552,7 @@ def test_every_non_last_more_page_is_eighty_five_percent_filled() -> None:
             source=f"src{n // 6}",
             title=f"A grouped story from source {n // 6} " * 12,
         )
-        for n in range(34)
+        for n in range(39)
     ]
     _, _, _, pages = _compose(pool, frame=PHONE)
     assert len(pages) > 1

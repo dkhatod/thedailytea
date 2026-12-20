@@ -12,19 +12,18 @@ from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import format_minutes
-from app.curated.contracts.page_plan import Page, Primitive, TextLine
+from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut, break_lines, width_px
+from app.curated.typeset import Cut
 
 from ..block_parts import Part
 from ..keyed import Keyed, keyed
 from ..measure.block_layout import height_of
 from ..more_entries import MoreEntries, MoreEntry
+from ..placement_errors import FlowError
 from .end import (
     END_FOOT_AIR_PX,
-    END_MARK,
     END_MARK_GAP_PX,
-    closed_slack,
     more_coming,
     more_cue,
     more_thin_note,
@@ -46,8 +45,6 @@ def _monument(entries: MoreEntries) -> Keyed:
     """Distinct priced minute numbers on the lines that print."""
     priced: dict[str, LedgerNumber] = {}
     for entry in entries.entries:
-        if entry.reason.code == "more.grouped_source":
-            continue
         for number in entry.length.numbers:
             if number.unit == "minutes":
                 priced.setdefault(number.key, number)
@@ -80,10 +77,11 @@ def more_pages(
     head = _head(style, entries, work, cuts)
     cue_parts, cue_owners = more_cue(style, work, cuts, colophon_page, thin=thin)
     cue = _Unit(tuple(cue_parts), tuple(cue_owners))
+    show_coming = bool(plan.coming_up) and bool(plan.desks)
     coming_parts, coming_owners = (
-        more_coming(style, plan, facts, work, cuts) if plan.coming_up else ((), ())
+        more_coming(style, plan, facts, work, cuts) if show_coming else ((), ())
     )
-    coming = _Unit(tuple(coming_parts), tuple(coming_owners)) if plan.coming_up else None
+    coming = _Unit(tuple(coming_parts), tuple(coming_owners)) if show_coming else None
     room = (
         work.height_px
         - work.margin_top_px
@@ -119,15 +117,33 @@ def more_pages(
     left = _units(style, plan, facts, entries, work, cuts, thin=thin)
     if note is not None:
         left.append(note)
-    full_room = room + _closing_room(work)
+    continued = _continued(style, work, cuts)
+    full_room = (
+        work.height_px
+        - work.margin_top_px
+        - work.margin_bottom_px
+        - max(head.height(), continued.height())
+    )
     pages: list[Page] = []
     while left:
         page_head = head if not pages else _continued(style, work, cuts)
         columns_parts, carried = _pour(left, room, len(work.columns_px))
-        if carried:
+        if not any(columns_parts) or (carried and len(carried) == len(left)):
             full_parts, full_carry = _pour(left, full_room, len(work.columns_px))
-            if full_carry:
+            if full_carry and any(full_parts) and len(full_carry) < len(left):
                 columns_parts, carried = full_parts, full_carry
+        elif carried:
+            full_parts, full_carry = _pour(left, full_room, len(work.columns_px))
+            if full_carry and any(full_parts) and len(full_carry) < len(carried):
+                columns_parts, carried = full_parts, full_carry
+        if not any(columns_parts) or (carried and len(carried) == len(left)):
+            unit = left[0]
+            item = _unit_identity(unit, left[1:])
+            need = unit.height() + _held_height(left[1:], unit.hold if unit.starts else 0)
+            raise FlowError(
+                f"nothing fits More page {first + len(pages)}: row {item} needs {need}px, "
+                f"column has {full_room}px"
+            )
         left = carried
         pages.append(
             _page(
@@ -248,9 +264,7 @@ def _units(
                     )
                 )
             for entry in group:
-                numbered = entry.reason.code != "more.grouped_source"
-                if numbered:
-                    number += 1
+                number += 1
                 out.append(
                     _row(
                         style,
@@ -260,15 +274,27 @@ def _units(
                         frame,
                         cuts,
                         width,
-                        number=number if numbered else 0,
+                        number=number,
                         thin=thin,
-                        numbered=numbered,
                     )
                 )
     for index, unit in enumerate(out[1:], 1):
         if unit.starts:
             out[index - 1] = replace(out[index - 1], lead=_px_label(style, "more.head.above_px"))
     return out
+
+
+def _unit_identity(unit: _Unit, following: Sequence[_Unit] = ()) -> str:
+    for owner in unit.owners:
+        if owner[0]:
+            return str(owner[0])
+    for other in following:
+        if other.starts:
+            continue
+        for owner in other.owners:
+            if owner[0]:
+                return str(owner[0])
+    return unit.source or "furniture"
 
 
 def _pour(
@@ -291,8 +317,6 @@ def _pour(
             return balanced, []
     out: list[list[_Unit]] = []
     for _column in range(columns):
-        # `_take` consumes from `left` itself; slicing it again would skip a whole column of
-        # units and send rows that never printed to the next page (ADR-0101 §1).
         out.append(_take(left, per_column))
     return out, left
 
@@ -339,14 +363,14 @@ def _take(units: list[_Unit], per_column: int) -> list[_Unit]:
     """As many units as fit one column, never ending the column on a head."""
     taken: list[_Unit] = []
     height = 0
-    while taken or units:
-        if not units:
-            break
+    while units:
         before = taken[-1].lead if taken else 0
         held = units[0].lead + _held_height(units[1:], units[0].hold) if units[0].starts else 0
         needed = before + units[0].height() + held
-        if height + needed > per_column and taken:
-            break
+        if height + needed > per_column:
+            if taken:
+                break
+            return []
         height += before + units[0].height()
         taken.append(units.pop(0))
     return _with_its_row(taken, units)
@@ -515,95 +539,3 @@ def _count(entries: MoreEntries, key: str):
 def _tally(count: int, noun: str) -> str:
     """A number and its noun, agreeing: one item, two items (never `1 items`)."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
-
-
-def point_cue(pages: Sequence[Page], page_n: int, cuts: Mapping[str, Cut]) -> list[Page]:
-    """State the colophon page in More's foot, after the page count is really known.
-
-    The cue's words are measured with the same cut and size as every other line, so the
-    page reference never claims a width the type does not take.
-    """
-    out: list[Page] = []
-    for page in pages:
-        primitives: list[Primitive] = []
-        for primitive in page.primitives:
-            if primitive.group_id != "more:colophon" or not primitive.lines:
-                primitives.append(primitive)
-                continue
-            if primitive.cut is None or primitive.size_px is None:
-                primitives.append(primitive)
-                continue
-            # The reference goes on the cue's own text, broken again at the width it prints
-            # in: a phone wraps the cue, and reading only its first line dropped the rest.
-            cut, size = cuts[primitive.cut], primitive.size_px
-            words = " ".join(line.text for line in primitive.lines) + f" · p. {page_n}"
-            lines = [
-                TextLine(text=one.text, width_px=round(width_px(one.text, cut, size)))
-                for one in break_lines(
-                    words, cut, size, primitive.w_px, tracking_px=primitive.tracking_px or 0.0
-                )
-            ]
-            primitives.append(
-                primitive.model_copy(
-                    update={
-                        "lines": lines,
-                        "h_px": int(primitive.line_px or 0) * len(lines) or primitive.h_px,
-                    }
-                )
-            )
-        out.append(page.model_copy(update={"primitives": primitives}))
-    return out
-
-
-def move_close(pages: list[Page], more: Page, frame: Frame) -> tuple[list[Page], Page]:
-    """Move mark and goodbye to More; leave the colophon's other content on the end panel."""
-    mark: Primitive | None = None
-    goodbye: list[Primitive] = []
-    for page in pages:
-        for primitive in page.primitives:
-            words = " ".join(line.text for line in primitive.lines)
-            # The tombstone is a drawn rule box (owner ruling, 23 November): its `alt`
-            # names the sign. Older plans that set it as text still find their mark here.
-            if primitive.alt == END_MARK or words.strip() == END_MARK:
-                mark = primitive
-            elif words.startswith("See you ") or "The desks open at" in words:
-                goodbye.append(primitive)
-    if mark is None and not goodbye:
-        return pages, more
-    marked = {id(primitive) for primitive in ([mark] if mark else []) + goodbye}
-    earlier = [
-        page.model_copy(
-            update={
-                "primitives": [p for p in page.primitives if id(p) not in marked],
-                "fit": [fit for fit in page.fit if fit.code != "fit.end_field"],
-            }
-        )
-        for page in pages
-    ]
-    # The mark's datum is the flow's foot, not the paper edge; the folio lives below it.
-    foot = frame.height_px - frame.margin_bottom_px - END_FOOT_AIR_PX
-    mark_y = foot - (mark.h_px if mark else 0)
-    moved: list[Primitive] = []
-    if goodbye:
-        y = mark_y - END_MARK_GAP_PX * len(goodbye) - sum(one.h_px for one in goodbye)
-        for one in goodbye:
-            moved.append(one.model_copy(update={"y_px": y}))
-            y += one.h_px + END_MARK_GAP_PX
-    if mark is not None:
-        # The mark closes the sentence, not the page: the goodbye sits above it and the two read
-        # as one foot. A lone mark halfway down a field read as a second folio (owner fault 7);
-        # under the last words of the paper, at their own left edge, it is an end mark.
-        left = moved[0].x_px if moved else mark.x_px
-        moved.append(mark.model_copy(update={"y_px": mark_y, "x_px": left}))
-    closed = [*more.primitives, *moved]
-    field = max(mark_y - max((p.y_px + p.h_px for p in more.primitives), default=0), 0)
-    return earlier, more.model_copy(
-        update={
-            "primitives": closed,
-            "slack_px": closed_slack(closed, frame),
-            "fit": [
-                *more.fit,
-                FitCode(step=5, code="fit.end_field", params={"field_px": field}),
-            ],
-        }
-    )

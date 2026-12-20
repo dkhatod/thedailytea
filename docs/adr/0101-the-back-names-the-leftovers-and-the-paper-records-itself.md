@@ -71,7 +71,7 @@ front states a marker and a late pass rewrites the same words in the same face
 (`flow/desk_more_count.py:20`, `restated_details`).
 
 - The marker is the desk's `desk.<id>.left` ledger number (`flow/desk_more_count.py:33-40`).
-- The count is `more.desk.<id>`, which the More page wrote (`more_entries.py:529`).
+- The count is `more.desk.<id>`, which the More page wrote (`flow/more_entries.py:283`, `_counts`).
 - The words are the style's `desk.in_more`, " · {n} in More" (`flow/desk_more_count.py:28`).
 - A desk with no rows in More keeps its line without a trailing phrase. A count of zero prints
   no phrase. The rest is never named (decision 9).
@@ -94,20 +94,19 @@ The ■ is a glyph, not a second page number (`test_curated_more.py::test_the_ma
 
 | code | kind | params | when |
 |---|---|---|---|
-| `more.to_more` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `why` | a row is on the back (`more_entries.py:393`) |
-| `more.grouped_source` | editor | `item`, `desk`, `source`, `count` | a source's title-only run prints as one keyed line (`more_entries.py:381`) |
-| `more.curated_out` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `cause` | the back did not take the item (`more_entries.py:331`) |
-| `more.fact_missing` | editor | `item` | a held item has no facts (`more_entries.py:127`) |
-| `more.length_unstated` | editor | `item`, `source`, `desk` | the row states no length (`more_entries.py:161-163`) |
-| `more.length_unprintable` | editor | `item`, `source`, `desk` | the row's stated length cannot print (`more_entries.py:161-163`) |
+| `more.to_more` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `why` | a row is on the back (`flow/more_row.py:36`) |
+| `more.grouped_source` | editor | `item`, `desk`, `source`, `count` | retired by amendment 01; a source's title-only run prints individual rows |
+| `more.curated_out` | editor | `item`, `desk`, `source`, `source_id`, `rank`, `cause` | retired by amendment 01; no eligible residual is omitted by a cap |
+| `more.fact_missing` | editor | `item` | a held item has no facts (`flow/more_entries.py:109`) |
+| `more.length_unstated` | editor | `item`, `source`, `desk` | the row states no length (`flow/more_entries.py:148-156`) |
+| `more.length_unprintable` | editor | `item`, `source`, `desk` | the row's stated length cannot print (`flow/more_entries.py:148-156`) |
 
-`more.curated_out`'s `cause` is one word from `_cause` (`more_entries.py:351-358`):
-`over_source` (the source hit its cap), `over_sources` (the desk's source cap), `over_page` (the
-row budget) or `grouped` (the item stands inside its source's one line). A row whose facts state
+The cap causes `over_source`, `over_sources`, `over_page` and `grouped` are retired by amendment 01:
+no eligible residual loses its row to a count cap. A row whose facts state
 no length prints no invented minute, and the reason says why
 (`test_curated_more.py::test_a_row_with_no_printed_minutes_states_why`).
 
-The back writes the edition's ledger numbers (`more_entries.py:507-534`): `more.desk.<id>`,
+The back writes the edition's ledger numbers (`flow/more_entries.py:283`, `_counts`): `more.desk.<id>`,
 `more.items`, `more.sources`, `more.desks`. `ledger_with` merges them additively; a key an
 earlier page already owns is kept (`more_entries.py:195`). So the head's figure, the desk
 counts, the source counts and the fronts' closing lines cannot disagree.
@@ -237,7 +236,7 @@ added to the set. The comment in `length.py` states that debt.
 | test | what it proves |
 |---|---|
 | `test_curated_more.py::test_every_held_item_gets_one_row_with_title_source_and_minutes` | a held item reaches one row with its own words |
-| `test_curated_more.py::test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_reason` | the per-source cap refuses with a reason |
+| `test_curated_more.py::test_every_source_keeps_every_member_and_pages_state_their_own_set` | every source member prints its own row |
 | `test_curated_more_live.py::test_the_front_counts_the_rows_more_prints` | the desk line equals the back's set |
 | `test_curated_more.py::test_compose_puts_the_back_last_with_the_fronts_spill_count` | More follows the body and reads the spill |
 | `test_curated_more.py::test_an_empty_back_prints_no_page` | a day that owes nothing prints nothing |
