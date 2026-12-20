@@ -48,6 +48,10 @@ Risk: a hidden cross-item dependency would surface as a stale hit; the mutation 
 
 Focused owner tests 123 passed; check-comments 0 added; check-sizes 0 over budget/ceiling; lint-imports 14 kept/0 broken; static/lane-finish see final receipt below. No full suite, no push/merge/main. Cooperative lanes corpus-acceptance/corpus-stage touch scripts/corpus files, not these files; no overlap.
 
+## Cleanup
+
+Removed the /tmp probe script after measurement; no caches, worktrees or storage deleted; lane claim released; only tracked code/tests/worklog plus lane-finish derived pins/context-map remain.
+
 ## Friction
 
 An early probe cleared the memo before every scenario, so both trees reported 322 builds for "unchanged" and hid the scope gain; cost one ~2-minute baseline run. Smallest fix: run unchanged immediately after cold in the same memo and assert its 0 builds; also compare only unaffected item bytes for the host mutation.
