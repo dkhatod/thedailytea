@@ -84,12 +84,14 @@ def build_desks(state: Built) -> None:
             # A feature desk is the old paper: the style's own sections, then its row list.
             print_features(state, features)
             _flush_notices(state)
+            groups = desk_groups(state, desk)
+            printed = {f.item_id for f in features} | {one for _label, ids in groups for one in ids}
             items = [
                 *desk_rows(
                     state.style,
                     desk,
                     state.facts,
-                    desk_groups(state, desk),
+                    groups,
                     width=width,
                     cuts=state.cuts,
                     type_scale=state.type_scale,
@@ -114,6 +116,7 @@ def build_desks(state: Built) -> None:
                 and (lead is None or one != lead.item_id)
                 and one not in state.paired
             ]
+            printed = read_ids | set(ids)
             from .desk_compositions import chosen_for_desk
             from .desk_forms import PROCEDURES
             from .desk_pages import SECTION_PROCEDURES, form_section, unknown_form_section
@@ -201,9 +204,9 @@ def build_desks(state: Built) -> None:
             _drop_tail(state, desk, lines=len(tail), start=start)
         # A cover that could not hold the lead's pairing hands its items here, after the lead
         # (`_lead` fills `state.returned` while it prints): the desk that owns them prints rows.
-        returned = [one for one in state.returned if one in owned]
+        returned = [one for one in state.returned if one in owned and one not in printed]
+        state.returned = [one for one in state.returned if one not in owned]
         if returned:
-            state.returned = [one for one in state.returned if one not in owned]
             _append_rows(
                 state,
                 desk,
@@ -347,10 +350,6 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
         ),
         width,
     )
-    # A row the program printed is printed: the row `build_desks` prints for the lead's pairing
-    # would state the same video's title a second time, at another width.
-    printed = set(ids)
-    state.returned = [one for one in state.returned if one not in printed]
 
 
 def _stocked(state: Built, desk: DeskPlan) -> bool:
