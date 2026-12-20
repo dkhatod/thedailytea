@@ -85,6 +85,15 @@ class Page(NamedTuple):
 Row = dict[str, object]
 
 
+class _AnsweredRows(tuple[Row, ...]):
+    code: int
+
+    def __new__(cls, rows: Sequence[Row], code: int) -> _AnsweredRows:
+        self = super().__new__(cls, rows)
+        self.code = code
+        return self
+
+
 @dataclass(frozen=True)
 class View:
     """One named view: what it reads, its rows, its three renderings, its pinned full size."""
@@ -161,12 +170,19 @@ def _walls_verdict(_root: Path = ROOT) -> int:
     return _audit_code(_audit())
 
 
+def _walls_answer(_root: Path = ROOT) -> _AnsweredRows:
+    """One audit with its wall rows and exit code together."""
+    audit = _audit()
+    rows = tuple(
+        {"wall": name, "number": number, "sha": sha, "state": state, "read": read}
+        for name, number, sha, state, read in audit.walls
+    )
+    return _AnsweredRows(rows, _audit_code(audit))
+
+
 def _walls_rows(_root: Path = ROOT) -> tuple[Row, ...]:
     """One row per validation wall: the metrology line as data."""
-    return tuple(
-        {"wall": name, "number": number, "sha": sha, "state": state, "read": read}
-        for name, number, sha, state, read in _audit().walls
-    )
+    return _walls_answer()
 
 
 # --- failures: the escapes page and the reds ledger rows ------------------------------------
@@ -344,7 +360,8 @@ def page(view: View, mode: str, root: Path = ROOT) -> Page:
         rows = view.query(root)
         if not rows:
             return Page(2, "")
-        return Page(view.verdict(root), json_lines(rows))
+        code = rows.code if isinstance(rows, _AnsweredRows) else view.verdict(root)
+        return Page(code, json_lines(rows))
     return view.full(root) if mode == "full" else view.brief(root)
 
 

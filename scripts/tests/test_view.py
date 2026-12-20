@@ -196,6 +196,81 @@ def test_walls_rows_are_the_four_walls() -> None:
     }
 
 
+def test_walls_json_reads_once_and_keeps_verdict_with_printed_rows(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    red = view.tip_audit.Audit()
+    red.red("reachability", "walls-probe", "red check with every wall row ok")
+    red.walls = [("sabotage", "guards that bit", "111111111", "ok", "green")]
+    red.staleness_checked = True
+    green = view.tip_audit.Audit()
+    green.walls = [("sabotage", "guards that bit", "222222222", "ok", "green")]
+    green.staleness_checked = True
+    calls: list[int] = []
+    queue = [red, green, green, green]
+
+    def next_audit() -> view.tip_audit.Audit:
+        calls.append(1)
+        return queue.pop(0)
+
+    monkeypatch.setattr(view, "_audit", next_audit)
+    assert view.main(["walls", "--json"]) == 1
+    first = capsys.readouterr()
+    assert len(calls) == 1
+    assert [json.loads(line) for line in first.out.splitlines()] == [
+        {
+            "wall": "sabotage",
+            "number": "guards that bit",
+            "sha": "111111111",
+            "state": "ok",
+            "read": "green",
+        }
+    ]
+    calls.clear()
+    queue[:] = [green, red]
+    assert view.main(["walls", "--json"]) == 0
+    second = capsys.readouterr()
+    assert len(calls) == 1
+    assert [json.loads(line) for line in second.out.splitlines()] == [
+        {
+            "wall": "sabotage",
+            "number": "guards that bit",
+            "sha": "222222222",
+            "state": "ok",
+            "read": "green",
+        }
+    ]
+    assert first.err == second.err == ""
+
+
+def test_walls_json_unchecked_staleness_reads_once_and_stays_red(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = view.tip_audit.Audit()
+    audit.walls = [("sabotage", "guards that bit", "333333333", "ok", "green")]
+    calls: list[int] = []
+    monkeypatch.setattr(view, "_audit", lambda: calls.append(1) or audit)
+    assert view.main(["walls", "--json"]) == 1
+    out = capsys.readouterr()
+    assert len(calls) == 1
+    assert len(out.out.splitlines()) == 1
+    assert out.err == ""
+
+
+def test_walls_json_empty_rows_refuse_with_named_stderr(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    audit = view.tip_audit.Audit()
+    audit.staleness_checked = True
+    calls: list[int] = []
+    monkeypatch.setattr(view, "_audit", lambda: calls.append(1) or audit)
+    assert view.main(["walls", "--json"]) == 2
+    out = capsys.readouterr()
+    assert len(calls) == 1
+    assert out.out == ""
+    assert "walls has no rows to print" in out.err
+
+
 # --- refusals: exit 2, absence named ----------------------------------------------------------
 
 
@@ -285,8 +360,24 @@ def test_a_real_corrupt_certificate_gives_the_walls_view_tip_audits_own_exit_cod
                 ("map", ("--map",)),
             )
         }
+        probe = proc.run(
+            [
+                sys.executable,
+                "-c",
+                "import json, sys; sys.path.insert(0, 'scripts'); import tip_audit; "
+                "a = tip_audit.run_checks(); tip_audit.certs(a); "
+                "print(''.join(json.dumps({'wall': w, 'number': n, 'sha': s, 'state': st, "
+                "'read': r}, sort_keys=True) + chr(10) for w, n, s, st, r in a.walls), end='')",
+            ],
+            cwd=tree,
+            timeout=180,
+        )
+        printed = _run("scripts/view.py", "walls", "--json", cwd=tree)
     assert want != 0, "a corrupt certificate must red tip_audit, or this parity proves nothing"
     assert set(got.values()) == {want}, f"view dropped tip_audit's exit {want}: {got}"
+    assert probe.code == 0, probe.stderr
+    assert printed.code == want
+    assert printed.stdout == probe.stdout
 
 
 def test_an_empty_row_set_refuses_in_json_too(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
