@@ -187,10 +187,19 @@ fits, and states why every other candidate did not (`chosen`, `needs_unmet`, `re
 3. gives every page to a composition, renumbering everything after it so `PagePlan`'s rule (numbers
    run 1..N) holds;
 4. draws the composition in page space, over the desk's own folio and running head, with the desk's
-   own form marks.
+   own form marks; a procedure that draws nothing (a plate with no form direction states
+   `plate.unavailable`) keeps the desk's own page and states its reasons, an inserted blank page with
+   no content is dropped, and no desk page prints as letterhead only.
 
 Form routes state the same law for a route's **bands**: `contracts/form_route.py` `RungSpec`, and
 `flow/composition.py` is its chooser.
+
+A section row may also state **page parts** (`contracts/page_parts.py`, `flow/desk_parts.py`):
+boxes of style primitives any section, subsection or custom section declares with data alone.
+After the pour and the desk forms, `flow/desk_parts.py::apply` draws each part on the pages
+that section owns, bound to the page's own items whose typed facts resolve every slot the part
+names (distinct answers in print order, so repeated episodes of one show print one spine); a
+printed part states `page.part` and an unmatched part stays silent. No line names a desk.
 
 ## 7. Exhibits
 
@@ -367,6 +376,10 @@ against one token sheet (`backend/app/curated/styles/__init__.py:43-58,115`):
   ownership, bounds, predicates and the crop rule's target (`contracts/form_recipe.py:1-8`). Effects
   are recipes too: a closed stamp vocabulary and constant field writes, and a block that names an
   effect no recipe ships refuses to load (`contracts/effect_recipe.py:1-16`; `effects.json`).
+- **Page parts.** A section row states `page_parts`: boxes of style primitives drawn on the
+  pages it owns (Watching's two-margin native spine; any custom section or subsection with data
+  alone). The mechanism lives in `flow/desk_parts.py`; its slots are the block slots
+  (`{entry.native}`, `{entry.series}`, `{route.desk}`, …).
 - **Shots.** A crop is a shot the picture offers (ADR-0116). `ShotRules` states the camera operator's
   numbers and the measurement each came from (`contracts/picture_crop_rules.py:52-96`): `eye_line`
   0.33, the foot and side air that separate a `close` from a `medium`, and `keep_share` 0.99 — the

@@ -247,6 +247,42 @@ The engine does not measure the day yet (ORDER.md C4 is the contract; the measur
 later layer). Change a number to change the tone a shape will read. Do not add a parameter here: a
 shape that needs a new one needs a study first.
 
+## 7. A page part: a native-title spine on any section
+
+Any section, subsection or custom section row may state `page_parts`, boxes of style
+primitives drawn on the pages that section owns, after its own page procedure. Each part binds
+to the page's own items whose typed facts resolve every `{slot}` in its primitives; no engine
+line names the section, source or item. The shipped Watching row declares two spines, right
+then left margin, for the first two show titles on a page:
+
+```json
+"page_parts": [
+  {
+    "item_index": 0,
+    "box": {"a4": [735, 107, 44, 909], "phone": [368, 60, 22, 320]},
+    "primitives": [
+      {"type": "text", "style": "section.spine", "text": "{entry.native}",
+       "writing_mode": "vertical", "z": 4}
+    ]
+  }
+]
+```
+
+- `box` is page-space per frame; `primitives` are the plate vocabulary (`text`, `shape`,
+  `picture`, `writing_mode`, `z`, effects). The part renders with the frame's own type cell
+  (`frame.type_scale`), so the phone column of a token row is what prints there; a vertical run
+  that shrinks to fit its box keeps the stated leading ratio and never sets `line_px` below
+  `size_px`.
+- `item_index` chooses among the page's distinct slotted answers in print order (default 0), so
+  episodes of one show print one spine and the next part takes the next show. A part with no
+  matching item prints nothing and states no finding; a printed part records `page.part`.
+- A custom section or subsection needs only a `desks.json` row with `page_parts`; a second
+  desk/source or a reader-chosen custom id uses the same row with no Python change. The
+  `section.spine` type role lives in `tokens.json`; tune its size and leading there.
+- Proof: `backend/tests/test_curated_page_parts.py` (data-only move/disable, second desk/source,
+  dynamic custom section/subsection ids, duplicate and unowned mutations, phone+A4 type cell and
+  leading on both refetched nights);
+
 ## What you may not do
 
 - You may not state a fact path the contracts do not hold. Paths come from the typed models:

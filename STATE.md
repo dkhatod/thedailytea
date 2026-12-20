@@ -1,11 +1,32 @@
-# STATE — lane/curated-desk-paper-truth-1-pass2
+# STATE — lane/watching-native-title-1-pass2
 
-- Base land/land-79 @ 03e32b06a in /tmp/wt-deskt1p2; corpus present. Skip OptMem.
-- Dedupe: pass1 touched 21 product files under backend/app/curated; dropped the 20 already on land-79 (14 byte-identical, 6 rename/import-only) and restored only the 2 PrintedIds lines in land-79 pages/page_end.py (moved path; pass1 copy not taken wholesale). Kept unique: desks.json Watching facts.episode claim, docs/decisions Watching note, desk_records oracle edit, rest_sheet 1 Dec quote oracle, new test_curated_desk_paper_truth.py (probes import), new test_curated_rest_plate_night.py (room-wire day), budgets land-79 lacked (reads 70, printed_policy 173, brief_stop 143, more_held 72, route_item_pages 183 for land-79 183-line module, new rest pin 58; lowered records 88->87 and rest_sheet 113->110), corrected pass1 worklog + pass2 worklog/STATE.
-- Fixed land-79 base red: restored PrintedIds.of_pages block in flow/pages/page_end.py (lander reconcile 4397d7771 dropped it): truth pins 1 failed 2 passed 58.69 s -> 3 passed 101.25 s; desk_flow owning nodeids 3 passed 623.57 s; more 25 passed 187.76 s.
-- Rest plate pin: room-wire-2026-12-02 real day; a4 p23 picture air:fc076b69 x=0 w=794 h=446, phone p45 x=0 w=389 h=219; pin 1 passed 49.76 s; mutations bleed x=74 != 0 (29.98 s) and plate None StopIteration (27.43 s); restored pass.
-- Watching: owning group 35 passed 207.53 s (watching aired, desk_records, anime_route, desk_room, more_title); mutation removing claim reds desk_records 0.11 s anime != watching. restsheet 3 passed 179.10 s.
-- Page hashes/compositions: 4 failed 9 passed 135.11 s; page_hash watching-11-15 + both only_composed pre-existing on base 03e32b06a (1.05 s/50.69 s); atelier spine red inherited from pass1 tree 6432804a (25.17 s; 薬 native title belongs to Watching episode); no oracle change invented.
-- Corrections: pass1 worklog wall clock 03:08:33 -> 04:37:22 with mtime anchors and honest null/none LOG rows; page 24 not 23; mutation 1.0 != 9.25 not 0.0; deskflow code-identical from f95cd2313, ec0661d18 postdates it.
-- Checks: verify-static-changed BASE=03e32b06a green for 6 python files; static_delta PASS; check_sizes 0 over; seam passed 2 checks; comments 0 unmarked; context_map green; rederive every pin matches; log-lint 0 red; tip-audit 97/98 (only lander suite receipt red), 0/4 walls stale. verify-changed NOT run (shared load/time; owning tests run directly; honest gap).
-- Next command: review curated-desk-paper-truth-1-pass2; no merge/push. Worklog at evidence/worklogs/lanes/curated-desk-paper-truth-1-pass2.md.
+- Base lane/watching-native-title-1 @ 46893505f in /tmp/wt-wnt1p2; corpus present. Skip OptMem.
+- Phone spine blocker fixed (root causes: `flow/desk_parts.py::_render` omitted
+  `type_scale=frame.type_scale`; `flow/measure/block_text.py::_vertical` re-derived `line_px` per step
+  and decayed the leading ratio): page parts carry the frame's type cell; vertical width-fit
+  recomputes `line_px` from the stated ratio with a `ceil(size_px)` floor.
+- Measured: A4 unchanged 44.0/54.0 w44 h594/648; phone 22.0/27.0 w22 h297 and 21.5/26.0 w22 h312 on
+  both refetched nights; no vertical has `line_px < size_px`. Rendered 100 % (page_png, node_modules
+  APFS-cloned from /tmp/wt-db1 after lock sha match): both nights a4 p39/40, phone p63/64 (n1) and
+  p66/67 (n2); pixel analysis 0 ink rows outside any glyph cell, min gap 15/17 rows A4, 7/8 phone.
+- Owner visual addition fixed: `flow/desk_forms.py::_draw` no longer replaces a desk page when a
+  chosen procedure draws nothing (Anime `page.atelier` plate -> `plate.unavailable` on live-2026-11-16);
+  keeps the desk's own page + states reasons, drops inserted blank pages; dead `_cap`/`pages_of`
+  deleted so desk_forms stays 619/619. New `test_curated_desk_page_content.py`: red 8 failed 45.06 s,
+  green 8 passed 48.07 s. live-2026-11-16-refetched a4 p27 now 66 primitives / 15 anime items (was
+  3 / 0), phone p52 29 / 7 (was 3 / 0); page counts unchanged (live 37/67; refetched 35/66).
+  `page_hashes --check` 6/6; `page_compositions_baseline.py --write` byte-identical.
+- Proofs/tests: page_parts 20 + page_compositions 7 + desk_page_content 8 = 35 passed 179.09 s;
+  related 40 passed 7.12 s + 35 passed 376.57 s (3 heavy captured_days deselected); focused owning
+  group (before empty-page fix) 100 passed 417.48 s; both phone mutations red (drop type_scale ->
+  phone 40/49; old leading loop -> phone 22/16). Tracked writer
+  `backend/tests/page_compositions_baseline.py --write` (36.8 s, byte-identical; budget 295->273).
+- Followups: pass1 worklog metadata fixed (tip 46893505f, 27 files, 13 python files) + pass2
+  correction; docs decisions/style-authoring/composition-engine updated (Provisional narrowed to art
+  judgement).
+- Checks: verify-static-changed BASE=46893505f green (5 python files); static_delta PASS; seam 2
+  curated checks passed; sizes whole tree 0 over budget; comments 0 unmarked; context_map green;
+  rederive every pin matches; log-lint 0 red; tip-audit 97/98 (lander suite receipt only), 0/4 walls
+  stale; verify-changed plan 245 files (honest gap; owning run directly); trial merges: land-79
+  clean, band lanes conflict only 4 derived/STATE, debloat B pass3 conflicts 8 product files + tests/docs.
+- Next command: review (watching-native-title-1-pass2); no merge/push.

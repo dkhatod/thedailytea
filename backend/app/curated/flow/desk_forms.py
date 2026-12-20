@@ -113,11 +113,6 @@ def stated_forms(
     return out
 
 
-def pages_of(spec: object) -> int:
-    """The pages one composition asks for: its row's `pages`, one when the row states none."""
-    return max(1, int(getattr(spec, "pages", 1) or 1))
-
-
 def desk_forms(
     pages: Sequence[Page],
     editorial: EditorialPlan,
@@ -191,11 +186,6 @@ def desk_forms(
             )
         )
     return _renumber(out), findings
-
-
-def _cap(record: DeskRecord) -> int:
-    """The desk's page budget: its row's `page_cap`, one when it states none."""
-    return page_budget(record)
 
 
 def _mentions(pages: Sequence[Page], desk: DeskPlan) -> int | None:
@@ -492,6 +482,7 @@ def _draw(
     direction = _direction_of(editorial, style, desk.desk_id)
     taken = ""
     seated: list[str] = []
+    drop: set[int] = set()
     for slot in slots:
         for offset in range(slot.count):
             index = slot.first + offset
@@ -525,6 +516,15 @@ def _draw(
             taken = drawn.chosen or taken
             seated.extend(drawn.placed)
             printed = drawn.primitives
+            if not printed:
+                findings.extend(drawn.reasons)
+                if any(one.role not in FURNITURE for one in page.primitives):
+                    out[index] = page.model_copy(
+                        update={"reasons": [*page.reasons, *drawn.reasons]}
+                    )
+                else:
+                    drop.add(index)
+                continue
             paper = any(one.params.get("ink") == "paper" for one in drawn.reasons)
             if direction is not None:
                 printed = compile_form_marks(
@@ -551,7 +551,7 @@ def _draw(
                     "feats": _feats_of(printed),
                 }
             )
-    return out
+    return [page for index, page in enumerate(out) if index not in drop]
 
 
 def _look_palette(style: Style, desk_id: str) -> Palette | None:

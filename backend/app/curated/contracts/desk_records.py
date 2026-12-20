@@ -13,9 +13,11 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from .block_language import Primitive
 from .common import CODE, CuratedModel, Reason
 from .form_route import FACT_PATHS, ROW_PATHS, FormPredicate
+from .page_parts import PagePart as PagePart
+from .page_parts import PlatePart as PlatePart
+from .page_parts import PlateSpec as PlateSpec
 
 DESK_FILE = "styles/magazine/desks.json"
 FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
@@ -179,37 +181,6 @@ class FeatureSpec(CuratedModel):
     strip_fraction: float = Field(default=0.32, gt=0.0, le=0.6)
     #: The plane's own floor for the strip's frames, and its mullion.
     strip_floor_px: dict[str, int] = Field(default_factory=lambda: {"a4": 120, "phone": 96})
-
-
-class PlatePart(CuratedModel):
-    """One measured box of a plate, and the style primitives it pours: FD1's own definition.
-
-    `box` is the page-space rectangle per frame — `{"a4": [74, 104, 646, 14], "phone": ...}` —
-    which is exactly the shape `evidence/foundation/showcases/atelier.json` states, so the
-    owner's atelier comp becomes a style row without being redrawn. `primitives` are
-    `contracts/block_language.py::Primitive` rows: the whole drawing vocabulary (`clip`,
-    `filter`, `stroke_only`, `writing_mode`, `z`, `transform`), so a designer writes the page
-    the way every other block is written.
-    """
-
-    box: dict[str, tuple[int, int, int, int]] = Field(min_length=1)
-    primitives: tuple[Primitive, ...] = Field(min_length=1)
-
-
-class PlateSpec(CuratedModel):
-    """A page drawn from boxes of style primitives: the page a designer writes.
-
-    The plate pours each part at its frame's own box through the composer's own functions
-    (`flow/block_layout.render_primitives` + `flow/composition_effects.compile_effects`), so a
-    page a designer wrote prints as the desk's page and no engine line names it. This is the
-    half the atelier lacked: FD1's definition printed only from the lane tool
-    `scripts/showcase_png.py`.
-    """
-
-    #: The page's boxes and their primitives, in drawing order.
-    parts: tuple[PlatePart, ...] = Field(min_length=1)
-    #: Which of the desk's items lends the plate its words (the desk's own order).
-    item_index: int = Field(default=0, ge=0)
 
 
 class RoomTier(CuratedModel):
@@ -468,6 +439,7 @@ class DeskRecord(CuratedModel):
     #: measured offers choose one (`flow/desk_compositions.py`), and the paper states the choice
     #: and every refusal. A row that states none falls back to `feature`/`wall` above.
     compositions: tuple[DeskComposition, ...] = ()
+    page_parts: tuple[PagePart, ...] = ()
 
     def claim_reason(
         self, desk: str, kind: str, *, rung: str = "desk.kind", **extra: str | int
