@@ -100,21 +100,19 @@ def _items(page) -> int:
 def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
     """The floor's own bound (c600dcd9), on the real day it now guards.
 
-    The judge names one cast on the live day's equal form; the crown's trial pours that
-    spread's own lead at one column's measure beside its brief column. The walk keeps a trial
-    only when it clears the named page (the floor), so the paper states a crown only on a page
-    the equal form named and that is no longer a cast.
+    The judge names the live day's cast pages; the crown's trial pours a judged page's own lead
+    at one column's measure beside its brief column. The walk keeps a trial only when it clears
+    the named page and passes the owner's floor guard (pass share and cast charge do not fall),
+    so a stated crown stands on a page the equal form named and no longer calls a cast.
 
-    Material moved under this case (Chrome4, page-frame chrome removal): 48 of the day's bodies
-    lose 1700 words of site furniture, page 9's own lead becomes `0acbb4ba` (was `23af7ce2`),
-    and the crowned trial now CLEARS the judged cast instead of moving it. The floor accepts it
-    and the paper states the crown, so this case holds the bound by property - a stated crown
-    stands on a judged page it cleared, the printed items do not change - not by the outcome
-    the old material gave. Before/after: `evidence/merge/probe_trial_outcome.py` prints the
-    trial's pages, cast pages and stated flag on either tree.
+    After the watching-native-title + band-gap-fill merge (20 Dec 2026) the equal form names three
+    cast pages (31, 33, 35); page 31 has a blank desk id (owner-pending back-page class). The
+    substack trial crowns page 33 but leaves four casts (pass 0.35 -> 0.2, cast -0.15 -> -0.20);
+    anime states no crown. Every trial is refused, so the paper keeps the equal form by property.
     """
     from app.curated.critic.rhythm import cast_pages
     from app.curated.flow.book import _compose_at, _cost
+    from app.curated.flow.crown_rules import cast_desks, stated_a_crown
 
     day = "live-2026-11-16-refetched-desks"
     plan, pool = _plans()[day]
@@ -154,11 +152,7 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
         assert _crown(paper) is None, "no judged cast, no crown"
         assert paper.model_dump() == _compose(day, crown=False).model_dump()
         return
-    # The judge names as many fields of equals as the paper prints, and the crown answers one
-    # page at a time: after the desk split (7 December 2026) this day's equal form names two
-    # (pages 31 and 33), where the case used to see one. The law is per page — a stated crown
-    # stands on a page the equal form named and the judge no longer calls a cast — so the case
-    # asks for at least one and holds the bound for every page the pins name.
+    # The law is per page; a refused trial leaves the equal form intact.
     assert named, "the equal form names no cast, so the crown has nothing to clear"
     pins = settle.arrange._crown_pins(incumbent, named)
     assert set(pins) == set(named), "each judged cast pins its own lead"
@@ -168,20 +162,6 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
             for one in next(page for page in incumbent.pages if page.n == page_n).primitives
         }
         assert item_id in printed, "the pin is an item the judged page prints"
-    trial, _trial_rank = settle.arrange._rank(
-        style,
-        plan,
-        facts,
-        cuts,
-        FRAME,
-        steps,
-        composed_at,
-        _cost,
-        score,
-        arrangements,
-        {**templates, "news": settle.arrange.CROWNED_CAST},
-        pins,
-    )
 
     def printed_ids(paper):
         return {
@@ -191,30 +171,50 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
             if one.item_id or one.picture_item_id
         }
 
-    assert printed_ids(trial) == printed_ids(incumbent), "the trial keeps the edition's items"
-    cleared = cast_pages(trial, FRAME)
+    desks = [desk for desk in cast_desks(incumbent, pins) if desk]
+    assert desks, "the judged cast pages name a desk the walk can crown"
+    trials = []
+    for desk in desks:
+        trial, trial_rank = settle.arrange._rank(
+            style,
+            plan,
+            facts,
+            cuts,
+            FRAME,
+            steps,
+            composed_at,
+            _cost,
+            score,
+            arrangements,
+            {**templates, desk: settle.arrange.CROWNED_CAST},
+            pins,
+        )
+        assert printed_ids(trial) == printed_ids(incumbent), "the trial keeps the edition's items"
+        trials.append((trial, trial_rank))
     paper = _compose(day)
     crowns = [one for one in paper.findings if one.code == "layout.desk_crowned"]
-    if len(cleared) == len(named):
-        # The floor's other half, stated by the material the desk split made (7 December 2026):
-        # the poured trial clears no judged page, so the floor refuses it and the paper keeps the
-        # equal form and states no crown. A crown that printed here would stand on a page the
-        # judge still calls a field of equals, which is the one thing the crown may not do.
-        assert crowns == [], (
-            f"a crown stands only where the trial cleared a cast; the trial cleared none of {named}"
-        )
+    if not crowns:
+        # Every trial failed the floor; the paper keeps the equal form and refused no eligible one.
         assert paper.model_dump() == _compose(day, crown=False).model_dump(), (
             "a refused crown leaves the paper exactly as the equal form states it"
         )
+        assert not any(
+            stated_a_crown(trial, page)
+            and page not in cast_pages(trial, FRAME)
+            and len(cast_pages(trial, FRAME)) < len(named)
+            and trial_rank[0] >= rank[0]
+            and trial_rank[4] >= rank[4]
+            for trial, trial_rank in trials
+            for page in pins
+        ), "the floor refused a crown trial that cleared its page and kept pass share/cast charge"
         return
     # The paper the reader gets states the crown the floor accepted, and only on a page the
     # equal form named and the judge no longer calls a field of equals.
-    assert crowns, "the crowned pass states the crown the floor accepted"
     crowned_pages = {one.params["page"] for one in crowns}
     assert crowned_pages <= set(named), "a crown stands only on a page the equal form named"
-    assert not crowned_pages & set(cast_pages(paper, FRAME)), (
-        "the crowned page is no longer a cast of equals"
-    )
+    remaining = cast_pages(paper, FRAME)
+    assert not crowned_pages & set(remaining), "the crowned page is no longer a cast of equals"
+    assert len(remaining) < len(named), "a stated crown strictly shrinks the judged cast"
     assert printed_ids(paper) == printed_ids(incumbent), "the crown keeps the edition's items"
 
 
