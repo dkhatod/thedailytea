@@ -1,6 +1,6 @@
 {
-  "digest": "1e23e6c5da826c046b1fd4a132def16fad828dd8234f38b45de9a0221bafe666",
-  "sha": "8012c9c04a1eebe48d438adec9cab39b61ee2f0f",
+  "digest": "02db02c28ab9c1497f56c5bb5050cae4f2d4d63d8b72abcc95453a53069bf1a5",
+  "sha": "0513c8f55e4986c61106b8cf43b8225be1fdd1fe",
   "scope": [
     "scripts/tests",
     "backend/tests",
@@ -12,9 +12,9 @@
   "xfail": 4,
   "corpus_skipped": 250,
   "tests": 9707,
-  "seconds": 1055.8,
+  "seconds": 1048.2,
   "workers": "auto",
-  "run": "20261220T131131-84121dddd2",
+  "run": "20261220T140913-3408aa8080",
   "obligations": {
     "local_green": true,
     "summary": {
@@ -184,7 +184,7 @@
         "receipt_field": ""
       }
     },
-    "precheck_sha256": "9db2a74461f0cbc673151e25dfc1f5520d68d632b34e08188353f9da4ceb6cba"
+    "precheck_sha256": "5cd1f9e544a90104f4717949a74e16fc008f9e6396eae7a4b09a5bd38ecf4b32"
   },
   "hermeticity": {
     "declared": [
@@ -204,12 +204,12 @@
       "corpus"
     ],
     "values": {
-      "git-ref": "8012c9c04a1e",
+      "git-ref": "0513c8f55e49",
       "env:TEST_DATABASE_URL": "set",
       "env:HOME": "set",
       "corpus": "harness-local/corpus: absent",
       "workers": "auto"
     }
   },
-  "when": "2026-12-20T13:29:07Z"
+  "when": "2026-12-20T14:26:42Z"
 }
