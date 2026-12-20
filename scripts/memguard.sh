@@ -98,6 +98,7 @@ CMD=$(printf '%s ' "$@" | cut -c1-160)
 # `run_root`): VISIBILITY_HOME when set, else this checkout's .cache. MEMGUARD_RECEIPTS moves
 # the file (a test must not write the real lake); it is never the switch that turns recording on.
 RECEIPTS=${MEMGUARD_RECEIPTS:-}
+RECEIPTS_OVERRIDE=${MEMGUARD_RECEIPTS:-}
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
 # The checkout that owns this script: `guard_env.py` lives there even when the caller's cwd is not
 # a worktree (the guard's own unqueued tests run from a throwaway directory).
@@ -249,6 +250,25 @@ record_row() { # one JSON line per run; $1 is the exit code, never a guess at it
     "$CAP_STATE" "$CAP_WAIT" "$CAP_NJOBS" "$CAP_WORKERS" "$CHILDREN_PEAK" "$CPU_S" "$LOAD_START" "$LOAD_END" \
     "$CAP_NPROC" "$CAP_NICE")
   printf '%s\n' "$ROW" >> "$RECEIPTS" 2>/dev/null || :
+  fold_lake
+}
+fold_lake() {
+  [ -n "$KIT" ] || return 0
+  [ -z "$RECEIPTS_OVERRIDE" ] || return 0
+  LAKE=$(dirname "$RECEIPTS")/../visibility.duckdb
+  [ -f "$LAKE" ] || return 0
+  "$CPY" $PYRUN -c \
+    'import sys
+try:
+    sys.path.insert(0, sys.argv[1])
+    sys.path.insert(1, sys.argv[2])
+    from tdt_test_visibility import lake_catchup
+    result = lake_catchup.catch_up(full=False)
+    for error in result.errors:
+        print(f"observer warning: lake ingest failed: {error}", file=sys.stderr)
+except Exception as exc:
+    print(f"observer warning: lake ingest failed: {type(exc).__name__}: {exc}", file=sys.stderr)' \
+    "$GUARD_ROOT" "$GUARD_ROOT/harness/bin" >/dev/null || :
 }
 # The reservation, taken by the one process that can see both the lock and the child's rusage.
 # The helper is the branch's own module (`$CPY`, chosen above with the lake's resolver) and this

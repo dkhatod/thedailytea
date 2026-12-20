@@ -412,3 +412,37 @@ def test_base_missing_run_is_named_unknown_for_attribution(
     assert "TRUSTED" in body
     assert "base" in body and "no suite run recorded" in body
     assert "unattributed" in body
+
+
+def test_brief_surfaces_ingest_lag_pending_receipts_and_unparsed_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, base, sha = _repo(tmp_path, monkeypatch)
+    _feed(
+        run_id="r1",
+        sha=sha,
+        env=ENV,
+        results=[(f"{TEST_FILE}::test_run", TEST_FILE, "passed")],
+    )
+    runs = tmp_path / "runs"
+    runs.mkdir(exist_ok=True)
+    receipt = {
+        "ts": "2026-12-20T12:00:00Z",
+        "seconds": 1,
+        "peak_mb": 20,
+        "cap_mb": 900,
+        "timeout_s": 60,
+        "exit": 0,
+        "sha": sha,
+        "branch": "lane/test",
+        "dirty": False,
+        "cmd": "true",
+    }
+    (runs / "receipts.jsonl").write_text(
+        json.dumps(receipt) + "\n" + "broken-line\n", encoding="utf-8"
+    )
+    body = _brief(repo, sha, base)
+    assert "pending_receipts=1" in body
+    assert "unparsed_lines=1" in body
+    assert "lag_s=" in body
+    assert "INGEST LAG" in body or "observer warning" in body

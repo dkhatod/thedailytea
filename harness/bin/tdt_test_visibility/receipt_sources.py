@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,7 @@ def record_source(
         raw = source.read_bytes()
     except OSError:
         return
+    before = _prior_unparsed(conn, source)
     conn.execute(
         "INSERT OR REPLACE INTO receipt_sources"
         " (path, bytes, sha256, rows, unparsed, runs_indexed, first_ts, last_ts, ingested_at)"
@@ -65,6 +67,21 @@ def record_source(
             max(stamps) if stamps else None,
         ],
     )
+    if unparsed > before:
+        print(
+            f"visibility: receipts: {unparsed} unparsed line(s) skipped in {source}",
+            file=sys.stderr,
+        )
+
+
+def _prior_unparsed(conn: Any, source: Path) -> int:
+    try:
+        row = conn.execute(
+            "SELECT unparsed FROM receipt_sources WHERE path = ?", [str(source)]
+        ).fetchone()
+    except Exception:
+        return 0
+    return int(row[0]) if row and row[0] is not None else 0
 
 
 def parse(path: Path) -> tuple[list[dict[str, Any]], int]:

@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +42,11 @@ class Plan:
     sha: str
     fingerprint: str
     reason: str
+    lag_seconds: int = 0
+    pending_receipts: int = 0
+    pending_runs: int = 0
+    unparsed_lines: int = 0
+    warning: str = ""
 
 
 @dataclass(frozen=True)
@@ -179,6 +184,44 @@ def collect_nodeids(root: Path, files: Sequence[str]) -> dict[str, set[str]] | N
 
 
 def check(
+    root: Path,
+    files: Sequence[str],
+    *,
+    collect: Callable[[Path, Sequence[str]], dict[str, set[str]] | None] = collect_nodeids,
+    head: Callable[[Path], tuple[str | None, bool]] = head_state,
+    env: Mapping[str, Any] | None = None,
+    conn: Any = None,
+) -> Plan:
+    plan = _decide(root, files, collect=collect, head=head, env=env, conn=conn)
+    try:
+        from . import lake_freshness
+
+        fresh = lake_freshness.measure(conn=conn)
+    except Exception:
+        return plan
+    warning = fresh.warning()
+    tagged = replace(
+        plan,
+        lag_seconds=fresh.lag_seconds,
+        pending_receipts=fresh.pending_receipts,
+        pending_runs=fresh.pending_runs,
+        unparsed_lines=fresh.unparsed_lines,
+        warning=warning,
+    )
+    if plan.hit and fresh.pending_runs > 0:
+        return replace(
+            tagged,
+            hit=False,
+            nodeids=0,
+            reason=(
+                f"lake ingest lag: {fresh.pending_runs} pending run(s) un-ingested; "
+                "run observe ingest"
+            ),
+        )
+    return tagged
+
+
+def _decide(
     root: Path,
     files: Sequence[str],
     *,

@@ -29,6 +29,7 @@ from .coverage_ingest import discover_data_files, ingest_coverage_data
 from .federation import merge_lake_file
 from .home import run_root
 from .lake_churn import ingest_churn
+from .lake_index import remember_pruned, run_seen
 from .lake_ingest import (
     INGESTORS,
     _ingest_conn,
@@ -397,7 +398,7 @@ def ingest_all_pending() -> list[str]:
                 continue
             peeked = _peek_run_id(run_dir)
             digest = _fingerprint_run(run_dir)
-            if peeked in existing and index.get(peeked) == digest:
+            if run_seen(peeked, digest, existing, index):
                 continue
             try:
                 run_id = _ingest_conn(conn, run_dir)
@@ -585,8 +586,5 @@ def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
     with suppress(Exception):
         conn.execute("CHECKPOINT")
     if candidates:
-        index = _load_ingest_index()
-        for run_id in candidates:
-            index.pop(run_id, None)
-        _save_ingest_index(index)
+        _save_ingest_index(remember_pruned(_load_ingest_index(), candidates, run_root()))
     return len(candidates)

@@ -275,9 +275,13 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
         print(f"verify-changed: cache skipped: {type(exc).__name__}: {exc}")
         return None
     if getattr(plan, "hit", False):
+        if getattr(plan, "warning", ""):
+            print(f"verify-changed: {plan.warning}")
         return plan
     reason = getattr(plan, "reason", "") or "no reason recorded"
     print(f"verify-changed: cache miss: {reason}")
+    if getattr(plan, "warning", ""):
+        print(f"verify-changed: {plan.warning}")
     return None
 
 
