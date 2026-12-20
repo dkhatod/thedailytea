@@ -571,3 +571,43 @@ def published_run_id(path: Path) -> str | None:
         return None
     run_id = data.get("run") if isinstance(data, dict) else None
     return run_id if isinstance(run_id, str) and run_id else None
+
+def record_selection(
+    base: str, root: Path = ROOT, run=None, python: str | None = None
+) -> tuple[int, str]:
+    """Record this tree's nodeid-level shadow selection with `observe affected --record`."""
+    import land_check  # pyrefly: ignore[missing-import] - a sibling script
+    from harness.core import proc  # pyrefly: ignore[missing-import]
+
+    runner = proc.run if run is None else run
+    head = land_check.head_sha(root, runner)
+    if not head:
+        return 1, "no head sha in this tree — selection not recorded"
+    exe = python or sys.executable
+    ran = runner(
+        (
+            exe,
+            str(land_check.OBSERVE),
+            "affected",
+            "--base",
+            base,
+            "--head",
+            head,
+            "--pr",
+            head,
+            "--record",
+            "--json",
+        ),
+        cwd=root,
+        timeout=600,
+    )
+    if ran.code != 0:
+        return ran.code, f"observe affected exited {ran.code} — selection not recorded"
+    try:
+        data = json.loads(ran.stdout)
+    except ValueError:
+        return 1, "observe affected printed no JSON — selection not recorded"
+    selected = len(data.get("selected") or [])
+    return 0, (
+        f"recorded mode={data.get('mode')} · {selected} nodeid(s) at {head[:12]} (pr {head[:12]})"
+    )

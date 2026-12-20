@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1162,
-  "inline": 1540,
-  "total": 2702
+  "shared": 1168,
+  "inline": 1568,
+  "total": 2736
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 233,
+   "consumers": 237,
    "lines": 207
   },
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 218,
+   "consumers": 221,
    "lines": 9
   },
   {
@@ -1374,7 +1374,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 212,
+   "consumers": 215,
    "lines": 32
   },
   {
@@ -1384,7 +1384,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 129,
+   "consumers": 131,
    "lines": 235
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 94,
+   "consumers": 95,
    "lines": 45
   },
   {
@@ -1424,7 +1424,7 @@
    "symbol": "Part",
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
-   "consumers": 65,
+   "consumers": 68,
    "lines": 102
   },
   {
@@ -1454,7 +1454,7 @@
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 51
   },
   {
@@ -1474,7 +1474,7 @@
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 39,
+   "consumers": 38,
    "lines": 49
   },
   {
@@ -1494,7 +1494,7 @@
    "symbol": "Item",
    "area": "backend/curated",
    "purpose": "One thing a column may take, measured before the pour begins.",
-   "consumers": 35,
+   "consumers": 37,
    "lines": 48
   },
   {
@@ -1504,8 +1504,28 @@
    "symbol": "Section",
    "area": "backend/curated",
    "purpose": "One section of the edition: its head (if any) and the items poured after it.",
-   "consumers": 34,
+   "consumers": 37,
    "lines": 56
+  },
+  {
+   "name": "DeskPlan",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "DeskPlan",
+   "area": "backend/curated",
+   "purpose": "A desk's ordered ownership and references into the global plan.",
+   "consumers": 31,
+   "lines": 26
+  },
+  {
+   "name": "Feature",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Feature",
+   "area": "backend/curated",
+   "purpose": "An item the edition gives room to, with at least one reason.",
+   "consumers": 30,
+   "lines": 39
   },
   {
    "name": "RuleRow",
@@ -1536,26 +1556,6 @@
    "purpose": "A block's height: the deepest bottom any of its parts reaches.",
    "consumers": 29,
    "lines": 3
-  },
-  {
-   "name": "Feature",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Feature",
-   "area": "backend/curated",
-   "purpose": "An item the edition gives room to, with at least one reason.",
-   "consumers": 28,
-   "lines": 39
-  },
-  {
-   "name": "DeskPlan",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "DeskPlan",
-   "area": "backend/curated",
-   "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 27,
-   "lines": 26
   },
   {
    "name": "Picture",
@@ -1678,6 +1678,16 @@
    "lines": 345
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 20,
+   "lines": 5
+  },
+  {
    "name": "StoredVersion",
    "kind": "class",
    "path": "backend/app/curated/facts/adapter_types.py",
@@ -1698,14 +1708,14 @@
    "lines": 49
   },
   {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
+   "name": "Built",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Built",
    "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 19,
-   "lines": 5
+   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
+   "consumers": 18,
+   "lines": 52
   },
   {
    "name": "contrast_ratio",
@@ -1766,16 +1776,6 @@
    "purpose": "A rectangle in the paper's pixels: the one convention every geometry caller uses.",
    "consumers": 15,
    "lines": 31
-  },
-  {
-   "name": "Built",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Built",
-   "area": "backend/curated",
-   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
-   "consumers": 15,
-   "lines": 52
   },
   {
    "name": "lead_picture",
@@ -2058,6 +2058,16 @@
    "lines": 25
   },
   {
+   "name": "ArtDirection",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "ArtDirection",
+   "area": "backend/curated",
+   "purpose": "One edition's art direction: one decision per move, and the one print switch.",
+   "consumers": 9,
+   "lines": 34
+  },
+  {
    "name": "EntryTitles",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -2258,16 +2268,6 @@
    "lines": 5
   },
   {
-   "name": "ArtDirection",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "ArtDirection",
-   "area": "backend/curated",
-   "purpose": "One edition's art direction: one decision per move, and the one print switch.",
-   "consumers": 7,
-   "lines": 34
-  },
-  {
    "name": "Ask",
    "kind": "class",
    "path": "backend/app/curated/contracts/shots.py",
@@ -2308,6 +2308,26 @@
    "lines": 26
   },
   {
+   "name": "TextRun",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "TextRun",
+   "area": "backend/curated",
+   "purpose": "The longest run of consecutive printed full articles, and the words it sets.",
+   "consumers": 7,
+   "lines": 12
+  },
+  {
+   "name": "arc",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/breather.py",
+   "symbol": "arc",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 20
+  },
+  {
    "name": "ask",
    "kind": "function",
    "path": "backend/app/curated/contracts/shots.py",
@@ -2326,6 +2346,26 @@
    "purpose": "Whether this picture can hold half a page as a spread's dominant photograph.",
    "consumers": 7,
    "lines": 24
+  },
+  {
+   "name": "fixture_editions",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_editions",
+   "area": "backend/curated",
+   "purpose": "The mockup's editorial plans, prepared for a new composition.",
+   "consumers": 7,
+   "lines": 7
+  },
+  {
+   "name": "fixture_facts",
+   "kind": "function",
+   "path": "backend/app/curated/probes/fixture_inputs.py",
+   "symbol": "fixture_facts",
+   "area": "backend/curated",
+   "purpose": "Every item in the converted mockup, keyed by its item id.",
+   "consumers": 7,
+   "lines": 7
   },
   {
    "name": "floor_quarter",
@@ -2416,6 +2456,16 @@
    "purpose": "One other member of a story, printed under the principal (ADR a10 §4).",
    "consumers": 6,
    "lines": 16
+  },
+  {
+   "name": "ArtMove",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "ArtMove",
+   "area": "backend/curated",
+   "purpose": "One bold move, and the numbers its decision rested on (amendment 11 §1).",
+   "consumers": 6,
+   "lines": 12
   },
   {
    "name": "BeatStill",
@@ -2618,26 +2668,6 @@
    "lines": 10
   },
   {
-   "name": "fixture_editions",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_editions",
-   "area": "backend/curated",
-   "purpose": "The mockup's editorial plans, prepared for a new composition.",
-   "consumers": 6,
-   "lines": 7
-  },
-  {
-   "name": "fixture_facts",
-   "kind": "function",
-   "path": "backend/app/curated/probes/fixture_inputs.py",
-   "symbol": "fixture_facts",
-   "area": "backend/curated",
-   "purpose": "Every item in the converted mockup, keyed by its item id.",
-   "consumers": 6,
-   "lines": 7
-  },
-  {
    "name": "floor_family",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/covers.py",
@@ -2706,16 +2736,6 @@
    "purpose": "A page's parts as primitives at the frame's content edge, and the deepest y.",
    "consumers": 6,
    "lines": 27
-  },
-  {
-   "name": "ArtMove",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "ArtMove",
-   "area": "backend/curated",
-   "purpose": "One bold move, and the numbers its decision rested on (amendment 11 §1).",
-   "consumers": 5,
-   "lines": 12
   },
   {
    "name": "BatchRange",
@@ -2865,7 +2885,7 @@
    "area": "backend/curated",
    "purpose": "The edition's one record: one decision per move, built once from the plan and facts.",
    "consumers": 5,
-   "lines": 81
+   "lines": 73
   },
   {
    "name": "collect_more",
@@ -3076,6 +3096,26 @@
    "purpose": "The blocks one under another, each starting where the one before it ended.",
    "consumers": 5,
    "lines": 8
+  },
+  {
+   "name": "title_key",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/title_key.py",
+   "symbol": "title_key",
+   "area": "backend/curated",
+   "purpose": "The form of `title` that two spellings of one story share.",
+   "consumers": 5,
+   "lines": 16
+  },
+  {
+   "name": "without_repeats",
+   "kind": "function",
+   "path": "backend/app/curated/editor/dedup.py",
+   "symbol": "without_repeats",
+   "area": "backend/curated",
+   "purpose": "The pool with each story kept once, and which item each merged print became.",
+   "consumers": 5,
+   "lines": 41
   },
   {
    "name": "BeatPool",
@@ -3298,6 +3338,16 @@
    "lines": 22
   },
   {
+   "name": "Sections",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Sections",
+   "area": "backend/curated",
+   "purpose": "The edition's sections, and the reasons its build learned that belong to no one page.",
+   "consumers": 4,
+   "lines": 11
+  },
+  {
    "name": "ShotRules",
    "kind": "class",
    "path": "backend/app/curated/contracts/picture_crop_rules.py",
@@ -3356,6 +3406,16 @@
    "purpose": "Drawn width of one line, from the shipped font's own advances.",
    "consumers": 4,
    "lines": 4
+  },
+  {
+   "name": "body_words",
+   "kind": "function",
+   "path": "backend/app/curated/editor/longread.py",
+   "symbol": "body_words",
+   "area": "backend/curated",
+   "purpose": "The words an item's own body sets, as facts state or count them.",
+   "consumers": 4,
+   "lines": 5
   },
   {
    "name": "canonical_id",
@@ -3506,6 +3566,16 @@
    "purpose": "Whether the address names an identity, not a picture: an avatar, a logotype, a favicon.",
    "consumers": 4,
    "lines": 13
+  },
+  {
+   "name": "is_commerce",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/pacing.py",
+   "symbol": "is_commerce",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 4,
+   "lines": 17
   },
   {
    "name": "load_rules",
@@ -3748,16 +3818,6 @@
    "lines": 10
   },
   {
-   "name": "title_key",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/title_key.py",
-   "symbol": "title_key",
-   "area": "backend/curated",
-   "purpose": "The form of `title` that two spellings of one story share.",
-   "consumers": 4,
-   "lines": 16
-  },
-  {
    "name": "trim_title",
    "kind": "function",
    "path": "backend/app/curated/facts/titles.py",
@@ -3796,16 +3856,6 @@
    "purpose": "Continue every desk that states one on the pages the desk owns.",
    "consumers": 4,
    "lines": 132
-  },
-  {
-   "name": "without_repeats",
-   "kind": "function",
-   "path": "backend/app/curated/editor/dedup.py",
-   "symbol": "without_repeats",
-   "area": "backend/curated",
-   "purpose": "The pool with each story kept once, and which item each merged print became.",
-   "consumers": 4,
-   "lines": 41
   },
   {
    "name": "ArtRules",
@@ -4188,16 +4238,6 @@
    "lines": 9
   },
   {
-   "name": "TextRun",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "TextRun",
-   "area": "backend/curated",
-   "purpose": "The longest run of consecutive printed full articles, and the words it sets.",
-   "consumers": 3,
-   "lines": 12
-  },
-  {
    "name": "TokenSheet",
    "kind": "class",
    "path": "backend/app/curated/contracts/tokens.py",
@@ -4395,7 +4435,7 @@
    "area": "backend/curated",
    "purpose": "The edition's sections, in the reading order the editorial plan gives.",
    "consumers": 3,
-   "lines": 102
+   "lines": 96
   },
   {
    "name": "build_fixture_bundles",
@@ -4533,9 +4573,9 @@
    "path": "backend/app/curated/editor/direction.py",
    "symbol": "earn_breathing_page",
    "area": "backend/curated",
-   "purpose": "A wall of rows, or a long text run, earns the edition one page of air (§2c).",
+   "purpose": "",
    "consumers": 3,
-   "lines": 76
+   "lines": 99
   },
   {
    "name": "editors_read",
@@ -4626,6 +4666,16 @@
    "purpose": "The style's row for this desk's format, or a refusal that names the fix.",
    "consumers": 3,
    "lines": 17
+  },
+  {
+   "name": "furnish_run",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/head.py",
+   "symbol": "furnish_run",
+   "area": "backend/curated",
+   "purpose": "The pages' heads and folios, in order: a page with no name of its own carries the last.",
+   "consumers": 3,
+   "lines": 32
   },
   {
    "name": "glue_px",
@@ -4976,6 +5026,16 @@
    "purpose": "The text with nothing a column, a renderer or a face cannot take (design §3).",
    "consumers": 3,
    "lines": 15
+  },
+  {
+   "name": "rest_still_rank",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/pacing.py",
+   "symbol": "rest_still_rank",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 16
   },
   {
    "name": "row_span",
@@ -5578,16 +5638,6 @@
    "lines": 12
   },
   {
-   "name": "Sections",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Sections",
-   "area": "backend/curated",
-   "purpose": "The edition's sections, and the reasons its build learned that belong to no one page.",
-   "consumers": 2,
-   "lines": 11
-  },
-  {
    "name": "ShapeRule",
    "kind": "class",
    "path": "backend/app/curated/contracts/form_route.py",
@@ -5646,6 +5696,16 @@
    "purpose": "A rotation and a skew about a stated origin, as the style states them.",
    "consumers": 2,
    "lines": 25
+  },
+  {
+   "name": "WordAtom",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/minutes.py",
+   "symbol": "WordAtom",
+   "area": "backend/curated",
+   "purpose": "One printed word count and the role, kind and group that own it.",
+   "consumers": 2,
+   "lines": 7
   },
   {
    "name": "Zone",
@@ -6038,16 +6098,6 @@
    "lines": 8
   },
   {
-   "name": "body_words",
-   "kind": "function",
-   "path": "backend/app/curated/editor/longread.py",
-   "symbol": "body_words",
-   "area": "backend/curated",
-   "purpose": "The words an item's own body sets, as facts state or count them.",
-   "consumers": 2,
-   "lines": 5
-  },
-  {
    "name": "break_lines",
    "kind": "function",
    "path": "backend/app/curated/typeset/lines.py",
@@ -6056,16 +6106,6 @@
    "purpose": "Cut `text` into lines no wider than `measure_px`, first fit, never hyphenating.",
    "consumers": 2,
    "lines": 84
-  },
-  {
-   "name": "breather",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/breather.py",
-   "symbol": "breather",
-   "area": "backend/curated",
-   "purpose": "The one page of air this edition earned, or None when it earned none.",
-   "consumers": 2,
-   "lines": 37
   },
   {
    "name": "brief",
@@ -6706,16 +6746,6 @@
    "purpose": "The frame's height at this width: the picture's own aspect, never a crop past budget.",
    "consumers": 2,
    "lines": 8
-  },
-  {
-   "name": "furnish_run",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/head.py",
-   "symbol": "furnish_run",
-   "area": "backend/curated",
-   "purpose": "The pages' heads and folios, in order: a page with no name of its own carries the last.",
-   "consumers": 2,
-   "lines": 32
   },
   {
    "name": "gates",
@@ -7388,6 +7418,16 @@
    "lines": 9
   },
   {
+   "name": "plan_digest",
+   "kind": "function",
+   "path": "backend/app/curated/probes/bundle_keys.py",
+   "symbol": "plan_digest",
+   "area": "backend/curated",
+   "purpose": "The plan and its facts as one content key: distinct plans never share a cache entry.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "plan_more_rows",
    "kind": "function",
    "path": "backend/app/curated/flow/band_rows.py",
@@ -7438,16 +7478,6 @@
    "lines": 7
   },
   {
-   "name": "printable_form",
-   "kind": "function",
-   "path": "backend/app/curated/editor/direction.py",
-   "symbol": "printable_form",
-   "area": "backend/curated",
-   "purpose": "Which form the rest can print, from facts alone, and the item it comes from.",
-   "consumers": 2,
-   "lines": 33
-  },
-  {
    "name": "printable_tones",
    "kind": "function",
    "path": "backend/app/curated/contracts/common.py",
@@ -7466,6 +7496,16 @@
    "purpose": "Each item the plan prints, by the groups and the first page that print it.",
    "consumers": 2,
    "lines": 28
+  },
+  {
+   "name": "printed_atom_words",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/minutes.py",
+   "symbol": "printed_atom_words",
+   "area": "backend/curated",
+   "purpose": "The one counter: every atom, or only the body prose of this frame.",
+   "consumers": 2,
+   "lines": 18
   },
   {
    "name": "printed_elsewhere",
@@ -7978,6 +8018,16 @@
    "lines": 7
   },
   {
+   "name": "station_keys",
+   "kind": "function",
+   "path": "backend/app/curated/probes/bundle_keys.py",
+   "symbol": "station_keys",
+   "area": "backend/curated",
+   "purpose": "The bundle keys for one station run: the name, or the name and digest where it repeats.",
+   "consumers": 2,
+   "lines": 6
+  },
+  {
    "name": "still_of",
    "kind": "function",
    "path": "backend/app/curated/flow/stills.py",
@@ -8196,16 +8246,6 @@
    "purpose": "The same facts, with one recorded chrome refusal.",
    "consumers": 2,
    "lines": 11
-  },
-  {
-   "name": "with_rest",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/breather.py",
-   "symbol": "with_rest",
-   "area": "backend/curated",
-   "purpose": "The edition's sections with the rest placed after the wall it answers.",
-   "consumers": 2,
-   "lines": 17
   },
   {
    "name": "words_kept",
@@ -10528,6 +10568,16 @@
    "lines": 20
   },
   {
+   "name": "hermeticity",
+   "kind": "spec",
+   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
+   "symbol": "REPORTS_WINDOWS",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
+   "consumers": 11,
+   "lines": 45
+  },
+  {
    "name": "signatures",
    "kind": "spec",
    "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
@@ -10836,16 +10886,6 @@
    "purpose": "Failures by area over the last N complete runs, worst first: failing results, signatures, shas affected, share of failures.",
    "consumers": 3,
    "lines": 42
-  },
-  {
-   "name": "hermeticity",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/windows.py",
-   "symbol": "REPORTS_WINDOWS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Per recent run: plain skip count and ambient-skip count (reason_code matching %absent%/%corpus%/%model%), oldest first, with env presence flags.",
-   "consumers": 3,
-   "lines": 45
   },
   {
    "name": "lake_path_text",
@@ -11528,6 +11568,16 @@
    "lines": 10
   },
   {
+   "name": "junit_failed",
+   "kind": "function",
+   "path": "scripts/land_rows.py",
+   "symbol": "junit_failed",
+   "area": "scripts",
+   "purpose": "`classname::name` per failing or erroring testcase in a junit report, or `[]`.",
+   "consumers": 2,
+   "lines": 16
+  },
+  {
    "name": "modules",
    "kind": "function",
    "path": "scripts/reachable_graph.py",
@@ -11596,6 +11646,16 @@
    "purpose": "Gate runs from the lake, with their branch and sha.",
    "consumers": 2,
    "lines": 33
+  },
+  {
+   "name": "suite_workers",
+   "kind": "function",
+   "path": "scripts/land_suite_config.py",
+   "symbol": "suite_workers",
+   "area": "scripts",
+   "purpose": "The width knob: `auto` by default, `logical`, or a positive whole number.",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "test_files",

@@ -93,6 +93,7 @@ from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
     failed_nodeids,
     junit_failed,
     published_run_id,
+    record_selection,
     red_nodeids,
     run_row,
     skip_refusal,
@@ -511,49 +512,6 @@ def run_checks(
 def _code_summary(step: tuple[Ran, str]) -> tuple[int, str]:
     ran, detail = step
     return ran.code, detail
-
-
-def record_selection(
-    base: str, root: Path = ROOT, run: Runner = proc.run, python: str | None = None
-) -> tuple[int, str]:
-    """Record this tree's nodeid-level shadow selection with `observe affected --record`.
-
-    The selection is for `base..HEAD` and its `head_sha` is this tree's head sha (`--head`),
-    the sha the observed truth run's clean `git_snapshots` row will name: one lake, one sha,
-    one join. Telemetry like every selection record -- the caller prints the line and never
-    turns it into the suite's exit code.
-    """
-    head = head_sha(root, run)
-    if not head:
-        return 1, "no head sha in this tree — selection not recorded"
-    exe = python or sys.executable
-    ran = run(
-        (
-            exe,
-            str(OBSERVE),
-            "affected",
-            "--base",
-            base,
-            "--head",
-            head,
-            "--pr",
-            head,
-            "--record",
-            "--json",
-        ),
-        cwd=root,
-        timeout=600,
-    )
-    if ran.code != 0:
-        return ran.code, f"observe affected exited {ran.code} — selection not recorded"
-    try:
-        data = json.loads(ran.stdout)
-    except ValueError:
-        return 1, "observe affected printed no JSON — selection not recorded"
-    selected = len(data.get("selected") or [])
-    return 0, (
-        f"recorded mode={data.get('mode')} · {selected} nodeid(s) at {head[:12]} (pr {head[:12]})"
-    )
 
 
 def run_suite(
