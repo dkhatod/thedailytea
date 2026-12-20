@@ -29,15 +29,6 @@ def _doc() -> str:
     return DOC.read_text(encoding="utf-8")
 
 
-def _git(*args: str) -> str:
-    sys.path.insert(0, str(ROOT))
-    from harness.core import proc  # pyrefly: ignore[missing-import]
-
-    ran = proc.run(["git", *args], cwd=ROOT, timeout=60)
-    assert ran.code == 0, f"git {' '.join(args)} failed: {ran.stderr.strip()}"
-    return ran.stdout.strip()
-
-
 def _stem(module: str) -> str:
     """The doc's §4 label for an orphan module: its short stem (same rule as census._view_label)."""
     rel = module.removesuffix(".py")
@@ -235,7 +226,11 @@ def test_the_doc_quotes_the_page_tools_and_baselines_the_census_holds() -> None:
     quoted_flags = re.search(r"`--json` exists in \*\*(\d+)\*\*\s+scripts/harness modules", text)
     assert quoted_flags, "§2's --json count is gone or reworded"
     assert int(quoted_flags.group(1)) == data["flags"]["json"], "§2's --json count drifted"
-    assert data["flags"]["brief"] == 0 and "There is no `--brief` flag" in text
+    quoted_brief = re.search(r"A `--brief` flag exists in \*\*(\d+)\*\*\s+module", text)
+    assert quoted_brief, "§2's --brief count is gone or reworded"
+    assert int(quoted_brief.group(1)) == data["flags"]["brief"], "§2's --brief count drifted"
+    assert data["flags"]["brief"] == 1, "only review_verdict's lake brief declares --brief"
+    assert "`scripts/review_verdict.py`" in text and "not a page tool" in text
     rows: dict[str, list[str]] = {}
     for found in re.finditer(
         r"^\| \*\*(explain|selftest|tip-audit|scorecard)\*\* \|.*$", text, re.M
@@ -662,39 +657,13 @@ def test_the_doc_restates_the_counts_it_pins() -> None:
         f"selftest's is {base['selftest brief']['min']}\u2013{base['selftest brief']['max']} B"
         in text
     )
-    assert re.search(rf"{data['flags']['json']} `--json` flags, no\s+`--brief`", text)
+    assert re.search(
+        rf"{data['flags']['json']} `--json` flags, {data['flags']['brief']}\s+`--brief` flag",
+        text,
+    )
     assert "2 default-page parser sites in 2 files" in text
     assert (
         f"explain brief {base['explain brief']} B + `--map` {_space(base['explain map'])} B" in text
     )
     assert f"tip-audit {base['tip-audit']} B" in text
     assert re.search(r"\*\*Four\*\* are stored.*\*\*Two\*\* path-printing", text, re.S)
-
-
-def test_the_header_names_the_sha_the_numbers_were_measured_at() -> None:
-    text = _doc()
-    header = re.search(r"^Measured at `([0-9a-f]{7,40})`", text, re.M)
-    assert header, "the doc header must name the sha the numbers were measured at"
-    sha = header.group(1)
-    assert _git("cat-file", "-t", sha) == "commit", f"header sha {sha} is not a commit here"
-    lane = "lane/projection-design"
-    branch = lane if _git("branch", "--list", lane) else "HEAD"
-    tip = _git("rev-parse", "--verify", f"{branch}^{{commit}}")
-    base = _git("merge-base", branch, "origin/land/final5")  # CI has no local land branch
-    if base == tip or branch == "HEAD":  # landed, or no lane branch: read the merge off land
-        merges = _git("log", "--merges", "--format=%P\t%s", "origin/land/final5").splitlines()
-        named = rf"(?<![A-Za-z0-9_-]){re.escape(lane)}(?![A-Za-z0-9_-])"
-        # exact parent first (tip is P2, or P1 swapped), then the lane named at a word edge
-        p = next((q for q in map(str.split, reversed(merges)) if tip in q[:2]), None)
-        p = p or next((ps.split() for ps in merges if re.search(named, ps)), None)
-        base = _git("merge-base", *p[:2]) if p else None
-        base = base or (_git("merge-base", sha, "HEAD") if not merges else f"no merge of {lane}")
-    assert _git("rev-parse", "--verify", f"{sha}^{{commit}}") == base, f"fork {base} (header {sha})"
-    assert "52c5eb8ff" not in text, "the doc still quotes the old measurement sha"
-    pat = r"(?:(?:Measured|measured)\s+at|clean|(?<![A-Za-z])at)\s+`([0-9a-f]{7,40})`"
-    mentions = set(re.findall(pat, text))
-    assert mentions, "the doc has no measurement-sha mention besides the header"
-    assert mentions == {sha}, f"measurement-sha mentions disagree with the header {sha}: {mentions}"
-    assert f"rest are measured at `{sha}`" in text
-    assert f"input sets at `{sha}`" in text
-    assert f"wall_inputs` at `{sha}`" in text

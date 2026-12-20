@@ -56,6 +56,7 @@ def _doc_rewrites(rw: Rewrite, data: dict[str, Any], root: Path) -> None:
     counts = data["counts"]
     base = data["byte_baselines"]
     cat = data["explain_catalogue"]
+    flags = data["flags"]
     consumers = data["consumers"]
     split = data["line_split"]
     fold = split["fold"]
@@ -136,7 +137,12 @@ def _doc_rewrites(rw: Rewrite, data: dict[str, Any], root: Path) -> None:
     rw.sub(
         "§2 json flags",
         r"\*\*\d+\*\*(\s+)scripts/harness modules",
-        lambda m: f"**{data['flags']['json']}**{m.group(1)}scripts/harness modules",
+        lambda m: f"**{flags['json']}**{m.group(1)}scripts/harness modules",
+    )
+    rw.sub(
+        "§2 brief flags",
+        r"A `--brief` flag exists in \*\*\d+\*\*(\s+)module",
+        lambda m: f"A `--brief` flag exists in **{flags['brief']}**{m.group(1)}module",
     )
     rw.line(
         "§2 explain row",
@@ -582,8 +588,8 @@ def _doc_rewrites(rw: Rewrite, data: dict[str, Any], root: Path) -> None:
     )
     rw.sub(
         "§7 json flags",
-        r"\d+ `--json` flags, no(\s+)`--brief`",
-        lambda m: f"{data['flags']['json']} `--json` flags, no{m.group(1)}`--brief`",
+        r"\d+ `--json` flags, \d+(\s+)`--brief` flag",
+        lambda m: f"{flags['json']} `--json` flags, {flags['brief']}{m.group(1)}`--brief` flag",
     )
     rw.sub(
         "§7 line-split heading",

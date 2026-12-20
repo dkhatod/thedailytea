@@ -3557,7 +3557,7 @@
     "projection_quotes": {
       "role": "library",
       "owner": "docs",
-      "lines": 694,
+      "lines": 700,
       "callers": {
         "make": [],
         "scripts": [
@@ -3579,7 +3579,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "pytest_counts": {
       "role": "library",
@@ -4102,6 +4102,7 @@
         "docs": [
           "docs/harness/HOWTO-tooling.md",
           "docs/harness/REVIEW.md",
+          "docs/projection-layer-design.md",
           "docs/testing-visibility.md"
         ],
         "ci": []
@@ -4112,7 +4113,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-20"
     },
     "reviews": {
       "role": "view",

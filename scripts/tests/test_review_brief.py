@@ -370,6 +370,33 @@ def test_dirty_or_wrong_current_checkout_is_disclosed_for_fresh_runs(
     assert "not the reviewed sha" in body
 
 
+def test_receipts_and_killed_runs_are_never_trusted_even_with_passed_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, base, sha = _repo(tmp_path, monkeypatch)
+    _feed(
+        run_id="r-receipt",
+        sha=sha,
+        stage="receipt",
+        env=ENV,
+        results=[(f"{TEST_FILE}::test_run", TEST_FILE, "passed")],
+    )
+    _feed(
+        run_id="r-killed",
+        sha=sha,
+        verdict="killed",
+        env=ENV,
+        results=[(f"{TEST_FILE}::test_run", TEST_FILE, "passed")],
+    )
+    body = _brief(repo, sha, base)
+    assert "TRUSTED" not in body
+    assert "UNKNOWN" in body
+    assert "no trusted suite run" in body
+    assert "passed (1):" not in body
+    assert "no suite evidence (verdict killed)" in body
+    assert "receipts shown: 1 guarded run(s)" in body
+
+
 def test_base_missing_run_is_named_unknown_for_attribution(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -73,8 +73,10 @@ the reviewed sha. `--check` / `--followups` are unchanged.
 
 - Whole-change trust only: a partial content match is shown as `PARTIAL` and is not cited as
   trusted; per-module partial evidence stays a merge-gate concern.
-- Searches the reviewed sha, the diff base and the newest 32 lake shas for content matches; older
-  lake history is not scanned. Receipts carry no per-test rows and can never prove outcomes.
+- Searches the reviewed sha and the newest 32 lake shas for content matches; the diff base is
+  consulted only for whether any base run exists (`has_base`), not for content matches. Older
+  lake history is not scanned. Receipts carry no per-test rows, killed runs are not trusted, and
+  neither can prove outcomes.
 - Expected env is the current checkout's snapshot (python/pillow/platform/corpus/model files/
   parameters); a reviewer on a different environment sees a mismatch and is told to run fresh,
   which is the intended refusal, not a pass.
