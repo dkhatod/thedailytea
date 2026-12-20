@@ -33,8 +33,10 @@ a tool pragma from the allow-list in the script's docstring (`# noqa`, `# ruff: 
 `// @ts-expect-error`, `<!-- svelte-ignore -->`, ...), or a constraint comment with the marker
 `# why: <reason> · <owner or ADR>` (`// why: ...` in the frontend; the dot is U+00B7). `make explain
 ARGS=check-comments` is the gate's own page; a sweep deletes comments for one area and lowers that
-row with `ARGS='--write --area <name>'`. `ruff`'s `ERA`/`TD`/`FIX` remain the first layer for
-commented-out code and TODOs; this gate is the one that counts prose.
+row with `ARGS='--write --area <name>'`. Generated trees and generated-file headers, vendor, docs
+and config files are excluded; the copied `<reason>`/`<owner>` template is not proof. `ruff`'s
+`ERA`/`TD`/`FIX` remain the first layer for commented-out code and TODOs; this gate is the one
+that counts prose.
 
 The changed form is rename-aware: `git diff -M` makes a pure move add nothing, a moved file's new
 or edited comment is still flagged by its new path, and a new file is added whole. A comment block
