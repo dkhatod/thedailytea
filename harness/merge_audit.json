@@ -508,6 +508,108 @@
       "path": "evidence/context-budget.json",
       "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 1e2863ad28c7f6286973e7cc6fe93e79e411044c); the same bytes-1533 line moved between two CONTEXT.md entries (1526->1533 and 1533->1534), so the removed-line check flags its added copy and the restored-line check flags its removed copy.",
       "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-watching-anime-pictures-1",
+      "path": "backend/app/curated/flow/cell_parts.py",
+      "why": "Deliberate conflict resolution: naming renamed the module targets (.blocks->.block_parts, .desks->.desk_format, .pieces->.column_items, .row->.makeup_row, .sections->.edition_sections, .errors->.placement_errors, .form_marks->.compile_form_marks, .form_method->.form_material); merged files keep watching/routing refactor structure and apply those equivalent import targets; duplicate _direction_of removed in favor of desk_direction.py.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-watching-anime-pictures-1",
+      "path": "backend/app/curated/flow/compose_page.py",
+      "why": "Deliberate conflict resolution: naming renamed the module targets (.blocks->.block_parts, .desks->.desk_format, .pieces->.column_items, .row->.makeup_row, .sections->.edition_sections, .errors->.placement_errors, .form_marks->.compile_form_marks, .form_method->.form_material); merged files keep watching/routing refactor structure and apply those equivalent import targets; duplicate _direction_of removed in favor of desk_direction.py.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-watching-anime-pictures-1",
+      "path": "backend/app/curated/flow/watch_cards.py",
+      "why": "Deliberate conflict resolution: naming renamed the module targets (.blocks->.block_parts, .desks->.desk_format, .pieces->.column_items, .row->.makeup_row, .sections->.edition_sections, .errors->.placement_errors, .form_marks->.compile_form_marks, .form_method->.form_material); merged files keep watching/routing refactor structure and apply those equivalent import targets; duplicate _direction_of removed in favor of desk_direction.py.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/app/curated/flow/compose_page.py",
+      "why": "Deliberate resolution: naming/watch/legacy intent preserved; see merge commit and worklog.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/app/curated/flow/desk_forms.py",
+      "why": "Deliberate resolution: naming/watch/legacy intent preserved; see merge commit and worklog.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/app/curated/flow/deskflow.py",
+      "why": "Deliberate resolution: naming/watch/legacy intent preserved; see merge commit and worklog.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/app/curated/flow/composition_text.py",
+      "why": "Deliberate resolution: the file was deleted by lane/legacy-deep-load-1 (zero importers, orphan modules); deletion wins over naming import updates per the legacy review conflict resolution.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/app/curated/flow/feature_sections.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 8bdde55a976a80f072f94109184825c8a545eee9); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/app/curated/flow/furniture/cover_inside.py",
+      "why": "Deliberate resolution: the file was deleted by lane/legacy-deep-load-1 (zero importers, orphan modules); deletion wins over naming import updates per the legacy review conflict resolution.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/composition-naming-context-1",
+      "path": "backend/tests/test_curated_naming.py",
+      "why": "Deliberate conflict resolution: after naming renames and legacy alias deletions no duplicate stems remain, so ALLOWED_DUPLICATE_STEMS is {} and the real-tree eligibility assertion is replaced by the synthetic tmp_path duplicate-stem proof; both lane intents preserved.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/legacy-deep-load-1",
+      "path": "backend/tests/test_curated_naming.py",
+      "why": "Deliberate conflict resolution: after naming renames and legacy alias deletions no duplicate stems remain, so ALLOWED_DUPLICATE_STEMS is {} and the real-tree eligibility assertion is replaced by the synthetic tmp_path duplicate-stem proof; both lane intents preserved.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/legacy-deep-load-1",
+      "path": "backend/tests/test_curated_breaks.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 7c153f04ed2d297daf4b816331a8e5065b408f77); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/legacy-deep-load-1",
+      "path": "frontend/src/lib/reader/PrintEdition.svelte",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 9da40b3f35c887428e318770bd78d1b88e89ea04); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-run-health-kill-1-pass2",
+      "path": "harness/bin/tdt_test_visibility/vtsummary.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 09c0b48101c29f372fac77f5890d6f2739b487b7); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-prune-on-land-1-pass2",
+      "path": "scripts/worktree_prune.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 0431bbf1cb8183350845d41be5cdea333a94de1e); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-engine-ab-identity-1-pass2",
+      "path": "scripts/probes/engine_ab_index.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob dbbb32094fe19c357345ff737c1781554a92c4b6); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-p0-baseline-safe-diff-1-pass2",
+      "path": "backend/tests/page_compositions_baseline.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 5fea547d88b359bdc6ae04ceb0ea718c573ba0f3); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
+      "date": "2026-12-20"
     }
   ]
 }
