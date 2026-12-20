@@ -136,7 +136,7 @@ def test_a_cached_green_selection_skips_the_pytest_child(
     assert "cached" in out, out
     assert "measured" in out, out
     assert "not re-run" in out, out
-    # The escape loop's denominator is still recorded: reuse changes no shadow row.
+    # why: reuse must not drop the escape loop's shadow row · test_verify_changed_cache.py
     rows = store.execute(
         "SELECT mode FROM selection_runs WHERE mode IN ('coverage','fallback','all')"
     ).fetchall()

@@ -248,7 +248,7 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
     return done.returncode, time.monotonic() - started
 
 
-#: The cache opt-out: `TDTOBS_VERIFY_CACHE=0` reruns even a cached green selection.
+# why: TDTOBS_VERIFY_CACHE=0 is the explicit opt-out from lake reuse · verify_changed.py
 CACHE_ENV = "TDTOBS_VERIFY_CACHE"
 
 
