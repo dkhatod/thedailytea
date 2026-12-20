@@ -46,6 +46,12 @@ from tdt_test_visibility import (  # noqa: E402
 )
 
 
+@pytest.fixture(autouse=True)
+def _owner_tests_cap_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """land-check's cap is transport into the gate, never ambient input to these tests."""
+    monkeypatch.delenv(verify_changed.OWNER_TESTS_CAP_ENV, raising=False)
+
+
 def _no_fe(_root: Path, _base: str) -> Selection:
     return Selection(base="HEAD", changed=(), tests=(), universe=0, importers=0)
 
