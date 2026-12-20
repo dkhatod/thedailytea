@@ -34,7 +34,7 @@ from ..geometry import (
     page_content,
 )
 from ..reading import LIST_GROUPS
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 #: Page kit §9: two texts on one line closer than this read as one word.
 TOUCH_PX = 8

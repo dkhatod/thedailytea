@@ -32,7 +32,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.type_ground import visible_share
 from app.curated.typeset import Cut
 
-from .errors import FlowError
+from .placement_errors import FlowError
 from .furniture.closing import panel_reserve
 from .plan_assemble import Edition
 from .pour.pour import pour

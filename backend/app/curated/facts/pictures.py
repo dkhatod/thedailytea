@@ -66,7 +66,7 @@ from app.curated.contracts.picture_shape import PictureBand as PictureBand
 from app.curated.contracts.picture_shape import PictureShape
 from app.curated.contracts.renditions import forms_for
 
-from .band import is_band_shape
+from .band_shape import is_band_shape
 from .chrome_pictures import (
     classify,
     load_rules,
@@ -85,11 +85,11 @@ from .picture_crop import subject_trust as subject_trust
 
 # The sizes a picture is offered at are one responsibility and live in their own module; a caller
 # that has always imported them here keeps its path (`services/picture_sizes.py`).
-from .renditions import ASK_WIDTH_PX as ASK_WIDTH_PX
-from .renditions import MAX_FORM_PROBES as MAX_FORM_PROBES
-from .renditions import ask_for_width as ask_for_width
-from .renditions import larger_forms as larger_forms
-from .renditions import stated_renditions
+from .picture_sizes import ASK_WIDTH_PX as ASK_WIDTH_PX
+from .picture_sizes import MAX_FORM_PROBES as MAX_FORM_PROBES
+from .picture_sizes import ask_for_width as ask_for_width
+from .picture_sizes import larger_forms as larger_forms
+from .picture_sizes import stated_renditions
 
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
 _SIZE_IN_URL = re.compile(r"[_/](\d{2,4})x(\d{2,4})[._/]")
@@ -587,7 +587,7 @@ def video_still(payload: Any, video: Any) -> Picture | None:
     states none keeps the four documented forms at the video id its address already names.
     """
     image = lead_picture(payload)
-    stated = image.facts.renditions if image is not None else ()
+    stated = image.facts.picture_sizes if image is not None else ()
     if image is not None and _is_sixteen_by_nine(image):
         return image.model_copy(
             update={

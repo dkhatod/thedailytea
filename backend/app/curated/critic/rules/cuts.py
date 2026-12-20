@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from app.curated.contracts.minutes import floor_quarter
 
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 
 def cut(ctx: Context) -> list[RuleRow]:

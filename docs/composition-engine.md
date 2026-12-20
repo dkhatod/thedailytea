@@ -62,13 +62,13 @@ Three consequences hold everywhere below:
 | 2 | Editorial plan | `backend/app/curated/editor/__init__.py::edit`, `editor/edition_plan.py::make_plan` | The lead, the features with their mode, the pairings, the rundown, what is still to come, the extent, the ledger. |
 | 3 | Plan set | `backend/app/curated/editor/edition_plan.py::make_plan` | The incumbent plan and every admissible form and lead of the day, as variants. |
 | 4 | Scale walk | `flow.book.compose` (`flow/book.py::compose`) | At every `style.fit.scale_steps` value: which arrangement of each desk prints, which form owns which page, and the scale the edition keeps. |
-| 5 | Sections | `flow.sections.build` (`flow/sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
+| 5 | Sections | `flow.edition_sections.build` (`flow/edition_sections.py::build`) | A section's heads, its stream of items, its notices and notes. |
 | 6 | Pour | `flow/pour/pour.py::pour` | Which column and page every part lands on; the page's slack. |
 | 7 | Desks | `flow.deskflow.build_desks` (`flow/deskflow.py::build_desks`) | Which desks this day prints, in the reader's order, each printed once. |
 | 8 | Desk forms and recipes | `flow.desk_forms.desk_forms` (`flow/desk_forms.py::desk_forms`), `flow.desk_compositions.chosen_compositions` (`flow/desk_compositions.py::chosen_compositions`) | Which of a desk's candidate page compositions prints, how many pages it takes, and why the others did not. |
 | 9 | Exhibits | `flow.section_exhibits.stage_exhibits` (`flow/section_exhibits.py::stage_exhibits`) | Which suite (three pictured items by one creator or series) is staged as one plate inside its desk. |
 | 10 | Front | `furniture.cover.cover_page` (`flow/furniture/cover.py::cover_page`), `furniture.contents.contents_pages` (`flow/furniture/contents.py::contents_pages`) | The cover's family and casting, the contents' rows, numbers, minutes and weight band. |
-| 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py::render_composition`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.form_marks.apply_form_marks` (`flow/form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
+| 11 | Body forms | `flow.composition.render_composition` (`flow/composition.py::render_composition`), `flow.form_compose.RecipePass` (`flow/form_compose.py`), `flow.compile_form_marks.apply_form_marks` (`flow/compile_form_marks.py`) | A routed form's pages, its marks and its look, over the pages the incumbent already owns. |
 | 12 | Continuation | `flow.continuation.with_continuation` (`flow/continuation.py::with_continuation`) | The "continued on page N" rows and the reads that carry over. |
 | 13 | Page end | `flow/pages/page_end_mark.py::mark_cut_stories`, `flow/pages/page_end.py::fill_last_page` | The end mark a cut story closes on, and the one offer that fills the hole below it. |
 | 14 | More and the close | `flow.more_entries.collect_more` (`flow/more_entries.py::collect_more`), `furniture.more.more_pages` (`flow/furniture/more.py::more_pages`), `furniture.closing.close` | What the back page names, what it refuses with a reason, and how the edition ends. |
@@ -154,7 +154,7 @@ column of the next page; where a stream ends its columns are made level; a rule 
 on one page. The page kit §7.2 gives the procedure and §7.5 the five moves that close a short page;
 the numbers come from the style. The pour chooses no size.
 
-`build` turns the plan into sections in reading order (`flow/sections.py:1-12`): notices are arranged
+`build` turns the plan into sections in reading order (`flow/edition_sections.py:1-12`): notices are arranged
 before they are placed, notes are numbered through the edition in page order, and a paired item prints
 as one line after the feature it belongs to.
 
@@ -164,7 +164,7 @@ as one line after the feature it belongs to.
 order, every day. A busy day gives a desk more room; it never moves the desk. A desk with nothing new
 prints one line in the contents and no page.
 
-`desk_page` (`flow/desks.py:98`) answers the page a desk starts on — the first page any of its items
+`desk_page` (`flow/desk_format.py:98`) answers the page a desk starts on — the first page any of its items
 prints on — and `flow/book.desk_pages` (`flow/book.py:610`) reads it, so the contents, the cover's
 digest and the desk's own front cannot disagree.
 

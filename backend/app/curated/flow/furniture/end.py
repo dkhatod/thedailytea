@@ -27,11 +27,11 @@ from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..blocks import Part
-from ..pieces import item_words, part_words
+from ..block_parts import Part
+from ..column_items import item_words, part_words
 from ..source_lines import merged_more_entries, printed_source_name
-from .page import Owner, render, side_by_side, stack, written
-from .words import NUMBER_KEYS, edition_words, number_words
+from .page_build import Owner, render, side_by_side, stack, written
+from .page_words import NUMBER_KEYS, edition_words, number_words
 
 #: The closing sentence's default words: the next edition's day, and the opening time when
 #: the schedule states one (owner's ruling, 18 November 2026: "See you Sunday. The desks open

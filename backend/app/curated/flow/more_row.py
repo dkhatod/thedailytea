@@ -20,7 +20,7 @@ from .keyed import Keyed
 from .more_cuts import CutRow
 from .more_cuts import reason as cut_reason
 from .more_entries import MoreEntry
-from .pieces import printed_length
+from .column_items import printed_length
 
 
 def row(

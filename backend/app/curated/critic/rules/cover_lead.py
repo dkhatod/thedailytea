@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..reading import group_of
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 
 def leadrepeat(ctx: Context) -> list[RuleRow]:

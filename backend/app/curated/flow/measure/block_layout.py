@@ -10,7 +10,7 @@ from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from ..blocks import BlockContext, Part
+from ..block_parts import BlockContext, Part
 from ..branch_layout import _place
 
 #: A cover that sets its lead in type prints the lead's own words as its standfirst, so a deck line

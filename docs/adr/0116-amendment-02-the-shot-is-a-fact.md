@@ -7,7 +7,7 @@
 - **Related:** ADR-0121 (the page negotiates with its material), ADR-0122 (the drawing vocabulary),
   `contracts/shots.py`, `contracts/picture_crop_rules.py` (`ShotRules`, `ExhibitRules`),
   `facts/picture_crop.py`, `flow/pick_and_crop.py`, `flow/picture_part.py`, `flow/pages/page_offers.py`,
-  `flow/exhibit_shots.py`, `contracts/plates.py`, `critic/art/base.py`, D211 (the exhibit's lead),
+  `flow/exhibit_shots.py`, `contracts/plates.py`, `critic/art/art_finding.py`, D211 (the exhibit's lead),
   D231 (this lane's rulings), D250 (the ground's width rule).
 
 ## Context

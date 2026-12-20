@@ -105,7 +105,7 @@ from .frame_signals import (
 )
 from .page_frame import frame_run, shelf_block
 from .pictures import is_divider_band, photo_key, same_photograph, sized
-from .types import FactsError
+from .adapter_types import FactsError
 from .words import block_words
 
 #: The block kinds a plugin may emit (ADR-0010), and the fields each one needs.

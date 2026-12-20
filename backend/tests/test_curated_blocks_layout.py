@@ -17,7 +17,7 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.style import Glue, Primitive
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.measure.block_layout import height_of, render
 from app.curated.styles import load_style
@@ -202,7 +202,7 @@ def test_a_fit_share_gives_a_child_its_natural_width() -> None:
     their squares and the spaces between them, and the words take what the row has left.
     """
     from app.curated.contracts.style import Primitive as StylePrimitive
-    from app.curated.flow.blocks import marks_width
+    from app.curated.flow.block_parts import marks_width
     from tests.curated_fixture import load_facts
 
     episode = next(
@@ -308,7 +308,7 @@ def test_an_open_block_drops_its_top_rule_and_the_space_above_it() -> None:
 def test_the_writer_places_a_block_s_part_where_the_block_put_it() -> None:
     """The page draws a row's parts side by side, not one under another (write.py)."""
     from app.curated.flow.page_primitives import item_primitives
-    from app.curated.flow.pieces import box_of
+    from app.curated.flow.column_items import box_of
 
     row = Primitive(
         type="row",
@@ -336,7 +336,7 @@ def test_a_column_picture_keeps_its_stated_gap_above_a_display_title() -> None:
     between the picture and the title, not the label's own property, so the title starts
     12 px under the picture on both frames.
     """
-    from app.curated.flow.pieces import item_words
+    from app.curated.flow.column_items import item_words
 
     item = picture_item()
     values = item_words(STYLE, item.model_copy(update={"series": None}))
@@ -366,7 +366,7 @@ def test_a_part_that_names_its_edge_says_so_in_the_plan() -> None:
     it on the primitive the reader draws from, so the reader aligns and measures nothing.
     """
     from app.curated.flow.page_primitives import item_primitives
-    from app.curated.flow.pieces import box_of
+    from app.curated.flow.column_items import box_of
 
     title = _text("body", "I fixed the door for a year")
     length = _text("label", "9 min to watch").model_copy(update={"align": "right"})
@@ -407,7 +407,7 @@ def test_a_shape_part_with_no_geometry_is_refused_by_name() -> None:
     branch existed, fell through to the text writer and raised a field error that named a
     column width instead of the part.
     """
-    from app.curated.flow.errors import FlowError
+    from app.curated.flow.placement_errors import FlowError
     from app.curated.flow.page_primitives import parts_primitives
 
     bare = Part("shape", "ground", "ink", "", 0, 0, 120, 80, group_id="a-bare-shape")

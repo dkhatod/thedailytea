@@ -20,8 +20,8 @@ from app.curated.contracts.faces import face_cut
 
 from ..geometry import page_content
 from ..piece import TITLE_ROLES, blocks_of
-from ..rules.base import Context, RuleRow
-from .base import row, spread_pages, words_of
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import row, spread_pages, words_of
 
 #: The kinds of piece that claim the reader's eye (art-direction §6): an article's or an
 #: opener's block, and a tile that prints a still. A row of previews claims nothing.

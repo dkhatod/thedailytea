@@ -14,7 +14,7 @@ from dataclasses import replace
 
 from app.curated.contracts.style import Frame, Style
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..measure.block_layout import height_of
 from .head import PageBox
 

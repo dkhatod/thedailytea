@@ -29,7 +29,7 @@ from .. import budget as compose_budget
 from .. import flatplan_predict as score_flow
 from ..axes import variant_reasons
 from ..choices import Candidate, Composed, Variant
-from ..errors import FlowError
+from ..placement_errors import FlowError
 from ..page_templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 from ..stage_timer import OnStage, timed
 from ..walk_compose import WalkComposes

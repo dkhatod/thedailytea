@@ -18,7 +18,7 @@ from app.curated.contracts.reads import choose_reads as _choose_reads
 from app.curated.contracts.reads import read_allowance as _read_allowance
 from app.curated.contracts.style import Style
 
-from .desks import DeskPlan
+from .desk_format import DeskPlan
 from .section_types import Built
 
 

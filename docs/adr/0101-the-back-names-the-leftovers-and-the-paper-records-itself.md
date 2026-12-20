@@ -147,7 +147,7 @@ small-cap labels from their own keys, never as raw codes
 ### 5. Every figure on the last page is a ledger number
 
 The merged critic's count law judges any count and any minute the paper prints
-(`critic/rules/ledger.py`, cited in `evidence/more6/report.md`). The colophon's figures are
+(`critic/rules/printed_ledger.py`, cited in `evidence/more6/report.md`). The colophon's figures are
 minted where the record is built, carried as keyed numbers, and merged into the plan's ledger
 (`flow/colophon_facts.py:200-214`, `_count`; `flow/book.py:166-169`).
 

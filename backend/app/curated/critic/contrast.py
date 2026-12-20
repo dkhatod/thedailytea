@@ -12,7 +12,7 @@ function from the critic's `Context` to the findings it earns:
   on the day the palette was written.
 - `stock_not_paper` refuses a Look whose cover and inner page print one ground (§6d).
 
-Nothing here re-derives a colour the plan can state: the tone is `flow/blocks.py`'s, the
+Nothing here re-derives a colour the plan can state: the tone is `flow/block_parts.py`'s, the
 palette is the style's. This is also why the reader's muted ink had to become a slot: while
 `Page.svelte` derives it, a rule here reads `ink` and passes 13.99:1 on a 4.34:1 mute.
 """
@@ -24,7 +24,7 @@ from app.curated.contracts.common import Reason, contrast_ratio, luminance
 from app.curated.contracts.page_plan import Palette
 from app.curated.contracts.style import Look, Style
 
-from .rules.base import Context, RuleRow
+from .rules.rule_finding import Context, RuleRow
 
 #: WCAG 1.4.3: the floor for text, and the floor a display size may take instead. A style
 #: states the paper's own numbers (`contracts/art.py`); these are the law's defaults, kept for

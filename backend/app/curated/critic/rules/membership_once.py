@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..reading import edition_candidates, edition_pool, printed
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 
 def once(ctx: Context) -> list[RuleRow]:

@@ -19,7 +19,7 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.critic.rules.base import Context
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.membership import once
 from app.curated.flow import compose
 from app.curated.probes.review import CORPUS, real_day_plans

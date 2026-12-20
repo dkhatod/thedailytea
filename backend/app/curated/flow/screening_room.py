@@ -35,7 +35,7 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .columns import Item
-from .pieces import block_item, item_words, picture_aspect
+from .column_items import block_item, item_words, picture_aspect
 
 #: The style's three program blocks. A second style states its own program words under the same
 #: names; the shape (a marquee, a numbered row) is the format's, the words are the style's.

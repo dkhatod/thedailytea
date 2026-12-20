@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 
-from .blocks import Part
-from .errors import FlowError
+from .block_parts import Part
+from .placement_errors import FlowError
 from .measure.block_layout import height_of
 from .page_primitives import _pixel
 

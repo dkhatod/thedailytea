@@ -19,7 +19,7 @@ from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut, break_lines
 
-from .errors import FlowError
+from .placement_errors import FlowError
 
 SKIPPED_ROLES = frozenset({"cover", "contents", "colophon"})
 

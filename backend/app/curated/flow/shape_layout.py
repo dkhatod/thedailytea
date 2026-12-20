@@ -21,10 +21,10 @@ from app.curated.contracts.page_plan import Palette, Primitive
 from app.curated.contracts.style import Block, Frame
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, Slots
+from .block_parts import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
-from .errors import FlowError
+from .placement_errors import FlowError
 from .measure.block_layout import RenderResult, height_of, render_primitives
 from .measure.type_column import (
     crop_findings,

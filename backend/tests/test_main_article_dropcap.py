@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from app.curated.flow.book import cuts_for
 from app.curated.flow.page_primitives import column_primitives
-from app.curated.flow.pieces import body_items
+from app.curated.flow.column_items import body_items
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts
 

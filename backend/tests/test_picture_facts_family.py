@@ -219,7 +219,7 @@ def test_the_three_real_hero_chrome_families_are_refused() -> None:
 def test_build_states_the_headshot_refusal_from_the_real_payload() -> None:
     """The consuming path records the headshot refusal, not just the classifier helper."""
     from app.curated.facts.build import build_facts
-    from app.curated.facts.types import StoredVersion
+    from app.curated.facts.adapter_types import StoredVersion
 
     corpus = json.loads((_local("corpus/real/live-2026-11-16.json")).read_text())
     raw = next(
@@ -255,7 +255,7 @@ def test_build_records_a_measured_refusal_from_one_classifier_call() -> None:
     """A kept void picture carries the refusal the classifier found, not a stale one."""
     from app.curated.contracts.picture_facts import PictureCapacity, facts_for
     from app.curated.facts.build import build_facts
-    from app.curated.facts.types import StoredVersion
+    from app.curated.facts.adapter_types import StoredVersion
 
     stale = facts_for(
         url="https://example.test/void.jpg",

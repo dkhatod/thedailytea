@@ -18,7 +18,7 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 if TYPE_CHECKING:
-    from ..blocks import BlockContext, Part
+    from ..block_parts import BlockContext, Part
 
 #: Lead heads are the only blocks whose caller may omit the frame's type scale.
 LEAD_HEAD_BLOCKS = frozenset({"lead-head", "lead-head-square", "lead-head-tall"})

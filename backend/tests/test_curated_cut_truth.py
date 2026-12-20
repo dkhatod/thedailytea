@@ -196,14 +196,14 @@ def test_f4_a_stubby_or_hopping_body_is_refused() -> None:
 def test_f5_one_uniform_preview_grid_has_no_picture() -> None:
     """An early end is followed by one grid: same blocks, same height, no orphan art."""
     from app.curated.flow import book as flow_book
-    from app.curated.flow import row
+    from app.curated.flow import makeup_row
     from app.curated.styles import load_style
 
     style = load_style()
     cuts = flow_book.cuts_for(style)
     ids = ["a", "b", "c"]
     items = [facts(identifier, minutes=5, words=200, ways=4) for identifier in ids]
-    grid = row.preview_grid(
+    grid = makeup_row.preview_grid(
         style,
         cuts,
         {item.item_id: item for item in items},

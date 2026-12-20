@@ -21,7 +21,7 @@ from .furniture.colophon import colophon_pages
 from .furniture.covers import covers_for, floor_family, lead_family
 from .furniture.head import _furnished
 from .more_entries import ledger_with, printed_ids
-from .pieces import src_key
+from .column_items import src_key
 from .plan_assemble import Edition
 from .route_pages import closing_pages as route_closing_pages
 

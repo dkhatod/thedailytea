@@ -13,7 +13,7 @@ from app.curated.contracts.facts import Entry
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.editor.desks import desk_for
 from app.curated.facts.adapters import anilist
-from app.curated.facts.types import StoredVersion
+from app.curated.facts.adapter_types import StoredVersion
 from app.curated.flow.composition_facts import entries_for, has_aired
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts

@@ -14,7 +14,7 @@ import pytest
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.facts import Picture, PictureBand, is_beacon
 from app.curated.facts.pictures import shape, sized
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.exhibit import FRAMES, Exhibit, plate
 from app.curated.flow.furniture.cover import _picture_block, cover_page

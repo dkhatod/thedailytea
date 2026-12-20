@@ -34,7 +34,7 @@ from app.curated.contracts.style import Style
 from app.curated.contracts.type_ground import visible_share
 
 if TYPE_CHECKING:
-    from .blocks import BlockContext
+    from .block_parts import BlockContext
 
 
 def context_picture(ctx: BlockContext) -> Picture | None:

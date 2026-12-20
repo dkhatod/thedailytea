@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.curated.critic.rules.base import Context
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.membership import once
 from app.curated.flow import compose
-from app.curated.flow.pieces import part_words
+from app.curated.flow.column_items import part_words
 from app.curated.flow.tempo import TEMPO_YIELD
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts

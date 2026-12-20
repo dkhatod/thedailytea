@@ -26,7 +26,7 @@ FormRoute form is an existing layout and that the critic becomes the one judge o
 template, form, cover and sequence.
 
 A fifth fact constrains the mechanism: form marks are stamped on plan primitives **after** the
-arrangement search (`flow/form_marks.py:136-152`, `services/curated_compose.py:258`). At this
+arrangement search (`flow/compile_form_marks.py:136-152`, `services/curated_compose.py:258`). At this
 base a form does not change the composed boxes, so today's rhythm score cannot tell two forms
 apart. A design that merely tries two forms and calls the existing judge would keep the first
 form every time.
@@ -53,7 +53,7 @@ form every time.
 
 4. **The cover is judged by cover checks, not by body checks.** The front-matter spread stays
    exempt from rhythm's dominance and fill rules, because a designed cover keeps air by intent
-   (`critic/rhythm.py:154,426`; design §15 "Known limits"). `critic/cover.py` reads the cover
+   (`critic/rhythm.py:154,426`; design §15 "Known limits"). `critic/cover_reading.py` reads the cover
    primitives and findings on the composed plan: the composer stated the layout and lead, one
    lead primitive dominates the cover (or the cover is a rundown), and the cover's picture is not
    printed again in the body. Air is never failed.
@@ -70,7 +70,7 @@ form every time.
    (design §15:1083-1084). The winner reason names the runner-up and the rank key that decided.
 
 7. **Form marks reach the judge.** The candidate's form marks are applied to its plan before it
-   is scored. `critic/form.py` reads one monumental, one crossing when called for, one resolved
+   is scored. `critic/form_reading.py` reads one monumental, one crossing when called for, one resolved
    fill or stated fallback, and one kicker. The five capabilities keep their one editor
    authority (amendment 15); the critic measures the printed record and does not choose a form
    element.

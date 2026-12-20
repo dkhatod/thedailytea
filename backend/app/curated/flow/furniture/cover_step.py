@@ -18,7 +18,7 @@ from typing import Any
 
 from app.curated.contracts.style import Style
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..measure.block_layout import height_of
 from .cover_air import band_px, gaps_below_head, glue_px
 

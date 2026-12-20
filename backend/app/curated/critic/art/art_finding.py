@@ -31,7 +31,7 @@ from app.curated.contracts.picture_facts import PictureFacts, of
 from app.curated.contracts.plates import body_pictures, printed_picture
 
 from ..geometry import Box, boxes_of
-from ..rules.base import Context, RuleRow
+from ..rules.rule_finding import Context, RuleRow
 
 #: The counts the judge states about a reading it could not take. A rule that measures
 #: nothing must say so: a pass over nothing is a lie (checklist 67).

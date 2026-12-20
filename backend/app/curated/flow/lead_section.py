@@ -16,11 +16,11 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, SectionDef, Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext
-from .errors import FlowError
+from .block_parts import BlockContext
+from .placement_errors import FlowError
 from .measure.block_layout import render
-from .pages.pages import Edition, place
-from .pieces import body_items, item_words
+from .pages.column_pour import Edition, place
+from .column_items import body_items, item_words
 from .versions import require_current_inputs
 
 

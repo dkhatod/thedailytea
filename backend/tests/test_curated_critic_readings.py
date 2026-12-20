@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from app.curated.contracts.common import Reason
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
-from app.curated.critic import cover, form
+from app.curated.critic import cover_reading, form_reading
 from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import page, picture, plan_of, text
 
@@ -87,8 +87,8 @@ def _cover_primitives() -> list[Primitive]:
 # --- the form reading -----------------------------------------------------------------
 def test_a_plan_with_no_forms_is_neutral() -> None:
     plan = _form_plan(text(74, 107, w=306, h=24, item_id="a"))
-    assert form.score(plan) == 1.0
-    assert form.findings(plan) == ()
+    assert form_reading.score(plan) == 1.0
+    assert form_reading.findings(plan) == ()
 
 
 def test_one_stamped_form_with_no_crossing_passes() -> None:
@@ -101,8 +101,8 @@ def test_one_stamped_form_with_no_crossing_passes() -> None:
             kicker="binge_drop",
         )
     )
-    assert form.findings(plan) == ()
-    assert form.score(plan) == 1.0
+    assert form_reading.findings(plan) == ()
+    assert form_reading.score(plan) == 1.0
 
 
 def test_a_second_monument_on_one_route_is_named() -> None:
@@ -115,8 +115,8 @@ def test_a_second_monument_on_one_route_is_named() -> None:
         ),
         _marked(text(74, 300, w=306, h=60, role="title", words="Two"), monumental=True),
     )
-    assert "form_monumental" in [row.code for row in form.findings(plan)]
-    assert form.score(plan) < 1.0
+    assert "form_monumental" in [row.code for row in form_reading.findings(plan)]
+    assert form_reading.score(plan) < 1.0
 
 
 def test_a_second_crossing_on_one_route_is_named() -> None:
@@ -130,7 +130,7 @@ def test_a_second_crossing_on_one_route_is_named() -> None:
         ),
         _marked(text(74, 300, w=306, h=60, role="title", words="Two"), cross=True),
     )
-    assert "form_crossing" in [row.code for row in form.findings(plan)]
+    assert "form_crossing" in [row.code for row in form_reading.findings(plan)]
 
 
 def test_a_form_with_no_fill_or_fallback_is_named() -> None:
@@ -141,7 +141,7 @@ def test_a_form_with_no_fill_or_fallback_is_named() -> None:
             kicker="binge_drop",
         )
     )
-    assert "form_fill" in [row.code for row in form.findings(plan)]
+    assert "form_fill" in [row.code for row in form_reading.findings(plan)]
 
 
 def test_a_form_with_no_kicker_is_named() -> None:
@@ -152,7 +152,7 @@ def test_a_form_with_no_kicker_is_named() -> None:
             fill_src="entry.picture",
         )
     )
-    assert "form_kicker" in [row.code for row in form.findings(plan)]
+    assert "form_kicker" in [row.code for row in form_reading.findings(plan)]
 
 
 def test_each_route_is_judged_on_its_own_marks() -> None:
@@ -172,27 +172,27 @@ def test_each_route_is_judged_on_its_own_marks() -> None:
             kicker="binge_drop",
         ),
     )
-    assert form.findings(plan) == ()
-    assert form.score(plan) == 1.0
+    assert form_reading.findings(plan) == ()
+    assert form_reading.score(plan) == 1.0
 
 
 # --- the cover reading ----------------------------------------------------------------
 def test_a_plan_with_no_cover_is_neutral() -> None:
     plan = plan_of([page(1, [text(74, 107, w=306, h=24, item_id="a")], role="body")])
-    assert cover.score(plan) == 1.0
-    assert cover.findings(plan) == ()
+    assert cover_reading.score(plan) == 1.0
+    assert cover_reading.findings(plan) == ()
 
 
 def test_a_cover_without_a_stated_layout_fails() -> None:
     plan = _cover_plan(_cover_primitives())
-    assert "cover_chosen" in [row.code for row in cover.findings(plan)]
-    assert cover.score(plan) < 1.0
+    assert "cover_chosen" in [row.code for row in cover_reading.findings(plan)]
+    assert cover_reading.score(plan) < 1.0
 
 
 def test_a_stated_cover_with_one_dominant_lead_passes() -> None:
     plan = _cover_plan(_cover_primitives(), _cover_reasons())
-    assert cover.findings(plan) == ()
-    assert cover.score(plan) == 1.0
+    assert cover_reading.findings(plan) == ()
+    assert cover_reading.score(plan) == 1.0
 
 
 def test_a_rival_block_that_outranks_the_stated_lead_is_named() -> None:
@@ -201,7 +201,7 @@ def test_a_rival_block_that_outranks_the_stated_lead_is_named() -> None:
         text(74, 600, w=646, h=400, role="title", item_id="rival", words="Another story"),
     ]
     plan = _cover_plan(primitives, _cover_reasons())
-    assert "cover_lead" in [row.code for row in cover.findings(plan)]
+    assert "cover_lead" in [row.code for row in cover_reading.findings(plan)]
 
 
 def test_a_cover_picture_printed_again_inside_is_named() -> None:
@@ -211,7 +211,7 @@ def test_a_cover_picture_printed_again_inside_is_named() -> None:
         _cover_reasons(),
         body=[page(2, [still], role="body")],
     )
-    assert "cover_unrepeat" in [row.code for row in cover.findings(plan)]
+    assert "cover_unrepeat" in [row.code for row in cover_reading.findings(plan)]
 
 
 def test_a_rundown_cover_needs_no_lead_reason() -> None:
@@ -219,7 +219,7 @@ def test_a_rundown_cover_needs_no_lead_reason() -> None:
         [text(74, 30, w=646, h=88, role="masthead", words="The Daily Tea")],
         (_reason("layout.cover_admissible", name="quiet", family="cover", match="quiet"),),
     )
-    assert cover.findings(plan) == ()
+    assert cover_reading.findings(plan) == ()
 
 
 def test_every_new_reason_code_has_a_style_sentence() -> None:

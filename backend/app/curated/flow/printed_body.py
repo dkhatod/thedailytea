@@ -15,7 +15,7 @@ from app.curated.typeset import Cut
 
 from .columns import Item
 from .keyed import Keyed
-from .pieces import body_items
+from .column_items import body_items
 
 
 def feature_body(

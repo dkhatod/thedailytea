@@ -23,8 +23,8 @@ from app.curated.typeset import Cut
 from ..runtime import memo as memo_mod
 from .page_primitives import item_primitives
 from .picture_moves import picture_treatment
-from .pieces import block_item, item_words
-from .row import fit_brief, preview_grid
+from .column_items import block_item, item_words
+from .makeup_row import fit_brief, preview_grid
 
 #: The label's height and the space under it: the hairline, the kicker, then the cells.
 LABEL_H_PX = 32

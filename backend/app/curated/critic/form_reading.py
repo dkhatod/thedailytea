@@ -1,6 +1,6 @@
 """The form reading: do the stamps on the drawn plan agree with themselves?
 
-`flow.form_marks` stamps five decisions on primitives the reader already draws. The composer
+`flow.compile_form_marks` stamps five decisions on primitives the reader already draws. The composer
 cannot judge its own form, so this module reads the marks after composition: one monumental
 per route, at most one crossing, a stated fill or its fallback, and a kicker. A plan with no
 marks is neutral — the reading has no form to judge. Failures are structured reasons, not
@@ -15,7 +15,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import PagePlan
 
-from .rules.base import RuleRow
+from .rules.rule_finding import RuleRow
 
 CHECKS = 4
 

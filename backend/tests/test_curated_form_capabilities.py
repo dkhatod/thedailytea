@@ -19,7 +19,7 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.editor.edition_plan import make_plan
 from app.curated.editor.route import require_form_reasons
 from app.curated.facts.pictures import sized
-from app.curated.flow.form_method import house_night
+from app.curated.flow.form_material import house_night
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 
@@ -120,7 +120,7 @@ def _primitives() -> list[Primitive]:
 
 def _compile(direction: Any, by_id: dict[str, ItemFacts], style: Any = None) -> list[Primitive]:
     try:
-        from app.curated.flow.form_marks import compile_form_marks
+        from app.curated.flow.compile_form_marks import compile_form_marks
     except (ImportError, AttributeError) as error:
         pytest.fail(f"the form-mark compiler is absent: {error}")
     form = direction.forms[0] if hasattr(direction, "forms") else direction
@@ -178,7 +178,7 @@ def test_capabilities_compile_to_existing_plan_marks() -> None:
     )
     assert any(mark.tint is not None for mark in marks)
     assert any(mark.kicker == "binge_drop" for mark in marks)
-    from app.curated.flow.form_marks import validate_form_marks
+    from app.curated.flow.compile_form_marks import validate_form_marks
 
     assert validate_form_marks(primitives) is None
 
@@ -269,7 +269,7 @@ def test_no_art_states_the_fallback_and_draws_no_frame() -> None:
 def test_second_monumental_is_refused() -> None:
     """Positive control: inject a second monumental mark and the plan is refused."""
     from app.curated.contracts.form_route import FormRouteError
-    from app.curated.flow.form_marks import validate_form_marks
+    from app.curated.flow.compile_form_marks import validate_form_marks
 
     plan, by_id = _watching()
     primitives = _compile(_direction(plan, by_id), by_id)
@@ -290,7 +290,7 @@ def test_second_monumental_is_refused() -> None:
 def test_second_crossing_is_refused() -> None:
     """Positive control: the same boundary for the one crossing."""
     from app.curated.contracts.form_route import FormRouteError
-    from app.curated.flow.form_marks import validate_form_marks
+    from app.curated.flow.compile_form_marks import validate_form_marks
 
     plan, by_id = _watching()
     primitives = _compile(_direction(plan, by_id), by_id)
@@ -381,7 +381,7 @@ def test_composed_plan_carries_the_marked_form() -> None:
     from app.curated.contracts.body_cut import HOUSE_RULE
     from app.curated.critic.rhythm import score
     from app.curated.flow import compose
-    from app.curated.flow.form_marks import apply_form_marks
+    from app.curated.flow.compile_form_marks import apply_form_marks
     from app.curated.styles import load_style
 
     style = load_style()

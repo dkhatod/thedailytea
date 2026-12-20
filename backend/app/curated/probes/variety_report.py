@@ -5,7 +5,7 @@ edition is from another. This command composes every edition the tree can compos
 fixture editions, then the owner's private days when `harness-local/corpus/real/` is
 here — and prints what the measure reads:
 
-    uv run python -m app.curated.probes.variety
+    uv run python -m app.curated.probes.variety_report
 
 One frame, because a signature is about what the edition says, not which box draws it.
 The table of repeats is the useful half: "the same cover shape on 9 of 14 days" is a

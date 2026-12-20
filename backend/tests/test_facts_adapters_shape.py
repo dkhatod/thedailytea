@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.curated.facts import build_facts
-from app.curated.facts.types import StoredVersion
+from app.curated.facts.adapter_types import StoredVersion
 from app.curated.facts.words import count_words
 
 

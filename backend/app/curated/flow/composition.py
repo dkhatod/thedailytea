@@ -30,10 +30,10 @@ from app.curated.contracts.style import Frame, Style
 from .composition_checks import with_furniture
 from .composition_facts import entries_for, items_for, token_for, values_for
 from .composition_types import Scene, Slots, item_scene_for, item_values, scene_for
-from .errors import FlowError
+from .placement_errors import FlowError
 from .form_compose import selected_recipe
-from .form_marks import compile_form_marks, validate_form_marks
-from .form_method import Arrangement, arrange, house_night
+from .compile_form_marks import compile_form_marks, validate_form_marks
+from .form_material import Arrangement, arrange, house_night
 from .form_primitives import _desk, _floors, _groups, band_height
 from .plan_assemble import palette_for_look
 from .route_item_pages import mark_batch_items

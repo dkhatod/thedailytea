@@ -6,7 +6,7 @@ import pytest
 
 from app.curated.contracts.facts import BodyBlock
 from app.curated.flow.immersive_plate import offer_plate
-from app.curated.flow.pieces import body_items
+from app.curated.flow.column_items import body_items
 from app.curated.flow.section_types import Section
 from tests.test_curated_page_end import CUTS, STYLE, _tail_after_a_break
 

@@ -21,7 +21,7 @@ from app.curated.contracts.palette import muted_ink
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .form_method import chord_of, house_night
+from .form_material import chord_of, house_night
 
 #: The drawn role that carries each named element. A numeral is a text primitive with
 #: an accent role, never a title or a second primitive type.

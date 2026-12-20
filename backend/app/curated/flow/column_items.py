@@ -30,12 +30,12 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
-from app.curated.contracts.titles import title_key
+from app.curated.contracts.title_key import title_key
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, Slots
+from .block_parts import BlockContext, Part, Slots
 from .columns import Item
-from .errors import FlowError
+from .placement_errors import FlowError
 
 # Re-exported: existing flow modules read the length labels from `pieces`.
 from .item_lengths import item_words as item_words
@@ -50,9 +50,9 @@ from .page_templates import BRIEF_BLOCK
 # Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
 # from here, and two in-flight lane patches touch those modules this week (r11 merge).
 from .picture_moves import apply_treatment
-from .pictures import picture_aspect as picture_aspect
-from .pictures import pictures_of as pictures_of
-from .pictures import src_key as src_key
+from .item_pictures import picture_aspect as picture_aspect
+from .item_pictures import pictures_of as pictures_of
+from .item_pictures import src_key as src_key
 from .table_part import table_items
 
 #: The style's column-item name for each kind of item the flow pours (page kit §7.3).
@@ -124,7 +124,7 @@ def body_items(
     # body's first heading — with the publication year dropped and the case folded — so the
     # page would set the title a second time under the card that already printed it (the
     # owner's r9 p15: "The Secret ThinkPad Powerbutton Code..." twice). Only a heading that is
-    # the title in the comparable form `contracts.titles` states is dropped; every other
+    # the title in the comparable form `contracts.title_key` states is dropped; every other
     # subhead is a word the source wrote and the paper prints.
     headline = title_key(facts.title)
     items: list[Item] = []

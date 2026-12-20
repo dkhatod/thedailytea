@@ -14,7 +14,7 @@ from app.curated.contracts.style import Frame
 
 from .piece import blocks_of
 from .rhythm import DOMINANCE
-from .rules.base import RuleRow
+from .rules.rule_finding import RuleRow
 
 LAYOUT_CODE = "layout.cover_admissible"
 LEAD_CODE = "editor.lead_eligible"

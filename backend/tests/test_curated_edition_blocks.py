@@ -19,10 +19,10 @@ from typing import Any
 
 import pytest
 
-from app.curated.flow.blocks import BlockContext, Part
-from app.curated.flow.furniture.words import previously_words
+from app.curated.flow.block_parts import BlockContext, Part
+from app.curated.flow.furniture.page_words import previously_words
 from app.curated.flow.measure.block_layout import render
-from app.curated.flow.pieces import item_words, length_label
+from app.curated.flow.column_items import item_words, length_label
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import load_editions, load_facts

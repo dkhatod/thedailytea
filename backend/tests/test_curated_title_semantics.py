@@ -1,7 +1,7 @@
 """A story title carries its meaning through the generic block renderer."""
 
 from app.curated.contracts.style import Block, Primitive
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.measure.block_layout import render
 from app.curated.styles import load_style

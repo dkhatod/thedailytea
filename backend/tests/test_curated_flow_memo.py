@@ -17,12 +17,12 @@ from typing import Any, cast
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.style import TypeScale
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.choices import Candidate
 from app.curated.flow.measure.block_layout import render
 from app.curated.flow.render_memo import _render_key
-from app.curated.flow.row import fit_brief
+from app.curated.flow.makeup_row import fit_brief
 from app.curated.runtime import memo as memo_mod
 from app.curated.styles import load_style
 from tests.curated_fixture import load_editions, load_facts

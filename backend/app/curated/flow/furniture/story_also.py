@@ -20,7 +20,7 @@ from app.curated.typeset import Cut
 from ..columns import Item
 from ..keyed import Keyed, joined, keyed
 from ..measure.fits import fit_words
-from ..pieces import block_item, gap
+from ..column_items import block_item, gap
 
 LABEL_BLOCK = "story-also"
 

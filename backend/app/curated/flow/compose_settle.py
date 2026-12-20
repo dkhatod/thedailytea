@@ -28,7 +28,7 @@ from app.curated.contracts.style import Style
 
 from . import budget, cut_trace
 from .choices import Composed, Variant
-from .errors import FlowError
+from .placement_errors import FlowError
 from .pages.page_keep import keeps_pages
 from .settle.settle_caps import _written_back
 from .settle.settle_ends import _depth, _fill_settled, _lower_to_paragraphs, _section_ends

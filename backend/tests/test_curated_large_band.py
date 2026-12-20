@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.curated.flow import band, pages
+from app.curated.flow import page_end_band, pages
 from app.curated.flow.book import cuts_for
 from tests.curated_editor_fixtures import edit, edition
 from tests.test_curated_edition_shape import STYLE, _second_consumer, _with_spares
@@ -15,7 +15,7 @@ from tests.test_curated_page_end import CUTS, _closing_paper, _line
 
 def _offer(frame_id: str, *, shape=None, ids=None):
     _, facts = _with_spares(STYLE, spares=12)
-    return band.choose_band(
+    return page_end_band.choose_band(
         STYLE,
         shape or STYLE.pages.shape("long"),
         frame_id,
@@ -40,7 +40,7 @@ def test_large_text_only_hole_has_a_measured_rows_offer(frame_id: str) -> None:
     assert choice.form == "rows"
     assert len(choice.stories) >= 4
     assert len(choice.stories) <= STYLE.pages.shape("long").band_max
-    assert choice.height_px + band.KICKER_AIR_PX + band.FOOT_AIR_PX <= 630
+    assert choice.height_px + page_end_band.KICKER_AIR_PX + page_end_band.FOOT_AIR_PX <= 630
 
 
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
@@ -90,7 +90,7 @@ def test_large_text_hole_prints_the_chosen_band_on_the_page(desk_id: str, frame_
 
 def test_form_reason_names_its_style_limits() -> None:
     shape = STYLE.pages.shape("long")
-    reason = band.form_reason("a0", 4, 0.63, "rows", "chosen", shape)
+    reason = page_end_band.form_reason("a0", 4, 0.63, "rows", "chosen", shape)
     row = next(form for form in shape.band_forms if form.name == "rows")
     assert reason.params["band_max"] == shape.band_max
     assert reason.params["rows"] == row.rows
@@ -148,7 +148,7 @@ def test_form_selection_measures_the_gap_above_a_foot_band(monkeypatch) -> None:
 
     def fitted(*args, form, **kwargs):
         height = 100 if form.anchor == "foot" else 400
-        return band.BandChoice(form.name, [], ("one",), height, anchor=form.anchor), ""
+        return page_end_band.BandChoice(form.name, [], ("one",), height, anchor=form.anchor), ""
 
     monkeypatch.setattr(band, "_fitted", fitted)
     choice, _ = _offer("a4", shape=shape)

@@ -11,7 +11,7 @@ style composed it on (`contracts/frame.py`, the same number the pour pours into 
 `page_content` reads). The test this instrument was written for used to fall back to a 1056 px
 literal while the A4 frame is 1123 px, so every share it computed was against a page 6 % shorter
 than the paper — the lenient direction, which hides a page rather than inventing one. There is
-no fallback here: a plan naming a frame the style lacks raises, as `critic.rules.base.Context.of`
+no fallback here: a plan naming a frame the style lacks raises, as `critic.rules.rule_finding.Context.of`
 does for the same lookup.
 
 The three measures of "empty", and which box each owns, are named in `page_air`'s docstring:

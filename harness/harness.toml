@@ -468,11 +468,11 @@ tests = [
 ]
 why = "loaded through the settle package attribute (settle.arrange) by flow/book.py and the walk tests; the lazy subpackage __init__ has no static import statement naming it"
 
-# probes/rhythm: a dev measure CLI (`python -m app.curated.probes.rhythm`) that scripts/measure.py
+# probes/rhythm: a dev measure CLI (`python -m app.curated.probes.rhythm_report`) that scripts/measure.py
 # reads to name the `spreads` reporter; no import statement names it, and test_measure asserts the
 # row's path and command from the tree.
 [[visibility.data_edges]]
-glob = "backend/app/curated/probes/rhythm.py"
+glob = "backend/app/curated/probes/rhythm_report.py"
 tests = [
   "scripts/tests/test_measure.py",
 ]

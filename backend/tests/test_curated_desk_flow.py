@@ -22,12 +22,12 @@ import pytest
 from app.curated.contracts.editorial import EditorialPlan, RundownMore
 from app.curated.contracts.facts import ItemFacts
 from app.curated.critic import check
-from app.curated.critic.rules.base import Context
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.membership import once
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
-from app.curated.flow.desks import detail, more
-from app.curated.flow.sections import build
+from app.curated.flow.desk_format import detail, more
+from app.curated.flow.edition_sections import build
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
@@ -333,7 +333,7 @@ def test_a_desk_prints_no_tail_line_and_the_end_panel_names_the_rest() -> None:
 def test_a_desks_tail_line_does_not_open_a_page_of_its_own() -> None:
     """One `source, N more` row is not a page: the live day's a4 p11 stood at fill 0.09.
 
-    A desk prints no tail line at all (`flow/desks.py::more`), so no page can stand on one: the
+    A desk prints no tail line at all (`flow/desk_format.py::more`), so no page can stand on one: the
     end panel names every source.
     """
     pool = _pool()

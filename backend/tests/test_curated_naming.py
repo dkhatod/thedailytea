@@ -44,33 +44,10 @@ REQUIRED_CURATED_CONTRACTS = {
 STAGES = ("contracts", "facts", "editor", "typeset", "flow", "critic", "styles")
 NON_STAGE_DIRS = {"probes", "runtime"}
 
-#: Duplicate module stems inside `backend/app/curated/` measured 2026-12-17. Shrink-only: a
-#: removal lowers this table in the same commit; a new duplicate needs a rename instead of a row.
 ALLOWED_DUPLICATE_STEMS: dict[str, int] = {
-    "band": 2,
-    "base": 2,
-    "blocks": 2,
-    "board": 2,
     "breaks": 2,
-    "cover": 2,
-    "desks": 2,
     "eligibility": 2,
-    "errors": 2,
-    "form": 3,
-    "form_marks": 2,
-    "lead": 2,
-    "ledger": 2,
-    "pages": 2,
-    "picture": 2,
-    "pictures": 2,
-    "renditions": 2,
-    "rhythm": 2,
-    "sections": 2,
-    "shapes": 2,
-    "titles": 2,
-    "types": 2,
-    "variety": 2,
-    "words": 2,
+    "form": 2,
 }
 
 #: Private `app.core` names a stage imports today: stage, module, names. Shrink-only.
@@ -149,8 +126,8 @@ def test_duplicate_module_stems_are_a_shrink_only_ratchet() -> None:
 def test_a_duplicate_stem_is_reported_with_both_paths() -> None:
     """The failure message names where the two files live, not only the stem."""
     stems = _duplicate_stems()
-    assert "band" in stems, "the measurement is looking at the wrong directory"
-    assert stems["band"] == ["facts/band.py", "flow/band.py"]
+    assert "eligibility" in stems, "the measurement is looking at the wrong directory"
+    assert stems["eligibility"] == ["contracts/eligibility.py", "editor/eligibility.py"]
     assert all(where for where in stems.values()), "a duplicate with no path is not actionable"
 
 

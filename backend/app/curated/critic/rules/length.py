@@ -2,7 +2,7 @@
 
 from app.curated.contracts.minutes import printed_reading_words
 
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 # Brysbaert (2019), the same reading rate used by the facts builder.
 READING_WORDS_PER_MINUTE = 238

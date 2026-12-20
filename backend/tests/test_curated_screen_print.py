@@ -228,7 +228,7 @@ def test_a_band_that_cannot_print_says_so_and_is_never_a_sliver() -> None:
     screen seated at one pixel. Every screen either prints at a size a reader can meet or the
     reason names it.
     """
-    from app.curated.flow.sheet import _board
+    from app.curated.flow.contact_sheet import _board
 
     # A box with room for no row at all, and twelve screens to seat: nothing can print whole.
     frames, _used, band = _board(

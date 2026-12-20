@@ -10,7 +10,7 @@
 
 The curated engine has one shape: a lead, features, notices, a rundown. The editorial plan
 (`backend/app/curated/contracts/editorial.py`) lists features in one reading order, and the style's
-sections (`flow/sections.py`) choose a section for a feature from its kind, mode and length. A paper cannot
+sections (`flow/edition_sections.py`) choose a section for a feature from its kind, mode and length. A paper cannot
 say "the news in short" and "what is on this week" in two different ways, and it cannot hold items that are
 not articles: the facts' `ItemKind` has no `event`, and the AllEvents plugin (`event@1`) is not read at all.
 

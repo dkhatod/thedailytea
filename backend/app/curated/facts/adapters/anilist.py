@@ -39,8 +39,8 @@ from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.entries import MEDIA_PREFIX, build_entries, relations_of
 from app.curated.facts.pictures import lead_picture, sized
-from app.curated.facts.shapes import declared, ranking
-from app.curated.facts.types import Draft, StoredVersion
+from app.curated.facts.shape_facts import declared, ranking
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.values import positive, text
 
 PLUGIN = "anilist"

@@ -9,7 +9,7 @@ from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.contracts.style import Frame, Style
-from app.curated.flow.blocks import Slots
+from app.curated.flow.block_parts import Slots
 from app.curated.flow.composition_facts import values_for
 
 #: Room the folio needs below the lowest band, in pixels (page kit §2).

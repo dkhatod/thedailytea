@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import AlsoLine, EditorialPlan
-from app.curated.critic.rules.base import Context
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.membership import once, printed
 from app.curated.editor import stories as story_rules
 from app.curated.editor.dedup import without_repeats

@@ -34,8 +34,8 @@ from app.curated.contracts.minutes import BACK_MATTER_SECTIONS
 from app.curated.contracts.page_plan import Page
 
 from ..geometry import HEAD_ROLES, Box, boxes_of, folio_band, head_band
-from ..rules.base import Context, RuleRow
-from .base import row
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import row
 
 #: Group stems the compositor stamps on the running head (`critic.piece.FURNITURE_GROUPS`
 #: names the same convention). A head is furniture by its stamp, not by its role, because a

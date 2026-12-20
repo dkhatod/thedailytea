@@ -17,7 +17,7 @@ from typing import Protocol
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame
 
-from .blocks import Part
+from .block_parts import Part
 from .measure.fits import FitCode, Growable, grow
 
 

@@ -82,7 +82,7 @@ the current fallback.
 
 The picture path is not a single model or a required sequence for every item:
 
-- Source adapters state available pictures and renditions. `curated/facts/renditions.py` and
+- Source adapters state available pictures and renditions. `curated/facts/picture_sizes.py` and
   `curated/flow/picture_width.py` help choose a file that can hold the requested placement.
 - `core/subject_mask.py` can measure a subject. `core/matte.py` handles a separate cut-out/matte
   operation. A subject location and a clean alpha plate are different facts.

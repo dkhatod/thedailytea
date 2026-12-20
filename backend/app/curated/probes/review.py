@@ -52,7 +52,7 @@ from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
 from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError, compose, cuts_for
-from app.curated.flow.errors import ExhibitPlateTooTall
+from app.curated.flow.placement_errors import ExhibitPlateTooTall
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.probes import bundle_facts, bundle_snapshot
 from app.curated.probes.day_source import (  # noqa: F401 - `measured_state` is the station's own surface

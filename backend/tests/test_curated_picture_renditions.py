@@ -156,7 +156,7 @@ def test_restating_one_form_keeps_the_facts_and_changes_the_file() -> None:
     restated = stated_at(still, FORMS[3])
     assert url_of(restated).endswith("/maxresdefault.jpg")
     assert restated.facts.capacity.px_w == 1280
-    assert restated.facts.renditions == still.facts.renditions, "the ladder survives the choice"
+    assert restated.facts.picture_sizes == still.facts.picture_sizes, "the ladder survives the choice"
 
 
 def test_a_youtube_still_states_the_four_documented_forms() -> None:
@@ -170,15 +170,15 @@ def test_a_youtube_still_states_the_four_documented_forms() -> None:
     }
     picture = video_still(payload, {"id": "abc"})
     assert picture is not None
-    forms = [(one.w_px, one.h_px) for one in picture.facts.renditions]
+    forms = [(one.w_px, one.h_px) for one in picture.facts.picture_sizes]
     assert forms == [(320, 180), (480, 360), (640, 480), (1280, 720)]
-    assert [one.url.rsplit("/", 1)[-1] for one in picture.facts.renditions] == [
+    assert [one.url.rsplit("/", 1)[-1] for one in picture.facts.picture_sizes] == [
         "mqdefault.jpg",
         "hqdefault.jpg",
         "sddefault.jpg",
         "maxresdefault.jpg",
     ]
-    assert picture.facts.renditions[1].content_box == (0.0, 0.125, 1.0, 0.875)
+    assert picture.facts.picture_sizes[1].content_box == (0.0, 0.125, 1.0, 0.875)
     assert url_of(picture).endswith("/mqdefault.jpg"), "the picture's own file is the smallest form"
 
 
@@ -203,7 +203,7 @@ def test_a_stated_list_of_sizes_wins_over_the_documented_forms() -> None:
     picture = video_still(payload, {"id": "abc"})
     assert picture is not None
     assert url_of(picture).endswith("/maxresdefault.jpg"), "a stated 16:9 still is kept as stated"
-    assert [(one.w_px, one.h_px) for one in picture.facts.renditions] == [(480, 360), (1280, 720)]
+    assert [(one.w_px, one.h_px) for one in picture.facts.picture_sizes] == [(480, 360), (1280, 720)]
 
 
 #: A Substack CDN address: the transform chain states the width it serves (`w_1456`).
@@ -261,11 +261,11 @@ def test_a_host_s_ladder_is_the_data_s_and_the_facts_state_it() -> None:
     """A cover states both sizes its host publishes, from the table (not from a host's name)."""
     picture = lead_picture({"image": {"url": ANILIST, "width": 230, "height": 326}})
     assert picture is not None
-    assert [(one.w_px, one.h_px) for one in picture.facts.renditions] == [
+    assert [(one.w_px, one.h_px) for one in picture.facts.picture_sizes] == [
         (230, 326),
         (460, 651),
     ]
-    assert picture.facts.renditions[1].url == ANILIST.replace("/cover/medium/", "/cover/large/")
+    assert picture.facts.picture_sizes[1].url == ANILIST.replace("/cover/medium/", "/cover/large/")
 
 
 def test_second_consumer_anilist_cover_takes_its_rendition_by_data() -> None:
@@ -356,7 +356,7 @@ def test_a_recorded_404_falls_back_to_the_next_size_and_states_it() -> None:
     }
     picture = video_still(payload, {"id": "abc"})
     assert picture is not None
-    offered_at = [one.url.rsplit("/", 1)[-1] for one in picture.facts.renditions]
+    offered_at = [one.url.rsplit("/", 1)[-1] for one in picture.facts.picture_sizes]
     assert "sddefault.jpg" not in offered_at, "a form that answered nothing is not offered"
     assert picture.facts.absent, "the facts keep what fell out, so the page can say why"
     picked = smallest_that_holds(picture, (600, 338), density=1.0)

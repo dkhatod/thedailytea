@@ -21,7 +21,7 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
-from ..errors import FlowError
+from ..placement_errors import FlowError
 from ..keyed import Keyed, joined, keyed
 from .desk_contents import quiet, quiet_sentence
 
@@ -141,7 +141,7 @@ def lead_words(
     dangling `page`, and an unfilled slot prints nothing at all. The import is local so this
     module never exposes a second `item_words` (the furniture's one home is `pieces`).
     """
-    from ..pieces import item_words
+    from ..column_items import item_words
 
     page = pages.get(lead.item_id)
     return {

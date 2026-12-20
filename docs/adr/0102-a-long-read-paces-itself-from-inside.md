@@ -49,7 +49,7 @@ least `LONG_READ_WORDS = 1200` printed body words, about two A4 pages at the pap
 
 A paced article's head plate has **one frame**, not three. The first of the article's own
 undrawn pictures prints across the frame; the article's other pictures print down its body,
-where the source set them (`flow/sections.py:206`, `:316`; `flow/exhibit.py:129-140`,
+where the source set them (`flow/edition_sections.py:206`, `:316`; `flow/exhibit.py:129-140`,
 `story_exhibit(frames=...)`).
 
 A one-frame plate takes the same measured path as a three-frame plate: the picture's own box
@@ -58,7 +58,7 @@ The picture keeps its own aspect and is never cropped to fill the page. The head
 the count it really draws: `[1]` for one frame (`flow/exhibit.py:371`).
 
 The body pictures print in the flow, at their own block, through the normal image path
-(`flow/pieces.py:168-175`, `_image_item` at `:517`). Nothing is moved to the head.
+(`flow/column_items.py:168-175`, `_image_item` at `:517`). Nothing is moved to the head.
 
 Tests: `test_curated_longread.py::test_the_head_plate_of_a_long_read_draws_one_frame`,
 `::test_a_one_frame_plate_draws_one_picture_across_the_frame`,
@@ -88,9 +88,9 @@ from and the words before that block (`facts/quotables.py:1-10`; window at
 The plan carries numbers, never the source's prose: `PullQuote` is a character span into the
 body block, plus `at_words` and `in_place` (`contracts/editorial.py:191-215`). Flow slices
 exactly those characters and prints them in the style's quote grammar
-(`editor/longread.py:169-189`, `pull_quote_of`; `flow/pieces.py:194-216`,
+(`editor/longread.py:169-189`, `pull_quote_of`; `flow/column_items.py:194-216`,
 `_pull_quote_items`). The paper writes no attribution the article did not state
-(`flow/pieces.py:200-208`).
+(`flow/column_items.py:200-208`).
 
 Tests: `test_curated_longread.py::test_a_quotation_inside_the_window_is_taken_whole`,
 `::test_a_long_quotation_gives_a_verbatim_span_inside_the_window`,
@@ -104,10 +104,10 @@ Tests: `test_curated_longread.py::test_a_quotation_inside_the_window_is_taken_wh
 Owner decision 23(c): an author's subhead gets display type and air. The air above stays the
 style's 24 px, so the head separates from the paragraph it answers. The air below grows from
 6 px to 12 px, so the head binds to the column that follows and does not crowd its last line
-(`flow/pieces.py:117-123`).
+(`flow/column_items.py:117-123`).
 
 This is a measured step, not a new block: the same `heading` block prints, with one `gap(12)`
-after it (`flow/pieces.py:115-123`). The re-pin evidence is the regenerated
+after it (`flow/column_items.py:115-123`). The re-pin evidence is the regenerated
 `frontend/src/lib/curated/fixtures/lead.json` and the covers digest, both in `f293871e`. No
 dedicated test names this gap; the fixture digest and the six open days' page count are the
 evidence (see open questions).

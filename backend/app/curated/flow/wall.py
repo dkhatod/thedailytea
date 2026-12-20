@@ -45,7 +45,7 @@ from .screen_furniture import CHANNEL_PX, MIN_TITLE_PX, cut_of, furniture, size_
 from .screen_furniture import at as place_at
 from .screen_picture import at as screen_at
 from .screen_picture import content_h
-from .sheet import _board
+from .contact_sheet import _board
 from .stills import envelope_aspect, still_of, survives, weight_of
 
 

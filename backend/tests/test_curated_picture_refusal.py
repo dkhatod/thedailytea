@@ -16,7 +16,7 @@ from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import VOID_CONTRAST_AT as CONTRACT_VOID_CONTRAST_AT
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
-from app.curated.flow.desks import has_still
+from app.curated.flow.desk_format import has_still
 from app.curated.flow.page_templates import TEMPLATES, by_name
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
@@ -169,7 +169,7 @@ def _bar(height: int, y_px: int = 0):
     """One measured part, at the height and the offset a test states."""
     import dataclasses
 
-    from app.curated.flow.blocks import Part
+    from app.curated.flow.block_parts import Part
 
     part = Part(
         type="rule",

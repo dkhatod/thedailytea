@@ -19,11 +19,11 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
-from ..desks import has_still
+from ..block_parts import Part
+from ..desk_format import has_still
 from ..measure.block_layout import height_of
 from ..pairing import pairing_items
-from ..pieces import item_words, src_key
+from ..column_items import item_words, src_key
 from . import cover_air, cover_cast, cover_head, cover_opening, cover_rundown, cover_step
 from .cover_air import above_folio, glue_px, one_band, quiet_air, to_the_foot
 from .cover_blocks import lead_block, type_cast
@@ -37,8 +37,8 @@ from .covers import (
     picture_block,
 )
 from .head import PageBox, cover_box
-from .page import Owner, blank, own, render, stack, written
-from .words import cover_words, fact, lead_words, section_of
+from .page_build import Owner, blank, own, render, stack, written
+from .page_words import cover_words, fact, lead_words, section_of
 
 #: Re-exported for the consumer tests that learned these names from `cover`.
 RUNDOWN_FILL_ROWS = cover_rundown.RUNDOWN_FILL_ROWS

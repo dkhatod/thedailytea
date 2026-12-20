@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .. import compose_page
-from ..blocks import Part
+from ..block_parts import Part
 from ..columns import Item, fill_column, spans_columns
 from ..measure.fits import share_gaps, share_px
 from ..page_primitives import column_primitives, outer_edges

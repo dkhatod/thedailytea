@@ -16,14 +16,14 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..measure.block_layout import height_of
-from ..pieces import item_words
+from ..column_items import item_words
 from .cover_air import breathe
 from .head import PageBox
-from .page import blank, own, render, stack, written
+from .page_build import blank, own, render, stack, written
 from .rows import first_rows
-from .words import cover_words, fact
+from .page_words import cover_words, fact
 
 #: The page map's key for the rundown (`flow.book.RUNDOWN`), which the cover names.
 RUNDOWN_KEY = "_rundown"

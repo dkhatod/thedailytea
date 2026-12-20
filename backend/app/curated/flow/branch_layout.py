@@ -23,7 +23,7 @@ from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from . import koma
-from .blocks import BlockContext, Part, leaf
+from .block_parts import BlockContext, Part, leaf
 from .column_widths import natural_part, widths_of
 
 

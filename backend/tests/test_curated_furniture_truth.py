@@ -24,8 +24,8 @@ from app.curated.flow import cuts_for
 from app.curated.flow.furniture.contents import contents_pages
 from app.curated.flow.furniture.desk_contents import ROOM_WHY, why
 from app.curated.flow.furniture.head import folio
-from app.curated.flow.furniture.page import render
-from app.curated.flow.furniture.words import count, edition_words, sitting_words
+from app.curated.flow.furniture.page_build import render
+from app.curated.flow.furniture.page_words import count, edition_words, sitting_words
 from app.curated.flow.keyed import Keyed
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts

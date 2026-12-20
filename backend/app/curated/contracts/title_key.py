@@ -4,7 +4,7 @@ A source does not state one headline the same way twice. One feed keeps the year
 first published ("... Back to Life (2007)"); another puts the author after a slash
 ("... Back to Life / sammatilda"); an article's own body opens with the H1 the title was cut
 from. The editor compares titles to decide that two items are one story (`editor.dedup`), and
-the pour compares an item's title with the body heading under it (`flow.pieces`). Both need the
+the pour compares an item's title with the body heading under it (`flow.column_items`). Both need the
 same form, and neither may import the other (the import contracts in `pyproject.toml`), so the
 form lives here, beside the contracts both already read.
 
@@ -12,7 +12,7 @@ form lives here, beside the contracts both already read.
 states around the headline — a trailing year in parentheses, which is no word of the headline,
 and a trailing "/ Author" whose name is the item's own creator. Case and whitespace fold.
 Every word of the headline stays, so two different stories stay different: a caller still needs
-a second fact before it deletes anything — `editor.dedup`'s stated summary, `flow.pieces`'s
+a second fact before it deletes anything — `editor.dedup`'s stated summary, `flow.column_items`'s
 same item.
 
 **Why this is not a title edit.** `facts.titles` rewrites the title the reader reads and records

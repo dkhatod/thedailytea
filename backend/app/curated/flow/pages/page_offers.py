@@ -4,7 +4,7 @@ A read that ends high leaves a hole. Before another story's band may take it, th
 in order: **balance** the read's last spread (a book typesetter's final-spread balance: move
 whole items from the penultimate page to the last, no word lost); the **article's own material**
 (an unprinted body picture, never forced: the crop rules refuse it or it prints at its own
-size); the **band** (the family in `flow/band.py`, within the edition's ration); and **designed
+size); the **band** (the family in `flow/page_end_band.py`, within the edition's ration); and **designed
 air** (the end mark set in a stated calm field, which is a choice the page states). Every offer
 leaves a `page_end.*` reason, so the strip and the colophon can say which one a page earned.
 """
@@ -24,7 +24,7 @@ from app.curated.typeset import Cut
 
 from ..exhibit_shots import printable
 from ..page_primitives import item_primitives
-from ..pieces import body_items, src_key
+from ..column_items import body_items, src_key
 
 #: The groups a story's own ink rides on a reading page.
 OWN_GROUPS = ("body:", "pull:", "caption:")

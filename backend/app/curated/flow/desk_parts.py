@@ -21,7 +21,7 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .blocks import SLOT, BlockContext
+from .block_parts import SLOT, BlockContext
 from .composition_effects import compile_effects
 from .composition_facts import series_cover
 from .cut_tables import cuts_for

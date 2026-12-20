@@ -28,7 +28,7 @@ from .compose_page import PageFiller
 from .crown import CrownedFiller
 from .desk_ids import desk_item_ids as _desk_item_ids
 from .desk_words import section_id
-from .desks import (
+from .desk_format import (
     DESK_BLOCK_PX,
     GROUP_GAP_PX,
     DeskPlan,
@@ -37,16 +37,16 @@ from .desks import (
     listed,
     returned_rows,
 )
-from .desks import more as desk_more
-from .desks import opener as desk_opener
-from .desks import rows as desk_rows
-from .errors import FlowError
+from .desk_format import more as desk_more
+from .desk_format import opener as desk_opener
+from .desk_format import rows as desk_rows
+from .placement_errors import FlowError
 from .feature_sections import _article, _lead, _ordered
-from .pieces import block_item, gap, item_words
+from .column_items import block_item, gap, item_words
 from .reading_front import reading_front
-from .row import meta_words
+from .makeup_row import meta_words
 from .section_types import SECTION_ARTICLE, Built, Offers, make_section
-from .sections import _flush_notices, _mixed, _notices, _place
+from .edition_sections import _flush_notices, _mixed, _notices, _place
 from .template_offers import filler_for, opens
 
 

@@ -22,7 +22,7 @@ import pytest
 
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.flow import compose
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture import cover_air
 from app.curated.styles import load_style

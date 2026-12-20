@@ -15,10 +15,10 @@ import pytest
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
 from app.curated.facts.pictures import sized
-from app.curated.flow import sections
+from app.curated.flow import edition_sections
 from app.curated.flow.book import compose
 from app.curated.flow.exhibit import Exhibit, story_exhibit, suite_exhibit
-from app.curated.flow.pieces import src_key
+from app.curated.flow.column_items import src_key
 from app.curated.flow.section_types import Section
 from app.curated.flow.suite_row import suite_head
 from app.curated.styles import load_style
@@ -46,7 +46,7 @@ def _picture(n: int) -> Picture:
 
 
 def _built(edition: str, facts) -> list[Section]:
-    return sections.build(
+    return edition_sections.build(
         STYLE,
         _plan(edition),
         facts,

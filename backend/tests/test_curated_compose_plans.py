@@ -141,7 +141,7 @@ def test_a_refusal_names_its_stage_and_carries_no_prose() -> None:
 
 
 def test_exhibit_refusal_has_a_specific_safe_reason() -> None:
-    from app.curated.flow.errors import ExhibitPlateTooTall, FlowError
+    from app.curated.flow.placement_errors import ExhibitPlateTooTall, FlowError
 
     reason = CuratedFailure("compose", ExhibitPlateTooTall("private text")).reason
     assert reason == {

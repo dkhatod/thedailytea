@@ -1,6 +1,6 @@
 """The page-end band chooser: every viable form measured, the least air kept.
 
-Split out of `flow/band.py` (which sat at its recorded budget) so choosing and rendering stay
+Split out of `flow/page_end_band.py` (which sat at its recorded budget) so choosing and rendering stay
 two small modules; `band.py` imports `choose_band` back and `page_end` reads it there.
 """
 
@@ -15,7 +15,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .band import KICKER_AIR_PX, BandChoice, _fitted, _refusal
+from .page_end_band import KICKER_AIR_PX, BandChoice, _fitted, _refusal
 from .band_reason import form_reason
 from .picture_moves import picture_treatment
 

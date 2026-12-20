@@ -31,8 +31,8 @@ became:
 
 | what the code assumes | where |
 |---|---|
-| the page's column count is the frame's | `flow/pages/pages.py:106,112,129`; `pour/pour.py:92`; `critic/grid.py:199` |
-| the first column's width is *the* column width | `flow/furniture/more.py:216,464,526`; `flow/furniture/colophon.py:101,252`; `flow/main_article.py:123`; `flow/lead.py:58`; `flow/book.py:337` |
+| the page's column count is the frame's | `flow/pages/column_pour.py:106,112,129`; `pour/pour.py:92`; `critic/grid.py:199` |
+| the first column's width is *the* column width | `flow/furniture/more.py:216,464,526`; `flow/furniture/colophon.py:101,252`; `flow/main_article.py:123`; `flow/lead_section.py:58`; `flow/book.py:337` |
 | a page that needs one column **forges a frame** | `flow/furniture/more.py:92` — `frame.model_copy(update={"columns_px": [frame.content_px], "gutter_px": 0})` |
 | a page needing a new width for a whole section states `Section.width_px` (one width, one column) | `pour/pour_section.py::_columns_of`, swapped in per section |
 | a band spans at most the frame's columns | `contracts/rules.py:114`; `flow/openers.py:55-57` |
@@ -77,7 +77,7 @@ it is filling.**
    field a `Section` already has at `contracts/rules.py:114`).
 3. **The pour takes a grid.** `_Pour.column_widths` becomes `_Pour.grid: Grid`, set by the caller
    per region (`pour.band(band)`), and `_Pour.column_x(index)` reads the grid it holds
-   (`flow/pages/pages.py:129` already does the arithmetic — moves to `Grid`). `Section.width_px`
+   (`flow/pages/column_pour.py:129` already does the arithmetic — moves to `Grid`). `Section.width_px`
    and `more.py`'s forged frame both become a band with one column: **they are deleted, not
    kept**.
 4. **The grid is style data, and it is validated by one rule.** A style row states the frame's

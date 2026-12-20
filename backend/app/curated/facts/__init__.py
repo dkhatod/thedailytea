@@ -13,6 +13,6 @@ from __future__ import annotations
 
 from .adapters import ADAPTERS
 from .build import build_facts
-from .types import Draft, FactsError, StoredVersion
+from .adapter_types import Draft, FactsError, StoredVersion
 
 __all__ = ["ADAPTERS", "Draft", "FactsError", "StoredVersion", "build_facts"]

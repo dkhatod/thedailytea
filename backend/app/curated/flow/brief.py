@@ -1,6 +1,6 @@
 """The brief: how many of an item's own whole sentences fit a cell, and never mid-sentence.
 
-Split out of `flow/row.py` (which sat at its recorded budget) so the sentence cut and its
+Split out of `flow/makeup_row.py` (which sat at its recorded budget) so the sentence cut and its
 request memo stay one small module; `row.py` imports `fit_brief`, `_lines` and `_sentences`
 back, so its preview grid and every caller that learned them there are unchanged.
 """
@@ -64,8 +64,8 @@ def _fit_brief(
     type_scale: TypeScale | None,
     lines: int,
 ) -> str:
-    from .pieces import item_words
-    from .row import echoes_title
+    from .column_items import item_words
+    from .makeup_row import echoes_title
 
     text = str(item_words(style, item)["item.brief"])
     if echoes_title(text, item.title):
@@ -102,7 +102,7 @@ def _lines(
     width: int,
     type_scale: TypeScale | None,
 ) -> int:
-    from .row import _render
+    from .makeup_row import _render
 
     parts = _render(style, cuts, "row-cell-brief", {"item.brief": text}, item, width, type_scale)
     return max((len(part.lines) for part in parts), default=0)

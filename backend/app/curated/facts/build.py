@@ -54,7 +54,7 @@ from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
 from .titles import creator_id, trim_title
-from .types import Draft, FactsError, StoredVersion
+from .adapter_types import Draft, FactsError, StoredVersion
 from .values import text
 from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
 

@@ -13,7 +13,7 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, FormTokenValues, RouteSelection
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
-from app.curated.flow.blocks import Slots
+from app.curated.flow.block_parts import Slots
 from app.curated.flow.form_primitives import (
     PAPER_NAME,
     _desk,

@@ -131,7 +131,7 @@ from .piece import (  # noqa: F401 -- `contested` and `entry_of` are re-exported
     entry_of,
     equals,
 )
-from .rules.base import RuleRow, _row
+from .rules.rule_finding import RuleRow, _row
 
 #: How many times larger the dominant block must be than the next one.
 DOMINANCE = 1.8
@@ -643,7 +643,7 @@ def score(plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()) -> 
     still-heavy pair costs a tie and never a passing spread (the failing reading was measured
     and rejected: it collapsed the corpus, `evidence/r10-lane4/handoff.md`).
     """
-    from . import checks, cover, form, sequence
+    from . import checks, cover_reading, form_reading, sequence
 
     score_of = checks.score
     measured = rhythm(plan, frame=frame)
@@ -655,8 +655,8 @@ def score(plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()) -> 
         -measured.hole_penalty,
         -measured.zigzag_penalty,
         -measured.counter_penalty,
-        form.score(plan),
-        cover.score(plan, frame),
+        form_reading.score(plan),
+        cover_reading.score(plan, frame),
         -sequence.cost(plan),
         *(
             score_of(plan, axis.checks)

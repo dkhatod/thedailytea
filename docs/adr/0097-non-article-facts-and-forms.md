@@ -34,7 +34,7 @@ Measured at `788135a5` on the open corpus and the Showcase lane's synthetic prob
   and a source label, with no time and no venue.
 - The live day's two episodes carry no typed payload keys; the adapter parses series, number and
   total from the title and sentence. One has a total. Neither prints.
-- `flow/pieces.py:328` formats `item.time` with `strftime("%H:%M")` on an aware UTC instant.
+- `flow/column_items.py:328` formats `item.time` with `strftime("%H:%M")` on an aware UTC instant.
   No zone prints beside it.
 - The watch front is a hero still plus tiles. It is the strongest non-article page in the paper;
   a change must keep its grammar, not replace it with a text list.

@@ -26,8 +26,8 @@ from app.curated.contracts.type_ground import visible_share
 
 from ..geometry import Box, boxes_of
 from ..piece import TITLE_ROLES
-from ..rules.base import Context, RuleRow
-from .base import picture_record, pictures_under, row, words_of
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import picture_record, pictures_under, row, words_of
 
 #: The primitive types that print a word over art: the title and the numeral are the two the
 #: law names ("It darkens the sky behind the type, never the figure").

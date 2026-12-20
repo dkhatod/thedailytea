@@ -28,7 +28,7 @@ from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.contracts.style import Style
-from app.curated.critic.rules.base import Context
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.space import room
 from app.curated.flow.pages.page_air import law_share, unstated_air
 from app.curated.flow.pages.page_end_hole import page_holes, unserved

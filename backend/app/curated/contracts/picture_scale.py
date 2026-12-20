@@ -160,7 +160,7 @@ def fit_width(
 ) -> int:
     """The widest a picture may draw at `shrink` without passing `limit`.
 
-    The same rounding as `flow.blocks._picture` is used for height, so a box measured
+    The same rounding as `flow.block_parts._picture` is used for height, so a box measured
     here cannot become an upscale one step later.
     """
     if width < 1 or shrink <= 0 or limit <= 0:

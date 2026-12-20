@@ -11,7 +11,7 @@ import re
 
 from ..geometry import TOLERANCE_PX
 from ..reading import LIST_GROUPS, words_of
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 from .cover_lead import leadrepeat as leadrepeat
 from .measure import measure_off as measure_off
 

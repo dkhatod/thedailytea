@@ -14,7 +14,7 @@ from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import BatchRange, Entry
 from app.curated.contracts.form_route import RouteSelection
 from app.curated.facts.adapters import anilist
-from app.curated.facts.types import StoredVersion
+from app.curated.facts.adapter_types import StoredVersion
 from app.curated.flow.composition_facts import entries_for
 from app.curated.flow.form_primitives import _desk, _meta
 from app.curated.styles import load_style

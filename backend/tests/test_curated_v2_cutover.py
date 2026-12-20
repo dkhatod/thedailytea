@@ -9,7 +9,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.editor.edition_plan import make_plan
 from app.curated.editor.types import Edition
 from app.curated.flow.book import compose
-from app.curated.flow.lead import compose_lead
+from app.curated.flow.lead_section import compose_lead
 from app.curated.styles import load_style, merge_fragment
 from app.services.composer_record import ComposerBindingError, check_binding
 from tests.curated_fixture import load_editions, load_facts

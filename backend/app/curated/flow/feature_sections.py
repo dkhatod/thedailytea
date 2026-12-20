@@ -22,11 +22,11 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
-from .blocks import BlockContext, is_video
+from .block_parts import BlockContext, is_video
 from .columns import Item
 from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
-from .errors import FlowError
+from .placement_errors import FlowError
 from .exhibit import FRAMES, story_exhibit, story_head
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
@@ -38,7 +38,7 @@ from .openers import (
     opener_span_px,
 )
 from .pairing import pairing_items
-from .pieces import (
+from .column_items import (
     _image_item,
     block_item,
     box_of,
@@ -53,8 +53,8 @@ from .pieces import (
 from .printed import PrintedIds
 from .printed_body import feature_body
 from .printed_body import label as cut_label
-from .returned import hand_back, return_also, return_pairing
-from .row import preview_grid
+from .returned_pairings import hand_back, return_also, return_pairing
+from .makeup_row import preview_grid
 from .section_types import (
     SECTION_ARTICLE,
     SECTION_LEAD,

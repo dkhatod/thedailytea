@@ -16,7 +16,7 @@ import re
 
 from app.curated.contracts.common import Reason
 
-from .base import Context, RuleRow
+from .rule_finding import Context, RuleRow
 
 #: Every code this one rule emits. The rule is registered as `number_disagrees`, but its rows
 #: name the lie (a count that lost its key, a zero cell, a wordless minute), so a caller that

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, fields
 
 from .compose_page import PageFiller
 from .page_templates import CROWN, Frame
-from .row import MAX_BRIEF_LINES
+from .makeup_row import MAX_BRIEF_LINES
 from .spine import Measured
 
 

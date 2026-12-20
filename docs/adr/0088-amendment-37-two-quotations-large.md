@@ -12,7 +12,7 @@
 `harness-local/evidence/edition-reel/latest/day-2026-12-01-a4.png` (a4, 41 pages, engine
 `05a42ac2`) prints **eleven** display quotes for one story, `ae884000…` ("Everything is Awesome",
 a Substack testimony), across pages 24 to 29: 3 + 3 + 2 + 2 + 1. Every one of the source's
-eleven `<blockquote>`s was promoted: `flow/pieces.py` prints a `quote` body block through the
+eleven `<blockquote>`s was promoted: `flow/column_items.py` prints a `quote` body block through the
 style's `quote-block` (rule, 22 px text, rule), and the pour had no rule about how many.
 
 Each display quote carries 24 px above and 12 px below and may not break, so a quote-dense story

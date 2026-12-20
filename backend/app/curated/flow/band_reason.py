@@ -1,6 +1,6 @@
 """The band's structured reasons: the form chosen or skipped, and the band not placed.
 
-Split out of `flow/band.py` (which sat at its recorded budget); `band.py` imports
+Split out of `flow/page_end_band.py` (which sat at its recorded budget); `band.py` imports
 `form_reason` back so `page_end` and the band read one owner.
 """
 

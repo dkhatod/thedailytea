@@ -19,9 +19,9 @@ from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body import cleaned
 from app.curated.facts.breaks import state_breaks
 from app.curated.facts.pictures import photo_key
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 from app.curated.flow.book import cuts_for
-from app.curated.flow.pieces import body_items
+from app.curated.flow.column_items import body_items
 from app.curated.styles import load_style
 
 A = "https://photos.test/section-a.jpg"

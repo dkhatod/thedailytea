@@ -27,7 +27,7 @@ from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut, Line, break_lines, widest_piece_px, width_px
 
-from .blocks import Part
+from .block_parts import Part
 from .columns import Item
 from .measure.block_layout import height_of
 from .measure.block_text import _half_up

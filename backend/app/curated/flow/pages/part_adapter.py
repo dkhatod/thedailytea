@@ -23,7 +23,7 @@ from dataclasses import replace
 
 from app.curated.contracts.page_plan import Primitive
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..columns import Item
 from ..draw import Drawn
 

@@ -52,8 +52,8 @@ from .desk_compositions import (
     offers_of,
     page_budget,
 )
-from .form_marks import compile_form_marks
-from .form_method import house_night
+from .compile_form_marks import compile_form_marks
+from .form_material import house_night
 from .plan_assemble import palette_for_look
 
 #: The furniture a page keeps when a form draws over it: its folio and its credit line.
@@ -579,7 +579,7 @@ def _direction_of(
 
     A page a composition drew is a department's page, so it carries that department's marks. A
     desk no route speaks for (a second paper's shape, a style without routes) falls back to the
-    incumbent's direction, which is the paper's own hand (`flow/form_marks.py::apply_form_marks`
+    incumbent's direction, which is the paper's own hand (`flow/compile_form_marks.py::apply_form_marks`
     states the same rule for a page no desk owns).
     """
     if editorial is None:

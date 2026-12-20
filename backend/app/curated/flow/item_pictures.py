@@ -1,6 +1,6 @@
 """The pictures an item prints, and the shape each one draws in.
 
-Split out of `flow/pieces.py` (r11 merge, Direction5 took that file 12 lines past its
+Split out of `flow/column_items.py` (r11 merge, Direction5 took that file 12 lines past its
 ceiling): a column's items are one responsibility, and *which* pictures an item has, in what
 order, and how tall each draws is another. Nothing here chooses a size or a gap; the numbers
 a full-width picture reads are the picture's own, as the facts measured them.
