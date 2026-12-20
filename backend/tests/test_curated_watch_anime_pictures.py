@@ -135,9 +135,11 @@ def test_the_anime_fallback_prints_a_cover_for_every_item_with_a_picture(name: s
     covered = [
         one
         for one in anime.item_ids
-        if one in facts and facts[one].picture is not None and refusal_of(facts[one]) is None
+        if one in facts
+        and facts[one].picture is not None
+        and bool((facts[one].picture.url or "").strip())
     ]
-    assert len(covered) == 15, f"{name} {frame}: {len(covered)} usable Anime covers, expected 15"
+    assert len(covered) == 15, f"{name} {frame}: {len(covered)} Anime covers, expected 15"
     pictures = [
         (page.n, one)
         for page in _pages(plan, "anime")

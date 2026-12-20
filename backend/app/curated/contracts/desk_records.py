@@ -57,6 +57,9 @@ class FormatSpec(CuratedModel):
     #: The block that opens a department with its dominant piece, and its narrow-frame form.
     module_block: str = Field(default="second-module")
     module_block_narrow: str = Field(default="second-module-narrow")
+    #: The typed facts that make a programme desk's item a card still: a watch_grid whose
+    #: material matches these prints its pictures as grid cards, not the Screening Room slate.
+    card_when: tuple[FormPredicate, ...] = ()
     #: A typed fact path the rows group under, with the words its head prints. Absent means
     #: the rows keep the order the plan already gave them.
     group_by: str | None = None
@@ -473,6 +476,14 @@ def validate_formats(rows: Mapping[str, FormatSpec]) -> None:
                 allowed=sorted(ROW_PATHS),
                 fix="Name a typed fact path the rows may group under.",
             )
+        for predicate in spec.card_when:
+            if predicate.path not in ROW_PATHS:
+                raise DeskRecordError(
+                    key=f"formats[{run!r}].card_when.path",
+                    problem=f"unknown fact path {predicate.path!r}",
+                    allowed=sorted(ROW_PATHS),
+                    fix="Name a typed fact path the card material states.",
+                )
     missing = sorted(set(FORMAT_IDS) - set(rows))
     if missing:
         raise DeskRecordError(

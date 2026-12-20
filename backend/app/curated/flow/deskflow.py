@@ -168,7 +168,7 @@ def build_desks(state: Built) -> None:
                         after_form=True,
                     )
             elif format_spec(state.style, desk).body_shape == "program" and not _card_stills(
-                state, ids
+                state, desk, ids
             ):
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one
@@ -368,16 +368,29 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     state.returned = [one for one in state.returned if one not in printed]
 
 
-def _card_stills(state: Built, ids: list[str]) -> bool:
+def _card_stills(state: Built, desk: DeskPlan, ids: list[str]) -> bool:
     """Whether the desk's material offers usable cover art a watch-grid card draws.
 
-    The question is the material's, read once from the facts: an episode's portrait cover
-    is a card on the grid; a landscape still takes the marquee and the slate, and a refused
-    or pictureless day keeps the Screening Room the programme tests pin.
+    The question is the material's, read once from the facts and the format's own
+    `card_when` predicates: an episode's portrait cover is a card on the grid; a video's
+    still takes the marquee and the slate, and a refused or pictureless day keeps the
+    Screening Room the programme tests pin.
     """
-    return any(
-        one in state.facts and screening_room.card_still(state.facts[one]) for one in ids
-    )
+    from app.curated.contracts.form_route import passes_predicate, resolve_fact
+
+    spec = format_spec(state.style, desk)
+    if not spec.card_when:
+        return False
+    for item_id in ids:
+        item = state.facts.get(item_id)
+        if item is None or not screening_room.card_still(item):
+            continue
+        if all(
+            passes_predicate(one, resolve_fact(one.path, [item], tuple(item.entries)))
+            for one in spec.card_when
+        ):
+            return True
+    return False
 
 
 def _stocked(state: Built, desk: DeskPlan) -> bool:

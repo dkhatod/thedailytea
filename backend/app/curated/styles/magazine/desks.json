@@ -35,7 +35,14 @@
    "costs_minutes": false,
    "rows_across": 3,
    "printed_minutes": false,
-   "body_shape": "program"
+   "body_shape": "program",
+   "card_when": [
+    {
+     "path": "facts.kind",
+     "op": "eq",
+     "value": "episode"
+    }
+   ]
   },
   "watch_channels": {
    "row_block": "watch-grid-cell",
@@ -1438,7 +1445,8 @@
       "timecode": false,
       "size_floor": 0.4,
       "caption_px": 36,
-      "strip_px": 32
+      "strip_px": 32,
+      "channel_word": "{name}"
      }
     }
    ],

@@ -1,32 +1,22 @@
-# STATE — lane/watching-native-title-1-pass2
+# STATE — lane/curated-watching-anime-pictures-1
 
-- Base lane/watching-native-title-1 @ 46893505f in /tmp/wt-wnt1p2; corpus present. Skip OptMem.
-- Phone spine blocker fixed (root causes: `flow/desk_parts.py::_render` omitted
-  `type_scale=frame.type_scale`; `flow/measure/block_text.py::_vertical` re-derived `line_px` per step
-  and decayed the leading ratio): page parts carry the frame's type cell; vertical width-fit
-  recomputes `line_px` from the stated ratio with a `ceil(size_px)` floor.
-- Measured: A4 unchanged 44.0/54.0 w44 h594/648; phone 22.0/27.0 w22 h297 and 21.5/26.0 w22 h312 on
-  both refetched nights; no vertical has `line_px < size_px`. Rendered 100 % (page_png, node_modules
-  APFS-cloned from /tmp/wt-db1 after lock sha match): both nights a4 p39/40, phone p63/64 (n1) and
-  p66/67 (n2); pixel analysis 0 ink rows outside any glyph cell, min gap 15/17 rows A4, 7/8 phone.
-- Owner visual addition fixed: `flow/desk_forms.py::_draw` no longer replaces a desk page when a
-  chosen procedure draws nothing (Anime `page.atelier` plate -> `plate.unavailable` on live-2026-11-16);
-  keeps the desk's own page + states reasons, drops inserted blank pages; dead `_cap`/`pages_of`
-  deleted so desk_forms stays 619/619. New `test_curated_desk_page_content.py`: red 8 failed 45.06 s,
-  green 8 passed 48.07 s. live-2026-11-16-refetched a4 p27 now 66 primitives / 15 anime items (was
-  3 / 0), phone p52 29 / 7 (was 3 / 0); page counts unchanged (live 37/67; refetched 35/66).
-  `page_hashes --check` 6/6; `page_compositions_baseline.py --write` byte-identical.
-- Proofs/tests: page_parts 20 + page_compositions 7 + desk_page_content 8 = 35 passed 179.09 s;
-  related 40 passed 7.12 s + 35 passed 376.57 s (3 heavy captured_days deselected); focused owning
-  group (before empty-page fix) 100 passed 417.48 s; both phone mutations red (drop type_scale ->
-  phone 40/49; old leading loop -> phone 22/16). Tracked writer
-  `backend/tests/page_compositions_baseline.py --write` (36.8 s, byte-identical; budget 295->273).
-- Followups: pass1 worklog metadata fixed (tip 46893505f, 27 files, 13 python files) + pass2
-  correction; docs decisions/style-authoring/composition-engine updated (Provisional narrowed to art
-  judgement).
-- Checks: verify-static-changed BASE=46893505f green (5 python files); static_delta PASS; seam 2
-  curated checks passed; sizes whole tree 0 over budget; comments 0 unmarked; context_map green;
-  rederive every pin matches; log-lint 0 red; tip-audit 97/98 (lander suite receipt only), 0/4 walls
-  stale; verify-changed plan 245 files (honest gap; owning run directly); trial merges: land-79
-  clean, band lanes conflict only 4 derived/STATE, debloat B pass3 conflicts 8 product files + tests/docs.
-- Next command: review (watching-native-title-1-pass2); no merge/push.
+- Base lane/watching-native-title-1-pass2 @ 16b2cecfc in /tmp/wt-wap1; corpus present; skip OptMem.
+- Product fixes on tree (committed): Watching watch_grid matches style format `card_when` (facts.kind
+  eq episode) and a usable portrait still -> new `card_grid` template (Band CELL/CELL, watch-grid-cell
+  picture 260-306) instead of Screening Room slate; phone keeps card stills open (PageFiller._close
+  skips `Template.keeps_stills` items). Anime: new measured path `plan.form_direction`; page.atelier
+  needs direction true, new page.covers wall (direction false, covers wall spec) prints 15 pictures
+  on undirected live nights; refetched nights keep atelier.
+- Measured live-2026-11-16 a4: Watching p30 2 items/2 pics slack 318 (was p30/p31 1 item each,
+  0 pics, slack 727/849); Anime p29 15 pics/15 items slack 234 (was 66 prims 0 pics); a4 36 pages
+  (was 37), phone 65 (was 67). live-refetched: a4 34/phone 64, Watching 2 pics, Anime 15 pics.
+  day-12-01-refetched unchanged 45/79, atelier p31 still 5 pics.
+- New test backend/tests/test_curated_watch_anime_pictures.py: 10 passed 69.36 s (red mutations:
+  card_still False -> 0 pictures for 2 items; old sparse anime path -> 12/15 covers missing).
+- Existing green so far: desk_page_content + watch_program + watching_aired + anime_route + anime_look
+  + page_parts 66 passed except watch_program portrait fixed by card_when (watch_program 7 passed).
+- Next: run page_hashes --check, baseline writer --write, spine/template/desk_truth/anime tests,
+  render page_png live-2026-11-16 a4+phone --fetch-pictures, then docs/context/walls/rederive/checks.
+- Docs: docs/decisions.md (two 20 Dec entries), docs/style-authoring.md (card_when, plan.form_direction).
+- Re-pins: check both writers on this tree (expect byte-identical; live nights not pinned).
+- Next command: uv run python scripts/page_hashes.py; then writer checks; no merge/push.
