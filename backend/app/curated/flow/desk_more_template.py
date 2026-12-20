@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Style
 
@@ -29,3 +32,11 @@ def _template_of(part: Primitive, style: Style, held: str, minutes: str) -> tupl
             if probe and probe in current:
                 return template, probe, key
     raise FlowError(f"no desk detail template prints `{current}`")
+
+
+def _printed_minutes(ledger: Ledger, ids: Sequence[str]) -> float:
+    return sum(
+        ledger.numbers[key].value
+        for item_id in ids
+        if (key := f"item.{item_id}.printed") in ledger.numbers
+    )

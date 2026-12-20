@@ -67,6 +67,22 @@ def _page_has_continuation(page: Any, item_id: str) -> bool:
     )
 
 
+def _more_anchor_count(page: Any, item_id: str) -> int:
+    numbers = sum(
+        1
+        for part in page.primitives
+        if part.item_id == item_id and (part.group_id or "").startswith("more:number:")
+    )
+    titles = sum(
+        1
+        for part in page.primitives
+        if part.item_id == item_id
+        and part.role == "title"
+        and (part.group_id or "").startswith("more:desk")
+    )
+    return max(numbers, titles)
+
+
 def _primary_homes(plan: PagePlan, observation: Any) -> list[Any]:
     pages = semantic.page_identities(plan)
     out = []
@@ -74,10 +90,36 @@ def _primary_homes(plan: PagePlan, observation: Any) -> list[Any]:
         if not home.primary:
             continue
         page = pages.get(home.page)
-        if home.kind == "more" and page is not None and _page_has_continuation(page, home.item_id):
+        if (
+            home.kind == "more"
+            and page is not None
+            and _page_has_continuation(page, home.item_id)
+            and _more_anchor_count(page, home.item_id) <= 1
+        ):
             continue
         out.append(home)
     return out
+
+
+def _home_anchors(plan: PagePlan, homes: list[Any]) -> dict[str, set[tuple[str, int]]]:
+    pages = semantic.page_identities(plan)
+    anchors: dict[str, set[tuple[str, int]]] = defaultdict(set)
+    for home in homes:
+        if home.version_id is None:
+            continue
+        key = oracle.opaque_item_key(home.item_id, home.version_id)
+        page = pages.get(home.page)
+        if page is None:
+            continue
+        for index, part in enumerate(page.primitives):
+            owner = part.item_id == home.item_id or (
+                home.kind != "more"
+                and part.open_item_id == home.item_id
+                and part.role in HEADING_ROLES
+            )
+            if owner and _visible(part):
+                anchors[key].add((home.page, index))
+    return anchors
 
 
 def _visible(part: Primitive) -> str:
@@ -121,6 +163,20 @@ def coverage_report(
     violations = list(oracle.placement_violations(expected, records))
     counts: Counter[str] = Counter()
     kinds: dict[str, set[str]] = defaultdict(set)
+    for page in pages.values():
+        continued = {
+            str(reason.params.get("item"))
+            for reason in getattr(page, "reasons", ())
+            if reason.code == "article.cut"
+        }
+        for item_id in sorted(continued):
+            if _more_anchor_count(page, item_id) > 1:
+                item = facts.get(item_id)
+                if item is not None:
+                    key = oracle.opaque_item_key(item.item_id, item.version_id)
+                    violations.append(
+                        f"duplicate_primary_home:{key[:12]}:{page.n}:cut-continuation"
+                    )
     for home in homes:
         key = (
             oracle.opaque_item_key(home.item_id, home.version_id)
@@ -263,7 +319,9 @@ def target_report(
     records: list[dict[str, Any]] = []
     controls: dict[str, set[str]] = defaultdict(set)
     home_pages: dict[str, set[str]] = defaultdict(set)
-    for home in _primary_homes(plan, observed):
+    homes = _primary_homes(plan, observed)
+    anchors = _home_anchors(plan, homes)
+    for home in homes:
         if home.version_id is None:
             continue
         key = oracle.opaque_item_key(home.item_id, home.version_id)
@@ -343,7 +401,11 @@ def target_report(
             label = _visible(part)
             if label and title and not _label_matches(label, title):
                 violations.append(f"label_mismatch:{key[:12]}:{target.source_page}")
-            if source_id == opened and target.source_page in home_pages.get(key, set()):
+            if (
+                source_id == opened
+                and target.source_page in home_pages.get(key, set())
+                and (target.source_page, bound.index) in anchors.get(key, set())
+            ):
                 controls[key].add(target.source_page)
         else:
             opened_key = oracle.opaque_item_key(opened, target.version_id)

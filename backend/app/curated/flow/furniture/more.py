@@ -5,7 +5,7 @@ Numbers come from the ledger; visible values from style data.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import FitCode
@@ -21,24 +21,15 @@ from ..keyed import Keyed, keyed
 from ..measure.block_layout import height_of
 from ..more_entries import MoreEntries, MoreEntry
 from ..placement_errors import FlowError
-from .end import (
-    END_FOOT_AIR_PX,
-    END_MARK_GAP_PX,
-    more_coming,
-    more_cue,
-    more_thin_note,
-)
+from .end import END_FOOT_AIR_PX, END_MARK_GAP_PX, more_coming
 from .more_fit import _px_label, _row, _Unit
+from .more_paging import _column_height, _held_height, _pour, paginate
+from .more_paging import _with_its_row as _with_its_row
 from .page_build import Owner, blank, render, written
 
 #: Furniture words; air and group sizes stay style data.
 TITLE = "More"
 CONTINUED = "continued"
-
-
-def _column_height(units: Sequence[_Unit]) -> int:
-    """A column's used height: the units' measured heights and the leads between them."""
-    return sum(unit.height() for unit in units) + sum(unit.lead for unit in units[:-1])
 
 
 def _monument(entries: MoreEntries) -> Keyed:
@@ -52,6 +43,38 @@ def _monument(entries: MoreEntries) -> Keyed:
         return Keyed("")
     words = format_minutes(sum(number.value for number in priced.values()))
     return Keyed(words, tuple(priced.values())) if words else Keyed("")
+
+
+def more_cue(
+    style: Style, frame: Frame, cuts: Mapping[str, Cut], page: int, thin: bool = False
+) -> tuple[list[Part], list[Owner]]:
+    """One colophon line at More's foot (decision 33)."""
+    words = style.labels["more.colophon"]
+    parts = render(
+        style,
+        "more-colophon",
+        {"more.colophon": f"{words} · p. {page}" if page else words},
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    return parts, [(None, "more:colophon", None) for _ in parts]
+
+
+def more_thin_note(
+    style: Style, frame: Frame, cuts: Mapping[str, Cut], words: str
+) -> tuple[Part, ...]:
+    """The one honest reason line that gives a thin More its designed foot."""
+    return tuple(
+        render(
+            style,
+            "more-thin-note",
+            {"more.thin.note": words},
+            frame.content_px,
+            cuts,
+            type_scale=frame.type_scale,
+        )
+    )
 
 
 def more_pages(
@@ -77,21 +100,31 @@ def more_pages(
     head = _head(style, entries, work, cuts)
     cue_parts, cue_owners = more_cue(style, work, cuts, colophon_page, thin=thin)
     cue = _Unit(tuple(cue_parts), tuple(cue_owners))
+    continued = _continued(style, work, cuts)
     show_coming = bool(plan.coming_up) and bool(plan.desks)
     coming_parts, coming_owners = (
         more_coming(style, plan, facts, work, cuts) if show_coming else ((), ())
     )
     coming = _Unit(tuple(coming_parts), tuple(coming_owners)) if show_coming else None
-    room = (
-        work.height_px
-        - work.margin_top_px
-        - work.margin_bottom_px
-        - head.height()
-        - _closing_room(work)
-        - cue.height()
-        - (coming.height() + _px_label(style, "more.coming.gap_px") if coming is not None else 0)
-        - _px_label(style, "more.colophon.gap_px")
-    )
+
+    def room_for(head_height: int) -> int:
+        return (
+            work.height_px
+            - work.margin_top_px
+            - work.margin_bottom_px
+            - head_height
+            - _closing_room(work)
+            - cue.height()
+            - (
+                coming.height() + _px_label(style, "more.coming.gap_px")
+                if coming is not None
+                else 0
+            )
+            - _px_label(style, "more.colophon.gap_px")
+        )
+
+    room = room_for(head.height())
+    continued_room = room_for(continued.height())
     why = next(
         (
             entry.reason.params.get("why")
@@ -114,16 +147,55 @@ def more_pages(
     )
     if note is not None:
         room -= note.height() + note.lead
+        continued_room -= note.height() + note.lead
     left = _units(style, plan, facts, entries, work, cuts, thin=thin)
     if note is not None:
         left.append(note)
-    continued = _continued(style, work, cuts)
     full_room = (
         work.height_px
         - work.margin_top_px
         - work.margin_bottom_px
         - max(head.height(), continued.height())
     )
+    width = work.columns_px[0] if len(work.columns_px) > 1 else work.content_px
+    column_top = max(head.height(), continued.height())
+    kickers: dict[str, _Unit] = {}
+
+    def kicker_of(source: str) -> _Unit:
+        if source not in kickers:
+            kickers[source] = _continued_kicker(style, source, width, work, cuts)
+        return kickers[source]
+
+    planned = paginate(
+        left,
+        head,
+        continued,
+        full_room,
+        room,
+        len(work.columns_px),
+        work.height_px - work.margin_bottom_px - END_FOOT_AIR_PX - work.margin_top_px,
+        column_top,
+        kicker_of=kicker_of,
+        tail_limit=continued_room,
+        tail_top=continued.height(),
+    )
+    if planned is not None:
+        return [
+            _page(
+                page_head,
+                _continued_columns(columns_parts, kicker_of),
+                work,
+                entries,
+                style,
+                n=first + index,
+                cue=cue if index == len(planned) - 1 else None,
+                coming=coming if index == len(planned) - 1 else None,
+                column_top=(
+                    continued.height() if index > 0 and index == len(planned) - 1 else column_top
+                ),
+            )
+            for index, (page_head, columns_parts) in enumerate(planned)
+        ]
     pages: list[Page] = []
     while left:
         page_head = head if not pages else _continued(style, work, cuts)
@@ -148,13 +220,14 @@ def more_pages(
         pages.append(
             _page(
                 page_head,
-                _continued_columns(style, columns_parts, work, cuts),
+                _continued_columns(columns_parts, kicker_of),
                 work,
                 entries,
                 style,
                 n=first + len(pages),
                 cue=cue if not left else None,
                 coming=coming if not left else None,
+                column_top=column_top,
             )
         )
     return pages
@@ -297,133 +370,28 @@ def _unit_identity(unit: _Unit, following: Sequence[_Unit] = ()) -> str:
     return unit.source or "furniture"
 
 
-def _pour(
-    units: list[_Unit], per_column: int, columns: int
-) -> tuple[list[list[_Unit]], list[_Unit]]:
-    """Pour the units down the frame's columns and return what the next page must carry.
-
-    When everything fits in this page's columns, the columns are BALANCED — a back page whose
-    right column stops halfway reads as a page that ran out, not as a page that ended. When it
-    does not fit, each column is filled to its foot and the rest travels to the next page.
-
-    A head is never left alone at a column's foot: it needs its first row beside it, or it
-    travels to the next column (`starts`).
-    """
-    left = list(units)
-    total = _column_height(left)
-    if columns > 1 and total <= per_column * columns:
-        balanced, over = _balanced(left, per_column, columns)
-        if not over:
-            return balanced, []
-    out: list[list[_Unit]] = []
-    for _column in range(columns):
-        out.append(_take(left, per_column))
-    return out, left
-
-
-def _balanced(
-    units: list[_Unit], per_column: int, columns: int
-) -> tuple[list[list[_Unit]], list[_Unit]]:
-    """The same units in the frame's columns, each column as tall as its neighbour.
-
-    Every column takes at least one unit and stops at its own share of what is left, so the
-    last column takes the rest rather than leaving one unit behind for a column that does
-    not exist. A unit that will not fit even the last column's foot is the caller's to pour
-    greedily: nothing is dropped.
-    """
-    out: list[list[_Unit]] = []
-    left = list(units)
-    for column in range(columns):
-        if not left:
-            out.append([])
-            continue
-        share = _column_height(left) / (columns - column)
-        taken: list[_Unit] = []
-        height = 0
-        while left:
-            candidate = height + (taken[-1].lead if taken else 0) + left[0].height()
-            if taken and (candidate > per_column or height >= share):
-                break
-            # A column stops where its foot stands nearest its neighbour's: taking one unit
-            # past the share is right when that ends closer than stopping short does.
-            if (
-                taken
-                and candidate > share
-                and candidate - share >= share - height
-                and len(left) > 1
-            ):
-                break
-            height = candidate
-            taken.append(left.pop(0))
-        out.append(_with_its_row(taken, left))
-    return out, left
-
-
-def _take(units: list[_Unit], per_column: int) -> list[_Unit]:
-    """As many units as fit one column, never ending the column on a head."""
-    taken: list[_Unit] = []
-    height = 0
-    while units:
-        before = taken[-1].lead if taken else 0
-        held = units[0].lead + _held_height(units[1:], units[0].hold) if units[0].starts else 0
-        needed = before + units[0].height() + held
-        if height + needed > per_column:
-            if taken:
-                break
-            return []
-        height += before + units[0].height()
-        taken.append(units.pop(0))
-    return _with_its_row(taken, units)
-
-
-def _with_its_row(taken: list[_Unit], left: list[_Unit]) -> list[_Unit]:
-    """Keep a head with its rows; never split a short group."""
-    while taken and taken[-1].starts:
-        heads: list[_Unit] = []
-        while taken and taken[-1].starts:
-            heads.insert(0, taken.pop())
-        needed = heads[-1].hold if heads else 0
-        rows: list[_Unit] = []
-        while left and (left[0].starts or len(rows) < needed):
-            unit = left.pop(0)
-            (rows if not unit.starts else heads).append(unit)
-            if rows and len(rows) >= needed:
-                break
-        taken.extend([*heads, *rows])
-        break
-    return taken
+def _continued_kicker(
+    style: Style, source: str, width: int, frame: Frame, cuts: Mapping[str, Cut]
+) -> _Unit:
+    values = {"source.name": source, "source.count": CONTINUED}
+    parts = render(
+        style,
+        "more-source-continued",
+        values,
+        width,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    return _Unit(tuple(parts), tuple(blank(parts)), starts=True)
 
 
 def _continued_columns(
-    style: Style, columns: list[list[_Unit]], frame: Frame, cuts: Mapping[str, Cut]
+    columns: list[list[_Unit]], kicker_of: Callable[[str], _Unit]
 ) -> list[list[_Unit]]:
-    """A column that starts inside a group says so: `<source>, continued`, as the mockup does.
-
-    A reader who turns to the second column must know whose rows these are; without the
-    kicker the page begins mid-list, which reads as a missing head, not as a continuation.
-    """
-    width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     out: list[list[_Unit]] = []
-    for at, column in enumerate(columns):
-        if at and column and not column[0].starts and column[0].source:
-            values = {"source.name": column[0].source, "source.count": CONTINUED}
-            parts = render(
-                style,
-                "more-source-continued",
-                values,
-                width,
-                cuts,
-                type_scale=frame.type_scale,
-            )
-            column = [
-                _Unit(
-                    tuple(parts),
-                    tuple(blank(parts)),
-                    starts=True,
-                    lead=_px_label(style, "more.head.lead_px"),
-                ),
-                *column,
-            ]
+    for column in columns:
+        if column and not column[0].starts and column[0].source:
+            column = [kicker_of(column[0].source), *column]
         out.append(column)
     return out
 
@@ -444,14 +412,6 @@ def _written(units: list[_Unit]) -> tuple[list[Part], list[Owner]]:
     return parts, owners
 
 
-def _held_height(units: list[_Unit], count: int) -> int:
-    """The measured height of the rows a head must keep beside it."""
-    rows = [unit for unit in units if not unit.starts][:count]
-    return sum(unit.height() + unit.lead for unit in rows[:-1]) + sum(
-        unit.height() for unit in rows
-    )
-
-
 def _page(
     head: _Unit,
     columns: list[list[_Unit]],
@@ -462,14 +422,13 @@ def _page(
     n: int,
     cue: _Unit | None = None,
     coming: _Unit | None = None,
+    column_top: int | None = None,
 ) -> Page:
-    """The page record: its rows, its ids, its fit code and the room it left at the foot."""
     width = frame.columns_px[0] if len(frame.columns_px) > 1 else frame.content_px
     gutter = frame.gutter_px if len(frame.columns_px) > 1 else 0
     parts: list[Part] = list(head.parts)
     owners: list[Owner] = list(head.owners)
-    # The head's measured height is the columns' datum: no overlap with the page name.
-    top = height_of(list(head.parts))
+    top = height_of(list(head.parts)) if column_top is None else column_top
     for side, units in enumerate(columns):
         column, column_owners = _written(units)
         parts.extend(

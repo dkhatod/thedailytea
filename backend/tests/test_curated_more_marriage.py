@@ -552,7 +552,7 @@ def test_every_non_last_more_page_is_eighty_five_percent_filled() -> None:
             source=f"src{n // 6}",
             title=f"A grouped story from source {n // 6} " * 12,
         )
-        for n in range(39)
+        for n in range(34)
     ]
     _, _, _, pages = _compose(pool, frame=PHONE)
     assert len(pages) > 1

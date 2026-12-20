@@ -8,7 +8,7 @@ no fold, no grouped representative, no omission code. It prints nothing and hold
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from app.curated.contracts.common import Reason
@@ -22,6 +22,7 @@ from .band_rows import unprinted_pool as unprinted_pool
 from .keyed import Keyed
 from .more_cuts import by_item as cuts_by_item
 from .more_cuts import rows as cut_rows
+from .more_discriminate import _discriminate
 from .more_held import Held as _Held
 from .more_held import committed as _committed
 from .more_held import held as _held
@@ -196,44 +197,6 @@ def _cut_numbers(plan: EditorialPlan) -> dict[str, LedgerNumber]:
     for item_id in repeated:
         found.pop(item_id, None)
     return found
-
-
-def _discriminator(item: ItemFacts) -> str:
-    if item.episode is not None:
-        return f"Ep {item.episode}" + (f" of {item.of}" if item.of is not None else "")
-    if item.when is not None:
-        return item.when.at.date().isoformat()
-    if item.series:
-        return item.series
-    return ""
-
-
-def _discriminate(
-    selected: list[MoreEntry], facts: Mapping[str, ItemFacts]
-) -> tuple[list[MoreEntry], tuple[Reason, ...]]:
-    groups: dict[tuple[str, str], list[int]] = {}
-    for index, entry in enumerate(selected):
-        groups.setdefault((entry.source_id, entry.title), []).append(index)
-    out = list(selected)
-    reasons: list[Reason] = []
-    for indices in groups.values():
-        if len(indices) < 2:
-            continue
-        for index in indices:
-            entry = out[index]
-            item = facts[entry.item_id]
-            marker = _discriminator(item)
-            if marker and marker.lower() not in entry.title.lower():
-                out[index] = replace(entry, title=f"{marker} · {entry.title}")
-            elif not marker:
-                reasons.append(
-                    Reason(
-                        kind="editor",
-                        code="more.fact_missing",
-                        params={"item": entry.item_id, "field": "discriminator"},
-                    )
-                )
-    return out, tuple(reasons)
 
 
 def more_line(pages: Sequence[Page], ledger: Ledger, desk_id: str) -> str:
