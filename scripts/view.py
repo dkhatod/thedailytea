@@ -57,19 +57,16 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT), str(ROOT / "scripts")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import escapes  # noqa: E402  # pyrefly: ignore[missing-import]
-import explain  # noqa: E402  # pyrefly: ignore[missing-import]
-import explain_brief  # noqa: E402  # pyrefly: ignore[missing-import]
-import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
-import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
-import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+if TYPE_CHECKING:
+    import escapes  # pyrefly: ignore[missing-import]
+    import tip_audit  # pyrefly: ignore[missing-import]
 
 #: A brief is one screen. The design's ceiling; a view whose brief outgrows it reds in its test.
 BRIEF_BUDGET_BYTES = 512
@@ -112,6 +109,9 @@ class View:
 
 def _census_rows(_root: Path = ROOT) -> tuple[Row, ...]:
     """One row per catalogued entry: the gates, the aliases and the declared non-gates."""
+    import explain_gates  # pyrefly: ignore[missing-import]
+    import explain_targets  # pyrefly: ignore[missing-import]
+
     rows: list[Row] = [
         {"kind": "gate", "id": gate.id, "type": gate.kind, "proves": gate.proves}
         for gate in explain_gates.GATES
@@ -129,18 +129,26 @@ def _census_rows(_root: Path = ROOT) -> tuple[Row, ...]:
 
 def _census_brief(_root: Path = ROOT) -> Page:
     """The explain brief, byte for byte: `explain_brief` owns the words, the census its code."""
+    import explain  # pyrefly: ignore[missing-import]
+    import explain_brief  # pyrefly: ignore[missing-import]
+
     code, census = explain.render_census()
     return Page(code, explain_brief.render_brief(census) + "\n")
 
 
 def _census_full(_root: Path = ROOT) -> Page:
     """The whole explain map, byte for byte: the long page `--map` prints today."""
+    import explain  # pyrefly: ignore[missing-import]
+    import explain_brief  # pyrefly: ignore[missing-import]
+
     code, census = explain.render_census()
     return Page(code, explain_brief.render(explain.render_map(), census) + "\n")
 
 
 def _census_verdict(_root: Path = ROOT) -> int:
     """The census's own exit code, for the modes (`json`) that print rows instead of the page."""
+    import explain  # pyrefly: ignore[missing-import]
+
     return explain.render_census()[0]
 
 
@@ -149,6 +157,8 @@ def _census_verdict(_root: Path = ROOT) -> int:
 
 def _audit() -> tip_audit.Audit:
     """The five checks and the staleness certificate, run the way `tip_audit.main` runs them."""
+    import tip_audit  # pyrefly: ignore[missing-import]
+
     audit = tip_audit.run_checks()
     tip_audit.certs(audit)
     return audit
@@ -161,6 +171,8 @@ def _audit_code(audit: tip_audit.Audit) -> int:
 
 def _walls_page(_root: Path = ROOT) -> Page:
     """The tip-audit page, byte for byte, with tip-audit's own exit code."""
+    import tip_audit  # pyrefly: ignore[missing-import]
+
     audit = _audit()
     return Page(_audit_code(audit), tip_audit.render(audit) + "\n")
 
@@ -190,6 +202,8 @@ def _walls_rows(_root: Path = ROOT) -> tuple[Row, ...]:
 
 def _failures_answer(root: Path = ROOT) -> escapes.Answer | None:
     """The escapes reading over both ledgers under `root`, or `None` when one cannot be read."""
+    import escapes  # pyrefly: ignore[missing-import]
+
     return escapes.read(root)
 
 
@@ -203,6 +217,8 @@ def _failures_brief(root: Path = ROOT) -> Page:
     answer = _failures_answer(root)
     if answer is None:
         return Page(2, "")
+    import escapes  # pyrefly: ignore[missing-import]
+
     return Page(_failures_code(answer), escapes.rate_line(answer) + "\n")
 
 
@@ -211,6 +227,8 @@ def _failures_full(root: Path = ROOT) -> Page:
     answer = _failures_answer(root)
     if answer is None:
         return Page(2, "")
+    import escapes  # pyrefly: ignore[missing-import]
+
     return Page(_failures_code(answer), escapes.render(answer) + "\n")
 
 
@@ -224,7 +242,7 @@ def _failures_rows(root: Path = ROOT) -> tuple[Row, ...]:
     answer = _failures_answer(root)
     if answer is None:
         return ()
-    return tuple(
+    rows = tuple(
         {
             "kind": "defect",
             "id": one.id,
@@ -238,6 +256,7 @@ def _failures_rows(root: Path = ROOT) -> tuple[Row, ...]:
         }
         for one in answer.defects
     )
+    return _AnsweredRows(rows, _failures_code(answer))
 
 
 # --- claims: the claim register's page and rows (harness/bin/claims.py only) ---------------
