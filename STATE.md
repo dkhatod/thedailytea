@@ -9,7 +9,8 @@
 ## Proof
 - Owning tests: `uv run pytest scripts/edition_reel/tests/test_picture_fetch.py scripts/edition_reel/tests/test_picture_fetch_hardening.py -q` -> 41 passed in 12.89 s.
 - Mutations (all restored): revert Unicode/numeric guard -> 6 failed/4 passed; revert numeric length bounds -> 2 failed/4 passed; SVG magic-only -> 1 failed/9 passed; PIL ImportError fail-open -> 1 failed/9 passed.
-- Scoped checks: static_delta PASS 0 introduced; sizes 0 over (694/700, new 140 test); comments 0 unmarked; seam 0; log-lint 0 red; tip-audit 96/97 (lander suite receipt only, 0/4 walls stale); rederive clean; verify-changed/scoped static final receipts in pass3 worklog and report.
+- Final substantive/derived tip: 5a62a7d22 (the final worklog/STATE receipt commit follows it; report names the final sha).
+- Scoped checks at 5a62a7d22: verify-static-changed green for 3 python files; verify-changed green 105 passed, 0 failed, 0 skipped in 74.8 s (static 10.1 s + tests 62.3 s, 10/885 files); static_delta PASS 0 introduced; sizes 0 over (694/700, new 140 test); comments 0 unmarked; seam 0; log-lint 236 tracked logs 0 red; tip-audit 96/97 (stale lander suite receipt only, 0/4 walls stale); rederive clean.
 
 ## Next command (for the lander)
 - Follow the trial merge order note in pass3 worklog §11: merge after floor/land-79 and watching/band, resolve state/derived pins by re-derive (size_pins, rederive, context_map --write last), re-read/re-sign walls at merged tip, write lander STATE.md, then land-suite receipt; keep fetch mode opt-in unless owner rules page_png defaults to fetch.

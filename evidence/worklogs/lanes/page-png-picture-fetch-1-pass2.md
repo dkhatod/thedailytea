@@ -74,7 +74,7 @@ Delete the habit of accepting a content-type header or a single `ipaddress.ip_ad
 
 - Owning tests: 31 passed (29 fast + 2 slow) in 11.46 s; baseline before red tests 7 passed; red-first 17 fast failures + 1 slow failure. `evidenced` by pytest output and LOG rows.
 - Mutations: address refusal disabled -> 21 failed / 8 passed; `_valid_image` bypassed -> 1 failed; `pictureTally` failure ignored -> 1 failed; both page failure captures disabled -> 1 failed (either capture alone leaves the slow test passing). `evidenced` by mutation rows above.
-- Final `make verify-changed BASE=6c8fcb370` at bb9113598: green 94 passed, 0 failed, 0 error, 0 skipped; static 8.6 s + tests 57.8 s = 68.7 s over 8 selected test files (reproduced by review). `evidenced` by review checks and pass2 report.
+- Final `make verify-changed BASE=6c8fcb370` at bb9113598: green 94 passed, 0 failed, 0 error, 0 skipped; static 8.6 s + tests 57.8 s = 68.7 s over 8 selected test files. `evidenced` by the review's independent checks.
 - Diff: fix commit 15675614e (8 files, +662/-70) + typing commit 6b391bb44 + worklog/report/tip_stamps/context-map derived commits; no backend/app or frontend file changed (0 product code). `evidenced` by `git diff --stat 6c8fcb370..HEAD` in Checks.
 - Time cost: SSRF policy canonicalization + DNS pinning and decode error instrumentation were the bulk; no controlled benchmark claimed. `unevidenced`.
 

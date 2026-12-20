@@ -1,7 +1,7 @@
 # page-png-picture-fetch-1-pass3 — work log
 
 **Wall clock:** 2026-12-19T19:02:00-05:00 → ~19:30-05:00 (~28 min)   **Commands:** 20   **Guarded seconds:** ~45 s
-**Tip at start:** bb911359813cc595af396e1aa32a87117fa1a451   **Tip at end:** PENDING_FINAL_TIP (code+tests+docs+worklog+derived tree; the final worklog/STATE receipt commit follows it)   **Files touched:** picture_fetch.py, new hardening test file, docs, lane worklogs/STATE, derived context-map/report/tip_stamps/walls as rederive writes
+**Tip at start:** bb911359813cc595af396e1aa32a87117fa1a451   **Tip at end:** 5a62a7d22 (code+tests+docs+worklog+derived tree; the final worklog/STATE receipt commit follows it)   **Files touched:** picture_fetch.py, new hardening test file, docs, lane worklogs/STATE, derived context-map/report/tip_stamps/walls as rederive writes
 
 ## LOG
 
@@ -68,7 +68,7 @@ Delete the notion that `str.isdigit()` and `int()` agree on user input, and that
 
 - Owning tests: 41 passed, 0 failed, 0 skipped in 12.89 s (29 fast + 2 slow pass2 nodes + 10 new hardening nodes); fast subset 39 passed in 9.25 s; red-first 8 failed / 2 passed in 2.79 s. `evidenced` by pytest rows/LOG.
 - Mutations: revert Unicode/numeric guard 6 failed/4 passed; revert length bounds 2 failed/4 passed/4 deselected; SVG magic-only 1 failed/9 passed; PIL ImportError fail-open 1 failed/9 passed; all restored with git checkout clean. `evidenced` by LOG.
-- Static: `make verify-static-delta BASE=bb9113598` PASS 0 introduced, 0 pre-existing, 0 fixed (ruff/format/pyrefly/sizes); sizes 0 over (picture_fetch 694/700, new test 140 lines under default 700); comments 0 unmarked. `evidenced` by commands in section 11.
+- Static: `make verify-static-delta BASE=bb9113598` PASS 0 introduced, 0 pre-existing, 0 fixed (ruff/format/pyrefly/sizes); sizes 0 over (picture_fetch 694/700, new test 140 lines under default 700; size_budgets.json unchanged); comments 0 unmarked. `evidenced` by commands in section 11.
 - Diff: pass3 commits on top of bb9113598 change only `scripts/edition_reel/picture_fetch.py`, new `scripts/edition_reel/tests/test_picture_fetch_hardening.py`, two docs, lane worklogs/STATE, and derived state/report/stamps/context-map; 0 files under `backend/app`, `frontend`, or `plugins/` (no product code). `evidenced` by git diff stat.
 - Time cost: two blockers and followup docs dominated; no benchmark claimed. `unevidenced`.
 
@@ -86,14 +86,14 @@ Delete the notion that `str.isdigit()` and `int()` agree on user input, and that
 
 ## 11. Checks
 
-- `make verify-static-changed BASE=bb9113598`: PENDING_CHECK.
-- `make verify-changed BASE=bb9113598`: PENDING_VERIFY_CHANGED.
+- `make verify-static-changed BASE=bb9113598`: green for 3 changed python files (`picture_fetch.py`, `test_picture_fetch_hardening.py`, derived `test_check_sizes_write_tree.py`); 20 duplication/explain tests passed in 3.91 s; ruff/format/pyrefly/sizes/doc sweeps/context-map/vocabulary/citations green; comments 0 unmarked.
+- `make verify-changed BASE=bb9113598`: green 105 passed, 0 failed, 0 error, 0 deselected, 0 skipped; static 10.1 s + tests 62.3 s = 74.8 s; selected 10 of 885 test files (including both changed test files); base given by --base.
 - `make verify-static-delta BASE=bb9113598`: PASS (0 introduced/0 pre-existing/0 fixed).
 - `uv run python scripts/check_sizes.py --changed --base bb9113598`: 0 over budget, 0 over ceiling; picture_fetch 694/700, new hardening test 140/700-default.
 - `uv run python scripts/check_comments.py --changed bb9113598`: 0 unmarked comments added.
 - `uv run harness/bin/harness.py check --fail-on-seam --base bb9113598`: no seam touches detected (doc-change gate only).
-- `uv run python scripts/rederive.py`: PENDING_REDERIVE.
-- `make log-lint`: PENDING_LOG_LINT.
-- `make tip-audit`: PENDING_TIP_AUDIT (lander suite receipt remains the one expected red; walls state reported).
+- `uv run python scripts/rederive.py`: clean at 5a62a7d22, every pin matches; size-pin write-tree pin updated for the new test file (size_budgets.json unchanged, no budget raised); report unchanged; walls refreshed 2 of 4 at c305240f0 (parameter-proofs 46.1 s green, scenarios 5.8 s green) and 0 of 4 stale at 5a62a7d22.
+- `make log-lint`: enforced 236 tracked logs, 0 red after opener row corrected to exact `lane start`.
+- `make tip-audit`: 96/97 pass, sole red = stale lander suite receipt `evidence/suite_green.json` read at f3dab3b70fdc; 0 of 4 walls STALE at 5a62a7d22 (sabotage 6be76d140, parameter-proofs c305240f0, scenarios c305240f0, parity 7e9e6a090).
 - Trial merge/order note for lander: subject is clean against `origin/land/final5` 746ebe584 (floor ancestor). Against land/land-79 0d2fa215b, lane/watching-native-title-1 46893505f, its pass2 16b2cecfc, lane/curated-band-fixture-once-1 b47e3955e, its pass2 54ecb585c, lane/curated-band-gap-fill-1 8b1dc68e7: 7 conflicts (STATE.md, evidence/context-map.json, harness/report/report.html, harness/report/report.md, scripts/reachable_pins.json, scripts/tests/test_check_sizes_write_tree.py, scripts/tip_stamps.json). Against slow-test-timeout-policy-1-pass6 f4a697374, scripts-inventory-last-change-1 70811c83d, debloat-batch-b-1-pass3 09eee24ed: 3 (STATE.md, evidence/context-map.json, scripts/tip_stamps.json). Against landing-obligation-ledger-1-pass5 585ccabee and curated-more-source-truth-1-pass4 ca2d7d2d0: 6 (STATE.md, context-map.json, report.html, report.md, test_check_sizes_write_tree.py, tip_stamps.json). Zero backend/app/frontend files. Recommended lander order: merge after floor/land-79 and watching/band; take both sides for scripts/size_budgets.json when present; run scripts/size_pins.py --write, scripts/rederive.py, context_map.py --write last; re-read/re-sign walls at merged tip; write lander STATE.md; run land-suite receipt.
 - No merge/push; review queued as `page-png-picture-fetch-1-pass3`.
