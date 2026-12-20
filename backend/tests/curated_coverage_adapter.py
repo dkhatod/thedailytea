@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -12,6 +13,8 @@ from tests import curated_eligibility_oracle as oracle
 from tests.curated_fixture import semantic
 
 HEADING_ROLES = frozenset({"masthead", "title", "heading"})
+
+HYPHEN_WRAP = re.compile(r"(?<=\S)[-\u2010\u2011\u2012\u2013\u2014\u2015]\s+(?=\S)")
 
 
 @dataclass
@@ -128,9 +131,27 @@ def _visible(part: Primitive) -> str:
     return (part.alt or "").strip()
 
 
+def _unwrapped(text: str) -> str:
+    return HYPHEN_WRAP.sub(lambda match: match.group(0)[0], " ".join(text.split()))
+
+
+def _owns(part: Primitive, item_id: str) -> bool:
+    if part.item_id == item_id:
+        return part.type == "picture" or bool(_visible(part))
+    return part.open_item_id == item_id and part.role == "title" and bool(_visible(part))
+
+
+def _titles(part: Primitive, item_id: str) -> bool:
+    return (
+        part.role == "title"
+        and bool(_visible(part))
+        and item_id in (part.item_id, part.open_item_id)
+    )
+
+
 def _label_matches(label: str, title: str) -> bool:
-    said = " ".join(label.split())
-    wanted = " ".join(title.split())
+    said = _unwrapped(label)
+    wanted = _unwrapped(title)
     if not said or not wanted:
         return False
     lowered = said.lower().rstrip("… ").strip()
@@ -193,16 +214,10 @@ def coverage_report(
         if page is None:
             violations.append(f"phantom_home:{key[:12]}:{home.page}")
             continue
-        owned = [
-            part for part in page.primitives if part.item_id == home.item_id and _visible(part)
-        ]
+        owned = [part for part in page.primitives if _owns(part, home.item_id)]
         if not owned:
             violations.append(f"phantom_home:{key[:12]}:{home.page}")
-        title_parts = [
-            part
-            for part in page.primitives
-            if part.item_id == home.item_id and part.role == "title" and _visible(part)
-        ]
+        title_parts = [part for part in page.primitives if _titles(part, home.item_id)]
         title = getattr(facts.get(home.item_id), "title", "")
         if (
             title_parts
@@ -361,7 +376,8 @@ def target_report(
                 source_id = matches[0].item_id
                 source_version = matches[0].version_id
         if source_id is None:
-            if not _label_matches(_visible(part), getattr(facts.get(opened), "title", "")):
+            title = getattr(facts.get(opened), "title", "")
+            if part.role == "title" and not _label_matches(_visible(part), title):
                 violations.append(f"label_mismatch:{target.source_page}:{opened}")
             opened_key = oracle.opaque_item_key(opened, target.version_id)
             records.append(
@@ -399,7 +415,7 @@ def target_report(
             }
             title = getattr(facts.get(source_id), "title", "")
             label = _visible(part)
-            if label and title and not _label_matches(label, title):
+            if part.role == "title" and label and title and not _label_matches(label, title):
                 violations.append(f"label_mismatch:{key[:12]}:{target.source_page}")
             if (
                 source_id == opened
