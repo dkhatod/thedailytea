@@ -1,6 +1,6 @@
 {
   "note": "Derived census of every top-level `scripts/*.py`, written by `uv run python scripts/scripts_inventory.py --write` (also `scripts/rederive.py`). The register `harness/scripts.toml` owns role, owner and the count ceiling; this file is the reading, never the rule. Do not edit by hand.",
-  "count": 214,
+  "count": 215,
   "scripts": {
     "__init__": {
       "role": "library",
@@ -4438,6 +4438,27 @@
         "via": "import from scripts/sabotage.py"
       },
       "last_change": "2026-12-15"
+    },
+    "scratch_cleanup": {
+      "role": "probe",
+      "owner": "harness",
+      "lines": 257,
+      "callers": {
+        "make": [],
+        "scripts": [],
+        "tests": [
+          "scripts/tests/test_scratch_cleanup.py"
+        ],
+        "docs": [],
+        "ci": []
+      },
+      "selftest": [],
+      "test": "scripts/tests/test_scratch_cleanup.py",
+      "reached": {
+        "state": "live",
+        "via": "import from scripts/tests/test_scratch_cleanup.py"
+      },
+      "last_change": "2026-12-20"
     },
     "scripts_inventory": {
       "role": "gate",

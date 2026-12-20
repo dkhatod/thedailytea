@@ -1,7 +1,7 @@
 # dx-disk-scratch-cap-1 — work log
 
 **Wall clock:** 2026-12-20T09:25:37-05:00 → 2026-12-20T09:36:00-05:00   **Commands:** 18   **Guarded seconds:** unknown
-**Tip at start:** 0513c8f55   **Tip at end:** (this commit)   **Files touched:** 5
+**Tip at start:** 0513c8f55   **Tip at end:** (this commit)   **Files touched:** 11
 
 ## LOG
 
@@ -16,6 +16,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest harness/tests/test_primitive_duplication.py scripts/tests/test_explain_targets.py -q", "exit": 0, "why": "20 passed"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 0513c8f55", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 0513c8f55 --base 0513c8f55", "exit": 0, "why": "2 changed files, 0 over budget/ceiling"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_scripts_inventory.py -q", "exit": 1, "why": "red: new top-level script unregistered and 215 > ceiling 214"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_scripts_inventory.py -q", "exit": 0, "why": "green after scripts.toml row + dated raise to 215"}
 ```
 
 ## 1. Where I started, and why there
@@ -52,6 +54,8 @@ df before/after on the live temp tree.
   malformed locks; capacity tdt-capacity-* older than 1 day through --temp-root; catches per-path OSError
   and exits 1 while continuing. No worktree deletion; existing prune-on-land dry-run/apply cap 3
   remains the worktree mechanism.
+- Registered scripts/scratch_cleanup.py in harness/scripts.toml (role probe, owner harness) with a
+  dated [[raise]] to ceiling 215, the documented slot path.
 - Apply was scoped to the TMPDIR pytest tree only (brief: apply ONLY stale dead-lock pytest
   dirs); capacity candidates were planned in the dry-run but not applied.
 

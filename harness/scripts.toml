@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 214
+ceiling = 215
 measured = "2026-12-20"
 
 [scripts]
@@ -204,6 +204,7 @@ sabotage_catalogue_gates = { role = "library", owner = "harness" }
 sabotage_catalogue_perf = { role = "library", owner = "harness" }
 sabotage_discovery = { role = "library", owner = "harness" }
 sabotage_selftest = { role = "library", owner = "harness" }
+scratch_cleanup = { role = "probe", owner = "harness" }
 scripts_inventory = { role = "gate", owner = "harness" }
 seam_impact = { role = "library", owner = "harness" }
 setup = { role = "probe", owner = "product" }
@@ -368,3 +369,7 @@ why = "scripts/land_corpus.py corpus-quality stage split out of land_check.py fo
 [[raise]]
 date = "2026-12-19"
 why = "scripts/land_obligations.py: the landing obligation ledger reader, PASSED/FAILED/UNKNOWN report, receipt block and meta-gate (rot #20, landing-obligation-ledger-1)"
+
+[[raise]]
+date = "2026-12-20"
+why = "scripts/scratch_cleanup.py dead-lock-aware pytest tmp and capacity temp cleanup with dry-run default (dx-disk-scratch-cap-1 lane)"
