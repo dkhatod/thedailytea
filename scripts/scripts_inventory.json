@@ -170,7 +170,7 @@
     "check_comments": {
       "role": null,
       "owner": null,
-      "lines": 670,
+      "lines": 691,
       "callers": {
         "make": [
           "check-comments",
@@ -196,7 +196,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "check_doc_citations": {
       "role": "gate",
@@ -642,7 +642,7 @@
     "comment_git": {
       "role": "library",
       "owner": "harness",
-      "lines": 85,
+      "lines": 117,
       "callers": {
         "make": [],
         "scripts": [
@@ -658,7 +658,7 @@
         "state": "live",
         "via": "import from scripts/check_comments.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "concept_families": {
       "role": "library",
