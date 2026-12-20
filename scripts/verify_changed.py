@@ -247,6 +247,34 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
     return done.returncode, time.monotonic() - started
 
 
+#: The cache opt-out: `TDTOBS_VERIFY_CACHE=0` reruns even a cached green selection.
+CACHE_ENV = "TDTOBS_VERIFY_CACHE"
+
+
+def _cache_hit(found: Selection, kind: str, cache: Callable[..., object] | None) -> object | None:
+    """The lake cache's hit plan for a selected python stage, or None to measure normally.
+
+    Only the python selected path is cached: the whole-suite fallback and the frontend target
+    have no nodeid-level `test_results` at this sha/env. Best-effort by contract — a lake or
+    collection failure prints why and reruns; it never changes the gate's exit code.
+    """
+    if kind != SELECTED or _tests_target(found) != "tests":
+        return None
+    if os.environ.get(CACHE_ENV, "") == "0":
+        return None
+    try:
+        if cache is not None:
+            plan = cache(ROOT, found.tests)
+        else:
+            from tdt_test_visibility import run_cache
+
+            plan = run_cache.check(ROOT, found.tests)
+    except Exception as exc:  # telemetry may never fail the gate
+        print(f"verify-changed: cache skipped: {type(exc).__name__}: {exc}")
+        return None
+    return plan if getattr(plan, "hit", False) else None
+
+
 #: The observer stage the gate's selected child runs under, and the child env that lets it:
 #: `TDTOBS_RUN_ID_OUT` names the gate's private run-id file, `TDTOBS_TESTS_OBSERVE` asks
 #: `make tests` to wrap its guarded pytest in `observe run <stage>` (a receipt alone has no
@@ -416,6 +444,7 @@ def _run_stage(
     started: float,
     run_file: Path,
     pr: str,
+    cache: Callable[..., object] | None = None,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -449,6 +478,19 @@ def _run_stage(
         f" {missed} not selected, none of them reached from the change by"
         f" {found.rule or 'imports'}"
     )
+    plan = _cache_hit(found, kind, cache)
+    if plan is not None:
+        _record_selection(found, kind, run_file, pr)
+        print(
+            f"verify-changed: cached {len(found.tests)} test file(s) · {plan.nodeids} nodeid(s)"
+            f" green at sha {plan.sha[:12]} + env {plan.fingerprint[:12]} · not re-run"
+            " (measured: 0 tests)"
+        )
+        print(
+            f"verify-changed: cached green (not measured) · static {static_seconds:.1f} s"
+            f" = {time.monotonic() - started:.1f} s · selection {found.command()}"
+        )
+        return 0
     argv = [_tests_target(found), found.files_arg()]
     timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests" else None
     if timeout is not None:
@@ -481,6 +523,7 @@ def main(
     run: Runner = subprocess.run,
     select: Selector = impact_select,
     select_fe: Selector = impact_frontend.select,
+    cache: Callable[..., object] | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -553,7 +596,7 @@ def main(
     with tempfile.TemporaryDirectory(prefix="tdt-vc-") as tmp:
         run_files = [Path(tmp) / f"run-{i}.json" for i in range(len(active))]
         codes = [
-            _run_stage(found, kind, static_seconds, run, started, run_file, args.pr)
+            _run_stage(found, kind, static_seconds, run, started, run_file, args.pr, cache=cache)
             for (found, kind), run_file in zip(active, run_files, strict=True)
         ]
     # One shadow row per run, after the stages: the shadow selection is a statement about the

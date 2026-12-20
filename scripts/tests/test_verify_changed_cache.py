@@ -54,21 +54,22 @@ def _selection() -> Selection:
 class Recorder:
     def __init__(self, *codes: int) -> None:
         self.codes = list(codes)
-        self.calls: list[tuple[str, ...]] = []
+        self.calls: list[tuple[str, str]] = []
 
-    def __call__(self, argv: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        self.calls.append(tuple(argv))
+    def __call__(
+        self, argv: tuple[str, ...], **_kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append((argv[0], " ".join(argv[1:])))
         return subprocess.CompletedProcess(list(argv), self.codes.pop(0), stdout="", stderr="")
 
 
 def _seed(conn: Any, *, outcome: str = "passed", env: dict[str, Any] | None = None) -> None:
     use = ENV if env is None else env
     conn.execute(
-        "INSERT INTO runs (run_id, stage, verdict, exit_code) VALUES ('r1','verify-changed','green',0)"
+        "INSERT INTO runs (run_id, stage, verdict, exit_code)"
+        " VALUES ('r1','verify-changed','green',0)"
     )
-    conn.execute(
-        "INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('r1', ?, false)", [SHA]
-    )
+    conn.execute("INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('r1', ?, false)", [SHA])
     conn.execute(
         "INSERT INTO env_snapshots (run_id, python_version, pillow_version, platform,"
         " corpus_present, model_files_present, parameters, extra) VALUES (?,?,?,?,?,?,?,'{}')",
@@ -88,7 +89,9 @@ def _seed(conn: Any, *, outcome: str = "passed", env: dict[str, Any] | None = No
     )
 
 
-def _cache(conn: Any, *, sha: str = SHA, env: dict[str, Any] | None = None, nodeids: set[str] | None = None):
+def _cache(
+    conn: Any, *, sha: str = SHA, env: dict[str, Any] | None = None, nodeids: set[str] | None = None
+):
     def check(_root: Path, files: tuple[str, ...]) -> run_cache.Plan:
         return run_cache.check(
             REPO,
@@ -140,9 +143,7 @@ def test_a_cached_green_selection_skips_the_pytest_child(
     assert rows == [("coverage",)], rows
 
 
-def test_a_changed_env_still_runs_the_child(
-    store: Any, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_changed_env_still_runs_the_child(store: Any, capsys: pytest.CaptureFixture[str]) -> None:
     _seed(store)
     other = {**ENV, "parameters": {"TDT_FOO": "2"}}
     run = Recorder(0, 0)
@@ -159,9 +160,7 @@ def test_a_changed_env_still_runs_the_child(
     assert "cached" not in out, out
 
 
-def test_a_red_result_still_runs_the_child(
-    store: Any, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_red_result_still_runs_the_child(store: Any, capsys: pytest.CaptureFixture[str]) -> None:
     _seed(store, outcome="failed")
     run = Recorder(0, 0)
     code = verify_changed.main(

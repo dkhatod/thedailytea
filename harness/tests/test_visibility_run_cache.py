@@ -163,7 +163,9 @@ def test_a_new_or_uncached_nodeid_reruns(store: tuple[Any, Path]) -> None:
     assert plan.hit is False, plan
 
 
-def test_missing_lake_falls_back_to_measuring(store: tuple[Any, Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_missing_lake_falls_back_to_measuring(
+    store: tuple[Any, Path], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     conn, _ = store
     conn.close()
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "never-created"))
