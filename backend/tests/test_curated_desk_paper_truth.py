@@ -80,10 +80,24 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     assert bands, "phone p9 fills its foot gap from More"
     labels = [one.lines[0].text for one in page.primitives if one.role == "label" and one.lines]
     assert any(text.startswith("From More") for text in labels), labels
-    assert page.slack_px <= 60, page.slack_px
+    assert page.slack_px == 18, page.slack_px
     assert len(paper.pages) == 41, len(paper.pages)
-    assert sum(one.slack_px for one in paper.pages) <= BASE_PHONE_SLACK
-    assert max(one.slack_px for one in paper.pages) <= 600
+    slack = sum(one.slack_px for one in paper.pages)
+    assert slack == 2657 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
+    assert max(one.slack_px for one in paper.pages) == 596
+    chosen = next(one for one in paper.findings if one.code == "layout.arrangement.chosen")
+    assert "news@briefing_lead" in chosen.params["name"], chosen.params["name"]
+    assert "news@crowned_cast" not in chosen.params["name"], chosen.params["name"]
+    assert not [one for one in paper.findings if one.code == "layout.desk_crowned"]
+    p23 = next(one for one in paper.pages if one.n == 23)
+    assert p23.slack_px == 18 and _band_ids(p23), (p23.slack_px, _band_ids(p23))
+    printed = {
+        one.item_id or one.picture_item_id
+        for other in paper.pages
+        for one in other.primitives
+        if one.item_id or one.picture_item_id
+    }
+    assert len(printed) == 39, len(printed)
     assert not once(Context.of(paper, plan, by_id, STYLE)), "the banded story prints once"
     more = {
         one.item_id
@@ -107,9 +121,11 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     assert warm_page.slack_px <= 60, warm_page.slack_px
     assert not once(Context.of(warm, plan, by_id, STYLE)), "the warm pass prints each story once"
     wide = _station_frame("fullstory-2026-11-16", "a4")
-    wide_bands = [(one.n, one.slack_px) for one in wide.pages if _band_ids(one)]
-    assert wide_bands, "a4 also fills its real gap from More"
-    assert min(slack for _, slack in wide_bands) <= 60, wide_bands
+    wide_bands = [(one.n, one.slack_px, len(_band_ids(one))) for one in wide.pages if _band_ids(one)]
+    assert wide_bands == [(11, 18, 2)], wide_bands
+    assert len(wide.pages) == 22, len(wide.pages)
+    assert sum(one.slack_px for one in wide.pages) == 1304
+    assert [(one.n, one.slack_px) for one in wide.pages if one.slack_px > 600] == [(12, 816)]
     assert not once(Context.of(wide, plan, by_id, STYLE)), "a4 also prints each story once"
 
 

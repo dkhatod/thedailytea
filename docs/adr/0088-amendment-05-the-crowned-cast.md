@@ -42,10 +42,16 @@ stills — so the reading had to name a band, not a vibe.
 - **The crown that pays it.** When the incumbent paper still carries the charge
   (`_search_crowned`, the search's third step), each department that prints a judged cast page
   is asked to crown the lead its equal form printed first — never a re-ranking, the item is
-  read from the equal form's own primitives in document order. The crown is kept only when the
-  cast penalty falls, the pass share does not, and the paper ranks strictly better on every
-  earlier key (`trial_rank[-1] > rank[-1] and trial_rank > rank`). A refused crown leaves the
-  equal form byte-identical.
+  read from the equal form's own primitives in document order. The crown is kept only when it
+  clears the judged cast page, the cast charge does not rise, and the pass share does not fall;
+  cost, clarity and the keys below the floor may pay (owner ruling 19 November, capture
+  c6006dd9, quoted in
+  `backend/tests/test_curated_crown.py::test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost`).
+  The earlier strict-rank wording here (`trial_rank[-1] > rank[-1] and trial_rank > rank`,
+  drafted from dk0418) was never the implemented acceptance and refused the p11 trade the
+  owner's floor ruling made impossible; the reconciled guard in
+  `flow/candidate_walk.py::crown_one_page` is the one the tree enforces. A refused crown leaves
+  the equal form byte-identical.
 - **The sentinel.** `templates.CROWNED_CAST` is a sentinel, not a template in
   `TEMPLATE_ORDER`: `deskflow._composer` reads it as "crown the first-fit page's lead", so the
   base template is chosen exactly as it would be without the sentinel, and the filler
@@ -69,11 +75,11 @@ stills — so the reading had to name a band, not a vibe.
 
 ### Positive
 
-- Measured on the live corpus's 14 plans (`evidence/dk0418/corpus.py`, `result.json`): 3 crowns
-  accepted (each strictly winning by the rank guard), 8 refused by the guard, 2 legacy casts
-  named as left (their leads have no still to crown), and the other **11 of 14 plans
-  byte-identical**. Every changed page sits inside its own crowned spread; no day changes page
-  count. The crowned live day keeps 16 pages, holds 7 items on the crowned page, and the
+- Measured on the live corpus's 14 plans (`evidence/dk0418/corpus.py`, `result.json`, read
+  under the earlier strict-rank acceptance before the owner's floor ruling): 3 crowns accepted,
+  8 refused by the rank guard, 2 legacy casts named as left (their leads have no still to
+  crown), and the other **11 of 14 plans byte-identical**. Every changed page sits inside its
+  own crowned spread; no day changes page count. The crowned live day keeps 16 pages, holds 7 items on the crowned page, and the
   crowned spread answers every rhythm check.
 - The judge's charge and the composer's trigger can never disagree about which spread it is:
   the crowned pages come from the judge's own reading (`score.cast_pages` ->
@@ -87,9 +93,11 @@ stills — so the reading had to name a band, not a vibe.
   loses its meta line. The reason states whose words were cut and by how many lines
   (`companion`, `brief_lines`); a future style may widen the cell, but the cut is the price of
   the page's first step.
-- The rank refuses honest crowns too: the live day's second cast (p11) is refused at 16 pages
-  because it would cost clarity (0.7143 -> 0.5714) and 78 px. The guard is the decision — a
-  crown buys the charge only when nothing the reader notices first falls with it.
+- A crown may pay cost or clarity below the floor: the live day's second cast (p11) is kept at
+  a higher cost (100 -> 178 px) and lower clarity (0.7143 -> 0.5714) because the crowd limit is a
+  floor (owner ruling 19 November, capture c6006dd9); the guard refuses only a crown that lowers
+  the pass share (a passing spread) or raises the cast charge. The earlier strict-rank refusal
+  of this trade is superseded by that ruling and recorded in `docs/decisions.md`.
 - One more number in `score`, and one attribute on it (`cast_pages`), so the flow's judge
   contract is a function *plus* a reading. A typed judge protocol is a named follow-up.
 
