@@ -6820,7 +6820,7 @@
   {
    "name": "items_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/pages/page_parts.py",
+   "path": "backend/app/curated/flow/pages/part_adapter.py",
    "symbol": "items_of",
    "area": "backend/curated",
    "purpose": "The same primitives as one unbreakable item: a page a desk owns and the pour cannot split.",
