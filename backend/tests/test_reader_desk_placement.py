@@ -154,13 +154,13 @@ def test_exclusion_and_mute_have_no_home_while_hiding_goes_to_more() -> None:
         "news",
         "news",
     ]
-    pool = [hidden_item, kept, excluded, same_source, muted, muted_peer]
-    more = desk_items(pool, desk="more", **routing)
+    items = [hidden_item, kept, excluded, same_source, muted, muted_peer]
+    more = desk_items(items, desk="more", **routing)
     assert hidden_item.item_id in more
     assert kept.item_id not in more
     every: set[str] = set()
     for row in STYLE.desks:
-        every |= set(desk_items(pool, desk=row.id, **routing))
+        every |= set(desk_items(items, desk=row.id, **routing))
     assert every == {hidden_item.item_id, kept.item_id, same_source.item_id}
     assert excluded.item_id not in every
     assert muted.item_id not in every
@@ -200,7 +200,10 @@ def test_plan_keeps_a_capped_excluded_item_out_of_every_desk_including_more() ->
     ]
     capped, left_out = cap_source_pool(candidates, [source])
     assert str(ids["excluded"]) in {str(entry["item_id"]) for entry in left_out}
-    assert {entry["reason"]["code"] for entry in left_out} == {"pool.source_cap"}
+    reasons = [entry["reason"] for entry in left_out]
+    assert all(
+        isinstance(reason, dict) and reason.get("code") == "pool.source_cap" for reason in reasons
+    )
     kept_ids = {str(one.ref.item_id) for one in capped}
     routed = [item for item in (hidden_item, kept, excluded) if item.item_id in kept_ids]
     base = replace(edition(*routed), source_desks={})
