@@ -22,6 +22,13 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_page_hashes.py", "exit": 0, "why": "7 passed in 1.37 s"}
 {"t": null, "stamp": "none", "cmd": "make land-check BASE=0d2fa215b ARGS=--precheck", "exit": 0, "why": "7 of 7 stages green in 31.2 s, 1 skipped (merge-audit 0 dropped 12 overrides/141 derived; static 31 files; doc-freshness 16 verified 0 expired; static-delta PASS; sizes 31 changed 0 over; owning-tests skipped 350/895 >25; derived-pins match)"}
 {"t": null, "stamp": "none", "cmd": "make land-suite (fresh clone, pending)", "exit": null, "why": "receipt to follow in its own commit at the same code tree"}
+{"t": "2026-12-20T06:25:17Z", "stamp": "observed", "cmd": "ps -p 79993; cat .cache/tdt-visibility/runs/last/land-suite.json; pytest xml", "exit": 1, "why": "r2 parent died with Fabric reload; orphaned pytest 79993 finished at 9b62c56b7: 11 failed, 9101 passed, 297 skipped, 4 xfailed in 1163.63 s (run 20261220T060558-3d75d02f8d); no land_check receipt"}
+{"t": null, "stamp": "none", "cmd": "psql CREATE DATABASE dailytea_land79_r3; SECRETS_KEY=... scripts/migrate.py -> 0044", "exit": 0, "why": "clean disposable test DB for CI-like rerun (first attempt lacked SECRETS_KEY and refused cleanly)"}
+{"t": "2026-12-20T06:40:29Z", "stamp": "observed", "cmd": "make land-suite (fresh clone 9b62c56b7, TDTOBS_PROFILE=laptop-solo, TEST_DATABASE_URL=dailytea_land79_r3, node_modules present, no corpus)", "exit": 1, "why": "RED: 11 failed, 9100 passed, 297 skipped, 4 xfailed in 762.5 s (run 20261220T062740-5d53bd02d9); land_check wrote NO receipt; make Error 1"}
+{"t": null, "stamp": "none", "cmd": "pytest -q 6 fast reds in fresh clone", "exit": 1, "why": "reproduced tokens, desk_rules, naming, page_end_hole, corpus_snapshot, desk_paper_truth in 14.45 s"}
+{"t": null, "stamp": "none", "cmd": "pytest -q same 6 reds in /private/tmp/vis-land79 at 0d2fa215b (with corpus)", "exit": 1, "why": "2 failed (desk_rules desk.claim vs desk.kind; corpus_snapshot phone#12/#14 drift), 4 passed (tokens, naming, page_end_hole, desk_paper_truth with corpus) -> desk_rules + snapshot pre-existing at base"}
+{"t": null, "stamp": "none", "cmd": "pytest -q backend/tests/test_reason_coverage.py (2 tests) in /private/tmp/vis-land79 at 0d2fa215b", "exit": 0, "why": "2 passed in 9.46 s -> page.part unasserted + stale fit.more_last_page allowlist introduced by the merged lanes"}
+{"t": null, "stamp": "none", "cmd": "pytest -q backend/tests/test_plugin_parse_offload.py::test_parsing_a_full_text_rss_feed_does_not_stall_the_event_loop (fresh clone, isolated)", "exit": 0, "why": "1 passed in 8.69 s; run1 passed it too; run2 768 ms > 60 ms + slack is load-sensitive, not deterministic"}
 ```
 
 ## 1. Where I started, and why there
@@ -135,3 +142,57 @@ merged oracle state and prevented hand-editing a one-line JSON blob.
   (line-based audit false positives + stale baseline blob + property-vs-example test), not new
   product design; rival shapes were restoring moved lines (wrong: blobs already equal lane tips)
   and raising test budgets (forbidden: trimmed docs/comments instead).
+
+## 11. Steward r3 — fresh-clone suite recovery at 9b62c56b7
+
+**Outcome: RED; no receipt written; push still HOLD.** The r2 suite was orphaned, not
+abandoned: its `land_check` parent died with the Fabric reload, while pytest PID 79993 kept
+running in the clean /private/tmp/land79-fresh clone at 9b62c56b7 and finished at
+2026-12-20T06:25:17Z (run 20261220T060558-3d75d02f8d, 1163.63 s, 11 failed, 9101 passed, 297
+skipped, 4 xfailed). No receipt was possible from that run because the parent was gone.
+
+A clean rerun used the documented lander recipe on the same clean fresh clone (frontend
+node_modules present; no corpus; disposable DB dailytea_land79_r3 migrated to 0044 with
+SECRETS_KEY; TDTOBS_PROFILE=laptop-solo -> 4 workers; MAKEFLAGS=--no-print-directory).
+`make land-suite` exited 1 at 2026-12-20T06:40:29Z (run 20261220T062740-5d53bd02d9, 762.5 s,
+11 failed, 9100 passed, 297 skipped, 4 xfailed) and wrote no receipt; evidence/suite_green.json
+stays the old tracked receipt, and the clone stays clean.
+
+Ten deterministic reds, reproduced in both complete runs:
+
+- **watching-native-title-1-pass2** (a2a7984d0/2c6ff844c): tokens.generated.css:807 stale
+  (tokens.json gained 11 lines, scripts/export_tokens.py not run); duplicate module stem
+  `page_parts` (contracts/page_parts.py beside flow/pages/page_parts.py); reason code
+  `page.part` at flow/desk_parts.py:86 has no asserting test.
+- **curated-band-gap-fill-1-pass3** (b9fac104e): band_rows.py:186 restate_more assumes
+  plan.desks records have `.name`, while test_page_end_hole fixtures are SimpleNamespace
+  (2 AttributeErrors); allowlist entry `fit.more_last_page` is now stale because a new
+  asserting test covers it.
+- **pre-existing at pre-merge base 0d2fa215b** (replayed in /private/tmp/vis-land79):
+  test_curated_desk_rules episode/watching returns `desk.claim` instead of `desk.kind`;
+  test_curated_corpus_snapshot drifted on phone#12 (section article->-) and phone#14; two
+  test_curated_desk_paper_truth tests call review.one_day_edition for private corpus days
+  with no skip guard (pass in a corpus-bearing worktree, fail in a fresh clone).
+- **load-sensitive, not deterministic**: run 2 also failed test_plugin_parse_offload
+  (event-loop stall 768 ms > 60 ms + slack), which passed run 1 and passed isolated in
+  8.69 s; run 1 instead crashed an xdist worker on test_land_precheck clean-tree at the
+  300 s pytest-timeout, which passed run 2 in 214.9 s.
+
+No tests were skipped, weakened or re-pinned; no fixes were applied; no receipt commit,
+no origin push, no PR merge.
+
+## Ambition and reframe — r3
+
+- **Goal beyond the goal:** a green receipt that actually predicts CI, not a green-looking
+  file; the suite must name the tree's real reds, including base-inherited ones, before the
+  owner decides what lands.
+- **Altitude / Depth / Range:** read the live process tree and observer lake instead of the
+  null verdict, proving the r2 run was orphaned; rebuilt a migrated disposable DB and reran
+  the full land-suite cleanly; replayed the same failing tests at base 0d2fa215b in a
+  corpus-bearing worktree to separate merge-introduced reds from base debt; isolated the
+  timing test to separate a load flake from deterministic failures.
+- **Reframe term:** this was a **fresh-clone suite truth and attribution** step (orphan
+  recovery + CI-like rerun + base replay), not a receipt chase or a test-repair lane; rival
+  shape of adopting the orphaned run's state was rejected because no parent survived to
+  write a receipt and two runs disagree on one timing test.
+
