@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 180,
     "adr_unreachable": 121,
-    "documents": 643,
+    "documents": 644,
     "markdown_links": 382,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 118,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 335
+      "other": 336
     },
-    "orphan_bytes": 4666533,
-    "orphan_docs": 505,
+    "orphan_bytes": 4681132,
+    "orphan_docs": 506,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -952,6 +952,7 @@
       "evidence/worklogs/lanes/docs-truth-pass2.md",
       "evidence/worklogs/lanes/docs-truth-pass3.md",
       "evidence/worklogs/lanes/docstring-union.md",
+      "evidence/worklogs/lanes/dx-slow-tests-slice1-1.md",
       "evidence/worklogs/lanes/edition-api-leak-1.md",
       "evidence/worklogs/lanes/empty-owner.md",
       "evidence/worklogs/lanes/escape-at-landing-pass2.md",
