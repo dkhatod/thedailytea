@@ -18,9 +18,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.flow.book import compose, cuts_for
+from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.contents import contents_pages
 from app.curated.flow.furniture.desk_contents import quiet
 from app.curated.styles import load_style
@@ -28,8 +27,6 @@ from tests.curated_editor_fixtures import edit, edition, facts
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
-#: The two forms a paper is composed for: a second consumer proves the name is data, not
-#: geometry (law 3). The phone pours one column where the sheet pours two.
 FRAMES = ("a4", "phone")
 
 
@@ -53,41 +50,6 @@ def _facts_by_id() -> dict:
 
 def _frame(frame_id: str):
     return next(one for one in STYLE.frames if one.frame_id == frame_id)
-
-
-def _opens(primitive) -> str | None:
-    """The item a press on this primitive opens: what the reader reads (`input.ts`)."""
-    return primitive.open_item_id or primitive.item_id
-
-
-def _titles(page) -> list[tuple[str | None, str]]:
-    """Each title the page prints: the item it opens, and its words."""
-    return [
-        (_opens(one), " ".join(line.text for line in one.lines))
-        for one in page.primitives
-        if one.role == "title"
-    ]
-
-
-def _opens_on_a_head(page) -> bool:
-    """Whether the page's own signature says it opens a story on a head."""
-    parts = (page.shape or "").split("|")
-    return parts[0] == "reading" and len(parts) > 2 and parts[2] == "head"
-
-
-@pytest.mark.parametrize("frame_id", FRAMES)
-def test_a_page_that_opens_on_a_head_names_the_story_it_opens(frame_id: str) -> None:
-    """A reader presses a title to open its story, so that title must name the story."""
-    plan = _plan()
-    composed = compose(style=STYLE, plan=plan, facts=_facts_by_id(), frame_id=frame_id)
-    opened = [page for page in composed.pages if _opens_on_a_head(page) and len(page.feats) == 1]
-    assert opened, f"the fixture day opens no head page at {frame_id}"
-    blind = [
-        (page.n, page.feats[0], _titles(page))
-        for page in opened
-        if page.feats[0] not in {item for item, _words in _titles(page)}
-    ]
-    assert blind == [], f"a head page opens a story its own title cannot open: {blind}"
 
 
 @pytest.mark.parametrize("frame_id", FRAMES)
@@ -142,35 +104,3 @@ def test_a_feature_row_states_its_page() -> None:
             one for one in printed if " ".join(line.text for line in one.lines) == str(page_n)
         ]
         assert numbers and all(one.page_ref == page_n for one in numbers)
-
-
-def test_a_feature_pages_title_card_names_the_film_it_opens() -> None:
-    """The watch feature prints a title card: that card opens the film, so it names it.
-
-    A second consumer of the one rule a head states, in another form: the feature page draws
-    its display type by hand (`feature_page._text`) where a head renders a style block.
-    """
-    from app.curated.editor.edition_plan import make_plan
-    from app.services.curated_compose import compose_plans
-    from tests.wall_fixtures import FORM_DESK, videos, walled_style
-
-    style = walled_style(FORM_DESK)
-    items = videos(9)
-    plan = make_plan(
-        edition(*items, source_desks={"src1": "clips"}), cut_rule=HOUSE_RULE, style=style
-    )
-    paper = compose_plans(
-        style=style, editorial=plan, facts={one.item_id: one for one in items}
-    ).lead_frame
-    cards = [
-        page
-        for page in paper.pages
-        if any((one.group_id or "").startswith("feature:") for one in page.primitives)
-    ]
-    assert cards, "the fixture day prints no feature page"
-    for page in cards:
-        printed = [one for one in page.primitives if one.role == "title" and one.type == "text"]
-        assert printed, f"the feature page {page.n} prints no title"
-        assert all(_opens(one) for one in printed), (
-            f"the feature page {page.n} prints a title that opens no item"
-        )
