@@ -14,10 +14,10 @@ from datetime import UTC, datetime
 import pytest
 
 from app.curated.contracts.blocks import without_edge_dividers
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.facts import BodyBlock
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body import cleaned
-from app.curated.facts.breaks import state_breaks
 from app.curated.facts.pictures import photo_key
 from app.curated.flow.blocks import Part
 from app.curated.flow.book import cuts_for

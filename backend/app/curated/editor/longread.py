@@ -26,7 +26,7 @@ from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.facts.quotables import Quotable, quotables
 
-from .eligibility import eligibility_of
+from .eligibility_rule import eligibility_of
 from .quotes import quote_blocks
 from .types import EditError
 

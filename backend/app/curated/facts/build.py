@@ -28,6 +28,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.facts import (
     BodyEdit,
@@ -46,7 +47,6 @@ from .adapters import ADAPTERS, capabilities, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
-from .breaks import state_breaks
 from .chrome_pictures import classify, load_rules
 from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture

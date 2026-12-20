@@ -34,7 +34,7 @@ from .constants import (
     RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
-from .eligibility import eligibility_of
+from .eligibility_rule import eligibility_of
 from .lead import LeadChoice as LeadChoice
 from .lead import eligible_leads as eligible_leads
 from .modes import minutes, printed_cost

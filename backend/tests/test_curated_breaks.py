@@ -16,14 +16,14 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
-from app.curated.facts import StoredVersion, build_facts
-from app.curated.facts.breaks import (
+from app.curated.contracts.breaks import (
     MIN_WORDS_BEFORE,
     SCORE_TOPIC_SHIFT,
     Break,
     state_breaks,
 )
+from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.words import MAX_READING_MINUTES, READING_WORDS_PER_MINUTE, reading_minutes
 
 WPM = READING_WORDS_PER_MINUTE

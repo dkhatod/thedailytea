@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.facts import BodyBlock, Length
+from app.curated.contracts.form import FormJudgement, judge_form
 from app.curated.facts import StoredVersion, build_facts
-from app.curated.facts.form import FormJudgement, judge_form
 from app.curated.probes.review import CORPUS
 
 ROOT = Path(__file__).resolve().parents[2]
