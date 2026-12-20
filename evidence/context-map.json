@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 705,
+    "documents": 706,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 322
+      "other": 323
     },
-    "orphan_bytes": 4954989,
-    "orphan_docs": 552,
+    "orphan_bytes": 4964425,
+    "orphan_docs": 553,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -931,6 +931,7 @@
       "evidence/worklogs/lanes/adoption-instrument.md",
       "evidence/worklogs/lanes/adoption-truth.md",
       "evidence/worklogs/lanes/adoption-witness.md",
+      "evidence/worklogs/lanes/adr-0088-am05-owner-confirm-1.md",
       "evidence/worklogs/lanes/agent-docs-1.md",
       "evidence/worklogs/lanes/agent-docs-2-trim.md",
       "evidence/worklogs/lanes/arm-b1.md",
