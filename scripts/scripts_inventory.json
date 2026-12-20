@@ -3282,7 +3282,7 @@
     "page_hashes": {
       "role": "probe",
       "owner": "composition",
-      "lines": 363,
+      "lines": 425,
       "callers": {
         "make": [],
         "scripts": [],
@@ -3301,7 +3301,7 @@
         "state": "live",
         "via": "import from backend/tests/test_page_hashes.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "page_png": {
       "role": "probe",

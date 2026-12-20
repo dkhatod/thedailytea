@@ -46,6 +46,7 @@ not there cannot pass.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -165,6 +166,250 @@ def test_the_three_cheap_days_still_hash_to_their_baseline() -> None:
     assert not checked.changes, (
         "a page changed:\n" + "\n".join(str(one) for one in checked.changes) + "\n" + NEXT
     )
+
+
+def _written(path: Path, entries: dict[tuple[str, str, str], dict[str, Any]]) -> None:
+    """A baseline as the writer stores it, from explicit fingerprints."""
+    plans: dict[str, Any] = {}
+    for (day, frame, style), fingerprint in entries.items():
+        plans.setdefault(day, {}).setdefault(frame, {})[style] = fingerprint
+    path.write_text(json.dumps({"recipe": page_hashes.RECIPE, "plans": plans}))
+
+
+def test_a_partial_write_preserves_untouched_plan_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--frames a4 --write` must not drop a measured day's phone plan."""
+    quiet, watching = "quiet-2026-11-10", "watching-2026-11-15"
+    a4 = page_hashes.fingerprint_of(_one(1.0, _page("news")))
+    phone = page_hashes.fingerprint_of(_one(1.0, _page("body")))
+    moved_a4 = page_hashes.fingerprint_of(_one(1.25, _page("news")))
+    other = page_hashes.fingerprint_of(_one(1.0, _page("cover")))
+    path = tmp_path / "page_hashes.json"
+    _written(
+        path,
+        {
+            (quiet, "a4", "magazine"): a4,
+            (quiet, "phone", "magazine"): phone,
+            (watching, "a4", "magazine"): other,
+        },
+    )
+    monkeypatch.setattr(
+        page_hashes, "measure", lambda days, **kw: {(quiet, "a4", "magazine"): moved_a4}
+    )
+
+    code = page_hashes.main(["--write", "--frames", "a4", "--manifest", str(path)])
+
+    assert code == 0, code
+    got = page_hashes.read_manifest(path)
+    assert got[(quiet, "phone", "magazine")] == phone, "the partial write dropped the phone plan"
+    assert got[(watching, "a4", "magazine")] == other
+    assert got[(quiet, "a4", "magazine")] == moved_a4
+
+
+def test_a_full_write_still_replaces_plans_no_longer_composed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full write is regeneration: a plan the tree no longer composes leaves the baseline."""
+    quiet, watching = "quiet-2026-11-10", "watching-2026-11-15"
+    a4 = page_hashes.fingerprint_of(_one(1.0, _page("news")))
+    phone = page_hashes.fingerprint_of(_one(1.0, _page("body")))
+    other = page_hashes.fingerprint_of(_one(1.0, _page("cover")))
+    path = tmp_path / "page_hashes.json"
+    _written(
+        path,
+        {
+            (quiet, "a4", "magazine"): a4,
+            (quiet, "phone", "magazine"): phone,
+            (watching, "a4", "magazine"): other,
+        },
+    )
+    monkeypatch.setattr(
+        page_hashes,
+        "measure",
+        lambda days, **kw: {
+            (quiet, "a4", "magazine"): a4,
+            (watching, "a4", "magazine"): other,
+        },
+    )
+
+    code = page_hashes.main(["--write", "--manifest", str(path)])
+
+    assert code == 0, code
+    got = page_hashes.read_manifest(path)
+    assert (quiet, "phone", "magazine") not in got, "a full write kept a stale plan"
+
+
+def test_a_partial_write_without_a_baseline_refuses_before_composing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Nothing to preserve is a refusal, not a silent baseline of only the named subset."""
+    called: list[object] = []
+    monkeypatch.setattr(page_hashes, "measure", lambda *a, **kw: called.append(a) or {})
+    path = tmp_path / "absent.json"
+
+    code = page_hashes.main(["--write", "--days", "quiet-2026-11-10", "--manifest", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, (code, said.err)
+    assert "--write" in said.err and "baseline" in said.err, said.err
+    assert not called, "it composed before refusing a partial write with nothing to preserve"
+    assert not path.exists()
+
+
+def test_a_partial_write_refuses_a_foreign_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file from another recipe cannot be merged into, so a partial write leaves it alone."""
+    path = tmp_path / "foreign.json"
+    path.write_text('{"recipe": "md5 of the wall clock", "plans": {}}')
+    before = path.read_text()
+    called: list[object] = []
+    monkeypatch.setattr(page_hashes, "measure", lambda *a, **kw: called.append(a) or {})
+
+    code = page_hashes.main(["--write", "--frames", "a4", "--manifest", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, (code, said.err)
+    assert page_hashes.RECIPE in said.err
+    assert not called, "it composed over a manifest it could not preserve"
+    assert path.read_text() == before
+
+
+def test_a_partial_write_refuses_a_non_object_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Valid JSON that is not the baseline's object shape is a gap, not an AttributeError crash."""
+    path = tmp_path / "malformed.json"
+    path.write_text(json.dumps([page_hashes.RECIPE]))
+    before = path.read_text()
+    called: list[object] = []
+    monkeypatch.setattr(page_hashes, "measure", lambda *a, **kw: called.append(a) or {})
+
+    code = page_hashes.main(["--write", "--frames", "a4", "--manifest", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, (code, said.err)
+    assert "Traceback" not in said.err, said.err
+    assert "--write" in said.err and "JSON object" in said.err, said.err
+    assert not called, "it composed over a malformed manifest"
+    assert path.read_text() == before
+
+
+def test_a_partial_write_refuses_a_non_object_plans_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "malformed-plans.json"
+    path.write_text(json.dumps({"recipe": page_hashes.RECIPE, "plans": []}))
+    before = path.read_text()
+    called: list[object] = []
+    monkeypatch.setattr(page_hashes, "measure", lambda *a, **kw: called.append(a) or {})
+
+    code = page_hashes.main(["--write", "--frames", "a4", "--manifest", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, (code, said.err)
+    assert "Traceback" not in said.err, said.err
+    assert "--write" in said.err and "plans" in said.err, said.err
+    assert not called, "it composed over a malformed plans table"
+    assert path.read_text() == before
+
+
+def test_a_full_write_drops_a_stale_whole_day_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full write regenerates the default cheap days, so a retired whole-day key leaves."""
+    cheap, stale = page_hashes.CHEAP_DAYS[0], "retired-2020-01-01"
+    one = page_hashes.fingerprint_of(_one(1.0, _page("news")))
+    path = tmp_path / "page_hashes.json"
+    _written(
+        path,
+        {
+            (stale, "a4", "magazine"): one,
+            (cheap, "a4", "magazine"): one,
+        },
+    )
+    seen: list[tuple[str, ...]] = []
+    monkeypatch.setattr(
+        page_hashes,
+        "measure",
+        lambda days, **kw: seen.append(tuple(days)) or {(cheap, "a4", "magazine"): one},
+    )
+
+    code = page_hashes.main(["--write", "--manifest", str(path)])
+
+    assert code == 0, code
+    assert seen == [page_hashes.CHEAP_DAYS], seen
+    got = page_hashes.read_manifest(path)
+    assert (stale, "a4", "magazine") not in got, "a full write kept a stale whole-day key"
+    assert got[(cheap, "a4", "magazine")] == one
+
+
+def test_a_red_lists_every_moved_page_and_page_additions_removals() -> None:
+    """The reviewable diff names every moved page, plus pages and desks added or removed."""
+    key = ("watching-2026-11-15", "a4", "magazine")
+    want = page_hashes.fingerprint_of(
+        {
+            "scale_step": 1.0,
+            "pages": [_page("cover"), _page("news"), _page("body")],
+            "findings": [],
+        }
+    )
+    got = page_hashes.fingerprint_of(
+        {
+            "scale_step": 1.0,
+            "pages": [
+                _page("cover"),
+                _page("news", reason="fit.squeezed"),
+                _page("body", reason="fit.squeezed"),
+            ],
+            "findings": [],
+        }
+    )
+
+    said = str(page_hashes.compare({key: want}, {key: got})[0])
+    assert "pages[1] (news)" in said and "pages[2] (body)" in said, said
+    assert "scale_step" not in said and "findings" not in said, said
+
+    smaller = page_hashes.fingerprint_of(_one(1.0, _page("news")))
+    larger = page_hashes.fingerprint_of(
+        {
+            "scale_step": 1.0,
+            "pages": [_page("cover"), _page("news"), _page("local")],
+            "findings": [],
+        }
+    )
+    added = str(page_hashes.compare({key: smaller}, {key: larger})[0])
+    assert "pages[2] (local) added" in added, added
+    assert "pages (2 -> 3)" in added, added
+    assert "desks added: local" in added, added
+    removed = str(page_hashes.compare({key: larger}, {key: smaller})[0])
+    assert "pages[2] (local) removed" in removed, removed
+    assert "pages (3 -> 2)" in removed, removed
+    assert "desks removed: local" in removed, removed
+
+
+def test_pages_are_compared_by_desk_ordinal_so_another_desk_s_insertion_does_not_cascade() -> None:
+    """One desk's new page is named as added; unchanged pages after it are not accused."""
+    key = ("quiet-2026-11-10", "a4", "magazine")
+    want = page_hashes.fingerprint_of(
+        {
+            "scale_step": 1.0,
+            "pages": [_page("cover"), _page("news"), _page("body")],
+            "findings": [],
+        }
+    )
+    got = page_hashes.fingerprint_of(
+        {
+            "scale_step": 1.0,
+            "pages": [_page("cover"), _page("news"), _page("local"), _page("body")],
+            "findings": [],
+        }
+    )
+
+    said = str(page_hashes.compare({key: want}, {key: got})[0])
+    assert "pages[2] (local) added" in said, said
+    assert "(news)" not in said and "(body)" not in said, said
 
 
 def test_the_baseline_covers_the_three_cheap_days_in_every_frame() -> None:
