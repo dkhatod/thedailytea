@@ -55,7 +55,10 @@ def test_the_once_check_counts_an_also_line_under_its_principal() -> None:
     # critic test still proves its contract without requiring the current form to print one.
     pages = [
         page.model_copy(
-            update={"primitives": [p for p in page.primitives if p.item_id != "member"]}
+            update={
+                "primitives": [p for p in page.primitives if p.item_id != "member"],
+                "rids": [one for one in page.rids if one != "member"],
+            }
         )
         for page in composed.pages
     ]

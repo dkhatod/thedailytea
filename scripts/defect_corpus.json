@@ -446,7 +446,7 @@
         "kind": "environment",
         "note": "The suite does catch this one. `test_a_rest_with_no_unprinted_still_sets_its_own_quote_about_the_middle` FAILED against the parent tree once the private corpus was reachable (1 failed in 183.48s, peak 372 MB, 2026-12-13). A replay's worktree is a plain `git worktree add` and `harness-local/` is gitignored, so all three corpus-gated rest-sheet cases printed `SKIPPED [3] ... corpus night absent` and the run was read as green. The blind spot is in the replay harness, not in the paper's suite.",
         "settles": "carry `harness-local/` (a symlink is enough) into the replay worktree, or compose the night once by hand and run the node id at `<sha>^`; either turns this entry into a `caught` with a real failing node id.",
-        "reviewed": "cf61c3396, 4938451f \u2014 reviewed 2026-12-19/20: base-reds-curated-2 only removed comments; the naming consistency sweep changed breather.py imports and added no rest-sheet behaviour or guard, so the environment blind spot remains"
+        "reviewed": "cf61c3396, 4938451f, 1fabb5351 \u2014 reviewed 2026-12-19/20: base-reds-curated-2 only removed comments; the naming consistency sweep changed breather.py imports and added no rest-sheet behaviour or guard; pacing pass2 rows-density and rest-rank tests touch breather.py but add no rest-sheet corpus guard; the environment blind spot remains"
       }
     },
     {

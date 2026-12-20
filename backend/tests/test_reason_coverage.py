@@ -356,10 +356,6 @@ ALLOWLIST: dict[str, str] = {
     "quiet_day": "the same shape word on a quiet day",
     "story_coverage": "selection's coverage measure; needs a select test that measures coverage",
     # -- curated.flow: the composer's own fit notes -------------------------------------------
-    "article.cut": (
-        "2026-12-14 — fed as a More row's continuation input by test_curated_critic_membership; "
-        "needs a cut-trace test asserting the plan states it"
-    ),
     "art.crop.picked": "a crop the page kept; the crop tests assert boxes, not the reason",
     "art.crop.px_low": "a crop refused for pixels; needs a column with a low-px picture",
     "art.rendition.unstated_address": "a rendition with no address; needs a screen-picture case",

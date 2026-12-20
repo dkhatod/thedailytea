@@ -77,7 +77,7 @@ address half of the invariant is clean: the `src` is one of the owner's stated a
 **Symptom.** The style system claims every number a designer would tune is a row. Two are not.
 
 - **The contact sheet's row floor.** `ROW_FLOOR_SHARE = 0.62` is a Python constant
-  (`flow/sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
+  (`flow/contact_sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
   `contracts/desk_records.py:111` `size_floor` defaults to 0.62 and the shipped Watching wall row sets
   `0.4` (`styles/magazine/desks.json:546`). A designer cannot move the row floor without a code change.
 - **The reader's frame breakpoint.** `width < 700` chooses `phone`, else `a4`, as a literal in

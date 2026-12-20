@@ -291,7 +291,12 @@ def test_corpus_absent_is_unknown_not_measured_here_and_green_still_allowed(
     assert lo.receipt_refusal({"obligations": block}, root) == ""
 
 
-def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green() -> None:
+def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "tree"
+    (root / "harness-local" / "corpus").mkdir(parents=True)
+    (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
     ledger = _ledger()
     block = lo.receipt_block(
         lo.evaluate(ledger, {"lander:land-suite": 0}, corpus_on_tree=True, corpus_skipped=3)
@@ -300,7 +305,7 @@ def test_a_skipped_required_corpus_obligation_makes_the_receipt_not_green() -> N
     corpus = block["statuses"]["corpus-gated-quality"]
     assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is True
     assert "3 corpus-gated test(s) skipped" in corpus["why"]
-    refusal = lo.receipt_refusal({"obligations": block})
+    refusal = lo.receipt_refusal({"obligations": block}, root)
     assert "corpus-gated-quality" in refusal
     assert "UNKNOWN or FAILED" in refusal
 
@@ -398,9 +403,14 @@ def _blocked_block() -> dict[str, object]:
     )
 
 
-def test_receipt_refusal_refuses_a_receipt_with_no_obligations_block_or_blocking_unknown() -> None:
-    assert "no obligations block" in lo.receipt_refusal({"digest": "x", "passed": 2})
-    said = lo.receipt_refusal({"obligations": _blocked_block()})
+def test_receipt_refusal_refuses_a_receipt_with_no_obligations_block_or_blocking_unknown(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "tree"
+    (root / "harness-local" / "corpus").mkdir(parents=True)
+    (root / "harness-local" / "corpus" / "day.json").write_text("{}\n", encoding="utf-8")
+    assert "no obligations block" in lo.receipt_refusal({"digest": "x", "passed": 2}, root)
+    said = lo.receipt_refusal({"obligations": _blocked_block()}, root)
     assert "corpus-gated-quality" in said and "UNKNOWN or FAILED" in said
     assert lo.receipt_refusal({"obligations": {"local_green": False, "summary": {"blocking": 1}}})
 
@@ -586,7 +596,7 @@ def test_unreadable_or_mismatched_skip_rows_fail_closed_as_blocking_unknown(
     corpus = report["obligations"]["statuses"]["corpus-gated-quality"]
     assert corpus["state"] == lo.UNKNOWN and corpus["blocking"] is True
     assert report["obligations"]["local_green"] is False
-    assert "corpus-gated-quality" in lo.receipt_refusal(report)
+    assert "corpus-gated-quality" in lo.receipt_refusal(report, root)
     writer = lake.connect()
     writer.execute(
         "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
