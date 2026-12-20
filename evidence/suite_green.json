@@ -1,18 +1,215 @@
 {
-  "digest": "a3a90a62c58e513f01dafe67993cd9505caeda7fb0b6f2233b0184b61a4c9c54",
-  "sha": "f77377c7422a3143c68e5c95cafb98896685a769",
+  "digest": "1e23e6c5da826c046b1fd4a132def16fad828dd8234f38b45de9a0221bafe666",
+  "sha": "8012c9c04a1eebe48d438adec9cab39b61ee2f0f",
   "scope": [
     "scripts/tests",
     "backend/tests",
     "harness/tests"
   ],
-  "passed": 9278,
+  "passed": 9386,
   "failed": 0,
-  "skipped": 318,
+  "skipped": 317,
   "xfail": 4,
-  "tests": 9600,
-  "seconds": 800.3,
+  "corpus_skipped": 250,
+  "tests": 9707,
+  "seconds": 1055.8,
   "workers": "auto",
-  "run": "20261220T103512-d700cca455",
-  "when": "2026-12-20T10:48:32Z"
+  "run": "20261220T131131-84121dddd2",
+  "obligations": {
+    "local_green": true,
+    "summary": {
+      "passed": 5,
+      "failed": 0,
+      "unknown": 18,
+      "blocking": 0,
+      "deferred": 18
+    },
+    "deferred": [
+      "wall-signal",
+      "owner-tests",
+      "parity-trio",
+      "sizes-changed",
+      "static-delta",
+      "derived-pins",
+      "tip-audit",
+      "corpus-gated-quality",
+      "comment-pins-whole-tree",
+      "walls-refresh-at-tip",
+      "ci-land-check",
+      "ci-land-suite",
+      "ci-vulture-triage",
+      "nightly-instruments",
+      "nightly-sabotage",
+      "nightly-flake-hunt",
+      "nightly-test-value",
+      "nightly-drills"
+    ],
+    "statuses": {
+      "wall-signal": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:wall-signal",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.wall-signal"
+      },
+      "owner-tests": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:owner-tests",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.owner-tests"
+      },
+      "parity-trio": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:parity trio",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.parity-trio"
+      },
+      "sizes-changed": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:sizes",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.sizes-changed"
+      },
+      "static-delta": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:static delta",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.static-delta"
+      },
+      "derived-pins": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:pins",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.derived-pins"
+      },
+      "tip-audit": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by land-check:tip-audit",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.tip-audit"
+      },
+      "merge-audit": {
+        "state": "PASSED",
+        "why": "land-precheck:merge-audit exited 0",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.merge-audit"
+      },
+      "static-changed": {
+        "state": "PASSED",
+        "why": "land-precheck:static exited 0",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.static-changed"
+      },
+      "doc-freshness": {
+        "state": "PASSED",
+        "why": "land-precheck:doc-freshness exited 0",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.doc-freshness"
+      },
+      "suite-whole-python": {
+        "state": "PASSED",
+        "why": "lander:land-suite exited 0",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.suite-whole-python"
+      },
+      "skip-guard-suite": {
+        "state": "PASSED",
+        "why": "lander:land-suite exited 0",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.skip-guard-suite"
+      },
+      "corpus-gated-quality": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> that carries harness-local/corpus: absent on this tree (250 corpus-gated test(s) skipped here)",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.corpus-gated-quality"
+      },
+      "comment-pins-whole-tree": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by lander:comment-pins",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "walls-refresh-at-tip": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by lander:walls-refresh",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "ci-land-check": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by verify:backend",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "ci-land-suite": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by verify:land-suite",
+        "blocking": false,
+        "receipt_field": "obligations.statuses.suite-whole-python"
+      },
+      "ci-vulture-triage": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by nightly:vulture-triage",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "nightly-instruments": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by nightly:guards",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "nightly-sabotage": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by nightly:guards",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "nightly-flake-hunt": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by nightly:guards",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "nightly-test-value": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by nightly:coverage",
+        "blocking": false,
+        "receipt_field": ""
+      },
+      "nightly-drills": {
+        "state": "UNKNOWN",
+        "why": "not measured here \u2014 must be run on <tree> by nightly:drills",
+        "blocking": false,
+        "receipt_field": ""
+      }
+    },
+    "precheck_sha256": "9db2a74461f0cbc673151e25dfc1f5520d68d632b34e08188353f9da4ceb6cba"
+  },
+  "hermeticity": {
+    "declared": [
+      "git-ref",
+      "env:TEST_DATABASE_URL",
+      "env:HOME",
+      "corpus",
+      "workers"
+    ],
+    "present": [
+      "git-ref",
+      "env:TEST_DATABASE_URL",
+      "env:HOME",
+      "workers"
+    ],
+    "missing": [
+      "corpus"
+    ],
+    "values": {
+      "git-ref": "8012c9c04a1e",
+      "env:TEST_DATABASE_URL": "set",
+      "env:HOME": "set",
+      "corpus": "harness-local/corpus: absent",
+      "workers": "auto"
+    }
+  },
+  "when": "2026-12-20T13:29:07Z"
 }
