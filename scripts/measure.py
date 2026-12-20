@@ -236,9 +236,10 @@ def _module_command(module: str) -> str:
 def _numeric_functions(tree: ast.AST, source: str) -> frozenset[str]:
     """Module functions that format a number: the helper a print writes out (`report(...)`).
 
-    `probes/rhythm.py` prints `"\n".join(report(rhythm(...)))`: the print call itself carries no
-    format spec, and the numbers are one function away. A reporter's line is the call that
-    prints, and it is a *number's* line when what it prints formats one -- directly or through a
+    `probes/rhythm_report.py` prints `"\n".join(report(rhythm(...)))`: the print call itself
+    carries no format spec, and the numbers are one function away. A reporter's line is the call
+    that prints, and it is a *number's* line when what it prints formats one -- directly or
+    through a
     function of the same module. Both halves are read from the source, neither from a claim.
     """
     found: set[str] = set()

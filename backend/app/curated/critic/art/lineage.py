@@ -28,8 +28,8 @@ from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.palette import palette_for_look
 
-from ..rules.base import Context, RuleRow
-from .base import (
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import (
     is_hex,
     item_pictures,
     named_items_of,

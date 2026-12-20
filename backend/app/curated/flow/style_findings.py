@@ -20,7 +20,7 @@ from app.curated.contracts import block_rows
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from .errors import FlowError
+from .placement_errors import FlowError
 
 
 def with_style_findings(paper: PagePlan, style: Style, *, strict: bool) -> PagePlan:

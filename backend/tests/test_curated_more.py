@@ -670,7 +670,7 @@ def test_no_desk_page_prints_a_source_tail_line() -> None:
     now agrees, so no desk page can carry a tailless source (the end panel still names them).
     """
     from app.curated.flow.book import cuts_for
-    from app.curated.flow.desks import more
+    from app.curated.flow.desk_format import more
     from app.curated.probes.review import CORPUS, real_day_plans
     from app.curated.styles import load_style
 

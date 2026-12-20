@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from ..types import Draft, StoredVersion
+from ..adapter_types import Draft, StoredVersion
 from . import all_events, anilist, rss, substack, web_recipe, youtube
 from . import capabilities as declared_capabilities
 from .capabilities import Capabilities

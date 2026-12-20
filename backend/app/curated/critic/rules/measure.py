@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from app.curated.contracts.common import Reason
 
-from .base import Context, RuleRow
+from .rule_finding import Context, RuleRow
 
 
 def measure_off(ctx: Context) -> list[RuleRow]:

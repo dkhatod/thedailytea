@@ -1,6 +1,6 @@
 """A block's picture part: its box, its scale, and whether it prints whole (SC1b/3).
 
-One responsibility, split out of `flow/blocks.py` when the whole-fit wire pushed that file past
+One responsibility, split out of `flow/block_parts.py` when the whole-fit wire pushed that file past
 its 700-line ceiling: the part a picture makes inside a block — the width the slot allows, the
 height its own proportion asks for, the scale the critic reads, and the one case where the box is
 the picture's own rectangle with the spare stated as air. The block builder calls `picture_part`;
@@ -24,7 +24,7 @@ from app.curated.contracts.type_ground import frame_share, visible_share
 from .pick_and_crop import whole_fit_scale
 
 if TYPE_CHECKING:  # a cycle, broken where it is only a name
-    from .blocks import BlockContext, Part
+    from .block_parts import BlockContext, Part
 
 from .picture_width import (
     context_picture,
@@ -52,7 +52,7 @@ def picture_part(
     # `Part` and `BlockContext` are `blocks.py`'s own: it imports this module, so the one name the
     # body constructs is imported here rather than at module load (a cycle, broken in the smallest
     # place). The annotations above are strings (`from __future__ import annotations`).
-    from .blocks import Part
+    from .block_parts import Part
 
     picture = context_picture(ctx)
     if (

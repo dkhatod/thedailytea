@@ -17,7 +17,7 @@ from dataclasses import replace
 from app.curated.contracts.beat import BeatFormRow
 from app.curated.flow.beat import BeatPool, negotiate_beat
 from app.curated.flow.beat.jut import apply_jut
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 from app.curated.flow.columns import Item
 from app.curated.flow.page_primitives import column_primitives, outer_edges
 from app.curated.flow.section_types import Section

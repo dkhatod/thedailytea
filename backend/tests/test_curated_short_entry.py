@@ -15,7 +15,7 @@ from app.curated.contracts.facts import BodyBlock
 from app.curated.editor import PRESETS
 from app.curated.editor.modes import mode_of
 from app.curated.facts import StoredVersion, build_facts
-from app.curated.flow.pieces import item_words
+from app.curated.flow.column_items import item_words
 from app.curated.styles import load_style
 
 AT = datetime(2026, 11, 16, 7, 0, tzinfo=UTC)

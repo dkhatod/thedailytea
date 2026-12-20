@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import Page
 
-from .desks import desk_page
+from .desk_format import desk_page
 
 #: The key the page map gives the rundown, which the contents names but no item owns.
 RUNDOWN = "_rundown"

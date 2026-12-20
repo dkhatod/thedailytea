@@ -462,7 +462,7 @@ def _fill(bundle: dict[str, Any], code: str, params: dict[str, Any]) -> str:
 def test_exhibit_refusal_preserves_prose_and_adds_a_structured_cause(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.curated.flow.errors import ExhibitPlateTooTall
+    from app.curated.flow.placement_errors import ExhibitPlateTooTall
 
     def refuse(**_kwargs: Any) -> Any:
         raise ExhibitPlateTooTall("private prose")

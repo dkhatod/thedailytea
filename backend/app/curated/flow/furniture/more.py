@@ -16,7 +16,7 @@ from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, break_lines, width_px
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..keyed import Keyed, keyed
 from ..measure.block_layout import height_of
 from ..more_entries import MoreEntries, MoreEntry
@@ -30,7 +30,7 @@ from .end import (
     more_thin_note,
 )
 from .more_fit import _px_label, _row, _Unit
-from .page import Owner, blank, render, written
+from .page_build import Owner, blank, render, written
 
 #: Furniture words; air and group sizes stay style data.
 TITLE = "More"

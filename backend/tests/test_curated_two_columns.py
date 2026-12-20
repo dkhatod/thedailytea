@@ -8,7 +8,7 @@ printed ink: the label's measured line is 41 px inside a 306 px box.
 
 from __future__ import annotations
 
-from app.curated.critic.rules.base import Context
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.space import OVERLAP_PX
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for

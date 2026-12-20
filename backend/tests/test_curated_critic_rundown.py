@@ -99,7 +99,7 @@ def test_the_critic_and_the_end_panel_name_the_same_longest_item() -> None:
     The critic's copy of the counted facts and the end panel's copy (`words.number_words`)
     must agree word for word; a set on either side would break a tie by hash instead.
     """
-    from app.curated.flow.furniture.words import number_words
+    from app.curated.flow.furniture.page_words import number_words
 
     edition = rundown_of(rundown=[("read", ["r1", "r2", "r3"])])
     facts = facts_document(edition, r1={"minutes": 5}, r2={"minutes": 5}, r3={"minutes": 2})

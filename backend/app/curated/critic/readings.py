@@ -23,7 +23,7 @@ from app.curated.contracts.style import Style
 
 from . import variety
 from .rules import text as text_rules
-from .rules.base import Context
+from .rules.rule_finding import Context
 
 #: The eight reviewable axes, in the rubric's own order (`docs/art-direction.md`).
 AXES: tuple[str, ...] = (

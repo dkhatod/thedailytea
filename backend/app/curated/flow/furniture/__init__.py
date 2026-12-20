@@ -16,7 +16,7 @@ from .cover import cover_holds_pairing, cover_page
 from .end import Panel, end_panel
 from .head import folio as foot
 from .head import head
-from .page import render as render_block
+from .page_build import render as render_block
 
 __all__ = [
     "Panel",

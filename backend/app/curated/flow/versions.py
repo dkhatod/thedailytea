@@ -7,7 +7,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
-from .errors import FlowError
+from .placement_errors import FlowError
 
 
 def require_current_inputs(

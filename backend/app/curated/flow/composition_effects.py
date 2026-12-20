@@ -26,11 +26,11 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 
-from .blocks import Part
+from .block_parts import Part
 from .draw import filter_of, transform_of
 from .effect_ink import fallback_ink as _fallback_ink
-from .errors import FlowError
-from .form_method import art_contrast, chord_of, house_night
+from .form_material import art_contrast, chord_of, house_night
+from .placement_errors import FlowError
 from .plan_assemble import palette_for_look
 
 

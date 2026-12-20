@@ -46,7 +46,7 @@ RULE_TONES: tuple[str, ...] = (
 #: the folio pass rewrites, so a block that takes it loses its words.
 FURNITURE_ROLES: tuple[str, ...] = ("folio",)
 
-#: The style names that resolve to a furniture role (`flow/blocks.py::ROLE_BY_TYPE`), and the
+#: The style names that resolve to a furniture role (`flow/block_parts.py::ROLE_BY_TYPE`), and the
 #: block that draws each one: the block named for the role IS the furniture, so its own text
 #: takes it on purpose.
 FURNITURE_TYPES: tuple[str, ...] = tuple(name for name in ("folio",) if name in FURNITURE_ROLES)

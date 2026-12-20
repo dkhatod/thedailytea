@@ -14,7 +14,7 @@ from __future__ import annotations
 from app.curated.contracts.page_plan import Primitive as PlanPrimitive
 from app.curated.contracts.picture_facts import PictureQuietRegion, of
 from app.curated.contracts.style import Block, Primitive
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.exhibit_shots import frame_height, quiet_title
 from app.curated.flow.measure.block_layout import render_primitives

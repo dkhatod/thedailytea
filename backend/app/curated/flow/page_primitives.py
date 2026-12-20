@@ -14,10 +14,10 @@ from app.curated.contracts.common import Box
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame
 
-from .blocks import Part
+from .block_parts import Part
 from .columns import Item
-from .errors import FlowError
 from .pick_and_crop import shot_fit
+from .placement_errors import FlowError
 
 
 class _NoItem:

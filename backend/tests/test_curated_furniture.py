@@ -22,9 +22,9 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
-from app.curated.flow.errors import FlowError
+from app.curated.flow.column_items import length_label
 from app.curated.flow.furniture import (
     Panel,
     contents_page,
@@ -37,9 +37,9 @@ from app.curated.flow.furniture.contents import FOOT_AIR_PX
 from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import head, inset, print_box
-from app.curated.flow.furniture.words import edition_words, number_words
+from app.curated.flow.furniture.page_words import edition_words, number_words
 from app.curated.flow.measure.block_layout import height_of, render
-from app.curated.flow.pieces import length_label
+from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -574,7 +574,7 @@ def test_each_furniture_block_heights_are_the_style_s_own() -> None:
         "rundown.groups": "To read 4 items",
     }
     for block in ("cover-head", "cover-lead", "cover-line", "cover-end", "contents-head"):
-        from app.curated.flow.blocks import BlockContext
+        from app.curated.flow.block_parts import BlockContext
 
         parts = render(style, block, BlockContext(values=ctx_values), FRAME.content_px, cuts)
         assert parts, block
@@ -660,14 +660,14 @@ def test_a_coming_up_row_prints_its_date() -> None:
 
 
 def test_the_pages_and_the_pour_read_one_item_s_words() -> None:
-    """One home for an item's slots: `pieces.item_words`, not a partial second copy beside it."""
-    from app.curated.flow import pieces
-    from app.curated.flow.furniture import contents, cover, end, words
+    """One home for an item's slots: `column_items.item_words`, not a partial second copy."""
+    from app.curated.flow import column_items
+    from app.curated.flow.furniture import contents, cover, end, page_words
 
-    assert cover.item_words is pieces.item_words
-    assert contents.item_words is pieces.item_words
-    assert end.item_words is pieces.item_words
-    assert not hasattr(words, "item_words"), "the furniture's own copy is gone"
+    assert cover.item_words is column_items.item_words
+    assert contents.item_words is column_items.item_words
+    assert end.item_words is column_items.item_words
+    assert not hasattr(page_words, "item_words"), "the furniture's own copy is gone"
 
 
 def test_the_page_inset_is_the_mockup_s_body_box() -> None:
@@ -1274,7 +1274,7 @@ def test_a_sitting_past_ninety_nine_minutes_still_prints(monkeypatch) -> None:
     DK0406 reached this when a desks tail returned no rows and a sitting's minutes ran to
     four figures: the date line is furniture, so a word it cannot spell must not stop a day.
     """
-    from app.curated.flow.furniture import words as word_module
+    from app.curated.flow.furniture import page_words as word_module
 
     plan = _plan("reading")
     monkeypatch.setitem(word_module.SITTING_MINUTES, "long", 1000)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 from app.curated.flow.head_split import head_pages
 
 

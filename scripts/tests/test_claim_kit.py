@@ -42,7 +42,7 @@ from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 #: Five real files, so the one-pass test measures the shape the brief budgets for.
 PATHS = [
     "backend/app/curated/contracts/facts.py",
-    "backend/app/curated/flow/blocks.py",
+    "backend/app/curated/flow/block_parts.py",
     "scripts/lanes.py",
     "scripts/verdict_answer.py",
     "frontend/src/lib/curated/review/NotesBox.svelte",

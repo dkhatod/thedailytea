@@ -5,13 +5,13 @@ from __future__ import annotations
 from app.curated.contracts.block_language import Primitive as StylePrimitive
 from app.curated.contracts.facts import Entry
 from app.curated.contracts.page_plan import Primitive, TextLine
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 
 from .composition_effects import compile_effects
 from .composition_facts import token_for
 from .composition_types import Scene
-from .errors import FlowError
 from .form_primitives import _text
+from .placement_errors import FlowError
 
 
 def emit(

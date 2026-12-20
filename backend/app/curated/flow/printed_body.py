@@ -13,9 +13,9 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
+from .column_items import body_items
 from .columns import Item
 from .keyed import Keyed
-from .pieces import body_items
 
 
 def feature_body(

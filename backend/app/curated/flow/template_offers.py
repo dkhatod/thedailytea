@@ -22,7 +22,7 @@ from app.curated.typeset import Cut
 
 from . import page_templates as templates
 from .compose_page import PageFiller
-from .desks import DeskPlan
+from .desk_format import DeskPlan
 from .section_types import Built
 
 # why: a band over nine tenths of the body cannot share its page with its cast · ADR-0088

@@ -137,7 +137,7 @@ def test_the_part_prints_the_figure_and_its_clip() -> None:
     """
     from app.curated.contracts.picture_facts import PictureAffordance
     from app.curated.contracts.style import Primitive as StylePrimitive
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.picture_part import picture_part
 
     facts = _facts(728)

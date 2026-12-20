@@ -338,7 +338,7 @@ def test_a_type_role_that_takes_the_page_states_its_reader_role() -> None:
     `head-label`, `contents-number`, ...); a role that is a headline or a body line is not,
     and must say so here.
     """
-    from app.curated.flow.blocks import ROLE_BY_TYPE
+    from app.curated.flow.block_parts import ROLE_BY_TYPE
 
     for role in ("cell-title", "row-summary", "cover-big-title", "cover-title", "cover-line-title"):
         assert ROLE_BY_TYPE.get(role) in ("title", "heading", "body"), role
@@ -376,7 +376,7 @@ def test_no_editorial_copy_prints_in_the_furniture_colour() -> None:
     printed gold (Terra r5, live A4 pp. 5-6 and 12). So an editorial slot states its role here:
     ink that comes from the fallback is ink by accident, one palette decision from furniture.
     """
-    from app.curated.flow.blocks import ROLE_BY_TYPE, TONE_BY_ROLE, UNKNOWN_ROLE
+    from app.curated.flow.block_parts import ROLE_BY_TYPE, TONE_BY_ROLE, UNKNOWN_ROLE
 
     document = style_document()
     blocks = {**document["blocks"], **document["body_blocks"]}
@@ -435,7 +435,7 @@ def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[floa
     A throwaway block with one word makes every role observable, including roles no shot day
     happens to print. The renderer -- not a copy of its arithmetic -- states the size.
     """
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.measure.block_layout import render
 
     block = Block(needs=[], primitives=[Primitive(type="text", style=role, text="Sample")])

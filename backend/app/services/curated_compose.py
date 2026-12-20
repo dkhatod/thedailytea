@@ -58,8 +58,8 @@ from app.curated.facts.source_names import names_by_host
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.book import printed_cut_ends
-from app.curated.flow.errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.furniture.end import goodbye_words
+from app.curated.flow.placement_errors import ExhibitPlateTooTall, PageUnsettable, unsettable_block
 from app.curated.flow.stage_timer import StageTotals, timed
 from app.curated.runtime import fanout as fanout_mod
 from app.curated.styles import load_style

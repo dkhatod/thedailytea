@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from app.curated.contracts.picture_scale import allowed_limit, scale_of
 
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 #: The CSS box is the basis; retina only changes the bytes the proxy serves.
 DEVICE_NOTE = "The reader asks for 2x bytes (ADR-0090); the CSS box is the basis."

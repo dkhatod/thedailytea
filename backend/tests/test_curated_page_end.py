@@ -2,8 +2,8 @@
 
 The drop cap is a typographer's measure: its ink spans `initial_lines` body lines, by the face's
 own cap-height metric (`flow.measure.block_text._initial_font_px`), and a paragraph that opens on a
-quotation mark takes none (`flow.pieces`' `cap_index`). These are the fixture that proves the 'L'
-the handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
+quotation mark takes none (`flow.column_items`' `cap_index`). These are the fixture that
+proves the 'L' the handoff asked for; the real page's L is on 1 Dec A4 p12 and 30 Nov A4 p11.
 """
 
 from __future__ import annotations
@@ -17,10 +17,10 @@ from app.curated.contracts.blocks import BodyBlock, Picture
 from app.curated.contracts.minutes import LedgerNumber
 from app.curated.contracts.page_plan import EndMark, Page, PagePlan, Primitive, TextLine
 from app.curated.flow.book import compose, cuts_for
+from app.curated.flow.column_items import body_items
 from app.curated.flow.page_primitives import column_primitives
 from app.curated.flow.pages import page_end
 from app.curated.flow.pages.page_offers import own_picture
-from app.curated.flow.pieces import body_items
 from app.curated.probes.review import one_day_plans
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts

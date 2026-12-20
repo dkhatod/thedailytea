@@ -11,7 +11,7 @@
 ## Context
 
 A News article can print a teaser today. The teaser ends with the hard-coded sentence at
-`flow/pieces.py:365`. The label `preview.tail` in `words.json:29` is unused. The reader
+`flow/column_items.py:365`. The label `preview.tail` in `words.json:29` is unused. The reader
 receives an opening and a promise, not an edited piece. On the measured live day the lead
 prints 124 of 13,067 source words (`foundation-shots/REPORT.md` §3); the full-policy lead
 prints 12,626 words across 39 A4 pages (`paper-real-route-base/README.md:63-68`).
@@ -219,7 +219,7 @@ The cut does **not** use `Mode="preview"`:
   an article a desk prints as a row.
 - `editor/signals.py`'s `preview_reason` is retired. Its sentence and the `preview` colophon
   lines are deleted from `words.json`; neither says "prints the opening" again.
-- `flow/sections.py`'s mixed stream holds short full articles. The tail is printed only for
+- `flow/edition_sections.py`'s mixed stream holds short full articles. The tail is printed only for
   an `at_break` cut that this frame really prints as a body and that holds a remainder.
 
 `Preset.articles` is no longer a cut authority: no selector branch reads it, and a v5 compose
@@ -273,7 +273,7 @@ The label key is `labels.body_cut.tail` in `styles/magazine/words.json`:
 "Printed {printed} of {total} min · the rest in Reader"
 ```
 
-`labels.preview.tail` and the hard-coded sentence at `flow/pieces.py:365` are removed. No
+`labels.preview.tail` and the hard-coded sentence at `flow/column_items.py:365` are removed. No
 Python module holds the words. The label primitive carries the item id and `group_id="tail"`,
 so a tap opens the item version in the Reader from its start; exact resume stays out of scope
 and the phrase names availability, not position.
@@ -312,7 +312,7 @@ reinstating the larger head. The falsifier test asserts exactly that sequence an
 
 The rejected alternatives are "label from the previous pass" (a stale figure is possible),
 "pin the head to the stated length" (the paper would state minutes it did not print), and the
-old "monotone at fixed scale" claim (`flow/pieces.py:399-416` makes head length ledger-derived,
+old "monotone at fixed scale" claim (`flow/column_items.py:399-416` makes head length ledger-derived,
 so a shorter cut frees room for a later end). The ratchet wins because it needs only one cap
 per cut in `flow/cut_trace` and no new product-wide rule.
 
@@ -442,7 +442,7 @@ the decision. The build meets each one, and each has a named test or a grep chec
     `test_v4_plan_has_no_cut_findings`.
 11. **The audit is corrected.** The design's audit is corrected: the two stale lines are
     fixed, B is 33 entries, and the twin's best break is after block 25 at 1,395 words.
-12. **Size ceilings hold.** `flow/pieces.py` stays within its ceiling: show the net line
+12. **Size ceilings hold.** `flow/column_items.py` stays within its ceiling: show the net line
     count, or move the stamping into a small new `flow/` module. Check: `make check-sizes`.
 
 Source: `harness-local/agent-workflow/evidence/bodycut-design/DELTA-REVIEW.md`. The manager

@@ -9,7 +9,7 @@ spans the row with its picture.
 from __future__ import annotations
 
 from app.curated.flow.book import cuts_for
-from app.curated.flow.row import BRIEF_LINES, fit_brief, length, meta_words, row
+from app.curated.flow.makeup_row import BRIEF_LINES, fit_brief, length, meta_words, row
 from app.curated.styles import load_style
 from tests.test_curated_editor import facts
 

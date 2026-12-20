@@ -11,10 +11,10 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import Part
+from .block_parts import Part
+from .column_items import src_key
 from .columns import Item
 from .notices import Notices
-from .pieces import src_key
 
 #: What a feature prints as. The style's section rules decide; these are the cases.
 SECTION_LEAD = "lead"

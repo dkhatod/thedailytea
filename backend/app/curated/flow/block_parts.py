@@ -32,13 +32,13 @@ from app.curated.typeset import (
 )
 
 from .draw import DEFAULT_TONE, Drawn, clip_of, expand_series
-from .errors import FlowError
 from .keyed import Keyed
-from .marks import marks_width as marks_width
+from .marks_width import marks_width as marks_width
 from .measure.block_text import _text
 from .picture_part import is_video as is_video
 from .picture_part import length_label_of as length_label_of
 from .picture_part import picture_part as _picture
+from .placement_errors import FlowError
 
 #: What one measured part of a block is.
 PartType = Literal["text", "picture", "rule", "marks", "rows", "shape"]

@@ -44,6 +44,17 @@ scoreboard, and `--write-baseline` lowers only).
 | `harness/` | `harness/CONTEXT.md` | `harness/README.md`, `docs/harness/MAP.md` | imported primitives and the fact registries |
 | `docs/` | `docs/CONTEXT.md` | `docs/README.md`, `docs/decision-guide.md` | intent, contracts, ADRs, the harness standard |
 
+## Composition cards
+
+Six boundaries in the composition engine and its landing path, each a short card with the same fields: question it answers, entry point, consumes / produces, never owns, targeted verification, verified ref. Read the card, then the owner path it points at.
+
+- [Facts and contracts](composition-facts-contracts.md)
+- [Claim assignment and routing](composition-assignment.md)
+- [Final coverage and More](composition-coverage.md)
+- [Pages, folios and pacing](composition-pages-pacing.md)
+- [Style rows and negotiation](composition-style-negotiation.md)
+- [Landing and derived pins](composition-landing.md)
+
 ## How a new directory gets a context file
 
 1. Copy the shape of `docs/agent-context/TEMPLATE.md` to `CONTEXT.md` in the directory; keep its

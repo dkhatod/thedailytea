@@ -39,7 +39,8 @@ from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.contracts.type_ground import frame_share, visible_share
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part
+from .block_parts import BlockContext, Part
+from .column_items import item_words, printed_length_of_cut, src_key
 from .exhibit_shots import frame_height as shot_frame_height
 from .exhibit_shots import order
 from .leadhead import Note, head_parts, lead_head
@@ -48,7 +49,6 @@ from .pick_and_crop import whole_fit_scale
 from .picture_frame import box, frame_height, matted
 from .picture_frame import reason as frame_reason
 from .picture_width import need_px, negotiated, rendition_reasons
-from .pieces import item_words, printed_length_of_cut, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
 FRAMES = 3

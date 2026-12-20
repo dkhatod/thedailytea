@@ -11,7 +11,7 @@ Two rules carry that order, and both are pinned here:
   never fills such a page with rundown rows (`test_curated_pour.py` owns the rest of §7);
 * the stream a main is built from does not append a pairing block at all: the pairing's items
   return to the rundown they left, so the desk or the back of the paper prints them as rows and
-  no item is lost (`flow/returned.py` is the same door a video lead's cover uses).
+  no item is lost (`flow/returned_pairings.py` is the same door a video lead's cover uses).
 """
 
 from __future__ import annotations

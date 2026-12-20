@@ -23,12 +23,12 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
-from ..errors import FlowError
+from ..block_parts import Part
 from ..keyed import Keyed
 from ..page_primitives import parts_primitives
-from .page import render
-from .words import edition_words
+from ..placement_errors import FlowError
+from .page_build import render
+from .page_words import edition_words
 
 #: The head's band: its line of type, 11 px under it, the rule, and 15 px before the flow.
 #: edition.html's own arithmetic: "24 + 11 + 1 + 15 = 51" — with the section's 20/23 role the

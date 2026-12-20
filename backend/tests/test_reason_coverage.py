@@ -523,7 +523,7 @@ def test_an_unreachable_refusal_is_named_in_the_allowlist() -> None:
     """
     from app.curated.contracts.style import Primitive as StylePrimitive
     from app.curated.flow import cuts_for
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.measure.block_layout import render_primitives
     from app.curated.styles import load_style
 

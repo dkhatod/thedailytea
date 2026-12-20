@@ -32,7 +32,7 @@ import pytest
 from app.curated.contracts.absence import stem
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
 from app.curated.flow.book import cuts_for
 from app.curated.probes.day_source import MEASURED
 from app.curated.probes.review import compose, one_day_edition, rhythm_score
@@ -166,7 +166,7 @@ def test_the_air_policy_leaves_one_band_and_glues_the_rest() -> None:
     spend on the story.
     """
     from app.curated.flow.furniture.cover_air import one_band
-    from app.curated.flow.furniture.page import stack
+    from app.curated.flow.furniture.page_build import stack
 
     def block(lines: int) -> list[Part]:
         return [part(text=17, lines=lines)]

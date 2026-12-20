@@ -37,6 +37,7 @@ from app.curated.contracts.picture_facts import PictureCapacity, of
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
+from .contact_sheet import _board
 from .film_words import total_word, weight_word
 from .form_primitives import _lines, _text
 from .pick_and_crop import whole_fit
@@ -45,7 +46,6 @@ from .screen_furniture import CHANNEL_PX, MIN_TITLE_PX, cut_of, furniture, size_
 from .screen_furniture import at as place_at
 from .screen_picture import at as screen_at
 from .screen_picture import content_h
-from .sheet import _board
 from .stills import envelope_aspect, still_of, survives, weight_of
 
 

@@ -13,12 +13,12 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
+from ..block_parts import Part
 from ..keyed import Keyed
 from ..measure.block_layout import height_of
 from ..more_entries import MoreEntry
 from ..picture_moves import picture_treatment
-from .page import Owner, render
+from .page_build import Owner, render
 
 
 @dataclass(frozen=True)

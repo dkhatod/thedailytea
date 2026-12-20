@@ -201,8 +201,8 @@ Flow reads the record in four places, and each place takes one value:
 |---|---|---|
 | `poster_cover` | `flow/furniture/covers.py:140` `choose_cover` | a seventh `CoverLayout`, `poster-lead`, tried first when the move is on |
 | `day_accent` | `flow/plan_assemble.py::page_plan` (`page_plan` calls `palette`) | `palette(style, art)` overrides two slots |
-| `breathing_page` | `flow/sections.py` `build`, then `flow/pour/pour.py` | one head-only `Section` at the recorded slot |
-| `quote_spread` | `flow/sections.py` opener head | the opener prints the quote above the title |
+| `breathing_page` | `flow/edition_sections.py` `build`, then `flow/pour/pour.py` | one head-only `Section` at the recorded slot |
+| `quote_spread` | `flow/edition_sections.py` opener head | the opener prints the quote above the title |
 
 Three of the four are data that already exists:
 
@@ -221,7 +221,7 @@ Three of the four are data that already exists:
   the same rule for both variants and one line of `breather.rest_item`, and it is a style
   question only when the page names its sheet: `beat.sheet_sections` holds the row that lifts
   the block off the head.
-- **The quote spread is one opener grammar.** `flow/sections.py` already chooses how an
+- **The quote spread is one opener grammar.** `flow/edition_sections.py` already chooses how an
   opener head is built. The move adds one grammar to that choice, and the grammar is a
   `stack` of two primitives the style already draws (`quote`, then the title parts).
 
@@ -429,7 +429,7 @@ are off.
 
 **Phase 2 — flow reads the record.** Scope: four readers, each behind a move that is off.
 Files: `flow/furniture/covers.py` (`poster-lead`), `flow/plan_assemble.py` (`palette(style, art)`),
-`flow/sections.py` (the breath section, the quote opener), `flow/pour/pour.py` (the slot).
+`flow/edition_sections.py` (the breath section, the quote opener), `flow/pour/pour.py` (the slot).
 Tests, red first: `backend/tests/test_curated_covers.py` gains a poster case and a
 "no poster on a portrait still" case; `backend/tests/test_curated_direction.py` gains the
 palette override (an accent that clears 4.5:1 on both grounds, and one that does not); a
@@ -445,10 +445,10 @@ points inside it.
 
 **Phase 4 — the colophon.** Scope: one ledger key, one panel part, five words.
 Files: `editor/ledger.py` (`edition.sources`), `flow/furniture/end.py` and
-`flow/furniture/words.py`, `styles/magazine/words.json`, page kit §4 (five rows).
+`flow/furniture/page_words.py`, `styles/magazine/words.json`, page kit §4 (five rows).
 Tests, red first: the source count equals the distinct sources among the printed items; the
 colophon prints no Tomorrow line when memory is absent; the colophon's numbers all read a
-ledger key (`critic/rules/ledger.py` `number_disagrees` already proves the family).
+ledger key (`critic/rules/printed_ledger.py` `number_disagrees` already proves the family).
 
 **Phase 5 — turn them on and measure.** Scope: measure, do not tune by feel.
 Files: a study under `harness-local/agent-workflow/evidence/direction/`.

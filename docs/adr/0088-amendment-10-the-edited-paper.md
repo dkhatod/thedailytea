@@ -15,12 +15,12 @@ does not see an edited paper. The draft shows five kinds of fault:
 
 1. **The numbers disagree.** The live cover says "Sixty minutes" and "44 min to read now".
    The contents say News is "40 briefs · 164 min" and that News holds "36 min of the
-   sitting". `flow/desks.py` sums the full stated length of every listed brief, so a brief
+   sitting". `flow/desk_format.py` sums the full stated length of every listed brief, so a brief
    is shown at its article's length. The cover, the contents and the end page read four
    different counts. The contents number desks 1, 3, 5.
 2. **Form is not judged.** An REI deals listicle leads the heavy day and pours across about
    ten A4 pages. Two 55-minute podcast transcripts print as reading features. Forced full
-   mode has no length cap (`editor/modes.py`, `flow/sections.py`).
+   mode has no length cap (`editor/modes.py`, `flow/edition_sections.py`).
 3. **One story prints many times.** The live day's air-traffic story prints as about five
    separate items across News, Watching and the cover. `editor/dedup.py` collapses only
    same-source items with the same title and summary.
@@ -421,7 +421,7 @@ From `docs/mockups/curated-edition/watching.html`:
 - The bar's contested-spread count stays as a secondary measure. The primary judge is
   the **editor's read** (TASK-DK0447): mechanical truth checks over every corpus day,
   plus a rubric read by an independent reviewer and the owner.
-- `flow/sections.py` (983 lines), `facts/body.py` (975) and `flow/blocks.py` (795) are
+- `flow/edition_sections.py` (983 lines), `facts/body.py` (975) and `flow/block_parts.py` (795) are
   past the ceiling. They split before this work extends them (TASK-DK0448).
 - The phone keeps its own design track (plan steps 7–8). This amendment does not design
   the phone.

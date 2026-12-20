@@ -77,7 +77,7 @@ address half of the invariant is clean: the `src` is one of the owner's stated a
 **Symptom.** The style system claims every number a designer would tune is a row. Two are not.
 
 - **The contact sheet's row floor.** `ROW_FLOOR_SHARE = 0.62` is a Python constant
-  (`flow/sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
+  (`flow/contact_sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
   `contracts/desk_records.py:111` `size_floor` defaults to 0.62 and the shipped Watching wall row sets
   `0.4` (`styles/magazine/desks.json:546`). A designer cannot move the row floor without a code change.
 - **The reader's frame breakpoint.** `width < 700` chooses `phone`, else `a4`, as a literal in
@@ -215,7 +215,7 @@ resolved day **and** the way it was named. Doctrine and the command examples are
 | A new source's fact was an engine change | `facts.topics` and `facts.coverage` are typed, defaulted fields, and `FACT_PATHS` derives from `ItemFacts.model_fields`, so a claim, a rung or a section record may name them on the next load with **no code** | — |
 | A substring test stood in for membership (`in`) | `has` is exact membership in a stated list; `in` keeps its meaning, so no existing row moved | — |
 | A count of newsrooms had nowhere to live | `facts.coverage.count` is a derived path, so breadth is a `gte` on an integer like any other comparison | one source states coverage today; the second consumer decides whether the offer shape moves to `contracts/offers.py` (ADR-0121 §5) |
-| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/settle/board.py` packs, and no desk names it in `form_routes` |
+| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/settle/pack_board.py` packs, and no desk names it in `form_routes` |
 | `desk.shape` and `desk.topic` were ADR-0100's ladder steps with no code | both are claim codes, and both print their own reason | — |
 
 **Two reds this work did not touch, and one it found:** `test_the_committed_css_is_exactly_what_the_sheet_exports`
@@ -410,7 +410,7 @@ needs the vestige.
 
 **Symptom.** Composition obeys RULE-006 (the same fonts and metrics in composition and
 rendering) only because the metrics helpers — `_text`, `_rows`, `_initial_font_px`,
-`_reserve_initial`, `_half_up`, `_up` — are private to `flow/blocks.py`. A copy-paste into the
+`_reserve_initial`, `_half_up`, `_up` — are private to `flow/block_parts.py`. A copy-paste into the
 critic or the renderer would compile and drift silently. **Location.**
 `backend/app/curated/flow/measure/block_text.py`. **Seam wanted.** One named metrics module that
 composition and critic import, so a second copy becomes a review event instead of a silent
@@ -540,7 +540,7 @@ Mocked 5 December (`studies/room-light/forms.html`, sheets pa, pw, pm). Picture-
 
 ### GAP-45 · A `marks` part can only count an episode — **open**
 
-Found 6 December reading `blocks.json` for the room. The `marks` primitive draws one square per `episode.of` (see the `previously` block and `flow/marks.py`); it has no way to count another fact. A breadth mark (one per newsroom, `facts.coverage.count`) or any other "one mark per unit" needs the count bound as data (`"of": "{item.coverage.count}"`), with the same measured width (`marks_width`).
+Found 6 December reading `blocks.json` for the room. The `marks` primitive draws one square per `episode.of` (see the `previously` block and `flow/marks_width.py`); it has no way to count another fact. A breadth mark (one per newsroom, `facts.coverage.count`) or any other "one mark per unit" needs the count bound as data (`"of": "{item.coverage.count}"`), with the same measured width (`marks_width`).
 
 ### GAP-46 · No composition form packs a list of blocks by what fits — **open**
 
@@ -568,7 +568,7 @@ Found 6 December adding the `room` form. A page procedure needs two registration
 
 ### GAP-52 · Stale tests were red at HEAD — **closed in part**
 
-Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py` plus `test_curated_desk_editor.py` were red before the room work, for three stale premises, now repaired: a fixture desk row stated `code` (the field was removed with "nothing routes by a name"); expected desk lists omitted `world`; two tests expected a desk tail line that `flow/desks.py::more` no longer prints by the owner's 1 Dec ruling. Still red at HEAD and not repaired (own tasks): `test_a_desk_plan_opens_each_section_once...` (the desk head's detail line reads `1 story · 1 min`, the test computes `2 stories · 1¾ min`), the two `test_a_captured_days_desks_print_in_order_and_every_item_once` (the critic's `once.twice`: an item prints as a feature and again in More on the 16 Nov night, a real defect), `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (1 edition over the sitting on 28 Nov), and the stale `tokens.generated.css`.
+Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py` plus `test_curated_desk_editor.py` were red before the room work, for three stale premises, now repaired: a fixture desk row stated `code` (the field was removed with "nothing routes by a name"); expected desk lists omitted `world`; two tests expected a desk tail line that `flow/desk_format.py::more` no longer prints by the owner's 1 Dec ruling. Still red at HEAD and not repaired (own tasks): `test_a_desk_plan_opens_each_section_once...` (the desk head's detail line reads `1 story · 1 min`, the test computes `2 stories · 1¾ min`), the two `test_a_captured_days_desks_print_in_order_and_every_item_once` (the critic's `once.twice`: an item prints as a feature and again in More on the 16 Nov night, a real defect), `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (1 edition over the sitting on 28 Nov), and the stale `tokens.generated.css`.
 
 
 ### GAP-53 · The picture pool is starved before taste: only body stills are offered — **open**

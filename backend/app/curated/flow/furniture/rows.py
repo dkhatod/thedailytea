@@ -23,7 +23,7 @@ from app.curated.contracts.editorial import EditorialPlan, LedgerNumber, format_
 from app.curated.contracts.facts import ItemFacts
 from app.curated.typeset import Cut, break_lines, width_px
 
-from ..blocks import Part
+from ..block_parts import Part
 from .covers import CoverLayout
 
 #: How many of the rundown's first rows a rundown edition's cover shows (§5).

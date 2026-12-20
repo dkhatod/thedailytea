@@ -13,7 +13,7 @@ Two rules keep this honest:
    item's body is the source's text and no bundle duplicates it.
 2. **A reader never invents a fact.** `facts_of` hands the judge an envelope whose one
    populated field is `picture` — which is the only field the art law reads
-   (`critic.art.base.picture_record`). The absent fields are absent, not guessed.
+   (`critic.art.art_finding.picture_record`). The absent fields are absent, not guessed.
 
 A picture with no measurements is carried too (`capacity` and `palette` state nothing measured):
 the judge must be able to say `unmeasured` about a page it can see is unmeasured, rather than

@@ -1,8 +1,9 @@
 """The board's route: what a shelf prints, measured once, and where the packer puts it.
 
-`flow/settle/board.py` is pure — it owns no faces, pictures or page. This module is the other half:
-it reads the material (each item's own picture, its title and its blurb), measures the words at the
-widths the board may use, hands the packer a page, and turns the boxes it answers with into parts.
+`flow/settle/pack_board.py` is pure — it owns no faces, pictures or page. This module is the
+other half: it reads the material (each item's own picture, its title and its blurb),
+measures the words at the widths the board may use, hands the packer a page, and turns the
+boxes it answers with into parts.
 
 Three things make the seam thin, and each is why a second desk needs a style row and not a module:
 
@@ -29,10 +30,10 @@ from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from ..blocks import BlockContext, Part
+from ..block_parts import BlockContext, Part
 from ..branch_layout import _place as place
 from ..picture_width import picture_width
-from .board import pack_page
+from .pack_board import pack_page
 
 #: How many widths a cell's words are measured at. The ladder is geometric: a band's width comes
 #: from its height and a height comes from the rhythm, so the widths a page can ask for are spread

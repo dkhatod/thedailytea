@@ -19,16 +19,16 @@ from app.curated.contracts.style import Style
 from .. import contrast, fill
 from . import (
     cuts,
-    ledger,
     length,
     membership,
     minute,
-    picture,
+    picture_pixels,
+    printed_ledger,
     rhythm_variety,
     space,
     text,
 )
-from .base import Context, RuleRow
+from .rule_finding import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
 RULES = {
@@ -63,24 +63,24 @@ RULES = {
     # ADR-0113 §4: the grid's empty cell, and two neighbours that are one page.
     "rhythm": rhythm_variety.rhythm,
     "minute": minute.printed_minute,
-    "number_disagrees": ledger.number_disagrees,
+    "number_disagrees": printed_ledger.number_disagrees,
     # ADR-0088 §6c and §6d: a word meets its floor, a Look's accent meets it on both
     # grounds, and a Look's cover and inner page are never one ground.
     "text_contrast": contrast.text_contrast,
     "look_contrast": contrast.look_contrast,
     "stock_not_paper": contrast.stock_not_paper,
     # ADR-0088 amendment 17: the plan states a picture's scale; this reads it.
-    "picture_scale": picture.scale,
+    "picture_scale": picture_pixels.scale,
     # THE-PAINTING §Reading: a picture prints inside its story's block or not at all.
-    "picture_binding": picture.binding,
+    "picture_binding": picture_pixels.binding,
 }
 
 
 def rule_of(code: str) -> str:
     """The registered rule that raised a row: its code's first word, or the ledger rule for the
-    codes that rule names by the lie it found (`ledger.CODES`)."""
+    codes that rule names by the lie it found (`printed_ledger.CODES`)."""
     head = code.split(".")[0]
-    return "number_disagrees" if head in ledger.CODES else head
+    return "number_disagrees" if head in printed_ledger.CODES else head
 
 
 def check(

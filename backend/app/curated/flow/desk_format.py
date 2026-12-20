@@ -22,12 +22,12 @@ from app.curated.contracts.form_route import resolve_fact, stated_instant
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import Part, Slots
+from .block_parts import Part, Slots
+from .column_items import block_item, gap, item_words
 from .columns import Item
-from .errors import FlowError
 from .keyed import Keyed
 from .measure.fits import fit_words
-from .pieces import block_item, gap, item_words
+from .placement_errors import FlowError
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
 #: of words with a count or a time at its right, and a frame column would wrap it.

@@ -13,7 +13,7 @@ import re
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import spelled_extent
 
-from .base import Context, RuleRow
+from .rule_finding import Context, RuleRow
 
 #: A decimal followed by a minute word, with no dependency on the key that printed it.
 DECIMAL_MINUTE = re.compile(r"(?<![\d.])(\d+\.\d+)\s*min\b", re.I)

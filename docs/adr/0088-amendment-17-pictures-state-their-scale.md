@@ -12,7 +12,7 @@ highest free number over main and every workspace at the build base `58f7ba6d`.
 
 ## Context
 
-`flow.blocks.picture_width` honoured a picture's own pixels only when the style primitive
+`flow.block_parts.picture_width` honoured a picture's own pixels only when the style primitive
 set `at_most_natural`; one cover primitive did, body primitives did not. A read-only probe
 of 22 real corpus days at `57dfce35` counted 92 placed pictures and 27 drawn past their
 pixels; a `320×180` still was printed as `646×363`. The critic saw no `px_w`, so no judge

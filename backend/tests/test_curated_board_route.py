@@ -24,7 +24,7 @@ from app.curated.contracts.picture_facts import (
     PictureCapacity,
     PictureFacts,
 )
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.settle.board_cells import shelf_parts
 from app.curated.styles import load_style

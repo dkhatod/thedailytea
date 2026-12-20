@@ -19,8 +19,8 @@ import pytest
 
 from app.curated.contracts.form import judge_form
 from app.curated.facts import adapters, build_facts
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.adapters.capabilities import Capabilities
-from app.curated.facts.types import Draft, StoredVersion
 from tests.test_curated_facts import anilist, version
 
 ENGINE = Path(__file__).resolve().parents[1] / "app/curated"

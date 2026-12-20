@@ -86,7 +86,7 @@ def test_a_row_centres_its_children_on_its_own_optical_centre() -> None:
     from its foot or its top, so all the spare stood at one edge. The two shows' plates
     now share one optical centre, and each of the two fields takes half the spare.
     """
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.book import cuts_for
     from app.curated.flow.measure.block_layout import render_primitives
 
@@ -121,7 +121,7 @@ def test_a_display_cell_walks_its_fit_ladder_until_the_title_fits() -> None:
     the cap, so it lands on a smaller rung — measured, not guessed.
     """
     from app.curated.contracts.style import TypeSpec
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.book import cuts_for
     from app.curated.flow.measure.block_layout import render
     from app.curated.styles import load_style
@@ -160,7 +160,7 @@ def test_a_repeat_places_one_cell_per_entry_and_states_what_it_cannot_fit() -> N
     stand, and each cell takes its own entry's words (no mode flag, no index arithmetic in
     the page).
     """
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.book import cuts_for
     from app.curated.flow.measure.block_layout import render_primitives
     from app.curated.styles import load_style
@@ -353,7 +353,7 @@ def test_a_vertical_run_stands_on_the_edge_it_names() -> None:
     it printed at the art's left inner edge, over the figure.
     """
     from app.curated.flow import cuts_for
-    from app.curated.flow.blocks import BlockContext
+    from app.curated.flow.block_parts import BlockContext
     from app.curated.flow.measure.block_layout import render_primitives
 
     style = load_style()

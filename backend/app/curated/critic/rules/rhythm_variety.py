@@ -13,7 +13,7 @@ from itertools import pairwise
 from app.curated.contracts.page_signature import READING
 
 from ..grid import empty_cells_of
-from .base import Context, RuleRow, _row
+from .rule_finding import Context, RuleRow, _row
 
 
 def rhythm(ctx: Context) -> list[RuleRow]:

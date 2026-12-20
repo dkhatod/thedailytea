@@ -19,7 +19,7 @@ from app.curated.contracts.style import Frame
 from .fill import Cell, cells_of
 from .geometry import column_spans, deepest_ink
 from .piece import Block, blocks_of
-from .rules.base import Context, RuleRow, _row
+from .rules.rule_finding import Context, RuleRow, _row
 
 #: Cells in one row agree within a pixel, a row is read at a four-pixel tolerance, and a page
 #: needs this many cell-width blocks before its rows are a grid at all.

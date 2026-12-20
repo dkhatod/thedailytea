@@ -3,9 +3,9 @@
 from datetime import datetime
 
 from app.curated.contracts.facts import When
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.clean import prose
 from app.curated.facts.pictures import lead_picture
-from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import text
 
 PLUGIN = "all_events"

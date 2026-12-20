@@ -17,7 +17,7 @@ from typing import Literal
 from app.curated.contracts.common import BlockKind, Reason, Tone
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 
-from .blocks import Part
+from .block_parts import Part
 
 #: The kinds of thing a column holds. A gap is space; the rest print.
 Kind = Literal["line", "heading", "quote", "box", "gap", "block"]

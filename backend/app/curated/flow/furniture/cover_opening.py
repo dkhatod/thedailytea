@@ -16,9 +16,9 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part
-from ..row import _sentences as sentences_of
-from .page import render
+from ..block_parts import Part
+from ..makeup_row import _sentences as sentences_of
+from .page_build import render
 
 #: The shortest paragraph that opens a story: a caption, a credit line or a label is not one.
 OPENING_MIN_CHARS = 80

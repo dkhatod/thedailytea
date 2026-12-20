@@ -11,7 +11,7 @@ from __future__ import annotations
 from app.curated.contracts.form_route import passes_predicate, resolve_fact
 
 from . import screening_room
-from .desks import DeskPlan, format_spec
+from .desk_format import DeskPlan, format_spec
 from .section_types import Built
 
 

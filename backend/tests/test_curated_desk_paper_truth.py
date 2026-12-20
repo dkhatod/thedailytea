@@ -7,8 +7,8 @@ from pathlib import Path
 
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic import check
-from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow import compose
 from app.curated.probes import review
 from app.curated.probes.review import CORPUS, MEASURED

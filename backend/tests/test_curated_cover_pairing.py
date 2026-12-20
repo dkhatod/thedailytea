@@ -111,7 +111,7 @@ def test_a_crowded_cover_prints_its_pairing_once() -> None:
 
 def test_the_flow_groups_a_returned_item_as_the_editor_does() -> None:
     from app.curated.editor.constants import RUNDOWN_GROUPS
-    from app.curated.flow.returned import GROUP_OF_KIND
+    from app.curated.flow.returned_pairings import GROUP_OF_KIND
 
     assert {kind: group for group, kinds in RUNDOWN_GROUPS.items() for kind in kinds} == (
         GROUP_OF_KIND

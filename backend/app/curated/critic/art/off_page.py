@@ -20,8 +20,8 @@ composer's own boundary refuses it (`services/curated_compose.py::_refuse_unsett
 from __future__ import annotations
 
 from ..geometry import deepest_ink
-from ..rules.base import Context, RuleRow
-from .base import row
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import row
 
 
 def off_page(ctx: Context) -> list[RuleRow]:

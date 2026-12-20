@@ -61,7 +61,7 @@ aired episode cannot lead the paper or print outside More." Today the adapter ma
 
 - One stored fact more per item (`group_rows`), and a re-run before old items state it.
 - The listing is a shape, not an `ItemKind` member: a new kind would force the editor's
-  `RUNDOWN_GROUPS` and `flow/returned.py::GROUP_OF_KIND` (page-shapes' files). When a listing must
+  `RUNDOWN_GROUPS` and `flow/returned_pairings.py::GROUP_OF_KIND` (page-shapes' files). When a listing must
   change its rundown group or be outranked as a kind, that is the pair of lines to add.
 
 ### Neutral
@@ -74,7 +74,7 @@ aired episode cannot lead the paper or print outside More." Today the adapter ma
 
 - **A new `ItemKind` member `"listing"`:** the honest reading of "the listing kind", and refused for
   this set only because it forces two page-shapes files the brief excluded (`editor/constants.py`,
-  `flow/returned.py`). The proposed diff is in the set's exit; the shape route costs one generic
+  `flow/returned_pairings.py`). The proposed diff is in the set's exit; the shape route costs one generic
   line in `_length` and no new vocabulary.
 - **Keep the name tests:** a new source then edits three engine files, and every engine file grows a
   list of names, which is the drift `EXTENSIBILITY-GAPS.md` measures.

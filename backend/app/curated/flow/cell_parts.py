@@ -9,9 +9,9 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, Slots
+from .block_parts import BlockContext, Part, Slots
 from .measure.block_layout import render
-from .pieces import src_key
+from .column_items import src_key
 
 
 def render_block(

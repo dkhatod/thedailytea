@@ -826,6 +826,7 @@
         ],
         "docs": [
           "docs/agent-context/README.md",
+          "docs/agent-context/composition-landing.md",
           "docs/projection-layer-design.md",
           "docs/testing-and-deployment.md"
         ],
@@ -2860,7 +2861,7 @@
         "state": "live",
         "via": "make measure"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "measure_printed": {
       "role": "probe",
@@ -3229,7 +3230,7 @@
         "state": "live",
         "via": "make owns"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "owns_index": {
       "role": "library",
@@ -3877,6 +3878,7 @@
           "scripts/tests/test_size_pins.py"
         ],
         "docs": [
+          "docs/agent-context/composition-landing.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/harness/WORKLOG.md",
           "docs/projection-layer-design.md",
@@ -4443,7 +4445,7 @@
         "state": "live",
         "via": "import from scripts/edition_reel/tests/test_showcase_vocabulary.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "size_pins": {
       "role": "library",

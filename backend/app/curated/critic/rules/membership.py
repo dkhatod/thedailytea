@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from app.curated.contracts.common import PROSE_KINDS
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.titles import title_key
+from app.curated.contracts.title_key import title_key
 
 from ..geometry import TOLERANCE_PX, Box, cell_px, column_index
 from ..reading import (
@@ -25,8 +25,8 @@ from ..reading import (
     sentences,
     words_of,
 )
-from .base import Context, RuleRow, _row
 from .membership_once import once as once
+from .rule_finding import Context, RuleRow, _row
 
 #: Page kit §5a: a picture in a column is the column's width, and narrower than this share
 #: of it is only lawful when words share its lines.
@@ -91,7 +91,7 @@ def whole(ctx: Context) -> list[RuleRow]:
         else:
             expected = list(range(len(facts.body)))
         # A pull-quote may wait for the next column, and the source's own H1 heading
-        # is dropped where the card already printed the title (flow.pieces).
+        # is dropped where the card already printed the title (flow.column_items).
         skipped = {
             index
             for index in expected

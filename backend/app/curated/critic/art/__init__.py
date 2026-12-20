@@ -38,7 +38,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from ..rules.base import Context, RuleRow
+from ..rules.rule_finding import Context, RuleRow
 from . import depth, ghost, lineage, ma, movements, off_page, ration, subject
 from .legible import legible
 

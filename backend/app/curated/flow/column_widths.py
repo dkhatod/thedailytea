@@ -14,10 +14,10 @@ from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, leaf, marks
-from .errors import FlowError
-from .marks import marks_width
+from .block_parts import BlockContext, Part, leaf, marks
+from .marks_width import marks_width
 from .picture_width import picture_width
+from .placement_errors import FlowError
 
 #: A width no line reaches, so a flow child is measured at the width of its own words.
 NATURAL_PX = 10_000

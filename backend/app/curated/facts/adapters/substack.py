@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.adapters.feed import feed_draft
-from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import mapping
 
 #: The plugin whose posts Substack's archive classifies (ADR-0070).

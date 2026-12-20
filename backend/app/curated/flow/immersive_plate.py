@@ -13,7 +13,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .pieces import body_items
+from .column_items import body_items
 from .section_types import Section
 
 

@@ -202,8 +202,8 @@ def test_a_weaker_cover_the_judge_prefers_does_not_demote_the_day(monkeypatch) -
 
 @requires_corpus
 def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
+    from app.curated.flow.compile_form_marks import apply_form_marks
     from app.curated.flow.composition import render_composition
-    from app.curated.flow.form_marks import apply_form_marks
     from app.curated.probes.review import one_day_edition
     from app.services.curated_compose import compose_plans
 

@@ -15,9 +15,9 @@ import pytest
 
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.flow import compose
-from app.curated.flow.blocks import BlockContext
+from app.curated.flow.block_parts import BlockContext
+from app.curated.flow.column_items import item_words
 from app.curated.flow.measure.block_layout import render
-from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_editor_fixtures import drawn_picture

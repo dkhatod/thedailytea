@@ -115,7 +115,7 @@ We will state both facts on the plan, as data, and let the reader only draw them
 - `backend/app/curated/contracts/page_plan.py` (`Primitive.open_item_id`,
   `Primitive.page_ref`)
 - `backend/app/curated/flow/leadhead.py`, `flow/feature_page.py`,
-  `flow/furniture/contents.py`, `flow/furniture/page.py`
+  `flow/furniture/contents.py`, `flow/furniture/page_build.py`
 - `frontend/src/lib/curated/primitives/Text.svelte`, `frontend/src/lib/reader/input.ts`
 - `backend/app/curated/critic/checks.py` (`lead.not_repeated`)
 - `backend/tests/test_curated_open_from_the_page.py`,

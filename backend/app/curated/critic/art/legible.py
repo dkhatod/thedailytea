@@ -26,8 +26,8 @@ from app.curated.contracts.type_ground import printed_ink, samples_under
 
 from ..contrast import _floor, _text_colour
 from ..geometry import Box
-from ..rules.base import Context, RuleRow
-from .base import picture_record, pictures_under, row
+from ..rules.rule_finding import Context, RuleRow
+from .art_finding import picture_record, pictures_under, row
 
 #: The primitive types that print words a reader reads.
 TEXT_TYPES = ("text", "rows")

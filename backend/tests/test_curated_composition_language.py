@@ -22,7 +22,7 @@ from app.curated.contracts.page_plan import TextLine
 from app.curated.contracts.style import Style
 from app.curated.editor.edition_plan import make_plan
 from app.curated.flow import compose
-from app.curated.flow.blocks import BlockContext, Part
+from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
 from app.curated.flow.measure.block_layout import render

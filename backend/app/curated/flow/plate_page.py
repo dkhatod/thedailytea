@@ -24,7 +24,7 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext
+from .block_parts import BlockContext
 from .composition_effects import compile_effects
 from .composition_facts import series_cover, title_of
 from .measure.block_layout import render_primitives

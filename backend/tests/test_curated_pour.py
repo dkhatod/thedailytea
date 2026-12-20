@@ -1,6 +1,6 @@
 """The pour, page by page: page kit §7.2's procedure, and the moves of §7.5.
 
-`sections.py` decides what a section holds; this file decides what a page holds. The
+`edition_sections.py` decides what a section holds; this file decides what a page holds. The
 seven editions' page-by-page oracle is `test_curated_parity.py`. These tests pin the
 procedure itself on small made pages, where one rule can be read in one assertion: when a
 page closes, whose lines share a column, and where the notes of a feature go.
@@ -14,9 +14,9 @@ from functools import cache
 import pytest
 
 from app.curated.contracts.page_plan import TextLine
-from app.curated.flow.blocks import Part
+from app.curated.flow.block_parts import Part
+from app.curated.flow.column_items import box_of, gap
 from app.curated.flow.columns import Item
-from app.curated.flow.pieces import box_of, gap
 from app.curated.flow.plan_assemble import Edition
 from app.curated.flow.pour.pour import Poured, pour
 from app.curated.flow.section_types import Section
@@ -346,8 +346,8 @@ def test_a_picture_that_may_not_grow_is_left_at_its_width() -> None:
 
 def _sections_of(edition: str) -> list[Section]:
     """The sections a fixture edition builds: the run's group heads carry the style's keep."""
-    from app.curated.flow import sections as built
-    from app.curated.flow.pieces import item_words  # noqa: F401
+    from app.curated.flow import edition_sections as built
+    from app.curated.flow.column_items import item_words  # noqa: F401
 
     style = load_style()
     return built.build(
@@ -464,7 +464,7 @@ def test_the_watching_day_composes_at_the_phone_frame() -> None:
 
 def test_the_pour_refuses_rather_than_grows_without_bound() -> None:
     """A safety net: however the rules interact, pages never outnumber what the items allow."""
-    from app.curated.flow.errors import FlowError
+    from app.curated.flow.placement_errors import FlowError
     from app.curated.flow.pour.pour import page_bound
 
     assert page_bound(items=10) < 1000

@@ -17,9 +17,9 @@ from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .errors import FlowError
 from .furniture.head import folio
 from .pages.page_names import _printed_folio_label
+from .placement_errors import FlowError
 
 
 def refolio(
