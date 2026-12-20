@@ -572,6 +572,7 @@ def published_run_id(path: Path) -> str | None:
     run_id = data.get("run") if isinstance(data, dict) else None
     return run_id if isinstance(run_id, str) and run_id else None
 
+
 def record_selection(
     base: str, root: Path = ROOT, run=None, python: str | None = None
 ) -> tuple[int, str]:

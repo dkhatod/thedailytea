@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.curated.probes.review import OneDay, one_day_edition
 from app.curated.flow import compose
+from app.curated.probes.review import OneDay, one_day_edition
 from app.curated.styles import load_style
 from tests.test_curated_editor_corpus import CORPUS
 

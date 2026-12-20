@@ -15,12 +15,12 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import AlsoLine, EditorialPlan
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once, printed
-from app.curated.probes.review import CORPUS
 from app.curated.editor import stories as story_rules
 from app.curated.editor.dedup import without_repeats
 from app.curated.editor.stories import Story
 from app.curated.editor.story_assembly import PreparedStories
 from app.curated.flow import compose
+from app.curated.probes.review import CORPUS
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_stories_phase2_fixtures import TITLE, _desks, _pool, _story_item

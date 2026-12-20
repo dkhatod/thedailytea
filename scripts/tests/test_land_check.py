@@ -310,7 +310,7 @@ def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
 
 
 def test_comments_stage_is_the_whole_tree_pin_gate(tmp_path: Path) -> None:
-    """The comments stage runs `scripts/check_comments.py` with no flag: the pins, not a lane's diff.
+    """The comments stage runs `scripts/check_comments.py` with no flag: the pins, not a diff.
 
     Reverting the stage reds the order test above; switching it to `--changed`/`--area` (which
     would pass a lane that left the tree over a pin) reds this one.

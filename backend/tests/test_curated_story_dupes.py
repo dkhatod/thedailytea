@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.probes import review
 from app.curated.editor.dedup import without_repeats
+from app.curated.probes import review
 from tests.test_curated_editor_corpus import requires_corpus
 
 ROOT = Path(__file__).resolve().parents[2]
