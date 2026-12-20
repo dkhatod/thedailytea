@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1164,
-  "inline": 1541,
-  "total": 2705
+  "shared": 1165,
+  "inline": 1543,
+  "total": 2708
  },
  "concepts": [
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 218,
+   "consumers": 219,
    "lines": 9
   },
   {
@@ -1374,7 +1374,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 212,
+   "consumers": 213,
    "lines": 32
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 109,
+   "consumers": 110,
    "lines": 77
   },
   {
@@ -1558,6 +1558,16 @@
    "lines": 26
   },
   {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 27,
+   "lines": 119
+  },
+  {
    "name": "Picture",
    "kind": "class",
    "path": "backend/app/curated/contracts/blocks.py",
@@ -1576,16 +1586,6 @@
    "purpose": "The named style as plain data, for a caller that breaks one field.",
    "consumers": 26,
    "lines": 8
-  },
-  {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 25,
-   "lines": 119
   },
   {
    "name": "compose",
@@ -1608,6 +1608,16 @@
    "lines": 16
   },
   {
+   "name": "real_day_plans",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "real_day_plans",
+   "area": "backend/curated",
+   "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
+   "consumers": 24,
+   "lines": 14
+  },
+  {
    "name": "sized",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -1616,16 +1626,6 @@
    "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
    "consumers": 24,
    "lines": 170
-  },
-  {
-   "name": "real_day_plans",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "real_day_plans",
-   "area": "backend/curated",
-   "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
-   "consumers": 23,
-   "lines": 14
   },
   {
    "name": "Palette",
@@ -2328,6 +2328,16 @@
    "lines": 24
   },
   {
+   "name": "collect_more",
+   "kind": "function",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "collect_more",
+   "area": "backend/curated",
+   "purpose": "Every leftover item, once each, in the plan's reading order.",
+   "consumers": 7,
+   "lines": 105
+  },
+  {
    "name": "floor_quarter",
    "kind": "function",
    "path": "backend/app/curated/contracts/minutes.py",
@@ -2586,16 +2596,6 @@
    "purpose": "Mix one stated art colour into a night, an accent and a readable ink.",
    "consumers": 6,
    "lines": 28
-  },
-  {
-   "name": "collect_more",
-   "kind": "function",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "collect_more",
-   "area": "backend/curated",
-   "purpose": "Every leftover item, once each, in the plan's reading order.",
-   "consumers": 6,
-   "lines": 105
   },
   {
    "name": "content_size",
@@ -3565,7 +3565,7 @@
    "area": "backend/curated",
    "purpose": "The back page and its continuation; a day that owes nothing prints nothing.",
    "consumers": 4,
-   "lines": 104
+   "lines": 154
   },
   {
    "name": "offered",
@@ -4988,6 +4988,16 @@
    "lines": 15
   },
   {
+   "name": "restated_details",
+   "kind": "function",
+   "path": "backend/app/curated/flow/desk_more_count.py",
+   "symbol": "restated_details",
+   "area": "backend/curated",
+   "purpose": "Restate a desk's count and minutes from what its pages print, then add More's count.",
+   "consumers": 3,
+   "lines": 125
+  },
+  {
    "name": "row_span",
    "kind": "function",
    "path": "backend/app/curated/facts/chrome_vocab.py",
@@ -5686,6 +5696,16 @@
    "purpose": "What one page's columns took: the items, where the pour stands, and how many.",
    "consumers": 2,
    "lines": 6
+  },
+  {
+   "name": "_Unit",
+   "kind": "class",
+   "path": "backend/app/curated/flow/furniture/more_fit.py",
+   "symbol": "_Unit",
+   "area": "backend/curated",
+   "purpose": "One measured part of the back page: a head, a kicker or a row, and who it names.",
+   "consumers": 2,
+   "lines": 12
   },
   {
    "name": "_bars",
@@ -7686,16 +7706,6 @@
    "purpose": "Refuse a form whose rule-chosen decisions emitted no typed reason.",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "restated_details",
-   "kind": "function",
-   "path": "backend/app/curated/flow/desk_more_count.py",
-   "symbol": "restated_details",
-   "area": "backend/curated",
-   "purpose": "Restate a desk's count and minutes from what its pages print, then add More's count.",
-   "consumers": 2,
-   "lines": 119
   },
   {
    "name": "room_page_palette",
