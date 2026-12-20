@@ -17,6 +17,10 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly --timeout=0 backend/tests/test_page_end_hole.py backend/tests/test_curated_band_rows.py", "exit": 0, "why": "7 passed in 1.72 s (band drains last row / More row strip / restate_more)"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly --timeout=0 test_reader_desk_placement test_reader_desk_choices test_curated_desk_rules test_curated_tokens test_curated_page_parts", "exit": 0, "why": "76 passed in 76.43 s (routing + suite-reds neighbours on merged tree)"}
 {"t": null, "stamp": "none", "cmd": "uv run python /private/tmp/vis-out-v2/capture_control.py (all six day renders) + control_manifest.py", "exit": 0, "why": "pre-coverage control at code tree 252c335c1/tree 556c12709bbc, style 0e74fd5479d7, engine-key dbb20fcaccca, input digest 141f4348908ee3d8 identical to preview, fonts digest 8e991d3698d2a530 (70 files/4,107,376 B), picture cache 34->112 files (before digest 638b686a7789..., after 9fcef7d222c8...), 224 pages, 0 broken, 0 unavailable fetch, total render 177.0 s, peak RSS 1,340,882,944 B; preview preserved untouched (digest b29e4a7d9e59..., 263 files, 58,747,946 B, latest mtime 2026-12-20T02:06:46Z)"}
+{"t": null, "stamp": "none", "cmd": "wave 2 merges: naming 10d36d562, legacy ad237e989, eligibility freeze 6e1c4fba7, framework pass2 149eff6e4, dx-run-health-kill pass2 85f7211e8, dx-prune-on-land pass2 3c5db51af, dx-engine-ab-identity pass2 2c80a8626, dx-comments-gate pass2 a9f2cd4a1, dx-lake-run-cache pass2 3a6023552, dx-p0-baseline-safe-diff pass2 cc839a165, dx-residual-refs-cleanup 9d7f6c35e, dx-lane-finish ede92c2ae, dx-review-lake-brief pass2 b9144e77b, dx-visibility-fixture-helper pass2 cf9258e7b", "exit": 0, "why": "merged reviewed-clean lanes onto 392819c82; headers 9d2d24477, 252f713c9, 05e88cdbd, bf70d6d6e, 5997e8187, a4d574836, 88a6ea93a, aebc608ab, 514c85473, 440f1c1bf, 71ece65a3, 938cf6886, 6a9547d9b, ac2949eb6; conflicts mostly derived/STATE plus 3 product import conflicts in naming, 2 modify/delete + test_curated_naming in legacy, docs/user-flows + editions.ts in residual"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 898b9f10f --tip HEAD; overrides commit 7e2736bc9", "exit": 0, "why": "19 lanes, 1580 non-derived hunks, 0 dropped after 17 recorded overrides (rename import resolutions, legacy delete wins, test_curated_naming conflict, and blob-identical line-coincidence findings)"}
+{"t": null, "stamp": "none", "cmd": "first final-tip fresh-clone make land-suite at 392819c82 in /private/tmp/land79-fresh", "exit": 1, "why": "run 20261220T083603-d2d0b36bc0: 9418/9442 done then worker gw3/xdist stalled on scripts/tests/test_land_precheck.py::test_a_clean_tree_is_green_on_all_seven_stages (regression check of 300s load-timeout class; no receipt); killed after 32 min; no product failure reported. Baseline receipt not committed; wave 2 tip gets the fresh suite."}
+{"t": null, "stamp": "none", "cmd": "uv run pytest focused merged-tree set: naming/semantic/slack/import_contracts 39 passed 1.50s; legacy+framework+eligibility+routing+tokens+page_parts 202 passed 128.87s; check_comments --changed 0 unmarked; check_doc_freshness no page moved", "exit": 0, "why": "merged naming+legacy+DX product conflicts hold focused tests; no unresolved import from removed/renamed modules; comments and doc freshness green"}
 ```
 
 ## 1. Where I started, and why there
@@ -127,3 +131,30 @@ latest mtime 2026-12-20T02:06:46Z; capture only read it). Control outputs and ma
   patches, or keep branch greens) were rejected to keep ancestry auditable and avoid transplanting generated outputs.
 - **Outside judge:** fresh-clone `make land-suite` at the exact merged tree, `merge_audit`, precheck and walls/tip-audit;
   the control's manifest is the held-out visual baseline for the coverage wave.
+
+## 11. Wave 2 — reviewed-clean naming/legacy/eligibility/framework/DX integration
+
+After the pre-coverage control and the first fresh-clone suite hung in xdist on the land_precheck clean-tree
+test at 392819c82 (9418/9442 done, no receipt), the manager steered the second wave. Integrated reviewed-clean
+tips (all verified SHA == branch tip): naming `10d36d562`, legacy `ad237e989`, eligibility freeze `6e1c4fba7`,
+framework pass2 `149eff6e4`, DX run-health-kill pass2 `85f7211e8`, prune-on-land pass2 `3c5db51af`,
+engine-ab-identity pass2 `2c80a8626`, comments-gate pass2 `a9f2cd4a1`, lake-run-cache pass2 `3a6023552`,
+p0-baseline pass2 `cc839a165`, residual-refs `9d7f6c35e`, lane-finish `ede92c2ae`, review-lake-brief pass2
+`b9144e77b`, visibility-fixture-helper pass2 `cf9258e7b`. DX review-lake-brief-1 pass1 was blocked and not merged.
+
+Resolution highlights: naming's 34 renames applied to our watching/routing files (`.desks`→`.desk_format`,
+`.blocks`→`.block_parts`, `.pieces`→`.column_items`, `.row`→`.makeup_row`, `.sections`→`.edition_sections`,
+`.errors`→`.placement_errors`, `.form_marks`→`.compile_form_marks`, `.form_method`→`.form_material`); kept
+watching's `desk_direction`/`desk_offers`/`watch_cards` structure and removed the duplicate `_direction_of`.
+Legacy deleted `composition_text.py`/`cover_inside.py` over naming's import updates, removed the three alias
+modules, and `test_curated_naming` now has empty duplicate-stem table + synthetic both-paths test because no
+duplicates remain after renames+deletions. Residual cleanup's stale `docs/user-flows.md` section stays deleted
+(the stale /edition URL is gone); `frontend/src/lib/server/editions.ts` keeps legacy's always-planUrl behavior
+without the stale legacy-gate comment. All derived/pin conflicts resolved floor-side; merge_audit 0 dropped with
+17 overrides (rename/delete/conflict resolutions and blob-identical line coincidences).
+
+Focused merged-tree checks: 39 passed 1.50 s (naming/semantic/slack/import_contracts); 202 passed 128.87 s
+(legacy 7 files + eligibility oracle + framework open-target + routing + tokens + page_parts); comments 0 unmarked;
+doc-freshness green. Baseline suite at 392819c82 stuck in xdist on the land_precheck clean-tree test (9418/9442,
+32 min, killed; no receipt); final fresh-clone suite runs at this wave-2 tip and its receipt commit follows.
+
