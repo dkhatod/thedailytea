@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "scenes": {
+    "desk": {
+      "preset": "Morning tea",
+      "source_desks": {
+        "harbour": "news",
+        "screen": "watching",
+        "sound": "listening"
+      },
+      "items": [
+        {
+          "id": "desk-a1",
+          "title": "The quay at first light",
+          "minutes": 8,
+          "words": 600,
+          "ways": 3,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "picture": true,
+          "url": "https://example.test/desk-a1"
+        },
+        {
+          "id": "desk-a2",
+          "title": "Tide tables for the week",
+          "minutes": 3,
+          "words": 240,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "url": "https://example.test/desk-a2"
+        },
+        {
+          "id": "desk-a3",
+          "title": "Ferry repairs finish early",
+          "minutes": 2,
+          "words": 160,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "picture": true,
+          "url": "https://example.test/desk-a3"
+        },
+        {
+          "id": "desk-a4",
+          "title": "A second sailing for the winter",
+          "minutes": 2,
+          "words": 150,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "url": "https://example.test/shared-target"
+        },
+        {
+          "id": "desk-a5",
+          "title": "The breakwater survey",
+          "minutes": 2,
+          "words": 150,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "url": "https://example.test/shared-target"
+        },
+        {
+          "id": "desk-a6",
+          "title": "Harbour lights in December",
+          "minutes": 2,
+          "words": 150,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "url": "https://example.test/desk-a6"
+        },
+        {
+          "id": "desk-v1",
+          "kind": "video",
+          "title": "A millwright sharpens a plane iron",
+          "minutes": 12,
+          "words": 0,
+          "source": "screen",
+          "outlet": "Screen Notes",
+          "picture": true,
+          "url": "https://example.test/desk-v1"
+        },
+        {
+          "id": "desk-p1",
+          "kind": "podcast",
+          "title": "Tides and timetables",
+          "minutes": 18,
+          "words": 0,
+          "source": "sound",
+          "outlet": "Sound Notes",
+          "url": "https://example.test/desk-p1"
+        }
+      ]
+    },
+    "media": {
+      "preset": "Weekend",
+      "source_desks": {
+        "screen": "watching",
+        "anime": "watching",
+        "sound": "listening"
+      },
+      "items": [
+        {
+          "id": "media-v1",
+          "kind": "video",
+          "title": "A millwright sharpens a plane iron",
+          "minutes": 12,
+          "words": 0,
+          "source": "screen",
+          "outlet": "Screen Notes",
+          "picture": true,
+          "url": "https://example.test/media-v1"
+        },
+        {
+          "id": "media-v2",
+          "kind": "video",
+          "title": "The harbour crane comes down",
+          "minutes": 5,
+          "words": 0,
+          "source": "screen",
+          "outlet": "Screen Notes",
+          "picture": true,
+          "url": "https://example.test/media-v2"
+        },
+        {
+          "id": "media-e1",
+          "kind": "episode",
+          "title": "The Apothecary Diaries: Episode 7",
+          "series": "The Apothecary Diaries",
+          "series_id": "anilist:1",
+          "episode": 7,
+          "minutes": 0,
+          "words": 0,
+          "source": "anime",
+          "outlet": "Anime Notes",
+          "url": "https://example.test/media-e1"
+        },
+        {
+          "id": "media-l1",
+          "kind": "album",
+          "title": "Harbour Lights",
+          "minutes": 22,
+          "words": 0,
+          "source": "sound",
+          "outlet": "Sound Notes",
+          "picture": true,
+          "url": "https://example.test/media-l1"
+        },
+        {
+          "id": "media-l2",
+          "kind": "podcast",
+          "title": "Tides and timetables",
+          "minutes": 18,
+          "words": 0,
+          "source": "sound",
+          "outlet": "Sound Notes",
+          "url": "https://example.test/media-l2"
+        }
+      ]
+    },
+    "quiet": {
+      "preset": "Morning tea",
+      "source_desks": {
+        "harbour": "news"
+      },
+      "items": [
+        {
+          "id": "quiet-a1",
+          "title": "One quiet report",
+          "minutes": 4,
+          "words": 300,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "url": "https://example.test/quiet-a1"
+        },
+        {
+          "id": "quiet-a2",
+          "title": "A second quiet note",
+          "minutes": 2,
+          "words": 150,
+          "source": "harbour",
+          "outlet": "Harbour Notes",
+          "url": "https://example.test/quiet-a2"
+        }
+      ]
+    },
+    "phone": {
+      "extends": "desk",
+      "frame": "phone"
+    }
+  }
+}
