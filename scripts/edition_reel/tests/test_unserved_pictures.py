@@ -100,7 +100,6 @@ def test_the_absence_set_is_part_of_the_cache_key() -> None:
         cannot_serve={stem(STATED)},
     )
     assert warm != cold
-    # The empty set is the ordinary case and it must not move a key written before this existed.
     assert warm == input_key(
         day="day-2026-12-01",
         engine_sha="e",
@@ -110,4 +109,23 @@ def test_the_absence_set_is_part_of_the_cache_key() -> None:
         desks=True,
         cannot_serve=frozenset(),
     )
+    assert warm == input_key(
+        day="day-2026-12-01",
+        engine_sha="e",
+        corpus_sha256="c",
+        overlay_sha256=None,
+        style_sha256_value="s",
+        desks=True,
+        strict=True,
+    )
+    lenient = input_key(
+        day="day-2026-12-01",
+        engine_sha="e",
+        corpus_sha256="c",
+        overlay_sha256=None,
+        style_sha256_value="s",
+        desks=True,
+        strict=False,
+    )
+    assert lenient != warm
     assert cold != warm

@@ -13,9 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "edition_reel"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
-from compose_days import measured_overlay  # pyrefly: ignore[missing-import]
+from app.curated.probes import measured as measured_overlay
 
 
 class MeasuredOverlayTest(unittest.TestCase):
@@ -32,7 +32,7 @@ class MeasuredOverlayTest(unittest.TestCase):
             stamped = directory / f"day-2026-12-01@{digest()}.json"
             stamped.write_text('{"measured": 1}')
 
-            self.assertEqual(measured_overlay(directory, "day-2026-12-01"), stamped)
+            self.assertEqual(measured_overlay.overlay(directory, "day-2026-12-01.json"), stamped)
 
     def test_only_the_legacy_plain_name_is_read_when_no_shape_was_stamped(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -40,9 +40,9 @@ class MeasuredOverlayTest(unittest.TestCase):
             plain = directory / "day-2026-12-01.json"
             plain.write_text("{}")
 
-            self.assertEqual(measured_overlay(directory, "day-2026-12-01"), plain)
-            self.assertIsNone(measured_overlay(directory, "day-2026-11-30"))
-            self.assertIsNone(measured_overlay(directory / "absent", "day-2026-12-01"))
+            self.assertEqual(measured_overlay.overlay(directory, "day-2026-12-01.json"), plain)
+            self.assertIsNone(measured_overlay.overlay(directory, "day-2026-11-30.json"))
+            self.assertIsNone(measured_overlay.overlay(directory / "absent", "day-2026-12-01.json"))
 
 
 if __name__ == "__main__":

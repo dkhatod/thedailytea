@@ -40,8 +40,10 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from compose_days import (  # noqa: E402
     DEFAULT_COMPOSE_CACHE,
+    bundle_input_key,
     cached_compose,
     engine_key,
+    resolve_day_input,
     style_sha256,
     write_bundle,
 )
@@ -140,14 +142,15 @@ def lend_pictures(day: Day, lends: list[str]) -> Day:
     (corpus / f"{name}.json").write_text(_json.dumps(bundle))
     measured = corpus / "measured"
     measured.mkdir()
-    from compose_days import measured_overlay
 
-    # The loan wears the donor day's measurements when the day has none: a picture is measured by
-    # its address, so the donor's overlay is the one that knows this picture.
+    def selected(one: Day) -> Path | None:
+        found = resolve_day_input(one.name, one.corpus_dir, one.measured_dir)
+        return found.selected if found.selected_role == "measured" else None
+
     donors = [resolve_day(lend.partition("@")[2]) for lend in lends if "@" in lend]
-    overlay = measured_overlay(day.measured_dir, day.name)
+    overlay = selected(day)
     if overlay is None and donors:
-        overlay = measured_overlay(donors[0].measured_dir, donors[0].name)
+        overlay = selected(donors[0])
     if overlay is not None:
         shutil.copy(overlay, measured / f"{name}.json")
     return Day(name, corpus, measured)
@@ -168,16 +171,13 @@ def miss_reason(day: Day, *, no_cache: bool, cache_dir: Path, engine_sha: str, s
     """
     if no_cache:
         return "--no-cache"
-    from compose_days import file_sha256, input_key, measured_overlay
-
-    overlay = measured_overlay(day.measured_dir, day.name)
-    key = input_key(
-        day=day.name,
+    entry_input = resolve_day_input(day.name, day.corpus_dir, day.measured_dir)
+    key = bundle_input_key(
+        entry_input,
         engine_sha=engine_sha,
-        corpus_sha256=file_sha256(day.corpus_dir / f"{day.name}.json"),
-        overlay_sha256=file_sha256(overlay) if overlay is not None else None,
         style_sha256_value=style,
         desks=True,
+        strict=True,
     )
     entry = cache_dir / key
     if not entry.is_dir():

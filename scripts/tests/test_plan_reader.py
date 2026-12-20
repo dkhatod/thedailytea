@@ -29,7 +29,10 @@ for _p in (SCRIPTS / "probes", SCRIPTS, SCRIPTS / "edition_reel", SCRIPTS.parent
 import cover  # noqa: E402  # pyrefly: ignore[missing-import]
 import judge  # noqa: E402  # pyrefly: ignore[missing-import]
 import plan_reader  # noqa: E402  # pyrefly: ignore[missing-import]
-from compose_days import file_sha256, input_key  # noqa: E402  # pyrefly: ignore[missing-import]
+from compose_days import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    bundle_input_key,
+    resolve_day_input,
+)
 from engine_ab_space import spaces  # noqa: E402  # pyrefly: ignore[missing-import]
 
 from app.curated.contracts.page_plan import (  # noqa: E402
@@ -369,18 +372,12 @@ def test_cover_reads_the_second_pass_when_the_cache_cannot_serve_a_picture(
     )
     monkeypatch.setattr(cover, "engine_key", lambda: "engine")
     monkeypatch.setattr(cover, "style_sha256", lambda: "style")
-    monkeypatch.setattr(cover, "measured_overlay", lambda directory, name: None)
     monkeypatch.setattr(cover, "DEFAULT_COMPOSE_CACHE", cache)
     monkeypatch.setattr(cover.page_png, "PICTURE_CACHE", pictures)
-    inputs: dict[str, Any] = {
-        "day": "day-2026-12-01",
-        "engine_sha": "engine",
-        "corpus_sha256": file_sha256(night),
-        "overlay_sha256": None,
-        "style_sha256_value": "style",
-        "desks": True,
-    }
-    first = cache / input_key(**inputs)
+    entry = resolve_day_input("day-2026-12-01", corpus, measured)
+    first = cache / bundle_input_key(
+        entry, engine_sha="engine", style_sha256_value="style", desks=True
+    )
     first.mkdir()
     asked = "https://example.invalid/a.jpg"
     bundle_file = first / "day-2026-12-01.json"
@@ -406,7 +403,9 @@ def test_cover_reads_the_second_pass_when_the_cache_cannot_serve_a_picture(
     (first / "day-2026-12-01-a4.json").write_text(json.dumps(plan_json(findings=[PICTURED])))
     absent = cover.unserved(json.loads(bundle_file.read_text()), pictures)
     assert absent, "the picture the first pass promised is not in the warm cache"
-    second = cache / input_key(**inputs, cannot_serve=absent)
+    second = cache / bundle_input_key(
+        entry, engine_sha="engine", style_sha256_value="style", desks=True, cannot_serve=absent
+    )
     second.mkdir()
     (second / "day-2026-12-01-a4.json").write_text(json.dumps(plan_json(findings=[FRONT])))
 

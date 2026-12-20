@@ -36,10 +36,9 @@ import page_png  # noqa: E402  # pyrefly: ignore[missing-import]
 import plan_reader  # noqa: E402  # pyrefly: ignore[missing-import]
 from compose_days import (  # noqa: E402  # pyrefly: ignore[missing-import]
     DEFAULT_COMPOSE_CACHE,
+    bundle_input_key,
     engine_key,
-    file_sha256,
-    input_key,
-    measured_overlay,
+    resolve_day_input,
     style_sha256,
 )
 from plan_reader import NOT_MEASURED, Space, Stored  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -72,19 +71,16 @@ def stored_for(day: str, frame: str) -> Found:
     question, and only says so when it is labelled.
     """
     night = page_png.resolve_day(day)
-    overlay = measured_overlay(night.measured_dir, night.name)
-    inputs: dict[str, object] = {
-        "day": night.name,
-        "engine_sha": engine_key(),
-        "corpus_sha256": file_sha256(night.corpus_dir / f"{night.name}.json"),
-        "overlay_sha256": file_sha256(overlay) if overlay is not None else None,
-        "style_sha256_value": style_sha256(),
-        "desks": True,
-    }
-    key = str(input_key(**inputs))  # type: ignore[arg-type]
+    entry_input = resolve_day_input(night.name, night.corpus_dir, night.measured_dir)
+    key = bundle_input_key(entry_input, engine_sha=engine_key(), style_sha256_value=style_sha256())
     absent = _unserved(DEFAULT_COMPOSE_CACHE / key, night.name)
     if absent:
-        key = str(input_key(**inputs, cannot_serve=absent))  # type: ignore[arg-type]
+        key = bundle_input_key(
+            entry_input,
+            engine_sha=engine_key(),
+            style_sha256_value=style_sha256(),
+            cannot_serve=absent,
+        )
     entry = DEFAULT_COMPOSE_CACHE / key / f"{night.name}-{frame}.json"
     if entry.is_file():
         note = f"this tree's compose key {key[:12]}"

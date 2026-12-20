@@ -69,52 +69,30 @@ from app.curated.probes.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.probes.real_cache import build_real_bundles, cached_plans, style_hash
 from app.curated.styles import load_style
 
-#: The bundle shape the review route reads.
 SCHEMA_VERSION = "review/1"
 
-#: The station's index in the bundle directory, named so it cannot collide with the
-#: other scratch plans that live beside it (`plan-a4.json`, `recipe-a4.json`, ...).
 INDEX_NAME = "review-index.json"
 
 ROOT = Path(__file__).resolve().parents[4]
 
-#: Where the station reads its bundles: untracked, fixture and real days together.
 BUNDLES = ROOT / "harness-local" / "review"
 
-#: The owner's captured days. Untracked, and possibly absent. `TDT_CORPUS_DIR`
-#: points somewhere else (import-time read, like `MATTE_TOOLS`): a lane can
-#: simulate the absent-corpus world on a machine that has one.
 CORPUS = Path(
     os.environ.get("TDT_CORPUS_DIR") or ROOT / "harness-local" / "corpus" / "real"
 ).expanduser()
 
-#: The same days re-fetched with their full stories (DK0395's live capture). Untracked.
-#: `TDT_REFETCHED_CORPUS` points somewhere else, like `CORPUS`.
 REFETCHED = Path(
     os.environ.get("TDT_REFETCHED_CORPUS") or ROOT / "harness-local" / "corpus" / "refetched"
 ).expanduser()
 
-#: Measured copies of the captured days: a capture predates ingest's picture desk, so this
-#: directory holds the same days after a run measured their pictures (`contrast`, the file's
-#: own size). `TDT_MEASURED_CORPUS` points somewhere else. Untracked, and possibly absent.
-#: The day file's own reader lives in `probes/day_source.py` (one responsibility).
-
-#: The owner's answer key, when he has saved one.
 ANSWER_KEY = ROOT / "harness-local" / "answer-key" / "answers.json"
 
-#: The owner's own comments, written by the station: `{edition_id, page_n, text}` per page.
 NOTES = BUNDLES / "notes.json"
 
-#: What a real day is cut for until the reader's choices reach the dev command (§8.0).
 READER = "Dhruv"
 
-#: Where the station's findings come from: the critic's own entry point.
 CRITIC_ENTRY = "app.curated.critic.critique"
 
-#: The cadence the station's papers keep: weekdays at half past six, London time. A captured
-#: day carries no paper profile of its own, so the station states a schedule the way
-#: `services.curated_compose` states a real paper's, and every bundle's close composes from
-#: it - the ritual is judged where it is built, not only in tests (Luna, r9 pass).
 STATION_SCHEDULE: Mapping[str, object] = {
     "schema": 1,
     "days": [1, 2, 3, 4, 5],
@@ -160,7 +138,6 @@ def build_fixture_bundles(
     }
 
 
-#: Compatibility alias: other readers import it by name from this module.
 read_house_bundles = bundle_snapshot.reader(build_real_bundles)
 
 
@@ -393,9 +370,6 @@ def _frame_bundle(
             cut_ends=cut_ends,
         )
     except (Refusal, FlowError) as refusal:
-        # One type for every way the engine declines an input (`app.curated.errors.Refusal`):
-        # an unbreakable word, an unmeasurable character, a block the pour cannot print.
-        # The station records it; it never crashes on a page the engine would not draw.
         result = {"frame": box, "plan": None, "refusal": str(refusal), "findings": []}
         if isinstance(refusal, ExhibitPlateTooTall):
             result["refusal_cause"] = {
@@ -511,7 +485,6 @@ def _plan_findings(pages: Sequence[Page], findings: Sequence[Reason] = ()) -> li
     says they came from.
     """
     stated = [finding for finding in (_finding(page) for page in pages) if finding]
-    # A page's layout choices (a form's tier, ground, cuts) are findings pinned to their sheet.
     stated.extend(
         {"source": "plan", "page_n": page.n, **_reason(reason)}
         for page in pages
@@ -542,31 +515,33 @@ def _placed(plan: EditorialPlan) -> list[str]:
     return ids + list(plan.coming_up)
 
 
-def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
-    """Each captured day as the legacy plan, poured through the facts builder and the editor."""
-    return _corpus_plans(CORPUS, tag="", desks=False)
+def _real_days(
+    measured: Path | None = None,
+) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    return _corpus_plans(CORPUS, tag="", desks=False, measured=measured)
 
 
 @cache
 def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]]]:
-    """Every captured day and version, read once; each pool is an immutable tuple."""
+    measured = MEASURED
     return cached_plans(
         lambda: tuple(
             (name, plan, tuple(pool))
             for name, plan, pool in (
-                *_real_days(),
-                *_corpus_plans(CORPUS, tag="-desks", desks=True),
-                *_corpus_plans(REFETCHED, tag="-desks", desks=True),
+                *_real_days(measured=measured),
+                *_corpus_plans(CORPUS, tag="-desks", desks=True, measured=measured),
+                *_corpus_plans(REFETCHED, tag="-desks", desks=True, measured=measured),
             )
         ),
-        paths=(CORPUS, REFETCHED, MEASURED),
+        paths=(CORPUS, REFETCHED, measured),
         house_style_hash=style_hash(load_style()),
     )
 
 
-def _edition_from_path(path: Path, *, desks: bool, preset: Preset, label: str) -> Edition:
-    """One captured file as the editor's input, before the cut."""
-    document = json.loads(measured_day(path).read_text())
+def _edition_from_path(
+    path: Path, *, desks: bool, preset: Preset, label: str, measured: Path | None = None
+) -> Edition:
+    document = json.loads(measured_day(path, measured).read_text())
     return Edition(
         edition_id=str(document["name"]),
         date=_day_of(document),
@@ -593,6 +568,7 @@ def _corpus_plans(
     desks: bool,
     preset: Preset | None = None,
     label: str | None = None,
+    measured: Path | None = None,
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     """One directory of captured days, each poured and edited, named for its version.
 
@@ -605,7 +581,11 @@ def _corpus_plans(
     if not directory.is_dir():
         return []
     return [
-        _edited_day(_edition_from_path(p, desks=desks, preset=chosen, label=named), tag, p.stem)
+        _edited_day(
+            _edition_from_path(p, desks=desks, preset=chosen, label=named, measured=measured),
+            tag,
+            p.stem,
+        )
         for p in sorted(directory.glob("*.json"))
     ]
 
@@ -619,25 +599,31 @@ class OneDay:
     pool: list[ItemFacts]
 
 
-def _one_edition(name: str, *, directory: Path, desks: bool) -> Edition:
+def _one_edition(
+    name: str, *, directory: Path, desks: bool, measured: Path | None = None
+) -> Edition:
     path = directory / f"{name}.json"
     if not path.is_file():
         raise FileNotFoundError(f"the corpus has no day named {name!r} in {directory}")
-    return _edition_from_path(path, desks=desks, preset=PRESETS[DEFAULT_PRESET], label="")
+    return _edition_from_path(
+        path, desks=desks, preset=PRESETS[DEFAULT_PRESET], label="", measured=measured
+    )
 
 
-def one_day_edition(name: str, *, directory: Path = CORPUS, desks: bool = False) -> OneDay:
-    """Load exactly the named day; a probe of one day never composes the other days."""
-    edition = _one_edition(name, directory=directory, desks=desks)
+def one_day_edition(
+    name: str, *, directory: Path = CORPUS, desks: bool = False, measured: Path | None = None
+) -> OneDay:
+    edition = _one_edition(name, directory=directory, desks=desks, measured=measured)
     _, plan, pool = _edited_day(edition, "")
     return OneDay(edition, plan, pool)
 
 
 def one_day_plans(
-    name: str, *, directory: Path = CORPUS, desks: bool = False
+    name: str, *, directory: Path = CORPUS, desks: bool = False, measured: Path | None = None
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
-    """The station's one-day shape, for callers that only need plan and facts."""
-    return (_edited_day(_one_edition(name, directory=directory, desks=desks), ""),)
+    return (
+        _edited_day(_one_edition(name, directory=directory, desks=desks, measured=measured), ""),
+    )
 
 
 def _day_of(document: Mapping[str, Any]) -> date:

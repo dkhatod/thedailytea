@@ -157,25 +157,24 @@ def _key(
 ) -> str | None:
     """The reviewed `cached_plans` key, or `None` for a plan with no corpus file to key on."""
     name = entry[0]
-    day = name.removesuffix("-refetched-desks").removesuffix("-desks")
+    day = name.removesuffix("-desks")
     source = next(
         (root / f"{day}.json" for root in (CORPUS, REFETCHED) if (root / f"{day}.json").is_file()),
         None,
     )
     if source is None:
-        return None  # a test's synthetic day has no input to bind; compose it every time
+        return None
     helper = real_cache._compose_days()
-    overlay = helper.measured_overlay(MEASURED, day)
-    return helper.input_key(
-        day=day,
+    entry_input = helper.resolve_day_input(day, source.parent, MEASURED)
+    return helper.bundle_input_key(
+        entry_input,
         engine_sha=(
             f"{helper.stages.key('plan')}:{helper.stages.key('compose')}:{_own_sha()}"
             f":page:{frame_id}:{_judge_name(judge)}"
         ),
-        corpus_sha256=helper.file_sha256(source),
-        overlay_sha256=helper.file_sha256(overlay) if overlay is not None else None,
         style_sha256_value=real_cache.style_hash(style),
         desks=name.endswith("-desks"),
+        strict=True,
     )
 
 
