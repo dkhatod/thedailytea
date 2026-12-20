@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1171,
-  "inline": 1573,
-  "total": 2744
+  "inline": 1572,
+  "total": 2743
  },
  "concepts": [
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 222,
+   "consumers": 223,
    "lines": 9
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 110,
+   "consumers": 111,
    "lines": 77
   },
   {
@@ -1464,7 +1464,7 @@
    "symbol": "FlowError",
    "area": "backend/curated",
    "purpose": "The flow cannot compose this input: it says which, and refuses.",
-   "consumers": 46,
+   "consumers": 47,
    "lines": 2
   },
   {
@@ -1613,7 +1613,7 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "real_day_plans",
    "area": "backend/curated",
-   "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
+   "purpose": "",
    "consumers": 24,
    "lines": 14
   },
@@ -1683,9 +1683,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_edition",
    "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "purpose": "",
    "consumers": 20,
-   "lines": 5
+   "lines": 6
   },
   {
    "name": "StoredVersion",
@@ -2033,9 +2033,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "_real_days",
    "area": "backend/curated",
-   "purpose": "Each captured day as the legacy plan, poured through the facts builder and the editor.",
+   "purpose": "",
    "consumers": 10,
-   "lines": 3
+   "lines": 4
   },
   {
    "name": "compile_effects",
@@ -2066,6 +2066,16 @@
    "purpose": "One edition's art direction: one decision per move, and the one print switch.",
    "consumers": 9,
    "lines": 34
+  },
+  {
+   "name": "Block",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/block_language.py",
+   "symbol": "Block",
+   "area": "backend/curated",
+   "purpose": "A named block: what it needs, and its parts in reading order.",
+   "consumers": 9,
+   "lines": 51
   },
   {
    "name": "EntryTitles",
@@ -2146,16 +2156,6 @@
    "purpose": "Whether a crop may follow this picture's subject, and the fact that says not.",
    "consumers": 9,
    "lines": 17
-  },
-  {
-   "name": "Block",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/block_language.py",
-   "symbol": "Block",
-   "area": "backend/curated",
-   "purpose": "A named block: what it needs, and its parts in reading order.",
-   "consumers": 8,
-   "lines": 51
   },
   {
    "name": "DeskRecord",
@@ -4913,9 +4913,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_plans",
    "area": "backend/curated",
-   "purpose": "The station's one-day shape, for callers that only need plan and facts.",
+   "purpose": "",
    "consumers": 3,
-   "lines": 5
+   "lines": 6
   },
   {
    "name": "own",
