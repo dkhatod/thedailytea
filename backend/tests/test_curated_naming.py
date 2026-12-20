@@ -89,13 +89,13 @@ def _stage_files(stage: str) -> list[Path]:
     )
 
 
-def _duplicate_stems() -> dict[str, list[str]]:
-    """stem -> relative paths, for every module stem used more than once under `curated/`."""
+def _duplicate_stems(root: Path = CURATED) -> dict[str, list[str]]:
+    """stem -> relative paths, for every module stem used more than once under `root`."""
     owner: dict[str, list[str]] = {}
-    for path in sorted(CURATED.rglob("*.py")):
+    for path in sorted(root.rglob("*.py")):
         if "__pycache__" in path.parts or path.name == "__init__.py":
             continue
-        owner.setdefault(path.stem, []).append(path.relative_to(CURATED).as_posix())
+        owner.setdefault(path.stem, []).append(path.relative_to(root).as_posix())
     return {stem: where for stem, where in owner.items() if len(where) >= 2}
 
 
@@ -144,12 +144,17 @@ def test_duplicate_module_stems_are_a_shrink_only_ratchet() -> None:
     )
 
 
-def test_a_duplicate_stem_is_reported_with_both_paths() -> None:
+def test_a_duplicate_stem_is_reported_with_both_paths(tmp_path: Path) -> None:
     """The failure message names where the two files live, not only the stem."""
-    stems = _duplicate_stems()
-    assert "band" in stems, "the measurement is looking at the wrong directory"
-    assert stems["band"] == ["facts/band.py", "flow/band.py"]
-    assert all(where for where in stems.values()), "a duplicate with no path is not actionable"
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    (tmp_path / "one" / "stem.py").write_text("")
+    (tmp_path / "two" / "stem.py").write_text("")
+    (tmp_path / "unique.py").write_text("")
+    assert _duplicate_stems(tmp_path) == {"stem": ["one/stem.py", "two/stem.py"]}
+    assert all(where for where in _duplicate_stems().values()), (
+        "a duplicate with no path is not actionable"
+    )
 
 
 def test_no_stage_imports_a_new_private_name_from_app_core() -> None:
