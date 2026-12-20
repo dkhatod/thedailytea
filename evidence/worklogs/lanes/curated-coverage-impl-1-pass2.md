@@ -70,7 +70,7 @@ The cost is the partition search and page-kicker rendering; well below the plan'
 ## 4. Verification receipts
 
 - Red-first same-input receipts above.
-- Final targeted corpus-present suite: `115 passed` in 644.76 s cold (139.11 s warm before the final mechanical function move; live day overlap/count 2, coverage 24, coverage followups 4 incl slow 12-frame, more/marriage/fill-sweep 20..49/desk restatement/desk truth).
+- Final targeted corpus-present suite at final engine: `115 passed` in 383.71 s (live day overlap/count 2, coverage 24, coverage followups 4 incl slow 12-frame, more/marriage/fill-sweep 20..49/desk restatement/desk truth). The 12-frame test now composes only the six named day bundles via `build_real_bundles(names=...)` (4.86 s warm; full 22-day bundle set was the earlier timeout/cold cost).
 - Earlier corpus-present page-end/band group: `54 passed` in 34.26 s (page_end, page_end_hole, page_end_slack, page_end_desk, band_rows, band_pool, large_band, page_end_side_picture).
 - Neighbor run: `52 passed, 4 deselected, 2 failed` in 668.29 s. The two failures are pre-existing corruption in `test_curated_desk_paper_truth.py` (expects 7 More rows/numbers; same input at parent 36968f248 also gives phone More pages `[(35,4),(36,2)]` = 6 rows); not introduced by pass2 and not fixed here. The 4 deselected are `desk_flow` all-captured-days tests (`test_a_captured_days_desks_print_in_order...`, `test_a_desk_paper_does_not_print_more_than_its_sitting`), which exceeded the 300 s pytest-timeout body deadline; recorded as could_not_check.
 - Corpus-present vs absent: worktree has `harness-local/corpus`; slow live and 12-frame tests ran corpus-present (no skips claimed as green); no corpus-absent claim.

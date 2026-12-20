@@ -59,15 +59,11 @@ def test_adapter_sees_a_duplicate_more_row_on_a_cut_continuation_page() -> None:
 @pytest.mark.slow
 def test_twelve_real_day_frames_report_candidate_unproved_counts() -> None:
     from app.curated.contracts.page_plan import PagePlan
-    from app.curated.probes.review import read_house_bundles, real_day_plans
+    from app.curated.probes.real_cache import build_real_bundles
+    from app.curated.probes.review import real_day_plans
     from tests import curated_eligibility_oracle as oracle
     from tests.curated_coverage_adapter import coverage_report
 
-    bundles = read_house_bundles()
-    if not bundles:
-        pytest.skip("the captured corpus is not in this checkout")
-    pools = {name: {item.item_id: item for item in pool} for name, _plan, pool in real_day_plans()}
-    freeze = oracle.load_freeze()["days"]
     expected_counts = {
         "live-2026-11-16": 322,
         "nopictures-2026-11-13": 12,
@@ -76,6 +72,11 @@ def test_twelve_real_day_frames_report_candidate_unproved_counts() -> None:
         "fullstory-2026-11-16": 39,
         "heavy-2026-11-14": 24,
     }
+    bundles = build_real_bundles(names=tuple(f"{day}-desks" for day in oracle.DAYS))
+    if not bundles:
+        pytest.skip("the captured corpus is not in this checkout")
+    pools = {name: {item.item_id: item for item in pool} for name, _plan, pool in real_day_plans()}
+    freeze = oracle.load_freeze()["days"]
     seen: dict[str, int] = {}
     for day in oracle.DAYS:
         key = f"{day}-desks" if f"{day}-desks" in bundles else day
