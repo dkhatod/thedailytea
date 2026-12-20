@@ -1,9 +1,10 @@
-"""The backend job installs the browser its verify-changed fallback launches.
+"""The jobs that launch Playwright from frontend/node_modules install Chromium first.
 
-`make tests-fe` — the no-FILES floor and any selected `.e2e.ts` — runs Playwright, and the
-fallback is reachable from `make land-check`'s owner-tests. The happy path never needs Chromium,
-so PR #129's backend job installed node_modules and still exited 2 (`Executable doesn't exist`,
-362 s) on a frontend-touching diff. The e2e job owns the install command; this compares the two.
+The backend job's `make tests-fe` fallback — the no-FILES floor and any selected `.e2e.ts` —
+runs Playwright and is reachable from `make land-check`'s owner-tests; without Chromium PR #129's
+backend job installed node_modules and still exited 2 (`Executable doesn't exist`, 362 s) on a
+frontend-touching diff. The land-suite job runs `scripts/edition_reel/tests`, whose page shots
+launch Playwright's Chromium from that same tree. The e2e job owns the install command.
 """
 
 from __future__ import annotations
@@ -16,9 +17,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 CHROMIUM_STEP = "Install Chromium (verify-changed's tests-fe fallback)"
+LAND_SUITE_CHROMIUM_STEP = "Install Chromium (edition_reel shots)"
 CHROMIUM_INSTALL = "npx playwright install --with-deps chromium"
 E2E_STEP = "Install Chromium"
 FLOOR_STEP = "Landing floor (make land-check BASE=…)"
+FRONTEND_STEP = "Install frontend tree (harness/tests vitest cases)"
+SUITE_STEP = "Full suite and receipt (make land-suite)"
 
 
 def _step_at(job: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
@@ -48,4 +52,19 @@ def test_the_backend_installs_chromium_before_the_landing_floor() -> None:
     _, e2e_install = _step_at(jobs["e2e"], E2E_STEP)
     assert e2e_install.get("run") == CHROMIUM_INSTALL, (
         f"the e2e job's Chromium install command changed: {e2e_install!r}"
+    )
+
+
+def test_the_land_suite_job_installs_chromium_before_the_suite() -> None:
+    loaded = yaml.safe_load(VERIFY.read_text(encoding="utf-8"))
+    job: dict[str, Any] = loaded["jobs"]["land-suite"]
+    frontend_at, frontend = _step_at(job, FRONTEND_STEP)
+    chromium_at, chromium = _step_at(job, LAND_SUITE_CHROMIUM_STEP)
+    suite_at, _ = _step_at(job, SUITE_STEP)
+    assert frontend.get("working-directory") == "frontend", frontend
+    assert chromium.get("working-directory") == "frontend", chromium
+    assert chromium.get("run") == CHROMIUM_INSTALL, chromium
+    assert frontend_at < chromium_at < suite_at, (
+        "land-suite must install Chromium after frontend/node_modules and before the suite that "
+        f"runs scripts/edition_reel/tests: {frontend_at}, {chromium_at}, {suite_at}"
     )

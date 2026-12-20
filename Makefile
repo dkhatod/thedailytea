@@ -970,7 +970,7 @@ walls-refresh:
 # GNU Make 3.81 exports a command-line override into the recipe environment as well as
 # MAKEFLAGS, so an outer `ARGS=...` reaches every child and is scrubbed only where read. CI's
 # `verify.yml` calls it on every pull request and push. `make land-suite` is the whole Python
-# suite (`scripts/tests backend/tests harness/tests`, `land_suite_config.SUITE_PATHS`) on a clean
+# suite (every pytest root in `land_suite_config.SUITE_PATHS`) on a clean
 # tree in parallel (`-n auto --dist loadfile -p no:randomly`; `LAND_SUITE_WORKERS=2` caps the width,
 # default `auto`, invalid refuses exit 2), writing `evidence/suite_green.json` `{digest, sha, scope,
 # passed, failed, skipped, xfail, corpus_skipped, tests, seconds, workers, run, when}` (digest over `git ls-files -s` minus the receipt, so committing only the receipt keeps
