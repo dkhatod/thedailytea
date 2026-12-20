@@ -1,16 +1,17 @@
-"""`make land-suite` covers the whole Python suite, not only `scripts/tests`.
+"""`make land-suite` covers every pytest root, not only `scripts/tests`.
 
 Rot #12: the receipt named `suite_green` said "green — 2431 passed" while the run was
-`scripts/tests` only, so fresh-clone `backend/tests`/`harness/tests` reds were hidden. These
-tests pin the three facts that make that impossible: the default argv names all three directories,
-the receipt records its scope, and `suite_green` refuses a receipt whose scope is narrower (so an
-old scripts-only receipt cannot satisfy tip-audit). The nightly `known_reds` run stays
-`scripts/tests` only on purpose.
+`scripts/tests` only, so fresh-clone `backend/tests`/`harness/tests` reds were hidden; a later
+narrow receipt omitted `scripts/edition_reel/tests` and `harness/devx/tests`. These tests pin the
+facts that make that impossible: the default argv names every pytest root, the receipt records its
+scope, and `suite_green` refuses a receipt whose scope is narrower (so an old scripts-only receipt
+cannot satisfy tip-audit). The nightly `known_reds` run stays `scripts/tests` only on purpose.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -29,7 +30,13 @@ from harness.bin.tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignor
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
-SUITE = ("scripts/tests", "backend/tests", "harness/tests")
+SUITE = (
+    "scripts/tests",
+    "backend/tests",
+    "harness/tests",
+    "scripts/edition_reel/tests",
+    "harness/devx/tests",
+)
 
 
 def _git(root: Path, *args: str) -> None:
@@ -149,13 +156,39 @@ def test_suite_check_reads_the_corpus_receipt_and_refuses_a_stale_one(tmp_path: 
     assert [one.state for one in fresh.findings] == [tip_audit.OK], fresh.findings
 
 
+def _pytest_roots(root: Path) -> set[str]:
+    roots: set[str] = set()
+    for current, dirnames, filenames in os.walk(root):
+        skip = {".git", ".venv", "node_modules", "__pycache__", ".cache", "harness-local"}
+        dirnames[:] = [name for name in dirnames if name not in skip]
+        for name in filenames:
+            is_test = name.startswith("test_") and name.endswith(".py")
+            if not is_test and not name.endswith("_test.py"):
+                continue
+            parts = Path(current, name).relative_to(root).parts
+            if "tests" in parts:
+                root_at = parts.index("tests")
+                roots.add("/".join(parts[: root_at + 1]))
+    return roots
+
+
+def test_suite_paths_cover_every_pytest_root() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    roots = _pytest_roots(repo)
+    assert roots, "no pytest roots found under the repo"
+    assert roots <= set(land_check.SUITE_PATHS), (
+        "land_suite_config.SUITE_PATHS omits a pytest root:"
+        f" {sorted(roots - set(land_check.SUITE_PATHS))}; found {sorted(roots)}"
+    )
+    extra = set(land_check.SUITE_PATHS) - roots
+    assert not extra, f"SUITE_PATHS names a directory that is not a pytest root: {sorted(extra)}"
+
+
 def test_suite_argv_defaults_to_the_whole_python_suite() -> None:
     argv = land_check.suite_argv("py")
     assert argv[:3] == ("py", "-m", "pytest"), argv
     paths = argv[3 : 3 + len(SUITE)]
-    assert paths == SUITE, (
-        f"the landing receipt must run scripts/tests, backend/tests and harness/tests; got {paths}"
-    )
+    assert paths == SUITE, f"the landing receipt must run every pytest root; got {paths}"
     assert argv[3 + len(SUITE)] == "-q", argv
     narrow = land_check.suite_argv("py", tests="scripts/tests")
     assert narrow[3] == "scripts/tests", narrow

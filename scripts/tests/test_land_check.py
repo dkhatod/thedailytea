@@ -492,7 +492,8 @@ def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
     keeps xfail apart from skipped and records their sum (`tests`), matching the run row."""
     root = _repo(tmp_path)
     (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n", encoding="utf-8")
-    (root / "scripts" / "tests").mkdir(parents=True)
+    for path in land_check.SUITE_PATHS:
+        (root / path).mkdir(parents=True, exist_ok=True)
     (root / "scripts" / "tests" / "test_ok.py").write_text(
         "import pytest\n\n"
         "def test_ok():\n    assert True\n\n"
@@ -504,7 +505,7 @@ def test_the_observed_suite_lands_a_truth_run_and_keeps_the_receipt_contract(
         encoding="utf-8",
     )
     for area, name in (("backend", "test_backend_ok"), ("harness", "test_harness_ok")):
-        (root / area / "tests").mkdir(parents=True)
+        (root / area / "tests").mkdir(parents=True, exist_ok=True)
         (root / area / "tests" / f"{name}.py").write_text(
             f"def {name}():\n    assert True\n", encoding="utf-8"
         )

@@ -13,8 +13,8 @@ Exit 0
 only when every step is green; exit 2 "NOT MEASURED" when `BASE` is missing or is not a sha,
 because a base guessed from a stale claim is the failure `verify_changed.py` already refuses.
 
-`make land-suite` (`--suite`) is the full Python suite (`SUITE_PATHS` = scripts/tests,
-backend/tests, harness/tests) on a **clean tree**, recorded as `evidence/suite_green.json`:
+`make land-suite` (`--suite`) is the full Python suite (every pytest root in `SUITE_PATHS`)
+on a **clean tree**, recorded as `evidence/suite_green.json`:
 `{digest, sha, scope, passed, failed, skipped, xfail, tests, seconds, workers, run, when}`
 where `digest` is sha256 over the sorted `git ls-files -s` lines (mode, blob sha1, path) with the
 receipt file itself excluded. Committing only the receipt therefore leaves the digest identical:

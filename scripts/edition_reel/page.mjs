@@ -194,6 +194,7 @@ try {
       waitUntil: 'domcontentloaded',
     });
     if (!response?.ok()) throw new Error(`no page plan ${day}-${frame} (${response?.status()})`);
+    await page.waitForSelector('main[data-hydrated="true"]', { timeout: 15_000 });
     await page.evaluate(
       () => new Promise((done) => document.fonts.ready.then(() => done())),
     );
