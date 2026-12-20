@@ -16,6 +16,8 @@ from typing import cast
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import SourcePictures
+from app.curated.facts.source_names import host_of
+from app.curated.facts.values import text
 from app.repositories.editions import PoolCandidate
 
 #: How many built item facts one worker keeps: one issue's capped pool (`SOURCE_POOL_CAP`
@@ -52,11 +54,21 @@ _FACTS = _FactsMemo()
 
 
 def facts_context_key(
-    source_pictures: SourcePictures, named_hosts: Mapping[str, str], siblings: tuple[str, ...]
+    stored: StoredVersion,
+    *,
+    siblings: tuple[str, ...],
+    source_pictures: SourcePictures,
+    named_hosts: Mapping[str, str],
 ) -> str:
-    """One digest of the cross-item context `build_facts` reads beside the version itself."""
+    """One digest of the item-local context `build_facts` reads beside the version itself."""
+    address = stored.url or text(stored.payload.get("url"))
+    host = host_of(address)
     payload = json.dumps(
-        [list(siblings), source_pictures, named_hosts],
+        [
+            list(siblings),
+            dict(source_pictures.get(stored.source_id) or {}),
+            [host, (named_hosts or {}).get(host)],
+        ],
         sort_keys=True,
         separators=(",", ":"),
         default=str,
@@ -98,10 +110,18 @@ def facts_with_memo(
     siblings: tuple[str, ...],
     source_pictures: SourcePictures,
     named_hosts: Mapping[str, str],
-    context_key: str,
 ) -> ItemFacts:
     """`build_facts` through the bounded content memo (a refusal is remembered too)."""
-    key = facts_key(stored, siblings=siblings, context_key=context_key)
+    key = facts_key(
+        stored,
+        siblings=siblings,
+        context_key=facts_context_key(
+            stored,
+            siblings=siblings,
+            source_pictures=source_pictures,
+            named_hosts=named_hosts,
+        ),
+    )
     hit = _FACTS.get(key)
     if hit is not None:
         ok, value = hit

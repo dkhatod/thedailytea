@@ -69,7 +69,7 @@ from app.repositories.profile_desks import ProfileDeskRepository
 from app.repositories.source_plugins import SourcePluginRepo
 from app.services.curated_facts import _left_out as _left_out
 from app.services.curated_facts import _stored as _stored
-from app.services.curated_facts import facts_context_key, facts_with_memo
+from app.services.curated_facts import facts_with_memo
 
 # The record this engine writes is derived in its own module; these names stay importable here
 # because the service's callers (and the API) reach them through it (moved, not copied).
@@ -535,7 +535,6 @@ class CuratedComposeService:
         source_pictures = source_picture_posts(versions)
         named = names_by_host(versions)
         siblings = tuple(name for name in outlets.values() if name)
-        context_key = facts_context_key(source_pictures, named, siblings)
         for candidate, stored in zip(candidates, versions, strict=True):
             try:
                 facts = facts_with_memo(
@@ -543,7 +542,6 @@ class CuratedComposeService:
                     siblings=siblings,
                     source_pictures=source_pictures,
                     named_hosts=named,
-                    context_key=context_key,
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))
