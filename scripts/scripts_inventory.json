@@ -3264,7 +3264,9 @@
         "tests": [
           "backend/tests/test_curated_page_compositions.py"
         ],
-        "docs": [],
+        "docs": [
+          "docs/decisions.md"
+        ],
         "ci": []
       },
       "selftest": [],
