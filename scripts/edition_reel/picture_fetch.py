@@ -338,7 +338,7 @@ def _valid_svg(data: bytes) -> bool:
     if b"<!doctype" in lowered or b"<!entity" in lowered:
         return False
     try:
-        root = ET.fromstring(data)
+        root = ET.fromstring(data)  # noqa: S314
     except Exception:
         return False
     return root.tag in ("svg", "{http://www.w3.org/2000/svg}svg")

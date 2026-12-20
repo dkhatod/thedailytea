@@ -1,7 +1,7 @@
 # page-png-picture-fetch-1-pass2 — work log
 
 **Wall clock:** 2026-12-19T18:14:00-05:00 → ~19:00-05:00 (~46 min)   **Commands:** 27   **Guarded seconds:** ~85 s
-**Tip at start:** 6c8fcb370ece7688b5478449f5095571f9a9524e   **Tip at end:** final lane tree on lane/page-png-picture-fetch-1-pass2 (report names sha)   **Files touched:** code/tests/docs/worklogs/STATE + derived report/tip_stamps/context-map
+**Tip at start:** 6c8fcb370ece7688b5478449f5095571f9a9524e   **Tip at end:** bb911359813cc595af396e1aa32a87117fa1a451   **Files touched:** code/tests/docs/worklogs/STATE + derived report/tip_stamps/context-map
 
 ## LOG
 
@@ -36,7 +36,7 @@ Read the pass2 brief, docs/harness/HEAD.md, the review JSON (2 blockers + 4 foll
 - Paid: reviewing `Picture.svelte` and `page.mjs` showed a corrupt `<img>` is hidden by the reader (`onerror -> broken=true`), so settle alone can miss an element already removed; captured resource error events plus decode outcomes, then made `pictureTally` require evidence that served URLs actually decoded.
 - Paid: `PIL` 13 is a dependency and verifies PNG/JPEG/WebP/GIF/AVIF; magic sniff + Pillow `verify()` rejects HTML and truncated magic-positive bytes before any cache write.
 - Did not pay: running full `make verify-changed` before formatting/comment cleanup; the scoped static check named both immediately.
-- Did not pay: mutating only the init-script error capture while leaving settle's `noteImage` enabled — the corrupt slow test still passed because settle saw `naturalWidth===0` first; init capture remains defense-in-depth for an image the reader removes before settle.
+- Did not pay: mutating either failure capture alone — with only settle `noteImage` disabled the init-script error listener still catches the corrupt image (slow test passes), and with only the init-script listener disabled settle's `naturalWidth===0` catches it (slow test passes); only disabling both fails (1 failed, 30 passed). The test proves the combined capture, not either path individually.
 
 ## 3. Decisions, and what decided them
 
@@ -54,7 +54,7 @@ Read the pass2 brief, docs/harness/HEAD.md, the review JSON (2 blockers + 4 foll
 
 ## 5. What I could not find
 
-No live dead/404/invalid image URL was fetched in pass2; real network corpus attempts are still the pass1 7+12 fetched / 0 unavailable recorded in the parent worklog, and the safety/decode falsifiers are local stub + real SvelteKit reader tests. A real dead-link probe day (or cache of fetched failure causes) would exercise the network failure path in the corpus. Also the init-script error capture has no test that forces the reader to remove an `img` before settle; the settle path is proved by mutation and the init path is defense-in-depth.
+No live dead/404/invalid image URL was fetched in pass2; real network corpus attempts are still the pass1 7+12 fetched / 0 unavailable recorded in the parent worklog, and the safety/decode falsifiers are local stub + real SvelteKit reader tests. A real dead-link probe day (or cache of fetched failure causes) would exercise the network failure path in the corpus. Neither page failure-capture path is individually forced by the slow corrupt-cache test: it passes with only settle `noteImage` disabled (the init-script error listener catches the error) and with only the init-script listener disabled (settle `naturalWidth===0` catches it), failing only when both are disabled (1 failed, 30 passed). The test proves the combined capture; forcing the reader to remove an `img` before settle would need a separate test.
 
 ## 6. Where I waited
 
@@ -73,7 +73,8 @@ Delete the habit of accepting a content-type header or a single `ipaddress.ip_ad
 ## 9. Honest numbers
 
 - Owning tests: 31 passed (29 fast + 2 slow) in 11.46 s; baseline before red tests 7 passed; red-first 17 fast failures + 1 slow failure. `evidenced` by pytest output and LOG rows.
-- Mutations: address refusal disabled -> 21 failed / 8 passed; `_valid_image` bypassed -> 1 failed; `pictureTally` failure ignored -> 1 failed; page failure capture removed -> 1 failed. `evidenced` by mutation rows above.
+- Mutations: address refusal disabled -> 21 failed / 8 passed; `_valid_image` bypassed -> 1 failed; `pictureTally` failure ignored -> 1 failed; both page failure captures disabled -> 1 failed (either capture alone leaves the slow test passing). `evidenced` by mutation rows above.
+- Final `make verify-changed BASE=6c8fcb370` at bb9113598: green 94 passed, 0 failed, 0 error, 0 skipped; static 8.6 s + tests 57.8 s = 68.7 s over 8 selected test files (reproduced by review). `evidenced` by review checks and pass2 report.
 - Diff: fix commit 15675614e (8 files, +662/-70) + typing commit 6b391bb44 + worklog/report/tip_stamps/context-map derived commits; no backend/app or frontend file changed (0 product code). `evidenced` by `git diff --stat 6c8fcb370..HEAD` in Checks.
 - Time cost: SSRF policy canonicalization + DNS pinning and decode error instrumentation were the bulk; no controlled benchmark claimed. `unevidenced`.
 
@@ -99,5 +100,5 @@ Delete the habit of accepting a content-type header or a single `ipaddress.ip_ad
 - `make tip-audit`: 96/97 checks pass, sole red = stale lander suite receipt `evidence/suite_green.json` read at f3dab3b70fdc; 0 of 4 walls stale at a7a4ac97e.
 - `uv run python scripts/rederive.py`: clean tree every pin matches; refreshed report and walls (parameter-proofs 45.3 s, scenarios 5.7 s green; later 0 of 4 walls to re-read after typing/report commits).
 - `make verify-static-changed BASE=6c8fcb370`: first run red only at context-map STALE before the LAST `context_map.py --write`; final run green after LAST write and final worklog commit (see final LOG/report).
-- `make verify-changed BASE=6c8fcb370`: first run stopped at static context-map STALE (suite not run); final run after LAST write is green with owning tests 31 passed included (see report for final count/time).
+- `make verify-changed BASE=6c8fcb370` at bb9113598: first run stopped at static context-map STALE (suite not run); final run after LAST write is green 94 passed, 0 failed, 0 skipped in 68.7 s (static 8.6 s + tests 57.8 s) with owning tests 31 passed included.
 - No merge/push; review is queued separately as `page-png-picture-fetch-1-pass2`.

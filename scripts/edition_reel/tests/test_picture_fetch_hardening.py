@@ -91,9 +91,7 @@ def test_malformed_unicode_numeric_host_is_invalid_url(url: str) -> None:
     assert picture_fetch.validate_url(url) == "invalid-url"
 
 
-def test_mixed_batch_fetches_valid_url_and_names_invalid_hosts(
-    tmp_path: Path, stub: str
-) -> None:
+def test_mixed_batch_fetches_valid_url_and_names_invalid_hosts(tmp_path: Path, stub: str) -> None:
     valid = f"{stub}/pic.png"
     cache = tmp_path / "cache"
     report = picture_fetch.fetch_missing(
@@ -117,9 +115,7 @@ def test_mixed_batch_fetches_valid_url_and_names_invalid_hosts(
 def test_truncated_svg_is_rejected_and_not_cached(tmp_path: Path, stub: str) -> None:
     url = f"{stub}/trunc.svg"
     cache = tmp_path / "cache"
-    report = picture_fetch.fetch_missing(
-        [url], cache, allow_loopback=True, timeout=2.0, attempts=1
-    )
+    report = picture_fetch.fetch_missing([url], cache, allow_loopback=True, timeout=2.0, attempts=1)
     assert (report.fetched, report.reused) == (0, 0)
     assert [failure.cause for failure in report.failures] == ["invalid-image"]
     assert not cache.exists() or not list(cache.iterdir())
@@ -128,9 +124,7 @@ def test_truncated_svg_is_rejected_and_not_cached(tmp_path: Path, stub: str) -> 
 def test_valid_svg_is_fetched_and_cached(tmp_path: Path, stub: str) -> None:
     url = f"{stub}/ok.svg"
     cache = tmp_path / "cache"
-    report = picture_fetch.fetch_missing(
-        [url], cache, allow_loopback=True, timeout=2.0, attempts=1
-    )
+    report = picture_fetch.fetch_missing([url], cache, allow_loopback=True, timeout=2.0, attempts=1)
     assert (report.fetched, report.failures) == (1, ())
     stored = cache / f"{hashlib.sha256(url.encode()).hexdigest()}.svg"
     assert stored.read_bytes() == VALID_SVG

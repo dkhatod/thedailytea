@@ -19,7 +19,9 @@ cache and aborts anything else; an uncached request fails the run unless
 `ARGS="--allow-missing-pictures"` is stated. `page_png.py --fetch-pictures` is the one-page
 exception: it fetches each missing plan URL into the same cache with up to 2 attempts (15 s
 timeout per attempt; retries on timeout, reset, refused, dns, fetch-failed and HTTP 5xx), a
-32 MiB cap, a 600-address ceiling per run, image content type plus magic/Pillow byte validation,
+32 MiB cap, a 600-address ceiling per run, image content type plus PNG/JPEG/WebP/GIF/AVIF
+magic+Pillow verify and structurally parsed complete SVG (no DOCTYPE/ENTITY; missing Pillow fails
+closed as `invalid-image`), non-ASCII/malformed numeric hosts refused as `invalid-url`,
 loopback/private/link-local/metadata/redirect/DNS-rebinding refusal, and atomic write, then
 reports every unavailable URL by hash and cause; cached URLs are reused and never refetched. The
 warm tier's ceiling is 15 s per item, 600 items and 180 s per run. `warm-manifest.json` records
