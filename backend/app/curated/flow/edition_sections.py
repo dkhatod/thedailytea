@@ -47,12 +47,6 @@ from .section_types import (
     make_section,
 )
 
-#: The name a dropped section's finding carrier takes: never a desk, never a format.
-
-
-#: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
-#: where its 58 px row is measured (a title stands on one line there; at a 306 px column it
-#: wraps and the row grows). A narrower frame pours the block at its own width (§5, §8.0).
 RUNDOWN_BLOCK_PX = 520
 
 
@@ -127,15 +121,8 @@ def build(
     from .deskflow import build_desks, print_features
 
     if plan.desks:
-        # The paper prints desks: each one in the plan's order, in its own format (§8.0).
         build_desks(state)
-        # A desk that holds a suite of three pictured items stages them as one exhibit, then
-        # its own pages print the rest. The post-pass is here because the desk's material is
-        # only known after it is built, and the plate is a section head, not a desk rule.
         stage_exhibits(state)
-        # A section with no story, no filler and no item-bearing head can only print
-        # a desk label and a rule. On a short desk that label landed on the previous
-        # department's page (Watching inside News on heavy-14); it is a contents line.
         kept = [
             section
             for section in state.sections
@@ -143,10 +130,6 @@ def build(
             or section.pages is not None
             or any(part.item_id for part in section.head)
         ]
-        # A section the paper drops says so: a desk's page whose shape prints nothing (a
-        # procedure that measured no material, a page built from parts the pour could not
-        # take) must not vanish silently. The reason is the report — a *section* would be a
-        # head with no story, and the paper's own truth test refuses one (§15 rule 3).
         dropped = len(state.sections) - len(kept)
         state.sections[:] = kept
         gone: list[Reason] = []
@@ -158,15 +141,20 @@ def build(
                     params={"count": dropped, "reason": "no items, no pages, no item head"},
                 )
             )
-        return Sections(arc(state), [*state.pairing_returns, *state.read_demoted, *gone])
+        placed = arc(state)
+        return Sections(
+            list(placed),
+            [*placed.pairing_returns, *state.pairing_returns, *state.read_demoted, *gone],
+        )
     if plan.kind == "rundown":
-        # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
         _rundown(state)
-        return Sections(arc(state), state.pairing_returns)
+        placed = arc(state)
+        return Sections(list(placed), [*placed.pairing_returns, *state.pairing_returns])
     print_features(state, _ordered(plan))
     _flush_notices(state)
     _rundown(state)
-    return Sections(arc(state), state.pairing_returns)
+    placed = arc(state)
+    return Sections(list(placed), [*placed.pairing_returns, *state.pairing_returns])
 
 
 def _mixed(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:

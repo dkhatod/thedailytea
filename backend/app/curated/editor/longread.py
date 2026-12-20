@@ -24,6 +24,7 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.eligibility import EligibilityRules
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.pacing import is_commerce
 from app.curated.facts.quotables import Quotable, quotables
 
 from .eligibility_rule import eligibility_of
@@ -295,6 +296,3 @@ def body_words(item: ItemFacts) -> int:
     return sum(
         block.words if block.words is not None else len(block.text.split()) for block in item.body
     )
-
-
-from .commerce import is_commerce as is_commerce  # noqa: E402 - re-export

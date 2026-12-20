@@ -1,11 +1,4 @@
-"""The rest plate builds and bleeds on a real night whose dominating still is unprinted.
-
-`room-wire-2026-12-02` (owner corpus `real/`, 740 items) leaves still
-`fc076b69-715f-4713-8f3d-6735f4a55baa` (1672x941) out of every other page's pictures, so
-`flow/furniture/breather.py` picks `PLATE` and `bled()` runs it to the trim (a4 x=0 w=794;
-phone x=0 w=389). `test_curated_rest_sheet.py` keeps the 1 Dec quote oracle;
-`test_curated_rest_plate.py` keeps the unit rules for plate_width/bleeds.
-"""
+"""A room-wire rows pair vetoed on the spent picture key; a synthetic plate twin keeps the law."""
 
 from __future__ import annotations
 
@@ -16,7 +9,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 DAY = "room-wire-2026-12-02"
-STILL = "fc076b69-715f-4713-8f3d-6735f4a55baa"
 REASON = "the owner's real corpus day is absent; harness-local/corpus/real is untracked"
 
 
@@ -33,26 +25,25 @@ def _bundle() -> dict:
     )["bundle"]
 
 
-def test_the_rest_plate_prints_and_bleeds_to_the_trim() -> None:
+def test_room_wire_rows_pair_refuses_the_spent_picture_key() -> None:
     bundle = _bundle()
+    move = next(
+        one for one in bundle["editorial"]["art"]["moves"] if one["code"] == "breathing_page"
+    )
+    assert move["params"]["because"] == "rows"
+    assert move["params"]["slot"] == "news"
+    assert move["params"]["form"] == "still"
     for frame_id in ("a4", "phone"):
         drawn = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == frame_id)
-        rests = [page for page in drawn["plan"]["pages"] if page["section"] == "breather"]
-        assert len(rests) == 1, frame_id
-        rest = rests[0]
-        picture = next(
-            one
-            for one in rest["primitives"]
-            if one["type"] == "picture" and one.get("group_id") == f"air:{STILL}"
-        )
-        assert picture["x_px"] == 0, "the plate starts at the paper's own edge"
-        assert picture["w_px"] >= drawn["frame"]["width_px"] - 2, "the plate spans the trim"
-        assert not [
-            page
-            for page in drawn["plan"]["pages"]
-            if page is not rest
-            and any(
-                one["type"] == "picture" and one.get("item_id") == STILL
-                for one in page["primitives"]
-            )
-        ], "the still was unprinted before the rest"
+        plan = drawn["plan"]
+        assert not [page for page in plan["pages"] if page["section"] in ("breather", "opener")]
+        refused = [
+            reason for reason in plan["findings"] if reason["code"] == "art.breathing_page_refused"
+        ]
+        assert len(refused) == 1
+        assert refused[0]["params"]["why"] == "spent_art"
+        assert refused[0]["params"]["because"] == "rows"
+        assert refused[0]["params"]["slot"] == "news"
+        assert refused[0]["params"]["available"] == 0
+        assert refused[0]["params"]["before"] >= 8
+        assert refused[0]["params"]["after"] >= 8
