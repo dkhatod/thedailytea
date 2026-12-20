@@ -217,7 +217,8 @@ committed: it lives in `.git`, survives `git clean` and worktree removal, and a 
 empty. Outside a git checkout the tool cannot place a ledger, so `--claim` fails and `--check` says
 `free`. `scripts/worktree_prune.py` asks the same module (`live_holders`) for the cwds and
 branches a live claim holds, so an expired row releases its worktree and `$TDTOBS_LANES_DIR` is
-honoured there too.
+honoured there too; unreadable claim files are named and the prune refuses rather than dropping
+their protection.
 
 ## Exit codes
 

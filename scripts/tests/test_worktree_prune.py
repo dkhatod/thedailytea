@@ -327,6 +327,60 @@ def test_a_claim_in_the_env_ledger_or_without_cwd_protects_its_branch(
     assert f"KEEP {paths['merged']} [lane/merged] protected: lane claim" in out2
 
 
+def test_live_holders_surfaces_broken_claim_files_alongside_live_holders(
+    tmp_path: Path,
+) -> None:
+    repo, _reviews, paths = make_fixture(tmp_path)
+    ledger = repo / ".git" / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "active.json").write_text(
+        json.dumps(live_claim("lane/merged", cwd=str(paths["merged"]))), encoding="utf-8"
+    )
+    (ledger / "malformed.json").write_text("{not json", encoding="utf-8")
+    (ledger / "partial.json").write_text(json.dumps({"lane": "lane/partial"}), encoding="utf-8")
+    held_paths, held_branches, broken = wp.lanes_ledger.live_holders(repo)
+    assert held_paths == (str(paths["merged"]),)
+    assert "lane/merged" in held_branches
+    assert broken == ("malformed.json", "partial.json")
+
+
+def test_malformed_or_partial_claim_files_refuse_prune_and_keep_worktrees(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    ledger = repo / ".git" / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "malformed.json").write_text("{not json", encoding="utf-8")
+    (ledger / "partial.json").write_text(json.dumps({"lane": "lane/partial"}), encoding="utf-8")
+    before = snapshot(repo, paths)
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 2
+    err = capsys.readouterr().err
+    assert "NOT MEASURED" in err
+    assert "malformed.json" in err and "partial.json" in err
+    assert wp.main(["--apply", "--reviews", str(reviews)], root=repo) == 2
+    assert "malformed.json" in capsys.readouterr().err
+    assert snapshot(repo, paths) == before
+
+
+def test_live_holders_ignores_inherited_git_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _reviews, paths = make_fixture(tmp_path)
+    ledger = repo / ".git" / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "active.json").write_text(
+        json.dumps(live_claim("lane/merged", cwd=str(paths["merged"]))), encoding="utf-8"
+    )
+    decoy = tmp_path / "decoy"
+    decoy.mkdir()
+    git(decoy, "init", "-q", "-b", "main")
+    for key in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.setenv(key, str(decoy / ".git"))
+    result = wp.lanes_ledger.live_holders(repo)
+    assert result[:2] == ((str(paths["merged"]),), ("lane/merged",))
+    assert result[2] == ()
+
+
 def test_a_stale_claim_no_longer_protects_a_merged_worktree(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
