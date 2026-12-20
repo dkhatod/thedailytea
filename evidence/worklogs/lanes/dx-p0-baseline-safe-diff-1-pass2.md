@@ -1,7 +1,7 @@
 # dx-p0-baseline-safe-diff-1-pass2 — work log
 
-**Wall clock:** 2026-12-20T01:52:32-05:00 → (open)   **Commands:** 12   **Guarded seconds:** unknown
-**Tip at start:** d38b59452   **Tip at end:** pending   **Files touched:** pending
+**Wall clock:** 2026-12-20T01:52:32-05:00 → 2026-12-20T01:58:19-05:00 (6 min)   **Commands:** 22   **Guarded seconds:** verify-changed tests 118.5 s + static 10.7 s; verify-static-changed 3.69 s; scenarios wall 7.6 s
+**Tip at start:** d38b59452   **Tip at end:** final worklog/STATE + stamp commit after dacda97b6   **Files touched:** 12
 
 ## LOG
 
@@ -15,6 +15,16 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed --base 9b62c56b7", "exit": 0, "why": "4 changed files, 0 over budget, 0 over ceiling"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 9b62c56b7", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "make lane-start LANE=dx-p0-baseline-safe-diff-1-pass2", "exit": 0, "why": "opened worklog with observed start row"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "dirty-tree derived pins updated scripts_inventory.json and test_check_sizes_write_tree pin; report/stamps skipped dirty"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write && --check", "exit": 0, "why": "wrote 713 docs 560 orphans; caught later that new worklog was untracked, regenerated at 714 docs 561 orphans after commit"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "enforced 266 tracked logs, 0 red"}
+{"t": null, "stamp": "none", "cmd": "git commit fix(tools) 21fc058cb + make walls-refresh", "exit": 0, "why": "clean-tree refresh: scenarios green in 7.6 s (49 cases, every instrument at or above floor), stamped at 21fc058cb"}
+{"t": null, "stamp": "none", "cmd": "git commit chore(walls) 063e790cd && tip_stamps.py --signal", "exit": 0, "why": "4 walls current at 063e790cd; context map still stale from untracked worklog"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=9b62c56b7", "exit": 2, "why": "RED at context-map STALE because new pass2 worklog was untracked when map was written; all other static steps green"}
+{"t": null, "stamp": "none", "cmd": "context_map.py --write && --check, commit dacda97b6", "exit": 0, "why": "714 docs 561 orphans map green; tip_stamps signal 4 walls current at dacda97b6"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=9b62c56b7 (final retry)", "exit": 0, "why": "green for 5 changed python files; 20 passed; sizes 0 over; comments 0 added; context-map green"}
+{"t": null, "stamp": "none", "cmd": "make verify-changed BASE=9b62c56b7", "exit": 0, "why": "green: 10 selected test files, 100 passed 0 failed 0 skipped, tests 118.5 s + static 10.7 s = 131.1 s"}
+{"t": null, "stamp": "none", "cmd": "harness check --fail-on-seam && static_delta && log-lint && context_map --check && tip_stamps --signal && check_sizes && check_comments", "exit": 0, "why": "all green at dacda97b6: no seam touches, static_delta PASS new 0, logs 0 red, map green, 4 walls current, sizes 0 over, 0 comments added"}
 ```
 
 ## 1. Where I started, and why there
@@ -65,7 +75,8 @@ have saved reading tip_inputs by hand, but the one-off read was cheap.
 
 ## 6. Where I waited
 
-No waits ≥ 30 s so far; `make walls-refresh` scenarios wall is the expected ~6 s re-read.
+`make verify-changed BASE=9b62c56b7` ran 118.5 s of tests (100 passed) plus 10.7 s static; the
+scenarios wall refresh took 7.6 s. No external lane waits.
 
 ## 7. What I would delete, and what I would keep
 
@@ -84,9 +95,11 @@ to hand-edit `evidence/context-map.json` or `scripts/tip_stamps.json`; both have
 
 ## 9. Honest numbers
 
-- Saved: two review blockers closed with owner commands; red-first 5 new tests; ~2 s owned suite and
-  ~6 s expected wall re-read (evidenced by command rows above).
-- Lost: one extra 1.9 s pytest cycle on the `or {}` coercion mistake (evidenced).
+- Saved: two review blockers closed with owner commands; red-first 5 new tests (5 failed -> 26
+  passed in 1.94 s); verify-static-changed 3.69 s + verify-changed 131.1 s; scenarios wall 7.6 s
+  (evidenced by command rows above).
+- Lost: one extra 1.9 s pytest cycle on the `or {}` coercion mistake, and one extra context-map
+  commit because the new worklog was untracked at map-write time (evidenced).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
