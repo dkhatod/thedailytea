@@ -402,6 +402,14 @@ the `shlex.split` limit above. Declared non-gate in the census (`make explain lo
 on lane logs, not on the product, and no `verify-*` chain calls it."""
 
 [[registered]]
+entry = "harness/devx/lane_finish.py"
+why = """`make lane-finish` (`harness/devx/lane_finish.py`) landed from lane/dx-lane-finish-1; it composes
+worklog_lint/worklog_log, land_precheck.tree_pins, context_map and verify-static-changed over a lane tip
+and its tests are harness/devx/tests/test_lane_finish.py. It is not an instrument row because its valid and
+invalid probes need a clean lane worktree fixture with tracked worklog and derived pins, which the shlex
+args cannot provision; it stays a named non-gate registered entry."""
+
+[[registered]]
 entry = "scripts/quick.py"
 why = """`make quick` (`scripts/quick.py`) landed from `lane/quick-gate` on `land/final4` @ `e9517d8a1`
 and was already `UNREGISTERED (new)` on that base — measured, not inferred: `make selftest` in a
