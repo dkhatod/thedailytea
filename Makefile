@@ -1717,6 +1717,11 @@ lane-start:
 	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-start LANE=<lane>   (run it FIRST, before the first probe)'; exit 2; }
 	$(KIT_GUARD) $(or $(wildcard .venv/bin/python),uv run python) scripts/evidence.py --lane-start "$(strip $(LANE))"
 
+.PHONY: lane-finish
+lane-finish:
+	@test -n "$(strip $(LANE))" || { echo 'usage: make lane-finish LANE=<lane> [BASE=<sha>] [ARGS=--check-only|--dry-run]'; exit 2; }
+	$(or $(wildcard .venv/bin/python),uv run python) harness/devx/lane_finish.py --lane "$(strip $(LANE))" $(CALLER_BASE_ARG) $(ARGS)
+
 # --- The work-log rules, as one command every caller shares (LAW-QUEUE 71) ---
 # §10 (one row per kit verb) and the `## LOG` block the trial's strict rung reads (LAW-QUEUE 68),
 # in `harness/devx/` — tracked since §71, because two rules over lane logs that lived in a

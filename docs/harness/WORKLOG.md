@@ -57,6 +57,23 @@ file that a tool grep matches moves that tool's consumer count: write the log an
 edit first, run `uv run python scripts/rederive.py`, commit the derived files last —
 `scripts/tests/test_projection_census.py` reds whenever the census predates the log.
 
+## Finishing a lane — one ordered command
+
+At the final tracked tip (clean tree, worklog committed, `## LOG` and `## 10` filled), run:
+
+```
+make lane-finish LANE=<lane> BASE=<sha>
+```
+
+It validates both worklog blocks with the log-lint rules, runs the tree-derived pin writers
+(`scripts/land_precheck.py::tree_pins`), writes `evidence/context-map.json` last, then runs
+`log-lint`, `make verify-static-changed BASE=<sha>` (static, changed comments/sizes and map) and a
+final context-map check, printing one receipt line per step. If it refreshed derived files it exits
+1 naming them: commit them LAST and rerun; exit 0 only on a clean tracked tip where derived pins,
+the map and the checks match. `ARGS=--check-only` writes nothing (it catches a stale committed map
+but does not re-read tree-derived pins); `ARGS=--dry-run` prints the plan and writes or checks
+nothing. It never commits or pushes.
+
 ## The shape (fixed headings, so 20 of them can be counted instead of read)
 
 ````md

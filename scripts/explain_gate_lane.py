@@ -382,4 +382,49 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         reproduce="make check-comments ARGS=--report",
     ),
+    Gate(
+        id="lane-finish",
+        kind="make",
+        decision=(
+            "commit the lane and hand it to review, or meet a stale worklog/map order red "
+            "here first"
+        ),
+        proves=(
+            "at a clean tracked tip the lane worklog has ## LOG and ## 10, tree-derived pins "
+            "and context-map were refreshed after the last tracked edit, log-lint and "
+            "verify-static-changed (static, changed comments/sizes, map) are green, and no "
+            "derived change is left uncommitted; one receipt line per step carries its exit"
+        ),
+        cost=(
+            "seconds to tens of seconds: tree-derived pins, log-lint and the scoped static gate; "
+            "--check-only skips the derived-pin rewrite and is seconds"
+        ),
+        when="at a lane's final tracked tip before review; --check-only for a read-only recheck",
+        sha="dd7253e9a",
+        prevents=(
+            "review-dx-engine-ab-identity-1 and review-dx-comments-gate-1 blocked because a "
+            "tracked worklog written after context_map left the map stale and the worklog lacked "
+            "## LOG/## 10; the same order cost three lanes a pass2 and re-review in one day"
+        ),
+        causes=(
+            "tracked edits are uncommitted or the worklog is untracked: commit them first",
+            "a worklog lacks ## LOG or ## 10: run make lane-start LANE=<lane>, add the §10 block",
+            "derived pins or context-map changed: commit those files LAST, then rerun",
+            "verify-static-changed red: fix the file it names and rerun",
+        ),
+        fix=(
+            "fill the worklog blocks, commit tracked edits first; after a refresh commit the "
+            "derived files last and rerun make lane-finish LANE=<lane> BASE=<sha>"
+        ),
+        reproduce="make lane-finish LANE=<lane> BASE=<sha> ARGS=--check-only",
+        exits=(
+            ("0", "green at the final tracked tip"),
+            (
+                "1",
+                "red: worklog rule, dirty tracked tree, failed check, or derived files awaiting "
+                "the last commit",
+            ),
+            ("2", "usage or NOT MEASURED: bad lane name or unresolved base"),
+        ),
+    ),
 )
