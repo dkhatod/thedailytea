@@ -628,6 +628,252 @@
       "path": "scripts/tests/test_verify_changed_cache.py",
       "why": "Line-based false positive: the merged file is byte-identical to the lane tip (blob 6aa08f311d35181c866b72d0f9ea64a2ebce1c2d); the flagged `)` lines coincide with removed lines elsewhere in the diff.",
       "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "AGENTS.md",
+      "why": "Floor-side verified date: kept verified: 2026-12-20, not the lane 2026-12-19 fork date.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "docs/README.md",
+      "why": "Floor-side verified date: kept verified: 2026-12-20, not the lane 2026-12-19 fork date.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "docs/harness/LANDING.md",
+      "why": "Floor-side docs reconciliation: nine land-check steps, digest excludes all receipt artifacts, corpus section merged beside the ledger section; lane eight-step text superseded.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "docs/testing-and-deployment.md",
+      "why": "Floor-side docs reconciliation: nine floor stages (comments + corpus-quality), verified: 2026-12-20; timeout and corpus detail linked to their owner pages to hold the T3 context floor.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "harness/scripts.toml",
+      "why": "Floor-side ceiling reconciliation: scripts ceiling 214 (land-79 212 + land_corpus + land_obligations), never the lane 211; kept land_corpus and land_floor rows and all raise entries.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/land_check.py",
+      "why": "Floor-side reconciliation: comments stage and comments summary pattern kept; corpus-quality stage, corpus_skipped receipt check, corpus refusal and three-receipt tree digest combined; _summary single-owner in land_rows.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/land_rows.py",
+      "why": "One corpus skip owner: kept skip_guard.is_corpus_guard and fail-closed land_rows.skipped_rows / skipped_reasons readers, not the lane fail-soft [] return.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/sabotage_catalogue_gates.py",
+      "why": "Floor-side verified-date anchor: kept find verified: 2026-12-20 -> replace verified: 2026-12-19, not the lane older anchor.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/skip_guard.py",
+      "why": "One skip owner: dropped the ledger markers parameter and kept is_corpus_guard / corpus_skipped(rows).",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/tests/test_land_check.py",
+      "why": "Reconciled step counts and receipt fixtures to nine stages and both receipt field sets (corpus_skipped + obligations); contract tests merged.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/tests/test_land_check_review.py",
+      "why": "Reconciled step counts and receipt fixtures to nine stages and both receipt field sets (corpus_skipped + obligations); contract tests merged.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/tests/test_land_check_sizes.py",
+      "why": "Reconciled step counts and receipt fixtures to nine stages and both receipt field sets (corpus_skipped + obligations); contract tests merged.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/tests/test_land_corpus.py",
+      "why": "Reconciled step counts and receipt fixtures to nine stages and both receipt field sets (corpus_skipped + obligations); contract tests merged.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/corpus-quality-gate-1-pass2",
+      "path": "scripts/tests/test_skip_guard.py",
+      "why": "Reconciled to the single is_corpus_guard predicate and corpus_skipped(rows) count.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-stale-tests-d59-1-pass2",
+      "path": "backend/tests/curated_real_nights.py",
+      "why": "Imports updated from app.curated.dev to app.curated.probes for floor naming; helper content intact.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-stale-tests-d59-1-pass2",
+      "path": "backend/tests/test_curated_route_desk_form.py",
+      "why": "Imports updated from app.curated.dev to app.curated.probes for floor naming; test content intact.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-stale-tests-d59-1-pass2",
+      "path": "backend/tests/test_curated_story_dupes.py",
+      "why": "Imports updated from app.curated.dev to app.curated.probes for floor naming; test content intact.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-stale-tests-d59-1-pass2",
+      "path": "docs/composition-engine-gaps.md",
+      "why": "Kept the lane rewrite but repointed citations to current flow/page_end_band.py and flow/pages/page_end.py, and fixed flow/desk_format.py::more citation.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-stale-tests-d59-1-pass2",
+      "path": "docs/decisions.md",
+      "why": "Appended the Provisional band/continuation ruling with current flow/pages paths and current flow/makeup_row.py/page_end_band.py names; kept floor slow timeout paragraph and nine-stage counts.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-pacing-option-a-impl-1-pass2",
+      "path": "backend/app/curated/editor/direction.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the reviewed lane tip (git diff b04e32fe2..HEAD empty); flagged line texts coincide with removed lines elsewhere in the older corpus-parent diff.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-pacing-option-a-impl-1-pass2",
+      "path": "backend/app/curated/flow/furniture/breather.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the reviewed lane tip (git diff b04e32fe2..HEAD empty); flagged line texts coincide with removed lines elsewhere in the older corpus-parent diff.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-pacing-option-a-impl-1-pass2",
+      "path": "backend/app/curated/flow/furniture/breather_sections.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the reviewed lane tip (git diff b04e32fe2..HEAD empty); flagged line texts coincide with removed lines elsewhere in the older corpus-parent diff.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-pacing-option-a-impl-1-pass2",
+      "path": "backend/tests/test_curated_opener.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the reviewed lane tip (git diff b04e32fe2..HEAD empty); flagged line texts coincide with removed lines elsewhere in the older corpus-parent diff.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "docs/harness/LANDING.md",
+      "why": "Floor-side docs reconciliation: ledger section rewritten for the single skip_guard predicate (no skip_markers), nine floor stages, 23 rows and the merged corpus section.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "harness/landing_obligations.toml",
+      "why": "Dropped ledger skip_markers per the one skip owner; comment-pins gate aligned with check-comments catalogue entry; floor comment notes seven rowed stages of nine.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "harness/scripts.toml",
+      "why": "Floor-side ceiling reconciliation: scripts ceiling 214 with both land_corpus and land_obligations raise entries.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/land_check.py",
+      "why": "Floor-side reconciliation: kept both receipt field sets (corpus_skipped + obligations/hermeticity), nine stages, combined suite and run_suite refusals, three-receipt digest and comments summary.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/land_obligations.py",
+      "why": "Removed skip_markers field, parsing and meta-gate check; corpus_skips(rows) now routes the one skip_guard predicate.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/land_rows.py",
+      "why": "Kept fail-closed skipped_rows and receipt/precheck logic, added the corpus receipt refusal and corpus_skipped reader; record_selection moved here to split land_check under its size budget.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/skip_guard.py",
+      "why": "One skip owner: dropped ledger markers argument, kept is_corpus_guard predicate.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/tests/test_land_precheck.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the reviewed lane tip (git diff 585ccabee..HEAD empty); flagged line texts coincide with removed lines elsewhere in the older parent diff.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/tests/test_landing_obligations.py",
+      "why": "Reconciled corpus_skips(rows) signature, nine stages via CHECK_STAGES, and receipt fixtures carrying corpus_skipped beside obligations.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/tests/test_landing_receipt_evidence.py",
+      "why": "Reconciled corpus_skips to the single skip_guard predicate; receipt fixtures carry both field sets.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/landing-obligation-ledger-1-pass5",
+      "path": "scripts/tests/test_skip_guard.py",
+      "why": "Reconciled to the single is_corpus_guard predicate and corpus_skipped(rows).",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/review-bundle-collision-1-pass2",
+      "path": "backend/app/curated/dev/bundle_keys.py",
+      "why": "Floor naming renamed dev/ to probes/: the new file landed at backend/app/curated/probes/bundle_keys.py and its import was fixed to app.curated.runtime.memo.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/review-bundle-collision-1-pass2",
+      "path": "backend/app/curated/dev/real_cache.py",
+      "why": "Floor naming renamed dev/ to probes/: probes/real_cache.py carries the merged change and now imports app.curated.probes.bundle_keys.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/review-bundle-collision-1-pass2",
+      "path": "backend/app/curated/dev/review.py",
+      "why": "Floor naming renamed dev/ to probes/: probes/review.py carries the lane modifications unchanged.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/review-bundle-collision-1-pass2",
+      "path": "backend/tests/test_curated_review_bundle_keys.py",
+      "why": "Imports updated from app.curated.dev to app.curated.probes for floor naming; test content intact.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/slow-test-timeout-policy-1-pass6",
+      "path": "docs/testing-and-deployment.md",
+      "why": "Floor-side verified date 2026-12-20; timeout detail moved to the linked testing-visibility owner page to hold the T3 minimal routed floor, and nine-stage wording kept.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/slow-test-timeout-policy-1-pass6",
+      "path": "docs/testing-visibility.md",
+      "why": "Floor-side verified date 2026-12-20; absorbed the timeout policy detail from testing-and-deployment and kept the 900 s slow-marker line.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/slow-test-timeout-policy-1-pass6",
+      "path": "scripts/sabotage_catalogue_gates.py",
+      "why": "Floor-side verified-date anchor: kept find verified: 2026-12-20 -> replace verified: 2026-12-19.",
+      "date": "2026-12-20"
     }
   ]
 }

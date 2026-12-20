@@ -218,6 +218,18 @@ The 300 s `SIGALRM` guard exempts `slow` items (and a disabled guard, and a work
 Silently, until now: a reader saw "no timeout fired" and read "no timeout existed".
 `slow` items carry root `conftest.py`'s 900 s `pytest-timeout` body-deadline marker, and the line says so.
 
+Non-slow test bodies get a 300 s deadline (`pyproject.toml` `timeout = 300`,
+`timeout_method = "thread"`, `timeout_func_only = true`), matching root `conftest.py`'s 300 s
+SIGALRM alarm. `slow`-marked items get the 900 s marker (the same marker that exempts them from
+the SIGALRM alarm): the slow order test in `backend/tests/test_curated_rhythm_corpus_order.py`
+measured 334.1 s (audit), 433.72 s (lane), 504.81 s (pre-patch) and 566.19 s (reviewer under
+load), and `test_curated_video_credit` 220.7 s; 900 s is 1.59× the worst measured. Outer bounds
+are unchanged and still kill first: `make tests`/`verify-changed`'s 600 s memguard selection cap
+(`Makefile` `TIMEOUT`), `land_check`'s 1200 s owner-tests cap, `land-suite`'s 3600 s pytest
+child, and the CI jobs' 35/40 min. `-o timeout=1` overrides unmarked items, while a `slow`
+item's marker overrides CLI/ini timeouts (including `--timeout=0`), so a 2 s slow probe passes
+where a 2 s unmarked probe fails.
+
 ## 2. Slow, flaky, order-dependent
 
 ```sh
