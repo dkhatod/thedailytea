@@ -276,6 +276,27 @@ def test_shared_run_fixture_writes_observe_format_and_ingests_through_production
         conn.close()
 
 
+def test_shared_run_fixture_refuses_missing_visibility_home(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ingested: list[Path] = []
+
+    def ingest_spy(run_dir: Path) -> str:
+        ingested.append(run_dir)
+        return "r1"
+
+    monkeypatch.setattr(lake, "ingest_run", ingest_spy)
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("VISIBILITY_HOME", raising=False)
+        else:
+            monkeypatch.setenv("VISIBILITY_HOME", value)
+        with pytest.raises(RuntimeError, match=r"VISIBILITY_HOME.*monkeypatch\.setenv"):
+            fixtures.write_run(store, "r1", [(N1, FILE, "passed")], sha=SHA, env=ENV)
+        assert ingested == []
+        assert not (store / "runs" / "r1").exists()
+
+
 def test_shared_nested_repo_cleans_up_after_failure_in_controlled_cache(
     tmp_path: Path,
 ) -> None:

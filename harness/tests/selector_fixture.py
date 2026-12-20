@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -249,7 +250,17 @@ def write_run(
     verdict: str = "green",
     dirty: bool = False,
 ) -> Path:
-    """Write a real observe-format run dir and fold it through production ingest."""
+    """Write a real observe-format run dir and fold it through production ingest.
+
+    Refuses unless ``VISIBILITY_HOME`` names the test runs dir, so production ingest
+    cannot write a synthetic run into the shared checkout's lake.
+    """
+    if not os.environ.get("VISIBILITY_HOME"):
+        raise RuntimeError(
+            "write_run requires VISIBILITY_HOME to name the test runs dir "
+            '(e.g. monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs")))'
+            " so production lake.ingest_run never writes the shared checkout lake"
+        )
     run_dir = base / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     stamp = "2026-01-01T10:00:00.000000Z"
