@@ -108,7 +108,6 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     WORKERS_ENV,  # noqa: F401
     SuiteConfigError,
     clamped_workers,  # noqa: F401
-    corpus_present,
     corpus_skip_line,
     scope_covers,
     scope_refusal,
@@ -579,7 +578,7 @@ def run_suite(
         return NOT_MEASURED
     suite = land_obligations.suite_report(root, run_id, workers)
     obligation_refusal = land_obligations.receipt_refusal(suite, root)
-    corpus_count = corpus_skipped(run_id, strict=corpus_present(root))
+    corpus_count = corpus_skipped(run_id, strict="corpus" in suite["hermeticity"]["present"])
     if obligation_refusal:
         print(f"land-suite: exit 2 — NOT MEASURED: {obligation_refusal}")
     if corpus_count is None:
