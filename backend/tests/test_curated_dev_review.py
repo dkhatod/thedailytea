@@ -133,7 +133,7 @@ def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -
     try:
         first = review.real_day_plans()
         second = review.real_day_plans()
-        assert loads == ["", "-desks", "-refetched-desks"]
+        assert loads == ["", "-desks", "-desks"]
         assert [name for name, _, _ in first] == ["day"] * 3
         assert isinstance(first[0][2], tuple)
         assert first is second

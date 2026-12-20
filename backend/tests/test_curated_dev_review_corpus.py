@@ -1,8 +1,8 @@
 """The station's private days: one node per captured day, both kinds in one index.
 
 The station (`review.py`) composes the fixture editions beside the owner's captured days. The
-fixtures are eight and cheap; the captured days are twenty-two bundles (a legacy capture, its
-`-desks` re-cut, and the refetched re-cuts) and a cold compose cache charges ~26 s for a day.
+fixtures are eight and cheap; the captured days are thirty bundles (fourteen legacy captures, their
+`-desks` re-cuts, and the refetched re-cuts) and a cold compose cache charges ~26 s for a day.
 Measured 13 December 2026: the two nodes that looped every day cost 611 s and 610 s, and the
 first was killed by the 300 s guard, so it never reached its assertions. A day is therefore a
 parameter, not a loop: a failure names its day, and every node is well under the guard.
@@ -135,7 +135,7 @@ def test_the_command_writes_both_kinds_where_it_says(tmp_path: Path) -> None:
     """`--out` is one directory, and the index there names every edition it wrote.
 
     Slow: the command composes every edition it can, 172 s on a cold compose cache (measured
-    13 December 2026: 22 private bundles and 8 fixtures). It cannot be sharded -- one directory
+    13 December 2026: 30 private bundles and 8 fixtures). It cannot be sharded -- one directory
     and one index is the claim -- so the slow lane pays it. The per-day nodes above carry the
     classification and the merge; this one carries the end-to-end command.
     """

@@ -21,6 +21,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from app.curated.probes.bundle_keys import plan_digest, station_keys
+
 ROOT = Path(__file__).resolve().parents[4]
 COMPOSE_CACHE = ROOT / "harness-local" / "cache" / "compose"
 
@@ -57,8 +59,7 @@ def cached_plans(
         corpus_hash.update(f"{path.parent.name}/{path.name}".encode())
         corpus_hash.update(helper.file_sha256(path).encode())
     key = helper.input_key(
-        day="__real_day_plans__",
-        # The plan layer's own stage, not the whole engine: a `flow/` edit cannot change a plan.
+        day="__real_day_plans_by_path__",
         engine_sha=_compose_days().stages.key("plan"),
         corpus_sha256=corpus_hash.hexdigest(),
         overlay_sha256=None,
@@ -112,15 +113,14 @@ def cached_bundle(
 
     helper = _compose_days()
     corpus, refetched, measured = paths
-    day = name.removesuffix("-refetched-desks").removesuffix("-desks")
+    day = name.removesuffix("-desks")
     source = next((root for root in (corpus, refetched) if (root / f"{day}.json").is_file()), None)
     if source is None:
-        # A plan with no corpus file (a test's synthetic day) has no input to key on.
         return compose_bundle()
     answer_hash = hashlib.sha256(
         json.dumps(answers, sort_keys=True, default=str, ensure_ascii=False).encode()
     ).hexdigest()
-    variant = f"station:{name}:{style_hash(style)}:{answer_hash}"
+    variant = f"station:{name}:{style_hash(style)}:{answer_hash}:{plan_digest(plan, pool)}"
     result = helper.cached_compose(
         day,
         corpus_dir=source,
@@ -143,9 +143,9 @@ def station_bundles(
     cuts: Any,
     desks_of: Callable[[str], tuple[dict[str, str], bool]] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Every real-day bundle the station hands to its readers, one cached entry per day."""
+    """Every real-day bundle the station hands to its readers, one cached entry per variant."""
     return {
-        name: cached_bundle(
+        key: cached_bundle(
             name,
             plan,
             pool,
@@ -155,7 +155,7 @@ def station_bundles(
             cuts=cuts,
             desks_of=desks_of,
         )
-        for name, plan, pool in plans
+        for key, (name, plan, pool) in zip(station_keys(plans), plans, strict=True)
     }
 
 
