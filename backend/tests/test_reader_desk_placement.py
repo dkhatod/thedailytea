@@ -2,16 +2,25 @@
 
 Assignment precedes claims: an open source desk stands, a hidden source desk goes to More, and a
 stale or never-opened one claims nothing. Otherwise claims are compared before visibility, so a
-hidden winner lands on the residual desk, a hidden loser leaves the open winner eligible, and a
-story excluded before routing never enters any desk.
+hidden winner lands on the residual desk, a hidden loser leaves the open winner eligible. Exclusions
+and source mutes are applied first: their items have no desk, never More, and are never hidden.
 """
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
+import pytest
+
+from app.core.item_ref import ItemRef
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.desks import desk_for, desk_items
+from app.curated.editor.types import EditError
+from app.repositories.edition_pool import PoolCandidate
+from app.repositories.edition_sources import Source
+from app.services.curated_compose import SOURCE_POOL_CAP, cap_source_pool
 from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_reader_desk_choices import STYLE
 from tests.test_reader_desk_choices import topic_story as _topic_story
@@ -124,11 +133,13 @@ def test_the_plan_places_a_hidden_winner_in_more_and_not_in_an_open_desk() -> No
     assert kept.item_id in by_desk["news"]
 
 
-def test_hiding_routes_to_more_while_an_excluded_item_is_never_routed() -> None:
+def test_exclusion_and_mute_have_no_home_while_hiding_goes_to_more() -> None:
     hidden_item = _topic_story("technology")
     kept = facts("kept", kind="article", minutes=4, source="src2")
     excluded = facts("excluded", kind="article", minutes=4, source="src3")
-    pool = [hidden_item, kept]
+    same_source = facts("same_source", kind="article", minutes=4, source="src3")
+    muted = facts("muted", kind="article", minutes=4, source="src4")
+    muted_peer = facts("muted_peer", kind="article", minutes=4, source="src4")
     routing = {
         "source_desks": {},
         "cut_rule": HOUSE_RULE,
@@ -136,12 +147,67 @@ def test_hiding_routes_to_more_while_an_excluded_item_is_never_routed() -> None:
         "rooms": {},
         "hidden": {"technology"},
         "order": {},
+        "excluded": {excluded.item_id},
+        "muted_sources": {muted.source_id},
     }
+    assert [desk_for(item, {}, HOUSE_RULE, STYLE)[0] for item in (excluded, muted)] == [
+        "news",
+        "news",
+    ]
+    pool = [hidden_item, kept, excluded, same_source, muted, muted_peer]
     more = desk_items(pool, desk="more", **routing)
     assert hidden_item.item_id in more
     assert kept.item_id not in more
     every: set[str] = set()
     for row in STYLE.desks:
         every |= set(desk_items(pool, desk=row.id, **routing))
-    assert every == {hidden_item.item_id, kept.item_id}
+    assert every == {hidden_item.item_id, kept.item_id, same_source.item_id}
     assert excluded.item_id not in every
+    assert muted.item_id not in every
+    assert muted_peer.item_id not in every
+    assert desk_for(hidden_item, {}, HOUSE_RULE, STYLE, hidden={"technology"})[0] == "more"
+    with pytest.raises(EditError):
+        desk_for(excluded, {}, HOUSE_RULE, STYLE, excluded={excluded.item_id})
+    with pytest.raises(EditError):
+        desk_for(muted, {}, HOUSE_RULE, STYLE, muted_sources={muted.source_id})
+
+
+def test_a_hidden_assignment_whose_claim_loses_to_the_open_winner_still_goes_to_more() -> None:
+    item = _topic_story("technology")
+    desk, reason = desk_for(item, {item.source_id: "news"}, HOUSE_RULE, STYLE, hidden={"news"})
+    assert (desk, reason.code) == ("more", "desk.hidden")
+    assert reason.params == {"desk": "news", "into": "more"}
+
+
+def test_plan_keeps_a_capped_excluded_item_out_of_every_desk_including_more() -> None:
+    now = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
+    source_id = uuid.uuid4()
+    ids = {"hidden": uuid.uuid4(), "kept": uuid.uuid4(), "excluded": uuid.uuid4()}
+    hidden_item = _topic_story("technology").model_copy(update={"item_id": str(ids["hidden"])})
+    kept = facts(str(ids["kept"]), kind="article", minutes=4, source="src2")
+    excluded = facts(str(ids["excluded"]), kind="article", minutes=4, source="src2")
+    source = Source(source_id, "Source", "a", 1, ())
+
+    def candidate(item_id: uuid.UUID, age: timedelta) -> PoolCandidate:
+        ref = ItemRef(item_id, uuid.uuid4(), None, now - age, now, "a", "article")
+        return PoolCandidate(ref, source_id, "x", None, {})
+
+    candidates = [
+        candidate(ids["excluded"], timedelta(days=2)),
+        *(candidate(uuid.uuid4(), timedelta(minutes=n)) for n in range(SOURCE_POOL_CAP)),
+        candidate(ids["kept"], timedelta(minutes=1)),
+        candidate(ids["hidden"], timedelta(0)),
+    ]
+    capped, left_out = cap_source_pool(candidates, [source])
+    assert str(ids["excluded"]) in {str(entry["item_id"]) for entry in left_out}
+    assert {entry["reason"]["code"] for entry in left_out} == {"pool.source_cap"}
+    kept_ids = {str(one.ref.item_id) for one in capped}
+    routed = [item for item in (hidden_item, kept, excluded) if item.item_id in kept_ids]
+    base = replace(edition(*routed), source_desks={})
+    plan = edit(replace(base, desk_hidden=frozenset({"technology"})))
+    by_desk = {desk.desk_id: list(desk.item_ids) for desk in plan.desks}
+    assert hidden_item.item_id in by_desk["more"]
+    assert hidden_item.item_id not in by_desk["news"]
+    assert kept.item_id in by_desk["news"]
+    placed = set().union(*by_desk.values()) | {feature.item_id for feature in plan.features}
+    assert excluded.item_id not in placed
