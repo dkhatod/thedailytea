@@ -24,6 +24,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -165,7 +166,7 @@ def _numeric_label(label: str) -> bool:
     if lower.startswith("0x"):
         digits = lower[2:]
         return bool(digits) and all(one in "0123456789abcdef" for one in digits)
-    return label.isdigit()
+    return label.isascii() and label.isdigit()
 
 
 def _ipv4_number(label: str) -> int | None:
@@ -174,14 +175,14 @@ def _ipv4_number(label: str) -> int | None:
     lower = label.lower()
     if lower.startswith("0x"):
         digits = lower[2:]
-        if not digits or not all(one in "0123456789abcdef" for one in digits):
+        if not digits or len(digits) > 8 or not all(one in "0123456789abcdef" for one in digits):
             return None
         return int(digits, 16)
     if len(label) > 1 and label.startswith("0"):
-        if not all(one in "01234567" for one in label[1:]):
+        if len(label) > 12 or not all(one in "01234567" for one in label[1:]):
             return None
         return int(label, 8)
-    if not label.isdigit():
+    if not (label.isascii() and label.isdigit()) or len(label) > 10:
         return None
     return int(label, 10)
 
@@ -280,6 +281,8 @@ def validate_url(url: str, *, allow_loopback: bool = False) -> str | None:
     host = (parsed.hostname or "").lower().rstrip(".")
     if not host or any(ord(one) < 33 or one.isspace() for one in host):
         return "invalid-url"
+    if not host.isascii():
+        return "invalid-url"
     decoded = urllib.parse.unquote(parsed.path)
     if "\\" in decoded or "\x00" in decoded:
         return "path-traversal"
@@ -328,16 +331,29 @@ def _sniff_image(data: bytes) -> str | None:
     return None
 
 
+def _valid_svg(data: bytes) -> bool:
+    if len(data) > DEFAULT_MAX_BYTES:
+        return False
+    lowered = data.lower()
+    if b"<!doctype" in lowered or b"<!entity" in lowered:
+        return False
+    try:
+        root = ET.fromstring(data)
+    except Exception:
+        return False
+    return root.tag in ("svg", "{http://www.w3.org/2000/svg}svg")
+
+
 def _valid_image(data: bytes, extension: str) -> bool:
     kind = _sniff_image(data)
     if kind is None or kind != extension:
         return False
     if kind == "svg":
-        return True
+        return _valid_svg(data)
     try:
         from PIL import Image
     except ImportError:
-        return True
+        return False
     try:
         with Image.open(io.BytesIO(data)) as image:
             image.verify()
