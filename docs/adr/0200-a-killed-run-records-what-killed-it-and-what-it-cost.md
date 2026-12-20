@@ -1,9 +1,9 @@
-# ADR-0199: a killed run records what killed it and how many seconds it cost
+# ADR-0200: a killed run records what killed it and how many seconds it cost
 
-- **Status:** accepted
+- **Status:** proposed — owner acceptance pending at landing (a lane cannot accept its own ADR)
 - **Date:** 2026-12-20
 - **Deciders:** owner, manager
-- **Related:** DX bottleneck #2 (`/private/tmp/tdt-plans/dx-bottlenecks-2026-12-20.md`), `docs/testing-visibility.md` §1b-ii, §2, §11
+- **Related:** DX bottleneck #2 (`/private/tmp/tdt-plans/dx-bottlenecks-2026-12-20.md`), `docs/testing-visibility.md` §1b-ii, §2, §11; renumbered from 0199 to avoid collision with ADR-0199 (`verify-changed` lake cache)
 
 ## Context
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import canonical, digest_bytes, digest_file
-from .killer import for_summary, fresh_heartbeat
+from .killer import for_summary, fresh_heartbeat, observer_dead
 from .killer import line as killer_line
 from .summary import (
     PHASES,
@@ -94,7 +94,8 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
     if discovery is not None and bound_key and bound_key != discovery.key_digest:
         issues.append("discovery_key_mismatch")
 
-    killed = _killed(ctx)
+    heartbeat_live = fresh_heartbeat(ctx.events) and not observer_dead(ctx.events)
+    killed = _killed(ctx, heartbeat_live)
     if ctx.open_phases and not killed:
         issues.append("open_phase")
     reconciled = None
@@ -106,15 +107,13 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
             command=command,
             exit_code=ctx.exit_code,
             termination=ctx.termination,
-            heartbeat_live=fresh_heartbeat(ctx.events),
+            heartbeat_live=heartbeat_live,
             killed=killed,
         )
         issues.extend(reconciled.issues)
         for unit in reconciled.units:
             if unit.status == "flaky" and "RETRY_UNOBSERVABLE" not in issues:
                 issues.append("RETRY_UNOBSERVABLE")
-    elif discovery is not None and mode == "discovery":
-        pass  # A list artifact has no outcome authority.
     elif mode == "execute" and discovery is not None:
         issues.append("native_report_missing")
 
@@ -239,12 +238,13 @@ def _read(path: Path, issues: list[str], parser: Any) -> Any:
         return None
 
 
-def _killed(ctx: VitestContext) -> bool:
+def _killed(ctx: VitestContext, heartbeat_live: bool) -> bool:
     return bool(
         ctx.termination
         or ctx.exit_code in KILL_CODES
         or any(event.get("kind") == "abort" for event in ctx.events)
         or any(event.get("payload", {}).get("guard_kill") for event in ctx.open_phases)
+        or (bool(ctx.open_phases) and ctx.exit_code is None and not heartbeat_live)
     )
 
 

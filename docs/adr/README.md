@@ -285,7 +285,7 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0196** — a `CONTEXT.md` states only what a gate pins or points at the owner — a `CONTEXT.md` states only what a gate pins or points at the owner
 - **ADR-0197** — the reader gets a projected, split, precompressed page plan — the reader gets a projected, split, precompressed page plan *(proposed)*
 - **ADR-0198** — a merge resolution is audited against every lane it lands, never trusted — a merge resolution is audited against every lane it lands, never trusted
-- **ADR-0199** — a killed run records what killed it and how many seconds it cost — a killed run records what killed it and how many seconds it cost
+- **ADR-0200** — a killed run records what killed it and how many seconds it cost — a killed run records what killed it and how many seconds it cost *(proposed)*
 <!-- END GENERATED -->
 
 ## Reading further

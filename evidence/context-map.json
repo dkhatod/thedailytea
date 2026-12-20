@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 242,
     "adr_unreachable": 189,
-    "documents": 715,
+    "documents": 716,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 173,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 331
+      "other": 332
     },
-    "orphan_bytes": 5091851,
-    "orphan_docs": 562,
+    "orphan_bytes": 5099088,
+    "orphan_docs": 563,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -864,7 +864,7 @@
       "docs/adr/0193-a-shot-must-prove-it-rendered-the-plan-that-was-measured.md",
       "docs/adr/0197-the-reader-gets-a-projected-split-precompressed-plan.md",
       "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
-      "docs/adr/0199-a-killed-run-records-what-killed-it-and-what-it-cost.md",
+      "docs/adr/0200-a-killed-run-records-what-killed-it-and-what-it-cost.md",
       "docs/adr/README.md",
       "docs/agent-context/README.md",
       "docs/agent-context/TEMPLATE.md",
@@ -1009,6 +1009,7 @@
       "evidence/worklogs/lanes/docs-truth-pass2.md",
       "evidence/worklogs/lanes/docs-truth-pass3.md",
       "evidence/worklogs/lanes/docstring-union.md",
+      "evidence/worklogs/lanes/dx-run-health-kill-1-pass2.md",
       "evidence/worklogs/lanes/dx-run-health-kill-1.md",
       "evidence/worklogs/lanes/edition-api-leak-1.md",
       "evidence/worklogs/lanes/empty-owner.md",
