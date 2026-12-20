@@ -2,7 +2,7 @@ import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
- * The looks calibration (docs/looks-and-arrangement-design.md §14, T3).
+ * The looks calibration (docs/drawing-vocabulary.md §14, T3).
  *
  * The composer reserves rows for a look; the page draws the text. Only a real
  * browser, with the real fonts, can say whether the drawn text fits the box

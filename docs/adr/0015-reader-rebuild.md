@@ -4,7 +4,7 @@
 - **Date:** 2026-10-18
 - **Deciders:** owner (product), agent (draft)
 - **Related:** `docs/reader-rebuild-design.md`; ADR-0014 (reader state);
-  `docs/layout-and-rendering.md` §5; `docs/ARCHITECTURE.md` §3
+  `docs/composition-engine.md`; `docs/ARCHITECTURE.md` §3
 
 ## Context
 
@@ -91,4 +91,4 @@ and active reader work make this a migration, not just a CSS update.
   highlights decisions; only the preference shape changes here.
 - `backend/migrations/versions/20261020_0900_0008_reader_prefs.py` — existing
   persisted fields that need migration.
-- `docs/composer-design.md` §8 — stored continuation destinations.
+- `docs/composition-engine.md` §9 — stored continuation destinations.

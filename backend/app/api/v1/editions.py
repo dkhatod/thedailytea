@@ -54,10 +54,7 @@ from app.services.job_lifecycle import active_state_literals
 from app.services.jobs import COMPOSE, enqueue_compose, recent_failed_paper_jobs
 from app.services.picture_page_need import printed_owed
 
-# The questions a preview answers (ADR-0047). `today` is the paper as the next
-# edition will print it; `fullest` is each desk with the window and the seen set
-# off, so a reader can see the shape rather than the day's harvest. `sketch` is
-# no longer a preview question: the legacy engine was its only supplier.
+# why: preview answers today and fullest; sketch died with the legacy engine · ADR-0088 am.09
 PREVIEW_MODES = frozenset({"today", "fullest"})
 
 

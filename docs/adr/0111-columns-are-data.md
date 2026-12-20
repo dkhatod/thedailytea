@@ -8,9 +8,7 @@
   "Choices are data; procedures are code", "The engine sets no limit on the art");
   `docs/mockups/curated-edition/mixed.html` (the house frame, the owner's model);
   `docs/extension-seams.md` §3 ("Page-mode geometry … is a core layout fact. Changing them is an
-  ADR" — this is that ADR); ADR-0017 (columnar page and media panels), ADR-0044 (a block's height
-  is a share of the page), ADR-0072 amendment 04 (the grid is the boxes), ADR-0107 (one token
-  sheet is the house style).
+  ADR" — this is that ADR); ADR-0107 (one token sheet is the house style).
 - **Evidence:** `harness-local/agent-workflow/evidence/news-study/B2-PLAN.md` §1 (the census of
   41 call sites and the migration order), `evidence/news-study/REVIEW-N2.html` §3 (the four
   measured widths the News shapes need, drawn), `evidence/news-study/study/` (the 11 frames that
@@ -92,7 +90,7 @@ it is filling.**
 
 ### The reason codes this adds (structured, never prose)
 
-The ADR adds no prose reasons. Three codes join the closed set in `docs/composition.md`:
+The ADR adds no prose reasons. Three codes join the closed reason set (`docs/composition-engine.md`):
 
 | code | params | when |
 |---|---|---|

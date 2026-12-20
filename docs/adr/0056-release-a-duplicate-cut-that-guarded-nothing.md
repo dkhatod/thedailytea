@@ -4,11 +4,11 @@
 - **Date:** 2026-11-08
 - **Accepted:** 2026-11-08
 - **Deciders:** Dhruv Khatod
-- **Related:** TASK-DK0171, ADR-0003, ADR-0045, ADR-0052, ADR-0054
+- **Related:** TASK-DK0171, ADR-0003, ADR-0054
 
 ## Context
 
-The duplicate rule is enforced at **selection** (`docs/composition.md` §2 step 4):
+The duplicate rule is enforced at **selection** (`docs/composition-engine.md`):
 an item whose `canonical_url` another section already selected is cut
 `duplicate_of`. Selection is the only place that can do it cheaply — the
 replacement, enforcing it where the walk places items, costs a block slot: a twin
@@ -52,7 +52,7 @@ Three properties make this safe to ship:
 - **The accounting stays at selection.** Caps were already spent there, so a twin
   never displaces a story that the section's cap admitted.
 
-The release runs between the hand-back (ADR-0052) and the Contents refresh, so the
+The release runs between the hand-back and the Contents refresh, so the
 pointer pass reads the paper that will print.
 
 ## Consequences
@@ -74,7 +74,7 @@ pointer pass reads the paper that will print.
 - One more pass to hold in mind when changing selection: the URL set that selection
   writes is now read by a second consumer.
 - `COMPOSER_VERSION` does **not** move. A version marks a change in how a stored
-  row is read (ADR-0032, ADR-0039); this pass changes which stories print, not the
+  row is read; this pass changes which stories print, not the
   shape of a row. A stored edition keeps meaning what it said.
 
 ### Neutral
@@ -100,7 +100,7 @@ pointer pass reads the paper that will print.
 
 ## References
 
-- `docs/composition.md` §2 step 4, §5 reason codes
+- `docs/composition-engine.md` (selection and reasons)
 - `backend/app/composition/release.py`, `backend/app/composition/recovery.py`
 - `backend/tests/test_duplicate_release.py`,
   `backend/tests/test_hand_back_limits.py`

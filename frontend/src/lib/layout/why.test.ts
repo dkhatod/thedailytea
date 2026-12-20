@@ -4,8 +4,7 @@
  * The stored reasons the reader draws are the fixture editions' (the only
  * editions a browser test can open without the engine), so a reason code a
  * fixture carries without a sentence fails here instead of printing a bare token
- * in the popover. `docs/composition.md` §5 used to be the table's home; ADR-0088
- * amendment 38 deleted that page with the legacy composer.
+ * in the popover.
  */
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from '../server/fixtures';

@@ -1,4 +1,4 @@
-**TL;DR:** archived 17 December 2026 from `docs/curated-edition-implementation-plan.md` §§1–10: the November 2026 plan, history not current direction — §0 (Edition 1) and `docs/art-direction.md` own today.
+**TL;DR:** archived 17 December 2026 from the retired implementation plan §§1–10: the November 2026 plan, history not current direction — the [Edition 1 milestone](../curated-edition-design.md#16-the-edition-1-milestone-owner-1-december-2026) and `docs/art-direction.md` own today.
 
 # Curated edition implementation plan — §§1–10 (archived)
 

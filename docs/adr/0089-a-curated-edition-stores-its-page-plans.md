@@ -3,7 +3,7 @@
 - **Status:** accepted (the owner, 15 November 2026)
 - **Date:** 2026-11-15
 - **Deciders:** the owner (decisions of 15 November 2026); draft by the manager from the step-5 scout (`TASK-DK0376`)
-- **Related:** ADR-0088 (the curated engine), `docs/curated-edition-implementation-plan.md` §8.0 and step 5,
+- **Related:** ADR-0088 (the curated engine), `docs/archive/curated-edition-implementation-plan-2026-11.md` §8.0 and step 5,
   `docs/data-model.md`, `docs/auth-and-api.md`
 
 ## Context
@@ -70,4 +70,4 @@ reader and printed. Four facts from the code (re-read at path:line by the scout)
 ## References
 
 - `harness-local` scout evidence is personal; the facts it relied on are stated in Context with their effect.
-- ADR-0088; `docs/curated-edition-implementation-plan.md` step 5 and step 9.
+- ADR-0088; `docs/archive/curated-edition-implementation-plan-2026-11.md` step 5 and step 9.

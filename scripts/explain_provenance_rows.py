@@ -471,9 +471,9 @@ PROVENANCE: tuple[Provenance, ...] = (
         "docs/schema.md §3, between the GENERATED-DDL markers",
         0,
         "manual",
-        declared="three pages (ADR-0004 step 1, docs/KNOWN-ISSUES.md, "
-        "docs/onboarding/db-overview.md) claimed a CI step ran `--check`; none did, and all three "
-        "now say the target is manual (2026-12-15). Never in `verify-fast`: its answer depends on "
+        declared="three pages (ADR-0004 step 1 and two pages since deleted) claimed a CI step "
+        "ran `--check`; none did, and the surviving page says the target is manual (2026-12-15). "
+        "Never in `verify-fast`: its answer depends on "
         "the database being at *this* branch's head, and a shared dev database at another "
         "branch's head reports drift that is not in the tree",
     ),

@@ -4,7 +4,7 @@
   ADR-0009 decision 3 — **gated tier, public/api and plugin boundaries reviewed by a human**)
 - **Date:** 2026-12-17
 - **Related:** ADR-0009, ADR-0091 amendment 03 (host budget, pending/owed accounting),
-  `docs/user-flows.md` §2a, `docs/composition.md` §1, `backend/app/worker.py`,
+  `docs/user-flows.md` §2a, `docs/composition-engine.md`, `backend/app/worker.py`,
   `backend/app/services/worker_refresh.py`, `backend/app/services/refresh.py`
 
 ## Context

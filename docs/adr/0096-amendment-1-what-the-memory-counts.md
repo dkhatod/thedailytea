@@ -348,7 +348,7 @@ split.
 
 ## 6. Reason codes and parameters
 
-Four codes, all `kind="editor"`, all recorded in `docs/composition.md` §5's appendix and in
+Four codes, all `kind="editor"`, all recorded in
 `backend/app/curated/styles/magazine/words.json`. `kind` is a closed `Literal`
 (`contracts/common.py:68`); `editor` already names "the editor decided this", so no kind is added and
 the generated client does not change shape.
@@ -527,7 +527,7 @@ as "no memory" until the reader reads. Phases 4–6 are each independently rever
 | `backend/app/api/v1/reads.py` | API (auto: regenerate the TS client) + auth/API review | **auto** for the client, **gated** for `docs/auth-and-api.md` |
 | `backend/app/curated/contracts/editorial.py`, `editor/{types,select,signals,ledger,memory}.py` | the curated engine's contracts (ADR-0088 a10) — a shape change raises the schema version and amends the ADR | **gated** — this ADR |
 | `backend/app/curated/styles/magazine/words.json` | the paper's words | **gated** — this ADR |
-| `docs/composition.md` §5 | the reason-code appendix | **gated** — this ADR records three codes |
+| `docs/composition-engine.md` | the structured reason contract | **gated** — this ADR records three codes |
 | `frontend/src/lib/reader/`, `lib/api/reads.ts`, `routes/api/reads*` | no doc trigger names them; `frontend/src/lib/renderers/` is gated and is not touched | review only, and `harness task update --full` because the change is frontend |
 | `backend/app/core/retention.py` | the retention registry | **not touched**: nothing new pins `item_versions` |
 | `backend/app/features/`, `backend/app/decision/` | the §12 decision-model seam (`spec` tier) | **not touched**. No learned weight reads depth (§9) |
@@ -651,7 +651,7 @@ Recommendation first in each answer. Q1 changes phase 4 and the code list in §6
 - `docs/schema.md` §3.5 (`item_reads`, `edition_page_plans`), §5 (prefer a side table)
 - `docs/extension-seams.md` §2 items 4 and 6, §3 (what is deliberately not reserved)
 - `docs/auth-and-api.md` §4 (endpoints), §5 (the SvelteKit side is the only browser door)
-- `docs/composition.md` §5 (the reason-code appendix), ADR-0088 a10 §1 (the one ledger)
+- `docs/composition-engine.md` (the reason contract), ADR-0088 a10 §1 (the one ledger)
 - `harness-local/inbox/arch.md` §6A (memory as a typed per-user editor input)
 - `harness/harness.toml` `[doc_triggers]` (`backend/app/curated/`, `repositories/`, `migrations/`,
   `docs/`, `api/`), `[seam_warn] warn_paths`

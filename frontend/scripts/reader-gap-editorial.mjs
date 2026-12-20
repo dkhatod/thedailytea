@@ -16,7 +16,7 @@
 
 import { bodyRows, itemOf, labelOf, leadItem } from './reader-gap-plan.mjs';
 
-/** Roles that spend attention rather than carry it (`archetypes.GESTURES`, ADR-0071 §3). */
+// why: roles that spend attention rather than carry it, keyed by archetypes.GESTURES · ADR-0088
 const GESTURES = new Set(['feature', 'turn', 'photo_essay']);
 
 /** A page drawing under this share of its room is short, and the report says so by name. */

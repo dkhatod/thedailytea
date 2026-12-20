@@ -1,4 +1,4 @@
-"""a front-page teaser points at the page its story prints on (ADR-0020).
+"""a front-page teaser points at the page its story prints on (ADR-0147).
 
 `UNIQUE (edition_id, item_version_id, part)` said an item is one unit, so a
 front-page brief and the full story it points at could not both exist. They are

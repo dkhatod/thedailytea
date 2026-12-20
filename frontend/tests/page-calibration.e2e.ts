@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { visibleEdition } from './support/visible-edition';
 
 /**
- * The measurement calibration (docs/paper-page-design.md, "Proof"): the rows
+ * The measurement calibration (docs/composition-engine.md, "Proof"): the rows
  * the composer reserved are the rows the browser fills.
  *
  * The composer predicts a part's height from committed font metric tables, so
@@ -15,7 +15,7 @@ import { visibleEdition } from './support/visible-edition';
  * `harness-local/scratch/gen_v4_fixture.py`, so these are composer numbers.
  */
 const EDITION = '/papers/columns/editions/1';
-/** The sheet grid's row at the default type scale (docs/page-contract.md). */
+/** The sheet grid's row at the default type scale (docs/composition-engine.md). */
 const ROW_PX = 26;
 
 /**

@@ -338,3 +338,36 @@ heading = "STATE — land/land-79 steward integration"
 why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each
   commit; the base heading is the previous lane's status headline, replaced by this lane's
   status with no section lost (curated-129-contracts-1, base 9b62c56b7)."""
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "2. Scheduled compose"
+why = """approved docs-rot cleanup (20 Dec 2026): sections 2 and 3 described the retired legacy
+  composer (frozen layout, edition_cuts, page contract) and restated docs/composition-engine.md;
+  the current flows stay (1, 2a, 4, 5)."""
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "3. Reading an edition"
+why = """approved docs-rot cleanup (20 Dec 2026): the reading path is owned by
+  docs/composition-engine.md §14; the retired frozen-layout sequence went with the legacy engine."""
+
+[[allow]]
+doc = "docs/user-flows.md"
+heading = "3a. Browsing past editions"
+why = """approved docs-rot cleanup (20 Dec 2026): nested under the removed historical §3; the reader
+  contract is owned by docs/composition-engine.md §14."""
+
+
+[[allow]]
+doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
+heading = "The curated edition: implementation plan"
+why = """approved docs-rot cleanup (20 Dec 2026): the current implementation plan was merged into
+  docs/curated-edition-design.md (Edition 1 milestone §16) and the retired file deleted; the
+  archived §§1–10 copy is titled as an archive."""
+
+[[allow]]
+doc = "docs/archive/curated-edition-implementation-plan-2026-11.md"
+heading = "0. The Edition 1 milestone (owner, 1 December 2026)"
+why = """approved docs-rot cleanup (20 Dec 2026): §0 moved into docs/curated-edition-design.md §16;
+  the archived file keeps §§1–10 only."""

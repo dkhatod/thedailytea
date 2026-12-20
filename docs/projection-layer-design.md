@@ -183,9 +183,9 @@ named patterns.
 | `harness/bin/harness.py` | 51 | printer | friction, verify-docs | — | CLI router for the harness recipes (check, friction, replay); prints only errors |
 | `harness/core/capacity.py` | 608 | printer | bench, capacity-report | receipts | capacity mechanism; the page is capacity_report.py |
 | `harness/devx/worklog_lint.py` | 638 | printer | log-lint | — | gate: worklog §10 block rules |
-| `scripts/adr_index.py` | 221 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
+| `scripts/adr_index.py` | 243 | printer | verify-docs | — | gate: ADR index proof; exit is verdict |
 | `scripts/check_comments.py` | 670 | printer | check-comments, verify-static, verify-static-changed | — | gate: unmarked comments; exit is verdict |
-| `scripts/check_doc_citations.py` | 412 | printer | verify-docs, verify-static-changed | concepts, explain_tables | gate: dead citations; exit is verdict |
+| `scripts/check_doc_citations.py` | 409 | printer | verify-docs, verify-static-changed | explain_tables | gate: dead citations; exit is verdict |
 | `scripts/check_doc_freshness.py` | 457 | printer | verify-static-changed, where | concepts | gate: stale-doc list; exit is the verdict |
 | `scripts/check_doc_headings.py` | 415 | printer | verify-static-changed | — | gate: doc lost heading; exit is verdict |
 | `scripts/check_perf.py` | 389 | printer | check-perf, verify-static | — | gate: perf pin vs snapshot; exit is the verdict |

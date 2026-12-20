@@ -1,4 +1,4 @@
-"""Scoped, paginated search for the paper settings picker (ADR-0049)."""
+"""Scoped, paginated search for the paper settings picker (docs/product-architecture.md)."""
 
 from __future__ import annotations
 

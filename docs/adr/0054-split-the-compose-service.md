@@ -3,14 +3,14 @@
 - **Status:** accepted
 - **Date:** 2026-11-08
 - **Deciders:** Dhruv Khatod
-- **Related:** TASK-DK0170, ADR-0045, ADR-0047, ADR-0052, ADR-0053
+- **Related:** TASK-DK0170, docs/composition-engine.md
 
 ## Context
 
 `backend/app/services/compose.py` grew to 1,570 lines and one method,
 `ComposeService.plan()`, held 530 of them. The growth was honest: each round of
-work added a real rule — placement-aware claims (ADR-0052), the Contents
-reservation and its refresh (ADR-0045, ADR-0053), the tile-set rule, the walker
+work added a real rule — placement-aware claims, the Contents
+reservation and its refresh, the tile-set rule, the walker
 termination guard. Each addition landed next to the one before it, in the
 method that already knew the paper's whole state.
 
@@ -99,7 +99,5 @@ Four rules hold the split together:
 ## References
 
 - `docs/ARCHITECTURE.md` §5 (layers and contracts)
-- `docs/composition.md` §2 (the pipeline), §6 (writes)
-- ADR-0045 (Contents), ADR-0052 (placement-aware claims), ADR-0053 (Contents
-  reservation)
+- `docs/composition-engine.md` (the pipeline and writes)
 - `backend/tests/test_hand_back_limits.py`, `backend/tests/test_contents_reservation.py`

@@ -33,26 +33,25 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
         "What can go wrong",
         (
-            ("0051", "a section opening or a page limit fails: what does the composer do?"),
+            ("0142", "what happens when a page ends short, and what is its remaining air?"),
             ("0124", "is a missing fact an absence, and does it carry a reason?"),
             ("0194", "is absence UNKNOWN, and is a vacuous edition allowed to print?"),
-            ("0040", "what happens to a body kind nothing can measure?"),
+            ("0148", "how does a form route state its material?"),
             ("0117", "when are the edition's invariants checked, and what may they cost?"),
         ),
     ),
     (
         "How the page is composed",
         (
-            ("0011", "what is the unit of layout?"),
-            ("0013", "who owns the page?"),
-            ("0012", "how are pagination and pointer resolution staged?"),
-            ("0016", "how is a placed page measured?"),
-            ("0017", "how is a page columned, and how is media grouped?"),
-            ("0018", "do sections share the page above them?"),
-            ("0020", "does a teaser point at the story inside?"),
-            ("0032", "what is the composer's page made of?"),
-            ("0033", "how many pages may a section take?"),
+            ("0089", "what does the reader draw, and where is the page plan stored?"),
             ("0121", "does the page negotiate with its material, and who wins?"),
+            ("0111", "is the grid a row on the region?"),
+            ("0092", "what is an edition's sequence of desks?"),
+            ("0101", "how does every eligible item keep one home?"),
+            ("0102", "how does a long read pace itself?"),
+            ("0147", "what opens the story it prints, and what does a contents row state?"),
+            ("0141", "what must contents describe?"),
+            ("0122", "what can the page draw?"),
         ),
     ),
     (
@@ -64,33 +63,56 @@ SECTIONS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("0008", "which persistence style is the one the gate checks?"),
             ("0015", "what contract does reader presentation answer to?"),
             ("0036", "may the shared fetch layer render stealthily?"),
+            ("0191", "what does the merge gate ask for?"),
         ),
     ),
     (
         "How a lane works",
         (
             ("0189", "is the harness a package, and how is its shape discovered?"),
-            ("0052", "what does a placement-aware full-story claim hold?"),
-            ("0088", "what may a claim row read, and in which language?"),
+            (
+                "0088-amendment-30-one-row-language-for-claims",
+                "what may a claim row read, and in which language?",
+            ),
             ("0143", "may a section claim the source's platform?"),
+            ("0196", "what may a context file state?"),
+            ("0197", "how does the reader get the projected plan?"),
+            ("0198", "how is a merge resolution audited?"),
         ),
     ),
     (
         "What was ruled and reversed",
         (
-            ("0071", "which ambition stands while its prescription became an experiment?"),
-            ("0072", "what did the vocabulary decisions add, and what replaced them?"),
-            ("0075", "when is a divider deleted, and when does a picture print once?"),
+            (
+                "0088-amendment-09-curated-only-cutover",
+                "which engine composes the paper, and what happened to the legacy one?",
+            ),
+            (
+                "0088-amendment-38-the-legacy-engine-is-deleted",
+                "what was deleted with the legacy composer?",
+            ),
+            (
+                "0088-amendment-38-the-walk-does-not-compose-templates",
+                "does the curated walk still compose templates?",
+            ),
             ("0010", "what did the link-evidence and caption amendments change?"),
         ),
     ),
     (
         "How money and privacy are handled",
         (
-            ("0014", "where do plugin secrets live, and what is write-only?"),
+            (
+                "0014-source-settings-and-secrets",
+                "where do plugin secrets live, and what is write-only?",
+            ),
             ("0028", "how is stored reading discovered without crossing accounts?"),
-            ("0100", "whose are the section defaults and their prices?"),
+            (
+                "0100-amendment-01-a-section-is-a-row-with-its-price",
+                "whose are the section defaults and their prices?",
+            ),
             ("0134", "how does breadth price a story?"),
+            ("0118", "how are provider accounts connected?"),
+            ("0128", "where do instance app credentials live?"),
         ),
     ),
 )
@@ -151,13 +173,13 @@ def route() -> list[str]:
         lines.append(f"### {title}")
         lines.append("")
         for number, question in questions:
-            one = by_number.get(number)
+            one = every.get(number) or by_number.get(number)
             if one is None:
                 lines.append(f"- {question} → **ADR-{number}: missing from docs/adr/**")
                 continue
             routed.add(one["key"])
             note = "" if one["word"] == "accepted" else f" *({one['word']})*"
-            lines.append(f"- {question} → **ADR-{number}** — {one['title']}{note}")
+            lines.append(f"- {question} → **ADR-{one['number']}** — {one['title']}{note}")
         lines.append("")
     rest = [one for one in every.values() if one["key"] not in routed]
     lines.append(f"### Everything else ({len(rest)} ADRs, by number)")

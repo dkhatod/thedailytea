@@ -26,7 +26,7 @@ class ItemRef:
 
     @property
     def clock(self) -> datetime:
-        """The window clock (docs/composition.md §2 step 2).
+        """The window clock (docs/composition-engine.md).
 
         The item's own time axis first, so an upcoming event stays selectable
         in every edition until it starts; else `coalesce(published_at,

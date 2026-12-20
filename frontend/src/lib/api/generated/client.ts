@@ -1927,7 +1927,7 @@ export interface components {
         };
         /**
          * EditionNote
-         * @description A quiet section's line, where the composer charged it (ADR-0047).
+         * @description A quiet section's line, where the composer charged it (docs/composition-engine.md).
          *
          *     A note is not an item: it names the section, the sentence the section itself
          *     carries, and the page and row it takes. The renderer draws it there and
@@ -2072,7 +2072,7 @@ export interface components {
         };
         /**
          * FacetView
-         * @description The one typed view of an item a look draws (ADR-0039, design §4.1).
+         * @description The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`).
          */
         FacetView: {
             /** Title */
@@ -3246,7 +3246,7 @@ export interface components {
          *
          *     The preview turns this into the sentence under the sheet ("2 of 4 pages —
          *     your sources hold 9 items since 12 October"), which is what separates a quiet
-         *     section from a broken source (`docs/paper-flow-design.md` §5).
+         *     section from a broken source (`docs/composition-engine.md` §5).
          *
          *     `pages_allowance` is `null` for a section that may take the rest of the
          *     paper ("as needed", last section only), and `pages_used` counts the pages a
@@ -3480,7 +3480,7 @@ export interface components {
         };
         /**
          * StatusReason
-         * @description A structured reason (docs/composition.md §5); the UI owns the sentence.
+         * @description A structured reason (docs/composition-engine.md); the UI owns the sentence.
          */
         StatusReason: {
             /** Kind */

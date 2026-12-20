@@ -5,7 +5,7 @@
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 25
   (release batches) and amendment 23 (one judge, one whole-plan route)
 - **Related:** `docs/curated-edition-design.md` §13 "Watching prints what aired";
-  `docs/composition.md` §5 (reason codes); ORDER.md C5 (desk character as data)
+  `docs/composition-engine.md` (reason codes); ORDER.md C5 (desk character as data)
 
 ## Context
 

@@ -142,7 +142,7 @@
 			edition.items.filter((item) => showsTitle(item)).map((item) => item.url ?? item.title)
 		).size
 	);
-	// The page contract the composer froze (docs/page-contract.md): the band,
+	// The page contract the composer froze (docs/composition-engine.md): the band,
 	// the department label, the panel furniture and every reading size.
 	const contract = $derived(pageContract(edition));
 	/** The quiet sections' lines that print on this sheet, in row order. */
@@ -213,7 +213,7 @@
 	<span class="sheet-label" class:is-shown={labelVisible} style:transform="scale({labelScale})">{letter}{sectionTitle ? ` · ${sectionTitle}` : ''}</span>
 	<!-- A rule at the foot, in the bottom margin. It gives the sheet an edge, so
 	     a page whose type ends a few rows short reads as a newspaper page rather
-	     than as a gap (docs/paper-page-design.md). -->
+	     than as a gap (docs/composition-engine.md). -->
 	<div class="foot-rule" aria-hidden="true">
 		<span>The Daily Tea · No. {edition.number}</span>
 		<span>{page.key}{edition.pageCount ? ` of ${edition.pageCount}` : ''}</span>
@@ -248,14 +248,7 @@
 			</div>
 		{/if}
 		{#if page.insideRows && page.inside?.length}
-			<!-- The index line: where each section begins, drawn in the row the
-			     composer charged for it. A reader navigates by letter, and the
-			     letter is derived from the placement rows, so this line cannot
-			     disagree with the page it names (ADR-0047). It clips nothing: a
-			     section list too long for the charged row grows instead, because a
-			     hidden entry is a section the reader cannot find, and the composer
-			     charges rows — a taller row is a composition question, not a CSS
-			     trick (production-t5e, first gap). -->
+			<!-- why: the index letter comes from the placement rows, never recomputed here · ADR-0147 -->
 			<p
 				data-inside-line={page.key}
 				class="inside-line font-label flex flex-wrap items-baseline gap-x-3 gap-y-0 border-y border-(--rule) py-0.5 tracking-[0.14em] uppercase"
@@ -273,7 +266,7 @@
 		{#if page.sectionStart && headRows > 0}
 			<!-- The band the composer reserved follows the nameplate on A1. It is
 			     label type and a rule, not a display letter: a 64px glyph is four
-			     rows of the page spent on one character (docs/page-contract.md §7). -->
+			     rows of the page spent on one character (docs/composition-engine.md §7). -->
 			<div
 				class="section-band flex items-baseline gap-2"
 				style="grid-row: {page.mastheadRows + (page.insideRows ?? 0) + 1} / span {headRows}; grid-column: 1 / -1; font-size: {labelPx}px;"
@@ -285,8 +278,7 @@
 		{/if}
 
 		{#each panelGroups(page, contract) as group (group.blockKey)}
-			<!-- One panel is one unit: a header with its count, its picture tiles,
-			     and a footer. The composer reserved these rows (ADR-0017). -->
+			<!-- why: one panel is one unit the composer reserved rows for · docs/composition-engine.md -->
 			<div
 				class="panel-head flex items-baseline gap-2 border-b-2 border-(--rule-strong) pb-1"
 				style="grid-row: {group.headerRow + 1} / span {contract.panelHeaderRows}; grid-column: {group.col + 1} / span {group.colSpan}; font-size: {microPx}px;"
@@ -305,9 +297,7 @@
 		{/each}
 
 		{#each notes as note (note.key)}
-			<!-- A section that printed nothing still says so, in the one row the
-			     composer charged it (ADR-0047). The row comes from the edition, so
-			     the sheet measures nothing and a past paper reads the same. -->
+			<!-- why: a quiet section prints its charged note row from the edition · docs/composition-engine.md -->
 			<div
 				class="quiet-note"
 				style="grid-row: {note.row + 1}; grid-column: 1 / -1; font-size: {microPx}px;"
@@ -332,7 +322,7 @@
 		{#each blockLabels(page, contract) as label (label.row + ':' + label.col)}
 			<!-- A brief block opens with its name, in the two rows the composer
 			     charged above its first entry, in the block's own columns
-			     (docs/page-contract.md §7). Older editions charged none. -->
+			     (docs/composition-engine.md §7). Older editions charged none. -->
 			<div
 				class="block-label font-label"
 				style="grid-row: {label.row + 1} / span {contract.sharedLabelRows}; grid-column: {label.col + 1} / span {label.colSpan}; font-size: {microPx}px;"
@@ -386,11 +376,7 @@
 				{:else if placement.role === 'door'}
 					<Door {item} />
 				{:else if item.sketch}
-					<!-- A sketch sample, not a story (ADR-0047 §4). Its rows are the
-					     composer's, measured on real text of the same length; only the
-					     words are missing, because they were borrowed to measure and
-					     were never stored or printed. Placeholder rules stand in for
-					     the body, so the shape stays honest without invented prose. -->
+					<!-- why: a sketch sample carries no body, only the composer's measured rows · docs/composition-engine.md -->
 					<div class="sketch-item">
 						{#if headOf(item)}
 							<h3
@@ -433,8 +419,7 @@
 						{/if}
 					</div>
 				{:else if part > 1 || placement.blockStart !== null}
-					<!-- A placement that names its own text prints only that range
-					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
+					<!-- why: a placement prints only its stored body-block range · ADR-0010 -->
 					{@const type = ROLES[role]}
 					{@const plain = showsTitle(item)}
 					{@const titled = plain && role !== 'brief' && role !== 'rail'}
@@ -493,7 +478,7 @@
 							: item.image?.url
 						: plate?.url}
 					<!-- The composer's drawing plan: text runs, spanning figures and
-					     the inline pictures it measured (docs/page-contract.md §6).
+					     the inline pictures it measured (docs/composition-engine.md §6).
 					     An older edition has none and prints one column flow. -->
 					{@const runs = brief ? null : (item.display?.runs ?? null)}
 					{#if plate}
@@ -570,7 +555,7 @@
 					{#if brief?.source}
 						<!-- The brief's source line, on the row the composer charged
 						     beneath the body and stored with the placement (docs/
-						     page-contract.md §4). Older editions stored none, so no
+						     composition-engine.md §4). Older editions stored none, so no
 						     line is drawn: an uncharged row is never invented. -->
 						<p
 							class="font-label mt-1 tracking-[0.14em] text-(--muted) uppercase brief-source"
@@ -580,10 +565,7 @@
 						</p>
 					{/if}
 					{#if item.display?.summary && item.display?.pointer}
-						<!-- A pointer, not a brief that stands for the story (ADR-0065,
-						     proposed). It says where the story itself starts, so a clipped
-						     excerpt cannot be mistaken for the whole of it, and the page in
-						     the workbench is one click away. -->
+						<!-- why: a summary pointer marks where the story itself starts · ADR-0147 -->
 						<p
 							class="font-label mt-1 tracking-[0.14em] text-(--muted) uppercase brief-pointer"
 							style="font-size: {microPx}px;"

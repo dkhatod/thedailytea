@@ -2,8 +2,6 @@
 
 **TL;DR:** the why behind each choice, one entry per decision; entries naming retired directions are history, not instructions — current contracts live in docs/README.md.
 
-Rows 4, 18 and 20-23 are historical: they record the legacy page model, the composer stages and the page rules it used, retired as direction on 13 November 2026 (`docs/curated-edition-design.md` §13). They are kept as the record of why, not as instructions.
-
 > Source of truth for: why each choice was made. One entry per decision,
 > cross-referencing the long-form records in `docs/adr/`.
 
@@ -18,7 +16,6 @@ confirmed or superseded. Do not record conversations, assignments or progress.
 | 1 | Multi-user from day one (`user → profile → edition`) | Cheap now, painful to retrofit; keeps "any user can use it" honest |
 | 2 | Editions are immutable snapshots, composed on a user schedule | History must show exactly what the user saw |
 | 3 | Plugins are trusted, instance-level folders; first-party adapters use the same contract; sources are user-level config | Safe in a multi-user world without sandboxing |
-| 4 | Layout is JSON sections on a 12-column flow grid, with presets | Prints well, shareable, avoids dashboard drift |
 | 5 | MVP curation is explicit rules; rankers must return reasons; decision models later | Transparency as a contract |
 | 6 | Worker process with Postgres as queue and scheduler; no `pg_cron`; catch up once | Isolation, no extra infrastructure, same behavior on any Postgres |
 | 7 | Own auth with Argon2id and Postgres sessions; Supabase is hosting only | No vendor lock-in, easy to self-host |
@@ -32,12 +29,7 @@ confirmed or superseded. Do not record conversations, assignments or progress.
 | 15 | Onboarding is guided mode over the real settings screens | No duplicated UI |
 | 16 | Develop natively; release as Docker images; CI builds and boots them on every PR | Fast dev loop, Dockerfiles cannot rot |
 | 17 | PyO3/Rust out of v1 | Add behind the fetch layer only if measured |
-| 18 | Rankers stay pure and do no I/O in the MVP; model calls go through the reserved `DecisionProvider` stage | Keeps the composer a deterministic function and its tests cheap |
 | 19 | Plugin code installation is operator-only; the admin UI only enables or disables a loaded plugin | Avoids a web code-upload surface in v1 |
-| 20 | Pages are the unit of layout; the 12-column grid is scoped to a page, not the viewport | Fixed geometry makes print free, makes the spread and zoom views possible, and freezes page assignment into the edition. Supersedes the viewport-scoped grid reading of decision #4. |
-| 21 | Pagination and pointer resolution are composer stages; they are I/O-free and run after selection | Continuation and pointer targets must be frozen into the edition, not computed at read time. They are core changes, not extension seams, because they change the shape of the composed output. |
-| 22 | The Wire respects the global ceiling and states any overage on the last page | "Finite" is a principle, not a paper size. An edition that hides cuts violates "Transparent" (principle 2). The user can raise their own ceiling in settings; the default stays at 200. |
-| 23 | No filler and no pull-quotes; holdovers stay a design note, and a block's archive fill takes the slow-day case | A short page is honest. Filler's every mitigation was a rule about not looking manufactured, and the archive reaches real unread stories through a control the reader already had (ADR-0059, ADR-0060) |
 | 24 | **Provisional.** The Atlas draws a source from the day it first printed in the paper, never from a follow date | Unfollowing deletes the link, so a follow date cannot be proved ([data model](data-model.md#what-a-paper-can-prove)). First printed is a stored, dated fact. Changes if paper-level follow history is stored. |
 | 25 | **Provisional.** Shared names on the Atlas are a labelled text rule over printed titles, source-stated topics and credits; a reader can also ask about a word | No entity table exists and [ADR-0149](adr/0149-recognize-a-source-without-sharing-editorial-choices.md) is only proposed. A name found in two sources is a shared phrase, never the same person or influence. Replace the rule when creator identity is accepted. |
 | 26 | **Provisional.** The Atlas route reads the latest 60 editions through the existing endpoints and says so when earlier printing is not drawn | A compact Atlas read needs a new endpoint, which needs review ([extension seams](extension-seams.md)). Revisit with the PostgreSQL redesign. |
@@ -268,7 +260,7 @@ leaves no directory, thread, middleware or SQL listener. Scheduled ingest now pa
 `on_source`/`on_stage`, and the lake `spans` primary key carries `source_id` (SCHEMA_VERSION 4,
 rebuilt in place with NULL → '') so concurrent sources in one millisecond stop colliding under
 `ON CONFLICT DO NOTHING`; `compose-stages` gains an `EMPTY_NOTES` sentence. Cost and limits are
-measured in [the design page](first-edition-performance-telemetry-design.md). **Provisional** on
+measured in [testing visibility](testing-visibility.md) §3b. **Provisional** on
 HTTP sampling: every request is recorded today; add sampling if real traffic fills the 64 MiB
 budget and `dropped` climbs.
 

@@ -1,5 +1,5 @@
 /**
- * Renderer registry, keyed by item type (docs/layout-and-rendering.md §4).
+ * Renderer registry, keyed by item type (docs/composition-engine.md §4).
  *
  * An unknown type, such as one from a dropped-in plugin, renders through the
  * generic fallback (title, link, source, date, summary if present), so a new

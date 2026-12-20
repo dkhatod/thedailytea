@@ -1,18 +1,4 @@
-/**
- * How a configured plugin's setup card takes its identity (ADR-0037 follow-up).
- *
- * The *form* is schema-driven: `ConfigFieldRow` renders whatever the plugin's
- * `config.schema.json` declares, so a new options field needs no frontend code.
- * One thing a JSON Schema cannot express is the **affordance** for the identity
- * field: an allevents.in city is pasted as a link and parsed out of the path,
- * a feed address is a URL, a handle is a handle. That lives here, keyed by
- * plugin id, in one table.
- *
- * The identity *field* itself is not hardcoded: it is the schema's first
- * `readOnly` property (`identityField`), which is the same annotation the
- * settings card uses to lock it. A plugin that declares no read-only field
- * falls back to a plain slug over the whole input.
- */
+// why: the setup card takes identity from the schema, not plugin names · docs/plugins.md
 import {
 	anilistUserFromInput,
 	cityFromInput,

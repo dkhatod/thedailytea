@@ -1,16 +1,4 @@
-/**
- * The stored placement is the page (docs/composer-design.md §5.1, §11).
- *
- * **Written before `page.ts` exists** (TDD, TASK-DK0021). These are the rules
- * the browser is not allowed to guess:
- *
- *  - a page is the string the composer wrote ("A1"), not a computed index;
- *  - a block's grid position is the stored row and column, 1-based in CSS;
- *  - the page box comes from the frozen geometry, so no page-size table is
- *    needed in TypeScript and no line count can drift;
- *  - a part prints only its own body-block range, and only the first part
- *    prints the title (ADR-0013 §11).
- */
+// why: the stored placement is the page; the browser draws it and guesses nothing · docs/composition-engine.md
 import { describe, expect, it } from 'vitest';
 import {
 	PANEL_HEADER_ROWS,
@@ -198,8 +186,7 @@ describe('the pages the composer froze', () => {
 	});
 
 	it('names a section that begins mid-page, where it really begins', () => {
-		// Two sections can share a sheet (ADR-0018). The second one starts below
-		// the first, and the index still names the sheet it printed on.
+		// why: two sections can share a sheet; the index names the sheet each printed on · docs/composition-engine.md
 		const pages = placedPages(
 			paper(
 				[
@@ -358,7 +345,7 @@ describe('the jump line', () => {
 	});
 });
 
-describe('the columnar page (ADR-0017)', () => {
+describe('the columnar page', () => {
 	it('splits the reserved head rows into nameplate and section band on v4', () => {
 		const pages = placedPages(
 			paper([placed({ page: 'A1', row: 10, blockStart: 0 })], { composerVersion: '4' })
@@ -481,7 +468,7 @@ describe('quietNotes', () => {
 	});
 });
 
-// --- The page contract, as the renderer reads it (docs/page-contract.md) ----
+// --- The page contract, as the renderer reads it (docs/composition-engine.md) ----
 
 describe('the page contract', () => {
 	const CONTRACT = {

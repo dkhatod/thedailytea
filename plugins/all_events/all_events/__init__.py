@@ -17,7 +17,7 @@ The listing is server-rendered HTML with a stable card shape:
 `external_id` is the numeric `data-eid`, so the same event never forks
 across listings. `published_at` is absent: a listing has no publish time,
 only the event start, which goes in the payload as `starts_at`. That key is
-the item's **time axis** (`app.composition.itemtime`, ADR-0037): the composer
+the item's **time axis** (`app.core.itemtime`, docs/plugins.md): the composer
 ages an event by when it happens, not by when this plugin first saw it.
 
 Two layering rules shape this module:
@@ -76,9 +76,7 @@ _NATIVE_SIZE = re.compile(r"-w(\d{2,5})-h(\d{2,5})")
 _URL_EXTENSION = re.compile(r"\.[A-Za-z0-9]+$")
 _MIN_BANNER_PX = 64
 
-# A mirror of app.composition.itemtime.ITEM_TIME_GRACE (ADR-0037). The plugin
-# boundary forbids importing that module; test_past_grace_matches_the_composers_constant
-# is the guard against drift. Never raise this without the composer's owner.
+# why: plugin boundary forbids importing ITEM_TIME_GRACE; mirror + drift test · docs/plugins.md
 PAST_GRACE = timedelta(hours=12)
 
 # The schema's defaults (config.schema.json). The API materialises them when it
@@ -358,7 +356,7 @@ def select(
     window is not an error: a quiet day is a normal answer.
 
     "Over" is decided here for the fetch: an event past the composer's grace
-    is never emitted (ADR-0037). A start that cannot be parsed is not called
+    is never emitted (docs/plugins.md). A start that cannot be parsed is not called
     past; the composer still ages what reaches it by the same 12 h rule.
     """
 

@@ -1,7 +1,9 @@
 # The curated edition: page kit specification
 
-**Status:** draft specification, November 2026 (TASK-DK0363). It describes pages, not the
-engine. Nothing here is implemented in the product.
+**Status:** page kit specification, November 2026 (TASK-DK0363). It describes pages, not the
+engine; the built engine and its current contract are `docs/composition-engine.md` and the
+accepted ADR-0088 amendments. Where this specification and those contracts disagree, the ADR and
+engine win.
 
 **What this document is for.** A builder who has not seen the design conversation must be
 able to draw a correct edition from this document, the fixture, and nothing else.
@@ -11,7 +13,7 @@ able to draw a correct edition from this document, the fixture, and nothing else
 Where the mockup and this document disagree, this document is right and the mockup has a
 defect. `docs/mockups/curated-edition/check.mjs` tests a page against §9.
 
-**Desktop only.** The phone page is not specified yet (§11).
+**Desktop only.** The phone page is not specified yet (§12).
 
 ## 1. What we are making
 

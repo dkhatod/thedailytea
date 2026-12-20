@@ -199,7 +199,7 @@ describe('the reading fields (ADR-0010)', () => {
 	});
 });
 
-describe('the composer display (TASK-DK0093, ADR-0040)', () => {
+describe('the composer display (TASK-DK0093)', () => {
 	const displayOf = (display: Record<string, unknown>) =>
 		toEdition({
 			...DETAIL,
@@ -366,8 +366,7 @@ describe('the frozen page reaches the reader', () => {
 	});
 
 	it('reads the quiet sections\' printed lines, with the row they were charged', () => {
-		// ADR-0047: the composer charges one row for a quiet section, and stores
-		// where. The sheet draws it there without measuring anything.
+		// why: the composer charges one row for a quiet section and stores where · docs/composition-engine.md
 		const edition = toEdition({
 			...detail,
 			notes: [

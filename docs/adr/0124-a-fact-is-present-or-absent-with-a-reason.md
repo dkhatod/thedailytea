@@ -4,7 +4,7 @@
 - **Date:** 2026-12-02
 - **Deciders:** owner (D230 rulings), DT1 lane
 - **Related:** ADR-0088 (§ facts), ADR-0117 (an edition invariant is stated, never fatal),
-  `docs/data-model.md` (versions are append-only), `docs/composition.md` (structured reasons),
+  `docs/data-model.md` (versions are append-only), `docs/composition-engine.md` (structured reasons),
   `EXTENSIBILITY-GAPS.md` G19, G20, G25, G26, `harness-local/agent-workflow/evidence/foundation/BRIEF-DT1.md`
 
 ## Context

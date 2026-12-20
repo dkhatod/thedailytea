@@ -9,7 +9,7 @@
 - **Deciders:** the owner (acceptance); the S1/S2 work and the decision audit (drafting).
 - **Related:** TASK-DK0248 (this gate), TASK-DK0237 (`docs/studies/composition-decisions.md`, the audit that
   found it), TASK-DK0247 (the register half), TASK-DK0253 (the names this gate reported), ADR-0073 (the printed
-  page is the witness), ADR-0072 (build alongside).
+  page is the witness).
 - **Code:** `scripts/check_dead_names.py` (run it as `uv run python scripts/check_dead_names.py`), `backend/tests/test_composition_dead_names.py`.
 
 ## Context

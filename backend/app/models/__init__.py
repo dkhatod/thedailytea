@@ -57,14 +57,11 @@ editions = Table(
     Column("cut_seen_count", Integer(), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("user_id", UUID(), nullable=False),
-    # Schema 3 (ADR-0013): the page the edition was composed onto. Nullable
-    # because editions composed before schema 3 have no placement.
+    # why: schema 3 stored the page the edition was composed onto · docs/data-model.md
     Column("page_count", Integer()),
     Column("geometry", JSONB()),
     Column("type_spec", JSONB()),
-    # The quiet sections' one-line notes, with the page and row the composer
-    # charged (ADR-0047). Nullable: an edition composed before the column has
-    # none, and a paper whose sections all printed has none either.
+    # why: each quiet section's charged note row is stored per edition · docs/composition-engine.md
     Column("notes", JSONB()),
     Column("composer_plan", JSONB()),  # the curated edition's editorial plan (ADR-0089 §4)
 )

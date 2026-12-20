@@ -31,10 +31,10 @@ Each path has produced drift, and each drift cost real work to find:
 - **A correct-looking but unusable column.** `sessions.absolute_expires_at` was
   `NOT NULL` because it was copied from the hand-built shape, while nothing in
   the application ever wrote it. Every session insert failed (fixed by `d10`,
-  `docs/KNOWN-ISSUES.md`).
+  recorded in the migration review).
 - **Prose.** `docs/schema.md` disagreed with the live schema in at least seven
   places, and its table count was wrong (18 documented vs 19 live). It is now
-  generated. See `docs/KNOWN-ISSUES.md` (resolved entry).
+  generated. See `docs/schema.md`.
 
 The common factor is not carelessness. It is that **nothing compared the three
 artifacts to each other**, so each one could be individually reasonable and

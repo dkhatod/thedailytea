@@ -4,7 +4,7 @@
 - **Date:** 2026-10-31
 - **Deciders:** dkat, agent (TASK-DK0087)
 - **Related:** TASK-DK0087, docs/plugins.md §2/§6, AGENTS.md hard invariants,
-  ADR-0014 (source secrets), ADR-0037 (the item time axis an event needs)
+  ADR-0014 (source secrets), `docs/plugins.md` (the item time axis an event needs)
 
 ## Context
 

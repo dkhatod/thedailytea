@@ -1,7 +1,7 @@
 """The curated engine in the product path: a paper's pool in, one edition's plans out.
 
-Step 5 of `docs/curated-edition-implementation-plan.md`, and the chain the step-5 scout
-mapped: the paper's pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose`
+Step 5 of `docs/archive/curated-edition-implementation-plan-2026-11.md`; the chain the
+step-5 scout mapped: the pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose`
 for every frame the style declares -> `critic.critique`.
 
 Two jobs live here and nowhere else:
@@ -17,8 +17,8 @@ hands the writer what the engine decided, and refuses in one shape (`CuratedFail
 caller never has to know the engine's internal error list.
 
 A curated failure is never a legacy edition. The engines store different page models, so a
-legacy row under a `curated` flag would be a label outranking evidence (ADR-0082,
-ADR-0089 §2). There is no fallback here.
+legacy row under a `curated` flag would be a label outranking evidence (ADR-0089 §2).
+There is no fallback here.
 """
 
 from __future__ import annotations
@@ -430,9 +430,9 @@ class CuratedComposeService:
     ) -> CuratedRun:
         """Decide one curated edition: its header, its facts, its plan, its pages.
 
-        `fullest_desk` is the preview's second question (ADR-0047): one desk shown without
-        the paper's memory of it. It is the only desk whose history is dropped; every other
-        desk, and the 7-day carry-over rule itself, print what they print today.
+        `fullest_desk` is the preview's second question (composition-engine.md §5): one desk
+        shown without the paper's memory of it. It is the only desk whose history is dropped;
+        every other desk, and the 7-day carry-over rule itself, print what they print today.
         """
         sources = await self._reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
         loaded = await self._reads.load_pool(

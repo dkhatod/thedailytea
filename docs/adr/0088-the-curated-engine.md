@@ -3,9 +3,9 @@
 - **Status:** accepted (the owner, 15 November 2026)
 - **Date:** 2026-11-15
 - **Deciders:** the owner (proposal by the implementer, `TASK-DK0367`)
-- **Related:** `docs/curated-edition-implementation-plan.md` §2.1–§2.10,
+- **Related:** `docs/archive/curated-edition-implementation-plan-2026-11.md` §2.1–§2.10,
   `docs/curated-edition-page-kit.md`, `docs/curated-edition-design.md` §13,
-  ADR-0087 (expired, superseded for this direction), `TASK-DK0363`, `TASK-DK0366`
+  `TASK-DK0363`, `TASK-DK0366`
 
 ## Context
 
@@ -125,11 +125,11 @@ setting. Old editions are dropped at the cut-over. The owner decided both (plan 
   break, so two builds could not make the pages fill (page kit §10.18).
 - **Extend the legacy composer.** Rejected: its page model is one item per page,
   its settings are structural, and its contracts were shaped by a direction the
-  owner expired (design §13, ADR-0087).
+  owner expired (design §13).
 
 ## References
 
-- `docs/curated-edition-implementation-plan.md` §2.1–§2.10, steps 0–2
+- `docs/archive/curated-edition-implementation-plan-2026-11.md` §2.1–§2.10, steps 0–2
 - `docs/curated-edition-page-kit.md` §5, §7, §10
 - `docs/curated-edition-design.md` §7, §13
 - `docs/mockups/curated-edition/flow.js` (the reference procedure)

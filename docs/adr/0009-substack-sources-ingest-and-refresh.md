@@ -6,7 +6,7 @@
 - **Date:** 2026-10-12
 - **Deciders:** achang252024S (review: team)
 - **Related:** TASK-AS0001, TASK-DK0003, docs/plugins.md §2-6,
-  docs/composition.md §1 §8, docs/auth-and-api.md §4, ADR-0007
+  docs/composition-engine.md, docs/auth-and-api.md §4, ADR-0007
 
 ## Context
 

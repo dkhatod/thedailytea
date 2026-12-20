@@ -23,7 +23,7 @@ class PoolCandidate:
     # The item version's payload. The layout solve measures the text it holds;
     # it is never stored in the edition.
     payload: dict[str, object]
-    # The item's type, which names its default look (ADR-0039 §6). A caller
+    # why: item_type names the item's default look · ADR-0093
     # that builds a candidate by hand (a test of selection) need not name one.
     item_type: str = "article"
 

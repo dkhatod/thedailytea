@@ -1,6 +1,8 @@
 # Home: receiving the paper
 
-**Partly expired.** The October design combined a delivery scene with a migration to a global Sources screen and browser-only weather preferences. The last two decisions no longer apply. For current product intent see [A paper of your own](product-direction.md).
+For current product intent see [A paper of your own](product-direction.md). The October design's
+account-wide Sources migration and browser-only weather persistence were retired; the rules below
+are current.
 
 ## Homepage
 

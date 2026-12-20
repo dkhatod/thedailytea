@@ -25,7 +25,7 @@
    "area": "backend",
    "purpose": "Resolved instance configuration.",
    "consumers": 34,
-   "lines": 284
+   "lines": 283
   },
   {
    "name": "create_app",
@@ -8795,7 +8795,7 @@
    "area": "backend/schemas",
    "purpose": "",
    "consumers": 2,
-   "lines": 45
+   "lines": 44
   },
   {
    "name": "EditionListResponse",
@@ -9105,7 +9105,7 @@
    "area": "backend/services",
    "purpose": "Everything one compose decided, before a single row is written.",
    "consumers": 3,
-   "lines": 59
+   "lines": 55
   },
   {
    "name": "CuratedFailure",
@@ -9963,7 +9963,7 @@
    "path": "frontend/src/lib/looks/Contents.svelte",
    "symbol": "Contents",
    "area": "frontend/looks",
-   "purpose": "The `contents` look: one pointer, a headline and the page it names (ADR-0045, docs/page-contract.md §3.5).",
+   "purpose": "The `contents` look: one pointer, a headline and the page it names (ADR-0147, docs/composition-engine.md §3.5).",
    "consumers": 2,
    "lines": 49
   },
@@ -9973,7 +9973,7 @@
    "path": "frontend/src/lib/looks/Line.svelte",
    "symbol": "Line",
    "area": "frontend/looks",
-   "purpose": "The `line` look: one listings line, `title · subtitle · badge`, wrapped to two lines and clipped there (docs/page-contract.md §5, design §5.3).",
+   "purpose": "The `line` look: one listings line, `title · subtitle · badge`, wrapped to two lines and clipped there (docs/composition-engine.md §5, design §5.3).",
    "consumers": 2,
    "lines": 34
   },
@@ -10075,7 +10075,7 @@
    "area": "frontend/reader",
    "purpose": "The mockup's sheet label: how a reader names a sheet at contact-sheet scale, where the headline is no longer readable.",
    "consumers": 6,
-   "lines": 891
+   "lines": 873
   },
   {
    "name": "Sheet",

@@ -5,58 +5,6 @@
       "backend/app/core/sources/extraction.py",
       "backend/tests/test_source_extraction_db.py"
     ],
-    "docs/adr/0016-measured-uncropped-paper-placements.md": [
-      "backend/app/composition/layout.py"
-    ],
-    "docs/adr/0019-a-section-finishes-its-stories.md": [
-      "backend/app/composition/page_contract.py"
-    ],
-    "docs/adr/0020-a-front-page-teaser-points-inside.md": [
-      "backend/app/composition/layout.py"
-    ],
-    "docs/adr/0021-a-picture-prints-at-its-own-size.md": [
-      "backend/app/composition/layout.py",
-      "backend/app/composition/page_contract.py"
-    ],
-    "docs/adr/0024-the-in-brief-rail-prints-at-the-thirteen-pixel-step.md": [
-      "backend/app/composition/page_contract.py"
-    ],
-    "docs/adr/0037-item-time-axis.md": [
-      "backend/app/rankers/__init__.py"
-    ],
-    "docs/adr/0045-a-contents-block-points-at-later-sections.md": [
-      "backend/app/services/layouts.py"
-    ],
-    "docs/adr/0046-tags-replace-item-kinds.md": [
-      "backend/app/services/layouts.py"
-    ],
-    "docs/adr/0047-a-quiet-section-says-so.md": [
-      "backend/app/services/layouts.py"
-    ],
-    "docs/adr/0052-placement-aware-claims.md": [
-      "backend/tests/test_dk0164_candidate_service_probe.py",
-      "backend/tests/test_dk0164_attempt_service_probe.py",
-      "backend/tests/test_dk0164_height_service_probe.py",
-      "backend/tests/test_dk0164_height_boundary_probe.py",
-      "backend/tests/test_dk0164_band_probe.py",
-      "backend/tests/test_dk0164_band_resume_probe.py",
-      "backend/tests/test_dk0164_multi_grid_probe.py",
-      "backend/tests/test_dk0164_owned_queue_probe.py",
-      "backend/app/composition/plan.py",
-      "backend/tests/test_dk0164_contents_probe.py",
-      "backend/tests/test_dk0164_entry_probe.py",
-      "backend/tests/test_dk0164_hand_back_contract.py",
-      "backend/tests/test_dk0164_hand_back_service.py",
-      "backend/tests/test_dk0164_quiet_probe.py",
-      "backend/tests/test_dk0164_reconciliation_probe.py",
-      "backend/tests/test_dk0164_tag_collision_probe.py",
-      "backend/tests/test_dk0164_tag_routing_spec.py",
-      "backend/tests/test_dk0164_tile_probe.py"
-    ],
-    "docs/adr/0053-invariant-space-for-a-contents-block.md": [
-      "backend/tests/test_dk0164_hand_back_contents_probe.py",
-      "backend/tests/test_dk0164_reconciliation_probe.py"
-    ],
     "docs/adr/0054-split-the-compose-service.md": [
       "backend/tests/test_hand_back_limits.py",
       "backend/tests/test_contents_reservation.py"
@@ -67,51 +15,8 @@
       "backend/app/composition/recovery.py",
       "backend/app/composition/release.py"
     ],
-    "docs/adr/0057-split-the-walk-at-its-strategies.md": [
-      "backend/app/composition/walk.py",
-      "backend/tests/test_dk0164_no_fit_probe.py",
-      "backend/tests/test_dk0164_tile_probe.py",
-      "backend/tests/test_walk_progress.py"
-    ],
-    "docs/adr/0059-a-blocks-spare-slots-come-from-the-archive.md": [
-      "backend/app/services/archive.py",
-      "backend/tests/test_archive_compose.py",
-      "backend/tests/test_archive_fill.py"
-    ],
-    "docs/adr/0063-preserve-body-indices-when-removing-a-plate.md": [
-      "backend/app/composition/walk_state.py",
-      "backend/tests/test_composition_plate_indices.py"
-    ],
     "docs/adr/0070-a-body-prints-only-when-it-is-whole.md": [
       "backend/tests/test_edition_preview.py"
-    ],
-    "docs/adr/0071-a-composition-stance-proposal.md": [
-      "backend/app/composition/stance.py",
-      "backend/app/composition/banker.py",
-      "backend/app/composition/pages.py",
-      "backend/app/composition/blocks.py",
-      "backend/app/composition/typography.py"
-    ],
-    "docs/adr/0072-amendment-02-justified-image-promotion.md": [
-      "backend/app/composition/intent/pagination.py",
-      "backend/tests/test_composition_pictures.py"
-    ],
-    "docs/adr/0075-a-repeat-prints-unless-it-proves-itself-a-divider.md": [
-      "backend/tests/test_composition_dividers.py"
-    ],
-    "docs/adr/0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md": [
-      "backend/tests/test_composition_dividers.py"
-    ],
-    "docs/adr/0075-amendment-02-a-name-decides-and-a-shape-needs-a-repeat.md": [
-      "backend/tests/test_composition_dividers.py",
-      "backend/tests/test_composition_identity.py"
-    ],
-    "docs/adr/0076-amendment-01-two-facts-and-a-typed-payload.md": [
-      "backend/app/services/layouts.py"
-    ],
-    "docs/adr/0076-block-settings-describe-intent.md": [
-      "backend/tests/test_block_defaults.py",
-      "backend/app/composition/block_defaults.py"
     ],
     "docs/adr/0077-a-name-nothing-calls-is-a-gate.md": [
       "backend/tests/test_composition_dead_names.py"
@@ -119,39 +24,8 @@
     "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md": [
       "backend/tests/test_composition_dead_names.py"
     ],
-    "docs/adr/0078-a-look-is-chosen-by-what-the-item-carries.md": [
-      "backend/app/services/layout_resolved.py"
-    ],
-    "docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md": [
-      "backend/app/composition/intent/trailer.py"
-    ],
-    "docs/adr/0080-a-repeat-states-the-block-it-repeats.md": [
-      "backend/tests/test_composition_split_devices.py",
-      "backend/app/composition/intent/pagination.py"
-    ],
-    "docs/adr/0082-the-composer-flag-binds-the-plan-to-the-edition.md": [
-      "backend/tests/test_compose_intent.py"
-    ],
-    "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md": [
-      "backend/app/composition/intent/pagination.py",
-      "backend/app/composition/intent/plan.py"
-    ],
-    "docs/adr/0084-a-page-states-its-head-once.md": [
-      "backend/app/composition/intent/subheads.py",
-      "backend/tests/test_composition_subheads.py"
-    ],
     "docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md": [
       "backend/app/composition/intent/trailer.py"
-    ],
-    "docs/adr/0085-amendment-01-an-advertisements-picture-is-its-text.md": [
-      "backend/tests/test_composition_banners.py"
-    ],
-    "docs/adr/0086-the-pin-is-this-paper.md": [
-      "backend/app/composition/intent/pin.py",
-      "backend/app/composition/intent/lead.py"
-    ],
-    "docs/adr/0087-a-page-holds-placements-not-an-item.md": [
-      "backend/app/services/compose_intent.py"
     ],
     "docs/adr/0096-amendment-1-what-the-memory-counts.md": [
       "backend/app/curated/editor/memory.py",

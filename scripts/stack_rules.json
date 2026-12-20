@@ -77,7 +77,6 @@
 
     ["docs/README.md", "harness"],
     ["docs/concepts.md", "harness"],
-    ["docs/decisions-log.md", "harness"],
     ["docs/decisions.md", "harness"],
     ["docs/development-setup.md", "harness"],
     ["docs/extension-seams.md", "harness"],

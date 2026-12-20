@@ -63,7 +63,7 @@
     "adr_index": {
       "role": "gate",
       "owner": "docs",
-      "lines": 221,
+      "lines": 243,
       "callers": {
         "make": [
           "verify-docs"
@@ -84,7 +84,7 @@
         "state": "live",
         "via": "make verify-docs"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-20"
     },
     "arm_trace": {
       "role": "probe",
@@ -201,7 +201,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 412,
+      "lines": 409,
       "callers": {
         "make": [
           "verify-docs",
@@ -232,7 +232,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -1555,7 +1555,7 @@
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "explain_queue": {
       "role": "library",
@@ -1990,10 +1990,8 @@
         "tests": [],
         "docs": [
           "backend/app/repositories/CONTEXT.md",
-          "docs/KNOWN-ISSUES.md",
           "docs/adr/0004-schema-single-source-of-truth.md",
           "docs/adr/0190-concepts-have-homes.md",
-          "docs/onboarding/db-overview.md",
           "docs/postgres-implementation-brief.md",
           "docs/projection-layer-design.md",
           "docs/schema.md"
@@ -2183,7 +2181,7 @@
         "state": "live",
         "via": "make faces-check"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "instruments": {
       "role": "gate",

@@ -130,7 +130,7 @@ async def work_tick(
 
     The scheduler (`schedule_due`) turns due papers into an `ingest` job a
     `lead` before the slot and a `compose` job at the slot, and advances
-    `next_compose_at` (docs/composition.md §1).
+    `next_compose_at` (docs/composition-engine.md §1).
 
     The claim is committed before the job runs: a crash mid-job leaves a
     `running` row the reaper recovers, never a lost job.

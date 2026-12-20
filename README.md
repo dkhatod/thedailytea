@@ -104,7 +104,6 @@ See [development setup](docs/development-setup.md) for manual setup, database op
 - [Architecture and contracts](docs/README.md#start-by-task) — choose a task.
 - [Spotify](docs/connect-spotify.md) — connect an account and configure redirects.
 - [Testing and deployment](docs/testing-and-deployment.md) — checks, storage and operator responsibilities.
-- [Developer walkthrough (HTML)](docs/onboarding/index.html) — historical overview; use the [engine guide](docs/README.md#the-engine-as-built) for current composition.
 - [Product onboarding](docs/onboarding.md) — the guided first-paper flow.
 
 ## Contributing and security

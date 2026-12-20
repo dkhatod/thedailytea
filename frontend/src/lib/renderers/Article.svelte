@@ -10,7 +10,7 @@
 	// A story is printed whole, in as many narrow columns as it spans.
 	let { item, style, span = 1 }: ItemProps = $props();
 
-	// What the look draws comes from facets; the body is not a facet (ADR-0039).
+	// why: what the look draws comes from facets; the body is not a facet · ADR-0093
 	const facets = $derived(facetsOf(item));
 	// No body (an older API, or a source with none): the summary stands in for it.
 	const blocks = $derived(

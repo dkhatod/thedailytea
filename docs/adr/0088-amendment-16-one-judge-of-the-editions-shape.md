@@ -141,4 +141,4 @@ form every time.
 - `harness/harness.toml:101,103-106` (gated tier; new reason codes need a contract test).
 - `harness-local/agent-workflow/evidence/one-judge/DESIGN.md` (typed interfaces, falsifiers, cost,
   build lanes, decisions awaiting approval).
-- `docs/composition.md` (reasons are `{kind, code, params}`, never prose).
+- `docs/composition-engine.md` (reasons are `{kind, code, params}`, never prose).

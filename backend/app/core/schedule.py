@@ -1,4 +1,4 @@
-"""Paper schedules: weekdays plus one local time (docs/composition.md §7).
+"""Paper schedules: weekdays plus one local time (docs/composition-engine.md).
 
 Pure and I/O-free. One module owns the schedule contract and the slot
 computation: the schedule API validates with `parse_schedule`, the scheduler

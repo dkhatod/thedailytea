@@ -7726,7 +7726,7 @@
           "row"
         ],
         "title": "EditionNote",
-        "description": "A quiet section's line, where the composer charged it (ADR-0047).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
+        "description": "A quiet section's line, where the composer charged it (docs/composition-engine.md).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
       },
       "EditionPreviewResponse": {
         "properties": {
@@ -8090,7 +8090,7 @@
           "title"
         ],
         "title": "FacetView",
-        "description": "The one typed view of an item a look draws (ADR-0039, design \u00a74.1)."
+        "description": "The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`)."
       },
       "FailedPaperJobResponse": {
         "properties": {
@@ -11054,7 +11054,7 @@
           "quiet"
         ],
         "title": "SectionFill",
-        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/paper-flow-design.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
+        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/composition-engine.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
       },
       "SectionHeldBack": {
         "properties": {
@@ -11638,7 +11638,7 @@
           "params"
         ],
         "title": "StatusReason",
-        "description": "A structured reason (docs/composition.md \u00a75); the UI owns the sentence."
+        "description": "A structured reason (docs/composition-engine.md); the UI owns the sentence."
       },
       "UpdateSettingsRequest": {
         "properties": {

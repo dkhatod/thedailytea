@@ -1,4 +1,4 @@
-"""Turning a decided paper into rows (docs/composition.md §7; ADR-0197).
+"""Turning a decided paper into rows (docs/composition-engine.md; ADR-0197).
 
 `ComposeService` decides; this module writes what it decided, in the one order that
 keeps an edition readable at every instant: the edition (counters and geometry

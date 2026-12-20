@@ -5,7 +5,7 @@ exists (the worker heartbeat, the paper's `next_compose_at`, its latest due
 scheduled compose job, its latest edition); this module turns them into at
 most one status reason and the notes on the latest edition.
 
-Reasons are `{kind, code, params}`, never prose (docs/composition.md §5); the
+Reasons are `{kind, code, params}`, never prose (docs/composition-engine.md); the
 frontend owns the sentences.
 
 **One status, fixed precedence.** When more than one applies, the first wins:

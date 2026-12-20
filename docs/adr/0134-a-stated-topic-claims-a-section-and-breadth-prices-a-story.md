@@ -9,7 +9,7 @@
   ADR-0100 (a section is a record), ADR-0109 (the flatplan), ADR-0110 (a source declares its
   behaviour), ADR-0111 (columns are data), ADR-0112 (the News shapes), ADR-0120 (a desk states its
   page cap), ADR-0121 (the page negotiates with its material), ADR-0123 (importance has three
-  questions), ADR-0126 (`paper-settings-v5-design.md`), ADR-0078 (the Google News source),
+  questions), ADR-0126, ADR-0078 (the Google News source),
   ADR-0069 (recipes for users, code for operators), ADR-0107 (one token sheet), TASK-DK0542.
 - **Doc tier:** `gated` (`backend/app/curated/`, `backend/app/plugins/`, `docs/`). No implementation
   lands before this text is accepted.
@@ -33,7 +33,7 @@ Three opinions the engine already holds and cannot yet act on:
   rejection is *"a topic needs a classifier"*.
 - **ADR-0100 §1** lists `rule.shapes` and ladder step 4 `desk.shape`, annotated *"none (no fact
   carries a shape)"*. A fact carries one now (`contracts/facts.py`, `ShapeFacts.shape`).
-- **`paper-settings-v5-design.md`** says plainly that it does **not** persist per-paper section
+- **The settings design** said plainly that it does **not** persist per-paper section
   name, order, format or hide, and that those *"need their own decision"*. A reader who wants a
   Science section has nowhere to write it down.
 
@@ -353,7 +353,7 @@ A paper's sections are a list of ADR-0100 records stored in `profiles.layout` (J
 generated `layout_schema`), copied from the style's preset when the paper is made — the pattern
 `core/papers.py` already states: *a preset is copied into each paper as user-owned JSON and then
 edited independently*. No new table, no migration beyond the rename in §1.6, and
-`paper-settings-v5-design.md`'s honesty rule is kept: the panel stops saying "not saved yet".
+The settings design's honesty rule is kept: the panel stops saying "not saved yet".
 
 **The claim chips are generated from the fact schema.** The "add a section" step offers one chip per
 claimable fact — `shape`, `kind`, `topics`, `length`, `picture.kind`, `coverage.outlets` — derived
@@ -375,7 +375,7 @@ The shipped preset is five sections and a fallback:
 | 6 | Practical | `shape == procedure` (opt-in: the reader opens it, like Long reads) |
 | — | More | `rule.everything` |
 
-A section the day holds nothing for is a line in the contents, never a page (ADR-0047). Practical
+A section the day holds nothing for is a line in the contents, never a page (`docs/composition-engine.md`). Practical
 ships **opt-in** rather than in the printed five, because a paper with no methods should be the same
 paper it was: the reader who wants a shelf of dishes opens the desk once and it stays open. This
 keeps every existing day's paper byte-identical, which is what let the routing land without a
@@ -429,7 +429,7 @@ The ladder keeps its seven steps and loses two tables. Net lines removed.
 
 ### 1.13 Not a new stage, not a ranker, not a model
 
-Nothing in this ADR is a composition stage (`composition.md`: the stage list is closed), a ranker, a
+Nothing in this ADR is a composition stage (`docs/composition-engine.md`: the stage list is closed), a ranker, a
 `DecisionProvider` call, or a network read. What grows, and by how much:
 
 | closed set | growth |
@@ -542,6 +542,6 @@ Each one fails first, and each is a real consumer, not a fixture.
 - `docs/adr/0100-sections-are-records.md` §1–§2 (the record, the ladder, the store)
 - `docs/adr/0112-the-news-shapes-are-seven-primitives.md` §6b (a callout is not a count of our own assets)
 - `docs/adr/0123-importance-has-three-questions.md` (the defect breadth prices)
-- `docs/paper-settings-v5-design.md` (the surface this makes true)
+- `docs/product-architecture.md` (the settings surface this makes true)
 - `docs/composition-engine-gaps.md` GAP-01, GAP-09 (the red tests any lane inherits)
 - `harness-local/agent-workflow/evidence/` — the page proofs and the composed day, with the merge

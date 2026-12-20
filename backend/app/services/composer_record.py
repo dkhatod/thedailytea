@@ -1,7 +1,7 @@
 """Which engine composed an edition, and the one rule that binds the claim.
 
 `editions.composer_version` is a statement about **which engine produced this
-row** (ADR-0082). A constant that no artifact checks is a label, not a claim:
+row** (ADR-0089; ADR-0088 am.38). A constant that no artifact checks is a label, not a claim:
 three days of `--measured` estimated because nothing could make it refuse, and a
 `composer_version` that names the new engine while the stored paper came from the
 old one is the same defect wearing a version string.

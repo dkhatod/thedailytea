@@ -3,7 +3,7 @@
 A music, video, podcast or calendar item cannot print as a grid of covers, a
 compact list or an agenda while every layer reads a different set of fields.
 So an item gets **facets**: a small frozen record of the strings and numbers a
-look draws (`docs/looks-and-arrangement-design.md` §4; ADR-0039).
+look draws (ADR-0093; `docs/composition-engine.md`).
 
 Three rules live here, and nothing else restates them:
 
@@ -253,7 +253,7 @@ def facets_of(
 
 
 def frozen_facets(facets: Facets) -> dict[str, object]:
-    """The record as it is frozen on a placement (ADR-0039 D3, design §11).
+    """The record as it is frozen on a placement (ADR-0093; `docs/data-model.md`).
 
     Snake case, the same names the read API sends, so one mapper on the page
     can read a frozen edition and a derived one. The time is an ISO string, the

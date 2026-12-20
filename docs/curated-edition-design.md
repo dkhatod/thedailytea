@@ -2,8 +2,10 @@
 
 **TL;DR:** a November 2026 design record, not a contract. Current rules are the accepted [ADR-0088 amendments](adr/0088-amendment-12-what-the-paper-printed.md); §13's build decisions are archived in [archive/curated-edition-design-decisions-2026-11.md](archive/curated-edition-design-decisions-2026-11.md).
 
-**Status:** proposal, November 2026 (TASK-DK0363). Not a contract, not an ADR, and not
-implemented. It records a design conversation with the owner.
+**Status:** design record, November 2026 (TASK-DK0363). Not a contract and not an ADR; the
+accepted [ADR-0088 amendments](adr/0088-amendment-12-what-the-paper-printed.md), the
+[composition engine](composition-engine.md) and the [page kit](curated-edition-page-kit.md) are
+current rules. It records the design conversation and the owner's decisions at the time.
 
 **This design starts again on purpose.** The owner asked for a new direction that is not
 derived from the earlier composition designs. It does not cite them and does not reuse
@@ -411,7 +413,7 @@ The owner's verdicts on features and the outcome records (§7.3) are the indepen
 
 ## 9. Open questions
 
-Answered by the owner on 15 November 2026, recorded in the implementation plan §8.0:
+Answered by the owner on 15 November 2026, recorded in [the November plan](archive/curated-edition-implementation-plan-2026-11.md) §8.0:
 2 (5, 20 and 60 minutes), 4 (up to 7 days), 7 (not counted against the sitting),
 8 (Weekend, for now), 9 (beside the old engines, ADR-0088).
 
@@ -1185,3 +1187,29 @@ The bar uses the same page-plan primitives, so it asks for no frontend contract 
   these quoted counts are historical and uncheckable from the tracked tree.
 - **The pacing plot is a signal, not a target.** A flat plot starts a review. It never sets a
   number to tune.
+
+## 16. The Edition 1 milestone (owner, 1 December 2026)
+
+Edition 1 is the first edition the paper prints with every section present and correct. Some
+sections are plain. It is done when all of these hold:
+
+| Gate | What must be true | Where it is decided |
+|---|---|---|
+| Sections | Cover, contents, News, Anime, YouTube, the Local agenda, Long reads, More and the colophon print on every real night with no refusal. An item prints once. A News article prints on two pages at most. A desk page prints only its own items, and no desk ends in a half-empty list. | this section, ADR-0117, design §13 |
+| News | A calm read: pictures where the author placed them, the opener bleed, a modest pull quote in the flow, the article's accent drawn in ink, a drop cap in its own lines (no letter prints over another), an end mark, no other story on a reading page; neighbouring pages differ in shape. | `art-direction.md` §9, ADR-0113 |
+| Anime | The diptych prints at PRINT on paper and on the phone; a poster takes the full width when no native title exists, and prints at its largest sharp rendition. | ADR-0114 (later forms), ADR-0116 am.01 |
+| YouTube | The desk prints on the Watching plane: a feature presentation and a wall of screens sized by running time, negotiated against each picture's crop envelope; no screen below the legibility floor; no lettering cut. | design §13, ADR-0121 |
+| Colophon | The paper's making-of: its inks, its numbers and its decisions in charts a general reader understands, each under a one-sentence headline. | ADR-0119 |
+| Engine | Every form, style and contract change lands with a parameter test and a second-consumer test; every taste number is style data; every choice states its reason and parameter. | ADR-0121, `AGENTS.md` |
+| Pictures | A crop keeps a trusted subject or prints the picture whole; it never cuts burned-in words. | ADR-0116 |
+| Text | No source chrome (pointers, credits in captions) reaches the page. | `picture-facts.md` |
+| Cover | No hole at the foot. | ADR-0115 |
+| Tests | 0 failing tests, slow tests included. | `testing-and-deployment.md` |
+| Nightly | The 05:30 edition composes with the current engine; every printed picture is drawn or named, and every broken invariant is stated as a finding on the page plan. | ADR-0117 |
+| Finish line | Three real mornings that the owner marks PRINT with no hand-tuning. | — |
+
+Before the Edition 1 run: a model bake-off on the paper's own pictures (it improves what pictures offer, not layouts), the colophon's charts, and the edition's invariants in one place (ADR-0117). After Edition 1, in order: an anime art source keyed by the AniList id (logos, transparent character
+art, key art, episode stills), a model bake-off on the paper's own pictures, the Anime form family
+(ADR-0114), the shot list and the upscaler for every desk (ADR-0116), YouTube's lead frame as
+material, the News loupe, pair, strip and duotone, reading the words in a picture, then the timeline,
+the photo essay, the thread, the mosaic and the collage cover.
