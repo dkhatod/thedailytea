@@ -33,13 +33,13 @@ from app.curated.typeset import Cut
 from . import spine
 from .block_parts import Part
 from .cell_parts import already_on_a_page, render_block, shift
+from .column_items import box_of, item_words, picture_aspect, quote_of, src_key
 from .columns import Item
 from .desk_format import has_still
-from .measure.block_layout import height_of
-from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
-from .column_items import box_of, item_words, picture_aspect, quote_of, src_key
 from .makeup_row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .makeup_row import _sentences as sentences_of
+from .measure.block_layout import height_of
+from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved, without_tail_rule
 
 #: A page is full when both its columns reach this share of the body box, and an empty band

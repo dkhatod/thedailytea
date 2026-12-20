@@ -45,10 +45,10 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
+from .compile_form_marks import compile_form_marks
 from .desk_compositions import CHOSEN, candidates, chosen_compositions, page_budget
 from .desk_direction import direction_of as _direction_of
 from .desk_offers import offers_of
-from .compile_form_marks import compile_form_marks
 from .form_material import house_night
 from .furniture.head import folio
 from .plan_assemble import palette_for_look
