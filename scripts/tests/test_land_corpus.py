@@ -3,7 +3,8 @@
 The audit on 19 Dec measured 35 corpus-backed curation reds in a repo-context worktree while
 every fresh-clone gate skipped those tests. These tests pin the stage's three behaviours: absent
 corpus is a loud exit 0 NOT MEASURED in run_checks but an exit 2 refusal for `make land-corpus`;
-present corpus runs the 20 named files and reds on a red test; a green run writes its receipt.
+present corpus runs every corpus-referencing file and reds on a red test; a green run
+writes its receipt.
 """
 
 from __future__ import annotations

@@ -195,41 +195,21 @@ def test_suite_argv_defaults_to_the_whole_python_suite() -> None:
     assert "backend/tests" not in narrow, narrow
 
 
-CORPUS_FILES = (
-    "backend/tests/test_page_hashes.py",
-    "backend/tests/test_curated_desk_flow.py",
-    "backend/tests/test_curated_stories_phase2.py",
-    "backend/tests/test_curated_variety.py",
-    "backend/tests/test_curated_exhibit_corpus.py",
-    "backend/tests/test_curated_page_compositions.py",
-    "backend/tests/test_curated_rhythm_corpus_order.py",
-    "backend/tests/test_curated_video_credit.py",
-    "backend/tests/test_curated_real_pictures.py",
-    "backend/tests/test_curated_spine_rules.py",
-    "backend/tests/test_curated_reading_front.py",
-    "backend/tests/test_curated_pairing_reading_page.py",
-    "backend/tests/test_curated_stories.py",
-    "backend/tests/test_curated_rest_sheet.py",
-    "backend/tests/test_curated_back_page_geometry.py",
-    "backend/tests/test_curated_drawing_second_consumer.py",
-    "backend/tests/test_curated_picture_shape_corpus.py",
-    "backend/tests/test_curated_short_entry_landings.py",
-    "backend/tests/test_curated_rundown_source_line.py",
-    "backend/tests/test_curated_watching_aired.py",
-)
-
-
-def test_corpus_quality_list_owns_the_twenty_audited_files_and_argv() -> None:
-    """The corpus-quality stage runs the audit's 20 named files, not the whole suite."""
+def test_corpus_quality_list_covers_every_corpus_referencing_test_and_argv() -> None:
+    """The corpus-quality stage runs every corpus-referencing test file, not a fixed slice."""
     from scripts import land_suite_config
 
+    root = Path(__file__).resolve().parents[2]
     assert Path("harness-local/corpus/real") == land_suite_config.CORPUS_DIR
-    assert land_suite_config.CORPUS_QUALITY_FILES == CORPUS_FILES
+    sites = land_suite_config.corpus_reference_sites(root)
+    assert tuple(sorted(sites)) == land_suite_config.CORPUS_QUALITY_FILES
+    assert land_suite_config.corpus_coverage_gaps(root) == ()
     for one in land_suite_config.CORPUS_QUALITY_FILES:
-        assert (Path(__file__).resolve().parents[2] / one).is_file(), one
+        assert (root / one).is_file(), one
+    files = land_suite_config.CORPUS_QUALITY_FILES
     argv = land_suite_config.corpus_argv("py", "corpus.xml")
     assert argv[:3] == ("py", "-m", "pytest")
-    assert argv[3 : 3 + len(CORPUS_FILES)] == CORPUS_FILES
+    assert argv[3 : 3 + len(files)] == files
     assert argv[-1] == "--junitxml=corpus.xml"
     assert "-n" in argv and "--dist" in argv and "-p" in argv
 
@@ -335,10 +315,11 @@ def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: 
         assert "corpus_skipped" in audit.findings[0].why
 
 
-def test_suite_check_is_silent_and_accepts_a_fresh_clone_receipt_with_corpus_present(
+def test_suite_check_is_silent_without_corpus_and_refuses_a_missing_corpus_receipt_when_present(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The receipt check is silent and accepts a fresh-clone receipt on both trees.
+    """A fresh clone without the corpus stays silently accepted; a corpus tree without its receipt
+    refuses NOT MEASURED until `make land-corpus` writes one.
 
     `run_suite` owns the printed corpus-skip line; `suite_green` only records its audit finding.
     """
@@ -382,6 +363,29 @@ def test_suite_check_is_silent_and_accepts_a_fresh_clone_receipt_with_corpus_pre
     )
     _git(present, "add", "-A")
     _git(present, "commit", "-qm", "receipt with corpus skips")
+    refused = tip_audit.Audit()
+    land_check.suite_green(refused, present)
+    assert [one.state for one in refused.findings] == [tip_audit.RED], refused.findings
+    why = refused.findings[0].why
+    assert "NOT MEASURED" in why and "make land-corpus" in why, why
+    corpus_receipt = present / land_check.CORPUS_RECEIPT
+    corpus_receipt.write_text(
+        json.dumps(
+            {
+                "sha": land_check.head_sha(present),
+                "digest": land_check.tree_digest(present),
+                "hermeticity": {
+                    "declared": [str(land_check.CORPUS_DIR)],
+                    "present": [str(land_check.CORPUS_DIR)],
+                    "missing": [],
+                    "values": {str(land_check.CORPUS_DIR): "present"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    _git(present, "add", "-A")
+    _git(present, "commit", "-qm", "corpus receipt")
     accepted = tip_audit.Audit()
     land_check.suite_green(accepted, present)
     assert [one.state for one in accepted.findings] == [tip_audit.OK], accepted.findings

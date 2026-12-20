@@ -184,25 +184,26 @@ skips from the observed `test_results` rows as `corpus_skipped`.
   (`outcome='skipped'`, not `xfail`, reason naming the corpus via `skip_guard.is_corpus_guard`).
   When it is >0 the run prints `land-suite: N corpus-guarded test(s) skipped (private corpus absent)
   — curation table not measured here`; `tip-audit`'s `suite_green` refuses a receipt with no
-  integer `corpus_skipped` and accepts a fresh-clone receipt reporting corpus skips in either tree
-  context (the tree digest is the tie, not the current corpus directory). The truth run itself
-  (`run_suite` / `make land-suite`) refuses **exit 2 NOT MEASURED** when it reports corpus-guarded
-  skips while `harness-local/corpus/real` exists in this tree.
+  integer `corpus_skipped` and accepts a fresh-clone receipt reporting corpus skips where the
+  corpus is absent; where `harness-local/corpus/real` exists the receipt must carry a corpus
+  acceptance receipt (`evidence/corpus_quality.json`) or `suite_green` refuses **NOT MEASURED**
+  naming `make land-corpus`. The truth run itself (`run_suite` / `make land-suite`) refuses
+  **exit 2 NOT MEASURED** when it reports corpus-guarded skips while
+  `harness-local/corpus/real` exists in this tree.
 - **`make land-corpus` / `land_check.py --corpus`:** refuses **exit 2 NOT MEASURED** when
-  `harness-local/corpus/real` is absent; where it exists, runs the 20 named files in
-  `land_suite_config.CORPUS_QUALITY_FILES` (page hashes, desk flow, stories, variety, exhibit,
-  page compositions, rhythm, video credit, real pictures, spine rules, reading front, pairing,
-  rest sheet, back-page geometry, drawing second consumer, picture shape, short-entry landings,
-  rundown source line, watching-aired), reds on any red test, and writes
+  `harness-local/corpus/real` is absent; where it exists, runs every corpus-referencing test
+  file in `land_suite_config.CORPUS_QUALITY_FILES`, refuses **NOT MEASURED** when
+  `corpus_coverage_gaps` finds a guarded file outside that list, reds on any red test, and writes
   `evidence/corpus_quality.json` only when green. The receipt names `sha`, the tree `digest`
-  (same `git ls-files -s` content digest as the suite receipt, all receipt artifacts excluded) and
-  `hermeticity` (`declared`/`present`/`missing`/`values` for `harness-local/corpus/real`);
-  `suite_green` reads it when present and reds a stale or fieldless receipt naming
-  `make land-corpus`. Budget: 1800 s (two files exceed 300 s under load:
-  `test_curated_video_credit` 220.7 s, `test_curated_rhythm_corpus_order` 334.1 s untimed).
+  (same `git ls-files -s` content digest as the suite receipt, all receipt artifacts excluded),
+  `hermeticity` (`declared`/`present`/`missing`/`values` for `harness-local/corpus/real`) and
+  `wall_flag` (true when the run exceeds the 600 s budget flag). `suite_green` refuses a
+  missing, stale or fieldless receipt with **NOT MEASURED** naming `make land-corpus`. Budget:
+  1800 s (two files exceeded 300 s under load: `test_curated_video_credit` 220.7 s,
+  `test_curated_rhythm_corpus_order` 334.1 s untimed).
 - **`land-check`'s `corpus-quality` step:** in CI (corpus absent) it is **exit 0 with a loud
   `NOT MEASURED — private corpus is not in this tree; the lander runs make land-corpus on the
-  repo-context tree`** line, never silent green; in a corpus-present tree it runs the 20 files and
+  repo-context tree`** line, never silent green; in a corpus-present tree it runs every corpus file and
   reds with them. The lander runs `make land-corpus` on the repo-context tree before push; CI
   cannot provide the private corpus.
 - **Honest current state:** the corpus stage lands red-capable; at `746ebe584` it reds the

@@ -131,7 +131,7 @@ LANE_NON_GATES: tuple[NonGate, ...] = (
     NonGate(
         target="land-corpus",
         does=(
-            "runs the 20 corpus-backed curation-quality files "
+            "runs every corpus-referencing test file "
             "(`land_suite_config.CORPUS_QUALITY_FILES`) where `harness-local/corpus/real` "
             "exists, refuses exit 2 NOT MEASURED without the private corpus, reds on any red "
             "test and writes `evidence/corpus_quality.json` only when green; `land-check`'s "
