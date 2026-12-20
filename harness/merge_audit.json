@@ -610,6 +610,24 @@
       "path": "backend/tests/page_compositions_baseline.py",
       "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 5fea547d88b359bdc6ae04ceb0ea718c573ba0f3); the flagged lines (`)`, `return 0`, moved branch/definition lines) also occur elsewhere in the diff, so the removed/restored-line checks flag coincidences.",
       "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-docs-rot-cleanup-1",
+      "path": "docs/style-authoring.md",
+      "why": "Deliberate post-merge correction: naming renamed flow/desks.py to flow/desk_format.py, and the doc citation gate requires the current path; the line now cites flow/desk_format.py::format_spec.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-visibility-fixture-helper-1-pass2",
+      "path": "harness/tests/test_visibility_run_cache.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the lane tip (blob e2531822a0df7e17db2639ae76d1e849d1b7522c); flagged lines `}`/`try:`/`finally:` coincide with removed lines elsewhere in the diff.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/dx-visibility-fixture-helper-1-pass2",
+      "path": "scripts/tests/test_verify_changed_cache.py",
+      "why": "Line-based false positive: the merged file is byte-identical to the lane tip (blob 6aa08f311d35181c866b72d0f9ea64a2ebce1c2d); the flagged `)` lines coincide with removed lines elsewhere in the diff.",
+      "date": "2026-12-20"
     }
   ]
 }
