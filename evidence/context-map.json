@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 705,
+    "documents": 706,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 388
+      "other": 389
     },
-    "orphan_bytes": 5232709,
-    "orphan_docs": 559,
+    "orphan_bytes": 5247334,
+    "orphan_docs": 560,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -971,6 +971,7 @@
       "evidence/worklogs/lanes/docstring-union.md",
       "evidence/worklogs/lanes/dx-comments-gate-1-pass2.md",
       "evidence/worklogs/lanes/dx-comments-gate-1.md",
+      "evidence/worklogs/lanes/dx-corpus-cache-impl-1.md",
       "evidence/worklogs/lanes/dx-disk-scratch-cap-1.md",
       "evidence/worklogs/lanes/dx-engine-ab-identity-1.md",
       "evidence/worklogs/lanes/dx-lake-ingest-catchup-1.md",

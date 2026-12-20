@@ -194,7 +194,7 @@ named patterns.
 | `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: search truth halves; exit is verdict |
 | `scripts/check_sizes.py` | 431 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
-| `scripts/edition_reel/reel.py` | 442 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
+| `scripts/edition_reel/reel.py` | 447 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
 | `scripts/evidence.py` | 298 | printer | evidence, lane-finish, lane-start | receipts | resolves and prints an evidence path (CLI echo) |
 | `scripts/export_faces.py` | 145 | printer | faces-check | styles | writes @font-face blocks and face vars |
 | `scripts/gen_schema_doc.py` | 399 | renderer | schema-doc | — | regenerates the DDL block of docs/schema.md |

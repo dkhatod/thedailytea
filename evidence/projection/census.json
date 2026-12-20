@@ -597,7 +597,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 205,
+   "lines": 201,
    "tool": "",
    "cls": "one-off",
    "why": "argument (DAY, FRAME): one front's bands and rung"
@@ -672,7 +672,7 @@
     "scripts/edition_reel/loop.py"
    ],
    "ir": [],
-   "lines": 503,
+   "lines": 447,
    "tool": "",
    "cls": "different",
    "why": "builds, serves and warms the edition reel"
@@ -3403,7 +3403,7 @@
    "renderer": 36,
    "printer": 62
   },
-  "orphan_lines": 45328,
+  "orphan_lines": 45268,
   "views_without_ir": 0
  }
 }
