@@ -1427,7 +1427,7 @@
   "scripts/mutation_catalogue.py": 191,
   "scripts/mutation_probe.py": 548,
   "scripts/page_end.py": 373,
-  "scripts/page_png.py": 435,
+  "scripts/page_png.py": 425,
   "scripts/plan_reader.py": 405,
   "scripts/pytest_counts.py": 98,
   "scripts/rederive.py": 214,

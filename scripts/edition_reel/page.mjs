@@ -76,6 +76,13 @@ const kill = () => {
 // frames have committed the layout that arrived with them.
 const settle = async (node) => {
   const ready = [];
+  const decoded = new WeakSet();
+  const failedImages = new Set();
+  const failedBackgrounds = new Set();
+  const noteImage = (image) => {
+    const src = image.currentSrc || image.src || '';
+    if (src) failedImages.add(src);
+  };
   for (let attempt = 0; attempt < 240; attempt += 1) {
     const fontsLoading = document.fonts.status !== 'loaded'
       || [...document.fonts].some((face) => face.status === 'loading');
@@ -84,7 +91,19 @@ const settle = async (node) => {
       const style = getComputedStyle(element);
       return !document.fonts.check(`${style.fontSize} ${style.fontFamily}`);
     });
-    const images = [...node.querySelectorAll('img')].some((image) => !image.complete);
+    const pendingImages = [];
+    for (const image of node.querySelectorAll('img')) {
+      if (decoded.has(image)) continue;
+      if (!image.complete) { pendingImages.push(image); continue; }
+      if (image.naturalWidth === 0) { decoded.add(image); noteImage(image); continue; }
+      try {
+        await image.decode();
+      } catch {
+        noteImage(image);
+      }
+      if (image.naturalWidth === 0) noteImage(image);
+      decoded.add(image);
+    }
     const BACKGROUND = /url\((?:"|')?(.*?)(?:"|')?\)/g;
     const urls = new Set();
     for (const element of node.querySelectorAll('*')) {
@@ -93,18 +112,44 @@ const settle = async (node) => {
       }
     }
     const pending = [...urls].filter((url) => !ready.includes(url));
-    if (!fontsLoading && !unloaded && !images && !pending.length) break;
+    if (!fontsLoading && !unloaded && !pendingImages.length && !pending.length) break;
     await Promise.all(pending.map((url) => new Promise((done) => {
       const probe = new Image();
-      probe.onload = () => { ready.push(url); done(); };
-      probe.onerror = () => { ready.push(url); done(); };
+      let settled = false;
+      let started = false;
+      const mark = () => {
+        if (settled) return;
+        settled = true;
+        ready.push(url);
+        done();
+      };
+      const finish = () => {
+        if (started) return;
+        started = true;
+        if (probe.naturalWidth > 0) {
+          probe.decode().then(mark, () => { failedBackgrounds.add(url); mark(); });
+        } else {
+          failedBackgrounds.add(url);
+          mark();
+        }
+      };
+      probe.onload = finish;
+      probe.onerror = () => {
+        started = true;
+        failedBackgrounds.add(url);
+        mark();
+      };
       probe.src = url;
-      if (probe.complete) { ready.push(url); done(); }
+      if (probe.complete) finish();
     })));
     await new Promise((done) => requestAnimationFrame(done));
   }
+  for (const image of node.querySelectorAll('img')) {
+    if (!image.complete || image.naturalWidth === 0) noteImage(image);
+  }
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  return { images: [...failedImages], backgrounds: [...failedBackgrounds] };
 };
 
 let result = { frame, pages: [] };
@@ -126,6 +171,18 @@ try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1200 }, deviceScaleFactor: 1 });
     const external = new Set();
     const served = new Set();
+    const failedUrls = new Set();
+    // why: a broken img is removed by the reader before settle sees it, so capture the error event · page-png-picture-fetch-1-pass2
+    await page.addInitScript(() => {
+      window.__pictureFailures = [];
+      window.addEventListener('error', (event) => {
+        const target = event.target;
+        if (target && target.tagName === 'IMG') {
+          const src = target.currentSrc || target.src;
+          if (src) window.__pictureFailures.push(src);
+        }
+      }, true);
+    });
     // The matte offers a plan carries are served from the derived store beside the tree, so a
     // shot draws the cut-out the plan states (see `pictures.mjs`; the reader's own route is a
     // named gap). A tree with no store simply has no plate to serve.
@@ -177,13 +234,18 @@ try {
     if (!pages.length) {
       throw new Error(`${day}-${frame} has no page in ${asked.join(',')} (it draws ${drawn.join(',')})`);
     }
+    const settlePage = async (n) => {
+      const report = await page.locator(`.curated-page[data-page="${n}"]`).evaluate(settle);
+      for (const url of report?.images ?? []) failedUrls.add(url);
+      for (const url of report?.backgrounds ?? []) failedUrls.add(url);
+    };
     for (const n of pages) {
       // `data-page` is the plan's own page number (`Page.svelte:66`), so `--pages 21` means page
       // 21 on the paper and never "the 21st element": a lane names a page, not an offset.
       const element = page.locator(`.curated-page[data-page="${n}"]`);
       await element.scrollIntoViewIfNeeded();
       // The page's own settle: fonts, pictures, backgrounds, then two frames (see `settle`).
-      await page.locator(`.curated-page[data-page="${n}"]`).evaluate(settle);
+      await settlePage(n);
       const path = resolve(out, `page-${String(n).padStart(2, '0')}.png`);
       // A stable frame, not a single grab. A cold page can serve a stale tile whose type was
       // never rasterised ("rules drawn, no words": NR1g's defect and FD1's first baseline), and
@@ -194,18 +256,19 @@ try {
       await element.screenshot();
       let previous = null;
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        await page.locator(`.curated-page[data-page="${n}"]`).evaluate(settle);
+        await settlePage(n);
         const frame = await element.screenshot({ path });
         if (previous && previous.equals(frame)) break;
         previous = frame;
       }
-      // Counted from the plan and the router, never from the DOM: the reader hides a failed
-      // image (`Primitive.svelte`: `showImage = !!src && !broken`), so three empty frames
-      // reported "0 pictures, 0 broken" and read as a clean page (NX2, 1 Dec p8).
+      for (const url of await page.evaluate(() => window.__pictureFailures ?? [])) {
+        failedUrls.add(url);
+      }
+      // why: served bytes that fail to decode are broken, not drawn · page-png-picture-fetch-1-pass2
       result.pages.push({
         n,
         path,
-        ...pictureTally(plan, n, served, external),
+        ...pictureTally(plan, n, served, external, failedUrls),
         // G23b: a picture whose file did not arrive draws a stated plate; the shot counts them,
         // so a page of quiet plates is a fact in the report, not an empty frame nobody sees.
         missingFrames: await page

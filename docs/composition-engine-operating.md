@@ -31,12 +31,24 @@ It composes with the real engine and the reel's own cache key, writes the frame 
 route reads them, and saves each asked page at the frame's own pixels
 (`scripts/page_png.py:1-22`). Flags: `--pages`, `--sections`, `--frames` (default `a4,phone`),
 `--out`, `--no-cache` (compose into a throwaway directory), `--cache`, `--port`,
-`--allow-missing-pictures` (`scripts/page_png.py:242-266`).
-
-A picture that did not draw is **counted, named and printed**, and the run exits non-zero unless the
-caller tolerates it: `pictures N/N drawn` is the page's own authority
-(`scripts/page_png.py:341-352`; `scripts/edition_reel/pictures.mjs:88-96`). A CSS mask is not in that
-count — see [`composition-engine-gaps.md`](composition-engine-gaps.md).
+`--allow-missing-pictures`, `--fetch-pictures`. Offline by default the shooter serves only the warm
+cache; `--fetch-pictures` fetches each missing plan address with up to 2 HTTP(S) GET attempts
+(15 s timeout per attempt, so up to ~30 s for a retried URL; retries on timeout, reset, refused,
+dns, fetch-failed and HTTP 5xx), a 32 MiB cap per image, and a ceiling of 600 missing addresses per
+run (later addresses fail as `budget`). Only image content types with decodable bytes matching the
+declared image kind are cached atomically: PNG/JPEG/WebP/GIF/AVIF require magic plus Pillow
+`verify()` (a missing Pillow refuses raster bytes as `invalid-image`), and SVG requires a complete,
+well-formed XML document whose root is `svg` (no DOCTYPE/ENTITY inside the 32 MiB cap). Loopback,
+private, link-local, metadata (169.254.169.254), CGNAT, unique-local, unspecified, multicast,
+documentation and reserved addresses are refused after parsing/canonicalizing IPv4
+shorthand/octal/hex and DNS resolution; non-ASCII host labels and malformed numeric labels return
+`invalid-url` before IDNA/DNS, every redirect target is revalidated through the same check, and the
+socket re-resolves and pins an allowed address on connect. Each unavailable URL is printed as
+`<name> <hash16> <cause>` (e.g. `http-404`, `http-403`, `timeout`, `content-type`, `invalid-url`,
+`invalid-image`, `too-large`, `loopback`, `metadata`, `blocked-address`, `link-local`). The page plan is never composed with missing pictures withheld: a
+truly unavailable address draws the reader's stated missing plate, is counted per page, and fails
+the run unless `--allow-missing-pictures` is stated. A CSS mask is not in that count — see
+[`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 ### `engine_ab.py` — the same day, twice
 

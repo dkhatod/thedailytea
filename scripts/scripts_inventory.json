@@ -3329,7 +3329,7 @@
     "page_png": {
       "role": "probe",
       "owner": "composition",
-      "lines": 435,
+      "lines": 425,
       "callers": {
         "make": [],
         "scripts": [
@@ -3356,7 +3356,7 @@
         "state": "live",
         "via": "import from scripts/probes/engine_ab.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-19"
     },
     "parameter_inputs": {
       "role": "library",
@@ -4392,7 +4392,7 @@
         "state": "live",
         "via": "import from scripts/rederive_docs.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "seam_impact": {
       "role": "library",
@@ -5050,7 +5050,7 @@
         "state": "live",
         "via": "make walls-refresh"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-19"
     },
     "tree_source": {
       "role": "library",
