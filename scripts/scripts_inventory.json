@@ -84,7 +84,7 @@
         "state": "live",
         "via": "make verify-docs"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-20"
     },
     "arm_trace": {
       "role": "probe",
@@ -232,7 +232,7 @@
         "state": "live",
         "via": "make verify-static-changed"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "check_doc_freshness": {
       "role": "gate",
@@ -1555,7 +1555,7 @@
         "state": "live",
         "via": "import from scripts/explain_provenance.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "explain_queue": {
       "role": "library",
@@ -2181,7 +2181,7 @@
         "state": "live",
         "via": "make faces-check"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "instruments": {
       "role": "gate",
