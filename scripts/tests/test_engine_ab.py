@@ -200,9 +200,14 @@ def test_classify_reports_every_kind() -> None:
         ],
     )
 
+    shifted = _page(2, base["primitives"])
+    ambiguous_left = _page(1, other_item["primitives"])
+    ambiguous_right = _page(1, moved["primitives"])
     landed = {
         "page_added": _pair(None, base),
         "page_removed": _pair(base, None),
+        "page_moved": artefact.classify_identity([base], [shifted])[0],
+        "page_ambiguous": artefact.classify_identity([base, ambiguous_left], [ambiguous_right])[0],
         "items_changed": _pair(base, other_item),
         "items_reordered": _pair(base, reordered),
         "type_rescaled": _pair(base, rescaled),
