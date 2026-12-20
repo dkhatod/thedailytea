@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app.curated.contracts.common import Reason
+from app.curated.contracts.editorial import AlsoLine
+from app.curated.contracts.form_grammar import CAPABILITY_CODES
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.quote_display import QuoteDisplay
 from app.curated.critic.printed_policy import group_of
 from tests.curated_fixture.semantic import (
+    SlackMismatch,
     duplicate_primary_homes,
     has_reason,
     observe,
@@ -26,6 +31,20 @@ from tests.curated_fixture.synthetic import (
     quiet_night,
     synthetic_night,
 )
+
+KNOWN_SLACK_MISMATCHES: dict[str, tuple[SlackMismatch, ...]] = {
+    "desk": (),
+    "media": (),
+    "quiet": (SlackMismatch(page="news#2", page_n=3, recorded_px=0, measured_px=48),),
+    "phone": (
+        SlackMismatch(page="body#1", page_n=4, recorded_px=427, measured_px=469),
+        SlackMismatch(page="news#2", page_n=5, recorded_px=318, measured_px=360),
+        SlackMismatch(page="listening#1", page_n=7, recorded_px=647, measured_px=689),
+        SlackMismatch(page="body#2", page_n=8, recorded_px=54, measured_px=96),
+        SlackMismatch(page="colophon#1", page_n=9, recorded_px=21, measured_px=63),
+        SlackMismatch(page="colophon#2", page_n=10, recorded_px=41, measured_px=83),
+    ),
+}
 
 
 def _shifted(plan: PagePlan) -> PagePlan:
@@ -151,16 +170,18 @@ def _hidden_band_leak(plan: PagePlan, item_id: str) -> PagePlan:
 def test_synthetic_nights_compose_all_scenes_without_private_corpus(
     monkeypatch,
 ) -> None:
+    """Recorded-slack discrepancies are exact and named, not hidden behind a tuple check."""
     from app.curated.probes import review
 
     monkeypatch.setattr(review, "CORPUS", Path("/nonexistent/tdt-corpus"))
     monkeypatch.setattr(review, "REFETCHED", Path("/nonexistent/tdt-refetched"))
+    assert set(KNOWN_SLACK_MISMATCHES) == set(SCENES)
     for scene in SCENES:
         night = synthetic_night(scene)
         assert night.page_plan.pages
         assert night.page_plan.frame_id == night.frame_id
         assert night.facts
-        assert isinstance(slack_mismatches(night.page_plan, night.style), tuple)
+        assert slack_mismatches(night.page_plan, night.style) == KNOWN_SLACK_MISMATCHES[scene]
         observation = observe(night.page_plan, night.facts)
         assert not duplicate_primary_homes(observation)
         assert not reference_problems(night.page_plan, night.facts)
@@ -291,3 +312,43 @@ def test_reason_helpers_read_structured_reasons_from_both_plans() -> None:
         assert reason.kind and reason.code and isinstance(reason.params, dict)
     page_reasons = reasons_matching(night.page_plan, params={"desk": "news"})
     assert all(reason.kind and reason.code for reason in page_reasons)
+
+
+def test_reason_helpers_include_nested_editorial_and_page_plan_reasons() -> None:
+    night = desk_night()
+    expected = {"route.selected", "route.rung", "cut.full", *CAPABILITY_CODES}
+    assert expected <= set(reason_codes(night.editorial))
+    assert has_reason(night.editorial, code="route.rung")
+    assert has_reason(night.editorial, code="art.form_palette")
+    assert reasons_matching(night.editorial, code="cut.full")
+    assert {
+        "art.rendition",
+        "editor.lead_eligible",
+        "layout.score_order",
+    } <= set(reason_codes(night.page_plan))
+    assert reasons_matching(night.editorial, code="no.such.code") == ()
+
+
+def test_reason_helpers_include_also_and_quotes_contract_reasons() -> None:
+    night = desk_night()
+    also_reason = Reason(kind="desk", code="also.joined", params={"item": "desk-a3"})
+    quote_reason = Reason(kind="art", code="art.quotes_displayed", params={"quotes_displayed": 2})
+    features = list(night.editorial.features)
+    features[0] = features[0].model_copy(
+        update={
+            "also": [
+                AlsoLine(
+                    item_id="desk-a3",
+                    headline="Ferry repairs finish early",
+                    source="Harbour Notes",
+                    reason=also_reason,
+                )
+            ],
+            "quotes": QuoteDisplay(quotes=2, shown=1, inline=(1,), reason=quote_reason),
+        }
+    )
+    editorial = night.editorial.model_copy(update={"features": features})
+    assert reasons_matching(editorial, code="also.joined") == (also_reason,)
+    assert reasons_matching(editorial, code="art.quotes_displayed") == (quote_reason,)
+    assert reasons_matching(editorial, params={"item": "desk-a3"}) == (also_reason,)
+    assert reasons_matching(editorial, params={"item": "desk-missing"}) == ()

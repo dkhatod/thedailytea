@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import CuratedModel, Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
@@ -113,7 +113,11 @@ class SlackMismatch:
 
 
 def page_identities(plan: PagePlan) -> dict[str, Page]:
-    """Every page keyed by its desk or role and its ordinal, never by page number."""
+    """Every page keyed by its desk or role and its ordinal, never by page number.
+
+    An inserted page within one desk renumbers that desk's later pages, so identities survive
+    shifts outside a desk, not intra-desk insertion.
+    """
     out: dict[str, Page] = {}
     seen: dict[str, int] = {}
     for page in plan.pages:
@@ -489,25 +493,24 @@ def slack_mismatches(
     return tuple(found)
 
 
+def _collect_reasons(value: object, found: list[Reason]) -> None:
+    if isinstance(value, Reason):
+        found.append(value)
+    elif isinstance(value, CuratedModel):
+        for name in type(value).model_fields:
+            _collect_reasons(getattr(value, name), found)
+    elif isinstance(value, Mapping):
+        for one in value.values():
+            _collect_reasons(one, found)
+    elif isinstance(value, (list, tuple)):
+        for one in value:
+            _collect_reasons(one, found)
+
+
 def structured_reasons(document: EditorialPlan | PagePlan) -> tuple[Reason, ...]:
-    """Every structured reason an editorial or page plan states."""
+    """Every structured reason an editorial or page plan states, at any contract depth."""
     found: list[Reason] = []
-    if isinstance(document, PagePlan):
-        found.extend(document.findings)
-        for page in document.pages:
-            if page.finding is not None:
-                found.append(page.finding)
-            found.extend(page.reasons)
-        return tuple(found)
-    for feature in document.features:
-        found.extend(feature.reasons)
-    for desk in document.desks:
-        found.extend(desk.reasons)
-    found.extend(document.desk_reasons.values())
-    found.extend(document.rundown_reasons.values())
-    if document.art.fallback is not None:
-        found.append(document.art.fallback)
-    found.extend(move.reason for move in document.art.moves)
+    _collect_reasons(document, found)
     return tuple(found)
 
 
