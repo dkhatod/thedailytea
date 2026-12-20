@@ -16,8 +16,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 7e2736bc9", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "uv run ruff check ... && uv run pyrefly check ...", "exit": 0, "why": "all changed files clean; 0 pyrefly errors"}
 {"t": null, "stamp": "none", "cmd": "perf parent 7e2736bc9 vs tip: /tmp/perf_measure.py fullstory/room-wire/night01/night02 both frames", "exit": 0, "why": "matched parent/tip wall timings recorded below; 0 added requests/searches/pours/late redraws"}
-{"t": null, "stamp": "none", "cmd": "uv run pytest ... -q (final quick unit/neighbor list after budget splits and cited-symbol restore)", "exit": 0, "why": "148 passed, 4 deselected in 6.07s"}
-{"t": null, "stamp": "none", "cmd": "make lane-finish LANE=dx-pacing-option-a-impl-1 BASE=7e2736bc9", "exit": 2, "why": "derived-pins and context-map green; log-lint red on pre-existing land-79-lander-r4.md missing lane-start row; verify-static-changed green except pre-existing docs/style-authoring.md:105 flow/desks.py::format_spec citation (base 7e2736bc9 lacks flow/desks.py); commit derived last then rerun"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest ... -q (final quick unit/neighbor list after budget splits, cited-symbol restore and rail split)", "exit": 0, "why": "148 passed, 4 deselected in 4.02s"}
+{"t": null, "stamp": "none", "cmd": "make lane-finish LANE=dx-pacing-option-a-impl-1 BASE=7e2736bc9 (derived refresh at tree 7d97a6199)", "exit": 2, "why": "derived-pins/context-map green and wrote context-map, concepts, size_budgets; log-lint red only on pre-existing land-79-lander-r4.md missing lane-start row; verify-static-changed green except pre-existing docs/style-authoring.md:105 flow/desks.py::format_spec citation (base lacks file); derived files committed last then rerun check-only"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=7e2736bc9", "exit": 0, "why": "0 introduced static reds; only pre-existing citation and log-lint rows remain"}
 ```
 
