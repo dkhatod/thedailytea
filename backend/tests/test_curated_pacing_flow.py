@@ -622,3 +622,49 @@ def test_arc_print_switch_overrides_an_inconsistent_on() -> None:
     result = arc(_arc_state(plan, by_id, sections))
     assert list(result) == sections
     assert [reason.params.get("why") for reason in result.pairing_returns] == ["print_safe"]
+
+
+def arc_moves():
+    return [
+        [],
+        [
+            ArtMove(
+                code="breathing_page",
+                on=False,
+                params={"why": "no_dense_run"},
+                reason=Reason(
+                    kind="art", code="art.breathing_page_refused", params={"why": "no_dense_run"}
+                ),
+            )
+        ],
+        [
+            ArtMove(
+                code="breathing_page",
+                on=True,
+                params={"because": "text_run", "slot": "i1", "articles": 2, "words": 1000},
+                reason=Reason(kind="art", code="art.breathing_page", params={}),
+            )
+        ],
+        [
+            ArtMove(
+                code="breathing_page",
+                on=True,
+                params={
+                    "because": "rows",
+                    "slot": "desk-a",
+                    "before": 8,
+                    "after": 8,
+                    "form": "still",
+                },
+                reason=Reason(kind="art", code="art.breathing_page", params={}),
+            )
+        ],
+        [
+            ArtMove(
+                code="breathing_page",
+                on=True,
+                params={"because": "text_run", "slot": "wrong", "articles": 2, "words": 3800},
+                reason=Reason(kind="art", code="art.breathing_page", params={}),
+            )
+        ],
+    ]

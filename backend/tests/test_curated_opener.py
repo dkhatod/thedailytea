@@ -332,3 +332,26 @@ def test_the_opener_prints_the_head_once_and_the_body_after_it() -> None:
     assert placed[2].head == (part,)
     assert placed[3].head == ()
     assert opened.starts_page is True
+
+
+def test_an_earned_run_with_no_form_is_refused_with_its_own_code() -> None:
+    from app.curated.editor.direction import earn_breathing_page
+    from tests.curated_editor_fixtures import facts
+    from tests.test_curated_pacing_direction import run_of
+
+    blank = facts("i2", words=1900, minutes=9).model_copy(update={"title": ""})
+    plan, by_id, run = run_of(facts("i0", words=900), facts("i1", words=1800), blank)
+    plan = plan.model_copy(update={"text_run": run, "lead": "i0", "order": ["i0", "i1", "i2"]})
+    move = earn_breathing_page(plan, by_id, run=run)
+    assert move.on is False
+    assert move.reason.code == "art.breathing_page_refused"
+
+
+def test_the_rest_never_marks_a_file_drawn() -> None:
+    from app.curated.flow.furniture.breather import SECTION, arc
+    from tests.test_curated_pacing_flow import head_part, text_state
+
+    state, _a, _b = text_state(drawn_still=False, head_b=(head_part(),))
+    result = arc(state)
+    assert any(section.name == SECTION for section in result)
+    assert state.drawn == set()

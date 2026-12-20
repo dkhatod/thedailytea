@@ -9,7 +9,7 @@ from app.curated.flow.furniture.head import RUNNING_HEAD_GROUP, furnish_run
 from app.curated.styles import load_style
 from tests.beat_style import with_beat
 from tests.curated_editor_fixtures import drawn_picture, edit, edition, facts
-from tests.test_curated_pacing_flow import head_part, rows_state, text_state
+from tests.test_curated_pacing_flow import rows_state
 
 
 def test_the_sheet_style_row_removes_the_head_on_a_lawful_sheet() -> None:
@@ -65,13 +65,6 @@ def test_the_sheet_style_row_composes_a_lawful_plate_about_the_middle() -> None:
     plain_picture = next(part for part in plain.parts if part.type == "picture")
     assert sheet_picture.y_px > plain_picture.y_px
     assert sheet.height_px >= plain.height_px
-
-
-def test_the_rest_never_marks_a_file_drawn() -> None:
-    state, _a, _b = text_state(drawn_still=False, head_b=(head_part(),))
-    result = arc(state)
-    assert any(section.name == SECTION for section in result)
-    assert state.drawn == set()
 
 
 def test_a_lawful_synthetic_plate_twin_splices_its_own_seam() -> None:

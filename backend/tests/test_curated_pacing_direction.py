@@ -422,15 +422,6 @@ def test_a_run_with_no_form_at_all_is_not_printable() -> None:
     assert move.reason.code == "art.breathing_page_refused"
 
 
-def test_an_earned_run_with_no_form_is_refused_with_its_own_code() -> None:
-    blank = facts("i2", words=1900, minutes=9).model_copy(update={"title": ""})
-    plan, by_id, run = run_of(facts("i0", words=900), facts("i1", words=1800), blank)
-    plan = plan.model_copy(update={"text_run": run, "lead": "i0", "order": ["i0", "i1", "i2"]})
-    move = earn_breathing_page(plan, by_id, run=run)
-    assert move.on is False
-    assert move.reason.code == "art.breathing_page_refused"
-
-
 def test_the_record_states_which_form_it_earned() -> None:
     plan, by_id, run = run_of(
         facts("i0", words=900), facts("i1", words=1800), facts("i2", words=1900, minutes=9)

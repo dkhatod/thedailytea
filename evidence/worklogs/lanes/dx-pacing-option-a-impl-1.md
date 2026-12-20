@@ -16,7 +16,9 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 7e2736bc9", "exit": 0, "why": "0 unmarked comments added"}
 {"t": null, "stamp": "none", "cmd": "uv run ruff check ... && uv run pyrefly check ...", "exit": 0, "why": "all changed files clean; 0 pyrefly errors"}
 {"t": null, "stamp": "none", "cmd": "perf parent 7e2736bc9 vs tip: /tmp/perf_measure.py fullstory/room-wire/night01/night02 both frames", "exit": 0, "why": "matched parent/tip wall timings recorded below; 0 added requests/searches/pours/late redraws"}
-{"t": null, "stamp": "none", "cmd": "make lane-finish LANE=dx-pacing-option-a-impl-1 BASE=7e2736bc9", "exit": 0, "why": "refreshed derived pins/context map, log-lint, verify-static-changed green at clean tip"}
+{"t": null, "stamp": "none", "cmd": "uv run pytest ... -q (final quick unit/neighbor list after budget splits and cited-symbol restore)", "exit": 0, "why": "148 passed, 4 deselected in 6.07s"}
+{"t": null, "stamp": "none", "cmd": "make lane-finish LANE=dx-pacing-option-a-impl-1 BASE=7e2736bc9", "exit": 2, "why": "derived-pins and context-map green; log-lint red on pre-existing land-79-lander-r4.md missing lane-start row; verify-static-changed green except pre-existing docs/style-authoring.md:105 flow/desks.py::format_spec citation (base 7e2736bc9 lacks flow/desks.py); commit derived last then rerun"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=7e2736bc9", "exit": 0, "why": "0 introduced static reds; only pre-existing citation and log-lint rows remain"}
 ```
 
 ## Reframe + Ambition
@@ -50,6 +52,7 @@ Matched parent 7e2736bc9 vs tip via /tmp/perf_measure.py on fullstory, room-wire
 - Body/folio owner edits needed (not touched): A4 opener running head/furniture (News/NEWS) removal and phone OPENER/ARTICLE folio leak; add opener to sheet head suppression under style review, keep ordinary headed phone article control.
 - Coverage/body owner integration needed (not touched): final seam validation after book transfer/substitutions/More/cuts/page_end, one local redraw if availability changes, and a non-item ColophonRow in making-of for frame reason visibility (current findings carry structured reasons but style has no words, so reader colophon does not show them yet).
 - Old stored plan rendering: PagePlan/reader wire/schema untouched; no writes to editions/item_versions/page plans; no style JSON deletion or shims.
+- Pre-existing gate reds (not introduced, not edited): docs/style-authoring.md:105 cites absent flow/desks.py::format_spec; evidence/worklogs/lanes/land-79-lander-r4.md LOG lacks lane-start row; make verify-static-delta BASE=7e2736bc9 reports 0 introduced. Gated steward edits if these must close: update the cookbook pointer and lander worklog header under their owners.
 - Cleanup: own /private/tmp/wt-pacing1-base perf worktree and /tmp pacing scratch removed at finish; no old worktrees/storage deleted.
 
 ## 6. Friction
@@ -69,8 +72,9 @@ Delete: dead quote rest path/air_label and the old broken opener fallback; keep 
 ## 9. Honest numbers
 
 - Red-first: 7 failed arc guard -> 0; 10 failed editor permission -> 0; 9 failed flow seam -> 0.
-- Final quick focused: 145 passed, 4 deselected in 4.15s; corpus rest sheet/night: 2 passed in 85.38s; earlier full focused including heavy desk/phone controls: 144 passed in 290.87s.
+- Final quick focused: 148 passed, 4 deselected in 6.07s; corpus rest sheet/night: 2 passed; earlier full focused including heavy desk/phone controls: 144 passed in 290.87s.
 - Comments: 0 added; pyrefly/ruff: 0 errors; size: all touched under budget, new files <700.
+- Gates: derived-pins/context-map green; verify-static-changed all steps green except pre-existing citation docs/style-authoring.md:105 flow/desks.py::format_spec absent at base; log-lint pre-existing red land-79-lander-r4.md missing lane-start row; verify-static-delta 0 introduced. No gated docs/ADR edits made.
 - Perf matched parent 7e2736bc9 vs tip: first full set parent fullstory 13.70s / roomwire 37.62s / night01 44.56s / night02 52.73s; tip 15.10s / 41.37s / 47.02s / 54.35s (load drift/one concurrent quick run). Matched adjacent clean repeat parent vs tip: fullstory 17.80s -> 17.49s (-1.7%), roomwire 53.01s -> 47.57s (-10.3%); no >5% regression, no added requests/searches/pours/late redraws.
 
 ## 10. Tools I did not use, and why
