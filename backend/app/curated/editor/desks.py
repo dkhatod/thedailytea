@@ -15,34 +15,14 @@ from app.curated.contracts.desk_records import DeskRecord
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form_route import FormPredicate, passes_predicate, resolve_fact
 from app.curated.contracts.style import Style
+from app.curated.editor.desks_rungs import outranks, specificity
 from app.curated.editor.types import EditError
 
-#: The rung a claim predicate states, by the fact it reads (ADR-0100 §2). One table, so a row that
-#: adds a claim adds no code: the reason names the rule that fired, never the row that holds it.
 _RUNG_BY_PATH = {
     "facts.kind": "desk.kind",
     "facts.shape": "desk.shape",
     "facts.topics": "desk.topic",
 }
-
-#: How specific a **matched claim** is, lower first (ADR-0100 §2's ladder). The specificity of the
-#: rule that fired decides, not of the row that holds it: a section claiming a kind and an outlet
-#: asks for a lot with the outlet and for almost nothing with the kind, so the item's claim decides
-#: which of the two it made. `priority` then separates two sections asking the same thing, and
-#: `position` separates the rest, so the ladder is stable and a designer can still move a desk.
-_RUNG_ORDER = {"facts.source_plugin": 0, "facts.outlet": 1, "facts.topics": 2, "facts.shape": 3}
-_OTHER_RUNG = 2  # a bundle, a series, a coverage: the reader's word about a source
-_KIND_RUNG = 5
-_LENGTH_RUNG = 4
-
-
-def _specificity(predicate: FormPredicate, row: DeskRecord) -> int:
-    """The ladder step a matched claim sits on, most specific first."""
-    if row.length_min_minutes is not None:
-        return _LENGTH_RUNG
-    if predicate.path == "facts.kind":
-        return _KIND_RUNG
-    return _RUNG_ORDER.get(predicate.path, _OTHER_RUNG)
 
 
 def rung_code(predicate: FormPredicate, row: DeskRecord) -> str:
@@ -61,16 +41,14 @@ def stated_rooms(source_desks: Mapping[str, str | None]) -> dict[str, str]:
     return {desk: "usual" for desk in source_desks.values() if desk}
 
 
-def _outranks(
-    first: tuple[DeskRecord, FormPredicate], second: tuple[DeskRecord, FormPredicate]
-) -> bool:
-    """Whether the first claim would have beaten the second on the ladder."""
+def _no_home(item: ItemFacts, excluded: Collection[str], muted_sources: Collection[str]) -> bool:
+    """Whether the reader removed this item before routing: an item id or its muted source."""
+    return item.item_id in excluded or item.source_id in muted_sources
 
-    def key(one: tuple[DeskRecord, FormPredicate]) -> tuple[int, int, int]:
-        row, predicate = one
-        return (_specificity(predicate, row), -row.priority, row.position)
 
-    return key(first) < key(second)
+def _hidden_placement(desk: str, into: str) -> Reason:
+    """The structured reason a reader-hidden desk sends a story to the residual desk (More)."""
+    return Reason(kind="desk", code="desk.hidden", params={"desk": desk, "into": into})
 
 
 def desk_for(
@@ -82,18 +60,36 @@ def desk_for(
     rooms: Mapping[str, str] | None = None,
     hidden: Collection[str] = (),
     order: Mapping[str, int] | None = None,
+    excluded: Collection[str] = (),
+    muted_sources: Collection[str] = (),
 ) -> tuple[str, Reason]:
     """Return the item's desk and the one rule that chose it.
 
     `rooms` is the reader's stated choice per desk: the only way a `hidden` (opt-in) desk is
     tried at all, so an unasked desk claims nothing and its items fall to an open desk.
+
+    A stated desk that is open wins first; a stated desk the reader hid goes to the residual
+    desk. A stale or never-opened stated desk claims nothing. Otherwise claims are compared
+    before visibility: a hidden winning claim is placed strictly on the residual desk (More),
+    never on the next open claim, while a hidden losing claim leaves the open winner eligible.
+
+    Exclusions and source mutes are applied first: an item named in `excluded` or from a source
+    in `muted_sources` has no desk and no home, including More, so routing refuses it.
     """
+    if _no_home(item, excluded, muted_sources):
+        raise EditError("an excluded or muted item has no desk or home")
     rows = open_desks(style, rooms, hidden=hidden, order=order)
     ids = tuple(row.id for row in rows)
+    residual = next(row for row in style.desks if row.fallback)
+    refused_rows = tuple(row for row in style.desks if row.id in hidden and not row.fallback)
+    refused_ids = {row.id for row in refused_rows}
     stated = source_desks.get(item.source_id)
 
-    if stated is not None and stated in ids:
-        return stated, Reason(kind="desk", code="desk.stated", params={"desk": stated})
+    if stated is not None:
+        if stated in ids:
+            return stated, Reason(kind="desk", code="desk.stated", params={"desk": stated})
+        if stated in refused_ids:
+            return residual.id, _hidden_placement(stated, residual.id)
 
     def claims(
         among: tuple[DeskRecord, ...],
@@ -110,7 +106,7 @@ def desk_for(
             for predicate in row.claim:
                 if passes_predicate(predicate, resolve_fact(predicate.path, [item], ())):
                     candidates.append(
-                        (_specificity(predicate, row), -row.priority, row.position, row, predicate)
+                        (specificity(predicate, row), -row.priority, row.position, row, predicate)
                     )
                     break
         if not candidates:
@@ -121,23 +117,9 @@ def desk_for(
         return row, matched
 
     won = claims(rows)
-    # A desk the reader hid would have claimed this story: it prints on the desk that claims it
-    # next, and the reason names the desk the reader left out (ADR-0138 §5).
-    refused = next(
-        (
-            one
-            for one in (claims(tuple(r for r in style.desks if r.id in hidden and not r.fallback)),)
-            if one is not None
-        ),
-        None,
-    )
-    if refused is not None and (won is None or _outranks(refused, won)):
-        row = won[0] if won is not None else next(r for r in style.desks if r.fallback)
-        return row.id, Reason(
-            kind="desk",
-            code="desk.hidden",
-            params={"desk": refused[0].id, "into": row.id},
-        )
+    refused = claims(refused_rows)
+    if refused is not None and (won is None or outranks(refused, won)):
+        return residual.id, _hidden_placement(refused[0].id, residual.id)
     if won is not None:
         row, matched = won
         if stated is not None and stated not in ids:
@@ -149,12 +131,10 @@ def desk_for(
         extra = {"claim_path": matched.path} if matched.path == "facts.source_plugin" else {}
         return row.id, row.claim_reason(row.id, item.kind, rung=rung_code(matched, row), **extra)
 
-    fallback = next(row for row in style.desks if row.fallback)
-    params: dict[str, str] = {"kind": item.kind, "desk": fallback.id}
+    params: dict[str, str] = {"kind": item.kind, "desk": residual.id}
     if stated is not None:
         params["stated"] = stated
-    # The fallback states its own rung: it claims everything no other rule asked for.
-    return fallback.id, Reason(kind="desk", code="desk.fallback", params=params)
+    return residual.id, Reason(kind="desk", code="desk.fallback", params=params)
 
 
 def desk_items(
@@ -167,6 +147,8 @@ def desk_items(
     rooms: Mapping[str, str],
     hidden: Collection[str],
     order: Mapping[str, int],
+    excluded: Collection[str] = (),
+    muted_sources: Collection[str] = (),
 ) -> frozenset[str]:
     """The pool items one desk owns, so the desk's fullest view can drop their history.
 
@@ -180,7 +162,10 @@ def desk_items(
     return frozenset(
         item.item_id
         for item in pool
-        if desk_for(item, source_desks, cut_rule, style, rooms=rooms, hidden=hidden, order=order)[0]
+        if not _no_home(item, excluded, muted_sources)
+        and desk_for(item, source_desks, cut_rule, style, rooms=rooms, hidden=hidden, order=order)[
+            0
+        ]
         == desk
     )
 
