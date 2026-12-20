@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 712,
+    "documents": 713,
     "markdown_links": 394,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 329
+      "other": 330
     },
-    "orphan_bytes": 5063642,
-    "orphan_docs": 559,
+    "orphan_bytes": 5079172,
+    "orphan_docs": 560,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1042,6 +1042,7 @@
       "evidence/worklogs/lanes/instrument-review.md",
       "evidence/worklogs/lanes/knob-rename.md",
       "evidence/worklogs/lanes/land-79-80-steward-1.md",
+      "evidence/worklogs/lanes/land-79-suite-reds-1.md",
       "evidence/worklogs/lanes/land-devx.md",
       "evidence/worklogs/lanes/land-final.md",
       "evidence/worklogs/lanes/land-instrument.md",

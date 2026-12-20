@@ -1,6 +1,6 @@
 # land-79-suite-reds-1 — work log
 
-**Wall clock:** 2026-12-20T01:54:54-05:00 → 2026-12-20T02:15:00-05:00   **Commands:** ~60   **Guarded seconds:** ~290 (tests) + checks
+**Wall clock:** 2026-12-20T01:54:54-05:00 → 2026-12-20T02:05:00-05:00   **Commands:** ~60   **Guarded seconds:** ~290 (tests) + checks
 **Tip at start:** 825ef2887 (code tree 9b62c56b7)   **Tip at end:** final lane commit follows this log   **Files touched:** 20 (code/tests/generated/derived/worklog)
 
 ## LOG
@@ -21,6 +21,8 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/static_delta.py --base 9b62c56b7", "exit": 0, "why": "PASS: ruff/format/pyrefly/sizes 0 introduced, 0 pre-existing, 0 fixed"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py (dirty tree)", "exit": 0, "why": "concepts path and size-write pin updated; report/stamps skipped on dirty tree"}
 {"t": null, "stamp": "none", "cmd": "TDT_*_CORPUS absent uv run pytest -q 7 red files", "exit": 0, "why": "fresh-clone simulation: 56 passed, 4 skipped in 15.38 s"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=9b62c56b7", "exit": 0, "why": "green for 13 changed python file(s): 20 tests, ruff/format/pyrefly 0, vulture 439 current/0 new, sizes 0 over, import-contracts green, comments 0 unmarked, context-map green"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "enforced 265 tracked logs 0 red; §10 0 unknown values; LOG 0 opening-only"}
 ```
 
 ## 1. Where I started, and why there
