@@ -78,6 +78,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 #: A child's own exit code, `subprocess.run`'s shape: a test injects a fake, a real run does not.
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -251,7 +252,7 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
 CACHE_ENV = "TDTOBS_VERIFY_CACHE"
 
 
-def _cache_hit(found: Selection, kind: str, cache: Callable[..., object] | None) -> object | None:
+def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) -> Any:
     """The lake cache's hit plan for a selected python stage, or None to measure normally.
 
     Only the python selected path is cached: the whole-suite fallback and the frontend target
@@ -444,7 +445,7 @@ def _run_stage(
     started: float,
     run_file: Path,
     pr: str,
-    cache: Callable[..., object] | None = None,
+    cache: Callable[..., Any] | None = None,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -523,7 +524,7 @@ def main(
     run: Runner = subprocess.run,
     select: Selector = impact_select,
     select_fe: Selector = impact_frontend.select,
-    cache: Callable[..., object] | None = None,
+    cache: Callable[..., Any] | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
