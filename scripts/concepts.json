@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1149,
-  "inline": 1528,
+  "shared": 1150,
+  "inline": 1527,
   "total": 2677
  },
  "concepts": [
@@ -2038,6 +2038,16 @@
    "lines": 3
   },
   {
+   "name": "desk_for",
+   "kind": "function",
+   "path": "backend/app/curated/editor/desks.py",
+   "symbol": "desk_for",
+   "area": "backend/curated",
+   "purpose": "Return the item's desk and the one rule that chose it.",
+   "consumers": 10,
+   "lines": 77
+  },
+  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2086,16 +2096,6 @@
    "purpose": "One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.",
    "consumers": 9,
    "lines": 65
-  },
-  {
-   "name": "desk_for",
-   "kind": "function",
-   "path": "backend/app/curated/editor/desks.py",
-   "symbol": "desk_for",
-   "area": "backend/curated",
-   "purpose": "Return the item's desk and the one rule that chose it.",
-   "consumers": 9,
-   "lines": 77
   },
   {
    "name": "has_still",
@@ -6456,6 +6456,16 @@
    "purpose": "The size an inline PNG or GIF states in its own header, or `None`.",
    "consumers": 2,
    "lines": 14
+  },
+  {
+   "name": "desk_items",
+   "kind": "function",
+   "path": "backend/app/curated/editor/desks.py",
+   "symbol": "desk_items",
+   "area": "backend/curated",
+   "purpose": "The pool items one desk owns, so the desk's fullest view can drop their history.",
+   "consumers": 2,
+   "lines": 26
   },
   {
    "name": "distance",
