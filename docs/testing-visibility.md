@@ -216,7 +216,7 @@ timeout guard: 12 nodes ran with no per-test alarm (slow): backend/tests/<file>.
 
 The 300 s `SIGALRM` guard exempts `slow` items (and a disabled guard, and a worker thread).
 Silently, until now: a reader saw "no timeout fired" and read "no timeout existed".
-`pytest-timeout`'s 300 s body deadline still applies to those nodes, and the line says so.
+`slow` items carry root `conftest.py`'s 900 s `pytest-timeout` body-deadline marker, and the line says so.
 
 ## 2. Slow, flaky, order-dependent
 

@@ -340,7 +340,7 @@ lands, when the two probes should sit together.
 
 **Confirmed — `land_check`'s owner-tests step cap is 1200 s, owner-approved (18 December 2026).**
 `scripts/land_check.py` runs the `owner-tests` stage (`scripts/verify_changed.py`) under
-`OWNER_TESTS_CAP = 1200`; the other six stages keep `_step`'s 900 s default. Reason: on a
+`OWNER_TESTS_CAP = 1200`; the other eight stages keep `_step`'s 900 s default. Reason: on a
 4-vCPU PR-base runner the whole-suite fallback measured ~995 s (suite floor ≈841–873 s + ~86 s
 other stages; `pr-base-fallback-fit-1`, rot #15), over the old 900 s cap, while memory fits
 (guard single-process peak 3,051 MB < 6,144 MB); 1200 s leaves ~205 s headroom. The 8-vCPU runner
@@ -379,8 +379,8 @@ request whose tree is over any comment-pin row. Reason: the whole-tree form live
 reconciled above grew unseen over ~700 commits. Rejected: a CI-only `verify.yml` step (a lane's own
 `make land-check` would stay green while CI reds), and a row in `scripts/static_delta.py` (that
 script answers "is this red mine?" as a delta against a base; a pin ratchet is an absolute count).
-Cost 2.0 s per floor run; the other seven stages keep `_step`'s 900 s default, so the "other six
-stages" in the `OWNER_TESTS_CAP` entry above now reads "other seven". Reversibility: delete the one
+Cost 2.0 s per floor run; the other eight stages keep `_step`'s 900 s default (the floor has nine
+stages after the corpus-quality stage). Reversibility: delete the one
 step tuple; the red then returns to being invisible in CI.
 
 **Confirmed — a desk's front is reads and its list is briefs; reads keep selector-mode pricing (owner D149; quoted from the code comments that carry it, recorded 19 December 2026).** The ruling has no tracked text in `docs/`; its tracked carriers are the engine comments: `backend/app/curated/flow/reading_front.py` "A desk's front is reads and its list is briefs (owner, D149)" and `backend/app/curated/flow/deskflow.py` "(owner, D149: turning Long reads off never demotes the day's best articles to rows)". `backend/tests/test_curated_desk_room.py::test_the_desks_together_never_spend_more_than_the_sitting` re-pins `plan.extent.read == 9.25` with the marker `why: D149 reads keep selector mode pricing · ADR-0088` because `editor/desk_plan.py` prices a desk's features by selector mode (its earlier notice demotion is gone); the 1.0 -> 9.25 pin is that fix's number, not a new ruling. **Provisional** only as a citation: if the owner's original D149 wording is archived, quote it here and drop the code-comment citation.
@@ -423,3 +423,15 @@ with the layout rather than raising the constant back.
 **Confirmed — a composed desk page's folio names the desk that owns it (Astra-2 reader finding on preview live, 20 December 2026; lane `curated-watching-anime-pictures-1`).** On preview `live-2026-11-16` a4 p30 (our tree p31, after the picture pages shift) the YouTube `watch_grid` page printed folio label `ANIME`, and phone p56/p57 printed no label: `flow/desk_forms.py::_draw` kept the old page's `folio` furniture and dropped the running head when a composition replaced the page, and `pages/page_names.py::align_folios` could only copy a printed head or re-read the stale folio when none printed. `_draw` now redraws each composition page's folio from `desk.name` (`furniture/head.folio(..., section=desk.name)`), so the Anime, Watching and YouTube pages print ANIME, WATCHING and YOUTUBE on a4 and phone (live and refetched). Proof: `backend/tests/test_curated_watch_anime_pictures.py::test_each_composed_desk_page_names_its_owner_in_the_folio` red first (4 failed: a4 p31 says ANIME; phone p56 folio lacks a label) then 4 passed; the expected owner is the plan desk, not the shared `watch_grid` format. **Provisional** until the art reviewer checks the rendered feet; what would change it is a judged label for a composed page, which changes the style/desk word rather than restoring stale furniture.
 
 **Noted for review — preview phone p53-55 repeated five AniList titles across ten distinct IDs; do not dedup by title (Astra-2 reader finding, 20 December 2026; lane `curated-watching-anime-pictures-1`).** On the frozen preview (`b3e8f25b0`, which includes the band-gap-fill From More band), phone p53-55 Anime digest printed 15 items and a `From More · 5` band on p55; the five band items are unclaimed AniList copies (distinct `item_id`/`version_id`, same `source_id`, URL and `series_id`, e.g. `anilist:209219`), so five AniList series copies each repeat an exact title and summary already printed on p53-54 (one series appears twice on p55). They are not duplicates by item id and must never be deduped by title. This lane's `page.covers` wall replaces the three sparse digest pages with one 15-cover page (p53, slack 13 px), carrying only the desk's 15 claimed items and no From More band, so the repeat does not reproduce on this branch; the frozen preview repeats trace to the band-gap-fill lane's More offer set. Coverage keeps the reader contract: distinct items that share an exact title or `series_id`, including across neighboring pages, print a visible factual distinction from supported facts (episode, season, date, edition or version), never a silent skip by `series_id` or a title dedup; every Watching episode shows its episode marker (titles carry `Episode 7`), and `test_repeated_titles_and_episodes_are_visibly_distinguished` pins the per-page title/episode case. What would change it: a merged preview that still offers an unclaimed same-`series_id` copy beside a printed one keeps the copy (never skip by `series_id` or dedup by title) and prints a visible version/episode distinction from supported facts; a missing fact is a data gap, not an invented discriminator.
+
+**Provisional — `slow`-marked tests get a 900 s `pytest-timeout` body deadline, not 300 s (19 December
+2026).** The default 300 s body deadline killed honest `slow` corpus tests:
+`test_curated_rhythm_corpus_order.py`'s order test measured 334.1 s (audit), 433.72 s (lane),
+504.81 s (pre-patch) and 566.19 s (reviewer under load), and `test_curated_video_credit` 220.7 s.
+Root `conftest.py` now applies a 900 s `pytest-timeout` marker to `slow`-marked items (1.59× the
+worst measured, inside `land_check`'s 1200 s owner-tests cap) through the same `slow` predicate that
+exempts them from the 300 s SIGALRM alarm; unmarked items keep `pyproject.toml`'s 300 s. Outer bounds
+are unchanged: `make tests`/`verify-changed`'s 600 s memguard selection cap, `land_check`'s 1200 s
+owner-tests cap, `land-suite`'s 3600 s pytest child and the CI jobs' 35/40 min. Reproduced with a
+2 s slow probe under `-o timeout=1` (passes; an unmarked 2 s probe fails). **Provisional** until a
+slow test approaches 900 s or an owner revisits the 600 s memguard cap.
