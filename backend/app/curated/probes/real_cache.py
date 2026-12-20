@@ -130,6 +130,7 @@ def cached_bundle(
         variant=variant,
         desks=name.endswith("-desks"),
         compose_bundle=compose_bundle,
+        expected_frames=tuple(frame.frame_id for frame in style.frames),
     )
     return result["bundle"]
 

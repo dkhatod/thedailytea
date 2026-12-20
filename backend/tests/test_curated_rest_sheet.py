@@ -2,26 +2,11 @@
 
 from __future__ import annotations
 
+from tests.rest_sheet_cache import compose as _rest_compose
+
 
 def _compose(day: str, **restyle):
-    import sys
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(root / "scripts/edition_reel"))
-    if not (root / f"harness-local/corpus/nightly/{day}.json").is_file():
-        import pytest
-
-        pytest.skip("corpus night absent")
-    from compose_days import compose_one
-
-    result = compose_one(
-        day,
-        corpus_dir=root / "harness-local/corpus/nightly",
-        measured_dir=root / "harness-local/corpus/measured",
-        **restyle,
-    )
-    return result["bundle"]
+    return _rest_compose(day, **restyle)
 
 
 def _breathing_move(bundle: dict) -> dict:

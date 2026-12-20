@@ -924,7 +924,7 @@
     "cover": {
       "role": "view",
       "owner": "composition",
-      "lines": 205,
+      "lines": 201,
       "callers": {
         "make": [
           "cover"
@@ -944,7 +944,7 @@
         "state": "manual",
         "via": "`make cover`"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-20"
     },
     "curated_store": {
       "role": "library",
@@ -3429,7 +3429,7 @@
         "state": "live",
         "via": "import from scripts/probes/engine_ab.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "parameter_inputs": {
       "role": "library",

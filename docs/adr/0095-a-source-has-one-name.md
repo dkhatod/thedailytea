@@ -105,7 +105,7 @@ resolved `(text, kind)` prints it and does not call the resolver again:
   builds `ItemSearchResult`, so the row prints the name the reader sees. The keyword still
   matches the stored `s.name` (`:37`), so search keeps working for a slug the reader typed.
 
-`curated/probes/review.py:675-689` calls the resolver itself, since a hand-made JSON item
+`curated/probes/review.py:656-671` calls the resolver itself, since a hand-made JSON item
 has no database row.
 
 ### 2. The plugin reports the title, through the fetch result (the plugin boundary)

@@ -72,19 +72,13 @@ def test_the_measured_overlay_is_read_beside_the_corpus(tmp_path: Path) -> None:
 
 def test_the_cache_verdict_names_the_axis_that_moved(tmp_path: Path) -> None:
     """`hit` or `miss (<axis>)`: an absent entry is an input that moved, not a shrug."""
-    from compose_days import file_sha256, input_key
+    from compose_days import bundle_input_key, resolve_day_input
 
     corpus, cache = tmp_path / "real", tmp_path / "cache"
     _day(corpus, "day-2026-12-01")
     day = page_png.Day("day-2026-12-01", corpus, tmp_path / "measured")
-    key = input_key(
-        day=day.name,
-        engine_sha="e1",
-        corpus_sha256=file_sha256(corpus / f"{day.name}.json"),
-        overlay_sha256=None,
-        style_sha256_value="s1",
-        desks=True,
-    )
+    entry = resolve_day_input(day.name, day.corpus_dir, day.measured_dir)
+    key = bundle_input_key(entry, engine_sha="e1", style_sha256_value="s1", desks=True)
     assert "no entry" in page_png.miss_reason(
         day, no_cache=False, cache_dir=cache, engine_sha="e1", style="s1"
     )

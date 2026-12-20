@@ -26,18 +26,21 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "backend"))
 
+from cached_bundle import read_valid_bundle  # noqa: E402
 from compose_days import (  # noqa: E402
     DEFAULT_COMPOSE_CACHE,
+    bundle_input_key,
     cached_compose,
     engine_key,
     file_sha256,
-    input_key,
+    resolve_day_input,
     style_sha256,
     write_bundle,
 )
 from index import build_index, write_index  # noqa: E402
-from plan_diff import day_signature, diff_signatures, pixel_highlight  # noqa: E402
+from reel_diff import FRAMES, diff_reels, read_json, signatures_of  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
+from served import unserved  # noqa: E402
 from verdict_server import serve  # noqa: E402
 
 DEFAULT_OUT = REPO / "harness-local" / "evidence" / "edition-reel" / "latest"
@@ -45,7 +48,6 @@ DEFAULT_CORPUS = REPO / "harness-local" / "corpus" / "real"
 DEFAULT_MEASURED = REPO / "harness-local" / "corpus" / "measured"
 DEFAULT_CACHE = REPO / "harness-local" / "cache" / "edition-reel-pictures"
 DEFAULT_LEDGER = REPO / "harness-local" / "agent-workflow" / "evidence" / "taste-ledger"
-FRAMES = ("a4", "phone")
 
 
 def git_sha() -> str:
@@ -53,22 +55,13 @@ def git_sha() -> str:
     return result.stdout.strip() or "unknown"
 
 
-def read_json(path: Path, fallback: Any) -> Any:
-    return json.loads(path.read_text()) if path.is_file() else fallback
-
-
 def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
     if not corpus.is_dir():
         raise FileNotFoundError(
             f"no real corpus at {corpus}; link harness-local/corpus into the tree"
         )
-    # Only `day-*.json` are editions; `export-status.json` is a manifest of fetches.
     days = [path.stem for path in corpus.glob("day-*.json")]
     if chosen is not None:
-        # A person types the date (`2026-11-30`), the file is `day-2026-11-30.json`, and the corpus
-        # name (`live-2026-11-16`) is what the docstrings show. Accept both spellings rather than
-        # refusing the one every other tool takes -- the third lane to lose a cycle to a named
-        # interface that cannot succeed as named.
         by_name = {name.removeprefix("day-"): name for name in days} | {name: name for name in days}
         wanted = [by_name[name] for name in chosen if name in by_name]
         missing = sorted(set(chosen) - set(by_name))
@@ -79,9 +72,6 @@ def corpus_days(corpus: Path, chosen: list[str] | None) -> list[str]:
             )
         days = [day for day in days if day in wanted]
     if not days:
-        # A command that warmed nothing must not exit 0 and say it warmed nothing (G41): the
-        # real nights live in `corpus/measured`, and a folder with no `day-*.json` is one the
-        # caller named, never a night with no paper.
         raise FileNotFoundError(
             f"no day-*.json in {corpus}: the real nights live in {DEFAULT_MEASURED} (pass"
             " --corpus, or leave it out and `warm` reads them there)"
@@ -103,7 +93,7 @@ def reuse_or_compose(
     picture_cache: Path | None = None,
     strict: bool = True,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], float]:
-    """Skip only days with an unchanged input/engine/style key and intact bundle files.
+    """Skip only days with an unchanged input/engine/style key and validated intact bundle files.
 
     Misses go through the shared compose cache, so two lanes with the same engine compose
     one bundle between them. `engine_key` hashes files, not the git commit.
@@ -115,29 +105,32 @@ def reuse_or_compose(
     same_dir = previous.resolve() == out.resolve()
     pending = []
     for day in days:
-        corpus_sha = file_sha256(corpus / f"{day}.json")
-        overlay = measured / f"{day}.json"
-        overlay_sha = file_sha256(overlay) if overlay.is_file() else None
-        key = input_key(
-            day=day,
+        entry_input = resolve_day_input(day, corpus, measured)
+        key = bundle_input_key(
+            entry_input,
             engine_sha=engine_key,
-            corpus_sha256=corpus_sha,
-            overlay_sha256=overlay_sha,
             style_sha256_value=style_hash,
             desks=True,
+            strict=strict,
         )
         old = before.get(day, {})
-        intact = all((previous / f"{day}-{frame}.json").is_file() for frame in FRAMES)
-        if old.get("input_key") == key and intact:
+        candidate = old.get("input_key") == key
+        if candidate and picture_cache is not None and picture_cache.is_dir():
+            bundle = read_valid_bundle(previous, day, expected_frames=FRAMES)
+            candidate = bundle is not None and not unserved(bundle, picture_cache)
+        else:
+            candidate = False
+            bundle = None
+        if candidate and bundle is not None:
             if not same_dir:
                 for name in [f"{day}.json", *(f"{day}-{frame}.json" for frame in FRAMES)]:
-                    shutil.copy2(previous / name, out / name)
-            bundle = json.loads((out / f"{day}.json").read_text())
+                    if (previous / name).is_file():
+                        shutil.copy2(previous / name, out / name)
             results[day] = {
                 "day": day,
                 "bundle": bundle,
-                "corpus_sha256": corpus_sha,
-                "overlay_sha256": overlay_sha,
+                "corpus_sha256": entry_input.corpus_sha256,
+                "overlay_sha256": entry_input.overlay_sha256,
                 "timings": old.get("timings", {}),
                 "pages": old.get("pages", {}),
                 "input_key": key,
@@ -159,6 +152,7 @@ def reuse_or_compose(
                     style_hash=style_hash,
                     cache_dir=cache_dir,
                     picture_cache=picture_cache,
+                    strict=strict,
                 ): day
                 for day in pending
             }
@@ -169,50 +163,6 @@ def reuse_or_compose(
                 if result["cache_hit"]:
                     reused[result["day"]] = {"input_key": result["input_key"], "reused": True}
     return results, reused, time.perf_counter() - started
-
-
-def signatures_of(results: dict[str, dict[str, Any]], engine_sha: str) -> dict[str, Any]:
-    return {
-        day: {
-            frame: day_signature(
-                result["bundle"],
-                frame,
-                engine_sha=engine_sha,
-                corpus_sha=result["corpus_sha256"],
-                overlay_sha=result["overlay_sha256"],
-                corpus_sha256=result["corpus_sha256"],
-            )
-            for frame in FRAMES
-        }
-        for day, result in results.items()
-    }
-
-
-def diff_reels(
-    *, days: list[str], signatures: dict[str, Any], previous: Path, out: Path
-) -> list[dict[str, Any]]:
-    old_signatures = read_json(previous / "signatures.json", {})
-    old_shoot = {
-        (entry["day"], entry["frame"]): entry
-        for entry in read_json(previous / "shoot-manifest.json", [])
-    }
-    rows: list[dict[str, Any]] = []
-    for day in days:
-        for frame in FRAMES:
-            before = old_signatures.get(day, {}).get(frame) if old_signatures else None
-            rows.extend(diff_signatures(before, signatures[day][frame]))
-    for entry in read_json(out / "shoot-manifest.json", []):
-        old_entry = old_shoot.get((entry["day"], entry["frame"]), {})
-        previous_sha = old_entry.get("pixel_sha256") or old_entry.get("png_sha256")
-        highlight = pixel_highlight(
-            previous_sha,
-            entry.get("pixel_sha256") or entry.get("png_sha256", ""),
-            day=entry["day"],
-            frame=entry["frame"],
-        )
-        if highlight is not None:
-            rows.append(highlight)
-    return rows
 
 
 def free_port(port: int) -> int:
@@ -245,8 +195,6 @@ def run(args: argparse.Namespace) -> None:
         engine_key=engine_key(),
         style_hash=style_hash,
         workers=args.workers,
-        # The shooter's own warm picture directory: the one place that knows which files this run
-        # can serve, so the plan never prints a frame the reader cannot fill (ADR-0121 am.01).
         picture_cache=Path(args.cache).resolve(),
         strict=getattr(args, "strict", True),
     )
@@ -276,15 +224,11 @@ def run(args: argparse.Namespace) -> None:
         command.append("--allow-missing-pictures")
     subprocess.run(command, check=True)
     shoot_seconds = time.perf_counter() - shoot_started
-    # Hash decoded pixels, not PNG metadata: a changed compression of the same pixels
-    # is not a visual change.
     from PIL import Image
 
     manifest_path = out / "shoot-manifest.json"
     manifest = json.loads(manifest_path.read_text())
     for entry in manifest:
-        # A frame that refused to compose has no sheet to hash. Its refusal is
-        # already in the manifest and the index; do not invent a pixel for it.
         image_path = out / f"{entry['day']}-{entry['frame']}.png"
         if not image_path.is_file():
             continue

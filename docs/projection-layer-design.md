@@ -154,7 +154,7 @@ named patterns.
 | `scripts/check_sizes_delta.py` | 198 | printer | check-sizes-delta | — | argument (BASE=, changed files) over check_sizes |
 | `scripts/context_map.py` | 538 | printer | where | collected, concepts | argument (REL=): context form for one repository path |
 | `scripts/cost.py` | 659 | renderer | cost | explain_tables, visibility_lake | argument query: prices one pytest command from the lake |
-| `scripts/cover.py` | 205 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
+| `scripts/cover.py` | 201 | printer | cover | — | argument (DAY, FRAME): one front's bands and rung |
 | `scripts/defect_replay.py` | 690 | printer | defect-replay | — | one replay run over git history's fix: commits |
 | `scripts/flake_hunt.py` | 592 | printer | flake-test | — | one repeat-run measurement of a test-file selection |
 | `scripts/impact.py` | 697 | printer | impact, impact-base, verify-changed | — | argument (FILE/branch): reverse import closure query |
@@ -194,7 +194,7 @@ named patterns.
 | `scripts/check_search_truth.py` | 300 | printer | search, search-selftest | — | gate: search truth halves; exit is verdict |
 | `scripts/check_sizes.py` | 431 | printer | check-sizes, check-sizes-changed, check-sizes-delta, upkeep, verdict, verify-static, verify-static-changed | budgets, escalation | gate: over-budget rows; exit is the verdict |
 | `scripts/edition_reel/loop.py` | 1073 | renderer | reel-loop | styles | renders the edition reel (browser pages) |
-| `scripts/edition_reel/reel.py` | 503 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
+| `scripts/edition_reel/reel.py` | 442 | printer | reel, reel-loop | — | builds, serves and warms the edition reel |
 | `scripts/evidence.py` | 298 | printer | evidence, lane-finish, lane-start | receipts | resolves and prints an evidence path (CLI echo) |
 | `scripts/export_faces.py` | 145 | printer | faces-check | styles | writes @font-face blocks and face vars |
 | `scripts/gen_schema_doc.py` | 399 | renderer | schema-doc | — | regenerates the DDL block of docs/schema.md |

@@ -23,68 +23,37 @@ DEFAULT_COMPOSE_CACHE = REPO / "harness-local" / "cache" / "compose"
 sys.path.insert(0, str(REPO / "backend"))
 
 import stages  # noqa: E402
+from cached_bundle import read_valid_bundle  # noqa: E402
+from day_input import (  # noqa: E402, F401
+    bundle_input_key,
+    file_sha256,
+    input_key,
+    resolve_day_input,
+)
 from served import unserved  # noqa: E402  (the reel's own module: what this run can serve)
 
+from app.curated.contracts import block_rows  # noqa: E402
 from app.curated.contracts.style import Style  # noqa: E402
 from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
 from app.curated.critic.sequence import reason as sequence_reason  # noqa: E402
 from app.curated.editor.edition_plan import make_plan_set  # noqa: E402
-from app.curated.flow import cuts_for  # noqa: E402
+from app.curated.flow import FlowError, cuts_for  # noqa: E402
 from app.curated.probes import review  # noqa: E402
 from app.curated.styles import load_style  # noqa: E402
 
 
-def file_sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def style_sha256() -> str:
+    """The content hash of the loaded house style."""
     return hashlib.sha256(load_style().model_dump_json().encode()).hexdigest()
 
 
-def measured_overlay(measured_dir: Path, day: str) -> Path | None:
-    """The overlay a day's compose reads, named by the module that writes it.
-
-    One writer, one name: `app.curated.probes.measured.write` lands a day's overlay as
-    `<day>@<shape>.json` (and keeps reading the two older names it lists), so a reader that
-    guessed `<day>.json` saw the overlay only when nobody had stamped a shape. The nightly
-    measured `day-2026-12-01@9ed1b0c1027d.json` and then composed from the *previous* shape's
-    file, so the pass that says "the overlay moved the compose key" moved nothing (NX2).
-    """
-    if not measured_dir.is_dir():
-        return None
-    from app.curated.probes.measured import overlay
-
-    return overlay(measured_dir, f"{day}.json")
-
-
-def input_key(
-    *,
-    day: str,
-    engine_sha: str,
-    corpus_sha256: str,
-    overlay_sha256: str | None,
-    style_sha256_value: str,
-    desks: bool,
-    cannot_serve: Collection[str] = (),
-) -> str:
-    """The only key that may reuse a bundle: inputs, engine, style, paper version, and which
-    picture files this run could not serve.
-
-    The absence set is part of the key because it changes the paper: two runs over one day, one
-    with a warm picture cache and one without it, must never read each other's bundle. It is
-    folded in only when it is not empty, so every key written before this existed still answers.
-    """
-    payload: list[Any] = [day, engine_sha, corpus_sha256, overlay_sha256, style_sha256_value, desks]
-    if cannot_serve:
-        payload.append(["cannot_serve", *sorted(cannot_serve)])
-    return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
-
-
-#: The files that do the composing, in the reel rather than in the engine (`stages.py` walks
-#: `backend/app/curated` only). A cached bundle is the output *of this module*: if its source
-#: changes, no cached bundle may answer. The list is stated so a test can point it at a temp file.
-COMPOSER_FILES: tuple[Path, ...] = (Path(__file__).resolve(),)
+COMPOSER_FILES: tuple[Path, ...] = (
+    Path(__file__).resolve(),
+    *(
+        Path(__file__).with_name(name)
+        for name in ("day_input.py", "cached_bundle.py", "probes_digest.py")
+    ),
+)
 
 
 def composer_key(extra: tuple[Path, ...] = ()) -> str:
@@ -112,10 +81,11 @@ def engine_key(*, extra: tuple[Path, ...] = ()) -> str:
     a bundle for a key that had not moved while the code that wrote it had (`main-article`
     EVIDENCE-13's 12-page and 13-page runs).
     """
-    return f"{stages.bundle_key()}:{composer_key(extra)}"
+    return f"{stages.bundle_key()}:{stages.probes_key()}:{composer_key(extra)}"
 
 
 def atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Write bytes to one path through a temporary sibling and replace."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary: Path | None = None
     try:
@@ -147,6 +117,7 @@ def cached_compose(
     compose_bundle: Callable[[], dict[str, Any]] | None = None,
     strict: bool = True,
     picture_cache: Path | None = None,
+    expected_frames: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """One day's bundle, composed without the pictures this run cannot serve.
 
@@ -172,6 +143,7 @@ def cached_compose(
         variant=variant,
         compose_bundle=compose_bundle,
         strict=strict,
+        expected_frames=expected_frames,
     )
     if picture_cache is None:
         return first
@@ -190,6 +162,7 @@ def cached_compose(
         compose_bundle=compose_bundle,
         strict=strict,
         cannot_serve=withheld,
+        expected_frames=expected_frames,
     )
 
 
@@ -206,43 +179,39 @@ def _cached_once(
     compose_bundle: Callable[[], dict[str, Any]] | None = None,
     strict: bool = True,
     cannot_serve: Collection[str] = (),
+    expected_frames: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """One day's bundle from the shared cache, composed on a miss.
 
-    The key binds the day, its inputs, the engine contents and the style. Two worktrees
-    with the same engine read the same entry; a changed engine cannot read a stale one.
-    `strict` decides what an edition invariant that cannot be reconciled does: raise (tests and
-    dev) or state itself as a finding (the 05:30 nightly, ADR-0117). It is not in the cache key:
-    a finding is not a different paper.
-    `variant` namespaces a second composer (the station's fixtures) without moving the
-    reel's entries. `compose_bundle` keeps that composer's own semantics.
+    The key binds the day, its resolved capture or measured input, the engine and probes
+    contents, the style, `strict`, `variant`, the desks choice and which pictures this run
+    could not serve. A cache file answers only when `read_valid_bundle` validates its bundle
+    and frame plans against the expected frame ids. `compose_bundle` keeps a second
+    composer's own semantics.
     """
-    corpus_sha = file_sha256(corpus_dir / f"{day}.json")
-    overlay = measured_overlay(measured_dir, day)
-    overlay_sha = file_sha256(overlay) if overlay is not None else None
-    key = input_key(
-        day=day,
-        engine_sha=f"{engine_sha}:{variant}" if variant else engine_sha,
-        corpus_sha256=corpus_sha,
-        overlay_sha256=overlay_sha,
+    entry_input = resolve_day_input(day, corpus_dir, measured_dir)
+    key = bundle_input_key(
+        entry_input,
+        engine_sha=engine_sha,
         style_sha256_value=style_hash,
         desks=desks,
+        strict=strict,
+        variant=variant,
         cannot_serve=cannot_serve,
     )
     entry = cache_dir / key
     bundle_path = entry / f"{day}.json"
     if bundle_path.is_file():
-        bundle = json.loads(bundle_path.read_text())
-        intact = all(
-            frame["plan"] is None or (entry / f"{day}-{frame['frame']['frame_id']}.json").is_file()
-            for frame in bundle["frames"]
-        )
-        if intact:
+        frames = expected_frames
+        if frames is None:
+            frames = tuple(frame.frame_id for frame in load_style().frames)
+        bundle = read_valid_bundle(entry, day, expected_frames=frames)
+        if bundle is not None:
             return {
                 "day": day,
                 "bundle": bundle,
-                "corpus_sha256": corpus_sha,
-                "overlay_sha256": overlay_sha,
+                "corpus_sha256": entry_input.corpus_sha256,
+                "overlay_sha256": entry_input.overlay_sha256,
                 "timings": {},
                 "pages": {
                     frame["frame"]["frame_id"]: len(frame["plan"]["pages"]) if frame["plan"] else 0
@@ -267,21 +236,31 @@ def _cached_once(
         result = {
             "day": day,
             "bundle": bundle,
-            "corpus_sha256": corpus_sha,
-            "overlay_sha256": overlay_sha,
+            "corpus_sha256": entry_input.corpus_sha256,
+            "overlay_sha256": entry_input.overlay_sha256,
             "timings": {},
             "pages": {
                 frame["frame"]["frame_id"]: len(frame["plan"]["pages"]) if frame["plan"] else 0
                 for frame in bundle["frames"]
             },
         }
-    result.update(
-        {
-            "input_key": key,
-            "bundle_sha256": write_bundle(entry, result)["bundle_sha256"],
-            "cache_hit": False,
-        }
-    )
+    if resolve_day_input(day, corpus_dir, measured_dir) == entry_input:
+        result.update(
+            {
+                "input_key": key,
+                "bundle_sha256": write_bundle(entry, result)["bundle_sha256"],
+                "cache_hit": False,
+            }
+        )
+    else:
+        payload = json.dumps(result["bundle"], ensure_ascii=False, separators=(",", ":")) + "\n"
+        result.update(
+            {
+                "input_key": key,
+                "bundle_sha256": hashlib.sha256(payload.encode()).hexdigest(),
+                "cache_hit": False,
+            }
+        )
     return result
 
 
@@ -300,93 +279,79 @@ def compose_one(
     `restyle` changes the loaded style before it composes (a parameter test: change only data, and
     the paper changes). It is never part of the cache key, so a restyled day is never cached.
     """
-    corpus = corpus_dir / f"{day}.json"
-    if not corpus.is_file():
-        raise FileNotFoundError(f"no corpus day {day!r} at {corpus}")
-    overlay = measured_dir / f"{day}.json" if measured_dir.is_dir() else None
-    if overlay is not None and not overlay.is_file():
-        overlay = None
-    corpus_sha = file_sha256(corpus)
-    overlay_sha = file_sha256(overlay) if overlay is not None else None
-
-    # The station keeps its measured dir in a module constant. Set it in this worker only,
-    # before its one read of the day; no product function is changed.
-    previous_measured = review.MEASURED
-    review.MEASURED = measured_dir
+    entry_input = resolve_day_input(day, corpus_dir, measured_dir)
+    corpus_sha = entry_input.corpus_sha256
+    overlay_sha = entry_input.overlay_sha256
+    t0 = time.perf_counter()
+    day_data = review.one_day_edition(day, directory=corpus_dir, desks=desks, measured=measured_dir)
+    t_edit = time.perf_counter() - t0
+    style = load_style()
+    if restyle is not None:
+        style = restyle(style)
+    if strict:
+        found = block_rows.check(style)
+        if found:
+            first = found[0]
+            raise FlowError(
+                f"the style's {first.params.get('block')} block states {first.code}: "
+                f"{dict(first.params)}. The reader draws something nobody chose."
+            )
+    cuts = cuts_for(style)
     try:
-        t0 = time.perf_counter()
-        day_data = review.one_day_edition(day, directory=corpus_dir, desks=desks)
-        t_edit = time.perf_counter() - t0
-        style = load_style()
-        if restyle is not None:
-            style = restyle(style)
-        cuts = cuts_for(style)
-        try:
-            plan_set = make_plan_set(
-                day_data.edition, cut_rule=style.body_cut, words_per_minute=238, style=style
-            )
-        except ValueError:
-            # A day with no feature has no lead to vary. The base plan is the
-            # engine's own answer; the witness will say that no route fired.
-            plan_set = None
-        composed: dict[str, float] = {}
-        original = review.compose
+        plan_set = make_plan_set(
+            day_data.edition, cut_rule=style.body_cut, words_per_minute=238, style=style
+        )
+    except ValueError:
+        plan_set = None
+    composed: dict[str, float] = {}
+    original = review.compose
 
-        def timed_compose(*args: Any, **kwargs: Any) -> Any:
-            started = time.perf_counter()
-            try:
-                # The station's dev wrapper composes the base plan. The reel gives
-                # flow the same variants and judge the production service gives it,
-                # so a route the judge chose is the page the paper actually prints.
-                kwargs["judge"] = RhythmJudge(
-                    style.judge_axes,
-                    style=style,
-                    editorial=kwargs.get("plan"),
-                    facts=kwargs.get("facts") or {},
-                )
-                kwargs["variants"] = plan_set.variants if plan_set is not None else ()
-                kwargs.setdefault("sequence_reason", sequence_reason)
-                # The one seam the composer states a run's capability on (ADR-0121 amendment 01):
-                # the station composes with the pictures this run could not serve withheld.
-                kwargs.setdefault("cannot_serve", cannot_serve)
-                # ADR-0117: the nightly states a broken edition invariant as a finding and
-                # still gives the reader his paper; tests and dev raise (strict is the default).
-                kwargs.setdefault("strict", strict)
-                return original(*args, **kwargs)
-            finally:
-                composed[str(kwargs.get("frame_id", "unknown"))] = time.perf_counter() - started
-
-        review.compose = timed_compose
+    def timed_compose(*args: Any, **kwargs: Any) -> Any:
+        started = time.perf_counter()
         try:
-            t1 = time.perf_counter()
-            bundle = review.bundle_of(
-                kind="real",
+            kwargs["judge"] = RhythmJudge(
+                style.judge_axes,
                 style=style,
-                plan=day_data.plan,
-                facts={item.item_id: item for item in day_data.pool},
-                cuts=cuts,
-                answer=None,
+                editorial=kwargs.get("plan"),
+                facts=kwargs.get("facts") or {},
             )
-            winner = next(
-                (
-                    finding.get("params", {}).get("variant")
-                    for frame in bundle["frames"]
-                    for finding in (frame.get("plan") or {}).get("findings", [])
-                    if finding.get("code") == "arrangement.chosen"
-                ),
-                None,
-            )
-            if (
-                plan_set is not None
-                and isinstance(winner, int)
-                and 0 <= winner < len(plan_set.variants)
-            ):
-                bundle["editorial"] = plan_set.variants[winner].plan.model_dump(mode="json")
-            t_frames = time.perf_counter() - t1
+            kwargs["variants"] = plan_set.variants if plan_set is not None else ()
+            kwargs.setdefault("sequence_reason", sequence_reason)
+            kwargs.setdefault("cannot_serve", cannot_serve)
+            kwargs.setdefault("strict", strict)
+            return original(*args, **kwargs)
         finally:
-            review.compose = original
+            composed[str(kwargs.get("frame_id", "unknown"))] = time.perf_counter() - started
+
+    review.compose = timed_compose
+    try:
+        t1 = time.perf_counter()
+        bundle = review.bundle_of(
+            kind="real",
+            style=style,
+            plan=day_data.plan,
+            facts={item.item_id: item for item in day_data.pool},
+            cuts=cuts,
+            answer=None,
+        )
+        winner = next(
+            (
+                finding.get("params", {}).get("variant")
+                for frame in bundle["frames"]
+                for finding in (frame.get("plan") or {}).get("findings", [])
+                if finding.get("code") == "arrangement.chosen"
+            ),
+            None,
+        )
+        if (
+            plan_set is not None
+            and isinstance(winner, int)
+            and 0 <= winner < len(plan_set.variants)
+        ):
+            bundle["editorial"] = plan_set.variants[winner].plan.model_dump(mode="json")
+        t_frames = time.perf_counter() - t1
     finally:
-        review.MEASURED = previous_measured
+        review.compose = original
 
     timings = {
         "edit": round(t_edit, 3),
@@ -420,8 +385,6 @@ def write_bundle(out_dir: Path, result: dict[str, Any]) -> dict[str, str]:
             continue
         plan = json.dumps(frame["plan"], ensure_ascii=False, separators=(",", ":")) + "\n"
         _atomic_write_text(out_dir / f"{day}-{frame_id}.json", plan)
-    # Stage timings ride beside the bundle, never inside it: `bundle_sha256` is the reel's change
-    # identity, and a timing that moves every run would make every run look changed.
     timings = result.get("timings")
     if timings:
         _atomic_write_text(
