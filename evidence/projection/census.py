@@ -74,6 +74,7 @@ CRITERION = {
 
 from evidence.projection.census_page_tools import PAGE_TOOLS as PAGE_TOOLS  # noqa: E402
 from evidence.projection.census_page_tools import PageTool as PageTool  # noqa: E402
+from evidence.projection.census_page_tools import is_consumer_record  # noqa: E402
 
 #: Stored IR each page reads: store -> regex over code (quoted literal or import, not prose).
 IR: dict[str, str] = {
@@ -568,12 +569,8 @@ def consumers(needle: str) -> dict[str, object]:
     files = str(ran.stdout).split()
     buckets: dict[str, list[str]] = {"code": [], "docs": [], "tests": [], "records": []}
     for f in files:
-        if f in (
-            "docs/projection-layer-design.md",
-            "STATE.md",
-            "scripts/tests/test_projection_census.py",
-        ) or f.startswith(("evidence/projection/", "evidence/worklogs/")):
-            continue  # census, its test/doc, mutable STATE and lane worklogs are not consumers
+        if is_consumer_record(f):
+            continue
         if f.startswith("docs/") or (f.endswith(".md") and not f.startswith("evidence/")):
             buckets["docs"].append(f)
         elif "/tests/" in f or f.startswith("scripts/tests") or "test_" in Path(f).name:

@@ -47,3 +47,19 @@ PAGE_TOOLS: dict[str, PageTool] = {
         "shape": "--json, --check, --md; reuses report_facts.py Cell/Row",
     },
 }
+
+#: Generated artifacts and mutable pages never count as a tool's consumers.
+NON_CONSUMERS = frozenset(
+    {
+        "docs/projection-layer-design.md",
+        "STATE.md",
+        "scripts/tests/test_projection_census.py",
+        "evidence/suite_green.json",
+        "evidence/precheck_obligations.json",
+        "evidence/corpus_quality.json",
+    }
+)
+
+
+def is_consumer_record(path: str) -> bool:
+    return path in NON_CONSUMERS or path.startswith(("evidence/projection/", "evidence/worklogs/"))
