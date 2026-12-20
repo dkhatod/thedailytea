@@ -261,6 +261,48 @@ def test_identity_match_handles_repeated_identical_content_without_ambiguity() -
     ]
 
 
+def test_contents_normalization_masks_every_pure_digit_line_as_a_documented_limit() -> None:
+    before = [
+        _page(
+            2,
+            [_text(0, 0, 20, 20, words="3", role="label", item="")],
+            role="contents",
+            section="contents",
+        )
+    ]
+    after = [
+        _page(
+            2,
+            [_text(0, 0, 20, 20, words="97", role="label", item="")],
+            role="contents",
+            section="contents",
+        )
+    ]
+    rows = artefact.classify_identity(before, after)
+    assert [row.kind for row in rows] == ["identical"]
+
+
+def test_contents_normalization_still_reports_a_non_digit_text_change() -> None:
+    before = [
+        _page(
+            2,
+            [_text(0, 0, 700, 120, words="News", role="body", item="")],
+            role="contents",
+            section="contents",
+        )
+    ]
+    after = [
+        _page(
+            2,
+            [_text(0, 0, 700, 120, words="World", role="body", item="")],
+            role="contents",
+            section="contents",
+        )
+    ]
+    rows = artefact.classify_identity(before, after)
+    assert [row.kind for row in rows] == ["figures_repriced"]
+
+
 def test_identity_match_reads_real_plan_fixture_and_flags_a_shift() -> None:
     demo = json.loads((SCRIPTS.parent / "backend/tests/fixtures/plan_demo.json").read_text())
     pages = demo["pages"]
