@@ -1,5 +1,7 @@
 # The work log — how the lane actually worked, in its own words
 
+**TL;DR:** run `make lane-start LANE=<lane>` first; record one `## LOG` JSONL row per command and a `## 10` tool row; finish at a clean tip with `make lane-finish LANE=<lane> BASE=<sha>`.
+
 **What this is.** Every lane writes one file at the end: `evidence/worklogs/lanes/<lane>.md`. It records the *path*, not
 the result — the recon you did before your first edit, the decisions and what decided them, the dead ends and their exact
 cost, what you could not find, what you would delete, and where you waited. The quantitative half of this system already

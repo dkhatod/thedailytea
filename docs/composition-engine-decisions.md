@@ -55,10 +55,8 @@ model and can miss paraphrases. The desk-plan integration is in `curated/editor/
 `backend/tests/test_curated_stories.py` for examples, not a production accuracy guarantee.
 
 Under [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md) (#129)
-these relationships stay distinct: a story is not a second home, no cross-source story/event
-synthesis is added in this PR, and every eligible item has one primary home per frame (the body
-including a promoted band, or More). A continuation is a typed labelled pointer, not another
-selection; guaranteed item coverage is separate from any guarantee about a boundary-aware jump.
+a story is not a second home: no cross-source story/event synthesis is added in this PR, and
+continuations are typed labelled pointers, not another selection.
 
 ## How an article ends
 
@@ -77,10 +75,8 @@ prefix; column and page flow place that prefix. An article can span pages before
    end outside the editor's offered list when settling page constraints. Do not assume every settled
    end has all the editor's preferred signals.
 5. `curated/flow/cut_trace.py` records the printed body and reasons. The first frame supplies ending
-   decisions to later frames; each frame has its own layout. A More continuation is an explicit
-   labelled pointer (a typed reference), not a second home or another selection. Guaranteed item
-   coverage — every eligible item has one primary home, the body including a band or More — is
-   separate from a guaranteed boundary-aware jump in the article reader, which is not promised.
+   decisions to later frames; each frame has its own layout. A More continuation is a typed pointer,
+   not a second home; the article reader does not promise a boundary-aware jump.
 
 The active style owns the policy values; read `curated/styles/magazine/rules.json` rather than an older
 ADR for current numbers. The accepted ADRs explain the design, but the settle code is the authority for
@@ -106,9 +102,8 @@ Model availability, budgets and source facts determine which passes run. A plan 
 that a derived picture was produced or rendered in a particular edition. ADR-0125 states the
 cut-out's item-scoped delivery boundary and the browser verification deferred by that work.
 
-Picture selection refusals are structured reasons owned by these steps and the page negotiation
-(ADR-0121); this page links the picture facts (`docs/picture-facts.md`) and owners rather than
-keeping a second catalogue of refusal codes.
+Picture selection refusals are structured reasons owned by these steps and ADR-0121; the refusal
+catalogue lives in [`picture-facts.md`](picture-facts.md).
 
 ## What confirms the result
 

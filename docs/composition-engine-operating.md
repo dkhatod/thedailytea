@@ -32,23 +32,18 @@ route reads them, and saves each asked page at the frame's own pixels
 (`scripts/page_png.py:1-22`). Flags: `--pages`, `--sections`, `--frames` (default `a4,phone`),
 `--out`, `--no-cache` (compose into a throwaway directory), `--cache`, `--port`,
 `--allow-missing-pictures`, `--fetch-pictures`. Offline by default the shooter serves only the warm
-cache; `--fetch-pictures` fetches each missing plan address with up to 2 HTTP(S) GET attempts
-(15 s timeout per attempt, so up to ~30 s for a retried URL; retries on timeout, reset, refused,
-dns, fetch-failed and HTTP 5xx), a 32 MiB cap per image, and a ceiling of 600 missing addresses per
-run (later addresses fail as `budget`). Only image content types with decodable bytes matching the
-declared image kind are cached atomically: PNG/JPEG/WebP/GIF/AVIF require magic plus Pillow
-`verify()` (a missing Pillow refuses raster bytes as `invalid-image`), and SVG requires a complete,
-well-formed XML document whose root is `svg` (no DOCTYPE/ENTITY inside the 32 MiB cap). Loopback,
-private, link-local, metadata (169.254.169.254), CGNAT, unique-local, unspecified, multicast,
-documentation and reserved addresses are refused after parsing/canonicalizing IPv4
-shorthand/octal/hex and DNS resolution; non-ASCII host labels and malformed numeric labels return
-`invalid-url` before IDNA/DNS, every redirect target is revalidated through the same check, and the
-socket re-resolves and pins an allowed address on connect. Each unavailable URL is printed as
-`<name> <hash16> <cause>` (e.g. `http-404`, `http-403`, `timeout`, `content-type`, `invalid-url`,
-`invalid-image`, `too-large`, `loopback`, `metadata`, `blocked-address`, `link-local`). The page plan is never composed with missing pictures withheld: a
-truly unavailable address draws the reader's stated missing plate, is counted per page, and fails
-the run unless `--allow-missing-pictures` is stated. A CSS mask is not in that count — see
-[`composition-engine-gaps.md`](composition-engine-gaps.md).
+cache; `--fetch-pictures` fetches each missing plan address (2 HTTP(S) GET attempts at 15 s, a
+32 MiB image cap, 600-address ceiling) and caches only decodable matching bytes (PNG/JPEG/WebP/GIF/AVIF
+via magic plus Pillow `verify()`; well-formed SVG with an `svg` root and no DOCTYPE/ENTITY).
+Loopback/private/link-local/metadata/CGNAT/unique-local/unspecified/multicast/documentation/reserved
+addresses are refused after IPv4 shorthand/octal/hex canonicalization and DNS; non-ASCII host labels
+and malformed numeric labels return `invalid-url` before IDNA/DNS, each redirect is revalidated the
+same way, and the socket re-resolves and pins an allowed address on connect; bounds live in
+`scripts/edition_reel/picture_fetch.py` and its tests. Each unavailable URL prints `<name> <hash16> <cause>` (e.g.
+`http-404`, `http-403`, `timeout`, `content-type`, `invalid-url`, `invalid-image`, `too-large`,
+`loopback`, `metadata`, `blocked-address`, `link-local`). The page plan never withholds missing pictures: an unavailable address draws the reader's stated
+missing plate, is counted per page, and fails the run unless `--allow-missing-pictures` is stated. A CSS mask is not
+in that count — see [`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 ### `engine_ab.py` — the same day, twice
 
@@ -60,12 +55,12 @@ make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"
 make engine-ab ARGS="--render-only"             # rebuild the row from costs.json + changes.json
 ```
 
-It composes the day as the tree ships it (**A**), composes it again with one thing changed (**B**),
+It composes the day as the tree ships it (**A**), again with one thing changed (**B**),
 shoots every page of both through `page_png`'s own path, and writes `index.html` (pairs, highlighted
 rows, the change named with its numbers), `costs.json`, `changes.json` and `README.md` beside the
-sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder itself chose) and any
+sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder chose) and any
 **style parameter** as data (`--restyle PATH=JSON`, validated against the field's type, never a mutation of
-the shared style). Both day classes are in play because one corpus day composes into two different
+the shared style). Both day classes are in play: one corpus day composes into two different
 papers: with desks honoured `live-2026-11-16` is 30 pages at step −0.5, desk-free 42 pages at +1 — so
 no pair ever compares across them and every label states both axes.
 
@@ -73,7 +68,7 @@ Two independent readings, deliberately: each row's **kind** is read from the pla
 rules: page added, stories changed, order, type, text boxes, picture boxes, printed figures, identical) and the
 reel's `pixel_changed` row is read from the **PNG bytes**, so a page the classifier calls identical is
 checked against what the reader actually drew. The run shoots the same paper twice (the shipped
-cache, then a throwaway one) and calls it a **control**: unless those two are byte-identical, "0 pages
+cache, then a throwaway one) and calls it a **control**: unless they are byte-identical, "0 pages
 differ" says only that the shooter is self-consistent. `--expect control` (the default) fails the run
 if it is not, `--expect identical` fails it when any compared page moves, and `--expect none` records
 evidence with no verdict. A picture missing from the warm cache is named with its page and fails the
@@ -91,19 +86,18 @@ costs the same 65 and moves seven, so *the saving is the walk, not the step*. A 
 critic's own geometry and states, per page and per paper: **foot** (the empty page under the last
 flow box, `measured_slack`), **air** (the sum of the positive gaps *inside* each column, with the
 gap at a column's top and the page's foot both excluded) and **hole** (the largest such gap, with
-the two primitives it stands between). The owner's ruling turned on exactly this distinction, and
+the two primitives it stands between). The owner's ruling turned on this distinction, and
 [the table below](#set-11-reconciled) is the row it is made of. `--render-only` rebuilds the
 index and the README from `costs.json` and `changes.json` alone — no composition, no shooting, no
 measurement — and prints each pair's `foot · air · hole` row beside its `pages differ`, so a lane
-quotes that line instead of re-deriving the geometry:
+quotes that line instead of re-deriving geometry:
 
 ```
 pair    desks honoured · 30 pages at step -0.5 vs a ladder pinned to +1 (a step it did not choose): 7 of 30 pages differ
 space   A 1800 · 10324 · 492   B 1819 · 10287 · 492   (foot · air · hole px)
 ```
 
-`--out` defaults to **the checkout the owner reads**, not the directory the script happens to sit
-in: from a linked worktree it resolves the main checkout through `git rev-parse --git-common-dir`,
+`--out` defaults to **the checkout the owner reads**, not the script directory: from a linked worktree it resolves the main checkout through `git rev-parse --git-common-dir`,
 because a worktree's `harness-local/` is a private, gitignored copy where an index nobody opens
 lands. `AB_OUT=<dir>` moves it.
 
@@ -119,104 +113,59 @@ make bench ARGS="--dry-run"                      # validate the pool, create no 
 It times the composer (`work_tick` → `ComposeService.compose`) on a **throwaway** database
 `dailytea_bench_<pid>` (created, migrated by `scripts/migrate.py`, dropped unless `--keep`) seeded
 from the frozen pool `harness-local/performance/bench/pool.sql` (gitignored; `--freeze-pool`
-copies the profile's sources, profile, items and item_versions from the dev DB in a read-only
-transaction, no secrets — the `users` row is a placeholder, see below — and no network on the
-bench run). `profile_item_seen` is cleared and `next_compose_at` parked ten years out before
-every issue (null lets `schedule_due` seed a slot and enqueue an ingest that steals the tick's
-single claim); `TDT_TELEMETRY_DIR` points at `/tmp/bench/perf` so
-bench spans never reach the lake or `compose-stages` (no `bench` label exists: job ids are
-decimal).
+copies the 16-source dev paper's sources, profile, items and item_versions read-only, with no
+secrets — placeholder user identity and digest — and re-freeze after schema or profile changes).
+Before every issue `profile_item_seen` is cleared and `next_compose_at` parked +3650 days; bench
+spans go to `/tmp/bench/perf` so they never reach the lake or `compose-stages`.
 
-**The clock is pinned to the pool, never raw wall time.** `load_pool` ages articles by
-`published_at` and `event` items against the clock, and the composer reads the worker tick's
-`now` (`worker.py:220`) for the edition date, freshness and the close. The pool's `snapshot_at`
-header is the newest `fetched_at` it holds (the day the material was live), and the bench pins
-the tick's `now` to it, so a pool copied from a dev DB that last fetched days ago prints the
-day it was live and two runs on different days print the same paper. (Re-dating timestamps by
-`run_now - snapshot_at` to the wall clock instead was measured flaky: two runs 15 minutes apart
-moved every `page_plan` digest and issue 1's `edition_items` hash, because a shift across a
-local-midnight boundary moves `age_days`.) A pool with no `snapshot_at` header is refused.
+**The clock is pinned to the pool, never raw wall time.** The bench pins the tick's `now` to the
+pool's `snapshot_at` header (the newest `fetched_at` it holds, refused when absent), so the same
+pool prints the same paper any day; `scripts/probes/compose_bench.py`'s docstring owns
+the measured deviations (including why re-dating by wall time was flaky).
 
 **Flake control:** one warm-up plus `--n` measured issues (default 5), **median** compose span,
-never the mean; one bench per run; a **5 % band** (`band()`). `make bench ARGS="--record"` writes
-`harness/perf/bench.json` with `schema: tdt.bench.v2`, `compose_ms` per issue, `compose_p50_ms`,
-the eight `families` rows (a stage the tree does not record — lane A's `compose.<family>` spans —
-is written `measured: false` with the reason, never a zero or a guessed share; a measured row is
-`{measured, n, median_ms, share_pct}`, and `share_pct` is **100 × family median / compose
-median**, one decimal — `reports_sql/families.py`'s own arithmetic, so the pin's share and the
-lake's share are one number; families are nested phases, not a partition, so shares can add past
-100 %), `edition_items` (`sha256` of the printed rows in order, `rows`,
-`per_issue_sha256`), `page_plan` (`normalized_bytes`, `sha256`, `per_issue_sha256` — the plan
-with `edition_id` and edition-derived `cut_id`s replaced by content digests so equality is the
-paper's), `pool_sha`, `pool`, `n`, `warmup`, `commit`, **`profile`, `workers`, `cores`** and no
-clock-derived field at all (the run's `wall_s` lives in the per-run JSON only). `profile` is the
-capacity profile the run was on (`laptop-shared`, `laptop-solo`, `ci`); `workers` is the width
-the `auto` worker knob resolved to under that rung — every core, capped by the profile's
-`max_njobs`, the same resolution `pytest -n auto` gets — and `cores` is what it started from.
-`validate_record` refuses a record missing `n`, `pool_sha`, `profile` or `workers`, so the pin can
-never compare a hole across machines. The committed record is the input to C's pin
-(`scripts/perf_baseline.json` mirrors these keys: `compose_p50_ms`, family `share_pct`s,
-`pool_sha`, `n`, `profile`, `workers`); a changed `pool_sha` means **not comparable**, never green.
-The per-run file `harness-local/performance/bench/<label>.json` also carries the per-issue detail
-and the wall time.
+one bench per run, a **5 % band**. `--record` writes `harness/perf/bench.json`
+(`schema: tdt.bench.v2`): per-issue `compose_ms`/`compose_p50_ms`; eight `families` rows
+(`measured: false` with reason when unrecorded, `share_pct = 100 × family median / compose median`,
+one decimal, nested phases may sum past 100 %); `edition_items` and `page_plan` digests
+(`rows`/`normalized_bytes` are issue N, with `per_issue_sha256`); `pool_sha`, `pool`, `n`,
+`warmup`, `commit`, `profile`, `workers`, `cores`, and no clock-derived field (`wall_s` stays in
+the per-run JSON). `profile` is the capacity rung; `workers` is resolved `auto` width under it
+and `cores` what it started from. `validate_record` refuses a missing `n`, `pool_sha`, `profile`
+or `workers`; a changed `pool_sha` means **not comparable**, never green.
+`scripts/perf_baseline.json` mirrors the keys C's pin reads; per-issue detail and wall time are in
+`harness-local/performance/bench/<label>.json`.
 
-**What the record's page-side numbers are, said where they are read.** `edition_items.rows` and
-`page_plan.normalized_bytes` are the **last** measured issue's, not a sum or a mean:
-`per_issue_sha256` carries every issue's digest beside them, and a gate that compares `rows` is
-comparing issue N.
-
-**Measured deviations from the design (§1b), kept because they were measured:** the clock is
-pinned to the pool's `snapshot_at`, so the re-date delta is zero and `redate_sql` is a no-op in a
-bench run (exercised pure in `test_compose_bench.py`); `next_compose_at` is parked **+3650 days**
-before every issue rather than set to null (null let `schedule_due` seed a next slot and enqueue
-an ingest whose id won the tick's single claim, leaving the bench's own compose pending). Both
-are in `scripts/probes/compose_bench.py`'s docstring, which owns them.
-
-**The frozen pool carries no credential.** `--freeze-pool` reads the `users` row for its identity
-columns only (`id, timezone, role, onboarded_at` — never `username`, never `password_hash`) and
-emits a placeholder name (`tdt_bench_pool`) and a placeholder digest (`!`) that no verifier
-accepts, so the pool's `no secrets` claim is literal (`compose_bench_pool.USER_COLUMNS`).
-`pool.sql` is gitignored; re-freeze it after this change (delete the old one first — the pool
-changes with the tree's schema and with the profile's material).
-
-**Refusals (exit 2, `NOT MEASURED`):** no frozen pool (prints the exact `--freeze-pool`
-command); a pool without `snapshot_at`; `--record` with `n < 5`; and recording a summary missing
-`n`, `pool_sha`, `profile` or `workers`. It decides nothing about the tree — the answer is the
-JSON and the table — and it cannot see: frontend render time, or a difference the page-side hash
-does not carry (findings and scores are not in the `edition_items` hash).
+**Refusals (exit 2, `NOT MEASURED`):** no frozen pool (prints the exact `--freeze-pool` command);
+a pool without `snapshot_at`; `--record` with `n < 5`; and recording a summary missing `n`,
+`pool_sha`, `profile` or `workers`. It decides nothing about the tree — the answer is the JSON and
+the table — and it cannot see frontend render time, or a difference the page-side hash does not
+carry (findings and scores are not in the `edition_items` hash).
 
 ### The walk's speed levers (compose-walk-speed-1, 17 Dec 2026)
 
 A compose request keeps one `MeasureMemo` (`backend/app/curated/runtime/memo.py`) for its frames:
-content-keyed composes, exact identity-keyed block/brief/band measures, one
-`Candidate.identity()` per distinct printed shape, a bounded per-process facts memo, and a
-bounded identity memo on `state_breaks`. The measured stores are true LRUs (oldest entry
-dropped at `MAX_MEASURED`, never a whole-store clear). The content-keyed block render memo
-and the pour prefix cache trialled in `compose-prefix-cache-1` were **dropped**: the paired
-bench failed the decision rule (median paired per-issue delta +270.5 ms, 3 of 5 issues
-regressing), so the tree keeps only the proven non-performance parts below. The critic's
-`axis_findings` runs once per frame on the paper that prints (inside
-`settle_winner`, before the walk's trace) and a hand-drawn frame's colophon is appended once, on
-the settled paper. Independent trials (scale steps, fill rungs, axis trials, editor alternates)
-fan out through `backend/app/curated/runtime/fanout.py` over forked copies of the warm worker process,
-collected in the walk's order and reaped in `finally`; a child answers within `RECV_TIMEOUT_S`
-(`TimeoutError`) and no child outlives the parent (daemons). Width cannot move the printed
-paper (`test_curated_flow_fanout.py::test_width_invariance_is_an_invariant_for_the_walk`, widths
-1/2/4/8 identical bytes). Width resolves explicit > `TDT_COMPOSE_WORKERS` >
-`Settings.compose_workers` (a value in `.env`) > the capacity profile's rung
-(`harness/harness.toml`). Peak RSS per worker is measured on the frozen bench pool
-(`pool_sha 3227f638`, 17 Dec 2026, widths 1/2/4/8, n=1 warm issue, 50 ms poll): parent
-428–469 MB, a fan-out child 297–302 MB at widths 2/4/8 (so the 8-worker cap bounds the product);
-data in `records/studies/data/compose-prefix-cache-1/c5_rss.json`. The measured ladder and
-proofs live in `records/studies/compose-walk-10x-2026-12-17.md`; the bench is unchanged.
+content-keyed composes, identity-keyed block/brief/band measures, one `Candidate.identity()` per
+distinct printed shape, and bounded per-process facts and `state_breaks` memos (true LRUs). The
+`compose-prefix-cache-1` render/prefix caches were **dropped** (paired bench median +270.5 ms,
+3 of 5 regressing), so only proven parts remain. The critic's `axis_findings` runs once per frame
+on the paper that prints (inside `settle_winner`), and a hand-drawn frame's colophon is appended
+once. Independent trials (scale steps, fill rungs, axis trials, editor alternates) fan out through
+`backend/app/curated/runtime/fanout.py` over forked warm worker copies, collected in walk order and
+reaped in `finally`; a child answers within `RECV_TIMEOUT_S` and none outlives the parent. Width
+cannot move the printed paper (`test_curated_flow_fanout.py::test_width_invariance_is_an_invariant_for_the_walk`,
+widths 1/2/4/8 identical) and resolves explicit > `TDT_COMPOSE_WORKERS` >
+`Settings.compose_workers` > the capacity rung (`harness/harness.toml`). Peak RSS on the frozen
+bench pool (`pool_sha 3227f638`, 17 Dec 2026, widths 1/2/4/8): parent 428–469 MB, a fan-out child
+297–302 MB (the 8-worker cap bounds the product); data in
+`records/studies/data/compose-prefix-cache-1/c5_rss.json` and
+`records/studies/compose-walk-10x-2026-12-17.md`.
 
-**Anytime guard (`book.compose(..., deadline_s=...)`).** `flow/budget.py` carries an internal
-deadline for one compose call. It is checked only at loop heads — a walk step, a settle pass,
-a fill-ladder window start (and never inside a started fill window, so R10 holds: a below-target
-rung kept by a window is never a mid-scan cut) — and a stop states one structured
-`layout.budget_expired {stage, steps}` reason per stopped stage, with the best whole paper
-completed so far. With no deadline (or one not reached) the result is byte-identical to the
-full search; `test_curated_budget.py` pins both the identity and the forced-budget reason.
+**Anytime guard (`book.compose(..., deadline_s=...)`).** `flow/budget.py` checks an internal
+deadline only at loop heads (a walk step, a settle pass, a fill-ladder window start, never inside a
+started fill window so R10 holds). A stop states one structured `layout.budget_expired {stage, steps}`
+reason per stopped stage with the best whole paper so far; with no deadline (or one not reached)
+the result is byte-identical to the full search (`test_curated_budget.py` pins both).
 
 ### Set 11, reconciled
 
@@ -342,16 +291,7 @@ Playwright `@smoke` subset on a pull request, and the full verification — the 
 Vitest and the CI-eligible Playwright suite — nightly (`nightly.yml`); the files `testIgnore` drops
 (reader, gestures, page geometry) stay local-only by design.
 
-On this tip `make verify-docs` (BASE defaults to `origin/main`) is red on findings that are
-pre-existing and not yours — read the finding before assuming your diff made it. Measured at
-`c0ca5ef29`: the seam check's `uv run lint-imports` breaks *the curated flow pours with the
-typesetter only* (`app.curated.flow` imports `app.curated.styles`); `uv run harness/bin/harness.py
-scrub` prints 6 home-path findings, all in `evidence/worklogs/lanes/` and
-`scripts/tests/test_arm_trace.py`; and `uv run pytest harness/tests -q` is 1 failed, 1087 passed,
-1 skipped — `test_product_facts.py::test_the_product_fact_count_only_falls`
-(`harness/bin/tdt_test_visibility` 99 occurrences against a pin of 96). The other steps
-(`check_doc_citations`, `adr_index --check`, `harness_docs`, `vocab`) pass.
-
-The suite is not all green on this tip. The known red tests, with node ids and the reason each is
-expected, are listed in [`composition-engine-gaps.md`](composition-engine-gaps.md) under GAP-09. Do
-not treat a red there as your regression, and do not fix it in a lane that does not own it.
+`make verify-docs` (BASE defaults to `origin/main`) can report pre-existing findings; read the
+finding before attributing a red to your diff. Known red tests, node ids and their expected reasons
+are listed in [`composition-engine-gaps.md`](composition-engine-gaps.md) under GAP-09. Do not treat
+a listed red as your regression, and do not fix one in a lane that does not own it.
