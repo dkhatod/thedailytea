@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1149,
-  "inline": 1528,
+  "shared": 1150,
+  "inline": 1527,
   "total": 2677
  },
  "concepts": [
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 214,
+   "consumers": 215,
    "lines": 9
   },
   {
@@ -2038,6 +2038,16 @@
    "lines": 3
   },
   {
+   "name": "desk_for",
+   "kind": "function",
+   "path": "backend/app/curated/editor/desks.py",
+   "symbol": "desk_for",
+   "area": "backend/curated",
+   "purpose": "Return the item's desk and the one rule that chose it.",
+   "consumers": 10,
+   "lines": 82
+  },
+  {
    "name": "visible_share",
    "kind": "function",
    "path": "backend/app/curated/contracts/type_ground.py",
@@ -2086,16 +2096,6 @@
    "purpose": "One mark in a shape primitive's own box: a path, a circle, an arc or a polygon.",
    "consumers": 9,
    "lines": 65
-  },
-  {
-   "name": "desk_for",
-   "kind": "function",
-   "path": "backend/app/curated/editor/desks.py",
-   "symbol": "desk_for",
-   "area": "backend/curated",
-   "purpose": "Return the item's desk and the one rule that chose it.",
-   "consumers": 9,
-   "lines": 82
   },
   {
    "name": "has_still",
@@ -5846,6 +5846,16 @@
    "purpose": "The printed features back in the selector's shape, for the lead emitter.",
    "consumers": 2,
    "lines": 13
+  },
+  {
+   "name": "_real_pool",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "_real_pool",
+   "area": "backend/curated",
+   "purpose": "One captured day's items as facts, the same way the corpus's test builds them.",
+   "consumers": 2,
+   "lines": 9
   },
   {
    "name": "_text_colour",
