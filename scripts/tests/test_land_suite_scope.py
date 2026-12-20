@@ -302,10 +302,13 @@ def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: 
         assert "corpus_skipped" in audit.findings[0].why
 
 
-def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_corpus_present(
+def test_suite_check_is_silent_and_accepts_a_fresh_clone_receipt_with_corpus_present(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A fresh-clone green receipt says the corpus skips; a corpus-present tree accepts it."""
+    """The receipt check is silent and accepts a fresh-clone receipt on both trees.
+
+    `run_suite` owns the printed corpus-skip line; `suite_green` only records its audit finding.
+    """
     root = _repo(tmp_path)
     receipt = root / land_check.RECEIPT
     good = {
@@ -323,10 +326,8 @@ def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_c
     audit = tip_audit.Audit()
     land_check.suite_green(audit, root)
     assert [one.state for one in audit.findings] == [tip_audit.OK], audit.findings
-    assert (
-        "land-suite: 197 corpus-guarded test(s) skipped (private corpus absent)"
-        " — curation table not measured here"
-    ) in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == "", captured
 
     present = _repo(tmp_path / "present")
     corpus = present / "harness-local" / "corpus" / "real"
@@ -351,10 +352,8 @@ def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_c
     accepted = tip_audit.Audit()
     land_check.suite_green(accepted, present)
     assert [one.state for one in accepted.findings] == [tip_audit.OK], accepted.findings
-    assert (
-        "land-suite: 197 corpus-guarded test(s) skipped (private corpus absent)"
-        " — curation table not measured here"
-    ) in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == "", captured
 
 
 def _fake_observed(code: int, run_id: str = "run-1"):

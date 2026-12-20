@@ -2302,7 +2302,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 694,
+      "lines": 692,
       "callers": {
         "make": [
           "land-check",
@@ -2331,7 +2331,8 @@
           "scripts/tests/test_land_suite_selection.py",
           "scripts/tests/test_land_train.py",
           "scripts/tests/test_landing_obligations.py",
-          "scripts/tests/test_landing_receipt_evidence.py"
+          "scripts/tests/test_landing_receipt_evidence.py",
+          "scripts/tests/test_suite_green_stdout.py"
         ],
         "docs": [
           "docs/decisions.md",
@@ -2445,7 +2446,8 @@
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_land_suite_selection.py",
           "scripts/tests/test_landing_obligations.py",
-          "scripts/tests/test_landing_receipt_evidence.py"
+          "scripts/tests/test_landing_receipt_evidence.py",
+          "scripts/tests/test_suite_green_stdout.py"
         ],
         "docs": [
           "docs/harness/LANDING.md"
@@ -2508,7 +2510,8 @@
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_land_suite_selection.py",
           "scripts/tests/test_landing_obligations.py",
-          "scripts/tests/test_landing_receipt_evidence.py"
+          "scripts/tests/test_landing_receipt_evidence.py",
+          "scripts/tests/test_suite_green_stdout.py"
         ],
         "docs": [],
         "ci": []
@@ -5050,6 +5053,7 @@
           "scripts/tests/test_land_suite_scope.py",
           "scripts/tests/test_landing_obligations.py",
           "scripts/tests/test_landing_receipt_evidence.py",
+          "scripts/tests/test_suite_green_stdout.py",
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",
@@ -5650,6 +5654,7 @@
         ],
         "scripts": [],
         "tests": [
+          "scripts/tests/test_suite_green_stdout.py",
           "scripts/tests/test_view.py",
           "scripts/tests/test_view_claims.py",
           "scripts/tests/test_view_failures.py"
