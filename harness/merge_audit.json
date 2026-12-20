@@ -469,7 +469,7 @@
       "branch": "lane/curated-band-gap-fill-1-pass3",
       "path": "backend/tests/page_compositions_baseline.json",
       "hunk": 1,
-      "why": "Conflict resolved to one tracked baseline writer (backend/tests/page_compositions_baseline.py) and a baseline re-measured on the combined watching-native-title + band-gap material; the lane's pre-watching baseline blob is superseded by the merged-tree oracle pins.",
+      "why": "Conflict kept watching's baseline blob; re-pinned with the tracked writer (backend/tests/page_compositions_baseline.py --write) on the merged watching-native-title + band-gap tree: 7 non-composed pages moved per night (cover#1 contents#1 news#1 body#3 news#11 body#16/17 or body#17/18), computed matching band's baseline on band-affected pages and watching's on watching pages; band's pre-watching baseline blob is superseded.",
       "date": "2026-12-20"
     },
     {
