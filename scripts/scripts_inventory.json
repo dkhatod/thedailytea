@@ -4458,7 +4458,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_scratch_cleanup.py"
       },
-      "last_change": "2026-12-20"
+      "last_change": null
     },
     "scripts_inventory": {
       "role": "gate",
