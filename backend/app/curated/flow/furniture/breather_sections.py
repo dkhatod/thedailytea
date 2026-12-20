@@ -2,25 +2,33 @@
 
 from __future__ import annotations
 
+from ..block_parts import Part
 from ..section_types import Section
 
 OPENER = "opener"
 
 
-def opener_page(section: Section) -> Section | None:
-    """The next article's own head on a page of its own (owner decision 17).
+def split_head(section: Section) -> tuple[tuple[Part, ...], tuple[Part, ...]]:
+    mast = tuple(
+        part
+        for part in section.head
+        if str(getattr(part, "group_id", "") or "").startswith("desk:")
+    )
+    own = tuple(part for part in section.head if part not in mast)
+    return own, mast
 
-    The whole head MOVES here: the article keeps its body and prints no head again, so every
-    word on the page is the article's own and prints once. The block is the one the article
-    already built (`article-head`, or a story's plate head), never a second vocabulary.
-    """
+
+def opener_page(section: Section) -> Section | None:
     if not section.head or not section.features:
+        return None
+    own, _mast = split_head(section)
+    if not own:
         return None
     return Section(
         name=OPENER,
         section_id=OPENER,
         items=(),
-        head=tuple(section.head),
+        head=own,
         features=tuple(section.features),
         starts_page=True,
         air=True,

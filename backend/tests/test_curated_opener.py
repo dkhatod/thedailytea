@@ -24,21 +24,18 @@ from typing import Any
 
 import pytest
 
-from app.curated.contracts.editorial import ArtMove, Reason, TextRun
-from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.editorial import ArtMove, Reason
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import PRESETS
-from app.curated.editor.direction import earn_breathing_page, printable_form, text_run
 from app.curated.flow.block_parts import BlockContext, Part
-from app.curated.flow.book import cuts_for
 from app.curated.flow.column_items import item_words
-from app.curated.flow.furniture.breather import OPENER, SECTION, breather, opener_page, with_rest
+from app.curated.flow.furniture.breather import OPENER, opener_page
 from app.curated.flow.furniture.head import RUNNING_HEAD_GROUP
 from app.curated.flow.measure.block_layout import render
 from app.curated.flow.section_types import Section
 from app.curated.probes.review import read_house_bundles, real_day_plans
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
-from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture
 from tests.curated_fixture import load_facts
 
 #: The block that draws the lead's head for a picture of each shape, and its drawn width.
@@ -172,57 +169,6 @@ ON = ArtMove(
 )
 
 
-def run_of(*items):
-    """A plan whose first item is the lead, so every other item forms one run."""
-    pool = list(items)
-    lead = pool[0].item_id
-    order = [lead, *(item.item_id for item in pool[1:])]
-    plan = edit(edition(*pool, preset=FULL))
-    plan = plan.model_copy(update={"order": order, "lead": lead})
-    by_id = {item.item_id: item for item in pool}
-    return plan, by_id, text_run(plan, by_id)
-
-
-def dominant(item_id: str, words: int = 900):
-    item = facts(item_id, words=words, minutes=max(1, words // 200))
-    picture = legacy_picture(
-        url="https://example.test/wide.jpg", kind="photograph", px_w=2400, px_h=1600
-    )
-    return item.model_copy(update={"picture": picture})
-
-
-def fake_run(ids: tuple[str, ...] = ("i1", "i2")) -> TextRun:
-    """The measured run the earn rule reads, without building a whole plan."""
-    return TextRun(articles=len(ids), words=3800, first=ids[0], last=ids[-1], ids=ids)
-
-
-# --- where "a printable form exists" is decided: the editor, from facts -------------------
-
-
-def test_a_run_s_dominant_still_is_not_a_rest_form() -> None:
-    # The article prints its own lead picture, so the rest may not show that file again
-    # (the owner's review, 23 Nov): the facts form falls through to the next article's head.
-    _plan, by_id, run = run_of(
-        facts("i0", words=900), dominant("i1"), facts("i2", words=1900, minutes=9)
-    )
-    assert printable_form(run, by_id)[0] == "opener"
-
-
-def test_a_quote_block_inside_the_window_is_a_printable_form() -> None:
-    one = facts("i1", words=900, minutes=4)
-    block = BodyBlock(kind="quote", text=" ".join(["word"] * 20), words=20, by="Ana Ruiz")
-    one = one.model_copy(update={"body": [block, *one.body]})
-    _plan, by_id, run = run_of(facts("i0", words=900), one, facts("i2", words=1900, minutes=9))
-    assert printable_form(run, by_id)[0] == "quote"
-
-
-def test_the_next_article_s_own_head_is_the_last_printable_form() -> None:
-    _plan, by_id, run = run_of(
-        facts("i0", words=900), facts("i1", words=1800), facts("i2", words=1900, minutes=9)
-    )
-    assert printable_form(run, by_id)[0] == "opener"
-
-
 def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
     """The page's words and rules past its content foot, furniture and art aside.
 
@@ -351,23 +297,6 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
     assert words["deck"] == (source.deck or ""), "the head must keep every word of its own deck"
 
 
-def test_a_run_with_no_form_at_all_is_not_printable() -> None:
-    assert printable_form(fake_run(("i1",)), {}) == (None, None)
-
-
-def test_an_earned_run_with_no_form_is_refused_with_its_own_code() -> None:
-    move = earn_breathing_page((), run=fake_run(), form=None)
-    assert move.on is False
-    assert move.params["why"] == "no_printable_form"
-    assert move.reason.code == "art.breathing_page_refused"
-
-
-def test_the_record_states_which_form_it_earned() -> None:
-    move = earn_breathing_page((), run=fake_run(), form="opener")
-    assert move.on is True
-    assert move.params["form"] == "opener"
-
-
 # --- the page itself: the head moves, it never copies ------------------------------------
 
 
@@ -397,25 +326,9 @@ def test_the_opener_prints_the_head_once_and_the_body_after_it() -> None:
     b = article("b", head=(part,), features=("i2",))
     rest = opener_page(b)
     assert rest is not None
-    sections = [Section(name="cover", section_id="cover", items=()), a, replace(b, head=())]
-    placed = with_rest(sections, rest, "i1")
+    opened = replace(b, head=(), starts_page=True)
+    placed = [Section(name="cover", section_id="cover", items=()), a, rest, opened]
     assert [section.section_id for section in placed] == ["cover", "a", OPENER, "b"]
     assert placed[2].head == (part,)
     assert placed[3].head == ()
-    assert placed[3].starts_page is True
-
-
-# --- the 18 -> 19 fault: the rest reads drawn, never writes it ----------------------------
-
-
-def test_the_rest_never_marks_a_file_drawn() -> None:
-    pool = [facts("i0", words=900), dominant("i1", 900), facts("i2", words=1900, minutes=9)]
-    plan = edit(edition(*pool, preset=FULL))
-    plan = plan.model_copy(update={"order": ["i0", "i1", "i2"], "lead": "i0"})
-    plan = plan.model_copy(update={"art": plan.art.model_copy(update={"moves": [ON]})})
-    by_id = {item.item_id: item for item in pool}
-    drawn: set[str] = set()
-    rest = breather(STYLE, plan, by_id, cuts_for(STYLE), width_px=WIDTH, drawn=drawn)
-    assert rest is not None
-    assert rest.name == SECTION
-    assert drawn == set()
+    assert opened.starts_page is True

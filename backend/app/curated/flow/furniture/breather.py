@@ -1,198 +1,54 @@
-"""The edition's one page of air: a rest the editor earned, printed as a page (§2c).
-
-The editor decides THAT the day needs a rest and states the cause and its slot in `plan.art`;
-this module decides WHAT the page prints and where it sits. It prints one picture from the
-rest's own run, or one of that run's own quotes when no still is left, never both and never any
-body text: a page of air with text on it is a page of text (amendment 11 §2c, the owner's
-bold-moves sheet, move C).
-
-The page's words are the paper's own furniture — the air label — and the source's own caption,
-credit and quote. Nothing here writes a sentence.
-"""
+"""The edition's one page of air, owned by the editor's decision and placed at a proven seam."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import replace
 
-from app.curated.contracts.editorial import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS, EditorialPlan, TextRun
-from app.curated.contracts.facts import BodyBlock, ItemFacts, can_dominate
-from app.curated.contracts.picture_facts import of
+from app.curated.contracts.common import JsonScalar
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.pacing import DENSE_SECTION_ITEMS, TEXT_RUN_WORDS
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..block_parts import BleedEdge, Slots
 from ..column_items import block_item, item_words, picture_aspect
 from ..columns import Item
-from ..exhibit import src_key
-from ..section_types import Built, Section
+from ..section_types import Built, Section, Sections
+from .breather_evidence import (
+    _desk_assignments,
+    _desk_counts,
+    _desk_span,
+    _head_offer,
+    _offers,
+    _param_text,
+    _param_uint,
+    _picture_keys,
+    _place_after,
+    _primary_ids,
+    _printed_body_words,
+    _reason,
+    _refusal,
+    _rows_eligible,
+    _run_sound,
+    _text_prefix,
+    _unprinted,
+)
 from .breather_sections import OPENER as OPENER
-from .breather_sections import opener_page
+from .breather_sections import opener_page, split_head
 
-#: The block a picture rest prints, and the block a quote rest prints: one each, in the style.
 PLATE = "breather-plate"
-QUOTE = "breather-quote"
-#: The section's own name and id, for the plan's page.
 SECTION = "breather"
 
 
-def breather(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    *,
-    width_px: int,
-    type_scale: TypeScale | None = None,
-    drawn: set[str] | None = None,
-    page_px: tuple[int, int] | None = None,
-    trim_px: tuple[int, int, int] | None = None,
-) -> Section | None:
-    """The one page of air this edition earned, or None when it earned none.
-
-    `drawn` is the edition's registry of picture addresses already printed: the rest never
-    shows a file twice. It is read, never written: the rest is built after every section it
-    could dedupe, so a write here would only poison the composer's next trial build.
-    """
-    move = next((one for one in plan.art.moves if one.code == "breathing_page"), None)
-    if move is None or not move.on:
-        return None
-    run = plan.text_run
-    if run is None or len(run.ids) < 2:
-        return None
-    air = air_label(style, plan, move.params)
-    item = rest_item(style, run, facts, width_px, cuts, air, type_scale, drawn, page_px, trim_px)
-    if item is None:
-        return None
-    return Section(
-        name=SECTION,
-        section_id=SECTION,
-        items=(item,),
-        head=(),
-        starts_page=True,
-        air=True,
-        stream=False,
-    )
-
-
-def air_label(style: Style, plan: EditorialPlan, params: Mapping[str, object]) -> str:
-    """The one line over the rest, from the style's own words and the sections it names."""
-    before = desk_name(plan, str(params.get("slot") or ""))
-    if params.get("because") == "rows":
-        after = desk_name(plan, str(params.get("after") or ""))
-        if not after:
-            # A half-labelled template is a cut-off phrase on the page. A rest
-            # with only one named desk states that desk, not a broken sentence.
-            return style.labels.get("air.run", "A rest in {section}").replace(
-                "{section}", before or style.labels.get("air.section", "")
-            )
-        rows = style.labels.get("air.rows", "")
-        return (
-            rows.replace("{before}", before)
-            .replace("{after}", after)
-            .replace(" · one page of air", "")
-        )
-    return style.labels.get("air.run", "{section}").replace(
-        "{section}",
-        desk_name(plan, str(params.get("slot") or "")) or style.labels.get("air.section", ""),
-    )
-
-
-def desk_name(plan: EditorialPlan, key: str) -> str:
-    """The printed name of the desk an item or a section belongs to, or ""."""
-    for desk in plan.desks:
-        if desk.desk_id == key or key in desk.item_ids:
-            return desk.name
-    return ""
-
-
-def rest_item(
-    style: Style,
-    run: TextRun,
-    facts: Mapping[str, ItemFacts],
-    width_px: int,
-    cuts: Mapping[str, Cut],
-    air: str,
-    type_scale: TypeScale | None,
-    drawn: set[str] | None,
-    page_px: tuple[int, int] | None = None,
-    trim_px: tuple[int, int, int] | None = None,
-) -> Item | None:
-    """The rest's one block: the run's biggest unprinted still, else its own quote.
-
-    `page_px` is the page's content measure and height. When it is stated, the plate runs the
-    measure and stops where it would take more than `beat.rest_plate_share` of the height: the
-    page negotiates with the still (a portrait narrows, a landscape spans), where it used to
-    print every plate at one column's width and leave two-thirds of the page empty.
-    """
-    # Read only: the rest is built after every section it could dedupe, so a write to the
-    # registry here can only poison the composer's next trial build (the 18 -> 19 fault).
-    taken = set(drawn or ())
-    plate = best_picture(run.ids, facts, taken)
-    if plate is not None:
-        item_id, item_facts = plate
-        values = {**item_words(style, item_facts), "air": air}
-        wide = plate_width(style, item_facts, width_px, page_px)
-        item = block_item(
-            style,
-            PLATE,
-            values,
-            wide,
-            cuts,
-            item=item_facts,
-            item_id=item_id,
-            group_id=f"air:{item_id}",
-            type_scale=type_scale,
-        )
-        # The plate sits on the page's own centre line: a rest is the one page that is
-        # composed about its middle, not set flush to the column it used to take.
-        if trim_px is not None and bleeds(style, item_facts, page_px, trim_px):
-            return bled(style, item, item_facts, values, cuts, type_scale, trim_px, page_px)
-        shift = ((page_px[0] if page_px else wide) - wide) // 2
-        if shift > 0:
-            item = replace(
-                item, parts=tuple(replace(part, x_px=part.x_px + shift) for part in item.parts)
-            )
-        return item
-    quoted = best_quote(run, facts)
-    if quoted is None:
-        return None
-    item_id, item_facts, block = quoted
-    values = {
-        **item_words(style, item_facts),
-        "air": air,
-        "block.text": block.text,
-        "block.by": block.by or item_facts.creator.name,
-    }
-    quoted_item = block_item(
-        style,
-        QUOTE,
-        values,
-        width_px,
-        cuts,
-        item=item_facts,
-        item_id=item_id,
-        group_id=f"air:{item_id}",
-        block_index=item_facts.body.index(block),
-        type_scale=type_scale,
-    )
-    # A sheet page sets its phrase about the middle too. The plate has always been composed
-    # this way ("a rest is the one page that is composed about its middle"); the quote never
-    # was, so 2 Dec's phrase sat at the head edge and left two thirds of its sheet empty
-    # (0, 125 on an 1123 px sheet after the desk split took both dominating stills).
-    if (
-        page_px is not None
-        and trim_px is not None
-        and style.beat is not None
-        and SECTION in style.beat.sheet_sections
-    ):
-        move = max(0, (page_px[1] - quoted_item.height_px) // 2)
-        if move:
-            quoted_item = replace(
-                quoted_item,
-                parts=tuple(replace(one, y_px=one.y_px + move) for one in quoted_item.parts),
-            )
-    return quoted_item
+def plate_width(
+    style: Style, item: ItemFacts, width_px: int, page_px: tuple[int, int] | None
+) -> int:
+    aspect = picture_aspect(item)
+    if page_px is None or style.beat is None or aspect <= 0:
+        return width_px
+    measure, height = page_px
+    return max(width_px, min(measure, int(height * style.beat.rest_plate_share * aspect)))
 
 
 def bleeds(
@@ -201,9 +57,6 @@ def bleeds(
     page_px: tuple[int, int] | None,
     trim_px: tuple[int, int, int] | None,
 ) -> bool:
-    """Whether the still runs to the trim: it is wide enough that, edge to edge, it still stops
-    inside `beat.rest_plate_bleed_share` of the page (the page negotiates; a portrait keeps
-    its air)."""
     aspect = picture_aspect(item)
     if page_px is None or trim_px is None or style.beat is None or aspect <= 0:
         return False
@@ -220,13 +73,6 @@ def bled(
     trim_px: tuple[int, int, int],
     page_px: tuple[int, int] | None = None,
 ) -> Item:
-    """The plate drawn at the trim's width, its words kept at the measure.
-
-    The block is built twice: once at the measure (the words) and once at the trim (the
-    picture, so the rendition holds the wider box). The measured picture replaces the narrow
-    one, starts at the page's left edge, and the parts under it move down by the height it
-    gained. Only the picture breaks the margin; the type keeps the column the reader knows.
-    """
     trim, _, top = trim_px
     wide = block_item(
         style,
@@ -245,11 +91,6 @@ def bled(
         return item
     delta = new.height_px - old.height_px
     total = item.height_px + delta
-    # A sheet page (`beat.sheet_sections`) prints no running head, so the plate owns the whole
-    # sheet. A plate and its words that fill the sheet (`page_fill_min`) lift to the head edge;
-    # one that leaves air hangs in the middle of the sheet, a band of picture with the paper
-    # above and below it. The sides are claimed (`write.claim_bleed`); the lift is the block's,
-    # because a picture keeps its own rectangle (`shot_fit`): a taller box would only letterbox it.
     edges: tuple[BleedEdge, ...] = ("left", "right")
     move = 0
     if SECTION in style.beat.sheet_sections and page_px is not None:  # type: ignore[union-attr]
@@ -270,138 +111,7 @@ def bled(
     return replace(item, parts=parts, height_px=total)
 
 
-def plate_width(
-    style: Style, item: ItemFacts, width_px: int, page_px: tuple[int, int] | None
-) -> int:
-    """The widest the still may draw: the measure, or less when its height would pass the share."""
-    aspect = picture_aspect(item)
-    if page_px is None or style.beat is None or aspect <= 0:
-        return width_px
-    measure, height = page_px
-    return max(width_px, min(measure, int(height * style.beat.rest_plate_share * aspect)))
-
-
-def best_picture(
-    candidates: Sequence[str], facts: Mapping[str, ItemFacts], drawn: set[str]
-) -> tuple[str, ItemFacts] | None:
-    """The biggest still of the run that the paper has not printed yet, or None.
-
-    Biggest by its measured pixels, so the page shows the photograph that can hold it, and
-    only a picture that can dominate a page is offered at all (`can_dominate`). The item id
-    breaks a tie, so the same run of material chooses the same still twice.
-    """
-    best: tuple[tuple[int, float, str], str, ItemFacts] | None = None
-    for item_id in candidates:
-        item = facts.get(item_id)
-        picture = item.picture if item is not None else None
-        if (
-            item is None
-            or picture is None
-            or not picture.url
-            or of(picture).affordance.refusal == "missing_file"
-        ):
-            continue
-        if src_key(picture.url) in drawn:
-            continue
-        if not can_dominate(picture):
-            # A still that cannot hold a page is not a page of air: it is a strip with a
-            # hole under it, which Judge1 counted as an empty band (routing #5).
-            continue
-        rank = (
-            (of(picture).capacity.px_w or 0) * (of(picture).capacity.px_h or 0),
-            picture_aspect(item),
-            item_id,
-        )
-        if best is None or rank > best[0]:
-            best = (rank, item_id, item)
-    return (best[1], best[2]) if best is not None else None
-
-
-def best_quote(
-    run: TextRun, facts: Mapping[str, ItemFacts]
-) -> tuple[str, ItemFacts, BodyBlock] | None:
-    """The run's first quote block the page can set whole, or None.
-
-    The window is the one the quote spread already states (§2d): three lines is a phrase, six
-    is body text at display size. Reading order decides, so the rest is deterministic.
-    """
-    for item_id in run.ids:
-        item = facts.get(item_id)
-        if item is None:
-            continue
-        for block in item.body:
-            if block.kind != "quote":
-                continue
-            words = block.words if block.words is not None else len(block.text.split())
-            if QUOTE_MIN_WORDS <= words <= QUOTE_MAX_WORDS:
-                return (item_id, item, block)
-    return None
-
-
-def prints(section: Section) -> set[str]:
-    """Every item id a section prints: its features, its items and the pairs they name."""
-    ids = set(section.features)
-    for item in section.items:
-        item_id = getattr(item, "item_id", None)
-        if item_id:
-            ids.add(str(item_id))
-        group = getattr(item, "group_id", None) or ""
-        if group:
-            ids.add(group)
-    return ids
-
-
-def slot_index(sections: Sequence[Section], slot: str) -> int | None:
-    """Where the record's slot prints: the section's own id, name, desk or a printed item."""
-    found = None
-    for at, section in enumerate(sections):
-        if slot and (section.section_id == slot or section.name == slot or section.desk_id == slot):
-            found = at
-            continue
-        if slot and slot in prints(section):
-            found = at
-    return found
-
-
-def printed_files(sections: Sequence[Section], facts: Mapping[str, ItemFacts]) -> set[str]:
-    """Every picture address the edition's sections already print, by their items.
-
-    The rest may not show a file twice (the owner's review of the breathing page, 23 Nov).
-    The sections are built before the rest, so this set is the honest answer to "is it
-    unprinted", and reading it never changes a page.
-    """
-    used: set[str] = set()
-    for section in sections:
-        for item_id in prints(section):
-            item = facts.get(item_id)
-            picture = item.picture if item is not None else None
-            key = src_key(picture.url) if picture is not None else ""
-            if key:
-                used.add(key)
-    return used
-
-
-def with_rest(sections: Sequence[Section], rest: Section | None, slot: str) -> list[Section]:
-    """The edition's sections with the rest placed after the wall it answers.
-
-    `slot` is the item or section the record names. The rest is never the first section and
-    never the last: the opening is the paper's and More closes it (amendment 11 §2c). When the
-    slot names no section the rest is dropped rather than guessed at, and the day prints its
-    paper without air. The section after the rest opens its own page: the rest is the whole of
-    its page, and a head that prints under it would make it a page of text.
-    """
-    if rest is None or len(sections) < 3:
-        return list(sections)
-    index = slot_index(sections, slot)
-    if index is None or index >= len(sections) - 1:
-        return list(sections)
-    after = replace(sections[index + 1], starts_page=True)
-    rest = replace(rest, desk_id=sections[index].desk_id)
-    return [*sections[: index + 1], rest, after, *sections[index + 2 :]]
-
-
 def _page_px(state: Built) -> tuple[int, int] | None:
-    """The frame's content measure and height, or None when the frame is not in the style."""
     frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
     if frame is None:
         return None
@@ -409,44 +119,329 @@ def _page_px(state: Built) -> tuple[int, int] | None:
 
 
 def _trim_px(state: Built) -> tuple[int, int, int] | None:
-    """The frame's trim width, left and top margins: where a bleed starts and how far it runs."""
     frame = next((one for one in state.style.frames if one.frame_id == state.frame_id), None)
     return None if frame is None else (frame.width_px, frame.margin_left_px, frame.margin_top_px)
 
 
-def arc(state: Built) -> list[Section]:
-    """The edition's sections with its one earned page of air, when it earned one (§2c).
+def rest_item(
+    style: Style,
+    item_id: str,
+    item: ItemFacts,
+    cuts: Mapping[str, Cut],
+    *,
+    width_px: int,
+    type_scale: TypeScale | None = None,
+    page_px: tuple[int, int] | None = None,
+    trim_px: tuple[int, int, int] | None = None,
+) -> Item:
+    values = item_words(style, item)
+    wide = plate_width(style, item, width_px, page_px)
+    plate = block_item(
+        style,
+        PLATE,
+        values,
+        wide,
+        cuts,
+        item=item,
+        item_id=item_id,
+        group_id=f"air:{item_id}",
+        type_scale=type_scale,
+    )
+    if trim_px is not None and bleeds(style, item, page_px, trim_px):
+        return bled(style, plate, item, values, cuts, type_scale, trim_px, page_px)
+    shift = ((page_px[0] if page_px else wide) - wide) // 2
+    if shift > 0:
+        plate = replace(
+            plate, parts=tuple(replace(part, x_px=part.x_px + shift) for part in plate.parts)
+        )
+    return plate
 
-    The editor states the wall, its slot and the form the facts allow. The still/quote rest
-    sits after the section the slot names, as the mockup's C page does. When the run has
-    neither, the next article of the run OPENS a page of its own (decision 17): its own head
-    moves there and its body follows, so the reader meets the next feature the way a magazine
-    opens one. A day that earned no rest gets its sections back unchanged.
-    """
-    sections = list(state.sections)
-    move = next((one for one in state.plan.art.moves if one.code == "breathing_page"), None)
-    slot = str((move.params if move is not None else {}).get("slot") or "")
-    rest = breather(
+
+def _rest_section(state: Built, item_id: str, item: ItemFacts) -> Section:
+    plate = rest_item(
         state.style,
-        state.plan,
-        state.facts,
+        item_id,
+        item,
         state.cuts,
         width_px=state.column_width,
         type_scale=state.type_scale,
-        drawn=printed_files(sections, state.facts) | set(state.drawn),
         page_px=_page_px(state),
         trim_px=_trim_px(state),
     )
-    if rest is not None:
-        return with_rest(sections, rest, slot)
+    return Section(
+        name=SECTION,
+        section_id=SECTION,
+        items=(plate,),
+        head=(),
+        starts_page=True,
+        air=True,
+        stream=False,
+    )
+
+
+def _rows_arc(
+    state: Built, sections: list[Section], params: Mapping[str, JsonScalar], slot: str, form: object
+) -> Sections:
+    if form != "still":
+        return _refusal(state, sections, "invalid_permission", because="rows", slot=slot)
+    before = _param_uint(params.get("before"))
+    after = _param_uint(params.get("after"))
+    if before is None or after is None:
+        return _refusal(state, sections, "invalid_permission", because="rows", slot=slot)
+    desks = state.plan.desks
+    found = [index for index, desk in enumerate(desks) if desk.desk_id == slot]
+    if len(found) != 1:
+        return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
+    index = found[0]
+    if index + 1 >= len(desks):
+        return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
+    left, right = desks[index], desks[index + 1]
+    if (
+        not left.desk_id
+        or not right.desk_id
+        or left.desk_id == right.desk_id
+        or [desk.desk_id for desk in desks].count(left.desk_id) != 1
+        or [desk.desk_id for desk in desks].count(right.desk_id) != 1
+    ):
+        return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
+    planned_before, planned_after = _desk_counts(left), _desk_counts(right)
+    if (
+        planned_before < DENSE_SECTION_ITEMS
+        or planned_after < DENSE_SECTION_ITEMS
+        or before != planned_before
+        or after != planned_after
+    ):
+        return _refusal(
+            state,
+            sections,
+            "density",
+            because="rows",
+            slot=slot,
+            before=planned_before,
+            after=planned_after,
+        )
+    left_span = _desk_span(sections, left.desk_id)
+    right_span = _desk_span(sections, right.desk_id)
+    if left_span is None or right_span is None:
+        return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
+    left_start, left_end = left_span
+    right_start, right_end = right_span
+    if right_start != left_end + 1:
+        return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
+    left_ids: set[str] = set()
+    for section in sections[left_start : left_end + 1]:
+        left_ids |= _primary_ids(section)
+    right_ids: set[str] = set()
+    for section in sections[right_start : right_end + 1]:
+        right_ids |= _primary_ids(section)
+    if len(left_ids) < DENSE_SECTION_ITEMS or len(right_ids) < DENSE_SECTION_ITEMS:
+        return _refusal(
+            state,
+            sections,
+            "density",
+            because="rows",
+            slot=slot,
+            before=len(left_ids),
+            after=len(right_ids),
+        )
+    assigned = _desk_assignments(state.plan)
+    eligible: list[str] = []
+    for item_id in _rows_eligible(state.plan, left, right, state.plan.text_run):
+        owners = assigned.get(item_id, set())
+        if len(owners) != 1:
+            continue
+        owner = next(iter(owners))
+        span_ids = left_ids if owner == left.desk_id else right_ids
+        if item_id in span_ids:
+            eligible.append(item_id)
+    lawful, _blocked = _offers(eligible, state.facts)
+    remaining = _unprinted(lawful, state.facts, _picture_keys(sections, state.drawn))
+    if not remaining:
+        return _refusal(
+            state,
+            sections,
+            "spent_art",
+            because="rows",
+            slot=slot,
+            before=len(left_ids),
+            after=len(right_ids),
+            available=0,
+        )
+    still_id = remaining[0]
+    rest = _rest_section(state, still_id, state.facts[still_id])
+    placed = _place_after(sections, rest, left_end, left.desk_id)
+    reason = _reason(
+        "art.breathing_page",
+        {
+            "frame": state.frame_id,
+            "because": "rows",
+            "slot": slot,
+            "before": len(left_ids),
+            "after": len(right_ids),
+            "form": "still",
+            "item": still_id,
+        },
+    )
+    return Sections(placed, [reason])
+
+
+def _text_arc(
+    state: Built, sections: list[Section], params: Mapping[str, JsonScalar], slot: str, form: object
+) -> Sections:
+    if form not in (None, "still", "opener"):
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
     run = state.plan.text_run
-    if run is None or len(run.ids) < 2:
-        return sections
-    index = slot_index(sections, run.ids[1])
-    if index is None or index == 0:
-        return sections
-    rest = opener_page(sections[index])
-    if rest is None:
-        return sections
-    opened = replace(sections[index], head=(), starts_page=True)
-    return [*sections[:index], rest, opened, *sections[index + 1 :]]
+    if run is None or len(run.ids) < 2 or len(set(run.ids)) != len(run.ids):
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
+    if run.first != run.ids[0] or run.last != run.ids[-1] or run.articles != len(run.ids):
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
+    if (
+        slot != run.first
+        or params.get("articles") != run.articles
+        or params.get("words") != run.words
+    ):
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
+    if not _run_sound(run, state.facts):
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
+    if run.articles < 2 or run.words < TEXT_RUN_WORDS:
+        return _refusal(
+            state,
+            sections,
+            "density",
+            because="text_run",
+            slot=slot,
+            articles=run.articles,
+            words=run.words,
+            need_words=TEXT_RUN_WORDS,
+        )
+    lawful, _blocked = _offers(run.ids, state.facts)
+    head, _blocked_head = _head_offer(run, state.facts)
+    if lawful and head is not None:
+        expected_form: str | None = None
+    elif lawful:
+        expected_form = "still"
+    elif head is not None:
+        expected_form = "opener"
+    else:
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
+    if form != expected_form:
+        return _refusal(state, sections, "invalid_permission", because="text_run", slot=slot)
+    found = _text_prefix(state.plan, state.facts, sections, run)
+    if found is None:
+        return _refusal(
+            state, sections, "lost_neighbor", because="text_run", slot=slot, available=0
+        )
+    start, prefix, prefix_sections = found
+    actual_words = _printed_body_words(prefix_sections, prefix)
+    if len(prefix) < 2:
+        if start + 1 >= len(sections) or sections[start + 1].features != (run.ids[1],):
+            return _refusal(
+                state,
+                sections,
+                "lost_neighbor",
+                because="text_run",
+                slot=slot,
+                available=0,
+            )
+        return _refusal(
+            state,
+            sections,
+            "density",
+            because="text_run",
+            slot=slot,
+            articles=len(prefix),
+            words=actual_words,
+            need_words=TEXT_RUN_WORDS,
+        )
+    if actual_words < TEXT_RUN_WORDS:
+        return _refusal(
+            state,
+            sections,
+            "density",
+            because="text_run",
+            slot=slot,
+            articles=len(prefix),
+            words=actual_words,
+            need_words=TEXT_RUN_WORDS,
+        )
+    still_lawful, _still_blocked = _offers(prefix, state.facts)
+    printed = _picture_keys(sections, state.drawn)
+    remaining = _unprinted(still_lawful, state.facts, printed)
+    permit_still = expected_form in (None, "still")
+    permit_head = expected_form in (None, "opener")
+    if permit_still and remaining:
+        still_id = remaining[0]
+        rest = _rest_section(state, still_id, state.facts[still_id])
+        placed = _place_after(sections, rest, start, sections[start].desk_id)
+        reason = _reason(
+            "art.breathing_page",
+            {
+                "frame": state.frame_id,
+                "because": "text_run",
+                "slot": slot,
+                "articles": len(prefix),
+                "words": actual_words,
+                "form": "still",
+                "item": still_id,
+            },
+        )
+        return Sections(placed, [reason])
+    if not permit_head:
+        return _refusal(
+            state,
+            sections,
+            "spent_art",
+            because="text_run",
+            slot=slot,
+            available=0,
+        )
+    target_index = start + 1
+    target = sections[target_index]
+    _own, mast = split_head(target)
+    opener = opener_page(target)
+    if opener is None:
+        return _refusal(
+            state,
+            sections,
+            "inseparable_head",
+            because="text_run",
+            slot=slot,
+            available=0,
+        )
+    opened = replace(target, head=mast, starts_page=True)
+    placed = [*sections[:target_index], opener, opened, *sections[target_index + 1 :]]
+    reason = _reason(
+        "art.breathing_page",
+        {
+            "frame": state.frame_id,
+            "because": "text_run",
+            "slot": slot,
+            "articles": len(prefix),
+            "words": actual_words,
+            "form": "opener",
+            "item": run.ids[1],
+        },
+    )
+    return Sections(placed, [reason])
+
+
+def arc(state: Built) -> Sections:
+    sections = list(state.sections)
+    move = next((one for one in state.plan.art.moves if one.code == "breathing_page"), None)
+    if move is None or not move.on:
+        return Sections(sections)
+    params = move.params
+    because = _param_text(params.get("because"))
+    slot = _param_text(params.get("slot"))
+    if state.plan.art.print_safe:
+        return _refusal(state, sections, "print_safe", because=because, slot=slot)
+    if state.plan.kind == "rundown":
+        return _refusal(state, sections, "rundown", because=because, slot=slot)
+    if because not in ("rows", "text_run") or not slot:
+        return _refusal(state, sections, "invalid_permission", because=because, slot=slot)
+    form = params.get("form")
+    if form is not None and form not in ("still", "opener"):
+        return _refusal(state, sections, "invalid_permission", because=because, slot=slot)
+    if because == "rows":
+        return _rows_arc(state, sections, params, slot, form)
+    return _text_arc(state, sections, params, slot, form)
