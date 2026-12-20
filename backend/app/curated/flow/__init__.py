@@ -9,7 +9,7 @@ the reader draws and breaks nothing.
 from __future__ import annotations
 
 from .book import compose, cuts_for
-from .placement_errors import FlowError
 from .lead_section import compose_lead
+from .placement_errors import FlowError
 
 __all__ = ["FlowError", "compose", "compose_lead", "cuts_for"]

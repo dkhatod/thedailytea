@@ -6,9 +6,9 @@ from collections.abc import Iterator, Sequence
 from dataclasses import replace
 
 from .block_parts import Part
-from .placement_errors import FlowError
 from .measure.block_layout import height_of
 from .page_primitives import _pixel
+from .placement_errors import FlowError
 
 
 def head_pages(

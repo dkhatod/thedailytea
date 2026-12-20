@@ -11,8 +11,8 @@ repository (`pyproject.toml`, "The curated facts import only the contracts").
 
 from __future__ import annotations
 
+from .adapter_types import Draft, FactsError, StoredVersion
 from .adapters import ADAPTERS
 from .build import build_facts
-from .adapter_types import Draft, FactsError, StoredVersion
 
 __all__ = ["ADAPTERS", "Draft", "FactsError", "StoredVersion", "build_facts"]

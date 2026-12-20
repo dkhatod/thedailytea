@@ -25,8 +25,8 @@ from ..reading import (
     sentences,
     words_of,
 )
-from .rule_finding import Context, RuleRow, _row
 from .membership_once import once as once
+from .rule_finding import Context, RuleRow, _row
 
 #: Page kit §5a: a picture in a column is the column's width, and narrower than this share
 #: of it is only lawful when words share its lines.

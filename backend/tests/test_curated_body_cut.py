@@ -259,7 +259,7 @@ def test_head_and_tail_state_the_same_body_minutes() -> None:
     """A cut's head and tail read the same keyed body figure, not the frame's atom total."""
     from app.curated.flow import column_items
 
-    head = getattr(pieces, "printed_length", None)
+    head = getattr(column_items, "printed_length", None)
     assert head is not None
     ledger = Ledger(
         numbers={

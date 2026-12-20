@@ -22,9 +22,9 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 
 from .block_parts import Part
+from .makeup_row import MAX_BRIEF_LINES
 from .measure.block_layout import height_of
 from .page_templates import BRIEF_BLOCK, Spine, Zone
-from .makeup_row import MAX_BRIEF_LINES
 
 #: The air a spine's short column may leave under its own foot before the band is a hole
 #: (§15 rule 14a). A horizontal band padded its short cell with a rule at the band's foot and

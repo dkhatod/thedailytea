@@ -32,8 +32,8 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.contracts.type_ground import visible_share
 from app.curated.typeset import Cut
 
-from .placement_errors import FlowError
 from .furniture.closing import panel_reserve
+from .placement_errors import FlowError
 from .plan_assemble import Edition
 from .pour.pour import pour
 from .route_item_pages import RecipeResult, fresh_sections

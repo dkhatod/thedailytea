@@ -14,8 +14,8 @@ from dataclasses import replace
 
 from app.curated.contracts.facts import BodyBlock
 
-from ..shape_facts import declared, procedure
 from ..adapter_types import Draft, StoredVersion
+from ..shape_facts import declared, procedure
 from ..words import count_words
 from .feed import feed_draft
 

@@ -15,13 +15,13 @@ from app.curated.contracts.common import Reason
 
 from .. import paging
 from ..block_parts import Part
+from ..column_items import gap
 from ..columns import Item, need, spans_columns
 from ..crown import CrownedFiller
-from ..placement_errors import FlowError
 from ..head_split import head_pages
 from ..measure.block_layout import height_of
 from ..page_primitives import head_primitives, rule_primitive
-from ..column_items import gap
+from ..placement_errors import FlowError
 from ..section_types import Section
 from ..tempo import TEMPO_YIELD, held_over
 from .pour_membership import _rows_left

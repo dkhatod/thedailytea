@@ -15,9 +15,9 @@ from app.curated.typeset import Cut
 
 from ..runtime import memo as memo_mod
 from .block_parts import BlockContext, Part
-from .placement_errors import FlowError
 from .measure.block_layout import TYPE_LEAD_PREFIX, _opened, render_primitives
 from .measure.leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
+from .placement_errors import FlowError
 
 
 @fit_lead_head

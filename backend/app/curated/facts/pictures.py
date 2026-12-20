@@ -587,7 +587,7 @@ def video_still(payload: Any, video: Any) -> Picture | None:
     states none keeps the four documented forms at the video id its address already names.
     """
     image = lead_picture(payload)
-    stated = image.facts.picture_sizes if image is not None else ()
+    stated = image.facts.renditions if image is not None else ()
     if image is not None and _is_sixteen_by_nine(image):
         return image.model_copy(
             update={

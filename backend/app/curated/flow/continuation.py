@@ -25,9 +25,9 @@ from app.curated.contracts.style import Frame, Style
 from .composition_facts import floor_of
 from .desk_forms import desk_forms, stated_forms
 from .desk_parts import apply as apply_page_parts
-from .placement_errors import FlowError
 from .form_primitives import _lines, _text
 from .franchise_marks import franchises as _franchises
+from .placement_errors import FlowError
 from .plan_assemble import palette_for_look
 
 FURNITURE = frozenset({"credit", "folio"})

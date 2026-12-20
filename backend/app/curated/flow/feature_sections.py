@@ -23,21 +23,6 @@ from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
 from .block_parts import BlockContext, is_video
-from .columns import Item
-from .cut_trace import identity as cut_identity
-from .desk_words import head_name, lede
-from .placement_errors import FlowError
-from .exhibit import FRAMES, story_exhibit, story_head
-from .keyed import Keyed
-from .leadhead import Note, head_parts, lead_head, note_item
-from .measure.block_layout import height_of, render
-from .openers import (
-    main_ending,
-    main_opener,
-    opener_reason,
-    opener_span_px,
-)
-from .pairing import pairing_items
 from .column_items import (
     _image_item,
     block_item,
@@ -50,11 +35,26 @@ from .column_items import (
     reader_view_words,
     src_key,
 )
+from .columns import Item
+from .cut_trace import identity as cut_identity
+from .desk_words import head_name, lede
+from .exhibit import FRAMES, story_exhibit, story_head
+from .keyed import Keyed
+from .leadhead import Note, head_parts, lead_head, note_item
+from .makeup_row import preview_grid
+from .measure.block_layout import height_of, render
+from .openers import (
+    main_ending,
+    main_opener,
+    opener_reason,
+    opener_span_px,
+)
+from .pairing import pairing_items
+from .placement_errors import FlowError
 from .printed import PrintedIds
 from .printed_body import feature_body
 from .printed_body import label as cut_label
 from .returned_pairings import hand_back, return_also, return_pairing
-from .makeup_row import preview_grid
 from .section_types import (
     SECTION_ARTICLE,
     SECTION_LEAD,

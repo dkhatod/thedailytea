@@ -42,6 +42,7 @@ from app.curated.contracts.facts import (
 from app.curated.contracts.picture_facts import with_refusal
 from app.curated.contracts.shapes import Coverage
 
+from .adapter_types import Draft, FactsError, StoredVersion
 from .adapters import ADAPTERS, capabilities, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
@@ -54,7 +55,6 @@ from .page_frame import unrecoverable
 from .pictures import card_picture, is_divider_band
 from .source_names import host_of
 from .titles import creator_id, trim_title
-from .adapter_types import Draft, FactsError, StoredVersion
 from .values import text
 from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
 

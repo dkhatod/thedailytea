@@ -26,11 +26,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.curated.contracts.common import ItemKind
+from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.body import Body, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.clean import prose
 from app.curated.facts.pictures import lead_picture
-from app.curated.facts.adapter_types import Draft, StoredVersion
 from app.curated.facts.values import mapping, positive, text
 
 #: The envelope types the contract already carries, and the kind each one prints as.

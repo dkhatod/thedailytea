@@ -13,8 +13,8 @@ from collections.abc import Sequence
 from .. import plate
 from ..block_parts import Part
 from ..columns import Item
-from ..placement_errors import FlowError
 from ..page_primitives import head_primitives, rule_primitive
+from ..placement_errors import FlowError
 from .pour_state import (
     FILLER_MAX_ROWS,
     FILLER_MIN_ROOM_PX,

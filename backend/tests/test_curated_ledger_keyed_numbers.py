@@ -14,8 +14,8 @@ import pytest
 
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.printed_ledger import number_disagrees
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow import cuts_for
 from app.curated.flow.block_parts import fill
 from app.curated.flow.exhibit import FRAMES, Exhibit, story_head

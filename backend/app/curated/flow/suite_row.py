@@ -19,11 +19,11 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from .block_parts import ROLE_BY_TYPE, UNKNOWN_ROLE, Part
+from .column_items import block_item, item_words
 from .columns import Item
 from .exhibit import WIDE_MIN_PX, Exhibit
 from .measure.block_layout import height_of, leaves
 from .measure.fits import fit_words
-from .column_items import block_item, item_words
 
 
 def _frame_of(style: Style, width_px: int) -> Frame | None:

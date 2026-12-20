@@ -22,19 +22,19 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_parts import Part
-from .columns import Item
-from .desk_words import head_name, lede
-from .placement_errors import FlowError
-from .feature_sections import _label, _ordered, _pairing_items, _stream_of, _values, main_ending
-from .furniture.breather import arc
-from .leadhead import Note
-from .notices import Notices, NoticeSection
 from .column_items import (
     block_item,
     column_rule,
     gap,
     short_entry_block,
 )
+from .columns import Item
+from .desk_words import head_name, lede
+from .feature_sections import _label, _ordered, _pairing_items, _stream_of, _values, main_ending
+from .furniture.breather import arc
+from .leadhead import Note
+from .notices import Notices, NoticeSection
+from .placement_errors import FlowError
 from .returned_pairings import with_returned
 from .section_exhibits import stage_exhibits
 from .section_types import (

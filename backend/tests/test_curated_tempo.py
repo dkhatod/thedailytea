@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.membership import once
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow import compose
 from app.curated.flow.column_items import part_words
 from app.curated.flow.tempo import TEMPO_YIELD

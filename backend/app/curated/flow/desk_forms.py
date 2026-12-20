@@ -45,6 +45,7 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
+from .compile_form_marks import compile_form_marks
 from .desk_compositions import (
     CHOSEN,
     candidates,
@@ -52,7 +53,6 @@ from .desk_compositions import (
     offers_of,
     page_budget,
 )
-from .compile_form_marks import compile_form_marks
 from .form_material import house_night
 from .plan_assemble import palette_for_look
 
@@ -579,8 +579,8 @@ def _direction_of(
 
     A page a composition drew is a department's page, so it carries that department's marks. A
     desk no route speaks for (a second paper's shape, a style without routes) falls back to the
-    incumbent's direction, which is the paper's own hand (`flow/compile_form_marks.py::apply_form_marks`
-    states the same rule for a page no desk owns).
+    incumbent's direction, which is the paper's own hand
+    (`flow/compile_form_marks.py::apply_form_marks` states the same rule for a page no desk owns).
     """
     if editorial is None:
         return None

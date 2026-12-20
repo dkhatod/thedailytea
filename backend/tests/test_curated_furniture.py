@@ -24,7 +24,7 @@ from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
 from app.curated.flow.block_parts import BlockContext
 from app.curated.flow.book import cuts_for
-from app.curated.flow.placement_errors import FlowError
+from app.curated.flow.column_items import length_label
 from app.curated.flow.furniture import (
     Panel,
     contents_page,
@@ -39,7 +39,7 @@ from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import head, inset, print_box
 from app.curated.flow.furniture.page_words import edition_words, number_words
 from app.curated.flow.measure.block_layout import height_of, render
-from app.curated.flow.column_items import length_label
+from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -660,14 +660,14 @@ def test_a_coming_up_row_prints_its_date() -> None:
 
 
 def test_the_pages_and_the_pour_read_one_item_s_words() -> None:
-    """One home for an item's slots: `column_items.item_words`, not a partial second copy beside it."""
+    """One home for an item's slots: `column_items.item_words`, not a partial second copy."""
     from app.curated.flow import column_items
     from app.curated.flow.furniture import contents, cover, end, page_words
 
     assert cover.item_words is column_items.item_words
     assert contents.item_words is column_items.item_words
     assert end.item_words is column_items.item_words
-    assert not hasattr(words, "item_words"), "the furniture's own copy is gone"
+    assert not hasattr(page_words, "item_words"), "the furniture's own copy is gone"
 
 
 def test_the_page_inset_is_the_mockup_s_body_box() -> None:

@@ -26,9 +26,9 @@ from app.curated.contracts.page_plan import (
 )
 from app.curated.contracts.style import Style
 
-from ..page_end_band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from ..band_pool import desk_offer_ids
 from ..band_rows import more_offers, more_rows, printed_elsewhere, restate_more, strip_more_rows
+from ..page_end_band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed

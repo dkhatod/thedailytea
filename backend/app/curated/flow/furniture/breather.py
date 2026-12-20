@@ -22,9 +22,9 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..block_parts import BleedEdge, Slots
+from ..column_items import block_item, item_words, picture_aspect
 from ..columns import Item
 from ..exhibit import src_key
-from ..column_items import block_item, item_words, picture_aspect
 from ..section_types import Built, Section
 from .breather_sections import OPENER as OPENER
 from .breather_sections import opener_page

@@ -21,10 +21,10 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_parts import Part
-from .columns import Item
-from .placement_errors import FlowError
-from .keyed import Keyed
 from .column_items import block_item, item_words, length_label, part_words, short_entry_block
+from .columns import Item
+from .keyed import Keyed
+from .placement_errors import FlowError
 from .returned_pairings import GROUP_OF_KIND
 
 #: The style block that prints a pairing, by how many lines it carries (`flow.js` caps three).

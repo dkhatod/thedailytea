@@ -17,9 +17,9 @@ from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
 from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style
 
+from ..column_items import printed_length
 from ..desk_format import has_still
 from ..keyed import Keyed, joined
-from ..column_items import printed_length
 
 
 @dataclass(frozen=True)

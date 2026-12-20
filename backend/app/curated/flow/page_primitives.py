@@ -16,8 +16,8 @@ from app.curated.contracts.style import Frame
 
 from .block_parts import Part
 from .columns import Item
-from .placement_errors import FlowError
 from .pick_and_crop import shot_fit
+from .placement_errors import FlowError
 
 
 class _NoItem:

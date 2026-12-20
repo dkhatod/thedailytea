@@ -18,8 +18,8 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..block_parts import Part
-from ..desk_format import has_still
 from ..column_items import src_key
+from ..desk_format import has_still
 from .page_build import render
 
 

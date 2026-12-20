@@ -150,7 +150,7 @@ def test_form_selection_measures_the_gap_above_a_foot_band(monkeypatch) -> None:
         height = 100 if form.anchor == "foot" else 400
         return page_end_band.BandChoice(form.name, [], ("one",), height, anchor=form.anchor), ""
 
-    monkeypatch.setattr(band, "_fitted", fitted)
+    monkeypatch.setattr(page_end_band, "_fitted", fitted)
     choice, _ = _offer("a4", shape=shape)
     assert choice is not None
     assert choice.form == "tall-after"

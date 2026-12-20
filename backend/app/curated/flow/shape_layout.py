@@ -24,7 +24,6 @@ from app.curated.typeset import Cut
 from .block_parts import BlockContext, Part, Slots
 from .composition_effects import compile_effects
 from .composition_types import Scene
-from .placement_errors import FlowError
 from .measure.block_layout import RenderResult, height_of, render_primitives
 from .measure.type_column import (
     crop_findings,
@@ -38,6 +37,7 @@ from .measure.type_column import (
     scoped,
 )
 from .measure.type_ink import Backdrop, backdrop_under, readable
+from .placement_errors import FlowError
 from .plan_assemble import palette_for_look
 
 #: Room the folio needs below the lowest row, in pixels (page kit §2).

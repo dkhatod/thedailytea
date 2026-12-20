@@ -18,8 +18,8 @@ from app.curated.typeset import Cut
 
 from ..block_parts import Part
 from ..columns import Item, fill_column
-from ..placement_errors import FlowError
 from ..page_primitives import column_primitives, head_primitives
+from ..placement_errors import FlowError
 from ..plan_assemble import Edition, page_plan
 
 

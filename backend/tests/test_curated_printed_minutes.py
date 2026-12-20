@@ -10,8 +10,8 @@ import re
 
 from app.curated.contracts.editorial import format_minutes, spelled_extent, spelled_minutes
 from app.curated.critic import check
-from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.minute import decimal_minute, spelled_minute
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow.furniture.page_words import sitting_words
 from app.curated.flow.keyed import Keyed
 from app.curated.styles import load_style

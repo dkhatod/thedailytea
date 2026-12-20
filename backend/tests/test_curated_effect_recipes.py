@@ -29,8 +29,8 @@ from app.curated.editor.edition_plan import make_plan
 from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.flow.composition_effects import compile_effects
-from app.curated.flow.placement_errors import FlowError
 from app.curated.flow.measure.block_layout import render
+from app.curated.flow.placement_errors import FlowError
 from app.curated.styles import load_style, style_document
 from tests.curated_editor_fixtures import edition, facts, styled_direction
 

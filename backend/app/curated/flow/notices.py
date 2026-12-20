@@ -23,15 +23,15 @@ from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from .block_parts import BlockContext, Part, Slots
+from .column_items import block_item, item_words, length_label, src_key
 from .columns import Item
 from .desk_format import has_still
-from .placement_errors import FlowError
-from .furniture.rows import Row, wrap_row
 from .furniture.page_words import previously_words
+from .furniture.rows import Row, wrap_row
 from .leadhead import Note, note_item, rail_beside
 from .measure.block_layout import render
 from .picture_width import aspect_of
-from .column_items import block_item, item_words, length_label, src_key
+from .placement_errors import FlowError
 
 #: The section a wide notice opens, and the one an album opens (page kit §7.2).
 SECTION_NOTICES = "notices"

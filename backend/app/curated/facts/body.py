@@ -52,6 +52,7 @@ from app.curated.contracts.blocks import TableRow, without_edge_dividers
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
+from .adapter_types import FactsError
 from .body_chrome import (
     SENTENCE_END,
     backref_mark,
@@ -105,7 +106,6 @@ from .frame_signals import (
 )
 from .page_frame import frame_run, shelf_block
 from .pictures import is_divider_band, photo_key, same_photograph, sized
-from .adapter_types import FactsError
 from .words import block_words
 
 #: The block kinds a plugin may emit (ADR-0010), and the fields each one needs.

@@ -35,7 +35,6 @@ from app.curated.typeset import Cut
 
 from .block_parts import BlockContext, Part, Slots
 from .columns import Item
-from .placement_errors import FlowError
 
 # Re-exported: existing flow modules read the length labels from `pieces`.
 from .item_lengths import item_words as item_words
@@ -43,6 +42,9 @@ from .item_lengths import length_label as length_label
 from .item_lengths import printed_length as printed_length
 from .item_lengths import printed_length_of_cut as printed_length_of_cut
 from .item_lengths import reader_view_words as reader_view_words
+from .item_pictures import picture_aspect as picture_aspect
+from .item_pictures import pictures_of as pictures_of
+from .item_pictures import src_key as src_key
 from .measure.block_layout import height_of, render
 from .page_primitives import _pixel
 from .page_templates import BRIEF_BLOCK
@@ -50,9 +52,7 @@ from .page_templates import BRIEF_BLOCK
 # Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
 # from here, and two in-flight lane patches touch those modules this week (r11 merge).
 from .picture_moves import apply_treatment
-from .item_pictures import picture_aspect as picture_aspect
-from .item_pictures import pictures_of as pictures_of
-from .item_pictures import src_key as src_key
+from .placement_errors import FlowError
 from .table_part import table_items
 
 #: The style's column-item name for each kind of item the flow pours (page kit §7.3).

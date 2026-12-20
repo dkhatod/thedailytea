@@ -1,8 +1,9 @@
 """The board's route: what a shelf prints, measured once, and where the packer puts it.
 
-`flow/settle/pack_board.py` is pure — it owns no faces, pictures or page. This module is the other half:
-it reads the material (each item's own picture, its title and its blurb), measures the words at the
-widths the board may use, hands the packer a page, and turns the boxes it answers with into parts.
+`flow/settle/pack_board.py` is pure — it owns no faces, pictures or page. This module is the
+other half: it reads the material (each item's own picture, its title and its blurb),
+measures the words at the widths the board may use, hands the packer a page, and turns the
+boxes it answers with into parts.
 
 Three things make the seam thin, and each is why a second desk needs a style row and not a module:
 

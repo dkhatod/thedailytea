@@ -21,8 +21,8 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
-from ..placement_errors import FlowError
 from ..keyed import Keyed, joined, keyed
+from ..placement_errors import FlowError
 from .desk_contents import quiet, quiet_sentence
 
 #: The word before the cover's desk counts when the style states none (`cover.desks`).

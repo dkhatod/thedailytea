@@ -16,11 +16,11 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
+from .column_items import printed_length
 from .keyed import Keyed
 from .more_cuts import CutRow
 from .more_cuts import reason as cut_reason
 from .more_entries import MoreEntry
-from .column_items import printed_length
 
 
 def row(

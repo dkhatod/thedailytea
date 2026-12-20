@@ -24,9 +24,9 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..block_parts import Part
-from ..placement_errors import FlowError
 from ..keyed import Keyed
 from ..page_primitives import parts_primitives
+from ..placement_errors import FlowError
 from .page_build import render
 from .page_words import edition_words
 

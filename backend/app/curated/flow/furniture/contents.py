@@ -52,9 +52,9 @@ from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..block_parts import Part
+from ..column_items import item_words
 from ..keyed import Keyed
 from ..measure.block_layout import height_of
-from ..column_items import item_words
 from .contents_extras import extras
 from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
 from .head import head, inset

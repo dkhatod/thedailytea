@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.printed_ledger import number_disagrees
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition, facts, make_plan
 from tests.test_curated_critic_fixture import page as page_of

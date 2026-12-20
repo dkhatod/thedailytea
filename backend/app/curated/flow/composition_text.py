@@ -10,8 +10,8 @@ from app.curated.flow.block_parts import Part
 from .composition_effects import compile_effects
 from .composition_facts import token_for
 from .composition_types import Scene
-from .placement_errors import FlowError
 from .form_primitives import _text
+from .placement_errors import FlowError
 
 
 def emit(

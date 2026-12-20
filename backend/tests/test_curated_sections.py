@@ -13,8 +13,8 @@ import pytest
 from app.curated.contracts.common import BlockKind
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.flow import edition_sections
-from app.curated.flow.placement_errors import FlowError
 from app.curated.flow.column_items import body_items
+from app.curated.flow.placement_errors import FlowError
 from app.curated.flow.section_types import Section, Sections
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -119,9 +119,9 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
     episode's facts, never from a style (the owner's decision of 15 November).
     """
     from app.curated.flow.block_parts import BlockContext
+    from app.curated.flow.column_items import item_words
     from app.curated.flow.furniture.page_words import previously_words
     from app.curated.flow.measure.block_layout import render
-    from app.curated.flow.column_items import item_words
 
     facts = load_facts()
     episode = next(it for it in facts.values() if it.episode is not None and it.of is not None)

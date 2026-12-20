@@ -17,10 +17,10 @@ from app.curated.contracts.style import Frame, SectionDef, Style
 from app.curated.typeset import Cut
 
 from .block_parts import BlockContext
-from .placement_errors import FlowError
+from .column_items import body_items, item_words
 from .measure.block_layout import render
 from .pages.column_pour import Edition, place
-from .column_items import body_items, item_words
+from .placement_errors import FlowError
 from .versions import require_current_inputs
 
 

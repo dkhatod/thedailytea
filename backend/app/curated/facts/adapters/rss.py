@@ -8,8 +8,8 @@ and no video length, series or episode.
 
 from __future__ import annotations
 
-from app.curated.facts.adapters.feed import feed_draft
 from app.curated.facts.adapter_types import Draft, StoredVersion
+from app.curated.facts.adapters.feed import feed_draft
 
 PLUGIN = "rss"
 

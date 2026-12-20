@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.curated.critic.rules.rule_finding import Context
 from app.curated.critic.rules.membership import once
+from app.curated.critic.rules.rule_finding import Context
 from app.curated.flow.book import compose
 from app.curated.flow.more_entries import unprinted_pool
 from tests.curated_band_fixtures import _bands, _with_band_share, _with_spares
