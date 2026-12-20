@@ -140,8 +140,8 @@ named patterns.
 | `scripts/trial_report.py` | 697 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 580 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 502 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 400 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
-| `scripts/worktree_prune.py` | 688 | renderer | land-train, worktrees | lanes_ledger, worktrees | git worktree list + refs -> one row per worktree and its prune decision |
+| `scripts/view.py` | 417 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
+| `scripts/worktree_prune.py` | 690 | renderer | land-train, worktrees | lanes_ledger, worktrees | git worktree list + refs -> one row per worktree and its prune decision |
 
 ### one-offs (28)
 
@@ -345,12 +345,12 @@ which §5 says stay outside the layer. That was wrong in both directions. Line s
 
 | Fold item | Modules | Lines |
 |---|---:|---:|
-| View `render` functions of the 19 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 5 printer-leg views have no `render` | 19 | **878** |
+| View `render` functions of the 19 renderer-name views (incl. `test_taxonomy_report` 89, `verdict_answer` 111, `escapes` 45); the 5 printer-leg views have no `render` | 19 | **879** |
 | `test_taxonomy_report.py` non-render page formatting (whole-file fold, minus its 89 render lines already counted) | (same 1) | **479** |
 | `explain_brief.py` whole file (render 19 + dispatch 15 + overhead 28) | 1 | **62** |
 | `selftest_page.py` render (`Report` 29 + overhead stay) | 1 | **110** |
 | Tool renderers `explain.py` 214, `tip_audit.py` 19, `scorecard/__init__.py` 85 | 3 | **318** |
-| **total foldable if every `--full` is byte-identical first** | **24 distinct** | **1 847** |
+| **total foldable if every `--full` is byte-identical first** | **24 distinct** | **1 848** |
 
 Not bought: the **4 one-off page halves** (761 lines total; 198 render lines — they stay with their
 one-offs), the **4 different-things' renderers** (226 lines), and the **1107 logic lines** inside the
@@ -436,7 +436,7 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
 - **Proved here:** population 106 = 8 tool modules + 98 orphans (36 renderer + 62 printer);
   classes 24 view / 28 one-off / 46 different, `unclassified: 0`, `views_without_ir: 0`;
   the 15-view grouping; four tools' shapes and measured page bytes; 29 `--json` flags, 1
-  `--brief` flag (review evidence brief, not a page); 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1107 logic / 427 overhead); 1 847 foldable lines before byte-identity; live wall-input
+  `--brief` flag (review evidence brief, not a page); 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1107 logic / 427 overhead); 1 848 foldable lines before byte-identity; live wall-input
   membership (36 of the 106 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of

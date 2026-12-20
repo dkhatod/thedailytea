@@ -1918,7 +1918,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 400,
+   "lines": 417,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
@@ -1976,7 +1976,7 @@
     "lanes_ledger",
     "worktrees"
    ],
-   "lines": 688,
+   "lines": 690,
    "tool": "",
    "cls": "view",
    "why": "git worktree list + refs -> one row per worktree and its prune decision"
@@ -2677,7 +2677,7 @@
   "fold": {
    "views": {
     "modules": 19,
-    "render": 878
+    "render": 879
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2688,7 +2688,7 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1847,
+   "total": 1848,
    "distinct": 24,
    "page_formatting_logic": 815,
    "different_renderers": {
@@ -3366,7 +3366,7 @@
    "renderer": 36,
    "printer": 62
   },
-  "orphan_lines": 45298,
+  "orphan_lines": 45317,
   "views_without_ir": 0
  }
 }

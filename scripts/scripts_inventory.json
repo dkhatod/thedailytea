@@ -2579,7 +2579,7 @@
     "lanes_ledger": {
       "role": "library",
       "owner": "harness",
-      "lines": 551,
+      "lines": 553,
       "callers": {
         "make": [],
         "scripts": [
@@ -5529,7 +5529,7 @@
     "view": {
       "role": "view",
       "owner": "harness",
-      "lines": 400,
+      "lines": 417,
       "callers": {
         "make": [
           "view"
@@ -5743,7 +5743,7 @@
     "worktree_prune": {
       "role": null,
       "owner": null,
-      "lines": 688,
+      "lines": 690,
       "callers": {
         "make": [
           "worktrees"
