@@ -59,7 +59,7 @@
       ]
     },
     {
-      "glob": "backend/app/curated/probes/rhythm.py",
+      "glob": "backend/app/curated/probes/rhythm_report.py",
       "tests": [
         "scripts/tests/test_measure.py"
       ]
@@ -645,16 +645,16 @@
     "adr_total": 241,
     "adr_unreachable": 188,
     "documents": 713,
-    "markdown_links": 394,
+    "markdown_links": 395,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 330
+      "other": 329
     },
-    "orphan_bytes": 5079172,
-    "orphan_docs": 560,
+    "orphan_bytes": 5073147,
+    "orphan_docs": 559,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -865,7 +865,6 @@
       "docs/adr/0197-the-reader-gets-a-projected-split-precompressed-plan.md",
       "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
       "docs/adr/README.md",
-      "docs/agent-context/README.md",
       "docs/agent-context/TEMPLATE.md",
       "docs/archive/README.md",
       "docs/archive/e2-probe.md",
@@ -1217,7 +1216,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 120,
+    "reachable_from_entries": 121,
     "top_inbound": [
       {
         "inbound": 13,

@@ -18,7 +18,7 @@ One row per task; the second link is the contract or evidence.
 | Review the PostgreSQL redesign | [Architecture and proof](postgres-architecture.md) | [Reader scenarios](postgres-design.md) · proposal, not current schema |
 | Implement a database-backed feature | [Agent brief: one slice](postgres-implementation-brief.md) | [Guarantees](data-model.md) · [Seam review](extension-seams.md) |
 | Change stored data | [Data model and invariants](data-model.md) | [SQL and ER diagram](schema.md) |
-| Change a composition stage | [Composition engine](composition-engine.md) | [Decisions](composition-engine-decisions.md) · [Operating guide](composition-engine-operating.md) |
+| Change a composition stage | [Composition engine](composition-engine.md) | [Cards](agent-context/README.md#composition-cards) · [Decisions](composition-engine-decisions.md) |
 | Add a source plugin | [Plugin SDK and trust boundary](plugins.md) | [Reserved seams](extension-seams.md) |
 | Add a review gate | [Tests, CI and deployment](testing-and-deployment.md) | [Harness README](../harness/README.md) |
 | Explain a printed page | [Engine decisions](composition-engine-decisions.md) | [Trace the pipeline](#the-engine-as-built) |
