@@ -275,6 +275,35 @@ def stale_reason(claim: Claim, ttl: float) -> str | None:
     return None
 
 
+def live_holders(repo: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Cwds and branch names held by live claim rows in `repo`'s ledger."""
+    override = os.environ.get("TDTOBS_LANES_DIR", "").strip()
+    if override:
+        folder = Path(override).expanduser()
+    else:
+        ran = proc.run(
+            ("git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir")
+        )
+        if ran.code != 0:
+            return (), ()
+        folder = Path(ran.stdout.strip()) / LEDGER_NAME
+    if not folder.is_dir():
+        return (), ()
+    claims, _ = read_claims(sorted(folder.glob("*.json")))
+    paths: list[str] = []
+    branches: list[str] = []
+    for claim in claims:
+        if stale_reason(claim, DEFAULT_TTL_MIN):
+            continue
+        cwd = claim.get("cwd")
+        if isinstance(cwd, str) and cwd and cwd not in paths:
+            paths.append(cwd)
+        for name in (claim["lane"], claim.get("branch")):
+            if isinstance(name, str) and name and name not in branches:
+                branches.append(name)
+    return tuple(paths), tuple(branches)
+
+
 # why: pending lane branches are git/ref resolution beside the claim rows · scripts/lanes_ledger.py
 
 # why: a lane tip that is an ancestor of this ref has landed · scripts/lanes_ledger.py

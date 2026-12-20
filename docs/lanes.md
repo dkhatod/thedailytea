@@ -1,6 +1,6 @@
 ---
 governs: scripts/lanes.py scripts/lanes_claims.py scripts/lanes_ledger.py scripts/lanes_stale.py scripts/lanes_content.py
-verified: 2026-12-18
+verified: 2026-12-20
 ---
 
 # Lanes: who is editing what, right now
@@ -215,7 +215,9 @@ shared by every linked worktree**, because the copy that cost a lane its work mo
 trees; a claim written in a worktree has to be visible from the checkout. Nothing about the ledger is
 committed: it lives in `.git`, survives `git clean` and worktree removal, and a fresh clone starts
 empty. Outside a git checkout the tool cannot place a ledger, so `--claim` fails and `--check` says
-`free`.
+`free`. `scripts/worktree_prune.py` asks the same module (`live_holders`) for the cwds and
+branches a live claim holds, so an expired row releases its worktree and `$TDTOBS_LANES_DIR` is
+honoured there too.
 
 ## Exit codes
 

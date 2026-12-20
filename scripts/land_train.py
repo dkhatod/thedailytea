@@ -84,6 +84,7 @@ import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_stamps  # noqa: E402  # pyrefly: ignore[missing-import]
 import verdict_sources  # noqa: E402  # pyrefly: ignore[missing-import]
 import worktree_provision  # noqa: E402  # pyrefly: ignore[missing-import]
+import worktree_prune  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -108,10 +109,6 @@ DERIVED = frozenset(
     }
 )
 
-#: The lander's own state page. Every lane writes one at its tip, so 22 of the current 25 queued
-#: branches conflict on `STATE.md` the moment they join a train; the train **is** the lander, so
-#: it keeps the page (`--ours`) and writes its own at the tip. A conflict beside any other
-#: non-derived path still stops the train.
 TRAIN_OWNED = frozenset({"STATE.md"})
 STATE = "STATE.md"
 
@@ -599,6 +596,7 @@ def run(
                 flush=True,
             )
             return REFUSED
+    worktree_prune.after_land(root, tip)
     print(
         f"land-train: green — landed {len(active)} lane(s) at {tip} on {remote}/{integration} "
         f"(train tree {tree})",

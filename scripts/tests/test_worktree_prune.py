@@ -6,6 +6,7 @@ says about ancestry, cleanliness and locks, not what a mock would say.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import sys
@@ -40,6 +41,17 @@ def backdate(path: Path, hours: float = 5.0) -> None:
     os.utime(path, (old, old))
 
 
+def live_claim(lane: str, **extra: object) -> dict[str, object]:
+    row: dict[str, object] = {
+        "lane": lane,
+        "paths": ["a.txt"],
+        "started": (dt.datetime.now() - dt.timedelta(minutes=5)).isoformat(timespec="seconds"),
+        "pid": os.getpid(),
+    }
+    row.update(extra)
+    return row
+
+
 def add_worktree(repo: Path, tmp: Path, name: str, branch: str, *, merged: bool = True) -> Path:
     path = tmp / name
     git(repo, "worktree", "add", "-q", "-b", branch, str(path), BASE)
@@ -56,6 +68,7 @@ def make_fixture(tmp_path: Path) -> tuple[Path, Path, dict[str, Path]]:
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
     (repo / "a.txt").write_text("a\n", encoding="utf-8")
+    (repo / ".gitignore").write_text("ignored-held/\n.env\nharness-local/\n", encoding="utf-8")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "one")
     git(repo, "update-ref", f"refs/remotes/{BASE}", "HEAD")
@@ -115,18 +128,34 @@ def snapshot(repo: Path, paths: dict[str, Path]) -> tuple[str, str, dict[str, bo
 
 def test_the_planner_is_pure_and_protects_paths_and_current_worktree(tmp_path: Path) -> None:
     old = time.time() - 10 * 3600.0
-    protected = (str(tmp_path / "pi-bg"), str(tmp_path / "wt-lf"))
+    protected = (
+        str(tmp_path / "pi-bg"),
+        str(tmp_path / "wt-lf"),
+        str(tmp_path / "vis-preview"),
+    )
+    claimed = (str(tmp_path / "wt-claimed" / "scripts"),)
     worktrees = (
         wp.Worktree(str(tmp_path / "wt-ok"), "abc", "lane/ok", mtime=old),
         wp.Worktree(str(tmp_path / "pi-bg" / "job"), "abc", "lane/bg", mtime=old),
         wp.Worktree(str(tmp_path / "wt-lf"), "abc", "lane/lf", mtime=old),
+        wp.Worktree(str(tmp_path / "vis-preview"), "abc", "lane/vis", mtime=old),
+        wp.Worktree(str(tmp_path / "wt-claimed"), "abc", "lane/claimed", mtime=old),
         wp.Worktree(str(tmp_path / "wt-current"), "abc", "lane/cur", mtime=old),
         wp.Worktree(str(tmp_path / "wt-main"), "abc", "lane/main", mtime=old),
         wp.Worktree(str(tmp_path / "wt-back"), "abc", "main", mtime=old),
     )
     branches = {
         name: wp.BranchState(name=name, tip="abc", ahead=0, behind=0, last_commit="2026-12-16")
-        for name in ("lane/ok", "lane/bg", "lane/lf", "lane/cur", "lane/main", "main")
+        for name in (
+            "lane/ok",
+            "lane/bg",
+            "lane/lf",
+            "lane/vis",
+            "lane/claimed",
+            "lane/cur",
+            "lane/main",
+            "main",
+        )
     }
     dirty = {wt.path: () for wt in worktrees}
     kwargs = {
@@ -134,6 +163,7 @@ def test_the_planner_is_pure_and_protects_paths_and_current_worktree(tmp_path: P
         "current_path": str(tmp_path / "wt-current"),
         "now": time.time(),
         "protected_paths": protected,
+        "claimed_paths": claimed,
     }
     first = wp.plan(worktrees, branches, dirty, **kwargs)
     second = wp.plan(worktrees, branches, dirty, **kwargs)
@@ -143,6 +173,8 @@ def test_the_planner_is_pure_and_protects_paths_and_current_worktree(tmp_path: P
     for path, word in (
         (str(tmp_path / "pi-bg" / "job"), "protected: path"),
         (str(tmp_path / "wt-lf"), "protected: path"),
+        (str(tmp_path / "vis-preview"), "protected: path"),
+        (str(tmp_path / "wt-claimed"), "protected: lane claim"),
         (str(tmp_path / "wt-current"), "protected: current worktree"),
         (str(tmp_path / "wt-main"), "protected: main worktree"),
         (str(tmp_path / "wt-back"), "protected: branch main"),
@@ -248,6 +280,168 @@ def test_a_missing_base_ref_is_not_measured(
     assert wp.main(["--view"], root=repo) == 2
     assert "NOT MEASURED" in capsys.readouterr().err
     assert wp.main(["--dry-run"], root=tmp_path / "not-a-repo") == 2
+
+
+def test_a_merged_worktree_with_a_lane_claim_is_kept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    ledger = repo / ".git" / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "active.json").write_text(
+        json.dumps(
+            {
+                **live_claim("lane/merged", cwd=str(paths["merged"])),
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] protected: lane claim" in out
+    assert wp.main(["--apply", "--reviews", str(reviews)], root=repo) == 0
+    capsys.readouterr()
+    assert paths["merged"].is_dir()
+    assert "lane/merged" in git(repo, "branch", "--format=%(refname:short)")
+
+
+def test_a_claim_in_the_env_ledger_or_without_cwd_protects_its_branch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    ledger = tmp_path / "env-lanes"
+    ledger.mkdir()
+    (ledger / "active.json").write_text(
+        json.dumps(live_claim("lane/merged", cwd=str(paths["merged"]))), encoding="utf-8"
+    )
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(ledger))
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] protected: lane claim" in out
+
+    monkeypatch.delenv("TDTOBS_LANES_DIR")
+    (ledger / "active.json").write_text(json.dumps(live_claim("merged")), encoding="utf-8")
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(ledger))
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out2 = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] protected: lane claim" in out2
+
+
+def test_a_stale_claim_no_longer_protects_a_merged_worktree(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    ledger = repo / ".git" / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "old.json").write_text(
+        json.dumps(
+            live_claim(
+                "lane/merged",
+                cwd=str(paths["merged"]),
+                started="2020-01-01T00:00:00",
+                pid=999999,
+            )
+        ),
+        encoding="utf-8",
+    )
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in out
+
+
+def test_ignored_held_content_is_refused_but_known_copies_are_not(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    (paths["merged"] / ".env").write_text("SECRET=x\n", encoding="utf-8")
+    (paths["merged"] / "harness-local" / "cache").mkdir(parents=True)
+    (paths["merged"] / "harness-local" / "cache" / "x").write_text("x\n", encoding="utf-8")
+    (paths["merged"] / "ignored-held").mkdir()
+    (paths["merged"] / "ignored-held" / "held.html").write_text("<p>held</p>\n", encoding="utf-8")
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] dirty:" in out
+    assert "ignored-held" in out
+    assert wp.main(["--apply", "--reviews", str(reviews)], root=repo) == 0
+    capsys.readouterr()
+    assert paths["merged"].is_dir(), "ignored unknown content must survive"
+    assert (paths["merged"] / "ignored-held" / "held.html").read_text() == "<p>held</p>\n"
+    (paths["merged"] / "ignored-held" / "held.html").unlink()
+    (paths["merged"] / "ignored-held").rmdir()
+    backdate(paths["merged"])
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out2 = capsys.readouterr().out
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in out2
+
+
+def test_render_plan_has_no_applied_label(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    capsys.readouterr()
+    rows, error = wp._rows(
+        repo,
+        base_ref=BASE,
+        reviews_dir=reviews,
+        min_age_minutes=60,
+        now=time.time(),
+    )
+    assert error == ""
+    assert rows is not None
+    with pytest.raises(TypeError):
+        wp.render_plan(rows, applied=True)
+    text = wp.render_plan(rows)
+    assert "PLAN-REMOVE" not in text
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in text
+
+
+def test_apply_caps_and_logs_the_remaining_eligible_worktrees(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    extra = add_worktree(repo, tmp_path, "wt-merged2", "lane/merged2")
+    backdate(extra)
+    code = wp.main(["--apply", "--reviews", str(reviews), "--cap", "1"], root=repo)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    remaining = [p for p in (paths["merged"], extra) if p.is_dir()]
+    assert len(remaining) == 1, "the cap removes exactly one eligible worktree"
+    assert "CAPPED " in out and "over cap 1" in out
+    assert "plan: 2 remove" in out
+    assert "applied: 1 removed · 0 failed · 8 kept · 1 capped" in out
+
+
+def test_apply_is_idempotent_after_the_first_prune(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    assert wp.main(["--apply", "--reviews", str(reviews)], root=repo) == 0
+    capsys.readouterr()
+    before = snapshot(repo, paths)
+    assert wp.main(["--apply", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert "plan: 0 remove" in out
+    assert "applied: 0 removed · 0 failed" in out
+    assert snapshot(repo, paths) == before
+
+
+def test_prune_after_land_removes_merged_only_and_second_run_removes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    code = wp.prune_after_land(repo, base_ref="HEAD", reviews_dir=reviews, cap=5)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert not paths["merged"].exists()
+    assert paths["dirty"].is_dir() and paths["unmerged"].is_dir()
+    assert paths["landed"].is_dir() and paths["locked"].is_dir()
+    assert out.index("plan:") < out.index("REMOVED ")
+    second = wp.prune_after_land(repo, base_ref="HEAD", reviews_dir=reviews, cap=5)
+    out2 = capsys.readouterr().out
+    assert second == 0
+    assert "plan: 0 remove" in out2
+    assert "applied: 0 removed · 0 failed" in out2
 
 
 def test_the_freshest_reviews_dir_wins_over_a_stale_copy(tmp_path: Path) -> None:
