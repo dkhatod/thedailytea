@@ -1,18 +1,24 @@
-"""The real-repo fixture `test_visibility_selector*` builds: git, files, commits, lake.
+"""Shared visibility fixtures: real-repo selection setup and run-cache run dirs.
 
-Split out when the test module hit its recorded size budget, not for its own
-sake: one responsibility per file, and the fixture is what the selection tests
-and the escape-scoring tests share. Everything here writes **real** files into
-a real `git init` repo and commits them, because the point of the selection is
-that it reads a checkout, not a dict -- `git diff base..head` on the fixture is
-how a test proves the commit it reasoned about exists.
+The real-repo fixture `test_visibility_selector*` builds: git, files, commits, lake.
+Everything here writes **real** files into a real `git init` repo and commits them,
+because the point of the selection is that it reads a checkout, not a dict -- `git diff
+base..head` on the fixture is how a test proves the commit it reasoned about exists.
+`write_run` writes real observe-format run files and folds them through production
+`lake.ingest_run`; `nested_repo` builds a committed git repo under the ignored cache
+root and removes it on exit.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import json
+import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,7 +30,7 @@ TOOL_DIR = ROOT / "harness" / "bin"
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
-from tdt_test_visibility import selector  # noqa: E402
+from tdt_test_visibility import lake, selector  # noqa: E402
 from tdt_test_visibility.coverage_collect import compress_lines, expand_lines  # noqa: E402
 
 # Shared lake seeding, loaded by path: pytest's importlib mode never puts
@@ -231,3 +237,130 @@ def _select(conn: Any, root: Path, base: str, head: str) -> selector.Selection:
 
 def _snapshot_at(conn: Any, run_id: str, sha: str, *, dirty: bool = False) -> None:
     insert_row(conn, "git_snapshots", run_id=run_id, sha=sha, branch="main", dirty=dirty)
+
+
+def write_run(
+    base: Path,
+    run_id: str,
+    rows: Sequence[tuple[str, str, str]] = (),
+    *,
+    sha: str,
+    env: Mapping[str, Any],
+    verdict: str = "green",
+    dirty: bool = False,
+) -> Path:
+    """Write a real observe-format run dir and fold it through production ingest."""
+    run_dir = base / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    stamp = "2026-01-01T10:00:00.000000Z"
+    code = 0 if verdict == "green" else 1
+    manifest = {
+        "schema": 1,
+        "run": run_id,
+        "stage": "verify-changed",
+        "attempt": 1,
+        "git_sha": sha,
+        "runner": "pytest",
+        "is_pytest": True,
+        "started_utc": stamp,
+        "runner_versions": {},
+    }
+    snapshot = {
+        "env": {
+            "python_version": env["python_version"],
+            "pillow_version": env["pillow_version"],
+            "platform": env["platform"],
+            "corpus_present": env["corpus_present"],
+            "model_files_present": env["model_files_present"],
+            "parameters": env["parameters"],
+            "extra": {"hostname": "test-host", "cwd": str(run_dir)},
+        },
+        "git": {
+            "sha": sha,
+            "branch": "test",
+            "dirty": dirty,
+            "subject": "test",
+            "committed_at": None,
+        },
+    }
+
+    def event(sequence: int, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "ts_utc": stamp,
+            "mono_ms": sequence,
+            "local_sequence": sequence,
+            "kind": kind,
+            "run": run_id,
+            "stage": "verify-changed",
+            "attempt": 1,
+            "pid": 1,
+            "payload": payload,
+        }
+
+    events = [event(1, "run.begin", {"command_shape": "pytest"}), event(2, "stage.begin", {})]
+    for index, (nodeid, file_name, outcome) in enumerate(rows, start=3):
+        events.append(
+            event(
+                index,
+                "outcome",
+                {
+                    "nodeid": nodeid,
+                    "file": file_name,
+                    "outcome": outcome,
+                    "reason_code": outcome,
+                },
+            )
+        )
+    next_sequence = len(events) + 1
+    events.extend(
+        [
+            event(next_sequence, "stage.end", {"exit": code, "wall_ms": 1}),
+            event(
+                next_sequence + 1,
+                "run.exit",
+                {"exit": code, "termination": None, "wall_ms": 1},
+            ),
+            event(next_sequence + 2, "run.end", {"exit": code}),
+        ]
+    )
+    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (run_dir / "snapshot.json").write_text(json.dumps(snapshot), encoding="utf-8")
+    (run_dir / "events.jsonl").write_text(
+        "".join(json.dumps(event) + "\n" for event in events), encoding="utf-8"
+    )
+    (run_dir / "summary.json").write_text(
+        json.dumps({"verdict": verdict, "exit": code}), encoding="utf-8"
+    )
+    assert lake.ingest_run(run_dir) == run_id
+    return run_dir
+
+
+@contextmanager
+def nested_repo(
+    files: Mapping[str, str],
+    *,
+    cache_root: Path | None = None,
+) -> Iterator[Path]:
+    """A committed git repo under the ignored cache root, removed on exit."""
+    root = ROOT / ".cache" if cache_root is None else cache_root
+    root.mkdir(parents=True, exist_ok=True)
+    repo_dir = Path(tempfile.mkdtemp(prefix="nested-repo-", dir=root))
+    try:
+        _git(repo_dir, "init", "-q")
+        _git(repo_dir, "config", "user.email", "nested@test.invalid")
+        _git(repo_dir, "config", "user.name", "Nested Test")
+        for rel, text in {
+            ".gitignore": ".pytest_cache/\n__pycache__/\n",
+            "pytest.ini": "[pytest]\n",
+            **files,
+        }.items():
+            target = repo_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        _commit(repo_dir, "base")
+        yield repo_dir
+    finally:
+        if repo_dir.exists():
+            shutil.rmtree(repo_dir)
+        with suppress(OSError):
+            root.rmdir()
