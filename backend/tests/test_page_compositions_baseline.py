@@ -136,6 +136,42 @@ def test_a_diff_refuses_a_malformed_baseline_without_rewriting_it(
     assert path.read_text() == before
 
 
+def test_a_diff_refuses_a_non_object_night_before_composing_any(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "bad-night.json"
+    path.write_text(json.dumps({baseline.NIGHTS[0]: {"news#1": []}, baseline.NIGHTS[1]: []}))
+    before = path.read_text()
+    called: list[str] = []
+    monkeypatch.setattr(baseline, "night_plan", lambda name: called.append(name))
+
+    code = baseline.main(["--baseline", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, code
+    assert baseline.NIGHTS[1] in said.err and "not an object" in said.err, said.err
+    assert not called, "it composed a night before refusing a non-object night"
+    assert path.read_text() == before
+
+
+def test_a_write_refuses_corrupt_json_without_composing_or_rewriting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text("{not json")
+    before = path.read_text()
+    called: list[str] = []
+    monkeypatch.setattr(baseline, "night_plan", lambda name: called.append(name))
+
+    code = baseline.main(["--write", "--baseline", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, code
+    assert "not JSON" in said.err and "--write" in said.err, said.err
+    assert not called, "it composed before refusing a corrupt baseline to overwrite"
+    assert path.read_text() == before
+
+
 def test_a_write_preserves_untouched_nights(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

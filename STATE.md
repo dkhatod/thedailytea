@@ -1,9 +1,8 @@
-# STATE — dx-p0-baseline-safe-diff-1
+# STATE — dx-p0-baseline-safe-diff-1-pass2
 
-- Worktree /private/tmp/wt-dxp0, branch lane/dx-p0-baseline-safe-diff-1, base 9b62c56b7; skip OptMem; headless only; no product behavior/docs/generated edits; no merge/push/peer roots.
-- Scope (Astra-4 P0): safe/reviewable existing baseline comparisons and writes in scripts/page_hashes.py and backend/tests/page_compositions_baseline.py plus owned tests. No new baseline format/manifest/desk-scoped repin.
-- Done: page_hashes scoped --write merges at (day,frame,style), preserves untouched keys, refuses missing/foreign baseline before compose (exit 2); full write regenerates; comparison names every moved page keyed by desk#ordinal plus added/removed desks and page counts. page_compositions_baseline default is read-only A4 desk#ordinal keyed diff with first changed primitive path, intentional exclusions, exit 0/1/2; --write preserves other nights and refuses corrupt JSON.
-- Evidence: 21 owned unit tests passed (red first 13 failed/8 passed); page_hashes --check 6/6 1.6s; real keyed diff 36/36 + 38/38 match, baseline sha unchanged; verify-static-changed green (20 passed 7.10s, 0 new comments, sizes 0 over); verify-changed green (94 passed 0 failed 0 skipped, 195.4s); seam no touches; static_delta PASS new 0.
-- Files: scripts/page_hashes.py, backend/tests/page_compositions_baseline.py, backend/tests/test_page_hashes.py, backend/tests/test_page_compositions_baseline.py, STATE.md, evidence/worklogs/lanes/dx-p0-baseline-safe-diff-1.md.
-- Next: commit worklog/STATE + code; report to manager via Fabric; no push/merge.
-- Open question/gap: docs cleanup lane should mention the read-only keyed diff and scoped-write safe behavior in docs/testing-visibility.md or docs/composition-engine-operating.md; full semantic test kit remains next lane.
+- Worktree /private/tmp/wt-dxp02, branch lane/dx-p0-baseline-safe-diff-1-pass2, base d38b59452 (floor 9b62c56b7); skip OptMem; headless only; no product/docs/baseline format/pin changes; no merge/push/peer roots.
+- Scope: close review blockers (context_map STALE, tip_stamps/wall-signal RED) and four small followups on lane/dx-p0-baseline-safe-diff-1-pass2; tooling/tests only.
+- Done: read_manifest refuses non-object top level and non-object plans table (exit 2, no traceback/compose/write); plain full --write defaults days to CHEAP_DAYS so stale whole-day keys drop; page_compositions_baseline validates all nights before composing and --write corrupt-JSON refusal now names --write; 5 new red-first tests (5 failed -> 26 passed).
+- Evidence: owned pytest 26 passed 1.94 s; ruff format/check clean; check_sizes 0 over; check_comments 0 added; red-first 5 failed/21 passed; docs deferral assigned to docs-cleanup-lane.
+- Next: commit worklog/STATE + derived context map; make walls-refresh on clean tree; commit scripts/tip_stamps.json; run tip_stamps --signal, verify-static-changed BASE=9b62c56b7, verify-changed BASE=9b62c56b7, seam/sizes/comments/log-lint; update STATE/worklog with receipts.
+- Open gap: user-facing docs for read-only keyed diff/scoped-write remain deferred to docs-cleanup-lane; full semantic test kit remains next lane.

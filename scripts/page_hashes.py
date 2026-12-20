@@ -275,14 +275,23 @@ def read_manifest(path: Path = MANIFEST) -> dict[Key, dict[str, Any]]:
         document = json.loads(path.read_text())
     except ValueError as bad:
         raise NothingToCompare(f"{path} is not JSON ({bad}) — rewrite it with --write") from bad
+    if not isinstance(document, dict):
+        raise NothingToCompare(
+            f"{path} is not a JSON object ({type(document).__name__}) — rewrite it with --write"
+        )
     if document.get("recipe") != RECIPE:
         raise NothingToCompare(
             f"{path} was written by another recipe ({document.get('recipe')!r}); this gate's is "
             f"{RECIPE!r} — rewrite it with: uv run python scripts/page_hashes.py --write"
         )
+    plans = document.get("plans")
+    if plans is None:
+        plans = {}
+    if not isinstance(plans, dict):
+        raise NothingToCompare(f"{path} plans is not a JSON object — rewrite it with --write")
     return {
         (day, frame, style): fingerprint
-        for day, frames in (document.get("plans") or {}).items()
+        for day, frames in plans.items()
         for frame, styles in frames.items()
         for style, fingerprint in styles.items()
     }
@@ -373,7 +382,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.write and partial
             else _read_or_empty(args.manifest)
         )
-        days = _named_days(_named(args.days), existing)
+        days = (
+            CHEAP_DAYS if args.write and not partial else _named_days(_named(args.days), existing)
+        )
         measured = measure(days, style=args.style, frames=frames)
         if args.write:
             write_manifest(measured, args.manifest, replace=not partial)

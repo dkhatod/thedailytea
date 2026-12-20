@@ -198,10 +198,14 @@ def _read_for_write(path: Path) -> dict[str, Any]:
         document = json.loads(path.read_text())
     except ValueError as bad:
         raise BaselineGap(
-            f"{path} is not JSON ({bad}); refusing to overwrite it — inspect or remove it"
+            f"{path} is not JSON ({bad}); refusing to overwrite it — inspect or remove it, "
+            f"then rewrite it with --write"
         ) from bad
     if not isinstance(document, dict):
-        raise BaselineGap(f"{path} is not a JSON object; refusing to overwrite it")
+        raise BaselineGap(
+            f"{path} is not a JSON object; refusing to overwrite it — inspect or remove it, "
+            f"then rewrite it with --write"
+        )
     return document
 
 
@@ -214,11 +218,12 @@ def compare(baseline: Path = BASELINE) -> tuple[NightDiff, ...]:
             f"{baseline} has no night {missing[0]!r} (missing: {', '.join(missing)}) — "
             f"write one with: uv run python backend/tests/page_compositions_baseline.py --write"
         )
+    for name in NIGHTS:
+        if not isinstance(document[name], dict):
+            raise BaselineGap(f"{baseline} night {name!r} is not an object of pages")
     diffs: list[NightDiff] = []
     for name in NIGHTS:
         want = document[name]
-        if not isinstance(want, dict):
-            raise BaselineGap(f"{baseline} night {name!r} is not an object of pages")
         keyed = keyed_pages(night_plan(name))
         got = {key: keyed[key] for key in pinned_keys(keyed)}
         diffs.append(

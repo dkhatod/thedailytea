@@ -276,6 +276,75 @@ def test_a_partial_write_refuses_a_foreign_manifest(
     assert path.read_text() == before
 
 
+def test_a_partial_write_refuses_a_non_object_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Valid JSON that is not the baseline's object shape is a gap, not an AttributeError crash."""
+    path = tmp_path / "malformed.json"
+    path.write_text(json.dumps([page_hashes.RECIPE]))
+    before = path.read_text()
+    called: list[object] = []
+    monkeypatch.setattr(page_hashes, "measure", lambda *a, **kw: called.append(a) or {})
+
+    code = page_hashes.main(["--write", "--frames", "a4", "--manifest", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, (code, said.err)
+    assert "Traceback" not in said.err, said.err
+    assert "--write" in said.err and "JSON object" in said.err, said.err
+    assert not called, "it composed over a malformed manifest"
+    assert path.read_text() == before
+
+
+def test_a_partial_write_refuses_a_non_object_plans_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "malformed-plans.json"
+    path.write_text(json.dumps({"recipe": page_hashes.RECIPE, "plans": []}))
+    before = path.read_text()
+    called: list[object] = []
+    monkeypatch.setattr(page_hashes, "measure", lambda *a, **kw: called.append(a) or {})
+
+    code = page_hashes.main(["--write", "--frames", "a4", "--manifest", str(path)])
+
+    said = capsys.readouterr()
+    assert code == 2, (code, said.err)
+    assert "Traceback" not in said.err, said.err
+    assert "--write" in said.err and "plans" in said.err, said.err
+    assert not called, "it composed over a malformed plans table"
+    assert path.read_text() == before
+
+
+def test_a_full_write_drops_a_stale_whole_day_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full write regenerates the default cheap days, so a retired whole-day key leaves."""
+    cheap, stale = page_hashes.CHEAP_DAYS[0], "retired-2020-01-01"
+    one = page_hashes.fingerprint_of(_one(1.0, _page("news")))
+    path = tmp_path / "page_hashes.json"
+    _written(
+        path,
+        {
+            (stale, "a4", "magazine"): one,
+            (cheap, "a4", "magazine"): one,
+        },
+    )
+    seen: list[tuple[str, ...]] = []
+    monkeypatch.setattr(
+        page_hashes,
+        "measure",
+        lambda days, **kw: seen.append(tuple(days)) or {(cheap, "a4", "magazine"): one},
+    )
+
+    code = page_hashes.main(["--write", "--manifest", str(path)])
+
+    assert code == 0, code
+    assert seen == [page_hashes.CHEAP_DAYS], seen
+    got = page_hashes.read_manifest(path)
+    assert (stale, "a4", "magazine") not in got, "a full write kept a stale whole-day key"
+    assert got[(cheap, "a4", "magazine")] == one
+
+
 def test_a_red_lists_every_moved_page_and_page_additions_removals() -> None:
     """The reviewable diff names every moved page, plus pages and desks added or removed."""
     key = ("watching-2026-11-15", "a4", "magazine")
