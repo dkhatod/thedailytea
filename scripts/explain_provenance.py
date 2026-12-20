@@ -21,6 +21,15 @@ WHERE = Provenance(
     declared="harness/selftest.toml runs make where for its text and for the empty-REL "
     "refusal; selftest reads the map record scripts/context_map.py returns",
 )
-PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, WHERE)
+LANE_FINISH = Provenance(
+    "lane-finish",
+    "none",
+    0,
+    "manual",
+    declared="a lane runs it at its final tracked tip and reads its receipt; "
+    "harness/devx/lane_finish.py is the gate itself and no other code consumes the "
+    "printed receipt, so manual with 0 readers is the honest row",
+)
+PROVENANCE: tuple[Provenance, ...] = (*_ROWS, *PERF_ROWS, WHERE, LANE_FINISH)
 
 __all__ = ["PROVENANCE", "Provenance"]

@@ -822,6 +822,7 @@
           "scripts/context_budget.py"
         ],
         "tests": [
+          "harness/devx/tests/test_lane_finish.py",
           "scripts/tests/test_context_map.py"
         ],
         "docs": [
@@ -1163,6 +1164,7 @@
           "lane-start"
         ],
         "scripts": [
+          "harness/devx/lane_finish.py",
           "scripts/lanes_claims.py",
           "scripts/lanes_ledger.py",
           "scripts/life_sources.py"
@@ -1313,7 +1315,7 @@
     "explain_gate_lane": {
       "role": "library",
       "owner": "harness",
-      "lines": 385,
+      "lines": 430,
       "callers": {
         "make": [],
         "scripts": [
@@ -1329,7 +1331,7 @@
         "state": "live",
         "via": "import from scripts/explain_gates.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "explain_gate_selfaudit": {
       "role": "library",
@@ -1492,7 +1494,7 @@
     "explain_provenance": {
       "role": "library",
       "owner": "harness",
-      "lines": 26,
+      "lines": 35,
       "callers": {
         "make": [],
         "scripts": [
@@ -1510,7 +1512,7 @@
         "state": "live",
         "via": "import from scripts/explain_targets.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "explain_provenance_perf": {
       "role": "library",
@@ -2391,6 +2393,7 @@
       "callers": {
         "make": [],
         "scripts": [
+          "harness/devx/lane_finish.py",
           "scripts/land_check.py"
         ],
         "tests": [
@@ -2399,7 +2402,8 @@
         ],
         "docs": [
           "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
-          "docs/harness/LANDING.md"
+          "docs/harness/LANDING.md",
+          "docs/harness/WORKLOG.md"
         ],
         "ci": []
       },
@@ -5542,7 +5546,7 @@
         "state": "live",
         "via": "make view"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "vocab": {
       "role": "gate",
