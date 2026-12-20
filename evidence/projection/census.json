@@ -728,9 +728,11 @@
    "prints": 11,
    "targets": [
     "evidence",
+    "lane-finish",
     "lane-start"
    ],
    "importers": [
+    "harness/devx/lane_finish.py",
     "scripts/lanes_claims.py",
     "scripts/lanes_ledger.py",
     "scripts/life_sources.py"
@@ -2055,14 +2057,32 @@
    "why": "receipts lake -> per-command-class p50/p95"
   },
   {
+   "module": "harness/devx/lane_finish.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 32,
+   "targets": [
+    "lane-finish"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 345,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: lane finish order (worklog blocks, derived pins/map last, scoped checks)"
+  },
+  {
    "module": "harness/devx/worklog_lint.py",
    "found_by": "printer",
    "functions": [],
    "prints": 26,
    "targets": [
+    "lane-finish",
     "log-lint"
    ],
-   "importers": [],
+   "importers": [
+    "harness/devx/lane_finish.py"
+   ],
    "ir": [],
    "lines": 638,
    "tool": "",
@@ -3306,33 +3326,33 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21250,
+  "explain map": 21809,
   "explain one gate": 1337,
   "tip-audit checks": 98
  },
  "explain_catalogue": {
-  "gates": 51,
-  "targets": 116,
-  "with_entry": 38,
+  "gates": 52,
+  "targets": 117,
+  "with_entry": 39,
   "aliases": 2,
   "non_gate": 76,
   "unclassified": 0
  },
  "counts": {
-  "universe": 105,
+  "universe": 106,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 97,
+  "orphans": 98,
   "views": 24,
   "one_off": 28,
-  "different": 45,
+  "different": 46,
   "unclassified": 0,
-  "view_share": 0.247,
+  "view_share": 0.245,
   "found_by": {
    "renderer": 36,
-   "printer": 61
+   "printer": 62
   },
-  "orphan_lines": 44674,
+  "orphan_lines": 45019,
   "views_without_ir": 0
  }
 }
