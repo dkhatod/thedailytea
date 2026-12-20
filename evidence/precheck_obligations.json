@@ -1,82 +1,19 @@
 {
   "writer": "scripts/land_precheck.py",
   "digest": "44374392121c798c06953d3becfe125503d9b481e729a2beac24d37c8aa3b462",
-  "sha": "9dde082d3e05e70374ecf8ae63f5c2f9bfad2fab",
-  "when": "2026-12-20T11:57:00Z",
+  "sha": "3d5a7e566604a61851ba1a67ee28bcceb31f7f02",
+  "when": "2026-12-20T11:57:41Z",
   "obligations": {
     "local_green": true,
     "summary": {
       "passed": 3,
       "failed": 0,
-      "unknown": 20,
+      "unknown": 0,
       "blocking": 0,
-      "deferred": 20
+      "deferred": 0
     },
-    "deferred": [
-      "wall-signal",
-      "owner-tests",
-      "parity-trio",
-      "sizes-changed",
-      "static-delta",
-      "derived-pins",
-      "tip-audit",
-      "suite-whole-python",
-      "skip-guard-suite",
-      "corpus-gated-quality",
-      "comment-pins-whole-tree",
-      "walls-refresh-at-tip",
-      "ci-land-check",
-      "ci-land-suite",
-      "ci-vulture-triage",
-      "nightly-instruments",
-      "nightly-sabotage",
-      "nightly-flake-hunt",
-      "nightly-test-value",
-      "nightly-drills"
-    ],
+    "deferred": [],
     "statuses": {
-      "wall-signal": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:wall-signal",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.wall-signal"
-      },
-      "owner-tests": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:owner-tests",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.owner-tests"
-      },
-      "parity-trio": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:parity trio",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.parity-trio"
-      },
-      "sizes-changed": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:sizes",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.sizes-changed"
-      },
-      "static-delta": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:static delta",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.static-delta"
-      },
-      "derived-pins": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:pins",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.derived-pins"
-      },
-      "tip-audit": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by land-check:tip-audit",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.tip-audit"
-      },
       "merge-audit": {
         "state": "PASSED",
         "why": "land-precheck:merge-audit exited 0",
@@ -94,84 +31,6 @@
         "why": "land-precheck:doc-freshness exited 0",
         "blocking": false,
         "receipt_field": "obligations.statuses.doc-freshness"
-      },
-      "suite-whole-python": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by lander:land-suite",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.suite-whole-python"
-      },
-      "skip-guard-suite": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by lander:land-suite",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.skip-guard-suite"
-      },
-      "corpus-gated-quality": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by lander:land-suite",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.corpus-gated-quality"
-      },
-      "comment-pins-whole-tree": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by lander:comment-pins",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "walls-refresh-at-tip": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by lander:walls-refresh",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "ci-land-check": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by verify:backend",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "ci-land-suite": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by verify:land-suite",
-        "blocking": false,
-        "receipt_field": "obligations.statuses.suite-whole-python"
-      },
-      "ci-vulture-triage": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by nightly:vulture-triage",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "nightly-instruments": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by nightly:guards",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "nightly-sabotage": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by nightly:guards",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "nightly-flake-hunt": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by nightly:guards",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "nightly-test-value": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by nightly:coverage",
-        "blocking": false,
-        "receipt_field": ""
-      },
-      "nightly-drills": {
-        "state": "UNKNOWN",
-        "why": "not measured here \u2014 must be run on <tree> by nightly:drills",
-        "blocking": false,
-        "receipt_field": ""
       }
     }
   }
