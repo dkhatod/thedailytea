@@ -1,7 +1,7 @@
 # adr-0088-am05-owner-confirm-1 — work log
 
-**Wall clock:** 2026-12-19T21:01:42-05:00 → 2026-12-19T21:04:29-05:00   **Commands:** 9   **Guarded seconds:** ~10 s static checks; wall refresh follows
-**Tip at start:** 9145ca856   **Tip at end:** 9145ca856 + this lane's docs/stamp/derived commits   **Files touched:** 5 (3 docs + worklog + STATE)
+**Wall clock:** 2026-12-19T21:01:42-05:00 → 2026-12-19T21:07:59-05:00   **Commands:** 20   **Guarded seconds:** ~10 s static checks + 49.3 s parameter-proofs + 6.6 s scenarios
+**Tip at start:** 9145ca856   **Tip at end:** 1db38eec8 (docs + stamp + context map; this worklog/STATE finalization commit and its refresh follow)   **Files touched:** 7 (3 docs + context-map + tip_stamps + worklog + STATE)
 
 ## LOG
 
@@ -16,6 +16,15 @@
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_sizes.py --changed 9145ca856", "exit": 0, "why": "green (vacuous: nothing changed — docs only)"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/check_comments.py --changed 9145ca856", "exit": 0, "why": "0 unmarked comments added since 9145ca856"}
 {"t": null, "stamp": "none", "cmd": "uv run harness/bin/harness.py check --fail-on-seam --base 9145ca856", "exit": 0, "why": "gated doc change: no seam touches detected"}
+{"t": "2026-12-19T21:05:28-05:00", "stamp": "observed", "cmd": "git commit -m \"docs(owner): confirm ADR-0088 am05 crown-floor wording and note absent dk0418 evidence\"", "exit": 0, "why": "docs + worklog + STATE commit 0c8cb6ee7"}
+{"t": null, "stamp": "none", "cmd": "make walls-refresh", "exit": 0, "why": "parameter-proofs green 49.3 s 17/17; scenarios green 6.6 s 49 cases; recorded at 0c8cb6ee7"}
+{"t": "2026-12-19T21:06:34-05:00", "stamp": "observed", "cmd": "git commit -m \"chore(walls): re-sign parameter-proofs and scenarios after owner-confirm docs\"", "exit": 0, "why": "stamp commit e59a0da28"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "every pin matches; walls-refresh 0 of 4 walls to re-read; no derived diff"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "context-map.json updated (706 docs, 553 orphans, 171 ADR orphans)"}
+{"t": "2026-12-19T21:07:00-05:00", "stamp": "observed", "cmd": "git commit -m \"chore(context-map): write context map last after owner-confirm docs\"", "exit": 0, "why": "context-map commit 1db38eec8"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=9145ca856", "exit": 0, "why": "final docs-only arm green: 0 python differ, 17+6 tests passed, comments 0, doc sweeps green, context-map green, import-contracts skipped"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/tip_audit.py", "exit": 1, "why": "97/98 checks pass; 1 red only stale lander suite receipt f3dab3b70fdc; 0 of 4 walls STALE; tree clean at 1db38eec8"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "clean 0/4 walls stale"}
 ```
 
 ## 1. Where I started, and why there
@@ -108,9 +117,19 @@ the owned record, with the new dated owner confirmation entry linked from ADR am
 - `check_comments --changed 9145ca856`: 0 unmarked comments added (evidenced).
 - `harness.py check --fail-on-seam --base 9145ca856`: exit 0, gated doc change, no seam touches
   detected (evidenced).
-- Walls/rederive/tip-audit/context-map final numbers are recorded in the lane report after the
-  clean-tree refresh and final checks; no wide gates (`verify-fast`/`verify-full`/
-  `land-suite`) were run (not a lane gate), and no merge/push was done.
+- Walls at 0c8cb6ee7: `make walls-refresh` re-read 2 of 4 walls — parameter-proofs green in
+  49.3 s (17 number(s) · 17 proved · 0 red), scenarios green in 6.6 s (49 cases); stamp commit
+  `e59a0da28`. `rederive.py` clean: every pin matches, walls-refresh 0 of 4 walls to re-read
+  at 1db38eec8. `context_map.py --write` updated the map (706 docs, 553 orphans, 171 ADR
+  orphans), committed last as `1db38eec8`; `context_map.py --check` green (evidenced).
+- Final `make verify-static-changed BASE=9145ca856`: exit 0, docs-only arm (0 python file(s)
+  differ, linters NOT run by design), 17 + 6 tests passed, comments 0 unmarked, doc headings /
+  freshness / citations green, context-map green, import-contracts skipped (evidenced).
+- Final `tip_audit.py` at 1db38eec8: 97/98 checks pass · 1 red · 0 of 4 wall(s) STALE ·
+  staleness checked · tree clean. The one red is the lander-owned stale suite receipt
+  `evidence/suite_green.json` read at f3dab3b70fdc (evidenced). Verify-changed / verify-fast /
+  verify-full / land-suite were not run (wide gates belong to owner/lander; docs-only diff);
+  no merge/push was done (evidenced).
 
 ## 10. Tools I did not use, and why (an enum, not a feeling)
 
