@@ -1,8 +1,8 @@
 {
   "writer": "scripts/land_precheck.py",
-  "digest": "1e23e6c5da826c046b1fd4a132def16fad828dd8234f38b45de9a0221bafe666",
-  "sha": "e82cea6e93df266d5afc699f7007e39500fe907d",
-  "when": "2026-12-20T13:11:21Z",
+  "digest": "96f638ec582209274ccda87b16e2d233fd8e4acbf59ddd233a14a00c6af88466",
+  "sha": "34c7cb5f24e758fa866c2fc8be84b0de0ee4e557",
+  "when": "2026-12-20T13:35:59Z",
   "obligations": {
     "local_green": true,
     "summary": {
