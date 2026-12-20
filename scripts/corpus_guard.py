@@ -104,13 +104,13 @@ def _supersession(entry: Mapping[str, Any], later: Sequence[tuple[str, set[str]]
     code = _code(entry.get("fixed") or [])
     if not code:
         return ""
-    reviewed = str((entry.get("blind") or {}).get("reviewed") or "")
+    reviewed = re.findall(r"[0-9a-f]{7,40}", str((entry.get("blind") or {}).get("reviewed") or ""))
     for sha, paths in later:
         if sha == entry.get("sha") or not (_code(list(paths)) & code):
             continue
         if not any(TEST_PATH.search(one) for one in paths):
             continue  # a fix over the same module that brought no test cannot have closed anything
-        if reviewed and sha.startswith(reviewed[:8]):
+        if any(sha.startswith(token) for token in reviewed):
             continue
         return sha
     return ""

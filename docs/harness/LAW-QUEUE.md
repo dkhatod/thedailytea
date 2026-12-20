@@ -237,7 +237,7 @@ its deliverable before claiming where it goes. **Rule: a `--check` never writes.
 ## 53 · Slack is the number to publish, not the budget
 **WITHDRAWN (owner, 15 Dec) — see `scripts/check_sizes.py`; re-file when the instrument prints headroom**
 
-`check_sizes` at the head: **`pieces.py` −7 (701/694)**, and **four files at +0** (`blocks`, `breaks`, `common`, `page_plan`) — the next
+`check_sizes` at the head: **`column_items.py` −7 (701/694)**, and **four files at +0** (`blocks`, `breaks`, `common`, `page_plan`) — the next
 edit to any of them is a red with no warning. Publish **headroom** (`budget − lines`) beside every size row, and treat `+0` as "split
 before you touch".
 

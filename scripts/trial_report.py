@@ -147,6 +147,7 @@ NOT_A_TOOL: frozenset[str] = frozenset(
         "harness-docs",
         "land-gate",
         "land-train",
+        "lane-finish",
         "sabotage",
         "search-selftest",
         "tests",

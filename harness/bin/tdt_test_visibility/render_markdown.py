@@ -31,7 +31,7 @@ def render_for_run(summary: dict[str, Any], run_path: Path) -> str:
     except (OSError, ValueError):
         manifest = {}
     if manifest.get("runner") == "vitest":
-        from .vt_render import render_v3
+        from .vtsummary import render_v3
 
         return render_v3(summary)
     return render_versioned(summary)

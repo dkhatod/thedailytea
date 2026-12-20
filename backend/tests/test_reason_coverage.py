@@ -354,7 +354,6 @@ ALLOWLIST: dict[str, str] = {
     "editor.cut_candidate": "a candidate the editor cut; needs a select test reading the cut list",
     "heavy_day": "a desk plan's shape word; needs a plan test on a heavy day",
     "quiet_day": "the same shape word on a quiet day",
-    "route.desk": "the route the plan assigned a desk; needs an editor plan test",
     "story_coverage": "selection's coverage measure; needs a select test that measures coverage",
     # -- curated.flow: the composer's own fit notes -------------------------------------------
     "article.cut": (
@@ -378,9 +377,7 @@ ALLOWLIST: dict[str, str] = {
     "board.cell": "BARE a cell shape the board chose; needs a board-shape case",
     "board.lead": "BARE the board lead cell; same board-shape case",
     "composition.count_unmet": "a composition's count band unmet; needs a desk-compositions test",
-    "composition.needs_unmet": "a composition's needs unmet; same desk-compositions gap",
     "continuation.unplaced": "a desk's items past its list; needs an overfilled desk",
-    "cover.inside": "the inside cover dropped; needs a cover with no room for it",
     "cover.family": "BARE the cover family the day chose; needs a covers test",
     "crop.gave_back": "a crop that returned the picture; needs a form-compose case",
     "desk.form_capped": "a desk's form hit its cap; needs a desk-forms test",
@@ -414,7 +411,6 @@ ALLOWLIST: dict[str, str] = {
     "layout.rundown_more_dropped": "a rundown's More dropped; needs a deskflow test",
     "layout.score_inactive": "a score term that scored nothing; needs a score test",
     "layout.score_loudness": "the loudness term; same score gap",
-    "layout.score_order": "the order term; same score gap",
     "layout.score_turn": "the turn term; same score gap",
     "main.ending.fit": "the main's ending fit; needs a main-article test",
     "main.opener": "the opener row chosen; needs a main-article test",
@@ -425,7 +421,6 @@ ALLOWLIST: dict[str, str] = {
         "the spine branch, and `fill()` strips an all-whitespace title to ''. The surface that "
         "should state it is the block's own text part (see the canary below)."
     ),
-    "page.composition": "the composition a page chose; needs a desk-compositions test",
     "page_end.band_unplaced": "a band unplaced at the page end; needs a band test",
     "page_end.coda_refused": "a coda past the foot; needs a page-end test",
     "page_end.floor_shortened": "a floor shortened; needs a settle test",
