@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 from .receipt_sources import DDL as RECEIPT_SOURCES
+from .schema_migrations import INDEXES, MIGRATIONS
 
 #: Bumped when the layout changes in a way an older reader would silently mishandle.
 #: 2 adds `lake_meta`; 3 renames `env_snapshots.knobs` to `parameters`; 4 puts `spans.source_id`
@@ -61,7 +62,9 @@ TABLES: tuple[Table, ...] = (
         "runs",
         "CREATE TABLE IF NOT EXISTS runs (run_id VARCHAR PRIMARY KEY, started_at TIMESTAMP,"
         " finished_at TIMESTAMP, stage VARCHAR, exit_code INTEGER, verdict VARCHAR,"
-        " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR)",
+        " passed INTEGER, failed INTEGER, skipped INTEGER, xfail INTEGER, host VARCHAR,"
+        " killer VARCHAR, killer_reason VARCHAR, killer_cap_s INTEGER, killer_cap_mb INTEGER,"
+        " killer_peak_mb INTEGER, killed_s DOUBLE, killed_count INTEGER)",
         pk=("run_id",),
         travels=True,
         per_run=True,
@@ -221,18 +224,6 @@ TABLES: tuple[Table, ...] = (
     ),
 )
 
-#: Additive migrations: an older lake gains the column in place, old rows keep NULL (readers
-#: coalesce back to the older column). They run after :data:`TABLES`, so their targets exist.
-MIGRATIONS: tuple[str, ...] = (
-    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS skip_reason VARCHAR",
-    # Durable per-test identity for nodeids with volatile location (vitest); NULL on old rows.
-    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS name_fingerprint VARCHAR",
-    # Microsecond total (sub-ms truncates to 0 in total_ms); NULL reports coalesce to total_ms.
-    "ALTER TABLE test_results ADD COLUMN IF NOT EXISTS total_us BIGINT",
-    "ALTER TABLE test_coverage ADD COLUMN IF NOT EXISTS runner VARCHAR",
-    "ALTER TABLE coverage_runs ADD COLUMN IF NOT EXISTS runner VARCHAR",
-)
-
 #: In-place column renames `(table, old, new)`. Not SQL in :data:`MIGRATIONS` because DuckDB has
 #: no ``RENAME COLUMN IF EXISTS``: applied guarded against ``information_schema`` instead, and
 #: read by federation so an older source's old column lands in the target's new one.
@@ -241,17 +232,6 @@ COLUMN_RENAMES: tuple[tuple[str, str, str], ...] = (("env_snapshots", "knobs", "
 #: NOT NULL primary-key values that older rows could hold as NULL: the expression each
 #: migration/federation copy projects instead (`source_id` carries no source on job stages).
 KEY_DEFAULTS: dict[str, dict[str, str]] = {"spans": {"source_id": "coalesce(source_id, '')"}}
-
-
-#: Indexes last: every table they name has been created by then.
-INDEXES: tuple[str, ...] = (
-    "CREATE INDEX IF NOT EXISTS product_spans_route_idx ON product_spans (route, ended_unix_ms)",
-    "CREATE INDEX IF NOT EXISTS runs_started_at_idx ON runs (started_at)",
-    "CREATE INDEX IF NOT EXISTS test_coverage_run_idx ON test_coverage (run_id)",
-    "CREATE INDEX IF NOT EXISTS test_coverage_source_idx ON test_coverage (source_file)",
-    "CREATE INDEX IF NOT EXISTS selection_runs_pr_idx ON selection_runs (pr)",
-    "CREATE INDEX IF NOT EXISTS report_usage_name_idx ON report_usage (name)",
-)
 
 
 def statements() -> tuple[str, ...]:

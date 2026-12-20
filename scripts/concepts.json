@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1149,
-  "inline": 1528,
+  "shared": 1151,
+  "inline": 1526,
   "total": 2677
  },
  "concepts": [
@@ -10458,16 +10458,6 @@
    "lines": 16
   },
   {
-   "name": "canonical",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "canonical",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 9,
-   "lines": 2
-  },
-  {
    "name": "error-budget",
    "kind": "spec",
    "path": "harness/bin/tdt_test_visibility/reports_sql/budget.py",
@@ -10476,6 +10466,16 @@
    "purpose": "Suite SLO burn over the last N runs against the prior N: flake_rate, failure_rate and duration_drift, each against its SQL-constant budget.",
    "consumers": 9,
    "lines": 87
+  },
+  {
+   "name": "canonical",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/common.py",
+   "symbol": "canonical",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 8,
+   "lines": 2
   },
   {
    "name": "digest_bytes",
@@ -10525,7 +10525,7 @@
    "area": "harness/tdt_test_visibility",
    "purpose": "",
    "consumers": 5,
-   "lines": 294
+   "lines": 297
   },
   {
    "name": "regressions",
@@ -10568,26 +10568,6 @@
    "lines": 1
   },
   {
-   "name": "_redact_secrets",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
-   "symbol": "_redact_secrets",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
-   "consumers": 4,
-   "lines": 7
-  },
-  {
-   "name": "_scrub_paths",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
-   "symbol": "_scrub_paths",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 4,
-   "lines": 4
-  },
-  {
    "name": "compose-stages",
    "kind": "spec",
    "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
@@ -10618,6 +10598,16 @@
    "lines": 21
   },
   {
+   "name": "line",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/killer.py",
+   "symbol": "line",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`).",
+   "consumers": 4,
+   "lines": 16
+  },
+  {
    "name": "route-risk",
    "kind": "spec",
    "path": "harness/bin/tdt_test_visibility/reports_sql/routes.py",
@@ -10626,26 +10616,6 @@
    "purpose": "Per route: p95, queries per request and per row, its handler module's covered lines, tests touching it and failures.",
    "consumers": 4,
    "lines": 97
-  },
-  {
-   "name": "run-health",
-   "kind": "spec",
-   "path": "harness/bin/tdt_test_visibility/reports_sql/core.py",
-   "symbol": "REPORTS",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Runs with an untrustworthy/unknown verdict, a missing finished_at, or an exit_code that disagrees with the recorded failure count; issues are listed.",
-   "consumers": 4,
-   "lines": 39
-  },
-  {
-   "name": "safe_location",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/summary.py",
-   "symbol": "safe_location",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Reduce any path that may leave cwd to a bare basename.",
-   "consumers": 4,
-   "lines": 17
   },
   {
    "name": "selection-cost",
@@ -10688,14 +10658,14 @@
    "lines": 6
   },
   {
-   "name": "_refresh_signatures",
+   "name": "_redact_secrets",
    "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake_ingest.py",
-   "symbol": "_refresh_signatures",
+   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
+   "symbol": "_redact_secrets",
    "area": "harness/tdt_test_visibility",
-   "purpose": "Recompute seen_count/first/last for many signatures in ONE grouped scan.",
+   "purpose": "Replace token-shaped strings (JWTs, gh*/sk-* keys, Bearer, key=value).",
    "consumers": 3,
-   "lines": 29
+   "lines": 7
   },
   {
    "name": "_rows",
@@ -10706,6 +10676,16 @@
    "purpose": "Fail-soft query: a lake predating a table reads as empty, not a crash.",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "_scrub_paths",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/evidence_scrub.py",
+   "symbol": "_scrub_paths",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 4
   },
   {
    "name": "blind-spots",
@@ -10766,16 +10746,6 @@
    "purpose": "The lake file these commands read, resolved at call time.",
    "consumers": 3,
    "lines": 8
-  },
-  {
-   "name": "line",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/killer.py",
-   "symbol": "line",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "One line, for `observe show` and `observe resume` (`killed: cap 900s, peak 1188 MB`).",
-   "consumers": 3,
-   "lines": 16
   },
   {
    "name": "order-dependent",
@@ -10846,6 +10816,16 @@
    "purpose": "Where to add tests next, per backend/app file: churn x thin coverage x failure history.",
    "consumers": 3,
    "lines": 70
+  },
+  {
+   "name": "safe_location",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/summary.py",
+   "symbol": "safe_location",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Reduce any path that may leave cwd to a bare basename.",
+   "consumers": 3,
+   "lines": 17
   },
   {
    "name": "DiscoveryUnit",
@@ -10988,6 +10968,26 @@
    "lines": 7
   },
   {
+   "name": "for_summary",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/killer.py",
+   "symbol": "for_summary",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "What a summary publishes: an exit, or a killed record with its elapsed time.",
+   "consumers": 2,
+   "lines": 24
+  },
+  {
+   "name": "fresh_heartbeat",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/killer.py",
+   "symbol": "fresh_heartbeat",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 12
+  },
+  {
    "name": "has_refusal",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/tablemd.py",
@@ -11016,6 +11016,16 @@
    "purpose": "Spike definition: failures and passes under more than one signature.",
    "consumers": 2,
    "lines": 7
+  },
+  {
+   "name": "is_kill",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/killer.py",
+   "symbol": "is_kill",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 3
   },
   {
    "name": "load_events",
@@ -11166,6 +11176,16 @@
    "purpose": "Every DDL statement in execution order: tables, then migrations, then indexes.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "stored",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/killer.py",
+   "symbol": "stored",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "The run columns that persist who ended a run, its cap, and its lost seconds.",
+   "consumers": 2,
+   "lines": 37
   },
   {
    "name": "suite-wall",

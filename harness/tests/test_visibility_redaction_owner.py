@@ -56,9 +56,14 @@ def test_the_redaction_rule_is_defined_once_in_the_package() -> None:
 
 def test_every_call_site_applies_the_owner_s_function() -> None:
     """Three sites applying two objects was the defect; one object is the fix."""
-    from tdt_test_visibility import evidence_scrub, lake_ingest, lake_vitest_ingest, pytest_plugin
+    from tdt_test_visibility import (
+        evidence_scrub,
+        lake_ingest,
+        lake_vitest_rows,
+        pytest_plugin,
+    )
 
-    for module in (lake_ingest, lake_vitest_ingest, pytest_plugin):
+    for module in (lake_ingest, lake_vitest_rows, pytest_plugin):
         for name in FUNCTIONS:
             assert getattr(module, name, None) is getattr(evidence_scrub, name), (
                 module.__name__,
@@ -67,8 +72,8 @@ def test_every_call_site_applies_the_owner_s_function() -> None:
 
 
 def test_all_three_paths_redact_a_token_and_print_what_they_printed_at_the_base() -> None:
-    from tdt_test_visibility import lake_ingest, lake_vitest_ingest, pytest_plugin
+    from tdt_test_visibility import lake_ingest, lake_vitest_rows, pytest_plugin
 
     assert lake_ingest._scrub_sample(SAMPLE) == SCRUBBED
     assert pytest_plugin._scrub_excerpt_text(SAMPLE) == SCRUBBED
-    assert lake_vitest_ingest._vitest_excerpt(SAMPLE, "unit.py", 7) == "unit.py:7: " + SCRUBBED
+    assert lake_vitest_rows._vitest_excerpt(SAMPLE, "unit.py", 7) == "unit.py:7: " + SCRUBBED

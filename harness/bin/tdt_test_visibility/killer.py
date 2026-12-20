@@ -23,11 +23,14 @@ Two rules, because a receipt is appended across runs and never truncated:
 
 from __future__ import annotations
 
+import os
 import re
 import resource
 import signal
 import sys
 from contextlib import suppress
+from datetime import UTC, datetime
+from typing import Any
 
 CAPACITY = "cap"
 MEMORY = "memory"
@@ -77,9 +80,157 @@ def for_child(returncode: int, wall_ms: int, receipt: object) -> dict:
     return refine(record, receipt if isinstance(receipt, str) else None)
 
 
-def for_run(payload: dict, receipt: str | None) -> dict:
-    """What a summary publishes: nothing unless the run recorded its own exit."""
-    return refine(from_run_exit(payload), receipt) if payload else {}
+def for_summary(
+    payload: dict,
+    receipt: str | None,
+    *,
+    killed: bool,
+    wall_ms: int = 0,
+    events: list[dict[str, Any]] | tuple[()] = (),
+) -> dict:
+    """What a summary publishes: an exit, or a killed record with its elapsed time."""
+    record = from_run_exit(payload)
+    if not killed:
+        return record if record else {}
+    if not record or record.get("termination") == EXIT:
+        record = {**record, "termination": UNREPORTED}
+    record = refine(record, receipt)
+    if not isinstance(record.get("elapsed_s"), (int, float)) or isinstance(
+        record.get("elapsed_s"), bool
+    ):
+        elapsed = _event_elapsed_s(events)
+        if elapsed is None and wall_ms > 0:
+            elapsed = round(wall_ms / 1000, 1)
+        if elapsed is not None:
+            record["elapsed_s"] = elapsed
+    return record
+
+
+def for_receipt(row: dict[str, Any]) -> dict:
+    """The killer record a guarded command row carries, from its measured exit."""
+    exit_code = _int(row.get("exit"))
+    peak = _int(row.get("peak_mb"))
+    seconds = _number(row.get("seconds"))
+    base: dict[str, Any] = {"exit": exit_code, "peak_mb": peak, "elapsed_s": seconds}
+    if exit_code == 124:
+        return {**base, "termination": CAPACITY, "cap_s": _int(row.get("timeout_s"))}
+    if exit_code == 137:
+        return {**base, "termination": MEMORY, "cap_mb": _int(row.get("cap_mb"))}
+    return {**base, "termination": EXIT}
+
+
+def is_kill(record: object) -> bool:
+    termination = record.get("termination") if isinstance(record, dict) else None
+    return isinstance(termination, str) and bool(termination) and termination != EXIT
+
+
+def stored(
+    record: object,
+    *,
+    killed: bool,
+    killed_count: int | None = None,
+    wall_ms: int = 0,
+) -> dict[str, Any]:
+    """The run columns that persist who ended a run, its cap, and its lost seconds."""
+    record = record if isinstance(record, dict) else {}
+    term = record.get("termination") if isinstance(record.get("termination"), str) else None
+    reason = record.get("reason") if isinstance(record.get("reason"), str) else None
+    peak = _int(record.get("peak_mb"))
+    if not killed:
+        count = killed_count if isinstance(killed_count, int) else (0 if term == EXIT else None)
+        return {
+            "killer": term,
+            "killer_reason": reason,
+            "killer_cap_s": None,
+            "killer_cap_mb": None,
+            "killer_peak_mb": peak,
+            "killed_s": None,
+            "killed_count": count,
+        }
+    term = term if term and term != EXIT else UNREPORTED
+    elapsed = _number(record.get("elapsed_s"))
+    if elapsed is None and wall_ms > 0:
+        elapsed = round(wall_ms / 1000, 1)
+    count = killed_count if isinstance(killed_count, int) and killed_count > 0 else 1
+    return {
+        "killer": term,
+        "killer_reason": reason,
+        "killer_cap_s": _int(record.get("cap_s")) if term == CAPACITY else None,
+        "killer_cap_mb": _int(record.get("cap_mb")) if term == MEMORY else None,
+        "killer_peak_mb": peak,
+        "killed_s": float(elapsed) if elapsed is not None else None,
+        "killed_count": count,
+    }
+
+
+def fresh_heartbeat(events: list[dict[str, Any]]) -> bool:
+    stamps: list[datetime] = []
+    for event in events:
+        if event.get("kind") != "heartbeat":
+            continue
+        stamp = _event_utc(event)
+        if stamp is not None:
+            stamps.append(stamp)
+    if not stamps:
+        return False
+    age = (datetime.now(UTC) - max(stamps)).total_seconds()
+    return 0 <= age < 6
+
+
+def observer_dead(events: list[dict[str, Any]]) -> bool:
+    pids = {
+        event.get("pid")
+        for event in events
+        if event.get("kind") in {"run.begin", "stage.begin"} and isinstance(event.get("pid"), int)
+    }
+    return bool(pids) and all(pid_alive(pid) is False for pid in pids)
+
+
+def pid_alive(pid: object) -> bool | None:
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return None
+    return True
+
+
+def _event_utc(event: dict[str, Any]) -> datetime | None:
+    stamp = event.get("ts_utc")
+    if not isinstance(stamp, str):
+        return None
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _int(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _number(value: object) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
+
+
+def _event_elapsed_s(events: list[dict[str, Any]] | tuple[()]) -> float | None:
+    stamps: list[datetime] = []
+    for event in events:
+        stamp = event.get("ts_utc") if isinstance(event, dict) else None
+        if not isinstance(stamp, str):
+            continue
+        with suppress(ValueError):
+            stamps.append(datetime.fromisoformat(stamp.replace("Z", "+00:00")))
+    if len(stamps) < 2:
+        return None
+    return round((max(stamps) - min(stamps)).total_seconds(), 1)
 
 
 def from_run_exit(payload: dict) -> dict:

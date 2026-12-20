@@ -2965,7 +2965,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 56,
+   "paths": 57,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2990,6 +2990,7 @@
     "harness/bin/tdt_test_visibility/commands.py",
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/home.py",
+    "harness/bin/tdt_test_visibility/killer.py",
     "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/schema.py",
@@ -3124,6 +3125,7 @@
     "harness/bin/tdt_test_visibility/evidence_scrub.py",
     "harness/bin/tdt_test_visibility/federation.py",
     "harness/bin/tdt_test_visibility/home.py",
+    "harness/bin/tdt_test_visibility/killer.py",
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
@@ -3142,7 +3144,6 @@
     "harness/bin/tdt_test_visibility/selector_imports.py",
     "harness/bin/tdt_test_visibility/summary.py",
     "harness/bin/tdt_test_visibility/verify_selection.py",
-    "harness/bin/tdt_test_visibility/vitest.py",
     "harness/bin/tdt_test_visibility/worktree_blobs.py",
     "harness/core/__init__.py",
     "harness/core/capacity_profile.py",

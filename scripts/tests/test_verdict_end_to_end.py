@@ -122,7 +122,8 @@ def feed_the_lake(sha: str, tested: Sequence[str] = ()) -> None:
     conn = lake.connect()  # a writable connect creates the schema, under VISIBILITY_HOME
     now = datetime.datetime(2026, 12, 14, 12, 0, 0)
     conn.execute(
-        "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code, verdict,"
+        " passed, failed, skipped, xfail, host) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         ["r1", now, now, "verify-fast", 0, "green", len(tested), 0, 0, 0, "gate"],
     )
     conn.execute(

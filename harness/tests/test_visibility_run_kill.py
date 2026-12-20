@@ -24,7 +24,10 @@ TOOL_DIR = ROOT / "harness" / "bin"
 OBSERVE = TOOL_DIR / "observe"
 MEMGUARD = ROOT / "scripts" / "memguard.sh"
 PY = Path(sys.executable)
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(TOOL_DIR))
+from harness.core import proc  # noqa: E402
+from harness.core.ran import Ran  # noqa: E402
 
 SLEEPER = "import time\n\n\ndef test_sleep():\n    time.sleep({seconds})\n"
 FAST = "def test_fast():\n    assert True\n"
@@ -71,7 +74,7 @@ def _guarded(
     cap_mb: int,
     timeout: int,
     receipt: Path | None,
-) -> tuple[subprocess.CompletedProcess[str], Path]:
+) -> tuple[Ran, Path]:
     rows = tmp_path / "receipts.jsonl"
     extra = {
         "MEMGUARD_RECEIPTS": str(rows),
@@ -80,7 +83,7 @@ def _guarded(
     }
     if receipt is not None:
         extra["MEMGUARD_RECEIPT"] = str(receipt)
-    done = subprocess.run(
+    done = proc.run(
         [
             str(MEMGUARD),
             str(cap_mb),
@@ -94,8 +97,6 @@ def _guarded(
         ],
         cwd=suite,
         env=_env(home, **extra),
-        capture_output=True,
-        text=True,
         timeout=180,
     )
     return done, rows
@@ -127,17 +128,27 @@ def _ingest(home: Path, run_id: str, rows: Path | None = None) -> None:
         conn.close()
 
 
-def _columns(home: Path, where: str, params: list[object]) -> dict[str, object]:
+def _columns(home: Path, sql: str, params: list[object]) -> dict[str, object]:
     from tdt_test_visibility import lake
 
     conn = lake.connect(read_only=True)
     try:
-        cursor = conn.execute(f"SELECT * FROM runs WHERE {where}", params)
+        cursor = conn.execute(sql, params)
         names = [item[0] for item in cursor.description]
         row = cursor.fetchone()
     finally:
         conn.close()
     return dict(zip(names, row, strict=True))
+
+
+def _positive(value: object) -> float:
+    assert isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+    return float(value)
+
+
+def _at_least_one(value: object) -> int:
+    assert isinstance(value, int) and not isinstance(value, bool) and value >= 1
+    return value
 
 
 def _health(home: Path) -> str:
@@ -169,7 +180,7 @@ def test_a_real_timeout_under_memguard_persists_cap_and_killed_seconds_into_run_
         timeout=2,
         receipt=receipt,
     )
-    assert done.returncode == 124, done.stdout + done.stderr
+    assert done.code == 124, done.stdout + done.stderr
     run_id = _current(home)
 
     built = summary.build_summary(home / run_id, cwd=suite, require_published=False)
@@ -180,16 +191,18 @@ def test_a_real_timeout_under_memguard_persists_cap_and_killed_seconds_into_run_
     assert built["counts"]["killed"] >= 1, built["counts"]
 
     _ingest(home, run_id, rows)
-    observed = _columns(home, "run_id = ?", [run_id])
+    observed = _columns(home, "SELECT * FROM runs WHERE run_id = ?", [run_id])
     assert observed["verdict"] == "killed"
     assert observed["killer"] == "cap"
     assert observed["killer_cap_s"] == 2
     assert isinstance(observed["killer_peak_mb"], int)
-    assert observed["killed_s"] is not None and observed["killed_s"] > 0
-    assert observed["killed_count"] is not None and observed["killed_count"] >= 1
+    _positive(observed["killed_s"])
+    _at_least_one(observed["killed_count"])
 
     receipt_row = json.loads(rows.read_text(encoding="utf-8").splitlines()[-1])
-    receipt_run = _columns(home, "stage = 'receipt' AND exit_code = ?", [124])
+    receipt_run = _columns(
+        home, "SELECT * FROM runs WHERE stage = 'receipt' AND exit_code = ?", [124]
+    )
     assert receipt_run["killer"] == "cap"
     assert receipt_run["killer_cap_s"] == 2
     assert receipt_run["killed_s"] == receipt_row["seconds"]
@@ -219,18 +232,18 @@ def test_a_real_memory_cap_persists_memory_cap_and_peak(
         timeout=60,
         receipt=receipt,
     )
-    assert done.returncode == 137, done.stdout + done.stderr
+    assert done.code == 137, done.stdout + done.stderr
     run_id = _current(home)
     _ingest(home, run_id, rows)
 
-    observed = _columns(home, "run_id = ?", [run_id])
+    observed = _columns(home, "SELECT * FROM runs WHERE run_id = ?", [run_id])
     assert observed["verdict"] == "killed"
     assert observed["killer"] == "memory"
     assert observed["killer_cap_mb"] == 256
-    assert isinstance(observed["killer_peak_mb"], int)
-    assert observed["killer_peak_mb"] >= 256
-    assert observed["killed_s"] is not None and observed["killed_s"] > 0
-    assert observed["killed_count"] is not None and observed["killed_count"] >= 1
+    peak = observed["killer_peak_mb"]
+    assert isinstance(peak, int) and peak >= 256
+    _positive(observed["killed_s"])
+    _at_least_one(observed["killed_count"])
 
     row = _report_row(_health(home), run_id)
     assert "killed: memory 256 MB cap" in row["issues"]
@@ -282,12 +295,12 @@ def test_a_real_sigterm_termination_is_named_signal_not_cap_or_memory(
 
     assert observer.returncode != 0
     _ingest(home, run_id)
-    observed = _columns(home, "run_id = ?", [run_id])
+    observed = _columns(home, "SELECT * FROM runs WHERE run_id = ?", [run_id])
     assert observed["verdict"] == "killed"
     assert observed["killer"] == "signal:15"
     assert observed["killer_reason"] == "SIGTERM"
-    assert observed["killed_s"] is not None and observed["killed_s"] > 0
-    assert observed["killed_count"] is not None and observed["killed_count"] >= 1
+    _positive(observed["killed_s"])
+    _at_least_one(observed["killed_count"])
 
     row = _report_row(_health(home), run_id)
     assert "killed: signal:15 (SIGTERM)" in row["issues"]
@@ -309,17 +322,17 @@ def test_a_hard_killed_run_without_a_receipt_is_unreported_not_clean(
         timeout=2,
         receipt=None,
     )
-    assert done.returncode == 124, done.stdout + done.stderr
+    assert done.code == 124, done.stdout + done.stderr
     run_id = _current(home)
     _ingest(home, run_id, rows)
 
-    observed = _columns(home, "run_id = ?", [run_id])
+    observed = _columns(home, "SELECT * FROM runs WHERE run_id = ?", [run_id])
     assert observed["verdict"] == "killed"
     assert observed["killer"] == "unreported"
     assert observed["killer_cap_s"] is None
     assert observed["killer_cap_mb"] is None
-    assert observed["killed_s"] is not None and observed["killed_s"] > 0
-    assert observed["killed_count"] is not None and observed["killed_count"] >= 1
+    _positive(observed["killed_s"])
+    _at_least_one(observed["killed_count"])
 
     row = _report_row(_health(home), run_id)
     assert "killed: unreported" in row["issues"]
@@ -336,19 +349,17 @@ def test_a_clean_exit_keeps_killer_exit_and_stays_out_of_run_health(
         "MEMGUARD: KILLED FOR TIMEOUT after 900s (peak 1188 MB); exit 124; command: x\n",
         encoding="utf-8",
     )
-    done = subprocess.run(
+    done = proc.run(
         [str(PY), str(OBSERVE), "run", "kill-clean", "--", *_pytest(["test_fast.py"])],
         cwd=suite,
         env=_env(home, MEMGUARD_RECEIPT=str(stale)),
-        capture_output=True,
-        text=True,
         timeout=120,
     )
-    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.code == 0, done.stdout + done.stderr
     run_id = _current(home)
     _ingest(home, run_id)
 
-    observed = _columns(home, "run_id = ?", [run_id])
+    observed = _columns(home, "SELECT * FROM runs WHERE run_id = ?", [run_id])
     assert observed["verdict"] == "green"
     assert observed["killer"] == "exit"
     assert observed["killed_s"] is None
@@ -366,7 +377,7 @@ def test_a_clean_guard_receipt_is_not_flagged_as_killed(
     monkeypatch.setenv("VISIBILITY_HOME", str(home))
     rows = tmp_path / "receipts.jsonl"
     receipt = tmp_path / "guard.receipt"
-    done = subprocess.run(
+    done = proc.run(
         ["sh", str(MEMGUARD), "256", "30", "true"],
         cwd=tmp_path,
         env=_env(
@@ -376,14 +387,12 @@ def test_a_clean_guard_receipt_is_not_flagged_as_killed(
             MEMGUARD_CAPACITY="0",
             MEMGUARD_QUIET="1",
         ),
-        capture_output=True,
-        text=True,
         timeout=60,
     )
-    assert done.returncode == 0, done.stderr
+    assert done.code == 0, done.stderr
     _ingest(home, "", rows)
 
-    receipt_run = _columns(home, "stage = 'receipt' AND exit_code = 0", [])
+    receipt_run = _columns(home, "SELECT * FROM runs WHERE stage = 'receipt' AND exit_code = 0", [])
     assert receipt_run["killer"] == "exit"
     assert receipt_run["killed_s"] is None
     assert receipt_run["killed_count"] == 0

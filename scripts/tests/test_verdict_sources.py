@@ -258,20 +258,8 @@ def a_lake(
     lake.ensure_schema(conn)
     for index, (run_id, stage, verdict_name, sha, dirty) in enumerate(rows):
         conn.execute(
-            "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            [
-                run_id,
-                NOW,
-                NOW,
-                stage,
-                0 if verdict_name == "green" else 1,
-                verdict_name,
-                1,
-                0,
-                0,
-                0,
-                "h",
-            ],
+            "INSERT INTO runs (run_id, started_at, stage, verdict, exit_code) VALUES (?,?,?,?,?)",
+            [run_id, NOW, stage, verdict_name, 0 if verdict_name == "green" else 1],
         )
         conn.execute(
             "INSERT INTO git_snapshots VALUES (?,?,?,?,?,?)",
@@ -314,8 +302,8 @@ def test_the_newest_run_at_a_sha_decides_a_tests_outcome() -> None:
     conn = a_lake([("r1", "verify-fast", "red", "aaaa", False)])
     later = NOW + datetime.timedelta(minutes=1)  # the second run, one minute after the first
     conn.execute(
-        "INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        ["r2", later, later, "verify-fast", 0, "green", 1, 0, 0, 0, "h"],
+        "INSERT INTO runs (run_id, started_at, stage, verdict, exit_code) VALUES (?,?,?,?,?)",
+        ["r2", later, "verify-fast", "green", 0],
     )
     conn.execute(
         "INSERT INTO git_snapshots VALUES (?,?,?,?,?,?)", ["r2", "aaaa", "lane/x", False, "s", NOW]

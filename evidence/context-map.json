@@ -614,7 +614,7 @@
         "scripts/verify_shard.py",
         "scripts/run_drills.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-20"
     },
     "docs/user-flows.md": {
       "governs": [
@@ -653,7 +653,7 @@
       "docs/harness": 27,
       "other": 330
     },
-    "orphan_bytes": 5079172,
+    "orphan_bytes": 5079629,
     "orphan_docs": 560,
     "orphans": [
       ".agents/skills/animate/SKILL.md",

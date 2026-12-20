@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from . import lake as _lake
-from .lake_ingest import _refresh_signatures
+from .lake_signatures import refresh_signatures
 from .schema import COLUMN_RENAMES, KEY_DEFAULTS, SCHEMA_VERSION, LakeVersionError, merge_tables
 
 #: Tables whose PK collisions are probed before insert; which travel and their keys are
@@ -172,7 +172,7 @@ def merge_lake_file(source_path: str | Path, conn: Any = None) -> dict[str, Any]
                     " WHERE signature IS NOT NULL"
                 ).fetchall()
             ]
-            _refresh_signatures(conn, all_signatures)
+            refresh_signatures(conn, all_signatures)
             conn.execute("COMMIT")
         except Exception:
             with suppress(Exception):

@@ -12,7 +12,7 @@ from typing import Any
 from .binding import candidate_hash, git_sha
 from .collection import facts
 from .common import canonical, digest_bytes, digest_file, raw_digest, read_json
-from .killer import for_run
+from .killer import for_summary, fresh_heartbeat, observer_dead
 from .killer import line as killer_line
 from .native import NativeReport, junit_key, parse_junit
 from .reason_codes import VITEST_REASON_CODES
@@ -145,20 +145,6 @@ def _utc(event: dict[str, Any]) -> datetime | None:
         return datetime.fromisoformat(event["ts_utc"].replace("Z", "+00:00"))
     except (KeyError, ValueError, TypeError):
         return None
-
-
-def _fresh_heartbeat(events: list[dict[str, Any]]) -> bool:
-    stamps: list[datetime] = []
-    for event in events:
-        if event.get("kind") != "heartbeat":
-            continue
-        stamp = _utc(event)
-        if stamp is not None:
-            stamps.append(stamp)
-    if not stamps:
-        return False
-    age = (datetime.now(UTC) - max(stamps)).total_seconds()
-    return 0 <= age < 6
 
 
 def safe_location(file_name: Any, cwd: Path) -> str:
@@ -303,9 +289,8 @@ def build_summary(
     for event in events:
         if event.get("kind") == "stage.end" and event.get("stage") == manifest.get("stage"):
             wall_ms = int(event.get("payload", {}).get("wall_ms", wall_ms))
-    # Who ended the run and what it cost (`killer.py`: a receipt refines a kill only).
     receipt = manifest.get("memguard_receipt")
-    killer = for_run(exit_payload, receipt if isinstance(receipt, str) else None)
+    receipt_path = receipt if isinstance(receipt, str) else None
 
     if manifest.get("runner") == "vitest":
         from .vtsummary import VitestContext, build_vt_summary
@@ -320,6 +305,7 @@ def build_summary(
                 exit_code=exit_code,
                 termination=termination,
                 wall_ms=wall_ms,
+                exit_payload=exit_payload,
                 open_phases=open_phases,
                 require_published=require_published,
                 digest_now=digest_now,
@@ -351,9 +337,12 @@ def build_summary(
                 },
             )
         )
-    heartbeat_live = _fresh_heartbeat(events)
+    heartbeat_live = fresh_heartbeat(events) and not observer_dead(events)
     terminated = exit_code in KILL_CODES or termination is not None
     killed = terminated or (bool(open_phases) and exit_code is None and not heartbeat_live)
+    killer = for_summary(exit_payload, receipt_path, killed=killed, wall_ms=wall_ms, events=events)
+    if killed and wall_ms <= 0 and isinstance(killer.get("elapsed_s"), (int, float)):
+        wall_ms = round(float(killer["elapsed_s"]) * 1000)
     killed_nodes = {event.get("payload", {}).get("nodeid") for event in open_phases}
     # A killed phase owns its unit; it is not also an unexecuted not_run unit.
     # Before stage exit, other discovered IDs are pending, not not_run.

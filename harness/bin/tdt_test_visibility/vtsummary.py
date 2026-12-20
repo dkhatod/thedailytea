@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any
 
 from .common import canonical, digest_bytes, digest_file
+from .killer import for_summary, fresh_heartbeat
+from .killer import line as killer_line
 from .summary import (
     PHASES,
     REASON_CODES,
-    _fresh_heartbeat,
     safe_location,
     sanitize,
 )
@@ -28,6 +29,7 @@ from .vitest import (
     vitest_versions,
     vt_fingerprint,
 )
+from .vt_render import render_v3
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class VitestContext:
     exit_code: int | None
     termination: str | None
     wall_ms: int
+    exit_payload: dict[str, Any]
     open_phases: list[dict[str, Any]]
     require_published: bool
     digest_now: str
@@ -103,7 +106,7 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
             command=command,
             exit_code=ctx.exit_code,
             termination=ctx.termination,
-            heartbeat_live=_fresh_heartbeat(ctx.events),
+            heartbeat_live=fresh_heartbeat(ctx.events),
             killed=killed,
         )
         issues.extend(reconciled.issues)
@@ -141,6 +144,14 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
         counts["unknown"] = max(1, counts["unknown"])
 
     verdict = _verdict(ctx, counts, issues, killed, mode, unhandled)
+    receipt = ctx.manifest.get("memguard_receipt")
+    killer = for_summary(
+        ctx.exit_payload,
+        receipt if isinstance(receipt, str) else None,
+        killed=killed,
+        wall_ms=ctx.wall_ms,
+        events=ctx.events,
+    )
     not_run = [
         {
             "unit_key": unit["unit_key"],
@@ -170,6 +181,8 @@ def build_vt_summary(ctx: VitestContext) -> dict[str, Any]:
         "binding": _binding(ctx, discovery, signature, units),
         "exit": ctx.exit_code,
         "termination": ctx.termination,
+        "killer": killer,
+        "killer_line": killer_line(killer) if killer else "",
         "wall_ms": ctx.wall_ms,
         "counts": counts,
         "attempts": attempts,
@@ -366,42 +379,3 @@ def _timing(units: list[dict[str, Any]], discovery: Any, unknown: list[str]) -> 
         "retry_ms": None,
         "unknown": unknown,
     }
-
-
-def render_v3(summary: dict[str, Any]) -> str:
-    """Renderer 3 adds Vitest counts; it never prints titles or messages."""
-    counts = summary.get("counts", EMPTY_COUNTS)
-    timing = summary.get("timing", {})
-    slow = next(iter(timing.get("top_cases", [])), None)
-    slowest = (
-        f"slowest={safe_location(slow.get('file', '?'), Path.cwd())}:{slow.get('line') or '?'} "
-        f"case {slow.get('duration_ms', 0)}ms; "
-        if slow
-        else ""
-    )
-    failure = summary.get("first_failure")
-    failure_text = (
-        f"failure={safe_location(failure.get('file', '?'), Path.cwd())}:"
-        f"{failure.get('line') or '?'} "
-        f"{sanitize(failure.get('reason', {}).get('code', '?'), REASON_CODES)} "
-        f"{failure.get('fingerprint', '?')}; "
-        if failure
-        else ""
-    )
-    opened = summary.get("last_open") or {}
-    attempts = summary.get("attempts", {})
-    return (
-        f"{str(summary.get('verdict', 'unknown')).upper()} {summary.get('stage', '?')} "
-        f"{summary.get('wall_ms', 0) / 1000:.1f}s — "
-        f"{counts.get('passed', 0)} pass / {counts.get('failed', 0)} fail / "
-        f"{counts.get('skipped', 0)} skip / {counts.get('todo', 0)} todo / "
-        f"{counts.get('xfail', 0)} xfail / {counts.get('flaky', 0)} flaky / "
-        f"{counts.get('pending_observed', 0)} pending / "
-        f"{counts.get('not_run', 0)} not run / {counts.get('setup_rows', 0)} setup / "
-        f"{counts.get('killed', 0)} killed / {counts.get('unknown', 0)} unknown; "
-        f"{slowest}{failure_text}"
-        f"attempts={'observable' if attempts.get('observable') else 'unobservable'}:"
-        f"{attempts.get('retry_bound', 0)}; "
-        f"open={sanitize(opened.get('phase'), PHASES) if opened.get('phase') else 'none'}; "
-        f"renderer=v3; raw={str(summary.get('raw_digest', ''))[:12]}\n"
-    )
