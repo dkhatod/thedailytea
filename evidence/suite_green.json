@@ -1,18 +1,18 @@
 {
-  "digest": "ef1bad71651cadac02d6bc8868c6cf00fc0c69ac2072ba2cde48608ae1be7fbf",
-  "sha": "f3dab3b70fdc8d613e565186a35c7bccd7512363",
+  "digest": "a3a90a62c58e513f01dafe67993cd9505caeda7fb0b6f2233b0184b61a4c9c54",
+  "sha": "f77377c7422a3143c68e5c95cafb98896685a769",
   "scope": [
     "scripts/tests",
     "backend/tests",
     "harness/tests"
   ],
-  "passed": 9065,
+  "passed": 9278,
   "failed": 0,
-  "skipped": 279,
+  "skipped": 318,
   "xfail": 4,
-  "tests": 9348,
-  "seconds": 602.2,
+  "tests": 9600,
+  "seconds": 800.3,
   "workers": "auto",
-  "run": "20261219T021814-0e75101613",
-  "when": "2026-12-19T02:28:17Z"
+  "run": "20261220T103512-d700cca455",
+  "when": "2026-12-20T10:48:32Z"
 }
