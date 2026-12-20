@@ -1,18 +1,18 @@
 """Lake-backed run cache: cached green nodeids at exact (sha, env fingerprint).
 
-The unit tests ingest fixture run dirs through the production `lake.ingest_run` and inject
-`head`, `env`, and collection. The end-to-end test drives a real observed run, its auto-ingest,
-and production `head_state`, `current_env` and `collect_nodeids`.
+The unit tests write fixture run dirs through `selector_fixture.write_run`, which ingests through
+production `lake.ingest_run`, and inject `head`, `env`, and collection. The end-to-end test
+drives a real observed run in `selector_fixture.nested_repo`, its auto-ingest, and production
+`head_state`, `current_env` and `collect_nodeids`.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
-import tempfile
-from contextlib import suppress
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,10 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 if str(REPO / "harness" / "bin") not in sys.path:
     sys.path.append(str(REPO / "harness" / "bin"))
+if str(REPO / "harness" / "tests") not in sys.path:
+    sys.path.insert(0, str(REPO / "harness" / "tests"))
 
+import selector_fixture as fixtures  # noqa: E402
 from tdt_test_visibility import lake, run_cache  # noqa: E402
 
 from harness.core import proc  # noqa: E402
@@ -54,89 +57,15 @@ def _write_run(
     verdict: str = "green",
     dirty: bool = False,
 ) -> None:
-    use = ENV if env is None else env
-    run_dir = base / "runs" / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
-    stamp = "2026-01-01T10:00:00.000000Z"
-    code = 0 if verdict == "green" else 1
-    manifest = {
-        "schema": 1,
-        "run": run_id,
-        "stage": "verify-changed",
-        "attempt": 1,
-        "git_sha": sha,
-        "runner": "pytest",
-        "is_pytest": True,
-        "started_utc": stamp,
-        "runner_versions": {},
-    }
-    snapshot = {
-        "env": {
-            "python_version": use["python_version"],
-            "pillow_version": use["pillow_version"],
-            "platform": use["platform"],
-            "corpus_present": use["corpus_present"],
-            "model_files_present": use["model_files_present"],
-            "parameters": use["parameters"],
-            "extra": {"hostname": "test-host", "cwd": str(run_dir)},
-        },
-        "git": {
-            "sha": sha,
-            "branch": "test",
-            "dirty": dirty,
-            "subject": "test",
-            "committed_at": None,
-        },
-    }
-
-    def event(sequence: int, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "ts_utc": stamp,
-            "mono_ms": sequence,
-            "local_sequence": sequence,
-            "kind": kind,
-            "run": run_id,
-            "stage": "verify-changed",
-            "attempt": 1,
-            "pid": 1,
-            "payload": payload,
-        }
-
-    events = [event(1, "run.begin", {"command_shape": "pytest"}), event(2, "stage.begin", {})]
-    for index, (nodeid, file_name, outcome) in enumerate(rows, start=3):
-        events.append(
-            event(
-                index,
-                "outcome",
-                {
-                    "nodeid": nodeid,
-                    "file": file_name,
-                    "outcome": outcome,
-                    "reason_code": outcome,
-                },
-            )
-        )
-    next_sequence = len(events) + 1
-    events.extend(
-        [
-            event(next_sequence, "stage.end", {"exit": code, "wall_ms": 1}),
-            event(
-                next_sequence + 1,
-                "run.exit",
-                {"exit": code, "termination": None, "wall_ms": 1},
-            ),
-            event(next_sequence + 2, "run.end", {"exit": code}),
-        ]
+    fixtures.write_run(
+        base,
+        run_id,
+        rows,
+        sha=sha,
+        env=ENV if env is None else env,
+        verdict=verdict,
+        dirty=dirty,
     )
-    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (run_dir / "snapshot.json").write_text(json.dumps(snapshot), encoding="utf-8")
-    (run_dir / "events.jsonl").write_text(
-        "".join(json.dumps(event) + "\n" for event in events), encoding="utf-8"
-    )
-    (run_dir / "summary.json").write_text(
-        json.dumps({"verdict": verdict, "exit": code}), encoding="utf-8"
-    )
-    assert lake.ingest_run(run_dir) == run_id
 
 
 @pytest.fixture()
@@ -304,37 +233,160 @@ def test_collect_returning_no_nodeids_falls_back(store: Path) -> None:
     assert "returned no nodeids" in plan.reason
 
 
+def test_shared_run_fixture_writes_observe_format_and_ingests_through_production_lake(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ingested: list[Path] = []
+    original = lake.ingest_run
+
+    def ingest_spy(run_dir: Path) -> str | None:
+        ingested.append(run_dir)
+        return original(run_dir)
+
+    monkeypatch.setattr(lake, "ingest_run", ingest_spy)
+    run_dir = fixtures.write_run(store, "shared", [(N1, FILE, "passed")], sha=SHA, env=ENV)
+    assert run_dir == store / "runs" / "shared"
+    assert ingested == [run_dir]
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["run"] == "shared"
+    assert (run_dir / "snapshot.json").is_file()
+    assert (run_dir / "summary.json").is_file()
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert all({"local_sequence", "kind", "payload"} <= event.keys() for event in events)
+    conn = lake.connect(read_only=True)
+    try:
+        assert conn.execute(
+            "SELECT run_id, verdict FROM runs WHERE run_id = 'shared'"
+        ).fetchall() == [("shared", "green")]
+        assert conn.execute(
+            "SELECT sha, dirty FROM git_snapshots WHERE run_id = 'shared'"
+        ).fetchall() == [(SHA, False)]
+        assert conn.execute(
+            "SELECT nodeid, outcome FROM test_results WHERE run_id = 'shared'"
+        ).fetchall() == [(N1, "passed")]
+        env_row = conn.execute(
+            "SELECT python_version, parameters FROM env_snapshots WHERE run_id = 'shared'"
+        ).fetchone()
+        assert env_row is not None and env_row[0] == ENV["python_version"]
+        assert json.loads(env_row[1]) == ENV["parameters"]
+    finally:
+        conn.close()
+
+
+def test_shared_run_fixture_refuses_missing_visibility_home(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ingested: list[Path] = []
+
+    def ingest_spy(run_dir: Path) -> str:
+        ingested.append(run_dir)
+        return "r1"
+
+    monkeypatch.setattr(lake, "ingest_run", ingest_spy)
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("VISIBILITY_HOME", raising=False)
+        else:
+            monkeypatch.setenv("VISIBILITY_HOME", value)
+        with pytest.raises(RuntimeError, match=r"VISIBILITY_HOME.*monkeypatch\.setenv"):
+            fixtures.write_run(store, "r1", [(N1, FILE, "passed")], sha=SHA, env=ENV)
+        assert ingested == []
+        assert not (store / "runs" / "r1").exists()
+
+
+def test_shared_nested_repo_cleans_up_after_failure_in_controlled_cache(
+    tmp_path: Path,
+) -> None:
+    cache_root = tmp_path / ".cache"
+    held: list[Path] = []
+    with (
+        pytest.raises(RuntimeError, match="boom"),
+        fixtures.nested_repo(
+            {"tests/test_a.py": "def test_a():\n    assert True\n"}, cache_root=cache_root
+        ) as repo,
+    ):
+        held.append(repo)
+        assert repo.parent == cache_root
+        assert repo.is_dir() and (repo / ".git").is_dir()
+        assert (repo / "pytest.ini").is_file()
+        assert (repo / ".gitignore").is_file()
+        raise RuntimeError("boom")
+    assert held and not held[0].exists()
+    assert not cache_root.exists()
+
+
+def test_shared_nested_repo_leaves_foreign_cache_entries(tmp_path: Path) -> None:
+    cache_root = tmp_path / ".cache"
+    cache_root.mkdir()
+    sentinel = cache_root / "keep.txt"
+    sentinel.write_text("keep", encoding="utf-8")
+    with fixtures.nested_repo(
+        {"tests/test_a.py": "def test_a():\n    assert True\n"}, cache_root=cache_root
+    ) as repo:
+        assert repo.is_dir()
+        assert sentinel.is_file()
+    assert not repo.exists()
+    assert sentinel.is_file()
+
+
+def test_shared_nested_repo_is_parallel_safe(tmp_path: Path) -> None:
+    cache_root = tmp_path / ".cache"
+    barrier = threading.Barrier(3)
+    release = threading.Event()
+    paths: list[Path] = []
+
+    def open_repo(index: int) -> Path:
+        with fixtures.nested_repo(
+            {"tests/test_a.py": f"def test_{index}():\n    assert True\n"},
+            cache_root=cache_root,
+        ) as repo:
+            paths.append(repo)
+            barrier.wait(timeout=10)
+            assert release.wait(timeout=10)
+        return repo
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(open_repo, index) for index in range(2)]
+        barrier.wait(timeout=10)
+        assert len(paths) == 2
+        assert len(set(paths)) == 2
+        assert all(path.is_dir() and (path / ".git").is_dir() for path in paths)
+        release.set()
+        assert all(not future.result(timeout=10).exists() for future in futures)
+    assert not cache_root.exists()
+
+
+def test_cache_fixture_uses_shared_production_ingest(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shared: list[tuple[Path, str]] = []
+    ingested: list[Path] = []
+    original_write = fixtures.write_run
+    original_ingest = lake.ingest_run
+
+    def write_spy(base: Path, run_id: str, rows: list[tuple[str, str, str]], **kwargs: Any) -> Path:
+        shared.append((base, run_id))
+        return original_write(base, run_id, rows, **kwargs)
+
+    def ingest_spy(run_dir: Path) -> str | None:
+        ingested.append(run_dir)
+        return original_ingest(run_dir)
+
+    monkeypatch.setattr(fixtures, "write_run", write_spy)
+    monkeypatch.setattr(lake, "ingest_run", ingest_spy)
+    _write_run(store, "r1", [(N1, FILE, "passed")])
+    assert shared == [(store, "r1")]
+    assert ingested == [store / "runs" / "r1"]
+
+
 def test_observe_run_ingests_and_cache_hits_end_to_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "runs"))
-    cache_parent = REPO / ".cache"
-    cache_parent.mkdir(exist_ok=True)
-    repo_dir = Path(tempfile.mkdtemp(prefix="run-cache-it-", dir=cache_parent))
-    try:
-        assert proc.run(["git", "init", "-q"], cwd=repo_dir, timeout=30).ok
-        (repo_dir / ".gitignore").write_text(".pytest_cache/\n__pycache__/\n", encoding="utf-8")
-        (repo_dir / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
-        (repo_dir / "tests").mkdir()
-        (repo_dir / "tests" / "test_a.py").write_text(
-            "def test_a():\n    assert True\n", encoding="utf-8"
-        )
-        assert proc.run(["git", "add", "-A"], cwd=repo_dir, timeout=30).ok
-        commit = proc.run(
-            [
-                "git",
-                "-c",
-                "user.email=pilot@example.invalid",
-                "-c",
-                "user.name=Pilot",
-                "commit",
-                "-qm",
-                "base",
-            ],
-            cwd=repo_dir,
-            timeout=30,
-        )
-        assert commit.ok, commit.stderr
+    with fixtures.nested_repo({"tests/test_a.py": "def test_a():\n    assert True\n"}) as repo_dir:
         env = {
             **os.environ,
             "VISIBILITY_HOME": str(tmp_path / "runs"),
@@ -370,7 +422,3 @@ def test_observe_run_ingests_and_cache_hits_end_to_end(
         dirty = run_cache.check(repo_dir, ("tests/test_a.py",))
         assert dirty.hit is False, dirty
         assert "dirty" in dirty.reason
-    finally:
-        shutil.rmtree(repo_dir, ignore_errors=True)
-        with suppress(OSError):
-            cache_parent.rmdir()

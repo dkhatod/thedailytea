@@ -1,14 +1,14 @@
 """verify-changed reuses only an exact lake green (sha + env fingerprint + nodeids).
 
-The unit tests ingest fixture run dirs through the production `lake.ingest_run`; the gate
-wiring tests inject the selection and the lake check result or wiring. Production observation,
-`current_env` and `collect_nodeids` end to end are covered by
+The unit tests write fixture run dirs through `selector_fixture.write_run`, which ingests through
+production `lake.ingest_run`; the gate wiring tests inject the selection and the lake check
+result or wiring. Production observation, `current_env` and `collect_nodeids` end to end are
+covered by
 `harness/tests/test_visibility_run_cache.py::test_observe_run_ingests_and_cache_hits_end_to_end`.
 """
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -20,10 +20,16 @@ from scripts import verify_changed
 from scripts.impact import Selection
 
 REPO = Path(__file__).resolve().parents[2]
-for entry in (str(REPO), str(REPO / "scripts"), str(REPO / "harness" / "bin")):
+for entry in (
+    str(REPO),
+    str(REPO / "scripts"),
+    str(REPO / "harness" / "bin"),
+    str(REPO / "harness" / "tests"),
+):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
+import selector_fixture as fixtures  # noqa: E402
 from tdt_test_visibility import lake, run_cache, selector  # noqa: E402
 
 FILE = "scripts/tests/test_mod.py"
@@ -77,90 +83,15 @@ def _record(
     verdict: str = "green",
     dirty: bool = False,
 ) -> None:
-    use = ENV if env is None else env
-    actual = [(NODEID, FILE, "passed")] if rows is None else rows
-    run_dir = base / "runs" / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
-    stamp = "2026-01-01T10:00:00.000000Z"
-    code = 0 if verdict == "green" else 1
-    manifest = {
-        "schema": 1,
-        "run": run_id,
-        "stage": "verify-changed",
-        "attempt": 1,
-        "git_sha": sha,
-        "runner": "pytest",
-        "is_pytest": True,
-        "started_utc": stamp,
-        "runner_versions": {},
-    }
-    snapshot = {
-        "env": {
-            "python_version": use["python_version"],
-            "pillow_version": use["pillow_version"],
-            "platform": use["platform"],
-            "corpus_present": use["corpus_present"],
-            "model_files_present": use["model_files_present"],
-            "parameters": use["parameters"],
-            "extra": {"hostname": "test-host", "cwd": str(run_dir)},
-        },
-        "git": {
-            "sha": sha,
-            "branch": "test",
-            "dirty": dirty,
-            "subject": "test",
-            "committed_at": None,
-        },
-    }
-
-    def event(sequence: int, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "ts_utc": stamp,
-            "mono_ms": sequence,
-            "local_sequence": sequence,
-            "kind": kind,
-            "run": run_id,
-            "stage": "verify-changed",
-            "attempt": 1,
-            "pid": 1,
-            "payload": payload,
-        }
-
-    events = [event(1, "run.begin", {"command_shape": "pytest"}), event(2, "stage.begin", {})]
-    for index, (nodeid, file_name, outcome) in enumerate(actual, start=3):
-        events.append(
-            event(
-                index,
-                "outcome",
-                {
-                    "nodeid": nodeid,
-                    "file": file_name,
-                    "outcome": outcome,
-                    "reason_code": outcome,
-                },
-            )
-        )
-    next_sequence = len(events) + 1
-    events.extend(
-        [
-            event(next_sequence, "stage.end", {"exit": code, "wall_ms": 1}),
-            event(
-                next_sequence + 1,
-                "run.exit",
-                {"exit": code, "termination": None, "wall_ms": 1},
-            ),
-            event(next_sequence + 2, "run.end", {"exit": code}),
-        ]
+    fixtures.write_run(
+        base,
+        run_id,
+        [(NODEID, FILE, "passed")] if rows is None else rows,
+        sha=sha,
+        env=ENV if env is None else env,
+        verdict=verdict,
+        dirty=dirty,
     )
-    (run_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (run_dir / "snapshot.json").write_text(json.dumps(snapshot), encoding="utf-8")
-    (run_dir / "events.jsonl").write_text(
-        "".join(json.dumps(event) + "\n" for event in events), encoding="utf-8"
-    )
-    (run_dir / "summary.json").write_text(
-        json.dumps({"verdict": verdict, "exit": code}), encoding="utf-8"
-    )
-    assert lake.ingest_run(run_dir) == run_id
 
 
 def _collected(files: Sequence[str], nodeids: set[str] | None = None) -> dict[str, set[str]]:
@@ -205,6 +136,29 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         ),
     )
     return tmp_path
+
+
+def test_gate_fixture_uses_shared_production_ingest(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shared: list[str] = []
+    ingested: list[Path] = []
+    original_write = fixtures.write_run
+    original_ingest = lake.ingest_run
+
+    def write_spy(base: Path, run_id: str, rows: list[tuple[str, str, str]], **kwargs: Any) -> Path:
+        shared.append(run_id)
+        return original_write(base, run_id, rows, **kwargs)
+
+    def ingest_spy(run_dir: Path) -> str | None:
+        ingested.append(run_dir)
+        return original_ingest(run_dir)
+
+    monkeypatch.setattr(fixtures, "write_run", write_spy)
+    monkeypatch.setattr(lake, "ingest_run", ingest_spy)
+    _record(store)
+    assert shared == ["r1"]
+    assert ingested == [store / "runs" / "r1"]
 
 
 def test_a_cached_green_selection_skips_the_pytest_child(
