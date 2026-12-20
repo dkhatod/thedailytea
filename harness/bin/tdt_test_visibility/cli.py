@@ -14,7 +14,6 @@ from .home import run_root
 from .provenance import lake_path_text, nothing_measured
 from .render_markdown import render_for_run as render_for
 from .resume import resume_main  # the killed-run reader: stdlib + .common only
-from .run_completion import stale_ok_line
 from .run_core import USAGE
 from .run_core import run_command as core_run_command
 from .summary import build_summary, with_staleness
@@ -30,23 +29,20 @@ def _auto_ingest() -> None:
     the observed run's exit code — the run's verdict is the runner's.
     """
     try:
-        from .lake import connect, ingest_all_pending, prune_lake, sync_spans
-        from .lake_receipts import ingest_receipts
+        from .lake_catchup import catch_up
 
-        ingest_all_pending()
-        conn = connect()
-        try:
-            receipts = ingest_receipts(conn)
-            sync_spans(conn)
-            prune_lake(conn)
-        finally:
-            conn.close()
+        result = catch_up()
     except Exception as exc:
         print(f"observer warning: lake ingest skipped: {exc}", file=sys.stderr)
-    else:
-        if receipts:
-            # Not silent: a receipt folded here is a run the lake can now show `verdict`.
-            print(f"observer: {receipts} receipt(s) folded into the lake", file=sys.stderr)
+        _churn_best_effort()
+        return
+    for error in result.errors:
+        print(f"observer warning: lake ingest failed: {error}", file=sys.stderr)
+    if result.receipts:
+        # Not silent: a receipt folded here is a run the lake can now show `verdict`.
+        print(f"observer: {result.receipts} receipt(s) folded into the lake", file=sys.stderr)
+    if result.health is not None and result.health.warnings:
+        print(result.health.warning(), file=sys.stderr)
     _churn_best_effort()
 
 
@@ -310,8 +306,7 @@ def _merged_line(path: Path, runs_added: int, results_added: int, conflicts: int
 
 
 def _ingest_command(args: list[str]) -> int:
-    from .lake import connect, ingest_all_pending, merge_lake_file, prune_lake, sync_spans
-    from .lake_receipts import ingest_receipts
+    from .lake import ingest_all_pending, merge_lake_file
 
     source: Path | None = None
     i = 0
@@ -328,22 +323,25 @@ def _ingest_command(args: list[str]) -> int:
             return 2
     if source is None:
         try:
-            run_ids = ingest_all_pending()
-            conn = connect()
-            try:
-                receipts = ingest_receipts(conn)
-                spans = sync_spans(conn)
-                pruned = prune_lake(conn)
-                # Counted, never rewritten: rows ingested before this fix keep their stored
-                # `ok`, and the lake says how many of them its run record contradicts.
-                stale = stale_ok_line(conn)
-            finally:
-                conn.close()
-        except Exception as exc:  # observer must stay fail-soft and honest
+            from .lake_catchup import catch_up
+
+            result = catch_up()
+        except Exception as exc:
             print(f"observer error: ingest failed: {exc}", file=sys.stderr)
             return 2
-        print(f"ingested={len(run_ids)} receipts={receipts} spans={spans} pruned={pruned}")
-        print(stale)
+        if result.errors:
+            for error in result.errors:
+                print(f"observer error: ingest failed: {error}", file=sys.stderr)
+            return 2
+        print(
+            f"ingested={len(result.runs)} receipts={result.receipts}"
+            f" spans={result.spans} pruned={result.pruned}"
+        )
+        print(result.stale)
+        if result.health is not None:
+            print(f"ingest-health: {result.health.field_line()}")
+            if result.health.warnings:
+                print(result.health.warning(), file=sys.stderr)
         print(f"_Source: {lake_path_text()}.")
         _churn_best_effort()
         return 0

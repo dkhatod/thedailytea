@@ -50,6 +50,7 @@ import argparse
 import datetime as dt
 import json
 import sys
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -443,6 +444,13 @@ def build_brief(
     checkout_line, checkout_ok = _checkout(root, sha)
     lines.append(checkout_line)
     lines.append(_env_line(expected_env))
+    with suppress(Exception):
+        from tdt_test_visibility import lake_freshness
+
+        fresh = lake_freshness.measure(conn=conn)
+        lines.append(f"ingest-health: {fresh.field_line()}")
+        if fresh.warnings:
+            lines.append(f"INGEST LAG: {fresh.warning()}")
     lines.append(
         f"candidates searched: {len(candidate_shas)} sha(s) "
         f"(reviewed sha + newest {CANDIDATE_LIMIT} lake shas)"
