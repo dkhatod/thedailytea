@@ -2,9 +2,9 @@
 
 Split out of scripts/land_check.py for the 700-line ceiling; land_check re-exports every
 name here so callers keep one entry point. `SUITE_PATHS` is the one owner of what the landing
-receipt covers: the whole Python suite (`scripts/tests`, `backend/tests`, `harness/tests`), not
-only `scripts/tests` (rot #12: a receipt named `suite_green` that ran scripts/tests alone hid
-fresh-clone backend/harness reds).
+receipt covers: every pytest root (`scripts/tests`, `backend/tests`, `harness/tests`,
+`scripts/edition_reel/tests`, `harness/devx/tests`), not only `scripts/tests` (rot #12: a
+receipt named `suite_green` that ran scripts/tests alone hid fresh-clone backend/harness reds).
 """
 
 from __future__ import annotations
@@ -31,7 +31,13 @@ OWNER_TESTS_CAP_ENV = "TDTOBS_OWNER_TESTS_CAP"
 DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 
 # why: the landing receipt must name the whole suite, not scripts/tests only · rot #12 / LANDING.md
-SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests")
+SUITE_PATHS: tuple[str, ...] = (
+    "scripts/tests",
+    "backend/tests",
+    "harness/tests",
+    "scripts/edition_reel/tests",
+    "harness/devx/tests",
+)
 
 # why: corpus-backed tests run only where the untracked owner corpus exists · corpus-quality-gate-1
 CORPUS_DIR: Path = Path("harness-local/corpus/real")
@@ -146,8 +152,8 @@ def suite_argv(
 ) -> tuple[str, ...]:
     """The one parallel whole-suite argv the landing floor and the nightly ratchet share.
 
-    `tests` defaults to `SUITE_PATHS` (scripts/tests, backend/tests, harness/tests) so the landing
-    receipt covers the whole Python suite; `known_reds` passes `tests="scripts/tests"` because its
+    `tests` defaults to `SUITE_PATHS` (every pytest root) so the landing receipt covers the whole
+    Python suite; `known_reds` passes `tests="scripts/tests"` because its
     frozen list is a scripts/tests ratchet. Slow tests are included (no `-m` filter): a scope that
     left `slow` out would be a second narrower receipt under the same name.
 

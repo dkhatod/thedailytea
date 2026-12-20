@@ -86,10 +86,11 @@ def _landing_repo(tmp: Path, tests_source: str) -> tuple[Path, str]:
     _git(root, "init", "-q")
     (root / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
     (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n", encoding="utf-8")
-    (root / "scripts" / "tests").mkdir(parents=True)
+    for path in land_check.SUITE_PATHS:
+        (root / path).mkdir(parents=True, exist_ok=True)
     (root / "scripts" / "tests" / "test_probe.py").write_text(tests_source, encoding="utf-8")
     for area in ("backend", "harness"):
-        (root / area / "tests").mkdir(parents=True)
+        (root / area / "tests").mkdir(parents=True, exist_ok=True)
         (root / area / "tests" / f"test_{area}_ok.py").write_text(
             f"def test_{area}_ok():\n    assert True\n", encoding="utf-8"
         )
