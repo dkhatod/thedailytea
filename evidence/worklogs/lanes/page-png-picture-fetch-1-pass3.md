@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-19T19:02:00-05:00", "stamp": "observed", "why": "lane start at bb9113598"}
+{"t": "2026-12-19T19:02:00-05:00", "stamp": "observed", "why": "lane start"}
 {"t": null, "stamp": "none", "cmd": "git coworktree add -b lane/page-png-picture-fetch-1-pass3 /tmp/wt-pic1p3 lane/page-png-picture-fetch-1-pass2", "exit": 0, "why": "worktree at bb9113598"}
 {"t": "2026-12-19T19:10:00-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch_hardening.py -q -m 'not slow'", "exit": 1, "why": "red first: 8 failed, 2 passed (unicode hosts crashed/loopback, truncated SVG fetched=1, PIL ImportError accepted)"}
 {"t": "2026-12-19T19:12:00-05:00", "stamp": "observed", "cmd": "uv run pytest scripts/edition_reel/tests/test_picture_fetch_hardening.py scripts/edition_reel/tests/test_picture_fetch.py -q -m 'not slow'", "exit": 0, "why": "after fixes: 39 passed, 2 deselected"}
