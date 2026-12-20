@@ -33,6 +33,46 @@ DIST_FLAGS: tuple[str, ...] = ("--dist", "loadfile", "-p", "no:randomly")
 # why: the landing receipt must name the whole suite, not scripts/tests only · rot #12 / LANDING.md
 SUITE_PATHS: tuple[str, ...] = ("scripts/tests", "backend/tests", "harness/tests")
 
+# why: corpus-backed tests run only where the untracked owner corpus exists · corpus-quality-gate-1
+CORPUS_DIR: Path = Path("harness-local/corpus/real")
+CORPUS_RECEIPT = "evidence/corpus_quality.json"
+
+CORPUS_QUALITY_FILES: tuple[str, ...] = (
+    "backend/tests/test_page_hashes.py",
+    "backend/tests/test_curated_desk_flow.py",
+    "backend/tests/test_curated_stories_phase2.py",
+    "backend/tests/test_curated_variety.py",
+    "backend/tests/test_curated_exhibit_corpus.py",
+    "backend/tests/test_curated_page_compositions.py",
+    "backend/tests/test_curated_rhythm_corpus_order.py",
+    "backend/tests/test_curated_video_credit.py",
+    "backend/tests/test_curated_real_pictures.py",
+    "backend/tests/test_curated_spine_rules.py",
+    "backend/tests/test_curated_reading_front.py",
+    "backend/tests/test_curated_pairing_reading_page.py",
+    "backend/tests/test_curated_stories.py",
+    "backend/tests/test_curated_rest_sheet.py",
+    "backend/tests/test_curated_back_page_geometry.py",
+    "backend/tests/test_curated_drawing_second_consumer.py",
+    "backend/tests/test_curated_picture_shape_corpus.py",
+    "backend/tests/test_curated_short_entry_landings.py",
+    "backend/tests/test_curated_rundown_source_line.py",
+    "backend/tests/test_curated_watching_aired.py",
+)
+
+
+def corpus_present(root: Path = ROOT) -> bool:
+    """Whether this tree carries the private corpus the corpus-quality stage needs."""
+    return (root / CORPUS_DIR).is_dir()
+
+
+def corpus_skip_line(count: int) -> str:
+    """The one line a run or receipt prints when corpus-guarded tests were skipped."""
+    return (
+        f"land-suite: {count} corpus-guarded test(s) skipped (private corpus absent)"
+        " — curation table not measured here"
+    )
+
 
 def scope_covers(scope: object) -> bool:
     """Whether a receipt's `scope` names every directory in `SUITE_PATHS`."""
@@ -127,3 +167,13 @@ def suite_argv(
         *worker_flags(suite_workers(workers)),
     )
     return argv if junit is None else (*argv, f"--junitxml={junit}")
+
+
+def corpus_argv(
+    python: str,
+    junit: Path | str | None = None,
+    *,
+    workers: str | None = None,
+) -> tuple[str, ...]:
+    """The corpus-quality stage argv: the 20 named corpus files through the same suite runner."""
+    return suite_argv(python, junit, tests=CORPUS_QUALITY_FILES, workers=workers)

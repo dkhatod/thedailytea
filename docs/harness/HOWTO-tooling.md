@@ -68,6 +68,21 @@ bare `harness-local/`, so an env failure mentioning it still refuses. `land-chec
 `owner-tests` inherits the refusal and prints it, and `land-suite` refuses (exit 2, no receipt)
 when a junit `<skipped>` message **or child text** names a required env var (module-level
 `allow_module_level` skips put the reason in the text). One owner: `scripts/skip_guard.py`.
+
+**Corpus-backed curation tests on the landing tree — `make land-corpus` (19 Dec, `corpus-quality-gate-1`).**
+The private corpus (`harness-local/corpus/real`) is not in CI, nightly or a fresh clone, so
+`land-suite` skips corpus-guarded tests in those gates; its receipt now carries integer
+`corpus_skipped` and prints `land-suite: N corpus-guarded test(s) skipped (private corpus absent)
+— curation table not measured here`, and `suite_green` refuses a receipt with no integer
+`corpus_skipped` while accepting a fresh-clone receipt in a corpus-present tree (the digest ties the
+tree; the truth run refuses corpus-present skips). The lander runs `make land-corpus` (or
+`land_check.py --corpus`) in the repo-context tree: absent corpus refuses exit 2 NOT MEASURED;
+present corpus runs the 20 named files in `land_suite_config.CORPUS_QUALITY_FILES`, reds on any red
+test and writes `evidence/corpus_quality.json` only when green, naming `sha`, tree `digest` and
+`hermeticity`; `suite_green` reads that receipt when present and reds a stale or fieldless one. `land-check`'s `corpus-quality` step is exit 0 with
+a loud `NOT MEASURED — private corpus is not in this tree; the lander runs make land-corpus on the
+repo-context tree` line where CI has no corpus, and runs/reds with the named files where the corpus
+is present; CI cannot provide the private corpus.
 Fix a red by setting the named env var (e.g. `TEST_DATABASE_URL` for a disposable Postgres); a
 run with no observed run (the frontend target, a fake runner in a test) prints
 `skips not measured`, never an invented zero.

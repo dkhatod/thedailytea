@@ -304,6 +304,31 @@ def test_an_env_named_skip_still_refuses_first_when_it_mentions_harness_local() 
     assert "missing required environment" in audit.refusal
 
 
+def test_corpus_guard_predicate_matches_every_corpus_guard_and_not_other_skips() -> None:
+    """The corpus marker is one predicate: every corpus-guard reason matches, env/runtime do not."""
+    for reason in PRIVATE_REASONS:
+        if "corpus" in reason.lower():
+            assert skip_guard.is_corpus_guard(reason), reason
+    for reason in (DB_REASON, "the text model or its runtime is not installed"):
+        assert not skip_guard.is_corpus_guard(reason), reason
+    assert skip_guard.is_corpus_guard("the private corpus is not here")
+    assert skip_guard.is_corpus_guard(
+        "the private corpus is not in this clone (x); harness-local/ is untracked"
+    )
+    assert skip_guard.is_corpus_guard("the open corpus is not checked in")
+
+
+def test_corpus_skipped_counts_only_non_xfail_corpus_skips() -> None:
+    rows = [
+        _row("skipped", "the private corpus is absent"),
+        _row("passed"),
+        _row("skipped", "known bug 12", reason_code="xfail"),
+        _row("skipped", "the private corpus is not here"),
+        _row("skipped", DB_REASON),
+    ]
+    assert skip_guard.corpus_skipped(rows) == 2
+
+
 def test_every_whole_file_guard_in_the_tree_is_classified_by_the_allowlist() -> None:
     """Tree-derived guard: a new whole-file private guard cannot silently miss the allowlist.
 
@@ -326,3 +351,5 @@ def test_every_whole_file_guard_in_the_tree_is_classified_by_the_allowlist() -> 
     for file_name, reason in guards:
         if skip_guard.is_private_material(reason):
             assert skip_guard.env_names(reason) == (), (file_name, reason)
+        if "corpus" in reason.lower():
+            assert skip_guard.is_corpus_guard(reason), (file_name, reason)

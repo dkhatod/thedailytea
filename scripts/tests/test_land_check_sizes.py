@@ -111,7 +111,7 @@ def test_an_empty_diff_at_the_base_is_the_vacuous_green_not_a_refusal(
     out = capsys.readouterr().out
     assert "size: green (vacuous: nothing changed, so nothing was checked)" in out, out
     assert "refused" not in out, out
-    assert f"green — 8 of 8 step(s) green against {sha}" in out, out
+    assert f"green — 9 of 9 step(s) green against {sha}" in out, out
 
 
 def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(
@@ -129,7 +129,7 @@ def test_a_non_empty_diff_still_measures_the_change_set_against_the_base(
     assert seen[0][-4:] == ("--changed", base, "--base", base)
     out = capsys.readouterr().out
     assert "1 changed file(s) checked, 1 over budget, 1 over ceiling" in out, out
-    assert "red — 1 of 8 step(s) red against" in out, out
+    assert "red — 1 of 9 step(s) red against" in out, out
 
 
 def test_the_other_size_gate_callers_pair_changed_with_the_same_base(

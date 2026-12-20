@@ -20,6 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
+from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    CORPUS_DIR,
+    CORPUS_RECEIPT,
+)
+
 
 def _count(value: object) -> int:
     """An informational count column as an int: NULL (no count recorded) reads as zero.
@@ -111,6 +117,73 @@ def skip_refusal(run_id: str | None) -> str:
     return skip_guard.audit_rows(grouped).refusal
 
 
+def corpus_receipt_refusal(root: Path, digest: str) -> str:
+    path = root / CORPUS_RECEIPT
+    if not path.is_file():
+        return ""
+    try:
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return f"{CORPUS_RECEIPT} unreadable ({exc}): run `make land-corpus`"
+    if not isinstance(receipt, dict) or not receipt.get("digest") or not receipt.get("sha"):
+        return (
+            f"{CORPUS_RECEIPT} names no digest/sha: run `make land-corpus` on the repo-context tree"
+        )
+    hermeticity = receipt.get("hermeticity")
+    present = hermeticity.get("present") if isinstance(hermeticity, dict) else None
+    if not isinstance(present, list) or str(CORPUS_DIR) not in present:
+        return (
+            f"{CORPUS_RECEIPT} names no present private corpus in hermeticity:"
+            " run `make land-corpus` on the repo-context tree"
+        )
+    if receipt.get("digest") != digest:
+        sha = str(receipt.get("sha") or "?")[:12]
+        return (
+            f"{CORPUS_RECEIPT} is stale (read at sha {sha}): the tree moved since --"
+            " run `make land-corpus` on the repo-context tree"
+        )
+    return ""
+
+
+def skipped_rows(run_id: str | None) -> list[dict[str, object]]:
+    """The skipped `test_results` rows of one observed run, or `[]`; one reader, fail-soft."""
+    if not run_id:
+        return []
+    try:
+        from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
+
+        conn = lake.connect(read_only=True)
+    except Exception:
+        return []
+    try:
+        rows = conn.execute(
+            "SELECT outcome, reason_code, skip_reason FROM test_results"
+            " WHERE run_id = ? AND outcome = 'skipped'",
+            [run_id],
+        ).fetchall()
+    except Exception:
+        return []
+    finally:
+        with suppress(Exception):
+            conn.close()
+    return [
+        {"outcome": outcome, "reason_code": reason_code, "skip_reason": skip_reason}
+        for outcome, reason_code, skip_reason in rows
+    ]
+
+
+def skipped_reasons(run_id: str | None) -> list[str]:
+    """The skip reasons of one observed run's `test_results` rows, or `[]`."""
+    return [str(row.get("skip_reason") or "") for row in skipped_rows(run_id)]
+
+
+def corpus_skipped(run_id: str | None) -> int:
+    """How many skipped `test_results` rows of one observed run are corpus guards, or 0."""
+    import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
+
+    return skip_guard.corpus_skipped(skipped_rows(run_id))
+
+
 def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
     """The failing nodeids of one observed run's `test_results` rows, or `[]`.
 
@@ -180,6 +253,31 @@ def junit_failed(path: Path, limit: int = RED_TAIL) -> list[str]:
             if said and said not in ids:
                 ids.append(said)
     return ids[:limit]
+
+
+# why: the observer's ingest line is log upkeep, not a step summary (rot #15) · land_rows
+OBSERVER_NOISE = ("observer:", "observer warning:")
+
+
+def _summary(kind: str, ran: Ran) -> str:
+    """The one line that says what a step reported, never the whole child log."""
+    lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
+    lines = [line for line in lines if line and not line.startswith(OBSERVER_NOISE)]
+    patterns = {
+        "owner-tests": (
+            r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
+            r"|no python changed|whole suite|verify-changed: base"
+            r"|^verify-changed: exit 2 — NOT MEASURED"
+        ),
+        "wall-signal": r"^wall-signal: ",
+        "parity": r"\d+ (?:passed|failed)",
+        "sizes": r"changed file\(s\) checked|over budget|green",
+        "static-delta": r"static-delta|failing|introduced",
+        "tip-audit": r"^tip-audit: ",
+    }
+    found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
+    picked = found[-1] if found else (lines[-1] if lines else "no output")
+    return picked[:160]
 
 
 def published_run_id(path: Path) -> str | None:

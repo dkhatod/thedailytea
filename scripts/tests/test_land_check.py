@@ -18,6 +18,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.bin.tdt_test_visibility import (  # noqa: E402  # pyrefly: ignore[missing-import]
     lake,
@@ -88,6 +89,7 @@ def test_suite_check_reds_on_a_receipt_from_another_tree_then_greens_when_it_mat
                 "scope": list(land_check.SUITE_PATHS),
                 "passed": 2,
                 "failed": 0,
+                "corpus_skipped": 0,
             }
         ),
         encoding="utf-8",
@@ -113,6 +115,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
+        "corpus_skipped": 0,
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")
@@ -154,7 +157,7 @@ def test_suite_check_reds_on_a_dirty_tree_and_on_a_receipt_with_a_failed_count(
     assert "stale" in moved_audit.findings[0].why
 
 
-def test_run_checks_sequences_the_eight_steps_in_order_and_aggregates_the_exit(
+def test_run_checks_sequences_the_nine_steps_in_order_and_aggregates_the_exit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
@@ -206,7 +209,9 @@ def test_run_checks_sequences_the_eight_steps_in_order_and_aggregates_the_exit(
         "tip-audit",
     ]
     out = capsys.readouterr().out
-    assert f"red — 1 of 8 step(s) red against {sha}" in out
+    assert f"red — 1 of 9 step(s) red against {sha}" in out
+    assert "land-check: corpus-quality" in out
+    assert "NOT MEASURED — private corpus is not in this tree" in out
 
     calls.clear()
     red.clear()
@@ -221,7 +226,8 @@ def test_run_checks_sequences_the_eight_steps_in_order_and_aggregates_the_exit(
         "pins",
         "tip-audit",
     ]
-    assert f"green — 8 of 8 step(s) green against {sha}" in capsys.readouterr().out
+    green_out = capsys.readouterr().out
+    assert f"green — 9 of 9 step(s) green against {sha}" in green_out
 
 
 def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
@@ -264,11 +270,11 @@ def test_wall_signal_stage_reds_land_check_and_runs_before_owner_tests(
     assert calls[0] == "wall-signal", f"the cheap signal runs before owner-tests: {calls}"
     assert "land-check: wall-signal" in out and "exit 1" in out, out
     assert "sabotage" in out, out
-    assert f"red — 1 of 8 step(s) red against {sha}" in out, out
+    assert f"red — 1 of 9 step(s) red against {sha}" in out, out
 
 
 def test_comments_stage_is_the_whole_tree_pin_gate(tmp_path: Path) -> None:
-    """The eighth stage runs `scripts/check_comments.py` with no flag: the pins, not a lane's diff.
+    """The comments stage runs `scripts/check_comments.py` with no flag: the pins, not a lane's diff.
 
     Reverting the stage reds the order test above; switching it to `--changed`/`--area` (which
     would pass a lane that left the tree over a pin) reds this one.
@@ -380,6 +386,7 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
     receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
     assert (receipt["passed"], receipt["failed"], receipt["skipped"]) == (2, 0, 1)
     assert (receipt["xfail"], receipt["tests"]) == (1, 4)
+    assert receipt["corpus_skipped"] == 0
     assert receipt["digest"] == land_check.tree_digest(root)
     assert receipt["sha"] == land_check.head_sha(root)
     assert receipt["run"] == "run-1"
@@ -393,6 +400,7 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
         "failed",
         "skipped",
         "xfail",
+        "corpus_skipped",
         "tests",
         "seconds",
         "workers",
@@ -628,6 +636,56 @@ def test_land_suite_refuses_an_observed_skip_that_names_a_missing_env(
     out = capsys.readouterr().out
     assert "NOT MEASURED" in out and "TEST_DATABASE_URL" in out, out
     assert "test_edition_api" in out, out
+    assert not (root / land_check.RECEIPT).exists()
+
+
+def test_land_suite_counts_and_prints_corpus_guarded_skips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The receipt names how many skipped tests were corpus guards, and the run prints it."""
+    rows = [
+        (
+            "backend/tests/test_curated_form.py",
+            "the private corpus is not here",
+            "private",
+        ),
+        ("backend/tests/test_other.py", "the reel is not here", "private"),
+    ]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 2
+    assert receipt["corpus_skipped"] == 1
+    out = capsys.readouterr().out
+    assert (
+        "land-suite: 1 corpus-guarded test(s) skipped (private corpus absent)"
+        " — curation table not measured here"
+    ) in out
+
+
+def test_land_rows_owns_one_skipped_row_reader_for_corpus_reasons_and_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [
+        ("backend/tests/test_curated_form.py", "the private corpus is not here", "private"),
+        ("backend/tests/test_curated_x.py", "the private corpus is absent", "private"),
+        ("backend/tests/test_other.py", "the reel is not here", "private"),
+    ]
+    _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_rows.corpus_skipped("run-skip") == 2
+    assert sorted(land_rows.skipped_reasons("run-skip")) == sorted(one[1] for one in rows)
+
+
+def test_land_suite_refuses_corpus_skips_when_the_private_corpus_is_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = [("backend/tests/test_curated_form.py", "the private corpus is not here", "private")]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    (root / land_check.CORPUS_DIR).mkdir(parents=True)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "corpus" in out and "present" in out, out
+    assert "make land-corpus" in out, out
     assert not (root / land_check.RECEIPT).exists()
 
 

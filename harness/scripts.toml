@@ -39,7 +39,7 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 212
+ceiling = 213
 measured = "2026-12-18"
 
 [scripts]
@@ -128,6 +128,7 @@ judge = { role = "view", owner = "composition" }
 kill_map = { role = "library", owner = "lake" }
 known_reds = { role = "library", owner = "lake" }
 land_check = { role = "gate", owner = "landing" }
+land_corpus = { role = "library", owner = "landing" }
 land_floor = { role = "library", owner = "landing" }
 land_suite_config = { role = "library", owner = "landing" }
 land_precheck = { role = "gate", owner = "landing" }
@@ -358,3 +359,7 @@ why = "scripts/land_floor.py: the PR landing floor's one base derivation, regist
 [[raise]]
 date = "2026-12-19"
 why = "scripts/comment_git.py: the git half of the comment gate split out of check_comments.py for its 700-line ceiling (comment-pins-rebaseline-1 lane)"
+
+[[raise]]
+date = "2026-12-19"
+why = "scripts/land_corpus.py corpus-quality stage split out of land_check.py for its 700-line ceiling (corpus-quality-gate-1)"

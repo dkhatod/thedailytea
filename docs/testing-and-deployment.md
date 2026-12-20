@@ -28,9 +28,10 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   its fixtures and an explicit `xfail(strict=False)` fail the gate, in
   `backend/tests/test_the_suite_can_fail.py`.
 - **CI gates:** the **landing floor verb** first. On every pull request and push the
-  `backend` job runs `make land-check BASE="$COMPARE_BASE"` — the seven floor stages (the
+  `backend` job runs `make land-check BASE="$COMPARE_BASE"` — the nine floor stages (the
   HEAD-stamp signal, owner tests by the diff, parity trio, `check_sizes --changed`, static
-  delta, pins re-derived, `tip-audit --require-tip`), one line each. `COMPARE_BASE` is the seam
+  delta, the whole-tree unmarked-comment pins, pins re-derived, `tip-audit --require-tip`,
+  corpus-quality: loud `NOT MEASURED` exit 0 where CI has no private corpus), one line each. `COMPARE_BASE` is the seam
   gate's own expression: the PR base sha for `pull_request`, the push's `before` sha for pushes
   (a new-branch `before` = `0000…` is refused exit 2 NOT MEASURED, never guessed; a force-push's
   old `before` may be absent from a fetch-depth: 0 checkout, which fetches refs and not
@@ -44,8 +45,12 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   **merge candidate** (push to `land/**`) also runs the `land-suite` job:
   `make land-suite` = the whole Python suite (`scripts/tests backend/tests harness/tests`,
   `SUITE_PATHS`) on a clean tree plus the `evidence/suite_green.json` receipt whose `scope`
-  names those dirs (floor `8b4a44baa` fresh clone, 4 workers: 718+239+117 s ≈ 18 min pytest;
-  job installs Postgres 17 + migrations + `frontend/node_modules`) — not a per-PR cost. Then the
+  names those dirs and whose `corpus_skipped` names how many corpus-guarded tests skipped
+  (the lander runs `make land-corpus` in the repo-context tree; CI cannot provide the private
+  corpus). The receipt digest ties the tree, so `suite_green` accepts a fresh-clone receipt in a
+  corpus-present tree; the truth run refuses corpus-present skips. (floor `8b4a44baa` fresh
+  clone, 4 workers: 718+239+117 s ≈ 18 min pytest; job installs Postgres 17 + migrations +
+  `frontend/node_modules`) — not a per-PR cost. Then the
   **CI-only** steps the floor does not cover: the whole-tree fast and slow `pytest` suites
   under the visibility observer (against Postgres 17), the fast fault drills D1/D2/D4, the
   seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),

@@ -195,13 +195,13 @@ LANE_GATES: tuple[Gate, ...] = (
     Gate(
         id="ci-land-check",
         kind="make",
-        decision="merge on the floor's eight stages, or read the one that reds against your base",
+        decision="merge on the floor's nine stages, or read the one that reds against your base",
         proves=(
-            "eight stages at one base, one line each with its exit code: the HEAD-stamp signal "
+            "nine stages at one base, one line each with its exit code: the HEAD-stamp signal "
             "(tip_stamps --signal), the owner tests by the diff (verify-changed), the parity "
             "trio, check_sizes --changed <base> --base <base>, the static delta, the whole-tree "
-            "unmarked-comment pins (check_comments.py, 2 s), the pins re-derived from this tree "
-            "and tip-audit --require-tip; exit 0 only when all eight are green"
+            "unmarked-comment pins (check_comments.py, 2 s), the pins re-derived from this tree, "
+            "tip-audit --require-tip and corpus-quality; exit 0 only when all nine are green"
         ),
         cost=(
             "310 s locally at this lane's final tip (38 test file(s) selected: 275 s of tests; "
@@ -235,7 +235,7 @@ LANE_GATES: tuple[Gate, ...] = (
         ),
         reproduce="make land-check BASE=9b6d5adb5",
         exits=(
-            ("0", "green: all eight stages green against the base"),
+            ("0", "green: all nine stages green against the base"),
             ("1", "red: one or more stages red, each named with its own exit code"),
             ("2", "NOT MEASURED: no BASE, or a BASE that is not a commit in this repo"),
         ),
