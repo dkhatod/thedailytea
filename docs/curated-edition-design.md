@@ -1154,14 +1154,16 @@ The bar uses the same page-plan primitives, so it asks for no frontend contract 
   page's field of equals (`rhythm.equal_cast`, a limit reason, never a failure), and the rank
   charges it as its last key, so no clearer page is ever traded for it. When the charge
   stands, the search's third step asks one department at a time to crown the lead its equal
-  form printed first, and keeps the crown only when the cast penalty falls, the pass share
-  does not, and the paper ranks strictly better on every earlier key (`flow/crown.py`; the
-  `layout.desk_crowned` reason names the crowned lead and the companion whose brief was held
-  to one line to keep the band's height). Two levers keep the change spread-local: the trial
-  is scored at the incumbent's step, and the crowned band keeps the equal form's second cell,
-  so only the crowned page moves (`evidence/dk0418/levers.log`). Measured on the corpus's 14
-  plans (`evidence/dk0418/corpus.py`): 3 crowns accepted, 8 refused by the rank guard (the
-  live day's second cast among them, refused because it would have cost clarity), 2 legacy
-  casts the crown cannot answer, and the other 11 plans byte-identical.
+  form printed first, and keeps the crown only when it clears the judged cast page, the cast
+  charge does not rise, and the pass share does not fall — cost, clarity and the keys below the
+  floor may pay (owner ruling 19 November, capture c6006dd9; reconciled guard in
+  `flow/candidate_walk.py::crown_one_page`, and the `layout.desk_crowned` reason names the
+  crowned lead and the companion whose brief was held to one line to keep the band's height).
+  Two levers keep the change spread-local: the trial is scored at the incumbent's step, and the
+  crowned band keeps the equal form's second cell, so only the crowned page moves
+  (`evidence/dk0418/levers.log`). Measured on the corpus's 14 plans
+  (`evidence/dk0418/corpus.py`, before the owner's floor ruling fixed the acceptance): 3 crowns
+  accepted, 8 refused by the rank guard, 2 legacy casts the crown cannot answer, and the other
+  11 plans byte-identical.
 - **The pacing plot is a signal, not a target.** A flat plot starts a review. It never sets a
   number to tune.

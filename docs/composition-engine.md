@@ -239,7 +239,7 @@ recipes, the composition and the colophon have rebuilt their pages (`flow/ground
 end mark. The authority is the printed body (`PrintedBody`), not the builder's request
 (`flow/pages/page_end_mark.py:47`).
 
-`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/pages/page_end.py:216`):
+`fill_last_page` then fills the hole the paper leaves, in the owner's order (`flow/pages/page_end.py:213`):
 **a hole is a page whose run has ended, whether or not it printed an end mark**. `flow/pages/page_end_hole.py`
 owns that predicate so the ladder is not written twice ([ADR 0121](adr/0121-the-page-negotiates-with-its-material.md)):
 a page is a hole when one desk owns it, it may not breathe, no later page continues its words in a
@@ -255,9 +255,12 @@ word is stated as the ladder's refusal and, as a page nobody owns, is the critic
 (`flow/pages/page_air.py`, `page.slack_max_share` of the sheet, `unstated_air`) — never silence.
 The order: balance the read's last spread; close it (the mark, then the
 coda); the article's own picture when the page still keeps too much air; the "From More" band within
-the edition's ration, spent from that page's own desk only; designed air, stated as the choice it is
-(`mark: none` on a page whose run ended without one). Every offer or refusal leaves a `page_end.*`
-reason naming the fact that decided it.
+the edition's ration, offered from the paper's real More rows and that desk's own remainders
+(`flow/band_rows.py`, `unprinted_pool`); designed air, stated as the choice it is
+(`mark: none` on a page whose run ended without one). When a band takes a story, its More row is
+stripped from More's primitives, `rids` and `refs` (a remaining reference repoints to the band's
+page), so the story prints once. Every offer or refusal leaves a `page_end.*` reason naming the
+fact that decided it.
 
 ## 11. More and the close
 

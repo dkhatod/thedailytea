@@ -211,6 +211,7 @@ def crowns(
             measure,
             len(named),
             step,
+            floor_rank=candidate_rank,
         )
         if step_paper is None:
             return candidate, composed, candidate_rank
@@ -234,8 +235,16 @@ def crown_one_page(
     measure: Callable[[PagePlan, Frame], Sequence[int]],
     named: int,
     step: float,
+    *,
+    floor_rank: Rank | None = None,
 ) -> tuple[Candidate, PagePlan, Rank, dict[str, dict[int, str]]] | None:
-    """The best-ranked crown that clears its judged page and strictly shrinks the floor."""
+    """The best-ranked crown that clears its judged page without buying it with a spread.
+
+    The owner's floor ruling (19 November, capture c6006dd9): a trial that clears the judged cast
+    page is kept even when it costs cost or clarity, but the pass share may not fall and the cast
+    charge may not rise. The judged cast pages already strictly shrank above, so a judge that
+    reports the same charge has nothing more to pay.
+    """
     found: tuple[Candidate, PagePlan, Rank, dict[str, dict[int, str]]] | None = None
     tried = 0
     for desk in desks:
@@ -269,6 +278,10 @@ def crown_one_page(
             if page in cleared or len(cleared) >= named:
                 continue
             if not stated_a_crown(paper, page):
+                continue
+            if floor_rank is not None and (
+                trial_rank[0] < floor_rank[0] or trial_rank[4] < floor_rank[4]
+            ):
                 continue
             if found is None or trial_rank > found[2]:
                 found = (trial, paper, trial_rank, {**accepted, desk: crown})

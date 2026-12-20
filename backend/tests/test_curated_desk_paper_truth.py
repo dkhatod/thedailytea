@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
 from app.curated.flow import compose
 from app.curated.probes import review
+from app.curated.probes.review import CORPUS, MEASURED
 from app.curated.styles import load_style
 from tests.test_curated_more import STYLE as BUSY_STYLE
 from tests.test_curated_more import _busy_plan
 
 STYLE = load_style()
+ROOT = Path(__file__).resolve().parents[2]
+PICTURE_CACHE = ROOT / "harness-local" / "cache" / "edition-reel-pictures"
 
 
 def _day(name: str):
@@ -25,6 +32,156 @@ def test_the_gap_days_print_every_desk_item_once_on_the_sheet() -> None:
         for frame in ("a4", "phone"):
             paper = compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame)
             assert not once(Context.of(paper, plan, by_id, STYLE)), f"{name}/{frame}"
+
+
+BAND_GROUPS = ("preview:band:", "band:", "preview:band-rows:")
+BASE_PHONE_SLACK = 2718
+
+
+def _station_frame(name: str, frame_id: str, *, withheld: bool = True):
+    sys.path.insert(0, str(ROOT / "scripts" / "edition_reel"))
+    from compose_days import DEFAULT_COMPOSE_CACHE, cached_compose, engine_key, style_sha256
+
+    result = cached_compose(
+        name,
+        corpus_dir=CORPUS,
+        measured_dir=MEASURED,
+        engine_sha=engine_key(),
+        style_hash=style_sha256(),
+        cache_dir=DEFAULT_COMPOSE_CACHE,
+        desks=True,
+        picture_cache=PICTURE_CACHE if withheld else None,
+    )
+    frame = next(one for one in result["bundle"]["frames"] if one["frame"]["frame_id"] == frame_id)
+    return PagePlan.model_validate(frame["plan"])
+
+
+def _band_ids(page) -> set[str]:
+    return {
+        one.item_id
+        for one in page.primitives
+        if (one.group_id or "").startswith(BAND_GROUPS) and one.item_id
+    }
+
+
+def _text(primitive) -> str:
+    return "".join(line.text for line in primitive.lines)
+
+
+def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -> None:
+    import pytest
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent: NOT MEASURED")
+    plan, by_id = _day("fullstory-2026-11-16")
+    paper = _station_frame("fullstory-2026-11-16", "phone")
+    page = next(one for one in paper.pages if one.n == 9)
+    bands = _band_ids(page)
+    assert bands, "phone p9 fills its foot gap from More"
+    labels = [one.lines[0].text for one in page.primitives if one.role == "label" and one.lines]
+    assert any(text.startswith("From More") for text in labels), labels
+    assert page.slack_px == 18, page.slack_px
+    assert len(paper.pages) == 41, len(paper.pages)
+    slack = sum(one.slack_px for one in paper.pages)
+    assert slack == 2657 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
+    assert max(one.slack_px for one in paper.pages) == 596
+    chosen = next(one for one in paper.findings if one.code == "arrangement.chosen")
+    name = str(chosen.params["name"])
+    assert "news@briefing_lead" in name, name
+    assert "news@crowned_cast" not in name, name
+    assert not [one for one in paper.findings if one.code == "layout.desk_crowned"]
+    p23 = next(one for one in paper.pages if one.n == 23)
+    assert p23.slack_px == 18 and _band_ids(p23), (p23.slack_px, _band_ids(p23))
+    printed = {
+        one.item_id or one.picture_item_id
+        for other in paper.pages
+        for one in other.primitives
+        if one.item_id or one.picture_item_id
+    }
+    assert len(printed) == 39, len(printed)
+    assert not once(Context.of(paper, plan, by_id, STYLE)), "the banded story prints once"
+    more = {
+        one.item_id
+        for other in paper.pages
+        for one in other.primitives
+        if (one.group_id or "").startswith("more:") and one.item_id
+    }
+    assert not (bands & more), bands & more
+    assert all(
+        item not in bands
+        for other in paper.pages
+        if other.section == "more"
+        for item in (*other.rids, *other.refs)
+    ), "the stripped More row is gone from More's rids and refs too"
+    assert all(
+        other.refs[item] == page.n for other in paper.pages for item in bands if item in other.refs
+    ), "a remaining reference points to the band's page"
+    warm = _station_frame("fullstory-2026-11-16", "phone", withheld=False)
+    warm_page = next(one for one in warm.pages if one.n == 9)
+    assert _band_ids(warm_page), "the all-pictures production pass also bands p9"
+    assert warm_page.slack_px <= 60, warm_page.slack_px
+    assert not once(Context.of(warm, plan, by_id, STYLE)), "the warm pass prints each story once"
+    wide = _station_frame("fullstory-2026-11-16", "a4")
+    wide_bands = [
+        (one.n, one.slack_px, len(_band_ids(one))) for one in wide.pages if _band_ids(one)
+    ]
+    assert wide_bands == [(11, 18, 2)], wide_bands
+    assert len(wide.pages) == 22, len(wide.pages)
+    assert sum(one.slack_px for one in wide.pages) == 1304
+    assert [(one.n, one.slack_px) for one in wide.pages if one.slack_px > 600] == [(12, 816)]
+    assert not once(Context.of(wide, plan, by_id, STYLE)), "a4 also prints each story once"
+
+
+def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> None:
+    import pytest
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent: NOT MEASURED")
+    paper = _station_frame("fullstory-2026-11-16", "phone")
+    pages = [one for one in paper.pages if one.section == "more"]
+    rows = [one for page in pages for one in page.rids]
+    assert len(rows) == 7
+    assert all(
+        (move.params.get("rows") or 0) == len(page.rids)
+        for page in pages
+        for move in page.fit
+        if move.code == "fit.more_last_page"
+    )
+    numbers = [
+        _text(one)
+        for page in pages
+        for one in page.primitives
+        if (one.group_id or "").startswith("more:number:")
+    ]
+    assert numbers == [f"{index:02d}" for index in range(1, 8)], numbers
+    head = [one for one in pages[0].primitives if one.group_id == "more:head"]
+    assert any("7 items from 3 sources and 1 desk" in _text(one) for one in head)
+    assert all("9 items" not in _text(one) for one in head)
+    counts = []
+    for page in pages:
+        primitives = list(page.primitives)
+        for index, one in enumerate(primitives):
+            if one.role != "body" or one.group_id or one.item_id or index + 1 >= len(primitives):
+                continue
+            following = primitives[index + 1]
+            if following.role != "body" or following.group_id or following.item_id:
+                continue
+            if _text(following).isdigit() and _text(one) not in ("More", "continued"):
+                counts.append(int(_text(following)))
+    assert 0 not in counts, counts
+    assert counts[0] == 7, counts
+    assert sum(counts[1:]) == 7, counts
+    contents = [
+        _text(one)
+        for page in paper.pages
+        if page.section != "more"
+        for one in page.primitives
+        if "in More" in _text(one) and "continues" not in _text(one) and "neither" not in _text(one)
+    ]
+    assert contents, "the front states its More count"
+    assert all("9 in More" not in text for text in contents), contents
+    assert any("7 in More" in text for text in contents), contents
+    assert [page.slack_px for page in pages] == [138, 54]
 
 
 def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:

@@ -9,12 +9,18 @@ This test is the proof: it composes one fixture day twice, changing ONLY those n
 from __future__ import annotations
 
 from app.curated.contracts.breaks import state_breaks
-from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.editor import PRESETS
 from app.curated.flow import cut_trace
 from app.curated.flow.book import compose
 from app.curated.styles import load_style
+from tests.curated_band_fixtures import (
+    _bands,
+    _with_band_share,
+    _with_spares,
+    band_spares,
+    left_in_more,
+)
 from tests.curated_editor_fixtures import edit, with_a_stated_break
 from tests.test_curated_editor import edition, facts
 
@@ -278,58 +284,6 @@ def test_second_consumer_a_desk_read_ends_on_the_same_mark() -> None:
     assert marks[0].size_px == style.pages.shape("short").end_mark.size_px
 
 
-def _with_spares(style, materials: int = 4, spares: int = 3):
-    """A plan whose reads fill the front AND whose More pool still holds `spares` stories."""
-    pool = [
-        with_a_stated_break(facts(f"a{index}", minutes=8, words=600, ways=3, source=f"a{index}"))
-        for index in range(materials)
-    ]
-    # Two sentences: the whole line passes the band's blurb gate (80+ characters), and its first
-    # sentence fits the narrowest cell the family gives it (three across).
-    clean = (
-        "The pier is rebuilt. "
-        "The fleet came home to a quay that no longer leaked, and the town counted its boats."
-    )
-    pool += [
-        facts(
-            f"m{index}",
-            minutes=2,
-            words=200,
-            ways=2,
-            source=f"m{index}",
-            title=f"A spare story {index}",
-        ).model_copy(
-            update={"body": (BodyBlock(kind="paragraph", text=clean, words=len(clean.split())),)}
-        )
-        for index in range(spares)
-    ]
-    plan = edit(edition(*pool, source_desks={item.source_id: "news" for item in pool}), style=style)
-    item_facts = {item.item_id: item for item in pool}
-    found = cut_trace.numbers(plan, item_facts, style, "a4")
-    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
-    return plan.model_copy(update={"ledger": ledger}), item_facts
-
-
-def _bands(paper) -> list:
-    """Every 'From More' band primitive the composed paper prints."""
-    return [
-        primitive
-        for page in paper.pages
-        for primitive in page.primitives
-        if (primitive.group_id or "").startswith("preview:band:")
-    ]
-
-
-def _with_band_share(style, share: float, *, per_edition: int = 2):
-    """The same style, asking for bands at another share of the sheet. Data only."""
-    shape = style.pages.shape("long")
-    changed = shape.model_copy(
-        update={"band_min_share": share, "band_max_per_edition": per_edition}
-    )
-    pages = style.pages.model_copy(update={"shapes": {"long": changed}})
-    return style.model_copy(update={"pages": pages})
-
-
 def test_parameter_band_ration_prints_a_different_paper() -> None:
     """`band_min_share` and `band_max_per_edition` are parameters: data alone changes the paper."""
     generous = _with_band_share(_one_page_cap(STYLE), 0.0, per_edition=1)
@@ -377,19 +331,25 @@ def test_second_consumer_band_ration_applies_to_a_second_desk() -> None:
         ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
+    pool += band_spares(2)
     plan = edit(
         edition(
             *pool,
             preset=PRESETS["Morning tea"],
-            source_desks={f"e{index}": "essays" for index in range(3)},
+            source_desks={item.source_id: "essays" for item in pool},
         ),
         style=style,
     )
     found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    plan = left_in_more(
+        plan.model_copy(update={"ledger": ledger}),
+        [item.item_id for item in pool if item.item_id.startswith("m")],
+        {item.item_id: item for item in pool},
+    )
     paper = compose(
         style=style,
-        plan=plan.model_copy(update={"ledger": ledger}),
+        plan=plan,
         facts={item.item_id: item for item in pool},
         frame_id="a4",
     )
@@ -436,19 +396,25 @@ def test_second_consumer_the_essays_desk_ends_on_the_same_ladder() -> None:
         ).model_copy(update={"brief": clean})
         for index in range(3)
     ]
+    pool += band_spares(2)
     plan = edit(
         edition(
             *pool,
             preset=PRESETS["Morning tea"],
-            source_desks={f"e{index}": "essays" for index in range(3)},
+            source_desks={item.source_id: "essays" for item in pool},
         ),
         style=style,
     )
     found = cut_trace.numbers(plan, {item.item_id: item for item in pool}, style, "a4")
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
+    plan = left_in_more(
+        plan.model_copy(update={"ledger": ledger}),
+        [item.item_id for item in pool if item.item_id.startswith("m")],
+        {item.item_id: item for item in pool},
+    )
     paper = compose(
         style=style,
-        plan=plan.model_copy(update={"ledger": ledger}),
+        plan=plan,
         facts={item.item_id: item for item in pool},
         frame_id="a4",
     )
