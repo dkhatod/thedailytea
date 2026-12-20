@@ -1,9 +1,9 @@
 # ci-suite-green-stdout-fix-1 — work log
 
-**Wall clock:** 2026-12-20T13:55:39-05:00 → 2026-12-20T14:02:00-05:00 (6 min)   **Commands:** 12   **Guarded seconds:** 145.36 s focused suite; 27.91 s base named; 0.97 s new green
+**Wall clock:** 2026-12-20T13:55:39-05:00 → 2026-12-20T14:25:00-05:00 (29 min)   **Commands:** 19   **Guarded seconds:** 145.36 s focused suite pass1; 27.91 s base named; 0.97 s new green; 3.49 s scope+regression pass2; 103.74 s focused pass2; 17.49 s named pair pass2
 **Tip at start:** e8cd72e0e   **Tip at end:** final commit follows   **Base:** e8cd72e0e
 **Worktree:** /private/tmp/wt-suitegreen   **Branch:** lane/ci-suite-green-stdout-fix-1
-**Files touched:** scripts/land_check.py, scripts/tests/test_suite_green_stdout.py, evidence/worklogs/lanes/ci-suite-green-stdout-fix-1.md
+**Files touched:** scripts/land_check.py, scripts/tests/test_suite_green_stdout.py, scripts/tests/test_land_suite_scope.py, evidence/worklogs/lanes/ci-suite-green-stdout-fix-1.md
 
 ## LOG
 
@@ -15,7 +15,24 @@
 {"t": null, "stamp": "none", "cmd": "uv run pytest -q -p no:randomly scripts/tests/test_tip_audit.py scripts/tests/test_view.py scripts/tests/test_suite_green_stdout.py scripts/tests/test_land_check.py scripts/tests/test_land_check_red.py scripts/tests/test_land_check_review.py scripts/tests/test_land_check_sizes.py scripts/tests/test_land_check_workers.py", "exit": 0, "why": "focused tip-audit/view/land-check: 131 passed, 1 skipped in 145.36 s (clean-page baseline skipped on dirty worktree)"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=e8cd72e0e", "exit": 1, "why": "new test imports needed pyrefly ignore pragmas; ruff/pyrefly failed with 4 missing-import errors"}
 {"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=e8cd72e0e (after pragmas)", "exit": 0, "why": "static-changed green for 2 changed python files: comments 0, sizes 0 over, context-map green; scoped green"}
+{"t": "2026-12-20T14:08:00-05:00", "stamp": "observed", "why": "pass2 review blocker: update existing owner test to suite_green silent contract"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest -q -p no:randomly scripts/tests/test_land_suite_scope.py::test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_corpus_present scripts/tests/test_suite_green_stdout.py", "exit": 1, "why": "red-first at reviewed tip: old owner test asserted removed suite_green corpus-skip stdout line; 1 failed, 2 passed in 0.84 s"}
+{"t": null, "stamp": "none", "cmd": "rename test_suite_check_is_silent_and_accepts_a_fresh_clone_receipt_with_corpus_present, assert capsys silent for corpus-absent and corpus-present trees; .venv/bin/python -m pytest -q -p no:randomly scripts/tests/test_land_suite_scope.py scripts/tests/test_suite_green_stdout.py", "exit": 0, "why": "green: 15 passed in 3.49 s (refusal/truthfulness and run_suite printed-skip test preserved)"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=e8cd72e0e", "exit": 0, "why": "green 4 files against e8cd72e0e: comments 0 unmarked, sizes 0 over budget/ceiling, context-map green"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest -q -p no:randomly scripts/tests/test_tip_audit.py::test_a_hand_signed_wall_is_unsigned_and_says_so_on_the_line_a_reader_decides_on 'scripts/tests/test_view.py::test_json_is_valid_jsonl_one_object_per_row[walls]'", "exit": 0, "why": "named pair pass2: 2 passed in 17.49 s"}
+{"t": null, "stamp": "none", "cmd": ".venv/bin/python -m pytest -q -p no:randomly scripts/tests/test_land_suite_scope.py scripts/tests/test_suite_green_stdout.py scripts/tests/test_tip_audit.py scripts/tests/test_view.py scripts/tests/test_land_check.py scripts/tests/test_land_check_red.py scripts/tests/test_land_check_review.py scripts/tests/test_land_check_sizes.py scripts/tests/test_land_check_workers.py", "exit": 1, "why": "focused pass2: 142 passed, 2 failed, 1 skipped in 103.74 s; 2 failures are pre-existing stale wall certificates (sabotage/parameter-proofs/scenarios) whose inputs moved at pass1 derived commit 2f9629188, not this test fix"}
 ```
+
+## Pass 2 — review blocker fix
+
+Review blocker: existing owner test `scripts/tests/test_land_suite_scope.py::test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_corpus_present` still asserted `land_check.suite_green` prints the corpus-skip line; at reviewed tip 2f9629188 it failed (1 failed, 12 passed in 3.81 s). Fix: renamed it to `test_suite_check_is_silent_and_accepts_a_fresh_clone_receipt_with_corpus_present`, asserted `capsys` is silent on both the corpus-absent and corpus-present acceptance paths, kept both `OK` findings and obligations/precheck fixtures, kept refusal/truthfulness tests and `run_suite`'s printed-skip test unchanged, and corrected name/docstring to say `run_suite` owns the printed line. Implementation and new regression test unchanged.
+
+Fresh pass2 commands and exits:
+- Red-first at reviewed tip (old assertion): exit 1, 1 failed, 2 passed in 0.84 s.
+- `test_land_suite_scope.py` + `test_suite_green_stdout.py`: exit 0, 15 passed in 3.49 s.
+- Named real-tree pair (tip-audit hand-signed wall + view walls JSONL): exit 0, 2 passed in 17.49 s.
+- Focused 9-file set (scope + new regression + tip-audit/view/land-check files): exit 1, 142 passed, 2 failed, 1 skipped in 103.74 s; failures are `test_tip_audit.py::test_the_flag_and_the_default_are_one_gate` and `::test_the_real_tree_carries_no_stale_certificate`, both stale wall certificates from pass1 derived commit 2f9629188 (sabotage census, parameter-proofs docs/size_budgets, scenarios worklog), not from this test-only fix.
+- `make verify-static-changed BASE=e8cd72e0e`: exit 0, green 4 files, comments 0 unmarked, sizes 0 over budget/ceiling, context-map green.
 
 ## Reframe + Ambition
 
@@ -83,6 +100,7 @@ Obstacle: the named real-tree reds pass in a worktree that has an untracked work
 - Did not run full `verify-fast` or full suites; focused suites and scoped `verify-static-changed` ran.
 - `make log-lint` remains red only on pre-existing tracked log `land-79-lander-r4.md` (unchanged at base e8cd72e0e; opening row is not `lane start`); this lane's worklog blocks are valid.
 - The clean-page size baseline in `test_view.py` skipped because the worktree is dirty; after the fix the page output is unchanged (no print) and the dirty/stale path remains covered by existing tests.
+- Pass2 focused set still reports 2 stale-wall failures (sabotage, parameter-proofs, scenarios) because pass1's derived commit moved their inputs; walls refresh and receipt regeneration remain lander work at the final tip, not part of this test-only blocker fix.
 
 ## 10. Tools I did not use, and why
 
