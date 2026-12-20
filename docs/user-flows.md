@@ -270,9 +270,6 @@ first) alongside the edition, so the sidebar works without JavaScript. Each row
 links to `/papers/{paper_id}/editions/{number}`. When the paper has more
 editions than one page, the sidebar says it shows the newest N.
 
-The old `/edition/{edition_id}` URL still works. It reads the edition by id,
-then redirects to the canonical reader path.
-
 ``` mermaid
 sequenceDiagram
     autonumber

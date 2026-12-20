@@ -85,9 +85,6 @@ export async function loadEdition(
 		readNextEdition(reader, token, slug)
 	]);
 	const edition = toEdition(detail);
-	// The plan is one page source among two, and the reader fetches it only when the engine that
-	// wrote it says so: a legacy edition never pays for a request it cannot use. It stays out of
-	// this payload (1.36 MB to the browser) and travels on its own compressed url (ADR-0089 §7).
 	edition.planUrl = planUrlFor(editionId, edition.composerVersion);
 	return {
 		slug,

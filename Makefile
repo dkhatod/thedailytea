@@ -1327,7 +1327,7 @@ where:
 # four blind lanes each lost 6-25 minutes to: "which file owns this concept, and what is it called
 # there?" The lane's own words: "the vocabulary is split across four files with no map - the refusal
 # is in `flow/picture_width.py`, the vocabulary in `contracts/picture_scale.py`, the rate in
-# `styles/magazine/pictures.json`, the re-check in `critic/rules/picture.py`, and none of them
+# `styles/magazine/pictures.json`, the re-check in `critic/rules/picture_pixels.py`, and none of them
 # greps for 'enlarge'." Every row is derived on the run from five sources (contracts, the critic
 # rule registry, decision functions, constants and style rows, and the tests that assert them) with
 # `file:line`, the identifier it is called by there, and the kind of ownership -- no hand-written
