@@ -276,8 +276,6 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
         if refusal:
             audit.red("suite", subject, refusal)
         else:
-            if corpus:
-                print(corpus_skip_line(corpus))
             audit.ok("suite", subject)
 
 
