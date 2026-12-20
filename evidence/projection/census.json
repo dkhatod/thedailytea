@@ -336,7 +336,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 670,
+   "lines": 691,
    "tool": "",
    "cls": "different",
    "why": "gate: unmarked comments; exit is verdict"
@@ -727,9 +727,11 @@
    "prints": 11,
    "targets": [
     "evidence",
+    "lane-finish",
     "lane-start"
    ],
    "importers": [
+    "harness/devx/lane_finish.py",
     "scripts/lanes_claims.py",
     "scripts/lanes_ledger.py",
     "scripts/life_sources.py"
@@ -966,7 +968,7 @@
     "escalation",
     "tip_stamps"
    ],
-   "lines": 677,
+   "lines": 675,
    "tool": "",
    "cls": "different",
    "why": "batch lander: land-train merges k reviewed-clean branches with one land-suite at the tip"
@@ -1040,7 +1042,7 @@
    "ir": [
     "index_doc"
    ],
-   "lines": 653,
+   "lines": 654,
    "tool": "",
    "cls": "one-off",
    "why": "argument (TERM=) over the measure index (INDEX_DOC)"
@@ -1252,7 +1254,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 641,
+   "lines": 675,
    "tool": "",
    "cls": "different",
    "why": "composition A/B rig: shoots both editions"
@@ -1820,7 +1822,7 @@
    "module": "scripts/verify_changed.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 24,
    "targets": [
     "verify-changed"
    ],
@@ -1829,7 +1831,7 @@
     "scripts/land_precheck.py"
    ],
    "ir": [],
-   "lines": 575,
+   "lines": 624,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -1962,15 +1964,19 @@
     "render_view",
     "render_plan"
    ],
-   "prints": 7,
+   "prints": 11,
    "targets": [
+    "land-train",
     "worktrees"
    ],
-   "importers": [],
+   "importers": [
+    "scripts/land_train.py"
+   ],
    "ir": [
+    "lanes_ledger",
     "worktrees"
    ],
-   "lines": 531,
+   "lines": 688,
    "tool": "",
    "cls": "view",
    "why": "git worktree list + refs -> one row per worktree and its prune decision"
@@ -2056,14 +2062,32 @@
    "why": "receipts lake -> per-command-class p50/p95"
   },
   {
+   "module": "harness/devx/lane_finish.py",
+   "found_by": "printer",
+   "functions": [],
+   "prints": 32,
+   "targets": [
+    "lane-finish"
+   ],
+   "importers": [],
+   "ir": [],
+   "lines": 345,
+   "tool": "",
+   "cls": "different",
+   "why": "gate: lane finish order (worklog blocks, derived pins/map last, scoped checks)"
+  },
+  {
    "module": "harness/devx/worklog_lint.py",
    "found_by": "printer",
    "functions": [],
    "prints": 26,
    "targets": [
+    "lane-finish",
     "log-lint"
    ],
-   "importers": [],
+   "importers": [
+    "harness/devx/lane_finish.py"
+   ],
    "ir": [],
    "lines": 638,
    "tool": "",
@@ -2653,7 +2677,7 @@
   "fold": {
    "views": {
     "modules": 19,
-    "render": 869
+    "render": 878
    },
    "taxonomy_nonrender": 479,
    "explain_brief": 62,
@@ -2664,12 +2688,12 @@
     "harness/scorecard/__init__.py": 85,
     "sum": 318
    },
-   "total": 1838,
+   "total": 1847,
    "distinct": 24,
    "page_formatting_logic": 815,
    "different_renderers": {
     "modules": 4,
-    "render": 223
+    "render": 226
    },
    "one_off_halves": {
     "modules": 4,
@@ -2966,7 +2990,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 57,
+   "paths": 59,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -2992,9 +3016,11 @@
     "harness/bin/tdt_test_visibility/common.py",
     "harness/bin/tdt_test_visibility/home.py",
     "harness/bin/tdt_test_visibility/killer.py",
+    "harness/bin/tdt_test_visibility/lake_receipt_fields.py",
     "harness/bin/tdt_test_visibility/lake_receipts.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/schema.py",
+    "harness/bin/tdt_test_visibility/schema_migrations.py",
     "harness/core/__init__.py",
     "harness/core/capacity_report.py",
     "harness/core/home.py",
@@ -3036,7 +3062,7 @@
    ]
   },
   "scenarios": {
-   "paths": 174,
+   "paths": 178,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3130,14 +3156,18 @@
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
+    "harness/bin/tdt_test_visibility/lake_signatures.py",
     "harness/bin/tdt_test_visibility/lake_vitest_coverage.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
+    "harness/bin/tdt_test_visibility/lake_vitest_rows.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
+    "harness/bin/tdt_test_visibility/run_cache.py",
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
     "harness/bin/tdt_test_visibility/schema_migrate.py",
+    "harness/bin/tdt_test_visibility/schema_migrations.py",
     "harness/bin/tdt_test_visibility/selector.py",
     "harness/bin/tdt_test_visibility/selector_closure.py",
     "harness/bin/tdt_test_visibility/selector_common.py",
@@ -3308,33 +3338,33 @@
    "path_factor": 1
   },
   "explain brief": 378,
-  "explain map": 21250,
+  "explain map": 21809,
   "explain one gate": 1337,
   "tip-audit checks": 98
  },
  "explain_catalogue": {
-  "gates": 51,
-  "targets": 116,
-  "with_entry": 38,
+  "gates": 52,
+  "targets": 117,
+  "with_entry": 39,
   "aliases": 2,
   "non_gate": 76,
   "unclassified": 0
  },
  "counts": {
-  "universe": 105,
+  "universe": 106,
   "tool_modules": 8,
   "page_tools": 4,
-  "orphans": 97,
+  "orphans": 98,
   "views": 24,
   "one_off": 28,
-  "different": 45,
+  "different": 46,
   "unclassified": 0,
-  "view_share": 0.247,
+  "view_share": 0.245,
   "found_by": {
    "renderer": 36,
-   "printer": 61
+   "printer": 62
   },
-  "orphan_lines": 44693,
+  "orphan_lines": 45298,
   "views_without_ir": 0
  }
 }
