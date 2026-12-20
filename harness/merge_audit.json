@@ -502,6 +502,12 @@
       "path": "scripts/page_png.py",
       "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 7bf6ee8f4e6afa38ecf895b7960ac056823c2b51); 'names = picture_names(result[\"bundle\"])' is a moved line still present at line 350, so the removed-line check flags its added copy.",
       "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-docs-rot-cleanup-1",
+      "path": "evidence/context-budget.json",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 1e2863ad28c7f6286973e7cc6fe93e79e411044c); the same bytes-1533 line moved between two CONTEXT.md entries (1526->1533 and 1533->1534), so the removed-line check flags its added copy and the restored-line check flags its removed copy.",
+      "date": "2026-12-20"
     }
   ]
 }
