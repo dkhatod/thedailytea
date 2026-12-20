@@ -31,7 +31,6 @@
         "docs/harness/INCREMENTAL.md",
         "docs/harness/LAW-QUEUE.md",
         "docs/harness/LIFECYCLE.md",
-        "docs/onboarding/db-overview.md",
         "docs/schema.md",
         "docs/testing-visibility.md",
         "harness/session/README.md"
@@ -50,7 +49,6 @@
     "never_update": {
       "docs": [
         "docs/data-model.md",
-        "docs/onboarding/db-overview.md",
         "docs/postgres-design.md",
         "docs/testing-and-deployment.md"
       ],
@@ -83,7 +81,6 @@
         "docs/data-model.md",
         "docs/decision-guide.md",
         "docs/development-setup.md",
-        "docs/onboarding/db-overview.md",
         "docs/postgres-architecture.md",
         "docs/postgres-design.md",
         "docs/schema.md",
@@ -93,7 +90,6 @@
     },
     "verify_fast": {
       "docs": [
-        "docs/KNOWN-ISSUES.md",
         "docs/composition-engine-gaps.md",
         "docs/composition-engine-operating.md",
         "docs/decisions.md",

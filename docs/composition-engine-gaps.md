@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Current (2 December 2026). Each gap was confirmed against the code on this tip and, where a measurement is named, against a real night's plan. |
+| **Status** | Current (rechecked 20 December 2026; GAP-68 overtaken and GAP-77 preserved under the 20 December ballot). Each gap was confirmed against the code on this tip and, where a measurement is named, against a real night's plan. |
 | **Audience** | The owner, the manager, and any contributor who is about to add a desk, a form or a number. |
 | **Source of truth for** | Where the engine is not yet data-driven or not yet correct; the seam each gap should become; what is deliberately not in the engine; the red tests on this tip. |
 

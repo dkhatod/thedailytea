@@ -164,8 +164,8 @@ frontend rebuild.
 holds it (`app.core.itemtime`; today only `event` → `payload.starts_at`).
 The composer then ages that item by when it *happens*, not by when it was first
 fetched: an event three weeks out stays inside every section window until it
-starts, and a `soonest_first` section orders upcoming events by their start
-(ADR-0037). A value that is not a timezone-aware ISO 8601 string is ignored, so
+starts, and a `soonest_first` section orders upcoming events by their start.
+A value that is not a timezone-aware ISO 8601 string is ignored, so
 a drifted payload never breaks the pool.
 
 **`length_hint`** is `{ kind: "words" | "duration", value: number }`. Plugins
@@ -224,7 +224,7 @@ absence is not an error.
 
 AniList is the only source that states the reader's own progress, and the engine
 ranks on it: the next episode of a show the reader is caught up on is the
-decision's strongest continuity signal (ADR-0088 §6b, ADR-0045 amendment 01).
+decision's strongest continuity signal (ADR-0088 §6b).
 The prose stays as it was — "Episode 7 of 12 aired Sat 15 Nov · 18:00. You've
 watched 6." — and the same facts are written beside it:
 
@@ -285,8 +285,8 @@ version.
 - **An `image` block may carry `width` and `height`.** They are optional and
   today the RSS plugin does not set them; the page falls back to the `WxH` in
   the source URL, and prints a picture by its size class (a divider as a line, a
-  small picture at its own size, a photograph across the story's measure) —
-  ADR-0021. The six block kinds are unchanged.
+  small picture at its own size, a photograph across the story's measure). The
+  six block kinds are unchanged.
 - Extraction is best-effort and never loses text. It is skipped for short bodies
   (under 200 visible characters), which are article fragments with nothing to
   strip. It is also rejected when the trim keeps less than 60% of the text the

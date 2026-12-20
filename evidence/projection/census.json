@@ -285,7 +285,7 @@
    ],
    "importers": [],
    "ir": [],
-   "lines": 221,
+   "lines": 243,
    "tool": "",
    "cls": "different",
    "why": "gate: ADR index proof; exit is verdict"
@@ -354,10 +354,9 @@
     "harness/scenarios/observe.py"
    ],
    "ir": [
-    "concepts",
     "explain_tables"
    ],
-   "lines": 412,
+   "lines": 409,
    "tool": "",
    "cls": "different",
    "why": "gate: dead citations; exit is verdict"
@@ -3332,7 +3331,7 @@
    "renderer": 36,
    "printer": 61
   },
-  "orphan_lines": 44674,
+  "orphan_lines": 44693,
   "views_without_ir": 0
  }
 }

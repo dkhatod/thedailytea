@@ -1,8 +1,9 @@
 # Style authoring: add a section, a subsection, a cover family, a bid term, a face or a mood
 
 You do not write Python. You edit the files in `backend/app/curated/styles/magazine/`.
-Every row you state is checked when the paper loads. A wrong row stops the load and tells you
-the file, the key, the allowed values and the fix. This guide shows one worked example of
+Most rows are checked when the paper loads: a bad format, claim, field or word row stops the
+load and tells you the file, the key, the allowed values and the fix. A format's `row_block`
+and `group_block` are composition checks instead (§2). This guide shows one worked example of
 each extension. Each example is the row the engine's own probe test uses, so each one is
 proven to print.
 
@@ -100,8 +101,11 @@ Name a format in the style's formats map, or add that format row.
 optional `group_block`, `detail_key`, `costs_minutes`, `rows_across`, `printed_minutes`,
 `body_shape`, `module_block`, `module_block_narrow`, `group_by`, `group_label`,
 `group_label_none`, `group_count`, `listing_days`, `listing_reach_days`, `prints_all`,
-`rank_by` and `list_form` (`briefs` or `rows`). A `row_block` or `group_block` naming no drawn
-block is refused by name; a `group_by` names a typed fact path and pairs with its label rows.
+`rank_by` and `list_form` (`briefs` or `rows`). The load does not check `row_block` or `group_block` against `blocks.json`: a `row_block`
+naming no drawn block is refused when the composer draws that desk, by `flow/desks.py::format_spec`
+with the file, the format key, the missing block and the fix; a `group_block` naming no drawn
+block is refused then by the block renderer (`the style has no block `<name>``) when a group head
+draws. A `group_by` names a typed fact path and pairs with its label rows.
 A route's `format` metadata in `forms.json` need not equal the desk's `format`
 (`anime.grid` states `watch_grid` on the Anime `digest` desk; `news.front` states `feature`
 on `briefing`); there is no route-format equality validator, and the composer reads the

@@ -1,6 +1,6 @@
 ---
 governs: Makefile scripts/concepts.py scripts/check_doc_citations.py scripts/check_doc_freshness.py
-verified: 2026-12-19
+verified: 2026-12-20
 ---
 
 # Documentation
@@ -28,7 +28,7 @@ One row per task; the second link is the contract or evidence.
 | Query test history before rerunning suites | [Test visibility](testing-visibility.md) | [Tests, CI, deployment](testing-and-deployment.md) |
 | Judge a test's worth | [Test value](test-value.md) | [Test visibility](testing-visibility.md) §11 |
 | Judge what *kind* of test it is | [Test taxonomy](test-taxonomy.md) — `make test-taxonomy` | [Test value](test-value.md) owns worth; this owns purpose |
-| Find the governing ADR | [Decision guide](decision-guide.md) | [Status and amendments](#architecture-decision-records) |
+| Find the governing ADR | [Decision guide](decision-guide.md) | [Record index](adr/README.md) · [Status and amendments](#architecture-decision-records) |
 | Edit a file another lane may be editing | [Lanes](lanes.md) | [Contributor rules](../AGENTS.md) — advisory, never a lock |
 | Score a prediction | [Claims](claims.md) | `make claims ARGS=--score` — Brier per lane |
 | Read a rate's denominator | [ADR 0195](adr/0195-an-instrument-prints-its-denominator.md) | `make denominator` — `measured/eligible`, store age; `PARTIAL` without a floor |
@@ -39,7 +39,7 @@ One row per task; the second link is the contract or evidence.
 
 ## Current direction
 
-Printed editions: [curated design](curated-edition-design.md), [page kit](curated-edition-page-kit.md), [Edition 1](curated-edition-implementation-plan.md) (§0), [amendments 10/12](adr/0088-amendment-12-what-the-paper-printed.md).
+Printed editions: [curated design](curated-edition-design.md), [page kit](curated-edition-page-kit.md), [Edition 1 milestone](curated-edition-design.md#16-the-edition-1-milestone-owner-1-december-2026), [amendments 10/12](adr/0088-amendment-12-what-the-paper-printed.md).
 
 ## The drawing vocabulary
 
@@ -48,7 +48,7 @@ Printed editions: [curated design](curated-edition-design.md), [page kit](curate
 ## The engine as built
 
 - [Composition engine](composition-engine.md): stages, contracts, style data and `PagePlan`.
-- [Decisions](composition-engine-decisions.md) · [Operating guide](composition-engine-operating.md) · [Gaps](composition-engine-gaps.md) (recheck on the current revision).
+- [Decisions](composition-engine-decisions.md) · [Operating guide](composition-engine-operating.md) · [Gaps](composition-engine-gaps.md).
 
 ## Reference
 
@@ -56,20 +56,19 @@ Printed editions: [curated design](curated-edition-design.md), [page kit](curate
 |---|---|
 | Reader | [Reading modes](reader-rebuild-design.md), [paper-scoped sources](adr/0140-sources-belong-to-a-paper.md), [onboarding](onboarding.md) |
 | Personal material | [Notebook discovery](notebook-source-discovery-design.md), [marks](data-model.md), [Notebook study](reading-notebook-design.md) |
-| Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md) |
+| Integrations | [Spotify setup](connect-spotify.md), [job failures and logging](job-failure-observability-design.md), [third-party assets](third-party-assets.md) |
 | Composition | [The curated engine](composition-engine.md), [picture facts](picture-facts.md), [comparison evidence](baseline-provenance.md) |
-| Prior work | [Home](homepage-design.md), [Settings v5](paper-settings-v5-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md), [historical](decisions-log.md), [earlier](decisions.md) |
-| Issues | [Known issues](KNOWN-ISSUES.md) |
+| Prior work | [Home](homepage-design.md), [build notes](archive/edition-build-2026-11-30-to-12-02.md), [earlier](decisions.md) |
 | Find a concept | [Concept index](concepts.md) — ledger, `make search TERM=<term>`; [ADR 0190](adr/0190-concepts-have-homes.md) |
 | Trust an empty search result | `make search-selftest`; [harness tooling](harness/HOWTO-tooling.md) |
 
 ## Expired documents
 
-**Expired** and [archived](archive/) material is history; **partly expired** pages name retired sections. Old plans are not current behavior.
+**Expired** material and [archived](archive/) pages are history; **partly expired** pages name retired sections. Old plans are not current behavior.
 
 ## Architecture decision records
 
-Use the [decision guide](decision-guide.md), then the [record](adr/) and amendments; a proposal is not approval. [Short decisions](decisions.md) and ADRs number independently. Start from the [template](adr/TEMPLATE.md); see [doc triggers](../harness/harness.toml).
+Use the [decision guide](decision-guide.md), then the [record index](adr/README.md) and amendments; a proposal is not approval. [Short decisions](decisions.md) and ADRs number independently. Start from the [template](adr/TEMPLATE.md); see [doc triggers](../harness/harness.toml).
 
 ## Conventions
 
