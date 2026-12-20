@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+import re
+from collections.abc import Mapping, Sequence
 from types import SimpleNamespace
 from typing import Any
+
+from app.curated.contracts.page_plan import Page, Primitive, TextLine
+from app.curated.typeset import break_lines
 
 from .printed import PrintedIds
 
@@ -124,6 +129,167 @@ def printed_elsewhere(pages: Sequence[Any]) -> frozenset[str]:
         for page in pages
     ]
     return PrintedIds.of_pages(views).ids
+
+
+def _retext(part: Primitive, text: str, cuts: Mapping[str, Any]) -> Primitive:
+    cut = cuts.get(part.cut or "")
+    if cut is None or not part.size_px or not part.w_px:
+        return part.model_copy(update={"lines": [TextLine(text=text, width_px=part.w_px)]})
+    lines = break_lines(text, cut, part.size_px, part.w_px, tracking_px=part.tracking_px or 0.0)
+    return part.model_copy(
+        update={
+            "lines": [TextLine(text=one.text, width_px=math.ceil(one.width_px)) for one in lines],
+            "height_px": len(lines) * (part.line_px or 0),
+        }
+    )
+
+
+def _text(part: Primitive) -> str:
+    return "".join(line.text for line in part.lines)
+
+
+def _tally(count: int, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def restate_more(
+    pages: Sequence[Page],
+    old_rows: Sequence[tuple[str, str]],
+    plan: Any,
+    facts: Mapping[str, Any],
+    style: Any,
+    frame: Any,
+    cuts: Mapping[str, Any],
+) -> list[Page]:
+    """Bring More's printed furniture, numbering, fit and air in line with the stripped rows."""
+    rows = more_rows(pages)
+    items = list(dict.fromkeys(item for _, item in rows))
+    desks = {desk for desk, _ in rows}
+    sources = {getattr(facts.get(item), "source_id", "") for item in items} - {""}
+    old_desk: dict[str, int] = {}
+    for desk, _ in old_rows:
+        old_desk[desk] = old_desk.get(desk, 0) + 1
+    new_desk: dict[str, int] = {}
+    for desk, _ in rows:
+        new_desk[desk] = new_desk.get(desk, 0) + 1
+    remaining = {item for _, item in rows}
+    words = style.labels.get("more.figure.words", "")
+    figure = words
+    if figure:
+        for name, value in (
+            ("items", len(items)),
+            ("sources", len(sources)),
+            ("desks", len(desks)),
+        ):
+            figure = figure.replace("{" + name + "}", _tally(value, name[:-1]))
+        figure = " ".join(figure.split())
+    desk_names = {desk.desk_id: desk.name for desk in getattr(plan, "desks", ())}
+    old_at = 0
+    out: list[Page] = []
+    number = 0
+    for page in pages:
+        if getattr(page, "section", "") != MORE:
+            out.append(page)
+            continue
+        primitives: list[Primitive] = []
+        index = 0
+        source = list(page.primitives)
+        while index < len(source):
+            part = source[index]
+            group = part.group_id or ""
+            text = _text(part)
+            following = source[index + 1] if index + 1 < len(source) else None
+            if group.startswith("more:number:") and part.item_id:
+                number += 1
+                primitives.append(_retext(part, f"{number:02d}", cuts))
+                index += 1
+                continue
+            if group == "more:head" and role_is_figure(part, text):
+                primitives.append(_retext(part, figure, cuts))
+                index += 1
+                continue
+            if part.role == "body" and not group and not part.item_id and following is not None:
+                nxt = _text(following)
+                if nxt.isdigit() and following.role == "body" and not following.group_id:
+                    if text in desk_names.values():
+                        desk_id = next(one for one, name in desk_names.items() if name == text)
+                        primitives.append(part)
+                        primitives.append(_retext(following, str(new_desk.get(desk_id, 0)), cuts))
+                        index += 2
+                        continue
+                    size = int(nxt)
+                    chunk = old_rows[old_at : old_at + size]
+                    old_at += size
+                    kept = sum(1 for _, item in chunk if item in remaining)
+                    if kept:
+                        primitives.append(part)
+                        primitives.append(_retext(following, str(kept), cuts))
+                    index += 2
+                    continue
+            primitives.append(part)
+            index += 1
+        deepest = max(
+            (one.y_px + one.h_px for one in primitives if one.role not in ("folio", "masthead")),
+            default=frame.margin_top_px,
+        )
+        fit = [
+            move.model_copy(update={"params": {**move.params, "rows": len(page.rids)}})
+            if move.code == "fit.more_last_page"
+            else move
+            for move in page.fit
+        ]
+        out.append(
+            page.model_copy(
+                update={
+                    "primitives": primitives,
+                    "fit": fit,
+                    "slack_px": max(frame.height_px - frame.margin_bottom_px - deepest, 0),
+                }
+            )
+        )
+    by_old: dict[int, set[int]] = {}
+    for desk_id, old in old_desk.items():
+        by_old.setdefault(old, set()).add(new_desk.get(desk_id, 0))
+    counts = {old: next(iter(new)) for old, new in by_old.items() if len(new) == 1}
+    restored: list[Page] = []
+    for page in out:
+        if getattr(page, "section", "") == MORE or not counts:
+            restored.append(page)
+            continue
+        primitives = []
+        changed = False
+        for part in page.primitives:
+            if part.type != "text" or not part.lines:
+                primitives.append(part)
+                continue
+            text = _text(part)
+            updated = re.sub(
+                r"\b(\d+) in More",
+                lambda match: f"{counts.get(int(match.group(1)), int(match.group(1)))} in More",
+                text,
+            )
+            updated = re.sub(
+                r"\+(\d+) more in More",
+                lambda match: (
+                    f"+{counts.get(int(match.group(1)), int(match.group(1)))} more in More"
+                ),
+                updated,
+            )
+            updated = re.sub(
+                r"· 0 in More",
+                "",
+                updated,
+            )
+            if updated != text:
+                changed = True
+                part = _retext(part, updated, cuts)
+            primitives.append(part)
+        restored.append(page.model_copy(update={"primitives": primitives}) if changed else page)
+    return restored
+
+
+def role_is_figure(part: Primitive, text: str) -> bool:
+    return part.role == "body" and " item" in text and " from " in text and " desk" in text
 
 
 def strip_more_rows(pages: Sequence[Any], item_ids: set[str] | frozenset[str]) -> list[Any]:

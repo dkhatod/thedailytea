@@ -1,9 +1,9 @@
-# STATE — lane/curated-band-gap-fill-1
+# STATE — lane/curated-band-gap-fill-1-pass2
 
-- Base lane/curated-band-fixture-once-1-pass2 @ 54ecb585c8d05b95c18ad413f6a39d88655878fa in /tmp/wt-bandgap1; corpus present. Skip OptMem. No merge/push.
-- Owner Fork A implemented: band_rows owns More row/plan remainder offers, printed_elsewhere, unprinted_pool and strip_more_rows; page_end offers More/live remainders and strips taken More rows (primitives/rids/refs) repointing refs; page_end_hole offers remainders for desk holes; band_paper withholding hack deleted; 9 integration tests use real compose with valid More-leftover fixture; new test_curated_band_rows.py; production station pin fullstory phone p9+a4.
-- Pins: page_hashes written 6/6; page_compositions_baseline refreshed via tracked scripts/page_compositions_baseline.py --write (was already red at base 54ecb585c); docs/decisions + composition-engine updated; derived pins/walls/context-map refreshed.
-- Checks: verify-static-changed BASE=54ecb585c green (14 files, 20 helper tests, ruff/format/pyrefly, comments 0, sizes 0 over, seam, context-map, vulture 0 new); static_delta PASS 0/0/0; check_sizes full 0 over/29 debt; check_comments 0; log-lint 0 red; rederive clean 0/4 walls; tip-audit 97/98 sole stale lander suite receipt 0/4 walls stale.
-- Scoped gate gap: make verify-changed BASE=54ecb585c selected 273/891 files (2578 nodes) and hit the 600 s cap (exit 124), so exit 2 NOT MEASURED; owning tests run directly green: integration 19 passed, synthetic+truth 34 passed (98.87 s), new+production 2 passed, page hash/composition pins green after writes, watching/desk-flow neighbor 8 passed.
-- Mutations: block More offers -> integration 5 failed/14 passed + production p9 red; no-op strip -> synthetic strip test red + production p9 once.twice band,rundown red; restored clean.
-- Fixed at final tree: 27 files vs base; no merge/push.
+- Base lane/curated-band-gap-fill-1 @ 8b1dc68e7 in /tmp/wt-bg1p2; skip OptMem; no merge/push.
+- Blocker fix: candidate_walk.crown_one_page restores ADR-0088 amendment 05 floor_rank guard; station fullstory phone 41 pages, total slack 2657 <= base 2718, max 596, p9 band slack 18 From More · 1, p23 band, a4 p11 2-story band, once 0.
+- Followup 1: band_rows.restate_more updates More head/desk/source counts, contents/front N in More, row numbering 01..07, fit.more_last_page rows 5/2, More slack_px 138/54 after strip.
+- Followup 2: honest pytest.skip when corpus absent; broad band families in pin and fixtures; both withheld and warm all-pictures production passes asserted; new More restatement test.
+- Pins: page_hashes written 4/6 moved; page_compositions_baseline written via scripts/page_compositions_baseline.py (8 pages/night moved; one writer); rederive green; static_delta PASS 0/0/0; sizes 0 over; comments 0.
+- Mutations: guard disabled -> phone pin fails 43 pages; restate_more disabled -> More pin fails.
+- One tracked writer: scripts/page_compositions_baseline.py; merge watching-native-title-1-pass2 first, resolve duplicate writer/test_curated_page_compositions.py, take its native-title test, rederive/context_map last.

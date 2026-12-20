@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1145,
-  "inline": 1524,
-  "total": 2669
+  "inline": 1526,
+  "total": 2671
  },
  "concepts": [
   {
@@ -1404,7 +1404,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 94,
+   "consumers": 95,
    "lines": 346
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 89,
+   "consumers": 90,
    "lines": 45
   },
   {

@@ -10,7 +10,7 @@
       "frame_id": "265c582caf9beaa3",
       "ledger": "e2e784a36ad4b796",
       "native_face": "74234e98afe7498f",
-      "pages": "cd24cc676f8633b2",
+      "pages": "38b9bbd81eac8a31",
       "palette": "bfd5389bf6f73154",
       "print_palette": "123047be8b68d881",
       "printed_bodies": "44136fa355b3678a",
@@ -27,22 +27,22 @@
       },
       {
        "desk": "contents",
-       "digest": "b70a72fe2b3dfe3a"
+       "digest": "cda37f937cdb5d84"
       },
       {
        "desk": "news",
-       "digest": "87821ba4661fa551"
+       "digest": "b4bc870efc813956"
       },
       {
        "desk": "body",
-       "digest": "12ed275550ed4a36"
+       "digest": "f0a5ab38ae9f2676"
       },
       {
        "desk": "colophon",
        "digest": "9b8d20b394203c88"
       }
      ],
-     "sha256": "7c87081f49c39360fc870bc11ec6a943b4e11b1cc8812bc3b613bb0ae53915bf"
+     "sha256": "add05b523bfd95c2442a107913286426ac4e434a057cbcfaf0cac34734a40226"
     }
    },
    "phone": {
@@ -50,11 +50,11 @@
      "fields": {
       "badness": "74234e98afe7498f",
       "edition_id": "a0b9702e067812a0",
-      "findings": "d81af71e945788cb",
+      "findings": "fb36f8ab2c010e67",
       "frame_id": "d5511d58ae89a513",
       "ledger": "47078ceec96ec9d6",
       "native_face": "74234e98afe7498f",
-      "pages": "39ccab4af5cca839",
+      "pages": "cf7b813709293a68",
       "palette": "bfd5389bf6f73154",
       "print_palette": "123047be8b68d881",
       "printed_bodies": "44136fa355b3678a",
@@ -71,19 +71,19 @@
       },
       {
        "desk": "contents",
-       "digest": "45da37e6080b624b"
+       "digest": "bcf4a7177177676a"
       },
       {
        "desk": "news",
-       "digest": "4fb4e6a87cafe0be"
+       "digest": "3827d2151c2f1cb2"
       },
       {
        "desk": "body",
-       "digest": "2cf8c0d78204ca8a"
+       "digest": "f5f269134faa7b2e"
       },
       {
        "desk": "body",
-       "digest": "044d7d19edf9fc5c"
+       "digest": "772e57295bc43354"
       },
       {
        "desk": "colophon",
@@ -94,7 +94,7 @@
        "digest": "310e13c29f1def73"
       }
      ],
-     "sha256": "da1f4e65212162269716371a20d3c07da54016b19d508ae3582884e5067135a3"
+     "sha256": "0b22a7ab69bd9b7c9fdf6b853f952c2457fad9c98ea273f41b887ee3e6106a3b"
     }
    }
   },
@@ -186,12 +186,12 @@
       "frame_id": "265c582caf9beaa3",
       "ledger": "8a3dabb95659ed5b",
       "native_face": "74234e98afe7498f",
-      "pages": "37db5145862ac95d",
+      "pages": "ed0167f19a7d38e3",
       "palette": "bfd5389bf6f73154",
       "print_palette": "123047be8b68d881",
       "printed_bodies": "44136fa355b3678a",
       "provenance": "08bfdf1ca243735c",
-      "reading_order": "e44cd22e633d230d",
+      "reading_order": "fe06d1a2772a8a30",
       "scale_step": "8aed642bf5118b9d",
       "schema_version": "e23f8f39182c8212",
       "score": "601392c6f1c4bc5f"
@@ -203,7 +203,7 @@
       },
       {
        "desk": "contents",
-       "digest": "4da9e8685f64a13a"
+       "digest": "378b17aad2212326"
       },
       {
        "desk": "news",
@@ -211,11 +211,11 @@
       },
       {
        "desk": "news",
-       "digest": "67cf2ad215e47293"
+       "digest": "9dd9b17f819792de"
       },
       {
        "desk": "body",
-       "digest": "8a0e6679d79c8b7f"
+       "digest": "ac9ca1b5f76014ab"
       },
       {
        "desk": "colophon",
@@ -226,7 +226,7 @@
        "digest": "087bd1796c09c468"
       }
      ],
-     "sha256": "a5a9ce61fe5132610e60cf01c0424421efc80ef5412327ef04a0065e465338bd"
+     "sha256": "b610c1b5980df14174cc93331b1593a0e2af8d6bda78784f3d79763bc7ca7ae1"
     }
    },
    "phone": {
@@ -238,12 +238,12 @@
       "frame_id": "d5511d58ae89a513",
       "ledger": "dc15fab133be4209",
       "native_face": "74234e98afe7498f",
-      "pages": "537d4cc53cf85c23",
+      "pages": "0b16b7ed0e8d308e",
       "palette": "bfd5389bf6f73154",
       "print_palette": "123047be8b68d881",
       "printed_bodies": "44136fa355b3678a",
       "provenance": "08bfdf1ca243735c",
-      "reading_order": "61c73e752ed3e57f",
+      "reading_order": "b4a259ebdf722dea",
       "scale_step": "8aed642bf5118b9d",
       "schema_version": "e23f8f39182c8212",
       "score": "0fe0aaf705630bd3"
@@ -255,7 +255,7 @@
       },
       {
        "desk": "contents",
-       "digest": "588c6ea141a2ae29"
+       "digest": "d099214b8b2cc922"
       },
       {
        "desk": "news",
@@ -263,7 +263,7 @@
       },
       {
        "desk": "news",
-       "digest": "e89427f286dc6809"
+       "digest": "a3423f3b956efc8e"
       },
       {
        "desk": "news",
@@ -271,7 +271,7 @@
       },
       {
        "desk": "body",
-       "digest": "a1bad69ec3b3e97d"
+       "digest": "b4f26576edfca8fa"
       },
       {
        "desk": "colophon",
@@ -286,7 +286,7 @@
        "digest": "a216d2cccd968274"
       }
      ],
-     "sha256": "fe56c15e49c257889e67ab10fc257bc94ff5b21768762a8a6143381f07d4baff"
+     "sha256": "6d1bd1aaab65a68231558ffcebe12aa14d19b0744c25f06be8dfa5e4884be42d"
     }
    }
   }

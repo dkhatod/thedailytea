@@ -28,7 +28,7 @@ from app.curated.contracts.style import Style
 
 from ..band import FOOT_AIR_PX, KICKER_AIR_PX, BandChoice, choose_band, form_reason
 from ..band_pool import desk_offer_ids
-from ..band_rows import more_offers, printed_elsewhere, strip_more_rows
+from ..band_rows import more_offers, more_rows, printed_elsewhere, restate_more, strip_more_rows
 from .page_end_field import _calm_field, _coda_parts, _rationed
 from .page_end_hole import Hole, page_hole_entries, page_holes
 from .page_end_mark import _closed as _closed
@@ -597,8 +597,18 @@ def fill_last_page(
     moved = {item_id: page for page, choice in choices.items() for item_id in choice.stories}
     # 5-6. The placement and the stated air: coda, own picture, the band anchored where its
     #      form says; a page that keeps more air than the floor states it as its choice.
+    old_more_rows = more_rows(paper.pages)
+    stripped = restate_more(
+        strip_more_rows(paper.pages, best.taken),
+        old_more_rows,
+        plan,
+        facts,
+        style,
+        frame,
+        cuts,
+    )
     pages: list[Page] = []
-    for page in strip_more_rows(paper.pages, best.taken):
+    for page in stripped:
         primitives = list(page.primitives)
         closing = holes.get(page.n)
         if closing is None:

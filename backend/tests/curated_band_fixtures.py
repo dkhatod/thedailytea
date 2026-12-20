@@ -124,13 +124,16 @@ def _with_spares(style, materials: int = 4, spares: int = 3):
     return plan, item_facts
 
 
+BAND_GROUPS = ("preview:band:", "band:", "preview:band-rows:")
+
+
 def _bands(paper) -> list:
-    """Every 'From More' band primitive the composed paper prints."""
+    """Every 'From More' band primitive the composed paper prints, in any band family."""
     return [
         primitive
         for page in paper.pages
         for primitive in page.primitives
-        if (primitive.group_id or "").startswith("preview:band:")
+        if (primitive.group_id or "").startswith(BAND_GROUPS)
     ]
 
 
