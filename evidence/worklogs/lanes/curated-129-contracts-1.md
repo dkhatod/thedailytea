@@ -1,7 +1,7 @@
 # curated-129-contracts-1 — work log
 
-**Wall clock:** 2026-12-20T00:18:27-05:00 → 2026-12-20T00:18:52-05:00 (open until final commit)   **Commands:** counted in LOG
-**Tip at start:** 9b62c56b7   **Tip at end:** working tree (commits below)   **Files touched:** docs/ADRs + linked docs + worklog/STATE + generated index/map
+**Wall clock:** 2026-12-20T00:18:27-05:00 → 2026-12-20T00:20:51-05:00   **Commands:** counted in LOG
+**Tip at start:** 9b62c56b7   **Tip at end:** d961a0875 (derived stamp commit follows)   **Files touched:** 23 (docs/ADRs + linked docs + worklog/STATE + generated index/map + heading allows)
 
 ## LOG
 
@@ -15,6 +15,10 @@
 {"t": null, "stamp": "none", "cmd": "write 0101-amendment-01 and 0102-amendment-01; amend source clauses; sync linked docs", "exit": 0, "why": "record owner final ballot in docs/ADRs only"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/adr_index.py --write", "exit": 0, "why": "regenerate ADR index via owner: 243 ADRs"}
 {"t": "2026-12-20T00:18:52-05:00", "stamp": "observed", "cmd": "make lane-start LANE=curated-129-contracts-1", "exit": 0, "why": "worklog skeleton and opening row"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/rederive.py", "exit": 0, "why": "dirty tree: pins unchanged, report/stamps skipped"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/check_doc_citations.py; check_doc_freshness.py; check_doc_headings.py --base 9b62c56b7; adr_index.py --check; concepts.py --check --worktree; context_map.py --check; harness_docs.py; vocab.py; make log-lint; git diff --check", "exit": 0, "why": "all docs gates green after heading allow rows (2 decision(s) recorded)"}
+{"t": null, "stamp": "none", "cmd": "git commit d961a0875", "exit": 0, "why": "docs/ADR amendments, linked docs, generated ADR index/context map, worklog, STATE, heading allows"}
+{"t": "2026-12-20T00:20:51-05:00", "stamp": "observed", "cmd": "make verify-changed BASE=9b62c56b7", "exit": 2, "why": "wall-signal RED: parameter-proofs and scenarios stamps stale (19 and 2 inputs changed by these docs); next run rederive clean + commit stamps"}
 ```
 
 ## 1. Where I started, and why there
