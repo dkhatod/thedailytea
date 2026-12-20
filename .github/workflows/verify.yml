@@ -16,8 +16,9 @@
 #                `make land-suite` runs `scripts/tests backend/tests harness/tests` on a clean
 #                tree and writes the `evidence/suite_green.json` receipt (scope = those three
 #                dirs) tip-audit reads. Needs Postgres + a migrated disposable test database
-#                (backend DB tests), frontend node_modules (harness vitest tests) and ripgrep
-#                (`test_check_search_truth`); no browser/Playwright.
+#                (backend DB tests), frontend node_modules (harness vitest tests and the
+#                edition_reel page shots), Chromium (`scripts/edition_reel/tests` launch
+#                Playwright) and ripgrep (`test_check_search_truth`).
 #   frontend     svelte-check, then Vitest through `observe run` so the run
 #                lands in the visibility lake (deferred verdict: tests failing
 #                or observation untrustworthy both fail the job). Unit tests only:
@@ -692,6 +693,10 @@ jobs:
       - name: Install frontend tree (harness/tests vitest cases)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+      # why: edition_reel page shots launch Playwright chromium from frontend/node_modules · ci-playwright-install-1
+      - name: Install Chromium (edition_reel shots)
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
       - name: Create disposable test database
         run: psql "$PSQL_URL" -c "CREATE DATABASE dailytea_test;"
       - name: Apply migrations to the disposable test database

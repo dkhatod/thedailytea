@@ -45,7 +45,7 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   `make land-suite` = the whole Python suite (`scripts/tests backend/tests harness/tests`,
   `SUITE_PATHS`) on a clean tree plus the `evidence/suite_green.json` receipt whose `scope`
   names those dirs (floor `8b4a44baa` fresh clone, 4 workers: 718+239+117 s ≈ 18 min pytest;
-  job installs Postgres 17 + migrations + `frontend/node_modules`) — not a per-PR cost. Then the
+  job installs Postgres 17 + migrations + `frontend/node_modules` + Chromium) — not a per-PR cost. Then the
   **CI-only** steps the floor does not cover: the whole-tree fast and slow `pytest` suites
   under the visibility observer (against Postgres 17), the fast fault drills D1/D2/D4, the
   seam gate, `uv run lint-imports` (the layering contract — the floor does not run it),
@@ -57,9 +57,11 @@ logs are JSON with request/job IDs, `/healthz`, `/readyz` and an admin operation
   and the `backend` job installs the frontend tree and Chromium before the floor because the
   floor's `verify-changed` fallback runs `make tests-fe`, which launches the `@smoke` Playwright
   subset (and any selected `.e2e.ts`); without the browser PR #129's owner-tests exited 2 on
-  `Executable doesn't exist`. `harness/tests/test_verify_jobs_browser.py` holds the browser
-  install before the floor; `test_verify_jobs.py` parses the workflow and probes `make` with
-  that env. verify.yml sets `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's sub-make banner
+  `Executable doesn't exist`. `land-suite` installs Chromium before the suite for the same
+  reason: `scripts/edition_reel/tests` page shots launch Playwright's Chromium from
+  `frontend/node_modules`. `harness/tests/test_verify_jobs_browser.py` holds both installs
+  before the floor and the suite; `test_verify_jobs.py` parses the workflow and probes `make`
+  with that env. verify.yml sets `MAKEFLAGS: --no-print-directory` so GNU Make 4.3's sub-make banner
   is off in children (it broke `test_first_minute`'s 18-line `make help` cap and
   `test_ops_verdicts`); `scripts/verify_stages.py::stage_env` sets it too after its jobserver
   scrub.
