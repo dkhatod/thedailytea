@@ -484,7 +484,7 @@
   "backend/app/services/compose.py": 241,
   "backend/app/services/composer_record.py": 97,
   "backend/app/services/connections.py": 327,
-  "backend/app/services/curated_compose.py": 683,
+  "backend/app/services/curated_compose.py": 681,
   "backend/app/services/curated_preview.py": 268,
   "backend/app/services/curated_record.py": 156,
   "backend/app/services/cutout_store.py": 165,

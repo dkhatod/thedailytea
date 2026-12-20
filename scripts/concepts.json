@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1174,
-  "inline": 1569,
-  "total": 2743
+  "shared": 1175,
+  "inline": 1567,
+  "total": 2742
  },
  "concepts": [
   {
@@ -474,7 +474,7 @@
    "symbol": "ItemRef",
    "area": "backend/core",
    "purpose": "One candidate: the latest version of an item, in the caller's pool.",
-   "consumers": 8,
+   "consumers": 9,
    "lines": 23
   },
   {
@@ -2158,6 +2158,16 @@
    "lines": 17
   },
   {
+   "name": "text",
+   "kind": "function",
+   "path": "backend/app/curated/facts/values.py",
+   "symbol": "text",
+   "area": "backend/curated",
+   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
+   "consumers": 9,
+   "lines": 5
+  },
+  {
    "name": "DeskRecord",
    "kind": "class",
    "path": "backend/app/curated/contracts/desk_records.py",
@@ -2256,16 +2266,6 @@
    "purpose": "The chosen Look's cover group, or None when the style names no Looks.",
    "consumers": 8,
    "lines": 4
-  },
-  {
-   "name": "text",
-   "kind": "function",
-   "path": "backend/app/curated/facts/values.py",
-   "symbol": "text",
-   "area": "backend/curated",
-   "purpose": "A non-empty string, or `None`: a payload's whitespace is not a value.",
-   "consumers": 8,
-   "lines": 5
   },
   {
    "name": "Ask",
@@ -6856,6 +6856,16 @@
    "purpose": "The deck a main may print, or None when the source only offered a label, a junk sentence, the title again or the body's own first paragraph (M2, ruling 30 Nov 2026).",
    "consumers": 2,
    "lines": 22
+  },
+  {
+   "name": "host_of",
+   "kind": "function",
+   "path": "backend/app/curated/facts/source_names.py",
+   "symbol": "host_of",
+   "area": "backend/curated",
+   "purpose": "The address's host, folded and without `www.`; `\"\"` when it names none.",
+   "consumers": 2,
+   "lines": 8
   },
   {
    "name": "index_of",
