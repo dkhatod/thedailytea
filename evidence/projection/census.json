@@ -1820,7 +1820,7 @@
    "module": "scripts/verify_changed.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 19,
+   "prints": 22,
    "targets": [
     "verify-changed"
    ],
@@ -1829,7 +1829,7 @@
     "scripts/land_precheck.py"
    ],
    "ir": [],
-   "lines": 575,
+   "lines": 619,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -3034,7 +3034,7 @@
    ]
   },
   "scenarios": {
-   "paths": 174,
+   "paths": 175,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3131,6 +3131,7 @@
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/route_map.py",
+    "harness/bin/tdt_test_visibility/run_cache.py",
     "harness/bin/tdt_test_visibility/run_completion.py",
     "harness/bin/tdt_test_visibility/runner_common.py",
     "harness/bin/tdt_test_visibility/schema.py",
@@ -3332,7 +3333,7 @@
    "renderer": 36,
    "printer": 61
   },
-  "orphan_lines": 44674,
+  "orphan_lines": 44718,
   "views_without_ir": 0
  }
 }

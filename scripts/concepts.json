@@ -10464,7 +10464,7 @@
    "symbol": "canonical",
    "area": "harness/tdt_test_visibility",
    "purpose": "",
-   "consumers": 9,
+   "consumers": 10,
    "lines": 2
   },
   {
@@ -11224,7 +11224,7 @@
    "symbol": "Selection",
    "area": "scripts",
    "purpose": "What a branch's change selects, and -- the honest half -- when it cannot be attributed.",
-   "consumers": 5,
+   "consumers": 6,
    "lines": 60
   },
   {

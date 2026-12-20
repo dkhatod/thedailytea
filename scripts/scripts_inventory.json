@@ -2066,6 +2066,7 @@
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -5348,7 +5349,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 575,
+      "lines": 619,
       "callers": {
         "make": [
           "verify-changed"
@@ -5363,6 +5364,7 @@
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -5382,7 +5384,7 @@
         "state": "live",
         "via": "make verify-changed"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "verify_commit": {
       "role": "gate",
