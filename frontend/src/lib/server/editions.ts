@@ -12,7 +12,6 @@ import { editionLink, toEdition } from '../layout/adapt';
 import type { EditionPageData, NextEdition } from '../layout/types';
 import type { PagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
-import { readerPath } from '../paper/routes';
 
 const SESSION_COOKIE = 'tdt_session';
 /** How many recent editions the reader sidebar asks for. */
@@ -88,7 +87,7 @@ export async function loadEdition(
 	// The plan is one page source among two, and the reader fetches it only when the engine that
 	// wrote it says so: a legacy edition never pays for a request it cannot use. It stays out of
 	// this payload (1.36 MB to the browser) and travels on its own compressed url (ADR-0089 §7).
-	edition.planUrl = planUrlFor(editionId, edition.composerVersion);
+	edition.planUrl = planUrlFor(editionId);
 	return {
 		slug,
 		// The id the reader records an open against (ADR-0096 §3c).
@@ -102,18 +101,7 @@ export async function loadEdition(
 	};
 }
 
-/**
- * Where the reader reads the curated page plan, when the curated engine composed this edition
- * (ADR-0089 §7).
- *
- * The version string is the claim: `curated/<schema>` is written only when the plan was stored
- * with the edition (`composer_record.check_binding`), so this names a url exactly when there is a
- * plan behind it. The url is the reader's own route, which asks the internal API as this reader:
- * another reader's edition is a 404 there, and a failed read leaves the reader the page source its
- * payload already gives.
- */
-function planUrlFor(editionId: string, composerVersion: string | undefined): string | null {
-	if (!composerVersion?.startsWith('curated/')) return null;
+function planUrlFor(editionId: string): string {
 	return `/api/editions/${encodeURIComponent(editionId)}/plan/a4`;
 }
 
@@ -139,20 +127,4 @@ async function readNextEdition(
 	} catch {
 		return null;
 	}
-}
-
-/**
- * The reader path for an edition id, for the legacy `/edition/{id}` URL. The
- * detail endpoint is the only read that starts from an id, not a paper number.
- */
-export async function editionReaderPath(reader: Reader, editionId: string): Promise<string> {
-	const token = reader.cookies.get(SESSION_COOKIE);
-	if (!token) redirect(303, '/login');
-
-	const detail = await getJson<EditionDetailDto>(
-		reader,
-		token,
-		`/v1/editions/${encodeURIComponent(editionId)}`
-	);
-	return readerPath(detail.profile_id, detail.number);
 }
