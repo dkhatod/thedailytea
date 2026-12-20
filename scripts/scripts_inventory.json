@@ -2301,7 +2301,7 @@
     "land_check": {
       "role": "gate",
       "owner": "landing",
-      "lines": 736,
+      "lines": 694,
       "callers": {
         "make": [
           "land-check",
@@ -2349,7 +2349,7 @@
         "state": "live",
         "via": "import from scripts/tests_cmd.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "land_corpus": {
       "role": "library",
@@ -2493,7 +2493,7 @@
     "land_rows": {
       "role": "library",
       "owner": "landing",
-      "lines": 573,
+      "lines": 613,
       "callers": {
         "make": [],
         "scripts": [
@@ -2518,7 +2518,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "land_suite_config": {
       "role": "library",

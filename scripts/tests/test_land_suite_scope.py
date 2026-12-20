@@ -25,6 +25,7 @@ import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
+from harness.bin.tdt_test_visibility import lake  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 
@@ -354,3 +355,130 @@ def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_c
         "land-suite: 197 corpus-guarded test(s) skipped (private corpus absent)"
         " — curation table not measured here"
     ) in capsys.readouterr().out
+
+
+def _fake_observed(code: int, run_id: str = "run-1"):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
+        argv = tuple(str(a) for a in argv)
+        if argv[0] == "git":
+            return proc.run(argv, cwd=cwd, timeout=timeout)
+        assert env is not None, "the observer run is handed the caller's run-id sink"
+        Path(env[land_check.RUN_ID_OUT_ENV]).write_text(
+            json.dumps({"schema": 1, "run": run_id}), encoding="utf-8"
+        )
+        return Ran(code, "1 passed\n" if code == 0 else "1 failed\n", "", argv)
+
+    return fake
+
+
+def _observed_skip_repo(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    rows: list[tuple[str, str, str]],
+    passed: int,
+):
+    """A temp repo and lake holding one green truth run with the given skipped rows."""
+    root = _repo(tmp_path)
+    _obligations(root)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "precheck evidence")
+    monkeypatch.setenv("VISIBILITY_HOME", str(tmp_path / "vis" / "runs"))
+    monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
+    writer = lake.connect()
+    writer.execute(
+        "INSERT INTO runs (run_id, stage, exit_code, verdict, passed, failed, skipped, xfail)"
+        " VALUES ('run-skip', 'land-suite', 0, 'green', ?, 0, ?, 0)",
+        [passed, len(rows)],
+    )
+    writer.execute(
+        "INSERT INTO git_snapshots (run_id, sha, dirty) VALUES ('run-skip', ?, false)",
+        [land_check.head_sha(root)],
+    )
+    for index, (file_name, reason, reason_code) in enumerate(rows):
+        writer.execute(
+            "INSERT INTO test_results (run_id, nodeid, file, outcome, reason_code, skip_reason)"
+            " VALUES ('run-skip', ?, ?, 'skipped', ?, ?)",
+            [f"{file_name}::test_{index}", file_name, reason_code, reason],
+        )
+    writer.close()
+    return root
+
+
+def test_land_suite_refuses_an_observed_skip_that_names_a_missing_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The same false-green shape at the land floor: 19 DB tests skipped is not a green receipt."""
+    rows = [
+        (
+            "backend/tests/test_edition_api.py",
+            "no TEST_DATABASE_URL (set it to a disposable Postgres)",
+            "env",
+        )
+    ] * 19
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "TEST_DATABASE_URL" in out, out
+    assert "test_edition_api" in out, out
+    assert not (root / land_check.RECEIPT).exists()
+
+
+def test_land_suite_counts_and_prints_corpus_guarded_skips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The receipt names how many skipped tests were corpus guards, and the run prints it."""
+    rows = [
+        (
+            "backend/tests/test_curated_form.py",
+            "the private corpus is not here",
+            "private",
+        ),
+        ("backend/tests/test_other.py", "the reel is not here", "private"),
+    ]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 2
+    assert receipt["corpus_skipped"] == 1
+    out = capsys.readouterr().out
+    assert (
+        "land-suite: 1 corpus-guarded test(s) skipped (private corpus absent)"
+        " — curation table not measured here"
+    ) in out
+
+
+def test_land_rows_owns_one_skipped_row_reader_for_corpus_reasons_and_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [
+        ("backend/tests/test_curated_form.py", "the private corpus is not here", "private"),
+        ("backend/tests/test_curated_x.py", "the private corpus is absent", "private"),
+        ("backend/tests/test_other.py", "the reel is not here", "private"),
+    ]
+    _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_rows.corpus_skipped("run-skip") == 2
+    assert sorted(land_rows.skipped_reasons("run-skip")) == sorted(one[1] for one in rows)
+
+
+def test_land_suite_refuses_corpus_skips_when_the_private_corpus_is_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = [("backend/tests/test_curated_form.py", "the private corpus is not here", "private")]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    (root / land_check.CORPUS_DIR).mkdir(parents=True)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 2
+    out = capsys.readouterr().out
+    assert "NOT MEASURED" in out and "corpus" in out and "present" in out, out
+    assert "make land-corpus" in out, out
+    assert not (root / land_check.RECEIPT).exists()
+
+
+def test_land_suite_keeps_a_private_material_skip_green(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [("backend/tests/test_x.py", "the private corpus is absent", "private")]
+    root = _observed_skip_repo(tmp_path, monkeypatch, rows=rows, passed=1)
+    assert land_check.run_suite(root=root, run=_fake_observed(0, "run-skip"), python="py") == 0
+    receipt = json.loads((root / land_check.RECEIPT).read_text(encoding="utf-8"))
+    assert receipt["skipped"] == 1
