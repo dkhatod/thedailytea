@@ -11,6 +11,7 @@ PROBES = Path("backend") / "app" / "curated" / "probes"
 
 
 def probes_files(root: Path | None = None) -> tuple[Path, ...]:
+    """The probe files sorted by repo-relative path, skipping pycache bytecode and refusing escapes."""
     repo = (root or REPO).resolve()
     probes = repo / PROBES
     if not probes.is_dir():
@@ -45,6 +46,7 @@ def probes_files(root: Path | None = None) -> tuple[Path, ...]:
 
 
 def probes_key(root: Path | None = None) -> str:
+    """The length-framed content digest of the station probe files."""
     repo = (root or REPO).resolve()
     digest = hashlib.sha256()
     for path in probes_files(root):

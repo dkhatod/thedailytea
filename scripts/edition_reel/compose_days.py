@@ -43,6 +43,7 @@ from app.curated.styles import load_style  # noqa: E402
 
 
 def style_sha256() -> str:
+    """The content hash of the loaded house style."""
     return hashlib.sha256(load_style().model_dump_json().encode()).hexdigest()
 
 
@@ -84,6 +85,7 @@ def engine_key(*, extra: tuple[Path, ...] = ()) -> str:
 
 
 def atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Write bytes to one path through a temporary sibling and replace."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary: Path | None = None
     try:
@@ -179,6 +181,14 @@ def _cached_once(
     cannot_serve: Collection[str] = (),
     expected_frames: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
+    """One day's bundle from the shared cache, composed on a miss.
+
+    The key binds the day, its resolved capture or measured input, the engine and probes
+    contents, the style, `strict`, `variant`, the desks choice and which pictures this run
+    could not serve. A cache file answers only when `read_valid_bundle` validates its bundle
+    and frame plans against the expected frame ids. `compose_bundle` keeps a second
+    composer's own semantics.
+    """
     entry_input = resolve_day_input(day, corpus_dir, measured_dir)
     key = bundle_input_key(
         entry_input,
@@ -264,6 +274,11 @@ def compose_one(
     restyle: Callable[[Style], Style] | None = None,
     cannot_serve: Collection[str] = (),
 ) -> dict[str, Any]:
+    """One day's bundle, its input hashes and its stage timings (seconds).
+
+    `restyle` changes the loaded style before it composes (a parameter test: change only data, and
+    the paper changes). It is never part of the cache key, so a restyled day is never cached.
+    """
     entry_input = resolve_day_input(day, corpus_dir, measured_dir)
     corpus_sha = entry_input.corpus_sha256
     overlay_sha = entry_input.overlay_sha256

@@ -16,6 +16,14 @@ SCHEMA_VERSION = "review/1"
 def read_valid_bundle(
     entry: Path, day: str, *, expected_frames: Sequence[str] | None = None
 ) -> dict[str, Any] | None:
+    """Read and validate a cached bundle, returning None on any malformed or mismatched entry.
+
+    Checks the schema, required bundle fields, unique expected frame ids, per-frame plan files
+    that match the bundle and validate as `PagePlan` for the same edition, refusal shape and
+    the date named by the day. A variant day stem carries no source edition id, so a valid
+    bundle for the same date from another edition variant is accepted; frame box fields
+    beyond `frame_id` are not schema-validated here.
+    """
     bundle_path = entry / f"{day}.json"
     try:
         bundle = json.loads(bundle_path.read_text())

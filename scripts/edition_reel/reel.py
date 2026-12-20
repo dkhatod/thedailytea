@@ -93,6 +93,11 @@ def reuse_or_compose(
     picture_cache: Path | None = None,
     strict: bool = True,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], float]:
+    """Skip only days with an unchanged input/engine/style key and validated intact bundle files.
+
+    Misses go through the shared compose cache, so two lanes with the same engine compose
+    one bundle between them. `engine_key` hashes files, not the git commit.
+    """
     state = read_json(previous / "STATE.json", {})
     before = state.get("days", {}) if isinstance(state, dict) else {}
     results: dict[str, dict[str, Any]] = {}

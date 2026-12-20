@@ -11,11 +11,14 @@ from typing import Any
 
 
 def file_sha256(path: Path) -> str:
+    """The content hash of one file."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 @dataclass(frozen=True)
 class DayInput:
+    """One day's capture, the measured file selected for it, and their content identities."""
+
     day: str
     capture: Path
     selected: Path
@@ -27,6 +30,7 @@ class DayInput:
 
 
 def resolve_day_input(day: str, corpus_dir: Path, measured_dir: Path) -> DayInput:
+    """Select the file one day's compose reads and hash both capture and selection."""
     capture = corpus_dir / f"{day}.json"
     if not capture.is_file():
         raise FileNotFoundError(f"no corpus day {day!r} at {capture}")
@@ -76,6 +80,13 @@ def input_key(
     selected_sha256: str | None = None,
     cannot_serve: Collection[str] = (),
 ) -> str:
+    """The only key that may reuse a bundle: inputs, engine, style, paper version, strictness,
+    the selected measured file, and which picture files this run could not serve.
+
+    The absence set is part of the key because it changes the paper: two runs over one day, one
+    with a warm picture cache and one without it, must never read each other's bundle. It is
+    folded in only when it is not empty, so every key written before this existed still answers.
+    """
     payload: list[Any] = [
         day,
         engine_sha,
@@ -102,6 +113,7 @@ def bundle_input_key(
     variant: str = "",
     cannot_serve: Collection[str] = (),
 ) -> str:
+    """The cache key for one resolved day input under a given engine, style and variant."""
     return input_key(
         day=entry.day,
         engine_sha=f"{engine_sha}:{variant}" if variant else engine_sha,

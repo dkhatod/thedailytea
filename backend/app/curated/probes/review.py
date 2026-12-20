@@ -518,11 +518,13 @@ def _placed(plan: EditorialPlan) -> list[str]:
 def _real_days(
     measured: Path | None = None,
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    """Each captured day as the legacy plan, poured through the facts builder and the editor."""
     return _corpus_plans(CORPUS, tag="", desks=False, measured=measured)
 
 
 @cache
 def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]]]:
+    """Every captured day and version, read once; each pool is an immutable tuple."""
     measured = MEASURED
     return cached_plans(
         lambda: tuple(
@@ -541,6 +543,7 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]
 def _edition_from_path(
     path: Path, *, desks: bool, preset: Preset, label: str, measured: Path | None = None
 ) -> Edition:
+    """One captured file as the editor's input, before the cut."""
     document = json.loads(measured_day(path, measured).read_text())
     return Edition(
         edition_id=str(document["name"]),
@@ -613,6 +616,7 @@ def _one_edition(
 def one_day_edition(
     name: str, *, directory: Path = CORPUS, desks: bool = False, measured: Path | None = None
 ) -> OneDay:
+    """Load exactly the named day; a probe of one day never composes the other days."""
     edition = _one_edition(name, directory=directory, desks=desks, measured=measured)
     _, plan, pool = _edited_day(edition, "")
     return OneDay(edition, plan, pool)
@@ -621,6 +625,7 @@ def one_day_edition(
 def one_day_plans(
     name: str, *, directory: Path = CORPUS, desks: bool = False, measured: Path | None = None
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    """The station's one-day shape, for callers that only need plan and facts."""
     return (
         _edited_day(_one_edition(name, directory=directory, desks=desks, measured=measured), ""),
     )

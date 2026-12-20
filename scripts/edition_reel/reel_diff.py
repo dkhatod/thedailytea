@@ -12,10 +12,12 @@ FRAMES = ("a4", "phone")
 
 
 def read_json(path: Path, fallback: Any) -> Any:
+    """Read JSON from path, or return the fallback when the file is absent."""
     return json.loads(path.read_text()) if path.is_file() else fallback
 
 
 def signatures_of(results: dict[str, dict[str, Any]], engine_sha: str) -> dict[str, Any]:
+    """Per-day, per-frame signatures of composed bundles for diffing."""
     return {
         day: {
             frame: day_signature(
@@ -35,6 +37,7 @@ def signatures_of(results: dict[str, dict[str, Any]], engine_sha: str) -> dict[s
 def diff_reels(
     *, days: list[str], signatures: dict[str, Any], previous: Path, out: Path
 ) -> list[dict[str, Any]]:
+    """Plan and pixel differences from the previous reel to the new signatures."""
     old_signatures = read_json(previous / "signatures.json", {})
     old_shoot = {
         (entry["day"], entry["frame"]): entry

@@ -1613,9 +1613,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "real_day_plans",
    "area": "backend/curated",
-   "purpose": "",
+   "purpose": "Every captured day and version, read once; each pool is an immutable tuple.",
    "consumers": 24,
-   "lines": 14
+   "lines": 15
   },
   {
    "name": "sized",
@@ -1683,9 +1683,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_edition",
    "area": "backend/curated",
-   "purpose": "",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
    "consumers": 20,
-   "lines": 6
+   "lines": 7
   },
   {
    "name": "StoredVersion",
@@ -2033,9 +2033,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "_real_days",
    "area": "backend/curated",
-   "purpose": "",
+   "purpose": "Each captured day as the legacy plan, poured through the facts builder and the editor.",
    "consumers": 10,
-   "lines": 4
+   "lines": 5
   },
   {
    "name": "compile_effects",
@@ -4913,9 +4913,9 @@
    "path": "backend/app/curated/probes/review.py",
    "symbol": "one_day_plans",
    "area": "backend/curated",
-   "purpose": "",
+   "purpose": "The station's one-day shape, for callers that only need plan and facts.",
    "consumers": 3,
-   "lines": 6
+   "lines": 7
   },
   {
    "name": "own",
