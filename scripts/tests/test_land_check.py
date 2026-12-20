@@ -398,7 +398,7 @@ def test_suite_mode_observes_the_truth_run_and_takes_its_counts_from_the_run_row
 
     snapshot = {"sha": land_check.head_sha(root)}
     monkeypatch.setattr(land_check, "run_row", fake_row)
-    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
+    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id, strict=True: [])
     monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
     assert land_check.run_suite(root=root, run=fake, python="py") == 0
     argv, env = seen[-1]

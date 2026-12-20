@@ -317,7 +317,7 @@ def test_suite_report_records_a_corpus_skip_as_blocking_and_hermeticity(
     monkeypatch.setattr(
         land_rows,
         "skipped_rows",
-        lambda run_id: [
+        lambda run_id, strict=True: [
             {
                 "outcome": "skipped",
                 "reason_code": "skip",
@@ -345,7 +345,7 @@ def test_suite_report_without_a_corpus_records_not_measured_here_and_missing_inp
     monkeypatch.setattr(
         land_rows,
         "skipped_rows",
-        lambda run_id: (
+        lambda run_id, strict=True: (
             [
                 {
                     "outcome": "skipped",

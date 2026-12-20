@@ -653,8 +653,8 @@ def suite_report(
         }
     import land_rows  # pyrefly: ignore[missing-import] - a sibling script
 
-    rows = land_rows.skipped_rows(run_id)
     on_tree = corpus_present(ledger, root)
+    rows = land_rows.skipped_rows(run_id, strict=on_tree)
     skipped = None if rows is None else corpus_skips(rows)
     statuses = evaluate(
         ledger, {"lander:land-suite": 0}, corpus_on_tree=on_tree, corpus_skipped=skipped

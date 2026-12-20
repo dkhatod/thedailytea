@@ -274,7 +274,7 @@ def test_a_green_observed_suite_still_writes_its_receipt_without_red_lines(
     }
     monkeypatch.setattr(land_check, "run_row", lambda _run_id: row)
     monkeypatch.setattr(land_check, "skip_refusal", lambda _run_id: "")
-    monkeypatch.setattr(land_rows, "skipped_rows", lambda _run_id: [])
+    monkeypatch.setattr(land_rows, "skipped_rows", lambda _run_id, strict=True: [])
     monkeypatch.delenv(land_check.WORKERS_ENV, raising=False)
     assert land_check.run_suite(root=root, run=green_observer, python="py") == 0
     said = capsys.readouterr().out

@@ -185,7 +185,7 @@ def test_run_precheck_writes_evidence_and_suite_report_consumes_it(
     statuses = record["obligations"]["statuses"]
     for row_id in ("merge-audit", "static-changed", "doc-freshness"):
         assert statuses[row_id]["state"] == lo.PASSED, statuses[row_id]
-    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
+    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id, strict=True: [])
     report = lo.suite_report(root, "run-1", "auto")
     assert report["obligations"]["precheck_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert report["obligations"]["statuses"]["merge-audit"]["state"] == lo.PASSED
@@ -250,7 +250,7 @@ def test_precheck_partial_red_artifact_refuses_unrun_rows_naming_invoker(
     assert statuses["merge-audit"]["state"] == lo.PASSED
     assert statuses["static-changed"]["state"] == lo.FAILED
     assert "doc-freshness" not in statuses
-    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id: [])
+    monkeypatch.setattr(land_rows, "skipped_rows", lambda run_id, strict=True: [])
     report = lo.suite_report(root, "run-1", "auto")
     unrun = report["obligations"]["statuses"]["doc-freshness"]
     assert unrun["state"] == lo.UNKNOWN and unrun["blocking"] is True

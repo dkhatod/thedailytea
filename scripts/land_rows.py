@@ -181,13 +181,14 @@ def corpus_receipt_refusal(root: Path, digest: str) -> str:
     return ""
 
 
-def skipped_rows(run_id: str | None) -> list[dict[str, str]] | None:
+def skipped_rows(run_id: str | None, *, strict: bool = True) -> list[dict[str, str]] | None:
     """The non-xfail skipped `test_results` rows of one observed run, or `None` fail-closed.
 
-    No `runs` row, an unreadable lake or table, or a recorded `skipped` count that disagrees with
-    the non-xfail skipped rows is `None`, never `[]`. xfail rows (`reason_code == "xfail"`) are
-    excluded; `skip_guard.corpus_skipped` owns which remaining rows count for the corpus
-    obligation.
+    No `runs` row or an unreadable lake or table is `None`, never `[]`. xfail rows
+    (`reason_code == "xfail"`) are excluded; `skip_guard.corpus_skipped` owns which remaining
+    rows count for the corpus obligation. Under `strict` a recorded `skipped` count that
+    disagrees with the non-xfail rows is `None`; non-strict tolerates the observer's folded
+    duplicate nodeid losing one row from `test_results` while the corpus is absent.
     """
     if not run_id:
         return None
@@ -220,20 +221,22 @@ def skipped_rows(run_id: str | None) -> list[dict[str, str]] | None:
         for outcome, code, reason in rows
         if str(code or "") != "xfail"
     ]
-    return found if len(found) == _count(recorded[0]) else None
+    if len(found) == _count(recorded[0]) or not strict:
+        return found
+    return None
 
 
-def skipped_reasons(run_id: str | None) -> list[str] | None:
+def skipped_reasons(run_id: str | None, *, strict: bool = True) -> list[str] | None:
     """The skip reasons of one observed run's non-xfail `test_results` rows, or `None`."""
-    rows = skipped_rows(run_id)
+    rows = skipped_rows(run_id, strict=strict)
     return None if rows is None else [row["skip_reason"] for row in rows]
 
 
-def corpus_skipped(run_id: str | None) -> int | None:
+def corpus_skipped(run_id: str | None, *, strict: bool = True) -> int | None:
     """How many non-xfail skipped rows of one observed run are corpus guards, or `None`."""
     import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
 
-    rows = skipped_rows(run_id)
+    rows = skipped_rows(run_id, strict=strict)
     return None if rows is None else skip_guard.corpus_skipped(rows)
 
 
