@@ -73,7 +73,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
-| Did `verify-changed` reuse a cached green? | Its receipt prints `verify-changed: cached … green at sha <sha> + env <fingerprint> · not re-run (measured: 0 tests)`. Reuse requires every currently collected nodeid of every selected file to be green at the clean HEAD sha and the same env fingerprint (`python/pillow/platform/corpus/model/parameters`), with no red/skip at that exact key. Every miss prints `verify-changed: cache miss: <reason>` — dirty tree, missing lake, sha/env mismatch, cached red/skip, new or uncached nodeid, collection failure, or `TDTOBS_VERIFY_CACHE=0` opt-out — and reruns the child; see [ADR-0199](adr/0199-verify-changed-reuses-only-exact-lake-green.md). |
+| Did `verify-changed` reuse a cached green? | Its receipt prints `verify-changed: cached … green at sha <sha> + env <fingerprint> · not re-run (measured: 0 tests)`. Reuse requires every currently collected nodeid of every selected file to be green at the clean HEAD sha and the same env fingerprint (`python/pillow/platform/corpus/model/parameters`), with no red/skip at that exact key. Every miss prints `verify-changed: cache miss: <reason>` — dirty tree, missing lake, sha/env mismatch, cached red/skip, new or uncached nodeid, collection failure, pending run(s) un-ingested (`lake ingest lag: N pending run(s) un-ingested; run observe ingest`), or `TDTOBS_VERIFY_CACHE=0` opt-out — and reruns the child; pending receipts/lag/unparsed lines warn beside a hit without invalidating it; see [ADR-0199](adr/0199-verify-changed-reuses-only-exact-lake-green.md). |
 | What did my selection cost? | `$OBS report selection-cost` — per `verify-changed` `selection_runs` row joined to its observed test-bearing run's results: selected files/tests, selected ms vs the run's test ms, share, worst 3 files, pr; a row with no test-bearing run is shown *not measured* |
 | Did the landing's selection miss a failure? | `make escape-rate` — per recorded selection: not-selected failure pairs (escaped / excused / pre-existing) and the over-selection against the `land-suite` truth run at its sha (§4) |
 | Reviewer evidence brief at a lane sha/base | `uv run python scripts/review_verdict.py --brief <sha> --base <base>` — read-only lake+git brief: `TRUSTED` vs `PARTIAL`/`UNKNOWN` runs at the sha/content, env fingerprint, owner-test nodeids outcomes, gaps, and the exact observed backfill command; never 0 or trusted for missing data |
@@ -436,6 +436,13 @@ command, exit and sha. It has **no per-test rows**, so `make verdict` names it i
 cannot read it as an executed owner test: an absence of evidence stays UNKNOWN, and a receipt
 never pretends to fill it.
 
+**Kit-guarded make targets fold their own receipt.** When `MEMGUARD_KIT` names the target, the
+default `receipts.jsonl` path is in use (no `MEMGUARD_RECEIPTS` override) and a lake already
+exists beside the runs root, `scripts/memguard.sh` runs a best-effort receipts-only catch-up
+after appending its row. A missing lake is not created — the row stays in the JSONL for the
+next `observe ingest` — and a fold failure warns on stderr without changing the guarded
+command's exit code.
+
 **When `verify-changed` runs the selection, the pytest child is also observed.** The gate sets
 `TDTOBS_TESTS_OBSERVE=verify-changed` for its guarded `make tests`, so the child becomes `observe
 run verify-changed -- uv run python scripts/pytest_counts.py …` and the lake gets a
@@ -529,7 +536,9 @@ about the lake, and a disagreement names a defect in it — which is why the pai
 (`harness/tests/test_visibility_receipt_adoption.py`) and not just printed. A new
 `receipt_sources` row records each `receipts.jsonl` an ingest read (path, bytes, sha256, rows,
 **unparsed**), because the lake only ever saw the rows that parsed: an index of the read, not a
-second copy of it. The lake file is `.cache/tdt-visibility/visibility.duckdb` beside the run dirs
+second copy of it. When `unparsed` grows, ingest warns once on stderr (`visibility: receipts: N
+unparsed line(s) skipped in <path>`); the corrupt line is skipped, never rewritten, because
+`receipts.jsonl` is append-only. The lake file is `.cache/tdt-visibility/visibility.duckdb` beside the run dirs
 (`run_root()`; `VISIBILITY_HOME` moves both), it is gitignored and rebuildable from the JSONL with
 `make visibility-ingest` — so a fresh clone states no number until it has run something, which is
 the honest answer and not a green zero. **Schema version 3** (`schema.SCHEMA_VERSION`) renamed `env_snapshots.knobs` to `parameters`: a
@@ -787,6 +796,8 @@ $OBS ingest --from ../other/.cache/tdt-visibility     # dir with visibility.duck
 ```
 
 Output: `merged=<path> runs=+N results=+M conflicts=C` — conflicts are PK collisions (`runs`, `test_results`) with differing payload; reported, never silently overwritten. Travels: `runs`, `test_results`, `signatures`, `env_snapshots`, `git_snapshots`, `spans`, `test_coverage`, `coverage_runs`. Excluded by design: `friction_filed`, `selection_runs`, `red_attributions` (operator-local: whether a red is ours is this clone's triage, and another machine's answer says nothing about this one). Missing path → exit 2, `observer error: ingest --from path not found: …`.
+
+**Ingest health is printed and warned, not inferred.** A local `$OBS ingest` prints `ingest-health: lag_s=… pending_receipts=… pending_runs=… unparsed_lines=…` (plus `last_error=…` when the last auto-ingest failed) and writes `observer warning: lake ingest lag: …; run observe ingest (or make visibility-ingest)` to stderr when receipts/runs are pending, lag reaches 600 s, unparsed receipt lines exist, or the last ingest failed. `scripts/review_verdict.py --brief` prints the same `ingest-health:` line and `INGEST LAG:` when warning; `run_cache`/`verify-changed` refuse a cache hit on pending runs (`cache miss: lake ingest lag: N pending run(s) un-ingested; run observe ingest`) and print pending-receipt/lag/unparsed warnings beside a hit or miss. A pruned run directory recorded in the ingest index (`_pruned`) is neither pending nor re-ingested; lag is measured from lake `runs`, parsed receipts, run dirs and that index (its `_auto_ingest_ok`/`_auto_ingest_at`/`_auto_ingest_error` attempt record).
 
 ## 10. Coverage nightly + shadow status
 
