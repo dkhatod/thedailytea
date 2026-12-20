@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 704,
+    "documents": 705,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 387
+      "other": 388
     },
-    "orphan_bytes": 5225115,
-    "orphan_docs": 558,
+    "orphan_bytes": 5232709,
+    "orphan_docs": 559,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1134,6 +1134,7 @@
       "evidence/worklogs/lanes/repo-context-layers.md",
       "evidence/worklogs/lanes/repo-hygiene-pass2.md",
       "evidence/worklogs/lanes/repo-hygiene.md",
+      "evidence/worklogs/lanes/repo-prune-dead-files-1.md",
       "evidence/worklogs/lanes/repo-scaffolding-1.md",
       "evidence/worklogs/lanes/repo-scaffolding-2-renames-1-pass2.md",
       "evidence/worklogs/lanes/repo-scaffolding-2-renames-1.md",
