@@ -77,7 +77,7 @@ arrives with, which is not always the title's wording.
 - how are provider accounts connected? → **ADR-0118** — Connected accounts, and the Spotify plugin *(proposed)*
 - where do instance app credentials live? → **ADR-0128** — The instance's app credentials live in the database, encrypted *(proposed)*
 
-### Everything else (143 ADRs, by number)
+### Everything else (145 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -224,6 +224,8 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0192** — evidence qualifies by content, not by the sha it was measured at — evidence qualifies by content, not by the sha it was measured at
 - **ADR-0193** — a shot must prove it rendered the plan that was measured — a shot must prove it rendered the plan that was measured *(proposed)*
 - **ADR-0195** — an instrument prints its denominator, and below the floor it prints UNKNOWN — an instrument prints its denominator, and below the floor it prints UNKNOWN *(proposed)*
+- **ADR-0199** — `verify-changed` reuses only an exact lake green — `verify-changed` reuses only an exact lake green
+- **ADR-0200** — a killed run records what killed it and how many seconds it cost — a killed run records what killed it and how many seconds it cost *(proposed)*
 <!-- END GENERATED -->
 
 ## Reading further

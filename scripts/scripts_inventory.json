@@ -2463,7 +2463,7 @@
     "land_train": {
       "role": "gate",
       "owner": "landing",
-      "lines": 677,
+      "lines": 675,
       "callers": {
         "make": [
           "land-train"
@@ -2490,7 +2490,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_size_pins.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "lanes": {
       "role": "view",
@@ -2579,7 +2579,7 @@
     "lanes_ledger": {
       "role": "library",
       "owner": "harness",
-      "lines": 522,
+      "lines": 551,
       "callers": {
         "make": [],
         "scripts": [
@@ -2589,7 +2589,8 @@
           "scripts/lanes_content.py",
           "scripts/lanes_stale.py",
           "scripts/reap.py",
-          "scripts/verdict_base.py"
+          "scripts/verdict_base.py",
+          "scripts/worktree_prune.py"
         ],
         "tests": [
           "scripts/tests/lanes_harness.py",
@@ -2612,9 +2613,9 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/verdict_base.py"
+        "via": "import from scripts/worktree_prune.py"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "lanes_stale": {
       "role": "library",
@@ -2841,7 +2842,7 @@
     "measure": {
       "role": "view",
       "owner": "harness",
-      "lines": 653,
+      "lines": 654,
       "callers": {
         "make": [
           "measure"
@@ -5742,12 +5743,14 @@
     "worktree_prune": {
       "role": null,
       "owner": null,
-      "lines": 531,
+      "lines": 688,
       "callers": {
         "make": [
           "worktrees"
         ],
-        "scripts": [],
+        "scripts": [
+          "scripts/land_train.py"
+        ],
         "tests": [
           "scripts/tests/test_worktree_prune.py"
         ],
@@ -5755,6 +5758,7 @@
           "docs/harness/HOWTO-change.md",
           "docs/harness/MANAGER.md",
           "docs/harness/MAP.md",
+          "docs/lanes.md",
           "docs/projection-layer-design.md"
         ],
         "ci": []
@@ -5767,7 +5771,7 @@
         "state": "live",
         "via": "import from scripts/tests/test_worktree_prune.py"
       },
-      "last_change": "2026-12-16"
+      "last_change": "2026-12-20"
     }
   }
 }
