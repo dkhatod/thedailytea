@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-18
+verified: 2026-12-20
 ---
 
 # Test visibility — query the lake before rerunning suites
@@ -72,6 +72,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Was the suite better at sha A or B? | `$OBS report release-ledger` (per-sha `delta` carries both endpoints) |
 | Which area of the product breaks most? | `$OBS report defect-density` |
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
+| Did `verify-changed` reuse a cached green? | Its receipt prints `verify-changed: cached … green at sha <sha> + env <fingerprint> · not re-run (measured: 0 tests)`. Reuse requires every currently collected nodeid of every selected file to be green at the clean HEAD sha and the same env fingerprint (`python/pillow/platform/corpus/model/parameters`), with no red/skip at that exact key; any mismatch, dirty tree, missing lake or collection failure reruns. `TDTOBS_VERIFY_CACHE=0` disables reuse. |
 | What did my selection cost? | `$OBS report selection-cost` — per `verify-changed` `selection_runs` row joined to its observed test-bearing run's results: selected files/tests, selected ms vs the run's test ms, share, worst 3 files, pr; a row with no test-bearing run is shown *not measured* |
 | Did the landing's selection miss a failure? | `make escape-rate` — per recorded selection: not-selected failure pairs (escaped / excused / pre-existing) and the over-selection against the `land-suite` truth run at its sha (§4) |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
