@@ -35,7 +35,7 @@ from .constants import (
     VARIETY_PENALTY_KIND,
     VARIETY_PENALTY_SOURCE,
 )
-from .eligibility import eligibility_of
+from .eligibility_rule import eligibility_of
 from .modes import (
     can_feature,
     can_trust_length,

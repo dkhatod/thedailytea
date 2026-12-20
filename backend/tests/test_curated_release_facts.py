@@ -194,7 +194,7 @@ def test_the_editor_route_counts_only_episodes_already_out() -> None:
 
 
 def test_eligibility_does_not_refuse_an_aired_anime_lead() -> None:
-    from app.curated.editor.eligibility import eligibility_of
+    from app.curated.editor.eligibility_rule import eligibility_of
 
     item = facts(kind="episode", series="Fool Night", series_id="anilist:213457", episode=8)
     verdict = eligibility_of(item)

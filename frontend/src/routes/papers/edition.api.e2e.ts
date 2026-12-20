@@ -103,17 +103,3 @@ test('drops an unknown block kind instead of rendering it', async ({ page }) => 
 	// does not depend on how much room the packing left.
 	await expect(lead.getByText('ignored')).toHaveCount(0);
 });
-
-test('the legacy edition URL opens the reader for that edition', async ({ page }) => {
-	await page.goto('/edition/10000000-0000-4000-8000-000000000002');
-
-	await expect(page).toHaveURL(`/papers/${PROFILE}/editions/2`);
-	await expect(
-		page.getByRole('heading', { level: 3, name: 'Second edition lead story' })
-	).toBeVisible();
-});
-
-test('a malformed edition id is a 404', async ({ page }) => {
-	const response = await page.goto('/edition/not-a-uuid');
-	expect(response?.status()).toBe(404);
-});

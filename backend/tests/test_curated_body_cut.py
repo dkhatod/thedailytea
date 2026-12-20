@@ -17,13 +17,13 @@ import pytest
 from app.curated.contracts import minutes as contract_minutes
 from app.curated.contracts import style as contract_style
 from app.curated.contracts.body_cut import HOUSE_RULE, BodyCut
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import Ledger, LedgerNumber, Preset
 from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.contracts.page_plan import Primitive
 from app.curated.editor.cut import choose_cut
 from app.curated.facts import StoredVersion, build_facts
-from app.curated.facts.breaks import state_breaks
 from app.curated.flow import cut_trace
 from app.curated.styles import load_style
 from app.services.curated_compose import CuratedFailure
@@ -539,8 +539,8 @@ def test_no_preset_effect_on_body_atoms(twins: dict[str, ItemFacts]) -> None:
 
 def test_illegal_tails_and_boundaries_are_refused() -> None:
     """A paragraph followed only by a subhead and a picture is not a legal end."""
+    from app.curated.contracts.breaks import state_breaks
     from app.curated.contracts.facts import BodyBlock
-    from app.curated.facts.breaks import state_breaks
 
     blocks = [
         BodyBlock(kind="paragraph", text="word " * 70, words=70),

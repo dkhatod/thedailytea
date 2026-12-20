@@ -18,7 +18,7 @@ from app.curated.contracts.facts import (
     refusal_of,
 )
 from app.curated.contracts.picture_facts import facts_for
-from app.curated.editor.eligibility import eligibility_of
+from app.curated.editor.eligibility_rule import eligibility_of
 from app.curated.editor.longread import long_read_reason, long_reads
 from app.curated.facts import StoredVersion, build_facts
 from tests.curated_editor_fixtures import edit, edition, facts, legacy_picture

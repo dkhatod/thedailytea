@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
-import { editionReaderPath, loadEdition } from './editions';
+import { loadEdition } from './editions';
 
 const PROFILE = '3c865e07-e43b-4504-a476-47fec4ec9b8a';
 
@@ -77,10 +77,7 @@ const SCHEDULE = {
 	next_compose_at: '2026-10-13T11:00:00Z'
 };
 
-/**
- * A fake API: the by-number lookup (read-path-1), details keyed by edition id,
- * and the paper's schedule (`schedule: null` answers 500).
- */
+
 function api(
 	editions: EditionSummaryDto[],
 	details: Record<string, EditionDetailDto>,
@@ -146,6 +143,7 @@ describe('loadEdition against the API', () => {
 		expect(data.edition.items[0].title).toBe('Story 1');
 		expect(data.edition.items[0].source).toBe('The Feed');
 		expect(data.slug).toBe(PROFILE);
+		expect(data.edition.planUrl).toBe('/api/editions/edition-1/plan/a4');
 	});
 
 	it('sets previous and next from the neighbours the lookup names', async () => {
@@ -257,28 +255,5 @@ describe('loadEdition failure mapping', () => {
 	it('maps a vanished detail to 404', async () => {
 		const fetchFn = api([summary(1)], {});
 		await expect(loadEdition(reader(fetchFn), PROFILE, 1)).rejects.toMatchObject({ status: 404 });
-	});
-});
-
-describe('editionReaderPath', () => {
-	it('builds the reader path from the edition detail', async () => {
-		const fetchFn = api([], { 'edition-2': detail(2) });
-		await expect(editionReaderPath(reader(fetchFn), 'edition-2')).resolves.toBe(
-			`/papers/${PROFILE}/editions/2`
-		);
-	});
-
-	it('redirects to /login without calling the API when there is no cookie', async () => {
-		const fetchFn = vi.fn();
-		await expect(editionReaderPath(reader(fetchFn, null), 'edition-2')).rejects.toMatchObject({
-			status: 303,
-			location: '/login'
-		});
-		expect(fetchFn).not.toHaveBeenCalled();
-	});
-
-	it('maps a missing edition to 404', async () => {
-		const fetchFn = api([], {});
-		await expect(editionReaderPath(reader(fetchFn), 'nope')).rejects.toMatchObject({ status: 404 });
 	});
 });

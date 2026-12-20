@@ -11,10 +11,10 @@ from __future__ import annotations
 from typing import Literal
 
 from app.curated.contracts.body_cut import BodyCut, CutRule
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts.body_index import body_index
-from app.curated.facts.breaks import state_breaks
 from app.curated.facts.once import once
 
 #: A break is a good ending when it closes a thought, opens the next section or was

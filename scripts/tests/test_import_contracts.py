@@ -146,7 +146,7 @@ def test_a_wrapped_line_reference_does_not_become_part_of_the_target() -> None:
         "Contracts: 15 kept, 1 broken.\n"
         "Probe broken contract\n"
         "---------------------\n"
-        "-   app.curated.facts.breaks -> app.curated.contracts.breaks (l.8, l.11, l.14, \n"
+        "-   app.curated.flow.blocks -> app.curated.contracts.breaks (l.8, l.11, l.14, \n"
         "l.17, l.20)\n"
     )
     assert import_contracts.signatures(output) == {

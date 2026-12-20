@@ -108,8 +108,8 @@ def _paper(plan, item, style, frame, end: int, *, second_page: bool = False):
 
 def test_f1_the_editor_states_ordered_good_endings() -> None:
     """The real long article yields several endings, latest first, all legal and above the floor."""
+    from app.curated.contracts.breaks import state_breaks
     from app.curated.editor import cut as editor_cut
-    from app.curated.facts.breaks import state_breaks
 
     item = real_item()
     candidates = editor_cut.cut_candidates(item, TEST_RULE, 238, role="lead")  # type: ignore[arg-type]
