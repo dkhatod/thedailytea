@@ -1,7 +1,7 @@
 # page-png-picture-fetch-1-pass3 — work log
 
 **Wall clock:** 2026-12-19T19:02:00-05:00 → ~19:30-05:00 (~28 min)   **Commands:** 20   **Guarded seconds:** ~45 s
-**Tip at start:** bb911359813cc595af396e1aa32a87117fa1a451   **Tip at end:** 5a62a7d22 (code+tests+docs+worklog+derived tree; the final worklog/STATE receipt commit follows it)   **Files touched:** picture_fetch.py, new hardening test file, docs, lane worklogs/STATE, derived context-map/report/tip_stamps/walls as rederive writes
+**Tip at start:** bb911359813cc595af396e1aa32a87117fa1a451   **Tip at end:** 4338b4a72 (code+tests+docs+worklog+derived+walls tree; the final worklog/STATE/context-map receipt commit follows it and the report names the final sha)   **Files touched:** picture_fetch.py, new hardening test file, docs, lane worklogs/STATE, derived context-map/report/tip_stamps/walls as rederive writes
 
 ## LOG
 
@@ -87,7 +87,7 @@ Delete the notion that `str.isdigit()` and `int()` agree on user input, and that
 ## 11. Checks
 
 - `make verify-static-changed BASE=bb9113598`: green for 3 changed python files (`picture_fetch.py`, `test_picture_fetch_hardening.py`, derived `test_check_sizes_write_tree.py`); 20 duplication/explain tests passed in 3.91 s; ruff/format/pyrefly/sizes/doc sweeps/context-map/vocabulary/citations green; comments 0 unmarked.
-- `make verify-changed BASE=bb9113598`: green 105 passed, 0 failed, 0 error, 0 deselected, 0 skipped; static 10.1 s + tests 62.3 s = 74.8 s; selected 10 of 885 test files (including both changed test files); base given by --base.
+- `make verify-changed BASE=bb9113598`: green at 4338b4a72 — 105 passed, 0 failed, 0 error, 0 deselected, 0 skipped; static 10.0 s + tests 61.7 s = 74.2 s; selected 10 of 885 test files (including both changed test files); base given by --base. An earlier run at 5a62a7d22 was also green 105/74.8 s.
 - `make verify-static-delta BASE=bb9113598`: PASS (0 introduced/0 pre-existing/0 fixed).
 - `uv run python scripts/check_sizes.py --changed --base bb9113598`: 0 over budget, 0 over ceiling; picture_fetch 694/700, new hardening test 140/700-default.
 - `uv run python scripts/check_comments.py --changed bb9113598`: 0 unmarked comments added.
