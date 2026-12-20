@@ -12,19 +12,12 @@ from typing import Any
 
 import pytest
 
-#: The live desk day whose More ledger and rows the back-page test reads.
-LIVE_DESK_DAY = "live-2026-11-16-refetched-desks"
+from tests.curated_fixture.live import LIVE_DESK_DAY, load_live_house_bundles
 
 
 @pytest.fixture(scope="module")
 def live_house_bundles() -> Mapping[str, Any]:
-    from app.curated.probes import review
-
-    if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
-        pytest.skip("the captured corpus is not in this checkout")
-    bundles = review.read_house_bundles((LIVE_DESK_DAY,))
-    assert list(bundles) == [LIVE_DESK_DAY], f"expected only {LIVE_DESK_DAY}, got {list(bundles)}"
-    return bundles
+    return load_live_house_bundles()
 
 
 @pytest.mark.slow

@@ -8,9 +8,9 @@ from typing import Any
 import pytest
 
 from app.curated.probes import bundle_snapshot, real_cache, review
-from tests.test_curated_more_live import LIVE_DESK_DAY, live_house_bundles
+from tests.curated_fixture.live import LIVE_DESK_DAY, load_live_house_bundles
 
-CALL = live_house_bundles._get_wrapped_function()
+CALL = load_live_house_bundles
 
 
 def _fixture(monkeypatch: pytest.MonkeyPatch, corpus: Path, refetched: Path, reader: Any):

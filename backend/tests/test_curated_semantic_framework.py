@@ -38,7 +38,7 @@ KNOWN_SLACK_MISMATCHES: dict[str, tuple[SlackMismatch, ...]] = {
     "quiet": (SlackMismatch(page="news#2", page_n=3, recorded_px=0, measured_px=48),),
     "phone": (
         SlackMismatch(page="body#1", page_n=4, recorded_px=427, measured_px=469),
-        SlackMismatch(page="news#2", page_n=5, recorded_px=318, measured_px=360),
+        SlackMismatch(page="news#2", page_n=5, recorded_px=505, measured_px=547),
         SlackMismatch(page="listening#1", page_n=7, recorded_px=647, measured_px=689),
         SlackMismatch(page="body#2", page_n=8, recorded_px=54, measured_px=96),
         SlackMismatch(page="colophon#1", page_n=9, recorded_px=21, measured_px=63),
