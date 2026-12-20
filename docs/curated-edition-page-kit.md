@@ -172,13 +172,13 @@ The native form of something that is not an article.
 - **Rules:** one note for each reason. A note prints with its own feature only. Notes are numbered 1 to N through the edition in page order. A note sits in a side space or after the item. It never sits between a title, a deck, a picture and the text they belong to. The cover has none.
 
 ### rundown
-- **Needs:** every item that is not a feature and not a pairing line. The Coming up items
-  print in the end panel, not here.
-- **Order:** `The rundown` and `N more items` in the page head; then each group that has items: its name and `N items`; then one row for each item.
+- **Needs:** every eligible residual item not placed in the body (including a promoted gap band), one individually distinguishable, openable row per item. The Coming up items print in the end panel, not here. Residual membership and promotion ownership are [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)’s; this block owns the drawing.
+- **Order:** `The rundown` and `N more items` in the page head; then each group that has items: its name and `N items`; then one row for each item. A source heading groups rows and never replaces them with a count.
 - **A row:** the title at the body size on the left; the creator in meta text directly under the title, at the left; the length or the date right-aligned on the title's line. Six pixels or more between its text and the rules above and below. No deck. No kind label.
 - **A row, as built:** the title alone on the first line; the creator at the left and the length at the right on the second. A title then never breaks after every word.
+- **Title constraints:** a row title takes at most `more.row.title_max_lines` (4 lines); a longer title prints the fitting words with an ellipsis (`fitted.ellipsis`, colophon TITLES CUT) and the row still prints. Same-series episodes/versions carry a visible discriminator from supported facts; titles are never collapsed.
 - **Measure:** one column, 306 px. The rows run in two level columns.
-- **Rules:** it follows the last feature and does not start a page. When a feature page falls short, the rundown rows of that page's group start there (§7.5 step 4) and do not repeat. The count in its head is the count of rows still to print.
+- **Rules:** it follows the last feature and does not start a page. When a feature page falls short, the rundown rows of that page's group start there (§7.5 step 4) and do not repeat. The count in its head is the count of rows still to print. A continuation page states the continued head `The rundown, continued`; continuation rows are explicit labelled pointers, not second homes or extra selections.
 
 ### end
 - **Order:** on the stock colour: `The end of the edition` on one line; `N features, N in the rundown.`; the numbers; then `Coming up` and its rows (title, creator, date).

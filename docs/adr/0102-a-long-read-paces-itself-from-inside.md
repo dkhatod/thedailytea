@@ -29,6 +29,8 @@ records what the merged code now does, at which file and line, and which tests p
 
 ## Decision
 
+> **Superseded in part (20 December 2026 owner final ballot, Option A; #129; [amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** The quote-only rest/page is removed from new composition, including the live quote page; do not relocate, relabel or manufacture a compensating opener. Qualifying stills/plate and a genuine text-run opener remain at their own seam. Section 6, its quote-only/compensating alternatives and tests below are superseded by amendment 01; §§1–5 and the kept limits stand.
+
 ### 1. Every printed long article is paced; this is a rule, not a move
 
 An article is a long read when it prints **full** in the paper, is not commerce, and sets at
@@ -127,6 +129,8 @@ Tests: `test_facts_chrome_blocks.py::test_a_caption_extracted_twice_prints_once`
 `::test_a_writer_s_refrain_is_not_a_doubled_caption`.
 
 ### 6. One page of air, when a printable form exists
+
+> **Superseded in part ([amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** A quote block inside the pull-quote window is no longer a printable form; there is no mandatory compensating opener. The rest is frame-local, vetoed at the same logical seam after body selection, and a cut-tail quotation is rejected. Without qualifying art or a genuine text run, decline. Keep the density thresholds, one edition-level intention, at most one rest, never first/last, numeric before/after, centred art, no running head, no duplicate moved head, no trial leaks and commerce/print restrictions. New pacing thresholds or a broader cross-frame policy remain the owner's decision.
 
 The edition's one page of air is the `breathing_page` move (`editor/direction.py:40`, `:267`).
 `earn_breathing_page` states one cause with its numbers.
@@ -241,6 +245,8 @@ second flag (`contracts/editorial.py:258-265`).
   shared `art.commerce` reason.
 
 ## Tests
+
+> **Under [amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md):** the quote-only eligibility and compensating-opener cases are superseded; the still/plate and genuine text-run controls and the after-reflow neighbour proof govern.
 
 | test | what it proves |
 |---|---|

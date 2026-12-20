@@ -35,6 +35,8 @@ grouping, the numbers, the reasons and the last page. It invents no copy.
 
 ## Decision
 
+> **Superseded in part (20 December 2026, owner final ballot; #129; [amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** More is now the unbounded measured residual of every eligible item not placed in the body (including a promoted band); the terminal per-source, per-desk and total caps and the grouped-at-five rule in §1 and §3 no longer discharge an eligible item. `more.curated_out` causes `over_source`, `over_sources`, `over_page` and `grouped` are historical decoding only, not omission rules. See amendment 01 for the precedence, hidden-section rule and proof obligations; §2, §3 facts/ledger, §§4–6 and the measured title cap stand.
+
 ### 1. More is the paper's back page, and it prints the set
 
 `flow/more_entries.py:101` (`collect_more`) makes one immutable set from the plan, the facts,
@@ -217,8 +219,9 @@ added to the set. The comment in `length.py` states that debt.
 - **Compute More's count on the page after the pour:** rejected. The front's closing line must
   be exact before the back page is measured, so the collector bounds the set first
   (`more_entries.py:101-119`). The page then decides only how many rows fit a page.
-- **Print one row per leftover:** rejected. A back page is a choice, not one feed's archive.
+- **Print one row per leftover:** rejected. A back page is a choice, not one feed’s archive.
   Four rows say what a source has; a fifth pushes another desk out (`more_entries.py:30-34`).
+  *Superseded by [amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md): More holds every eligible residual item, one individually identifiable row under its source heading; measured continuation replaces the cap.*
 - **A separate API view for the colophon:** rejected. Decision 33 makes it a page of the paper,
   composed by flow from the ledger. Decision 14's link survives as the cue on More's foot.
 - **Price the colophon's words in `length.py`:** rejected. The colophon is the paper's record,

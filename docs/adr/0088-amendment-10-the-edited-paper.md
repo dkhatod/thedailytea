@@ -78,6 +78,8 @@ text to find it. One limit stands while no desk-weight history exists: the day f
 
 ### 2. The front and the back
 
+> **Clarified (#129, 20 December 2026; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** The existing desk/source order from ADR-0101 (desk edition order, then source, then stable) governs; the older story-first wording for More below does not override it, and no cross-source story/event synthesis is introduced in this PR. “More may take two pages” is not a maximum: More is unbounded and continues until exhausted. Distinguish front caps from More membership. Keep the cited relationships, every member's own identity and headline, source continuation labels and valid ALSO links; do not reopen the full-text back policy of this amendment.
+
 An edition has a **front** and, in some modes, a **back**.
 
 - **The front is the designed paper.** Covers, contents, desk fronts, openers, previews,
@@ -147,6 +149,8 @@ the text.
 no invented text. A scored break makes the cut feel chosen, not truncated.
 
 ### 4. Stories, not items
+
+> **Clarified by [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md).** Story grouping described here stays recorded for existing plans; #129 introduces no cross-source story or event synthesis. A story is not a second home: each member keeps one primary home per frame, and front member caps are body selection limits distinct from More membership.
 
 Before it scores, the editor groups items from different sources into **stories**.
 

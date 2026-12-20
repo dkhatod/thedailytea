@@ -110,6 +110,8 @@ Four rules make the ladder exact.
 5. **A hidden section claims, and prints nothing.** Its items leave the paper with
    `{kind: "limit", code: "desk.hidden", params: {desk, items}}`. They do not fall to More: a
    reader who hides Watching does not want the videos in More.
+
+   > **Superseded in part (20 December 2026 owner final ballot; #129; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** “They do not fall to More” is superseded: an eligible item whose winning destination is explicitly hidden goes **strictly to More** (destination More, reason `desk.hidden` with the actual hidden owner and fallback destination), never to another open desk, claim, lead, feature or band even when another claim matches. Source assignment precedence: user exclusions/mutes first (no home, including More); a valid explicit open source assignment wins over a hidden topical match; an assignment to an explicitly hidden desk goes to More only and never retries topics; otherwise rank applicable claims before visibility, where a hidden winner goes to More only and a hidden loser does not veto an open winner. Never-enabled opt-in is not explicitly hidden. Keep the non-hideable fallback, outline order, user scope, old editions and structured reasons. See also [ADR-0138](0138-a-reader-states-a-sections-room-hiding-and-order.md).
 6. **Two records may not claim the same kind unguarded.** Long reads guards `article` with a
    length rule, so News and Long reads both name `article`; that is the only allowed repeat.
    §5 refuses every other repeat at load.
@@ -120,6 +122,8 @@ unless the rule grows an exclusion, and an exclusion is specificity with a worse
 topics as a claim. A topic needs a classifier, and that is a separate ADR (decision 55).
 
 ### 3. Size comes from the form and the sitting
+
+> **Clarified (#129, 20 December 2026; [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md)).** No blanket expiry of briefing or row forms. Compulsory generic follow-on preview walls end; eligible briefs supporting a designed lead are a choice, never the mechanism that proves completeness. A booking ceiling is not a quota. Form-driven size rules and the absence of a cap field stand.
 
 The owner decided this (decision 54). No section has a size control. The paper states its own
 cut with a reason.

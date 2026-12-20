@@ -79,8 +79,6 @@ days; a News feature owns its page with a kicker.
   migration into the recipe compiler is a named integration step after the
   Anime polish lane lands; this amendment leaves the frozen round-7 plan bytes
   unchanged.
-- More caps remain owner-ratified data (ADR-0101). The paper does not fill a
-  sitting with briefs to satisfy a quota; the "no briefs" front is a recipe's
-  page ownership, not a new setting.
+- More caps are no longer owner-ratified data: [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md) supersedes the terminal caps (20 December 2026 owner final ballot). The paper does not fill a sitting with briefs to satisfy a quota; the "no briefs" front is a recipe's page ownership, not a new setting.
 - The old form-reason sentences gained one parameter (`count_from`, `value`).
   The structured codes did not change.

@@ -73,7 +73,7 @@ arrives with, which is not always the title's wording.
 - whose are the section defaults and their prices? → **ADR-0100** — amendment 01: section defaults, their prices and their rows are style
 - how does breadth price a story? → **ADR-0134** — A stated topic claims a section, breadth prices a story, and a method earns a page *(proposed)*
 
-### Everything else (208 ADRs, by number)
+### Everything else (210 ADRs, by number)
 
 Routed by nobody yet, and listed anyway: this list is generated from the directory, so an ADR added tomorrow appears here without anyone remembering to add it.
 
@@ -229,8 +229,10 @@ Routed by nobody yet, and listed anyway: this list is generated from the directo
 - **ADR-0096** — the paper remembers in ids, and two numbers ride the edition it already stores — the paper remembers in ids, and two numbers ride the edition it already stores
 - **ADR-0097** — A source states a shape and typed facts; the editor owns the printed form — A source states a shape and typed facts; the editor owns the printed form
 - **ADR-0100** — a section is a record a paper owns — a section is a record a paper owns
+- **ADR-0101** — amendment 01: every eligible item keeps one home, and hidden winners go to More — amendment 01: every eligible item keeps one home, and hidden winners go to More
 - **ADR-0101** — the back names what the front left, and the paper records itself — the back names what the front left, and the paper records itself
 - **ADR-0102** — a long read paces itself from inside — a long read paces itself from inside
+- **ADR-0102** — amendment 01: a rest stands on its own material — amendment 01: a rest stands on its own material
 - **ADR-0107** — one token sheet is the house style — one token sheet is the house style
 - **ADR-0108** — Cadence is computed once per edit — Cadence is computed once per edit
 - **ADR-0109** — The flatplan is one scored ledger — The flatplan is one scored ledger

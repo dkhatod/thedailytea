@@ -103,17 +103,19 @@ Three things a magazine does that make a reader read more: **(proposed; agreed)*
 
 Every edition has both layers. **(proposed; agreed)**
 
-- **The rundown.** Every item that came in, one line each, grouped, and easy to scan.
-  Each line opens its item. Nothing is absent from the rundown.
-- **The features.** The few items that the engine gives room to.
+- **The body.** The few items the engine selects as features, notices, exhibits or a promoted gap band, in the paper’s designed sequence.
+- **More (the residual).** Every eligible item not placed in the body, one individually
+  identifiable, openable row each, grouped by desk and source. It is not a repeat-all index;
+  continuations and cross-references are typed pointers, not second homes.
 
-Curation is therefore emphasis, not exclusion. The engine can be bold about the features
-because the rundown keeps the reader safe. A short edition is a rundown with one feature.
-A long edition is the same rundown with many features.
+Curation is therefore choice of place, not exclusion: in each frame every eligible item has
+**exactly one primary home**, the body (including a band) or More, and no cross-source
+story/event synthesis is in this PR. A feature’s unprinted continuation is a separate promise.
+See [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md).
 
-**The rundown must not overwhelm.** In a short sitting it is compact: one line for each
-item, grouped, on one page where it fits. How a long rundown stays light on pages (§5.4)
-is open. **(proposed)**
+**More is complete, not a second inventory.** A long residual continues by measured pages
+until every eligible row has a home; source headings organise rows and never replace them with
+a count. **(owner, 20 December 2026)**
 
 The rundown also serves the reader who is drawn by a title. The engine cannot judge
 whether a title is interesting. The reader can, in seconds, if the titles are clear and
@@ -666,6 +668,7 @@ They are judged on the page plans and on the drawn page, at a4 and on the phone.
    of the eight that fails rather than states. **(owner)** *Check:* the crowd floor is a
    hard filter in the arrangement search, so a page in violation is never a candidate.
    Across the corpus, `[r10 completion measures: N]` cast pages remain.
+   *Reconciled with [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md):* this floor governs equal-weight unranked items. A designed lead with subordinate briefs is a hierarchy, not a crowd; the briefing’s 5–9 briefs in §14.6 is a page-capacity guide, never a minimum or quota, and a desk completes when its eligible material is placed, not by printing a preview wall.
 5. **Stagger.** A block steps one baseline from the block above it, or starts a new aligned
    row. A half step is a defect. *Check:* the grid judge counts the baseline step at each
    block's top; the target is one step and no half steps.
@@ -750,6 +753,14 @@ format: "feature" | "briefing" | "agenda" | "watch_grid" | "digest"
   rule placed an item (`source_group`, `kind`), why a desk is empty (`no_new_items`,
   `no_room`), why it got the room it got (§14.4). No prose.
 
+*Clarified (#129, 20 December 2026):* the first-matching-desk description above is superseded
+for a hidden winning claim and for explicit source assignment by [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md):
+user exclusions and mutes are applied first (no home, including More); a valid explicit open
+source assignment wins even over a hidden topical match; an assignment to an explicitly hidden
+desk goes strictly to More; otherwise applicable claims are ranked before visibility and a
+hidden winner goes only to More, never to the next open claim or featured surface. A hidden
+loser does not veto an open winner; a never-enabled opt-in desk is not explicitly hidden.
+
 ### 14.3 Where desks come from, and how they change
 
 **Derived once, then the reader's.** When a reader's sources are set up, the engine
@@ -770,15 +781,18 @@ prints desks in this order every day), *Room* (less, usual, more: how much of yo
 this desk may take). A format menu and "Hide" sit behind a desk's row. A reader who ignores
 all of them gets the derived desks and a good paper.
 
-**Hidden is not empty.** A hidden desk prints nothing, not even a line, and its items go
-to "More". An empty desk prints one line (§14.7).
+**Hidden is not empty.** A hidden desk prints nothing, not even a line. Its eligible items go
+strictly to More (never promoted to another open desk, claim, feature or band); exclusions and
+mutes are upstream and have no home, including More. A never-enabled opt-in desk is not a
+reader-hidden desk. An empty desk prints one line (§14.7).
 
 ### 14.4 Room: how the editor shares the minutes
 
 The sitting (5, 20 or 60 minutes) is a budget for **reading**. Only desks that cost reading
 minutes share it: feature and briefing. An agenda, a watch grid and a digest cost room on
 the page, not minutes (the owner's rule that watching and listening do not count against
-the sitting, plan §8.0). Each has its own cap, in rows or cells (§14.6).
+the sitting, plan §8.0). Each has its own body booking ceiling, in rows or cells (§14.6), not
+a quota and not a cap on More membership.
 
 The editor takes five steps, in order. The rule is data and its numbers are defaults.
 
@@ -847,14 +861,17 @@ top story only. Parts, in order:
 | part | rule |
 |---|---|
 | top story | The desk's heaviest item. Display 30, deck 17 italic, byline 13.5, a picture at 230 px wide and 4:3 on the right when it has one. |
-| briefs | 5 to 9. Two columns, 36 px apart. Each: title (display 19, two lines at most), two lines of the source's words at 14/1.42, then source, when and minutes at 12. A rule below each; no brief splits across a column. |
+| briefs | Optional subordinate briefs supporting a designed lead; the page capacity guide is up to 5 to 9 in two columns, 36 px apart. Each: title (display 19, two lines at most), two lines of the source's words at 14/1.42, then source, when and minutes at 12. A rule below each; no brief splits across a column. |
 | more line | One line, `N more from <sources>` and the digest page, when briefs were left out. |
 
 The briefing prints the source's words, cut at a sentence, never rewritten (plan §8.0). A
 brief costs one minute and the top story its stated minutes, which is what the sitting is
-charged. A briefing with fewer than three items prints as digest rows and says so in its
-extent. It never leads; the top story may be the lead, and then it prints as the pointer
-line `On the cover · page 1`.
+charged. The 5–9 range is a booking ceiling for a designed briefing page, not a quota: eligible
+briefs supporting a designed lead are a choice, never the mechanism that proves completeness,
+and a mixed desk completes without a generic preview wall. A briefing with fewer than three
+items prints as digest rows and says so in its extent. It never leads; the top story may be
+the lead, and then it prints as the pointer line `On the cover · page 1`. See
+[ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md).
 
 **Agenda.** Needs: an event with a start time and a title. Parts:
 

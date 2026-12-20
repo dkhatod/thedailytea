@@ -80,6 +80,8 @@ Three properties are types, not promises:
 
 ### 2. The four moves, and the test each one must pass
 
+> **Clarified in part (#129, 20 December 2026; [ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** For the `breathing_page` move, a quote block inside the pull-quote window is no longer a printable form and there is no mandatory compensating opener. A quote-only rest/page is removed from new composition, including the live quote page; qualifying stills/plate and a genuine text-run opener remain at their own seam. The row's other measurements and the other three moves stand.
+
 Each rule is a threshold on a number the engine already states. A move whose test fails is
 recorded `on=false` with the same `params`, so the refusal is as inspectable as the decision.
 
@@ -150,6 +152,8 @@ does not overrule it.
 
 #### 2c. `breathing_page`
 
+> **Superseded in part ([ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** A page of air is decided after body selection by a frame-local veto at the same logical seam, on the actual printed neighbours; the page holds a qualifying still/plate or opens a genuine text run, never a lone quote, and a cut-tail quotation is rejected. Without qualifying art or a genuine text run, decline and do not install a substitute opener earlier. Keep at most one rest per edition, never cover/contents/last, no body text on a rest, and the one-decision record.
+
 The measure is **items, not minutes**, because the page this move answers is the wall of
 rows. Two consecutive sections in print order, each printing `>= 8` items, are a dense run,
 and the paper gives the reader one page of air between them. Eight is the count a full desk
@@ -188,6 +192,8 @@ When several features qualify, the first in reading order wins, so the record is
 deterministic. One per edition.
 
 ### 3. How flow reads each move
+
+> **Clarified by [ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md).** The `breathing_page` reader no longer offers a lone quote block; it offers a qualifying still/plate or a genuine text-run opener at its own seam. The print switch and the other three readers stand.
 
 Flow reads the record in four places, and each place takes one value:
 
