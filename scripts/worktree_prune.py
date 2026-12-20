@@ -502,13 +502,15 @@ def _rows(
     if reviews_dir is None:
         reviews_dir = resolve_reviews_dir(worktrees, repo, main_path)
     review_lanes = load_review_lanes(reviews_dir)
+    claimed_paths, claimed_branches, broken_claims = lanes_ledger.live_holders(repo)
+    if broken_claims:
+        return None, f"lane ledger has unreadable claim file(s): {', '.join(broken_claims)}"
     candidates = [
         wt.path
         for wt in worktrees
         if wt.exists and wt.branch and wt.branch in branches and branches[wt.branch].ahead == 0
     ]
     dirty = measure_dirty(candidates)
-    claimed_paths, claimed_branches = lanes_ledger.live_holders(repo)
     rows = plan(
         worktrees,
         branches,

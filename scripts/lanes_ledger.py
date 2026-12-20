@@ -275,21 +275,23 @@ def stale_reason(claim: Claim, ttl: float) -> str | None:
     return None
 
 
-def live_holders(repo: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Cwds and branch names held by live claim rows in `repo`'s ledger."""
+def live_holders(repo: Path) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    """Cwds and branch names held by live claim rows, plus unreadable claim files."""
     override = os.environ.get("TDTOBS_LANES_DIR", "").strip()
     if override:
         folder = Path(override).expanduser()
     else:
+        env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
         ran = proc.run(
-            ("git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir")
+            ("git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"),
+            env=env,
         )
         if ran.code != 0:
-            return (), ()
+            return (), (), ()
         folder = Path(ran.stdout.strip()) / LEDGER_NAME
     if not folder.is_dir():
-        return (), ()
-    claims, _ = read_claims(sorted(folder.glob("*.json")))
+        return (), (), ()
+    claims, broken = read_claims(sorted(folder.glob("*.json")))
     paths: list[str] = []
     branches: list[str] = []
     for claim in claims:
@@ -301,7 +303,7 @@ def live_holders(repo: Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
         for name in (claim["lane"], claim.get("branch")):
             if isinstance(name, str) and name and name not in branches:
                 branches.append(name)
-    return tuple(paths), tuple(branches)
+    return tuple(paths), tuple(branches), tuple(broken)
 
 
 # why: pending lane branches are git/ref resolution beside the claim rows · scripts/lanes_ledger.py
