@@ -1,0 +1,269 @@
+# The landing obligation ledger — `scripts/land_obligations.py` reads this file and nothing else.
+#
+# An **obligation** is one thing that must be true at landing, stated once with the four facts
+# that make it checkable: the **gate** that measures it (an existing owned command — never a
+# second copy of a rule), the **invoker** that runs that gate in a landing path, the **receipt
+# field** the result is recorded in (or why nothing records it), and the **owner** who answers
+# when it reds. `scripts/land_obligations.py` turns each row into PASSED / FAILED / UNKNOWN: a
+# report is local_green only when it owns no blocking non-PASSED row, and a receipt cannot carry a
+# blocking UNKNOWN or FAILED (docs/harness/LANDING.md).
+#
+#   [[obligation]]
+#     id            kebab-case obligation id, printed on every report and named on a refusal
+#     claim         one plain-English sentence: what must be true at landing
+#     gate          the command that measures it (a make target, a python script, or pytest paths;
+#                   checked to exist on the tree by the meta-gate, never run from here)
+#     invoker       the landing path that runs the gate, one of:
+#                     land-check:<stage>      a stage of `make land-check` (scripts/land_check.py)
+#                     land-precheck:<stage>   a stage of the merged-tree precheck
+#                     verify:<job>            a job in .github/workflows/verify.yml
+#                     nightly:<job>           a job in .github/workflows/nightly.yml
+#                     lander:<step>           a named step in [lander_steps] below
+#     receipt_field where the result lands in evidence/suite_green.json, or "" with a reason
+#     unrecorded_reason  why no receipt field exists (empty when receipt_field is set)
+#     owner         the file or subsystem that answers for the gate when it reds
+#     required_when "always", or "corpus" (required only on a tree that carries
+#                   [environments.corpus]; absent there it is UNKNOWN — must be run on <tree>)
+#
+# What each row means for a report: an invoker the report ran is PASSED (exit 0) or FAILED — a
+# non-zero exit is FAILED/blocking whatever required_when; an invoker another landing path owns is
+# UNKNOWN "not measured here — must be run on <tree> by <invoker>", named in the report's deferred
+# list and never counted PASSED; an invoker naming no landing path is an orphan obligation and
+# UNKNOWN/blocking. A corpus row is required only when the corpus is on the tree; there, a
+# non-xfail skipped corpus-gated test or unreadable skip rows make it UNKNOWN/blocking.
+# `skip_guard.is_corpus_guard` owns the one corpus-skip predicate; there is no ledger marker list.
+
+version = 1
+
+# The local lander steps: commands the lander runs by hand (or through make) at the landed tree
+# that no CI job or floor stage owns. Naming one here is what gives it a landing invoker.
+[lander_steps]
+land-suite = "make land-suite"
+comment-pins = "uv run python scripts/check_comments.py"
+walls-refresh = "make walls-refresh"
+
+# Ambient paths the ledger names so a report can say whether they were present on this tree.
+[environments]
+corpus = "harness-local/corpus"
+
+# The ambient inputs a gate or test may read. The receipt records which were present and which
+# were missing (values recorded only for non-secret inputs; env names record set/unset).
+[hermeticity]
+inputs = ["git-ref", "env:TEST_DATABASE_URL", "env:HOME", "corpus", "workers"]
+
+# --- The landing floor (`make land-check BASE=<sha>`): seven rowed stages (the comments stage is owned by `comment-pins-whole-tree`, corpus-quality by `corpus-gated-quality`) ---
+
+[[obligation]]
+id = "wall-signal"
+claim = "The committed wall certificate matches HEAD, so the number a reader quotes is this tree's."
+gate = "uv run python scripts/tip_stamps.py --signal"
+invoker = "land-check:wall-signal"
+receipt_field = "obligations.statuses.wall-signal"
+owner = "scripts/tip_stamps.py"
+required_when = "always"
+
+[[obligation]]
+id = "owner-tests"
+claim = "Every test the diff owns passed on this tree (a skipped env-required test is NOT MEASURED)."
+gate = "uv run python scripts/verify_changed.py --base <sha>"
+invoker = "land-check:owner-tests"
+receipt_field = "obligations.statuses.owner-tests"
+owner = "scripts/verify_changed.py"
+required_when = "always"
+
+[[obligation]]
+id = "parity-trio"
+claim = "The static-argv parity, selftest-fixture and primitive-duplication tests pass."
+gate = "uv run pytest scripts/tests/test_static_argv_parity.py harness/tests/test_selftest.py harness/tests/test_primitive_duplication.py -q"
+invoker = "land-check:parity trio"
+receipt_field = "obligations.statuses.parity-trio"
+owner = "scripts/tests/test_static_argv_parity.py"
+required_when = "always"
+
+[[obligation]]
+id = "sizes-changed"
+claim = "No changed file grew past its recorded size budget (a ceiling was never raised to hide growth)."
+gate = "make check-sizes-changed BASE=<sha>"
+invoker = "land-check:sizes"
+receipt_field = "obligations.statuses.sizes-changed"
+owner = "scripts/check_sizes.py"
+required_when = "always"
+
+[[obligation]]
+id = "static-delta"
+claim = "The diff introduces no new static finding against the base (ruff, pyrefly, comments, lint-imports)."
+gate = "uv run python scripts/static_delta.py --base <sha>"
+invoker = "land-check:static delta"
+receipt_field = "obligations.statuses.static-delta"
+owner = "scripts/static_delta.py"
+required_when = "always"
+
+[[obligation]]
+id = "derived-pins"
+claim = "Every derived pin (census, EXPECTED, reachable, report page, walls) matches this tree byte-for-byte."
+gate = "uv run python scripts/rederive.py"
+invoker = "land-check:pins"
+receipt_field = "obligations.statuses.derived-pins"
+owner = "scripts/rederive.py"
+required_when = "always"
+
+[[obligation]]
+id = "tip-audit"
+claim = "The tip-audit checks (anchors, census, agreement, sharing, reachability, suite receipt) pass at HEAD."
+gate = "make tip-audit ARGS=--require-tip"
+invoker = "land-check:tip-audit"
+receipt_field = "obligations.statuses.tip-audit"
+owner = "scripts/tip_audit.py"
+required_when = "always"
+
+# --- The merged-tree precheck (`--precheck`): the stages no floor row above already owns ---
+
+[[obligation]]
+id = "merge-audit"
+claim = "Every hunk a merged lane introduced is in the merged tree or has a recorded why."
+gate = "uv run python scripts/merge_audit.py --base <sha>"
+invoker = "land-precheck:merge-audit"
+receipt_field = "obligations.statuses.merge-audit"
+owner = "scripts/merge_audit.py"
+required_when = "always"
+
+[[obligation]]
+id = "static-changed"
+claim = "The touched Python files pass ruff check, ruff format and pyrefly."
+gate = "uv run python scripts/static_changed.py --base <sha>"
+invoker = "land-precheck:static"
+receipt_field = "obligations.statuses.static-changed"
+owner = "scripts/static_changed.py"
+required_when = "always"
+
+[[obligation]]
+id = "doc-freshness"
+claim = "No touched doc page is stale against the code it quotes."
+gate = "uv run python scripts/check_doc_freshness.py"
+invoker = "land-precheck:doc-freshness"
+receipt_field = "obligations.statuses.doc-freshness"
+owner = "scripts/check_doc_freshness.py"
+required_when = "always"
+
+# --- The local lander's own steps: the suite receipt and what no floor stage runs ---
+
+[[obligation]]
+id = "suite-whole-python"
+claim = "The whole Python suite (scripts, backend, harness) passed on this clean tree and the receipt names it."
+gate = "make land-suite"
+invoker = "lander:land-suite"
+receipt_field = "obligations.statuses.suite-whole-python"
+owner = "scripts/land_check.py"
+required_when = "always"
+
+[[obligation]]
+id = "skip-guard-suite"
+claim = "No skipped test in the truth run names a missing required environment (a skip is not a pass)."
+gate = "uv run pytest scripts/tests/test_skip_guard.py -q"
+invoker = "lander:land-suite"
+receipt_field = "obligations.statuses.skip-guard-suite"
+owner = "scripts/skip_guard.py"
+required_when = "always"
+
+[[obligation]]
+id = "corpus-gated-quality"
+claim = "On a tree that carries the private corpus, the corpus-gated curated tests ran rather than skipped."
+gate = "uv run pytest backend/tests -q"
+invoker = "lander:land-suite"
+receipt_field = "obligations.statuses.corpus-gated-quality"
+owner = "backend/tests"
+required_when = "corpus"
+
+[[obligation]]
+id = "comment-pins-whole-tree"
+claim = "The whole-tree comment pin check passes (every unmarked comment is counted under its pin)."
+gate = "make check-comments ARGS=--report"
+invoker = "lander:comment-pins"
+unrecorded_reason = "No receipt field: the pins live in scripts/comment_pins.json and the gate prints its own totals; the lander's record carries the run."
+owner = "scripts/check_comments.py"
+required_when = "always"
+
+[[obligation]]
+id = "walls-refresh-at-tip"
+claim = "The commit-pinned wall certificates were refreshed at the landed tip (the lander's own step)."
+gate = "make walls-refresh"
+invoker = "lander:walls-refresh"
+unrecorded_reason = "No receipt field: the stamps are committed into harness/*.toml and land-check:wall-signal grades the stamp at HEAD."
+owner = "scripts/tip_stamps.py"
+required_when = "always"
+
+# --- Declared gates that claim landing in their catalogue row (scripts/explain_gates.py) ---
+
+[[obligation]]
+id = "ci-land-check"
+claim = "CI's PR and push run of the landing floor passes on the comparison base."
+gate = "make land-check BASE=<sha>"
+invoker = "verify:backend"
+unrecorded_reason = "No receipt field: a CI job's exit code is the record and the floor prints one line per stage."
+owner = "scripts/land_check.py"
+required_when = "always"
+
+[[obligation]]
+id = "ci-land-suite"
+claim = "CI's land-suite job re-earns the whole-suite receipt on the merge candidate."
+gate = "make land-suite"
+invoker = "verify:land-suite"
+receipt_field = "obligations.statuses.suite-whole-python"
+owner = "scripts/land_check.py"
+required_when = "always"
+
+[[obligation]]
+id = "ci-vulture-triage"
+claim = "The vulture ratchet passes (nightly in its own job, and at land time in verify-static)."
+gate = "uv run python scripts/vulture_ratchet.py"
+invoker = "nightly:vulture-triage"
+unrecorded_reason = "No receipt field: a nightly job's exit code is the record."
+owner = "scripts/vulture_ratchet.py"
+required_when = "always"
+
+# --- Gate scripts the CI workflows run (the meta-gate requires every one accounted for here) ---
+
+[[obligation]]
+id = "nightly-instruments"
+claim = "Every declared instrument refuses a malformed input (make instruments)."
+gate = "make instruments"
+invoker = "nightly:guards"
+unrecorded_reason = "No receipt field: a nightly job's exit code is the record."
+owner = "scripts/instruments.py"
+required_when = "always"
+
+[[obligation]]
+id = "nightly-sabotage"
+claim = "Every sabotage row is caught by its gate (the walls cannot be defeated silently)."
+gate = "make sabotage"
+invoker = "nightly:guards"
+unrecorded_reason = "No receipt field: a nightly job's exit code is the record."
+owner = "scripts/sabotage.py"
+required_when = "always"
+
+[[obligation]]
+id = "nightly-flake-hunt"
+claim = "The flake hunt finds no flaky owning test (make flake-test)."
+gate = "make flake-test"
+invoker = "nightly:guards"
+unrecorded_reason = "No receipt field: a nightly job's exit code is the record."
+owner = "scripts/flake_hunt.py"
+required_when = "always"
+
+[[obligation]]
+id = "nightly-test-value"
+claim = "The test-value report is current against the night's coverage (make test-value)."
+gate = "make test-value"
+invoker = "nightly:coverage"
+unrecorded_reason = "No receipt field: a nightly job's exit code is the record."
+owner = "scripts/test_value.py"
+required_when = "always"
+
+[[obligation]]
+id = "nightly-drills"
+claim = "The failure drills pass against a disposable database (make drills)."
+gate = "make drills"
+invoker = "nightly:drills"
+unrecorded_reason = "No receipt field: a nightly job's exit code is the record."
+owner = "scripts/run_drills.py"
+required_when = "always"

@@ -164,7 +164,7 @@ def test_run_checks_delegates_to_the_corpus_stage_and_reds_on_a_red_corpus_test(
     monkeypatch.delenv("LAND_SUITE_WORKERS", raising=False)
     seen_corpus: list[tuple[str, ...]] = []
 
-    def fake(argv, *, cwd=None, timeout=None):
+    def fake(argv, *, cwd=None, env=None, timeout=None):
         argv = tuple(str(a) for a in argv)
         joined = " ".join(argv)
         if argv[0] == "git":

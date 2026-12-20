@@ -324,9 +324,10 @@ def test_corpus_skipped_counts_only_non_xfail_corpus_skips() -> None:
         _row("passed"),
         _row("skipped", "known bug 12", reason_code="xfail"),
         _row("skipped", "the private corpus is not here"),
+        _row("skipped", "the open corpus is not checked in"),
         _row("skipped", DB_REASON),
     ]
-    assert skip_guard.corpus_skipped(rows) == 2
+    assert skip_guard.corpus_skipped(rows) == 3
 
 
 def test_every_whole_file_guard_in_the_tree_is_classified_by_the_allowlist() -> None:

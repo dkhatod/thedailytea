@@ -188,7 +188,7 @@ skips from the observed `test_results` rows as `corpus_skipped`.
   rest sheet, back-page geometry, drawing second consumer, picture shape, short-entry landings,
   rundown source line, watching-aired), reds on any red test, and writes
   `evidence/corpus_quality.json` only when green. The receipt names `sha`, the tree `digest`
-  (same `git ls-files -s` content digest as the suite receipt, both receipts excluded) and
+  (same `git ls-files -s` content digest as the suite receipt, all receipt artifacts excluded) and
   `hermeticity` (`declared`/`present`/`missing`/`values` for `harness-local/corpus/real`);
   `suite_green` reads it when present and reds a stale or fieldless receipt naming
   `make land-corpus`. Budget: 1800 s (two files exceed 300 s under load:
@@ -200,6 +200,94 @@ skips from the observed `test_results` rows as `corpus_skipped`.
   cannot provide the private corpus.
 - **Honest current state:** the corpus stage lands red-capable; at `746ebe584` it reds the
   corpus tree with those 35 assertion reds (classes A/B/C above). No test is skipped or weakened to pass.
+
+## The landing obligation ledger (rot #20)
+
+`harness/landing_obligations.toml` is the one list of what must be true at landing: one row per
+obligation — `{id, claim, gate, invoker, receipt_field or unrecorded_reason, owner, required_when}`
+(23 rows: the 7 rowed `land-check` stages — the floor runs nine steps, and `comments` / `corpus-quality` are owned by the `comment-pins-whole-tree` and `corpus-gated-quality` rows — the 3 precheck-only stages `merge-audit` /
+`static-changed` / `doc-freshness`, 3 suite obligations, 2 local lander steps, 3 catalogue gates
+whose `when` claims landing, and the 5 gate scripts the CI workflows run). `invoker` is a named
+landing path (`land-check:<stage>`, `land-precheck:<stage>`, `verify:<job>`, `nightly:<job>`,
+`lander:<step>` from `[lander_steps]`) and `scripts/land_obligations.py` is its one reader.
+
+**PASSED / FAILED / UNKNOWN, not "everything that ran passed".** `make land-check` and the
+precheck print `land-check: obligation <id> · PASSED|FAILED|UNKNOWN · <why>` (`land-precheck:
+obligation ...` from `scripts/land_precheck.py`) per row and a summary; a row whose invoker the
+report ran is PASSED (exit 0) or FAILED — an owned invoker's non-zero exit is FAILED and blocking
+for every `required_when`; a row another landing path owns is UNKNOWN `not measured here — must
+be run on <tree> by <invoker>`, deferred and never counted PASSED; an invoker naming no landing
+path is an orphan obligation, UNKNOWN and blocking. A blocking UNKNOWN or FAIL (FAILED, an orphan,
+a stage absent from a run that owns its path, unreadable truth-run skip rows while the corpus is
+on the tree, or corpus-gated tests skipped while the corpus is on the tree) reds the report.
+
+**`local_green` and the `deferred` list.** The report summary and the receipt say
+`local_green=true` only when this report owns no blocking non-PASSED row, and `deferred: <ids>`
+names the UNKNOWN rows another landing path owns (including `required_when = "always"` rows such
+as `ci-land-check`, `comment-pins-whole-tree`, `walls-refresh-at-tip`), so a deferred row is
+never counted green as if it ran. `comment-pins-whole-tree` and `walls-refresh-at-tip` are
+enforced **outside the receipt**: whole-tree `scripts/check_comments.py` owns the first and
+`tip_audit`'s `certs` walls check (`make walls-refresh` stamps) owns the second, so
+`receipt_refusal` leaves both deferred UNKNOWN rather than refusing a green receipt. A precheck
+PASSED row is persisted, not stdout-only:
+`scripts/land_precheck.py` writes `evidence/precheck_obligations.json` through
+`land_rows.write_precheck` at the end of a green or stopped precheck with the precheck
+obligations block plus the tree's content `digest`, `sha` and `writer:
+scripts/land_precheck.py`. `suite_report` merges those three statuses into the suite receipt's
+obligations and records the artifact's own sha256 as `obligations.precheck_sha256`;
+`read_precheck` verifies the artifact bytes match that anchor (and refuses duplicate JSON keys),
+so the receipt is the trust anchor: both files are tracked, the `writer` string and tree
+`digest` are provenance tags, and a hand edit that keeps `writer`/`digest` is refused unless
+it matches the receipt's anchor; `receipt_refusal` (called by `run_suite` and `suite_green`)
+derives requiredness from the ledger and tree context and never trusts per-status `blocking` or
+`summary`/`local_green` flags to accept, and refuses an internally inconsistent block: every
+`lander:land-suite` row required on this tree
+(`always`, and `corpus` when the corpus is present) and every `land-precheck:` row must be
+PASSED, so a zero-PASSED receipt, an `UNKNOWN` tamper with `blocking: false`, and a stale,
+missing or non-writer precheck artifact are refused naming the obligation and invoker;
+genuinely deferred other-invoker UNKNOWN rows are allowed only when those required local rows
+PASS. It also refuses a self-contradicting block (a `local_green`/`summary`/`deferred` value
+that disagrees with its statuses, a non-boolean `blocking` flag, an unknown state or obligation
+id, or a missing, extra or duplicate id), so a writer bug cannot silently land green.
+`make land-check` still lists the three precheck rows deferred UNKNOWN naming their
+`land-precheck:<stage>` invoker; a precheck that stops at a red stage writes only the rows it
+ran. `make land-suite` writes
+`obligations: {local_green, summary, deferred, precheck_sha256, statuses}` plus
+`hermeticity: {declared, present, missing, values}` into `evidence/suite_green.json` and
+refuses (exit 2, no receipt) when a blocking obligation is not PASSED or precheck evidence is
+not current; `suite_green` in `tip_audit` refuses a receipt with no obligations block, a
+status missing or not one of PASSED/FAILED/UNKNOWN, or any required local/precheck row not
+PASSED, so a statusless, shortened, hand-edited or zero-PASSED receipt cannot certify a landing.
+
+**Where the corpus and local obligations run.** `corpus-gated-quality` has `required_when =
+"corpus"` and reads `[environments] corpus = "harness-local/corpus"`. With the corpus **absent**
+(fresh clone, CI): UNKNOWN `not measured here — must be run on <tree> that carries
+harness-local/corpus` with the skipped-test count beside it, not blocking — the lander's own
+record carries it. With the corpus **present**, a skipped test whose reason names the corpus
+(`skip_guard.is_corpus_guard`, the one predicate) is a required obligation UNKNOWN and the
+receipt is not written. `land_rows.skipped_rows` reads the truth run's skip rows fail-closed: no
+`runs` row, an unreadable lake, or a recorded `skipped` count that disagrees with the non-xfail
+skipped rows is `None`, and `suite_report` makes `corpus-gated-quality` UNKNOWN blocking rather
+than "0 skips"; xfail rows (`reason_code == "xfail"`) are never returned and never count.
+`land_obligations.corpus_skips` routes those rows through `skip_guard.corpus_skipped(rows)`
+(`CORPUS_RE` / `is_corpus_guard` is the single corpus-skip owner; there is no ledger marker
+list). The local lander steps `comment-pins` (`uv run python scripts/check_comments.py`, the
+whole-tree comment pins) and `walls-refresh` (`make walls-refresh`) are required rows whose
+invoker is a named lander step: every receipt lists them UNKNOWN with that sentence rather than
+silent. The floor's `comments` stage runs the same whole-tree pin gate. `hermeticity` lists the ambient inputs a gate may read and the receipt records
+which were present and which were missing (values for env names are `set`/`unset`, never the
+value): `git-ref`, `env:TEST_DATABASE_URL`, `env:HOME`, `corpus`, `workers`.
+
+**Who gates the gates.** `scripts/tests/test_landing_obligations.py` holds the meta-gate:
+`land_obligations.meta_gate_problems` reds an obligation whose invoker is not a named landing
+path, whose gate command does not resolve on the tree (make target, python script or pytest path),
+that names neither a receipt field nor a why, a catalogue gate (`scripts/explain_gates.py`) whose
+`when` claims landing with no ledger row naming its command (the fake orphan reds by name), and
+any `role = "gate"` script a CI workflow runs (verify/nightly through make expansion) with no
+ledger row (the second fake orphan reds by name). **What it cannot see:** whether a claim is the
+right claim, whether a gate's exit code means it held (the gate's own tests own that), whether a
+deferred obligation was later run (the lander's record carries it), and a gate that no landing
+path runs and no row names. Linked: `harness-local/agent-workflow/SELF-IMPROVE.md` rot #20.
 
 ## What the lander owes back
 

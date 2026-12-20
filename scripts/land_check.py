@@ -79,12 +79,14 @@ for _path in (str(ROOT),):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 import review_verdict  # noqa: E402  # pyrefly: ignore[missing-import] - a sibling script
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.home import run_root  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_corpus import corpus_step, run_corpus  # noqa: E402  # pyrefly: ignore[missing-import]
 from land_rows import (  # noqa: E402  # pyrefly: ignore[missing-import]
+    EVIDENCE,
     _summary,
     corpus_receipt_refusal,
     corpus_skipped,
@@ -118,6 +120,18 @@ RECEIPT = "evidence/suite_green.json"
 JUNIT = ".cache/land_suite_junit.xml"
 #: The observer stage the landing's truth run records (`escape_scoring.TRUTH_STAGE`).
 STAGE = "land-suite"
+# why: land_obligations resolves the land-check:<stage> invokers from this tuple · land_check
+CHECK_STAGES: tuple[str, ...] = (
+    "wall-signal",
+    "owner-tests",
+    "parity trio",
+    "sizes",
+    "static delta",
+    "comments",
+    "pins",
+    "tip-audit",
+    "corpus-quality",
+)
 #: This tree's observer CLI (`harness/bin/observe`): the one owner of `observe run` and
 #: `observe affected --record`.
 OBSERVE = ROOT / "harness" / "bin" / "observe"
@@ -167,7 +181,7 @@ def dirty(root: Path = ROOT, run: Runner = proc.run) -> bool:
 
 
 def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
-    """sha256 over the sorted `git ls-files -s` lines, minus both receipts' own lines.
+    """sha256 over the sorted `git ls-files -s` lines, minus the receipt artifacts.
 
     Content-addressed, not date- or sha-addressed: committing a receipt changes HEAD and adds
     one tracked line, and both are dropped from the digest on purpose, so the tree a receipt
@@ -179,7 +193,7 @@ def tree_digest(root: Path = ROOT, run: Runner = proc.run) -> str:
     lines = []
     for line in ran.stdout.splitlines():
         _meta, _, path = line.partition("\t")
-        if line.strip() and path not in (RECEIPT, CORPUS_RECEIPT):
+        if line.strip() and path not in (RECEIPT, CORPUS_RECEIPT, EVIDENCE):
             lines.append(line)
     return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
@@ -210,7 +224,7 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
         )
         return
     try:
-        receipt = json.loads(path.read_text(encoding="utf-8"))
+        receipt = land_obligations.load_receipt(path)
     except (OSError, ValueError) as exc:
         audit.red("suite", subject, f"{RECEIPT} unreadable ({exc}): run `make land-suite`")
         return
@@ -254,6 +268,8 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             subject,
             f"{RECEIPT} names no integer corpus_skipped: run `make land-suite` on a clean tree",
         )
+    elif obligations_refusal := land_obligations.receipt_refusal(receipt, root):
+        audit.red("suite", subject, obligations_refusal)
     else:
         refusal = corpus_receipt_refusal(root, got)
         if refusal:
@@ -262,28 +278,6 @@ def suite_green(audit, root: Path = ROOT, run: Runner = proc.run) -> None:
             if corpus:
                 print(corpus_skip_line(corpus))
             audit.ok("suite", subject)
-
-
-def _summary(kind: str, ran: Ran) -> str:
-    """The one line that says what a step reported, never the whole child log."""
-    lines = [line.strip() for line in (ran.stdout + "\n" + ran.stderr).splitlines()]
-    lines = [line for line in lines if line and not line.startswith(OBSERVER_NOISE)]
-    patterns = {
-        "owner-tests": (
-            r"^tests: (?:\d+ passed|counts not recorded)|^verify-changed: selected \d+ of \d+"
-            r"|no python changed|whole suite|verify-changed: base"
-            r"|^verify-changed: exit 2 — NOT MEASURED"
-        ),
-        "wall-signal": r"^wall-signal: ",
-        "parity": r"\d+ (?:passed|failed)",
-        "sizes": r"changed file\(s\) checked|over budget|green",
-        "static-delta": r"static-delta|failing|introduced",
-        "comments": r"^comments: ",
-        "tip-audit": r"^tip-audit: ",
-    }
-    found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]
-    picked = found[-1] if found else (lines[-1] if lines else "no output")
-    return picked[:160]
 
 
 # why: owner-tests fallback measured ~995 s on 4-vCPU PR-base (rot #15) · owner-approved 18 Dec 2026
@@ -496,13 +490,19 @@ def run_checks(
         ("corpus-quality", lambda: corpus_step(root, run, python)),
     ]
     red = 0
+    exits: dict[str, int] = {}
     for name, action in steps:
         code, detail = action()
+        exits[name] = code
         if code != 0:
             red += 1
         print(f"land-check: {name:<12} · exit {code} · {detail}", flush=True)
+    blocking = land_obligations.report({f"land-check:{n}": c for n, c in exits.items()}, root)
     if red:
         print(f"land-check: red — {red} of {len(steps)} step(s) red against {base}")
+        return 1
+    if blocking:
+        print(f"land-check: red — {blocking} blocking obligation(s) not PASSED against {base}")
         return 1
     print(f"land-check: green — {len(steps)} of {len(steps)} step(s) green against {base}")
     return 0
@@ -618,13 +618,25 @@ def run_suite(
     if refusal:
         print(f"land-suite: exit 2 — NOT MEASURED: {refusal}")
         return NOT_MEASURED
+    suite = land_obligations.suite_report(root, run_id, workers)
+    obligation_refusal = land_obligations.receipt_refusal(suite, root)
     corpus_count = corpus_skipped(run_id)
-    if corpus_count and (root / CORPUS_DIR).is_dir():
+    if obligation_refusal:
+        print(f"land-suite: exit 2 — NOT MEASURED: {obligation_refusal}")
+    if corpus_count is None:
+        print(
+            "land-suite: exit 2 — NOT MEASURED: the truth run's skipped rows could not be read"
+            " from the lake"
+        )
+        return NOT_MEASURED
+    corpus_present_failure = bool(corpus_count and (root / CORPUS_DIR).is_dir())
+    if corpus_present_failure:
         print(
             "land-suite: exit 2 — NOT MEASURED: the truth run reports"
             f" {corpus_count} corpus-guarded skip(s) while the corpus is present in this tree;"
             " run `make land-corpus` on the repo-context tree"
         )
+    if obligation_refusal or corpus_present_failure:
         return NOT_MEASURED
     passed = row.get("passed")
     failed = row.get("failed")
@@ -659,11 +671,19 @@ def run_suite(
         "seconds": seconds,
         "workers": workers,
         "run": run_id,
+        "obligations": suite["obligations"],
+        "hermeticity": suite["hermeticity"],
         "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     path = root / RECEIPT
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    missing = suite["hermeticity"]["missing"]
+    print(
+        f"land-suite: hermeticity · missing:"
+        f" {', '.join(missing) if missing else 'none — every declared input present'}",
+        flush=True,
+    )
     print(
         f"land-suite: green — {passed} passed, {skipped} skipped in {seconds} s"
         f" ({workers} workers; scope {', '.join(SUITE_PATHS)}); receipt written {RECEIPT}"

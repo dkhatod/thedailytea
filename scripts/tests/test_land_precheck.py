@@ -420,6 +420,11 @@ _ATTR = {
     "derived-pins": "stage_pins",
 }
 _STAGES = land_precheck.stages
+_OBLIGATION_ROW = {
+    "merge-audit": "merge-audit",
+    "static": "static-changed",
+    "doc-freshness": "doc-freshness",
+}
 
 
 @pytest.mark.parametrize("dropped", list(_ATTR))
@@ -442,8 +447,15 @@ def test_removing_one_stage_makes_that_defect_green(
             (name, action) for name, action in _STAGES(base, root, run) if name != dropped
         ],
     )
-    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 0
-    assert "land-precheck: green — 6 of 6" in capsys.readouterr().out
+    row_id = _OBLIGATION_ROW.get(dropped)
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == (
+        1 if row_id else 0
+    )
+    out = capsys.readouterr().out
+    if row_id:
+        assert f"land-precheck: obligations red — blocking: {row_id}" in out
+    else:
+        assert "land-precheck: green — 6 of 6" in out
 
 
 def test_land_check_routes_precheck_and_refuses_a_mixed_mode(
@@ -453,6 +465,35 @@ def test_land_check_routes_precheck_and_refuses_a_mixed_mode(
     assert land_check.main(["--base", "0" * 40, "--precheck"]) == 0
     assert land_check.main(["--base", "0" * 40, "--precheck", "--suite"]) == 2
     assert "differ in mode" in capsys.readouterr().out
+
+
+def test_the_precheck_report_passes_its_three_obligation_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for _name, attr in _ATTR.items():
+        monkeypatch.setattr(land_precheck, attr, lambda *a, **k: (0, "green"))
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 0
+    out = capsys.readouterr().out
+    for row_id in _OBLIGATION_ROW.values():
+        assert f"land-precheck: obligation {row_id} · PASSED" in out
+    assert "land-precheck: obligations — 3 PASSED, 0 FAILED, 20 UNKNOWN" in out
+    assert "land-precheck: green — 7 of 7" in out
+
+
+def test_the_precheck_report_reds_a_failing_obligation_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name, attr in _ATTR.items():
+        code = 1 if name == "static" else 0
+        monkeypatch.setattr(land_precheck, attr, lambda *a, c=code, **k: (c, "detail"))
+    assert land_precheck.run_precheck("0" * 40, root=tmp_path, run=lambda *a, **k: _green()) == 1
+    out = capsys.readouterr().out
+    assert "land-precheck: obligation merge-audit · PASSED" in out
+    assert (
+        "land-precheck: obligation static-changed · FAILED · land-precheck:static exited 1" in out
+    )
+    assert "land-precheck: obligations red — blocking: static-changed (FAILED:" in out
+    assert "doc-freshness" not in out, "a stage after the red one is not reported"
 
 
 # --- the real tree: a defect a lander could actually meet ---------------------------------------

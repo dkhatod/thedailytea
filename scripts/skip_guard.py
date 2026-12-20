@@ -42,6 +42,7 @@ from typing import Any
 #: An environment variable named in a skip reason: at least one underscore, all upper case, so
 #: `TEST_DATABASE_URL` and `DATABASE_URL` match while `harness-local/` and `ADR-0141` do not.
 ENV_NAME_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
+CORPUS_RE = re.compile(r"\bcorpus\b", re.IGNORECASE)
 
 # why: every corpus skip reason names the corpus so the receipt counts it · corpus-quality-gate-1
 CORPUS_RE = re.compile(r"\bcorpus\b", re.IGNORECASE)

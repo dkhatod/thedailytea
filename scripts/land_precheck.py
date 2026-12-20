@@ -46,6 +46,10 @@ uv run python scripts/land_precheck.py --base <pre-merge sha>
 make land-check BASE=<pre-merge sha> ARGS=--precheck
 ```
 
+At the end of a green or stopped run it persists the precheck obligations block as
+`evidence/precheck_obligations.json` tied to the tree digest (`land_rows.write_precheck`), which
+`land-suite` consumes and refuses when stale or missing.
+
 Exit: 0 all seven stages green or skipped (a skipped stage is printed as `skipped`), 1 the first
 red, 2 NOT MEASURED (no base, or a base that is not a commit sha in this repo).
 """
@@ -331,16 +335,20 @@ def _checked_base(base: str | None, root: Path, run: Runner) -> str | None:
 
 
 def run_precheck(base: str | None, root: Path = ROOT, run: Runner = proc.run) -> int:
-    """Run the seven stages in order, stop at the first red, one line each; the exit code."""
+    """Run the seven stages in order, stop at the first red, then print the ledger report."""
+    import land_obligations  # pyrefly: ignore[missing-import] - a sibling script
+
     resolved = _checked_base(base, root, run)
     if resolved is None:
         return NOT_MEASURED
     started = time.monotonic()
     skipped = 0
     rows = stages(resolved, root, run)
+    exits: dict[str, int] = {}
     for name, action in rows:
         at = time.monotonic()
         code, detail = action()
+        exits[f"land-precheck:{name}"] = code
         if code == 0 and detail.startswith(SKIP):
             skipped += 1
         print(
@@ -348,11 +356,16 @@ def run_precheck(base: str | None, root: Path = ROOT, run: Runner = proc.run) ->
             flush=True,
         )
         if code != 0:
+            land_obligations.report(exits, root, label="land-precheck", partial=True, record=True)
             print(
                 f"land-precheck: red — stopped at {name} against {resolved[:9]}; the stages "
                 f"after it did not run ({time.monotonic() - started:.1f} s)"
             )
             return 1
+    blocking = land_obligations.report(exits, root, label="land-precheck", record=True)
+    if blocking:
+        print(f"land-precheck: red — {blocking} blocking obligation(s) not PASSED")
+        return 1
     took = time.monotonic() - started
     tail = f", {skipped} skipped" if skipped else ""
     print(

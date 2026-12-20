@@ -39,8 +39,8 @@
 
 version = 1
 base_ceiling = 186
-ceiling = 213
-measured = "2026-12-18"
+ceiling = 214
+measured = "2026-12-20"
 
 [scripts]
 __init__ = { role = "library", owner = "harness" }
@@ -133,6 +133,7 @@ land_floor = { role = "library", owner = "landing" }
 land_suite_config = { role = "library", owner = "landing" }
 land_precheck = { role = "gate", owner = "landing" }
 land_gate = { role = "gate", owner = "landing" }
+land_obligations = { role = "library", owner = "landing" }
 land_rows = { role = "library", owner = "landing" }
 land_train = { role = "gate", owner = "landing" }
 lanes = { role = "view", owner = "harness" }
@@ -363,3 +364,7 @@ why = "scripts/comment_git.py: the git half of the comment gate split out of che
 [[raise]]
 date = "2026-12-19"
 why = "scripts/land_corpus.py corpus-quality stage split out of land_check.py for its 700-line ceiling (corpus-quality-gate-1)"
+
+[[raise]]
+date = "2026-12-19"
+why = "scripts/land_obligations.py: the landing obligation ledger reader, PASSED/FAILED/UNKNOWN report, receipt block and meta-gate (rot #20, landing-obligation-ledger-1)"

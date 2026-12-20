@@ -5,16 +5,24 @@ the observer recorded, never from a parsed log: the run id the observer publishe
 caller's private file (`published_run_id`), and the `runs` row joined to its `git_snapshots`
 row (`run_row`). Both are read-only, fail-soft (`None` when a row is missing, never a crash),
 and re-exported from `land_check.py` where `run_suite` and its tests read them.
+`skipped_rows` is the fail-closed non-xfail skip read routed to `skip_guard.corpus_skipped`;
+`write_precheck`/`read_precheck` own `evidence/precheck_obligations.json` tied to the tree
+digest; `receipt_refusal` derives required statuses and never trusts per-status blocking flags.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
 import re
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -25,6 +33,34 @@ from land_suite_config import (  # noqa: E402  # pyrefly: ignore[missing-import]
     CORPUS_DIR,
     CORPUS_RECEIPT,
 )
+
+EVIDENCE = "evidence/precheck_obligations.json"
+EVIDENCE_WRITER = "scripts/land_precheck.py"
+LANDER_INVOKER = "lander:land-suite"
+PRECHECK_PREFIX = "land-precheck:"
+
+
+def _unique_pairs(pairs: Sequence[tuple[str, Any]]) -> dict[str, Any]:
+    """One JSON object with duplicate keys refused instead of silently last-wins."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"duplicate key {key!r}")
+        out[key] = value
+    return out
+
+
+def unique_json(path: Path) -> Any:
+    """Parse one JSON file refusing duplicate object keys."""
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs)
+
+
+def precheck_anchor(root: Path) -> str:
+    """The sha256 of `evidence/precheck_obligations.json` bytes, or empty when unreadable."""
+    try:
+        return hashlib.sha256((root / EVIDENCE).read_bytes()).hexdigest()
+    except OSError:
+        return ""
 
 
 def _count(value: object) -> int:
@@ -145,43 +181,289 @@ def corpus_receipt_refusal(root: Path, digest: str) -> str:
     return ""
 
 
-def skipped_rows(run_id: str | None) -> list[dict[str, object]]:
-    """The skipped `test_results` rows of one observed run, or `[]`; one reader, fail-soft."""
+def skipped_rows(run_id: str | None) -> list[dict[str, str]] | None:
+    """The non-xfail skipped `test_results` rows of one observed run, or `None` fail-closed.
+
+    No `runs` row, an unreadable lake or table, or a recorded `skipped` count that disagrees with
+    the non-xfail skipped rows is `None`, never `[]`. xfail rows (`reason_code == "xfail"`) are
+    excluded; `skip_guard.corpus_skipped` owns which remaining rows count for the corpus
+    obligation.
+    """
     if not run_id:
-        return []
+        return None
     try:
         from harness.bin.tdt_test_visibility import lake  # pyrefly: ignore[missing-import]
 
         conn = lake.connect(read_only=True)
     except Exception:
-        return []
+        return None
     try:
+        recorded = conn.execute("SELECT skipped FROM runs WHERE run_id = ?", [run_id]).fetchone()
         rows = conn.execute(
             "SELECT outcome, reason_code, skip_reason FROM test_results"
             " WHERE run_id = ? AND outcome = 'skipped'",
             [run_id],
         ).fetchall()
     except Exception:
-        return []
+        return None
     finally:
         with suppress(Exception):
             conn.close()
-    return [
-        {"outcome": outcome, "reason_code": reason_code, "skip_reason": skip_reason}
-        for outcome, reason_code, skip_reason in rows
+    if recorded is None:
+        return None
+    found = [
+        {
+            "outcome": str(outcome or ""),
+            "reason_code": str(code or ""),
+            "skip_reason": str(reason or ""),
+        }
+        for outcome, code, reason in rows
+        if str(code or "") != "xfail"
     ]
+    return found if len(found) == _count(recorded[0]) else None
 
 
-def skipped_reasons(run_id: str | None) -> list[str]:
-    """The skip reasons of one observed run's `test_results` rows, or `[]`."""
-    return [str(row.get("skip_reason") or "") for row in skipped_rows(run_id)]
+def skipped_reasons(run_id: str | None) -> list[str] | None:
+    """The skip reasons of one observed run's non-xfail `test_results` rows, or `None`."""
+    rows = skipped_rows(run_id)
+    return None if rows is None else [row["skip_reason"] for row in rows]
 
 
-def corpus_skipped(run_id: str | None) -> int:
-    """How many skipped `test_results` rows of one observed run are corpus guards, or 0."""
+def corpus_skipped(run_id: str | None) -> int | None:
+    """How many non-xfail skipped rows of one observed run are corpus guards, or `None`."""
     import skip_guard  # pyrefly: ignore[missing-import] - a sibling script
 
-    return skip_guard.corpus_skipped(skipped_rows(run_id))
+    rows = skipped_rows(run_id)
+    return None if rows is None else skip_guard.corpus_skipped(rows)
+
+
+def write_precheck(root: Path, obligations: Mapping[str, Any]) -> str:
+    """Write the precheck obligations block tied to this tree's content digest; return digest."""
+    import land_check  # pyrefly: ignore[missing-import] - a sibling script
+
+    digest = land_check.tree_digest(root)
+    record = {
+        "writer": EVIDENCE_WRITER,
+        "digest": digest,
+        "sha": land_check.head_sha(root),
+        "when": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "obligations": dict(obligations),
+    }
+    path = root / EVIDENCE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    return digest
+
+
+def read_precheck(root: Path, expected_sha256: str | None = None) -> tuple[Mapping[str, Any], str]:
+    """The current artifact's obligation statuses, or {} and the reason it cannot be consumed."""
+    path = root / EVIDENCE
+    if not path.is_file():
+        return {}, f"{EVIDENCE} is missing"
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return {}, f"{EVIDENCE} is unreadable ({exc})"
+    try:
+        record = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except ValueError as exc:
+        return {}, f"{EVIDENCE} is unreadable ({exc})"
+    if not isinstance(record, Mapping) or record.get("writer") != EVIDENCE_WRITER:
+        return {}, f"{EVIDENCE} was not written by {EVIDENCE_WRITER}"
+    if expected_sha256 is not None:
+        got = hashlib.sha256(raw).hexdigest()
+        if got != expected_sha256:
+            return {}, (
+                f"{EVIDENCE} is not the artifact the receipt names"
+                f" (sha256 {got[:12]} != {expected_sha256[:12] or '?'})"
+            )
+    import land_check  # pyrefly: ignore[missing-import] - a sibling script
+
+    digest = land_check.tree_digest(root)
+    if not digest or record.get("digest") != digest:
+        said = str(record.get("digest") or "?")[:12]
+        return {}, f"{EVIDENCE} is stale for this tree (digest {said} != {digest[:12] or '?'})"
+    block = record.get("obligations")
+    statuses = block.get("statuses") if isinstance(block, Mapping) else None
+    if not isinstance(statuses, Mapping) or not statuses:
+        return {}, f"{EVIDENCE} carries no obligations.statuses"
+    return statuses, ""
+
+
+def merge_precheck(statuses: Sequence[Any], ledger: Any, root: Path) -> list[Any]:
+    """Replace the deferred land-precheck rows with the current artifact's statuses or a refusal."""
+    import land_obligations as lo  # pyrefly: ignore[missing-import] - a sibling script
+
+    found, why = read_precheck(root)
+    rows = {row.id: row for row in ledger.obligations}
+    out: list[Any] = []
+    for one in statuses:
+        row = rows.get(one.id)
+        if row is None or not row.invoker.startswith(PRECHECK_PREFIX):
+            out.append(one)
+            continue
+        value = found.get(one.id)
+        state = value.get("state") if isinstance(value, Mapping) else None
+        if not why and isinstance(value, Mapping) and state in (lo.PASSED, lo.FAILED, lo.UNKNOWN):
+            out.append(
+                dataclasses.replace(
+                    one,
+                    state=state,
+                    why=str(value.get("why") or one.why),
+                    blocking=state != lo.PASSED,
+                )
+            )
+            continue
+        detail = why or f"{EVIDENCE} records no status for {row.invoker}"
+        out.append(
+            dataclasses.replace(
+                one,
+                state=lo.UNKNOWN,
+                why=f"precheck evidence for {row.invoker}: {detail}",
+                blocking=True,
+            )
+        )
+    return out
+
+
+def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
+    """The refusal sentence derived from required local statuses, never receipt blocking flags."""
+    import land_obligations as lo  # pyrefly: ignore[missing-import] - a sibling script
+
+    block = receipt.get("obligations")
+    if not isinstance(block, Mapping):
+        return (
+            f"the receipt records no obligations block for {lo.LEDGER} (every obligation UNKNOWN):"
+            " run `make land-suite` on this tree"
+        )
+    if block.get("refusal"):
+        return str(block["refusal"])
+    statuses = block.get("statuses")
+    if not isinstance(statuses, Mapping) or not statuses:
+        return (
+            "the receipt's obligations block carries no status for any obligation (every"
+            " obligation UNKNOWN): run `make land-suite` on this tree"
+        )
+    ledger = lo.load(root)
+    rows = tuple(ledger.obligations if ledger else ())
+    known = {row.id for row in rows}
+    missing = [row.id for row in rows if row.id not in statuses]
+    if missing:
+        named = ", ".join(missing[:4]) + (", ..." if len(missing) > 4 else "")
+        return (
+            f"the receipt's obligations block omits status for {named}:"
+            " run `make land-suite` on this tree"
+        )
+    extra = sorted(str(key) for key in statuses if key not in known)
+    if extra:
+        named = ", ".join(extra[:4]) + (", ..." if len(extra) > 4 else "")
+        return (
+            f"the receipt's obligations block names unknown obligation id(s) {named}:"
+            " a green receipt cannot carry an obligation the ledger does not name"
+        )
+    for key, value in statuses.items():
+        state = value.get("state") if isinstance(value, Mapping) else value
+        if not isinstance(value, Mapping) or state not in (lo.PASSED, lo.FAILED, lo.UNKNOWN):
+            return (
+                f"obligation {key!r} carries no PASSED/FAILED/UNKNOWN state ({state!r}):"
+                " a green receipt cannot carry an unread obligation UNKNOWN or FAILED"
+            )
+        if not isinstance(value.get("blocking"), bool):
+            return (
+                f"obligation {key!r} carries a non-boolean blocking flag"
+                f" ({value.get('blocking')!r}): a green receipt cannot carry an unread"
+                " obligation UNKNOWN or FAILED"
+            )
+        if state == lo.FAILED:
+            return (
+                f"required obligation {key!r} is {state} ({value.get('why')}):"
+                " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+            )
+    passed = 0
+    for row in rows:
+        if row.invoker != LANDER_INVOKER:
+            continue
+        required = row.required_when == "always" or (
+            row.required_when == "corpus" and ledger is not None and lo.corpus_present(ledger, root)
+        )
+        if not required:
+            continue
+        value = statuses[row.id]
+        if value.get("state") != lo.PASSED:
+            return (
+                f"required obligation {row.id!r} ({row.invoker}) is {value.get('state')}"
+                f" ({value.get('why')}): a green receipt cannot carry a blocking obligation"
+                " UNKNOWN or FAILED"
+            )
+        passed += 1
+    anchor = block.get("precheck_sha256")
+    found, why = read_precheck(root, anchor if isinstance(anchor, str) else "")
+    for row in rows:
+        if not row.invoker.startswith(PRECHECK_PREFIX):
+            continue
+        value = statuses[row.id]
+        recorded = found.get(row.id)
+        recorded_state = recorded.get("state") if isinstance(recorded, Mapping) else None
+        if value.get("state") != lo.PASSED or why or recorded_state != lo.PASSED:
+            detail = why or (
+                f"evidence records {recorded_state!r}"
+                if isinstance(recorded, Mapping)
+                else f"{EVIDENCE} records no status"
+            )
+            return (
+                f"required obligation {row.id!r} ({row.invoker}) is {value.get('state')} with"
+                f" precheck evidence not PASSED ({detail}): a green receipt cannot carry a"
+                " blocking obligation UNKNOWN or FAILED"
+            )
+        passed += 1
+    derived = {
+        "passed": sum(1 for value in statuses.values() if value["state"] == lo.PASSED),
+        "failed": sum(1 for value in statuses.values() if value["state"] == lo.FAILED),
+        "unknown": sum(1 for value in statuses.values() if value["state"] == lo.UNKNOWN),
+        "blocking": sum(1 for value in statuses.values() if value["blocking"]),
+        "deferred": sum(
+            1
+            for value in statuses.values()
+            if value["state"] == lo.UNKNOWN and not value["blocking"]
+        ),
+    }
+    summary = block.get("summary")
+    if not isinstance(summary, Mapping) or any(
+        summary.get(name) != count or isinstance(summary.get(name), bool)
+        for name, count in derived.items()
+    ):
+        return (
+            "the receipt's obligations summary contradicts its statuses:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    green = derived["failed"] == 0 and derived["blocking"] == 0
+    if block.get("local_green") is not green:
+        return (
+            "the receipt's local_green flag contradicts its statuses:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    deferred = block.get("deferred")
+    expected = [
+        key
+        for key, value in statuses.items()
+        if value["state"] == lo.UNKNOWN and not value["blocking"]
+    ]
+    if (
+        not isinstance(deferred, list)
+        or not all(isinstance(key, str) for key in deferred)
+        or len(deferred) != len(set(deferred))
+        or set(deferred) != set(expected)
+    ):
+        return (
+            "the receipt's deferred list omits, repeats or contradicts its statuses:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    if not green or passed == 0:
+        return (
+            "the receipt records blocking or failed obligations despite PASSED required rows:"
+            " a green receipt cannot carry a blocking obligation UNKNOWN or FAILED"
+        )
+    return ""
 
 
 def failed_nodeids(run_id: str | None, limit: int = 12) -> list[str]:
@@ -273,6 +555,7 @@ def _summary(kind: str, ran: Ran) -> str:
         "parity": r"\d+ (?:passed|failed)",
         "sizes": r"changed file\(s\) checked|over budget|green",
         "static-delta": r"static-delta|failing|introduced",
+        "comments": r"^comments: ",
         "tip-audit": r"^tip-audit: ",
     }
     found = [line for line in lines if re.search(patterns.get(kind, r"."), line)]

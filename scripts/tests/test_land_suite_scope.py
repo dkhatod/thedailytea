@@ -22,6 +22,8 @@ if str(SCRIPTS) not in sys.path:
 
 import known_reds  # noqa: E402  # pyrefly: ignore[missing-import]
 import land_check  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_obligations  # noqa: E402  # pyrefly: ignore[missing-import]
+import land_rows  # noqa: E402  # pyrefly: ignore[missing-import]
 import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core.ran import Ran  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -47,6 +49,29 @@ def _repo(tmp_path: Path) -> Path:
     _git(root, "add", "-A")
     _git(root, "commit", "-qm", "base")
     return root
+
+
+def _obligations(root: Path, *, corpus: bool = False) -> dict[str, object]:
+    ledger = land_obligations.load()
+    assert ledger is not None
+    precheck = {
+        "land-precheck:merge-audit": 0,
+        "land-precheck:static": 0,
+        "land-precheck:doc-freshness": 0,
+    }
+    land_rows.write_precheck(
+        root,
+        land_obligations.receipt_block(
+            land_obligations.evaluate(ledger, precheck, corpus_on_tree=corpus)
+        ),
+    )
+    block = land_obligations.receipt_block(
+        land_obligations.evaluate(
+            ledger, {"lander:land-suite": 0, **precheck}, corpus_on_tree=corpus
+        )
+    )
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
+    return block
 
 
 def test_digest_excludes_the_corpus_receipt_too(tmp_path: Path) -> None:
@@ -89,6 +114,7 @@ def test_suite_check_reads_the_corpus_receipt_and_refuses_a_stale_one(tmp_path: 
                 "passed": 2,
                 "failed": 0,
                 "corpus_skipped": 0,
+                "obligations": _obligations(root),
             }
         ),
         encoding="utf-8",
@@ -196,12 +222,32 @@ def test_suite_green_refuses_a_receipt_whose_scope_is_not_the_whole_suite(
 ) -> None:
     root = _repo(tmp_path)
     receipt = root / land_check.RECEIPT
+    ledger = land_obligations.load()
+    assert ledger is not None
+    precheck = {
+        "land-precheck:merge-audit": 0,
+        "land-precheck:static": 0,
+        "land-precheck:doc-freshness": 0,
+    }
+    land_rows.write_precheck(
+        root,
+        land_obligations.receipt_block(
+            land_obligations.evaluate(ledger, precheck, corpus_on_tree=False)
+        ),
+    )
+    block = land_obligations.receipt_block(
+        land_obligations.evaluate(
+            ledger, {"lander:land-suite": 0, **precheck}, corpus_on_tree=False
+        )
+    )
+    block["precheck_sha256"] = land_rows.precheck_anchor(root)
     base = {
         "digest": land_check.tree_digest(root),
         "sha": land_check.head_sha(root),
         "passed": 2,
         "failed": 0,
         "corpus_skipped": 0,
+        "obligations": block,
     }
     for bad_scope in (None, ["scripts/tests"]):
         said = dict(base)
@@ -235,6 +281,7 @@ def test_suite_check_refuses_a_receipt_with_no_integer_corpus_skipped(tmp_path: 
         "scope": list(land_check.SUITE_PATHS),
         "passed": 2,
         "failed": 0,
+        "obligations": _obligations(root),
     }
     receipt.write_text(json.dumps(base), encoding="utf-8")
     _git(root, "add", "-A")
@@ -267,6 +314,7 @@ def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_c
         "passed": 2,
         "failed": 0,
         "corpus_skipped": 197,
+        "obligations": _obligations(root),
     }
     receipt.write_text(json.dumps(good), encoding="utf-8")
     _git(root, "add", "-A")
@@ -292,6 +340,7 @@ def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_c
                 **good,
                 "digest": land_check.tree_digest(present),
                 "sha": land_check.head_sha(present),
+                "obligations": _obligations(present, corpus=True),
             }
         ),
         encoding="utf-8",
