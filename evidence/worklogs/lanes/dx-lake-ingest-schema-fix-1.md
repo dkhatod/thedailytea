@@ -41,7 +41,8 @@
 ## Checks and gates
 
 - Ruff check/format, pyrefly: 0 errors on changed Python; `python scripts/check_comments.py --changed b37b1d98b`: 0 unmarked comments added; `check_sizes.py --changed b37b1d98b --base b37b1d98b`: 0 over budget, 0 over ceiling (no budget raised).
-- `make verify-static-changed BASE=b37b1d98b` before derived refresh: only context-map stale (new files/worklog not yet indexed); final lane-finish/verify-static-changed at clean tracked tip recorded below.
+- `make verify-static-changed BASE=b37b1d98b` before derived refresh: only context-map stale (new files/worklog not yet indexed).
+- Final clean-tip gate at `49aff3e77` (after derived files committed last): `make verify-static-changed BASE=b37b1d98b` exit 0 for 5 files — primitive duplication 20 passed, ruff/format/pyrefly 0, comments 0 unmarked, sizes 0 over budget/ceiling (`lake_ingest` 618/618, `lake_receipts` 117/117, new `lake_run_row` 22 lines exempt), doc sweeps/vocab/citations green, context-map green; residual `make log-lint` red is the pre-existing `land-79-lander-r4.md` missing lane-start row, untouched; own worklog `## LOG`/`## 10` passes preflight.
 
 ## Reframe + Ambition (report block)
 
