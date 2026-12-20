@@ -15,7 +15,7 @@
     "T1": {
       "identity": "T1 minimal routed set bytes",
       "measure": "minimal_bytes",
-      "number": 73397,
+      "number": 73395,
       "owner": "docs/README.md task route T1 (composition-stage docs)",
       "reason": "The 32,768 B first ratchet is not reachable without gutting the composition-stage task route; the minimal set is what the route requires.",
       "reversal": "Split or point the composition-stage docs smaller, then run scripts/context_budget.py --write-baseline to lower this row."

@@ -116,7 +116,7 @@
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1516681,
+      "measured_bytes": 1516679,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
@@ -143,7 +143,7 @@
       "budget_bytes": 0,
       "files": 544,
       "id": "L4",
-      "measured_bytes": 5055915,
+      "measured_bytes": 5057634,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -190,7 +190,7 @@
       "adr_readme_links": 0,
       "adr_total": 182,
       "documents": 699,
-      "orphan_bytes": 5163206,
+      "orphan_bytes": 5164925,
       "orphan_docs": 553,
       "reachable_from_entries": 130
     },
@@ -210,11 +210,11 @@
       "T3": 214766
     },
     "task_minimal_bytes": {
-      "T1": 73397,
+      "T1": 73395,
       "T2": 44899,
       "T3": 47340
     },
-    "tracked_doc_bytes": 7036676,
+    "tracked_doc_bytes": 7038393,
     "tracked_doc_files": 699,
     "unverified_pages": 683,
     "verified_pages": 16
@@ -255,7 +255,7 @@
           "present": true
         },
         {
-          "bytes": 32378,
+          "bytes": 32358,
           "path": "docs/composition-engine.md",
           "present": true
         },
@@ -265,17 +265,17 @@
           "present": true
         },
         {
-          "bytes": 22787,
+          "bytes": 22805,
           "path": "docs/composition-engine-operating.md",
           "present": true
         }
       ],
-      "minimal_bytes": 73397,
+      "minimal_bytes": 73395,
       "minimal_missing": [],
-      "minimal_tokens_approx": 18349,
+      "minimal_tokens_approx": 18348,
       "name": "Change a composition stage",
       "over": true,
-      "over_by": 40629
+      "over_by": 40627
     },
     {
       "budget_bytes": 32768,
@@ -409,7 +409,7 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 7036676,
+    "bytes": 7038393,
     "files": 699,
     "lines": 92270,
     "present_files": 699
@@ -417,7 +417,7 @@
   "violations": [
     "L3 15 of 89 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/connect-spotify.md, docs/curated-edition-page-kit.md)",
     "always-read stack is 13416 B, over the 8192 B budget by 5224 B",
-    "T1 Change a composition stage minimal routed set is 73397 B, over the 32768 B first ratchet by 40629 B",
+    "T1 Change a composition stage minimal routed set is 73395 B, over the 32768 B first ratchet by 40627 B",
     "T2 Add a source plugin minimal routed set is 44899 B, over the 32768 B first ratchet by 12131 B",
     "T3 Add a review gate minimal routed set is 47340 B, over the 32768 B first ratchet by 14572 B"
   ]

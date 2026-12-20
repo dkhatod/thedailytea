@@ -258,10 +258,10 @@ coda); the article's own picture when the page still keeps too much air; the "Fr
 the edition's ration, offered from the paper's real More rows and that desk's own remainders
 (`flow/band_rows.py`, `unprinted_pool`); designed air, stated as the choice it is
 (`mark: none` on a page whose run ended without one). Only “From More” gap bands are allowed as
-body previews in this PR (ADR-0101 amendment 01; ADR-0102 amendment 01). A promoted band is a body
+body previews in this PR (ADR-0101 amendment 01; ADR-0102 amendment 01). A promoted band is body
 placement, not a second home: taking a story strips its More row from More's primitives, `rids` and
-`refs` (a remaining reference repoints to the band's page), and More's counts, cue and ending are
-reconciled on the post-promotion residual. Every offer or refusal leaves a `page_end.*` reason
+`refs` (a remaining reference repoints to the band's page), and More's counts, cue and ending
+reconcile on the post-promotion residual. Every offer or refusal leaves a `page_end.*` reason
 naming the fact that decided it.
 
 ## 11. More and the close
@@ -278,8 +278,8 @@ this PR.
 printed, makes one immutable residual set (desk in edition order, then source, then stably), and
 continues by measured capacity until the residual is exhausted; a finite page continues onto
 another, no eligible row is dropped for a count cap, and no empty tail page is left. Old terminal
-caps and `more.curated_out` causes are retired as admission or omission rules and kept only to
-decode old editions and historical reasons. Source headings organise rows but never replace them
+caps and `more.curated_out` causes are retired as omission rules and are not retained for
+decoding older editions or reasons. Source headings organise rows but never replace them
 with a count; every residual item is an individually identifiable, openable row, and same-series
 episodes/versions carry a visible discriminator from supported facts (never deduplicated by title).
 More's counts, headings, foot cue and one ending are reconciled after band promotions, and the back

@@ -36,13 +36,13 @@ cache; `--fetch-pictures` fetches each missing plan address (2 HTTP(S) GET attem
 32 MiB image cap, 600-address ceiling) and caches only decodable matching bytes (PNG/JPEG/WebP/GIF/AVIF
 via magic plus Pillow `verify()`; well-formed SVG with an `svg` root and no DOCTYPE/ENTITY).
 Loopback/private/link-local/metadata/CGNAT/unique-local/unspecified/multicast/documentation/reserved
-addresses, non-ASCII or malformed hosts (`invalid-url`) and redirect targets are refused after
-canonicalization and DNS, and the socket pins an allowed address on connect; exact bounds live in
-`scripts/page_png.py` and its tests. Each unavailable URL prints `<name> <hash16> <cause>` (e.g.
+addresses are refused after IPv4 shorthand/octal/hex canonicalization and DNS; non-ASCII host labels
+and malformed numeric labels return `invalid-url` before IDNA/DNS, each redirect is revalidated the
+same way, and the socket re-resolves and pins an allowed address on connect; bounds live in
+`scripts/edition_reel/picture_fetch.py` and its tests. Each unavailable URL prints `<name> <hash16> <cause>` (e.g.
 `http-404`, `http-403`, `timeout`, `content-type`, `invalid-url`, `invalid-image`, `too-large`,
-`loopback`, `metadata`, `blocked-address`, `link-local`). The page plan is never composed with
-missing pictures withheld: a truly unavailable address draws the reader's stated missing plate, is
-counted per page, and fails the run unless `--allow-missing-pictures` is stated. A CSS mask is not
+`loopback`, `metadata`, `blocked-address`, `link-local`). The page plan never withholds missing pictures: an unavailable address draws the reader's stated
+missing plate, is counted per page, and fails the run unless `--allow-missing-pictures` is stated. A CSS mask is not
 in that count — see [`composition-engine-gaps.md`](composition-engine-gaps.md).
 
 ### `engine_ab.py` — the same day, twice
@@ -55,12 +55,12 @@ make engine-ab ARGS="--restyle fit.scale_steps=[-0.5]"
 make engine-ab ARGS="--render-only"             # rebuild the row from costs.json + changes.json
 ```
 
-It composes the day as the tree ships it (**A**), composes it again with one thing changed (**B**),
+It composes the day as the tree ships it (**A**), again with one thing changed (**B**),
 shoots every page of both through `page_png`'s own path, and writes `index.html` (pairs, highlighted
 rows, the change named with its numbers), `costs.json`, `changes.json` and `README.md` beside the
-sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder itself chose) and any
+sheets. The pair axes are the **ladder** (`--pin <step>`, or the step the ladder chose) and any
 **style parameter** as data (`--restyle PATH=JSON`, validated against the field's type, never a mutation of
-the shared style). Both day classes are in play because one corpus day composes into two different
+the shared style). Both day classes are in play: one corpus day composes into two different
 papers: with desks honoured `live-2026-11-16` is 30 pages at step −0.5, desk-free 42 pages at +1 — so
 no pair ever compares across them and every label states both axes.
 
@@ -68,7 +68,7 @@ Two independent readings, deliberately: each row's **kind** is read from the pla
 rules: page added, stories changed, order, type, text boxes, picture boxes, printed figures, identical) and the
 reel's `pixel_changed` row is read from the **PNG bytes**, so a page the classifier calls identical is
 checked against what the reader actually drew. The run shoots the same paper twice (the shipped
-cache, then a throwaway one) and calls it a **control**: unless those two are byte-identical, "0 pages
+cache, then a throwaway one) and calls it a **control**: unless they are byte-identical, "0 pages
 differ" says only that the shooter is self-consistent. `--expect control` (the default) fails the run
 if it is not, `--expect identical` fails it when any compared page moves, and `--expect none` records
 evidence with no verdict. A picture missing from the warm cache is named with its page and fails the
@@ -86,19 +86,18 @@ costs the same 65 and moves seven, so *the saving is the walk, not the step*. A 
 critic's own geometry and states, per page and per paper: **foot** (the empty page under the last
 flow box, `measured_slack`), **air** (the sum of the positive gaps *inside* each column, with the
 gap at a column's top and the page's foot both excluded) and **hole** (the largest such gap, with
-the two primitives it stands between). The owner's ruling turned on exactly this distinction, and
+the two primitives it stands between). The owner's ruling turned on this distinction, and
 [the table below](#set-11-reconciled) is the row it is made of. `--render-only` rebuilds the
 index and the README from `costs.json` and `changes.json` alone — no composition, no shooting, no
 measurement — and prints each pair's `foot · air · hole` row beside its `pages differ`, so a lane
-quotes that line instead of re-deriving the geometry:
+quotes that line instead of re-deriving geometry:
 
 ```
 pair    desks honoured · 30 pages at step -0.5 vs a ladder pinned to +1 (a step it did not choose): 7 of 30 pages differ
 space   A 1800 · 10324 · 492   B 1819 · 10287 · 492   (foot · air · hole px)
 ```
 
-`--out` defaults to **the checkout the owner reads**, not the directory the script happens to sit
-in: from a linked worktree it resolves the main checkout through `git rev-parse --git-common-dir`,
+`--out` defaults to **the checkout the owner reads**, not the script directory: from a linked worktree it resolves the main checkout through `git rev-parse --git-common-dir`,
 because a worktree's `harness-local/` is a private, gitignored copy where an index nobody opens
 lands. `AB_OUT=<dir>` moves it.
 
@@ -121,7 +120,7 @@ spans go to `/tmp/bench/perf` so they never reach the lake or `compose-stages`.
 
 **The clock is pinned to the pool, never raw wall time.** The bench pins the tick's `now` to the
 pool's `snapshot_at` header (the newest `fetched_at` it holds, refused when absent), so the same
-pool prints the same paper on different days; `scripts/probes/compose_bench.py`'s docstring owns
+pool prints the same paper any day; `scripts/probes/compose_bench.py`'s docstring owns
 the measured deviations (including why re-dating by wall time was flaky).
 
 **Flake control:** one warm-up plus `--n` measured issues (default 5), **median** compose span,
@@ -131,7 +130,7 @@ one bench per run, a **5 % band**. `--record` writes `harness/perf/bench.json`
 one decimal, nested phases may sum past 100 %); `edition_items` and `page_plan` digests
 (`rows`/`normalized_bytes` are issue N, with `per_issue_sha256`); `pool_sha`, `pool`, `n`,
 `warmup`, `commit`, `profile`, `workers`, `cores`, and no clock-derived field (`wall_s` stays in
-the per-run JSON). `profile` is the capacity rung; `workers` is the resolved `auto` width under it
+the per-run JSON). `profile` is the capacity rung; `workers` is resolved `auto` width under it
 and `cores` what it started from. `validate_record` refuses a missing `n`, `pool_sha`, `profile`
 or `workers`; a changed `pool_sha` means **not comparable**, never green.
 `scripts/perf_baseline.json` mirrors the keys C's pin reads; per-issue detail and wall time are in
