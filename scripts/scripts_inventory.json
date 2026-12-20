@@ -864,7 +864,7 @@
         "state": "live",
         "via": "import from scripts/defect_replay.py"
       },
-      "last_change": "2026-12-14"
+      "last_change": "2026-12-20"
     },
     "corpus_measure": {
       "role": "probe",
@@ -5064,7 +5064,7 @@
     "trial_report": {
       "role": "probe",
       "owner": "lake",
-      "lines": 697,
+      "lines": 698,
       "callers": {
         "make": [
           "trial-report"
@@ -5089,7 +5089,7 @@
         "state": "live",
         "via": "make trial-report"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "unclaimed": {
       "role": "library",

@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1163,
-  "inline": 1539,
+  "shared": 1162,
+  "inline": 1540,
   "total": 2702
  },
  "concepts": [
@@ -11266,16 +11266,6 @@
    "purpose": "",
    "consumers": 2,
    "lines": 33
-  },
-  {
-   "name": "render_v3",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/vt_render.py",
-   "symbol": "render_v3",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Renderer 3 adds Vitest counts; it never prints titles or messages.",
-   "consumers": 2,
-   "lines": 37
   },
   {
    "name": "scrub_run_evidence",
