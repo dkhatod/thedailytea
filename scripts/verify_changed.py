@@ -78,6 +78,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 #: A child's own exit code, `subprocess.run`'s shape: a test injects a fake, a real run does not.
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -245,6 +246,39 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
     extra = {"env": {**os.environ, **env}} if env else {}
     done = run(("make", *argv), cwd=ROOT, check=False, **extra)
     return done.returncode, time.monotonic() - started
+
+
+# why: TDTOBS_VERIFY_CACHE=0 is the explicit opt-out from lake reuse · ADR-0199
+CACHE_ENV = "TDTOBS_VERIFY_CACHE"
+
+
+def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) -> Any:
+    """The lake cache's hit plan for a selected python stage, or None to measure normally.
+
+    Only the python selected path is cached: the whole-suite fallback and the frontend target
+    have no nodeid-level `test_results` at this sha/env. Every miss prints its exact reason
+    before the gate reruns; a cache failure never changes the gate's exit code.
+    """
+    if kind != SELECTED or _tests_target(found) != "tests":
+        return None
+    if os.environ.get(CACHE_ENV, "") == "0":
+        print(f"verify-changed: cache miss: {CACHE_ENV}=0 (opt-out)")
+        return None
+    try:
+        if cache is not None:
+            plan = cache(ROOT, found.tests)
+        else:
+            from tdt_test_visibility import run_cache
+
+            plan = run_cache.check(ROOT, found.tests)
+    except Exception as exc:  # telemetry may never fail the gate
+        print(f"verify-changed: cache skipped: {type(exc).__name__}: {exc}")
+        return None
+    if getattr(plan, "hit", False):
+        return plan
+    reason = getattr(plan, "reason", "") or "no reason recorded"
+    print(f"verify-changed: cache miss: {reason}")
+    return None
 
 
 #: The observer stage the gate's selected child runs under, and the child env that lets it:
@@ -416,6 +450,7 @@ def _run_stage(
     started: float,
     run_file: Path,
     pr: str,
+    cache: Callable[..., Any] | None = None,
 ) -> int:
     """Run one selection (python or frontend): the floor on a fallback, else the selected files."""
     if kind == WHOLE_SUITE:
@@ -449,6 +484,19 @@ def _run_stage(
         f" {missed} not selected, none of them reached from the change by"
         f" {found.rule or 'imports'}"
     )
+    plan = _cache_hit(found, kind, cache)
+    if plan is not None:
+        _record_selection(found, kind, run_file, pr)
+        print(
+            f"verify-changed: cached {len(found.tests)} test file(s) · {plan.nodeids} nodeid(s)"
+            f" green at sha {plan.sha[:12]} + env {plan.fingerprint[:12]} · not re-run"
+            " (measured: 0 tests)"
+        )
+        print(
+            f"verify-changed: cached green (not measured) · static {static_seconds:.1f} s"
+            f" = {time.monotonic() - started:.1f} s · selection {found.command()}"
+        )
+        return 0
     argv = [_tests_target(found), found.files_arg()]
     timeout = _selected_timeout(static_seconds) if _tests_target(found) == "tests" else None
     if timeout is not None:
@@ -481,6 +529,7 @@ def main(
     run: Runner = subprocess.run,
     select: Selector = impact_select,
     select_fe: Selector = impact_frontend.select,
+    cache: Callable[..., Any] | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -553,7 +602,7 @@ def main(
     with tempfile.TemporaryDirectory(prefix="tdt-vc-") as tmp:
         run_files = [Path(tmp) / f"run-{i}.json" for i in range(len(active))]
         codes = [
-            _run_stage(found, kind, static_seconds, run, started, run_file, args.pr)
+            _run_stage(found, kind, static_seconds, run, started, run_file, args.pr, cache=cache)
             for (found, kind), run_file in zip(active, run_files, strict=True)
         ]
     # One shadow row per run, after the stages: the shadow selection is a statement about the

@@ -2065,6 +2065,7 @@
           "scripts/tests/test_land_precheck.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
@@ -5348,7 +5349,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 575,
+      "lines": 624,
       "callers": {
         "make": [
           "verify-changed"
@@ -5363,9 +5364,11 @@
           "scripts/tests/test_impact_base.py",
           "scripts/tests/test_selection_lake_write.py",
           "scripts/tests/test_verify_changed.py",
+          "scripts/tests/test_verify_changed_cache.py",
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
+          "docs/adr/0199-verify-changed-reuses-only-exact-lake-green.md",
           "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/projection-layer-design.md"
@@ -5382,7 +5385,7 @@
         "state": "live",
         "via": "make verify-changed"
       },
-      "last_change": "2026-12-18"
+      "last_change": "2026-12-20"
     },
     "verify_commit": {
       "role": "gate",
