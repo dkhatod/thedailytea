@@ -96,6 +96,119 @@ def test_twelve_real_day_frames_report_candidate_unproved_counts() -> None:
     }
 
 
+def test_adapter_accepts_a_hyphen_wrapped_title_label() -> None:
+    from tests.curated_coverage_adapter import coverage_report, expected_identities
+    from tests.curated_fixture import semantic
+
+    _, by_id, paper = _hidden_paper()
+    hidden = by_id["i-technology"]
+    by_id = {
+        **by_id,
+        hidden.item_id: hidden.model_copy(update={"title": "A hyphen-wrapped title"}),
+    }
+    expected = expected_identities(by_id, forced={hidden.item_id: ("more",)})
+    more = next(page for page in paper.pages if page.section == "more")
+    wrapped = paper.model_copy(
+        update={
+            "pages": [
+                page.model_copy(
+                    update={
+                        "primitives": [
+                            part.model_copy(
+                                update={
+                                    "lines": [
+                                        part.lines[0].model_copy(update={"text": "A hyphen-"}),
+                                        part.lines[0].model_copy(update={"text": "wrapped title"}),
+                                    ]
+                                }
+                            )
+                            if part.item_id == hidden.item_id and part.role == "title"
+                            else part
+                            for part in page.primitives
+                        ]
+                    }
+                )
+                if page is more
+                else page
+                for page in paper.pages
+            ]
+        }
+    )
+    report = coverage_report(wrapped, by_id, expected, semantic.observe(wrapped, by_id))
+    assert report.violations == [], report.violations
+
+
+def test_adapter_does_not_label_check_a_body_subhead_heading() -> None:
+    from tests.curated_coverage_adapter import coverage_report, expected_identities
+    from tests.curated_fixture import semantic
+
+    _, by_id, paper = _hidden_paper()
+    expected = expected_identities(by_id, forced={"i-technology": ("more",)})
+    more = next(page for page in paper.pages if page.section == "more")
+    title = next(
+        part for part in more.primitives if part.item_id == "i-technology" and part.role == "title"
+    )
+    subhead = title.model_copy(
+        update={
+            "role": "heading",
+            "lines": [title.lines[0].model_copy(update={"text": "A body subhead"})],
+        }
+    )
+    with_subhead = paper.model_copy(
+        update={
+            "pages": [
+                page.model_copy(update={"primitives": [*page.primitives, subhead]})
+                if page is more
+                else page
+                for page in paper.pages
+            ]
+        }
+    )
+    report = coverage_report(with_subhead, by_id, expected, semantic.observe(with_subhead, by_id))
+    assert not [v for v in report.violations if v.startswith("label_mismatch")], report.violations
+
+
+def test_adapter_feature_open_title_and_empty_alt_picture_are_not_phantom() -> None:
+    from tests.curated_coverage_adapter import coverage_report, expected_identities
+    from tests.curated_fixture import semantic
+
+    _, by_id, paper = _hidden_paper()
+    expected = expected_identities(by_id)
+    feature = next(page for page in paper.pages if "kept" in page.feats)
+    picture = next(
+        part for page in paper.pages for part in page.primitives if part.type == "picture"
+    ).model_copy(
+        update={
+            "role": "picture",
+            "item_id": "kept",
+            "picture_item_id": "kept",
+            "alt": "",
+            "lines": [],
+            "group_id": "exhibit:story",
+        }
+    )
+    primitives = [
+        part.model_copy(update={"item_id": None})
+        if part.item_id == "kept" and part.type == "text"
+        else part
+        for part in feature.primitives
+    ]
+    mutated = paper.model_copy(
+        update={
+            "pages": [
+                page.model_copy(update={"primitives": [*primitives, picture]})
+                if page is feature
+                else page
+                for page in paper.pages
+            ]
+        }
+    )
+    report = coverage_report(mutated, by_id, expected, semantic.observe(mutated, by_id))
+    assert not [
+        v for v in report.violations if v.startswith(("phantom_home:", "label_mismatch:"))
+    ], report.violations
+
+
 def test_adapter_binds_a_home_control_to_its_owning_primitive_not_page_membership() -> None:
     from tests.curated_coverage_adapter import expected_identities, target_report
     from tests.curated_fixture import semantic
