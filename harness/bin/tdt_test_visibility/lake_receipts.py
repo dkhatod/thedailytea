@@ -24,6 +24,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from . import lake_run_row
 from .home import run_root
 from .killer import for_receipt, is_kill
 from .killer import stored as stored_kill
@@ -74,25 +75,23 @@ def ingest_receipts(conn: Any, path: Path | None = None) -> int:
             record = for_receipt(row)
             killed = is_kill(record)
             kill = stored_kill(record, killed=killed, killed_count=1 if killed else 0)
-            conn.execute(
-                "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code, verdict,"
-                " killer, killer_reason, killer_cap_s, killer_cap_mb, killer_peak_mb,"
-                " killed_s, killed_count) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                [
-                    run_id,
-                    started,
-                    finished,
-                    STAGE,
-                    int_or_none(row.get("exit")),
-                    VERDICT,
-                    kill["killer"],
-                    kill["killer_reason"],
-                    kill["killer_cap_s"],
-                    kill["killer_cap_mb"],
-                    kill["killer_peak_mb"],
-                    kill["killed_s"],
-                    kill["killed_count"],
-                ],
+            lake_run_row.insert_run_row(
+                conn,
+                {
+                    "run_id": run_id,
+                    "started_at": started,
+                    "finished_at": finished,
+                    "stage": STAGE,
+                    "exit_code": int_or_none(row.get("exit")),
+                    "verdict": VERDICT,
+                    "killer": kill["killer"],
+                    "killer_reason": kill["killer_reason"],
+                    "killer_cap_s": kill["killer_cap_s"],
+                    "killer_cap_mb": kill["killer_cap_mb"],
+                    "killer_peak_mb": kill["killer_peak_mb"],
+                    "killed_s": kill["killed_s"],
+                    "killed_count": kill["killed_count"],
+                },
             )
             conn.execute(
                 "INSERT INTO git_snapshots (run_id, sha, branch, dirty) VALUES (?,?,?,?)",
