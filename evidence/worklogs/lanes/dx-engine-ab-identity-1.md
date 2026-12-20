@@ -66,4 +66,8 @@ Docs gate blocked adding the one-line usage note to `docs/composition-engine-ope
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_engine_ab_identity.py -q", "exit": 0, "why": "16 passed after two contents normalization characterization tests"}
 {"t": null, "stamp": "none", "cmd": "uv run ruff format scripts/tests/test_engine_ab_identity.py && uv run ruff check scripts/tests/test_engine_ab_identity.py", "exit": 0, "why": "reformatted and no lint errors"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest scripts/tests/test_engine_ab_identity.py scripts/tests/test_engine_ab.py scripts/tests/test_engine_ab_space.py scripts/tests/test_engine_ab_evidence_dir.py -q", "exit": 0, "why": "46 passed in 2.84s"}
+{"t": null, "stamp": "none", "cmd": "uv run python scripts/context_map.py --write", "exit": 0, "why": "wrote 714 docs, 561 orphans; committed map last"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-changed BASE=898b9f10f", "exit": 0, "why": "green for 6 changed files: ruff/format/pyrefly 0, sizes 0 over, comments 0, context-map green"}
+{"t": null, "stamp": "none", "cmd": "make verify-static-delta BASE=898b9f10f", "exit": 0, "why": "PASS: 0 new, 0 pre-existing across ruff/format/pyrefly/sizes"}
+{"t": null, "stamp": "none", "cmd": "make log-lint", "exit": 0, "why": "0 red: 264 §10 blocks and 266 LOG blocks enforced"}
 ```
