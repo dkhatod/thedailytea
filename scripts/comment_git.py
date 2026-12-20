@@ -1,8 +1,10 @@
-"""The git side of the comment gate's changed form: added lines, renames and BASE text.
+"""The git and prose-comparison side of the comment gate's changed form.
 
 `added_lines` reads `git diff -M` and the untracked list; `base_text` shows one path at BASE,
 read at a rename's source, so the gate can tell a re-pointed comment from new prose; `pathless`
-masks path and module references so the same comment compares equal across a rename.
+masks path and module references so the same comment compares equal across a rename. `body`,
+`comment_prose` and `comment_blocks` strip delimiters and group consecutive lines so every
+comment form compares alike.
 """
 
 from __future__ import annotations
@@ -28,6 +30,36 @@ class DiffRefused(Exception):
 def pathless(text: str) -> str:
     """A comment's prose with path and module references masked, so re-pointed lines match."""
     return " ".join(PATH_REF.sub(" ", text).split())
+
+
+def body(raw: str) -> str:
+    """A comment token with its delimiters stripped, so one marker regex reads every form."""
+    for opener, closer in (("/*", "*/"), ("<!--", "-->")):
+        if raw.startswith(opener):
+            return raw[len(opener) :].removesuffix(closer).strip()
+    if raw.startswith("#"):
+        return raw[1:].strip()
+    if raw.startswith("//"):
+        return raw[2:].strip()
+    return raw.strip()
+
+
+def comment_prose(raw: str) -> str:
+    """A comment line without delimiters, so `#:`, `#`, `//` and `/* */` blocks compare alike."""
+    return body(raw.strip()).lstrip(": ").strip()
+
+
+def comment_blocks(lines: list[tuple[int, str]]) -> list[str]:
+    """Consecutive comment lines as one block, so a rewrapped block compares as its prose."""
+    blocks: list[list[str]] = []
+    last: int | None = None
+    for line, raw in sorted(lines):
+        if blocks and last is not None and line == last + 1:
+            blocks[-1].append(comment_prose(raw))
+        else:
+            blocks.append([comment_prose(raw)])
+        last = line
+    return [" ".join(block) for block in blocks]
 
 
 def added_lines(
