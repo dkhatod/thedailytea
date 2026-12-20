@@ -621,7 +621,11 @@ def test_the_coming_up_rows_are_named_rundown_rows() -> None:
         entries = collect_more(
             plan, facts, plan.ledger, printed=frozenset(), spilled={}, style=STYLE
         )
-        page = more_pages(STYLE, plan, facts, entries, FRAME, CUTS)[-1]
+        more = more_pages(STYLE, plan, facts, entries, FRAME, CUTS)
+        page = more[-1] if plan.desks else _end_page(600, key)
+        hosts = [p for pg in more for p in pg.primitives]
+        if not plan.desks:
+            assert not any((p.group_id or "").startswith("rundown:ahead") for p in hosts), key
         named = {
             primitive.item_id
             for primitive in page.primitives
@@ -650,12 +654,8 @@ def test_a_coming_up_row_prints_its_date() -> None:
     facts[item_id] = facts[item_id].model_copy(
         update={"when": When(at=datetime(2026, 11, 20, tzinfo=UTC), kind="starts")}
     )
-    from app.curated.flow.furniture.more import more_pages
-    from app.curated.flow.more_entries import collect_more
-
-    entries = collect_more(plan, facts, plan.ledger, printed=frozenset(), spilled={}, style=style)
-    page = more_pages(style, plan, facts, entries, FRAME, cuts_for(style))[-1]
-    text = " ".join(line.text for part in page.primitives for line in part.lines)
+    panel = end_panel(style, plan, facts, cuts_for(style), FRAME, room_px=600)
+    text = " ".join(line.text for part in panel.primitives for line in part.lines)
     assert "2026-11-20" in text, text
 
 

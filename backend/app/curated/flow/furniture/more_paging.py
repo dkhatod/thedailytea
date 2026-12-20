@@ -221,10 +221,11 @@ def paginate(
     starts = [best[3]]
     cursor = best[3]
     while cursor:
-        cursor = prev[cursor]  # type: ignore[assignment]
-        if cursor is None:
+        previous = prev[cursor]
+        if previous is None:
             return None
-        starts.append(cursor)
+        starts.append(previous)
+        cursor = previous
     starts.reverse()
     out: list[tuple[_Unit, list[list[_Unit]]]] = []
     bounds = [*starts, count]

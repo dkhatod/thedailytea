@@ -410,7 +410,6 @@ ALLOWLIST: dict[str, str] = {
     "layout.score_turn": "the turn term; same score gap",
     "main.ending.fit": "the main's ending fit; needs a main-article test",
     "main.opener": "the opener row chosen; needs a main-article test",
-    "more.fact_missing": "a More row missing its fact; needs a more-entries test",
     "more.figure_narrow": "a narrow figure in More; needs a More fit test",
     "native.absent": (
         "UNREACHABLE from a block today: its only caller (`block_text._text`) returns before "

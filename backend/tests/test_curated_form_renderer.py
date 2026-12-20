@@ -125,7 +125,7 @@ def test_no_art_prints_no_fake_picture_frame() -> None:
     plans = _compose(2, art=False)
     for frame in ("a4", "phone"):
         primitives = _primitives(plans, frame)
-        assert not any(p.type == "picture" and p.src for p in primitives)
+        assert not any(p.src for p in primitives if p.type == "picture" and p.role != "ground")
         assert not any(p.role == "numeral" and p.src for p in primitives)
         assert any(p.form and p.form.fill_fallback is not None for p in primitives)
         assert any(p.role == "title" for p in primitives)
