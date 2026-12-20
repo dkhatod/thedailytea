@@ -32,10 +32,15 @@ red can name `pages[2]` and the desk it prints without carrying the plan itself.
 
 `--days` narrows to named corpus days (`review.CORPUS` stems, default the three cheapest captures
 under `harness-local/corpus/real/`) and `--frames` to named frames (default every frame the style
-declares). Cost, measured 13 December 2026: `--check` on the three cheap days is 3.2-4.8 s for six
-plans, 115 MB peak, and 0.5, 0.8 and 1.5 s of it are the three composes; the heavy nights are
-12.7 s (`heavy-2026-11-14`) to 60 s (`day-2026-12-01-refetched`) each, so they stay out of the
-default scope and out of the gate.
+declares). A scoped `--write` (any of `--days`, `--frames` or another `--style`) merges at
+`(day, frame, style)` and keeps every untouched plan key, refusing (exit 2, before composing) when
+there is no baseline to preserve or it came from another recipe; a full `--write` with no scope
+regenerates the whole baseline.
+
+Cost, measured 13 December 2026: `--check` on the three cheap days is 3.2-4.8 s for six plans,
+115 MB peak, and 0.5, 0.8 and 1.5 s of it are the three composes; the heavy nights are 12.7 s
+(`heavy-2026-11-14`) to 60 s (`day-2026-12-01-refetched`) each, so they stay out of the default
+scope and out of the gate.
 """
 
 from __future__ import annotations
@@ -119,33 +124,60 @@ def fingerprint_of(dump: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _moved_pages(want: Mapping[str, Any], got: Mapping[str, Any]) -> tuple[int, str] | None:
-    """The first page whose digest differs, with the desk it prints; None when they agree."""
-    old = want.get("pages") or []
-    new = got.get("pages") or []
-    for index in range(max(len(old), len(new))):
-        if index < len(old) and index < len(new) and old[index] == new[index]:
-            continue
-        page = new[index] if index < len(new) else old[index] if index < len(old) else {}
-        return index, str(page.get("desk") or "?")
-    return None
+def _page_entries(
+    pages: Sequence[Mapping[str, Any]],
+) -> dict[str, tuple[int, Mapping[str, Any]]]:
+    """Pages keyed by desk#ordinal, each with its index on the paper."""
+    seen: dict[str, int] = {}
+    out: dict[str, tuple[int, Mapping[str, Any]]] = {}
+    for index, page in enumerate(pages):
+        desk = str(page.get("desk") or "?")
+        seen[desk] = seen.get(desk, 0) + 1
+        out[f"{desk}#{seen[desk]}"] = (index, page)
+    return out
+
+
+def _page_moves(want: Mapping[str, Any], got: Mapping[str, Any]) -> tuple[str, ...]:
+    """Every page that moved, was added or was removed, keyed by desk#ordinal."""
+    old_pages = list(want.get("pages") or [])
+    new_pages = list(got.get("pages") or [])
+    old = _page_entries(old_pages)
+    new = _page_entries(new_pages)
+    paths: list[str] = []
+    for key, (index, page) in new.items():
+        desk = key.rsplit("#", 1)[0]
+        if key not in old:
+            paths.append(f"pages[{index}] ({desk}) added")
+        elif old[key][1].get("digest") != page.get("digest"):
+            paths.append(f"pages[{index}] ({desk})")
+    for key, (index, _page) in old.items():
+        if key not in new:
+            paths.append(f"pages[{index}] ({key.rsplit('#', 1)[0]}) removed")
+    old_desks = {key.rsplit("#", 1)[0] for key in old}
+    new_desks = {key.rsplit("#", 1)[0] for key in new}
+    added_desks = sorted(new_desks - old_desks)
+    removed_desks = sorted(old_desks - new_desks)
+    if added_desks:
+        paths.append(f"desks added: {', '.join(added_desks)}")
+    if removed_desks:
+        paths.append(f"desks removed: {', '.join(removed_desks)}")
+    if len(old_pages) != len(new_pages):
+        paths.append(f"pages ({len(old_pages)} -> {len(new_pages)})")
+    if not paths and want.get("pages") != got.get("pages"):
+        paths.append("pages")
+    return tuple(paths)
 
 
 def _paths(want: Mapping[str, Any], got: Mapping[str, Any]) -> tuple[str, ...]:
-    """Every path that moved, first in sorted JSON order; `pages[i]` carries its desk."""
+    """Every path that moved, first in sorted JSON order; each moved page carries its desk."""
     old = want.get("fields") or {}
     new = got.get("fields") or {}
-    moved = _moved_pages(want, got)
     paths: list[str] = []
     for key in sorted(set(old) | set(new)):
         if old.get(key) == new.get(key):
             continue
-        if key == "pages" and moved is not None:
-            paths.append(f"pages[{moved[0]}] ({moved[1]})")
-            before = len(want.get("pages") or [])
-            after = len(got.get("pages") or [])
-            if before != after:
-                paths.append(f"pages ({before} -> {after})")
+        if key == "pages":
+            paths.extend(_page_moves(want, got))
         else:
             paths.append(key)
     return tuple(paths) or ("sha256",)
@@ -256,10 +288,23 @@ def read_manifest(path: Path = MANIFEST) -> dict[Key, dict[str, Any]]:
     }
 
 
-def write_manifest(measured: Mapping[Key, Mapping[str, Any]], path: Path = MANIFEST) -> None:
-    """Store these plans as the baseline, keeping every day this run did not compose."""
-    written = {day for day, _, _ in measured}
-    kept = {key: one for key, one in _read_or_empty(path).items() if key[0] not in written}
+def write_manifest(
+    measured: Mapping[Key, Mapping[str, Any]],
+    path: Path = MANIFEST,
+    *,
+    replace: bool = False,
+) -> None:
+    """Store these plans as the baseline; a partial write keeps every key it did not measure.
+
+    `replace` is the full regeneration: plans the tree no longer composes leave the baseline.
+    A partial scope never replaces: it merges at `(day, frame, style)` granularity so
+    `--frames a4 --write` cannot drop a measured day's phone plan.
+    """
+    kept = (
+        {}
+        if replace
+        else {key: one for key, one in _read_or_empty(path).items() if key not in measured}
+    )
     plans: dict[str, Any] = {}
     for (day, frame, style), fingerprint in sorted({**kept, **measured}.items()):
         plans.setdefault(day, {}).setdefault(frame, {})[style] = fingerprint
@@ -321,11 +366,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not (args.hash or args.write):
             checked = check(args.manifest, days=_named(args.days), frames=frames, style=args.style)
             return _say(checked, started)
-        # `--hash` and `--write` compose one scope; a baseline is read only to name its days.
-        days = _named_days(_named(args.days), _read_or_empty(args.manifest))
+        partial = bool(args.days or args.frames or args.style != HOUSE_STYLE)
+        # why: a scoped write must merge into a baseline it can read · dx-p0-baseline-safe-diff-1
+        existing = (
+            read_manifest(args.manifest)
+            if args.write and partial
+            else _read_or_empty(args.manifest)
+        )
+        days = _named_days(_named(args.days), existing)
         measured = measure(days, style=args.style, frames=frames)
         if args.write:
-            write_manifest(measured, args.manifest)
+            write_manifest(measured, args.manifest, replace=not partial)
             print(f"page hashes: wrote {len(measured)} plans to {args.manifest}")
             return EXIT_OK
         for (day, frame, style), one in sorted(measured.items()):
