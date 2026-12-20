@@ -18,8 +18,8 @@ ADR-0101 recorded More as a bounded back page with terminal per-source, per-desk
 ADR-0100 §2 rule 5 and ADR-0138 decision 2 send a hidden section's items to the fallback desk;
 ADR-0088 amendment 10 keeps older story-first wording; ADR-0110 treats a grouped source line as
 enough for title-only rows. Those clauses no longer state the contract. This amendment records
-the settled policy, labels the superseded clauses at their sources and keeps every historical
-record and the guarantees that still stand.
+the settled policy, labels the superseded clauses at their sources and states the guarantees
+that still stand.
 
 Scope: composition engine architecture and #129 only. App-wide bloat and reuse cleanup is a
 separate PR. References from the scouts remain DRAFT until the owner's final review and are not
@@ -52,8 +52,8 @@ The terminal caps in ADR-0101 §1 (per-source 4, per-desk 5 sources, the 34-row 
 (`ROWS_ONE_PAGE`) and grouped-at-five (`GROUP_MIN_TITLES`)) and the grouped-at-five
 alternative no longer discharge an eligible item's debt. `more.curated_out` with a `cause` of
 `over_source`, `over_sources`, `over_page` or `grouped` **cannot** be the reason an eligible
-item has no home; those causes are retired as omission rules and kept only for decoding old
-editions and reasons. The fixed-back premise, the rejection of one row per leftover and the old
+item has no home; those causes are retired as omission rules and are not retained for decoding
+older editions or reasons. The fixed-back premise, the rejection of one row per leftover and the old
 cap oracle cease to govern. A measured page still has finite capacity.
 
 A historical `more.curated_out` finding is not evidence of absence from the issue: it can
@@ -105,7 +105,7 @@ pool is:
 
 Keep `desk.hidden` with the actual hidden owner and the fallback destination, and verify final
 More membership independently of the reason. Keep the fallback desk non-hideable, the reader's
-outline order, user scoping, old editions and structured reasons (ADR-0138). No new preference
+outline order, user scoping and structured reasons (ADR-0138). No new preference
 or precedence system is added, and split routing is not promised.
 
 ### Superseded
@@ -113,7 +113,7 @@ or precedence system is added, and split routing is not promised.
 - **ADR-0100 §2 rule 5:** “They do not fall to More” is superseded. An eligible item whose winning
   destination is explicitly hidden goes strictly to More; it is not rescued by another desk or
   promoted to the next open claim or featured placement. Keep the non-hideable fallback, outline
-  order, user scope, old editions and structured reasons.
+  order, user scope and structured reasons.
 - **ADR-0138 decision 2:** “items fall to the fallback desk” as an unopened opt-in desk's do is
   superseded for a reader-hidden winner: the destination is More only. An unopened opt-in desk is
   not a reader-hidden desk; its material falls through as before.
@@ -158,7 +158,6 @@ eligible material is placed, not when it manufactures a preview wall.
 | Source clause | Effect of this amendment |
 |---|---|
 | ADR-0101 §1 caps and alternatives; §3 `more.curated_out` caps; old cap-specific tests | Superseded by residual More; replace the cap test with a stronger completeness + truthful-count test on the same adversarial source; keep §2, §3 facts/ledger, §§4–6 |
-| ADR-0101 §3 `more.curated_out` decoding | Historical reasons stay decodable; they are not admission rules |
 | ADR-0088 amendment 19, Consequences | The More-cap re-ratification sentence is struck; the rest stands |
 | ADR-0088 amendment 10 §2, §4, §6b.1, §6d | Desk/source order wins over story-first wording; unbounded More; front caps distinct; no synthesis now; keep relationships and sources |
 | ADR-0100 §2 rule 5; §3 | Hidden winner strictly to More; briefs optional supporting choice, never proof of completeness |

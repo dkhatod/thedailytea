@@ -28,8 +28,7 @@ the live quote page. Do not relocate it, relabel it, or manufacture a replacemen
 
 Keep a qualifying still/plate and a genuine text-run opener at its own seam (ADR-0102 §6:
 at least two full articles and at least 2,600 printed words). Revisit designed air pages after
-#129. This does **not** delete quotations within stories, unrelated `quote_spread` forms,
-old-edition rendering or historical reasons.
+#129. This does **not** delete quotations within stories or unrelated `quote_spread` forms.
 
 For this PR, only “From More” gap bands are allowed as previews in the body. Stills/plate and a
 genuine text-run opener return later by design; no standalone air page prints in the body now.
@@ -63,7 +62,7 @@ Inspect the actual printed neighbours of the reflowed body, not page numbers alo
 quotes alone previously relocated an opener to A4 p16 with 760 px slack, so prove the seam and
 content: quote page gone, no displaced compensation opener, no-art refusal, eligible still/plate,
 genuine text-run opener at its own seam with one head and one body, no duplicate head, no leaked
-trial state, and preserved ordinary quotes and old-edition rendering.
+trial state, and preserved ordinary quotes.
 
 ## 4. Clauses superseded or clarified
 
