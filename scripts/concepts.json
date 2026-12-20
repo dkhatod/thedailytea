@@ -2095,7 +2095,7 @@
    "area": "backend/curated",
    "purpose": "Return the item's desk and the one rule that chose it.",
    "consumers": 9,
-   "lines": 82
+   "lines": 77
   },
   {
    "name": "has_still",

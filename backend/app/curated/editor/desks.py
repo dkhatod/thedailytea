@@ -73,6 +73,11 @@ def _outranks(
     return key(first) < key(second)
 
 
+def _hidden_placement(desk: str, into: str) -> Reason:
+    """The structured reason a reader-hidden desk sends a story to the residual desk (More)."""
+    return Reason(kind="desk", code="desk.hidden", params={"desk": desk, "into": into})
+
+
 def desk_for(
     item: ItemFacts,
     source_desks: Mapping[str, str | None],
@@ -87,13 +92,24 @@ def desk_for(
 
     `rooms` is the reader's stated choice per desk: the only way a `hidden` (opt-in) desk is
     tried at all, so an unasked desk claims nothing and its items fall to an open desk.
+
+    A stated desk that is open wins first; a stated desk the reader hid goes to the residual
+    desk. A stale or never-opened stated desk claims nothing. Otherwise claims are compared
+    before visibility: a hidden winning claim is placed strictly on the residual desk (More),
+    never on the next open claim, while a hidden losing claim leaves the open winner eligible.
     """
     rows = open_desks(style, rooms, hidden=hidden, order=order)
     ids = tuple(row.id for row in rows)
+    residual = next(row for row in style.desks if row.fallback)
+    refused_rows = tuple(row for row in style.desks if row.id in hidden and not row.fallback)
+    refused_ids = {row.id for row in refused_rows}
     stated = source_desks.get(item.source_id)
 
-    if stated is not None and stated in ids:
-        return stated, Reason(kind="desk", code="desk.stated", params={"desk": stated})
+    if stated is not None:
+        if stated in ids:
+            return stated, Reason(kind="desk", code="desk.stated", params={"desk": stated})
+        if stated in refused_ids:
+            return residual.id, _hidden_placement(stated, residual.id)
 
     def claims(
         among: tuple[DeskRecord, ...],
@@ -121,23 +137,9 @@ def desk_for(
         return row, matched
 
     won = claims(rows)
-    # A desk the reader hid would have claimed this story: it prints on the desk that claims it
-    # next, and the reason names the desk the reader left out (ADR-0138 §5).
-    refused = next(
-        (
-            one
-            for one in (claims(tuple(r for r in style.desks if r.id in hidden and not r.fallback)),)
-            if one is not None
-        ),
-        None,
-    )
+    refused = claims(refused_rows)
     if refused is not None and (won is None or _outranks(refused, won)):
-        row = won[0] if won is not None else next(r for r in style.desks if r.fallback)
-        return row.id, Reason(
-            kind="desk",
-            code="desk.hidden",
-            params={"desk": refused[0].id, "into": row.id},
-        )
+        return residual.id, _hidden_placement(refused[0].id, residual.id)
     if won is not None:
         row, matched = won
         if stated is not None and stated not in ids:
@@ -149,12 +151,10 @@ def desk_for(
         extra = {"claim_path": matched.path} if matched.path == "facts.source_plugin" else {}
         return row.id, row.claim_reason(row.id, item.kind, rung=rung_code(matched, row), **extra)
 
-    fallback = next(row for row in style.desks if row.fallback)
-    params: dict[str, str] = {"kind": item.kind, "desk": fallback.id}
+    params: dict[str, str] = {"kind": item.kind, "desk": residual.id}
     if stated is not None:
         params["stated"] = stated
-    # The fallback states its own rung: it claims everything no other rule asked for.
-    return fallback.id, Reason(kind="desk", code="desk.fallback", params=params)
+    return residual.id, Reason(kind="desk", code="desk.fallback", params=params)
 
 
 def desk_items(
