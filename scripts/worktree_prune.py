@@ -61,14 +61,23 @@ def _tmp_path(*parts: str) -> str:
     return str(Path(os.sep, "tmp", *parts))
 
 
-PROTECTED_PATHS = (
-    _tmp_path("pi-bg"),
-    _tmp_path("wt-lf"),
-    str(Path(os.sep, "private", "tmp", "pi-bg")),
-    str(Path(os.sep, "private", "tmp", "wt-lf")),
+_PROTECTED_TEMP = (
+    "pi-bg",
+    "wt-lf",
+    "vis-preview",
+    "vis-out-v2",
+    "vis-land79",
+    "vis-main",
+    "land79-clone",
+    "tdt-briefs",
+    "tdt-plans",
+)
+PROTECTED_PATHS = tuple(_tmp_path(name) for name in _PROTECTED_TEMP) + tuple(
+    str(Path(os.sep, "private", "tmp", name)) for name in _PROTECTED_TEMP
 )
 REVIEW_VERDICTS = frozenset({"trustworthy", "trustworthy with the stated gap"})
 MIN_AGE_MINUTES = 120.0
+DEFAULT_CAP = 3
 GIT_TIMEOUT = 60.0
 
 
@@ -115,6 +124,26 @@ class Row:
 def _git(cwd: Path, *args: str, timeout: float = GIT_TIMEOUT) -> proc.Ran:
     """One thin git call: argv only, no shell, bounded."""
     return proc.run(("git", "-C", str(cwd), *args), timeout=timeout)
+
+
+def claimed_paths(repo: Path) -> tuple[str, ...]:
+    """Every cwd named by a claim row in this clone's shared lane ledger."""
+    common = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common.code != 0:
+        return ()
+    folder = Path(common.stdout.strip()) / "tea-lanes"
+    if not folder.is_dir():
+        return ()
+    found: list[str] = []
+    for path in sorted(folder.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        cwd = data.get("cwd") if isinstance(data, dict) else None
+        if isinstance(cwd, str) and cwd and cwd not in found:
+            found.append(cwd)
+    return tuple(found)
 
 
 def _status(cwd: str) -> tuple[str, ...] | None:
@@ -288,10 +317,12 @@ def plan(
     min_age_minutes: float = MIN_AGE_MINUTES,
     protected_branches: frozenset[str] = PROTECTED_BRANCHES,
     protected_paths: Sequence[str] = PROTECTED_PATHS,
+    claimed_paths: Sequence[str] = (),
 ) -> tuple[Row, ...]:
     """The pure planner: worktrees + branch states + measurements -> one row each."""
     main_real = os.path.realpath(main_path)
     current_real = os.path.realpath(current_path)
+    claimed_real = tuple(os.path.realpath(path) for path in claimed_paths)
     rows: list[Row] = []
     for wt in worktrees:
         branch = wt.branch or ""
@@ -313,6 +344,11 @@ def plan(
             reason = f"protected: branch {branch}"
         elif _path_protected(wt.path, protected_paths):
             reason = f"protected: path {wt.path}"
+        elif any(
+            path_real == claimed or claimed.startswith(path_real + os.sep)
+            for claimed in claimed_real
+        ):
+            reason = "protected: lane claim"
         elif not wt.exists:
             reason = "missing directory (left for git worktree prune)"
         elif wt.locked:
@@ -387,25 +423,38 @@ def render_view(rows: Sequence[Row]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_plan(rows: Sequence[Row], *, applied: bool = False) -> str:
+def render_plan(rows: Sequence[Row], *, applied: bool = False, cap: int = DEFAULT_CAP) -> str:
     """The prune plan: one REMOVE/KEEP (or applied result) line per worktree."""
     remove = [row for row in rows if row.action == "prune"]
     keep = [row for row in rows if row.action == "keep"]
-    lines = [f"plan: {len(remove)} remove · {len(keep)} keep"]
+    over = max(0, len(remove) - cap)
+    head = f"plan: {len(remove)} remove · {len(keep)} keep · cap {cap}"
+    lines = [head + (f" · {over} over cap" if over else "")]
+    seen = 0
     for row in rows:
-        verb = ("REMOVE" if not applied else "PLAN-REMOVE") if row.action == "prune" else "KEEP"
         label = row.branch or "(detached)"
-        lines.append(f"{verb} {row.path} [{label}] {row.reason}")
+        if row.action != "prune":
+            lines.append(f"KEEP {row.path} [{label}] {row.reason}")
+            continue
+        if seen >= cap:
+            lines.append(f"CAPPED {row.path} [{label}] eligible, over cap {cap}")
+        else:
+            verb = "REMOVE" if not applied else "PLAN-REMOVE"
+            lines.append(f"{verb} {row.path} [{label}] {row.reason}")
+        seen += 1
     return "\n".join(lines) + "\n"
 
 
-def apply_plan(repo: Path, rows: Sequence[Row]) -> tuple[list[str], list[str]]:
+def apply_plan(
+    repo: Path, rows: Sequence[Row], *, cap: int = DEFAULT_CAP
+) -> tuple[list[str], list[str], list[Row]]:
     """Remove the pruner's rows: `git worktree remove`, then `git branch -d` (thin calls)."""
     removed: list[str] = []
     failed: list[str] = []
-    for row in rows:
-        if row.action != "prune":
-            continue
+    removable = [row for row in rows if row.action == "prune"]
+    chosen = removable[:cap]
+    capped = removable[cap:]
+    for row in chosen:
         out = _git(repo, "worktree", "remove", row.path, timeout=180.0)
         if out.code != 0:
             detail = (out.stderr or out.stdout).strip()
@@ -423,7 +472,125 @@ def apply_plan(repo: Path, rows: Sequence[Row]) -> tuple[list[str], list[str]]:
             )
             continue
         removed.append(f"{row.path} [{row.branch}]")
-    return removed, failed
+    return removed, failed, capped
+
+
+def _rows(
+    repo: Path,
+    *,
+    base_ref: str,
+    reviews_dir: Path | None,
+    min_age_minutes: float,
+    now: float,
+    protected_paths: Sequence[str] = PROTECTED_PATHS,
+) -> tuple[tuple[Row, ...] | None, str]:
+    branches = read_branches(repo, base_ref)
+    if branches is None:
+        return None, f"base ref {base_ref!r} does not resolve to a commit"
+    worktrees = read_worktrees(repo)
+    if not worktrees:
+        return None, "git listed no worktrees"
+    main_path = worktrees[0].path
+    if reviews_dir is None:
+        reviews_dir = resolve_reviews_dir(worktrees, repo, main_path)
+    review_lanes = load_review_lanes(reviews_dir)
+    candidates = [
+        wt.path
+        for wt in worktrees
+        if wt.exists and wt.branch and wt.branch in branches and branches[wt.branch].ahead == 0
+    ]
+    dirty = measure_dirty(candidates)
+    rows = plan(
+        worktrees,
+        branches,
+        dirty,
+        main_path=main_path,
+        current_path=str(repo),
+        review_lanes=review_lanes,
+        now=now,
+        min_age_minutes=min_age_minutes,
+        protected_paths=protected_paths,
+        claimed_paths=claimed_paths(repo),
+    )
+    return rows, ""
+
+
+def _apply_and_report(repo: Path, rows: Sequence[Row], *, cap: int) -> int:
+    sys.stdout.write(render_plan(rows, cap=cap))
+    removed, failed, capped = apply_plan(repo, rows, cap=cap)
+    for item in removed:
+        print(f"REMOVED {item}")
+    for item in failed:
+        print(f"FAILED {item}")
+    kept = sum(1 for row in rows if row.action == "keep")
+    print(
+        f"applied: {len(removed)} removed · {len(failed)} failed · {kept} kept · "
+        f"{len(capped)} capped"
+    )
+    return 1 if failed else 0
+
+
+def prune(
+    repo: Path,
+    *,
+    base_ref: str = BASE_REF,
+    apply: bool = False,
+    cap: int = DEFAULT_CAP,
+    reviews_dir: Path | None = None,
+    min_age_minutes: float = MIN_AGE_MINUTES,
+    protected_paths: Sequence[str] = PROTECTED_PATHS,
+    now: float | None = None,
+) -> int:
+    rows, error = _rows(
+        repo,
+        base_ref=base_ref,
+        reviews_dir=reviews_dir,
+        min_age_minutes=min_age_minutes,
+        now=time.time() if now is None else now,
+        protected_paths=protected_paths,
+    )
+    if rows is None:
+        print(f"worktree_prune: NOT MEASURED: {error}", file=sys.stderr)
+        return 2
+    if not apply:
+        sys.stdout.write(render_plan(rows, cap=cap))
+        return 0
+    return _apply_and_report(repo, rows, cap=cap)
+
+
+def prune_after_land(
+    root: Path,
+    *,
+    base_ref: str,
+    cap: int = DEFAULT_CAP,
+    reviews_dir: Path | None = None,
+    min_age_minutes: float = MIN_AGE_MINUTES,
+    protected_paths: Sequence[str] = PROTECTED_PATHS,
+) -> int:
+    top = _git(root, "rev-parse", "--show-toplevel")
+    if top.code != 0:
+        print(f"worktree_prune: NOT MEASURED: {root} is not in a git repository", file=sys.stderr)
+        return 2
+    return prune(
+        Path(top.stdout.strip()),
+        base_ref=base_ref,
+        apply=True,
+        cap=cap,
+        reviews_dir=reviews_dir,
+        min_age_minutes=min_age_minutes,
+        protected_paths=protected_paths,
+    )
+
+
+def after_land(root: Path, tip: str, *, cap: int = DEFAULT_CAP) -> int:
+    try:
+        code = prune_after_land(root, base_ref=tip, cap=cap)
+    except Exception as exc:
+        print(f"land-train: prune raised {type(exc).__name__}: {exc} — landing stands")
+        return 1
+    if code != 0:
+        print(f"land-train: prune exit {code} — landing stands")
+    return code
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -440,6 +607,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--base", default=BASE_REF, help=f"base ref to test ancestry against (default {BASE_REF})"
     )
     parser.add_argument("--reviews", type=Path, default=None, help="review verdict directory")
+    parser.add_argument(
+        "--cap",
+        type=int,
+        default=DEFAULT_CAP,
+        help=f"remove at most this many eligible worktrees (default {DEFAULT_CAP})",
+    )
     parser.add_argument(
         "--min-age-minutes",
         type=float,
@@ -460,53 +633,27 @@ def main(argv: Sequence[str] | None = None, *, root: Path | None = None) -> int:
     if top.code != 0:
         print(f"worktree_prune: NOT MEASURED: {start} is not in a git repository", file=sys.stderr)
         return 2
-    repo = Path(top.stdout.strip())
-    branches = read_branches(repo, args.base)
-    if branches is None:
+    if args.cap < 1:
         print(
-            f"worktree_prune: NOT MEASURED: base ref {args.base!r} does not resolve to a commit",
-            file=sys.stderr,
+            "worktree_prune: NOT MEASURED: --cap must be a positive whole number", file=sys.stderr
         )
         return 2
-    worktrees = read_worktrees(repo)
-    if not worktrees:
-        print("worktree_prune: NOT MEASURED: git listed no worktrees", file=sys.stderr)
-        return 2
-    main_path = worktrees[0].path
-    if args.reviews is not None:
-        reviews_dir = args.reviews
-    else:
-        reviews_dir = resolve_reviews_dir(worktrees, repo, main_path)
-    review_lanes = load_review_lanes(reviews_dir)
-    candidates = [
-        wt.path
-        for wt in worktrees
-        if wt.exists and wt.branch and wt.branch in branches and branches[wt.branch].ahead == 0
-    ]
-    dirty = measure_dirty(candidates)
-    rows = plan(
-        worktrees,
-        branches,
-        dirty,
-        main_path=main_path,
-        current_path=str(repo),
-        review_lanes=review_lanes,
-        now=time.time(),
+    repo = Path(top.stdout.strip())
+    rows, error = _rows(
+        repo,
+        base_ref=args.base,
+        reviews_dir=args.reviews,
         min_age_minutes=args.min_age_minutes,
+        now=time.time(),
     )
+    if rows is None:
+        print(f"worktree_prune: NOT MEASURED: {error}", file=sys.stderr)
+        return 2
     if args.dry_run:
-        sys.stdout.write(render_plan(rows))
+        sys.stdout.write(render_plan(rows, cap=args.cap))
         return 0
     if args.apply:
-        sys.stdout.write(render_plan(rows))
-        removed, failed = apply_plan(repo, rows)
-        for item in removed:
-            print(f"REMOVED {item}")
-        for item in failed:
-            print(f"FAILED {item}")
-        kept = sum(1 for row in rows if row.action == "keep")
-        print(f"applied: {len(removed)} removed · {len(failed)} failed · {kept} kept")
-        return 1 if failed else 0
+        return _apply_and_report(repo, rows, cap=args.cap)
     if args.json:
         for row in rows:
             data = {
