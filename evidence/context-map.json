@@ -644,8 +644,8 @@
     "adr_readme_links": 0,
     "adr_total": 241,
     "adr_unreachable": 188,
-    "documents": 713,
-    "markdown_links": 395,
+    "documents": 719,
+    "markdown_links": 401,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
@@ -1216,7 +1216,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 121,
+    "reachable_from_entries": 127,
     "top_inbound": [
       {
         "inbound": 13,

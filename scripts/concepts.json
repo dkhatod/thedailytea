@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1149,
-  "inline": 1528,
+  "shared": 1150,
+  "inline": 1527,
   "total": 2677
  },
  "concepts": [
@@ -1420,7 +1420,7 @@
   {
    "name": "Part",
    "kind": "class",
-   "path": "backend/app/curated/flow/blocks.py",
+   "path": "backend/app/curated/flow/block_parts.py",
    "symbol": "Part",
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
@@ -1450,7 +1450,7 @@
   {
    "name": "BlockContext",
    "kind": "class",
-   "path": "backend/app/curated/flow/blocks.py",
+   "path": "backend/app/curated/flow/block_parts.py",
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
@@ -1460,7 +1460,7 @@
   {
    "name": "FlowError",
    "kind": "class",
-   "path": "backend/app/curated/flow/errors.py",
+   "path": "backend/app/curated/flow/placement_errors.py",
    "symbol": "FlowError",
    "area": "backend/curated",
    "purpose": "The flow cannot compose this input: it says which, and refuses.",
@@ -1470,7 +1470,7 @@
   {
    "name": "Context",
    "kind": "class",
-   "path": "backend/app/curated/critic/rules/base.py",
+   "path": "backend/app/curated/critic/rules/rule_finding.py",
    "symbol": "Context",
    "area": "backend/curated",
    "purpose": "The four documents one rule reads, and the frame they were composed for.",
@@ -1510,7 +1510,7 @@
   {
    "name": "RuleRow",
    "kind": "class",
-   "path": "backend/app/curated/critic/rules/base.py",
+   "path": "backend/app/curated/critic/rules/rule_finding.py",
    "symbol": "RuleRow",
    "area": "backend/curated",
    "purpose": "One finding: which rule, which page, and why — as a structured reason.",
@@ -1680,7 +1680,7 @@
   {
    "name": "StoredVersion",
    "kind": "class",
-   "path": "backend/app/curated/facts/types.py",
+   "path": "backend/app/curated/facts/adapter_types.py",
    "symbol": "StoredVersion",
    "area": "backend/curated",
    "purpose": "One stored item version, and the source facts that sit beside it.",
@@ -1780,7 +1780,7 @@
   {
    "name": "render",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/page.py",
+   "path": "backend/app/curated/flow/furniture/page_build.py",
    "symbol": "render",
    "area": "backend/curated",
    "purpose": "One furniture block, measured at the width the page gives it.",
@@ -1810,7 +1810,7 @@
   {
    "name": "body_items",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "body_items",
    "area": "backend/curated",
    "purpose": "The item's body as column items: lines, headings and quotes, measured (§7.3).",
@@ -1890,7 +1890,7 @@
   {
    "name": "Draft",
    "kind": "class",
-   "path": "backend/app/curated/facts/types.py",
+   "path": "backend/app/curated/facts/adapter_types.py",
    "symbol": "Draft",
    "area": "backend/curated",
    "purpose": "What one source states about one item, before the shared rules apply.",
@@ -1930,7 +1930,7 @@
   {
    "name": "_row",
    "kind": "function",
-   "path": "backend/app/curated/critic/rules/base.py",
+   "path": "backend/app/curated/critic/rules/rule_finding.py",
    "symbol": "_row",
    "area": "backend/curated",
    "purpose": "One finding, with the reason the contract wants (`kind` = a recorded limit).",
@@ -1940,7 +1940,7 @@
   {
    "name": "block_item",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "block_item",
    "area": "backend/curated",
    "purpose": "Render a style block and wrap it as one item the flow may place.",
@@ -2110,7 +2110,7 @@
   {
    "name": "row",
    "kind": "function",
-   "path": "backend/app/curated/critic/art/base.py",
+   "path": "backend/app/curated/critic/art/art_finding.py",
    "symbol": "row",
    "area": "backend/curated",
    "purpose": "One finding, with the rule's severity and page, as the contract's reason shape.",
@@ -2340,7 +2340,7 @@
   {
    "name": "gap",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "gap",
    "area": "backend/curated",
    "purpose": "Space between two items.",
@@ -2638,6 +2638,16 @@
    "lines": 20
   },
   {
+   "name": "judge_form",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form.py",
+   "symbol": "judge_form",
+   "area": "backend/curated",
+   "purpose": "State the form of one item from the sources the facts builder already holds.",
+   "consumers": 6,
+   "lines": 39
+  },
+  {
    "name": "rhythm",
    "kind": "function",
    "path": "backend/app/curated/critic/rhythm.py",
@@ -2670,7 +2680,7 @@
   {
    "name": "written",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/page.py",
+   "path": "backend/app/curated/flow/furniture/page_build.py",
    "symbol": "written",
    "area": "backend/curated",
    "purpose": "A page's parts as primitives at the frame's content edge, and the deepest y.",
@@ -2850,7 +2860,7 @@
   {
    "name": "box_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "box_of",
    "area": "backend/curated",
    "purpose": "One unbreakable item: a heading, a quote, a card, a note, a pairing.",
@@ -2890,7 +2900,7 @@
   {
    "name": "edition_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "edition_words",
    "area": "backend/curated",
    "purpose": "The words the cover, the contents and the end panel print about the edition (§4).",
@@ -2910,7 +2920,7 @@
   {
    "name": "house_night",
    "kind": "function",
-   "path": "backend/app/curated/flow/form_method.py",
+   "path": "backend/app/curated/flow/form_material.py",
    "symbol": "house_night",
    "area": "backend/curated",
    "purpose": "The style's own night: the ground a desk prints when its work states no usable art.",
@@ -3040,7 +3050,7 @@
   {
    "name": "stack",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/page.py",
+   "path": "backend/app/curated/flow/furniture/page_build.py",
    "symbol": "stack",
    "area": "backend/curated",
    "purpose": "The blocks one under another, each starting where the one before it ended.",
@@ -3150,7 +3160,7 @@
   {
    "name": "ExhibitPlateTooTall",
    "kind": "class",
-   "path": "backend/app/curated/flow/errors.py",
+   "path": "backend/app/curated/flow/placement_errors.py",
    "symbol": "ExhibitPlateTooTall",
    "area": "backend/curated",
    "purpose": "A keyed exhibit cannot fit together on a fresh page.",
@@ -3488,16 +3498,6 @@
    "lines": 13
   },
   {
-   "name": "judge_form",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form.py",
-   "symbol": "judge_form",
-   "area": "backend/curated",
-   "purpose": "State the form of one item from the sources the facts builder already holds.",
-   "consumers": 4,
-   "lines": 39
-  },
-  {
    "name": "load_rules",
    "kind": "function",
    "path": "backend/app/curated/facts/chrome_pictures.py",
@@ -3600,7 +3600,7 @@
   {
    "name": "previously_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "previously_words",
    "area": "backend/curated",
    "purpose": "What an episode says about its place in its series (§5, \"previously\").",
@@ -3740,7 +3740,7 @@
   {
    "name": "title_key",
    "kind": "function",
-   "path": "backend/app/curated/contracts/titles.py",
+   "path": "backend/app/curated/contracts/title_key.py",
    "symbol": "title_key",
    "area": "backend/curated",
    "purpose": "The form of `title` that two spellings of one story share.",
@@ -3920,7 +3920,7 @@
   {
    "name": "FactsError",
    "kind": "class",
-   "path": "backend/app/curated/facts/types.py",
+   "path": "backend/app/curated/facts/adapter_types.py",
    "symbol": "FactsError",
    "area": "backend/curated",
    "purpose": "A version cannot become facts: it names what is missing and refuses.",
@@ -4330,7 +4330,7 @@
   {
    "name": "apply_form_marks",
    "kind": "function",
-   "path": "backend/app/curated/flow/form_marks.py",
+   "path": "backend/app/curated/flow/compile_form_marks.py",
    "symbol": "apply_form_marks",
    "area": "backend/curated",
    "purpose": "Stamp each form on the pages it speaks for, once, before the reader draws it.",
@@ -4370,7 +4370,7 @@
   {
    "name": "blank",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/page.py",
+   "path": "backend/app/curated/flow/furniture/page_build.py",
    "symbol": "blank",
    "area": "backend/curated",
    "purpose": "No item, no group, no page: a part the plan names by its block only.",
@@ -4380,7 +4380,7 @@
   {
    "name": "build",
    "kind": "function",
-   "path": "backend/app/curated/flow/sections.py",
+   "path": "backend/app/curated/flow/edition_sections.py",
    "symbol": "build",
    "area": "backend/curated",
    "purpose": "The edition's sections, in the reading order the editorial plan gives.",
@@ -4460,7 +4460,7 @@
   {
    "name": "compile_form_marks",
    "kind": "function",
-   "path": "backend/app/curated/flow/form_marks.py",
+   "path": "backend/app/curated/flow/compile_form_marks.py",
    "symbol": "compile_form_marks",
    "area": "backend/curated",
    "purpose": "Stamp the five decisions on existing primitives, in document order.",
@@ -4480,7 +4480,7 @@
   {
    "name": "cover_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "cover_words",
    "area": "backend/curated",
    "purpose": "The cover's edition words, plus the paper's own counts and its one furniture line.",
@@ -4500,7 +4500,7 @@
   {
    "name": "declared",
    "kind": "function",
-   "path": "backend/app/curated/facts/shapes.py",
+   "path": "backend/app/curated/facts/shape_facts.py",
    "symbol": "declared",
    "area": "backend/curated",
    "purpose": "The shape a plugin declared, or `None` when it declared none or an unknown one.",
@@ -4560,7 +4560,7 @@
   {
    "name": "fact",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "fact",
    "area": "backend/curated",
    "purpose": "The fact the plan names, or a typed error: a plan never names an item that is absent.",
@@ -4760,7 +4760,7 @@
   {
    "name": "meta_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/row.py",
+   "path": "backend/app/curated/flow/makeup_row.py",
    "symbol": "meta_words",
    "area": "backend/curated",
    "purpose": "A cell's foot: its outlet and its length, in the paper's words.",
@@ -4780,7 +4780,7 @@
   {
    "name": "more",
    "kind": "function",
-   "path": "backend/app/curated/flow/desks.py",
+   "path": "backend/app/curated/flow/desk_format.py",
    "symbol": "more",
    "area": "backend/curated",
    "purpose": "A desk's own `source, n more` tail: none.",
@@ -4840,7 +4840,7 @@
   {
    "name": "number_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "number_words",
    "area": "backend/curated",
    "purpose": "The end panel's three computed facts, from the whole pool (§5, \"the numbers\").",
@@ -4860,7 +4860,7 @@
   {
    "name": "own",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/page.py",
+   "path": "backend/app/curated/flow/furniture/page_build.py",
    "symbol": "own",
    "area": "backend/curated",
    "purpose": "Name every part of one block: the item it prints, the group the plan knows it by, and the page it points at (a contents row is a pointer; most blocks point nowhere).",
@@ -4880,7 +4880,7 @@
   {
    "name": "pack_page",
    "kind": "function",
-   "path": "backend/app/curated/flow/settle/board.py",
+   "path": "backend/app/curated/flow/settle/pack_board.py",
    "symbol": "pack_page",
    "area": "backend/curated",
    "purpose": "Fill one page with as much of `entries` as fits, in the entries' own order.",
@@ -4920,7 +4920,7 @@
   {
    "name": "part_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "part_words",
    "area": "backend/curated",
    "purpose": "The words a part prints, its wrapped lines joined as the text they were broken from.",
@@ -4930,7 +4930,7 @@
   {
    "name": "preview_grid",
    "kind": "function",
-   "path": "backend/app/curated/flow/row.py",
+   "path": "backend/app/curated/flow/makeup_row.py",
    "symbol": "preview_grid",
    "area": "backend/curated",
    "purpose": "One uniform preview block: outlet, headline, first lines and minutes per cell.",
@@ -5130,7 +5130,7 @@
   {
    "name": "words_of",
    "kind": "function",
-   "path": "backend/app/curated/critic/art/base.py",
+   "path": "backend/app/curated/critic/art/art_finding.py",
    "symbol": "words_of",
    "area": "backend/curated",
    "purpose": "One text primitive's words, as the reader reads them.",
@@ -5170,7 +5170,7 @@
   {
    "name": "BandChoice",
    "kind": "class",
-   "path": "backend/app/curated/flow/band.py",
+   "path": "backend/app/curated/flow/page_end_band.py",
    "symbol": "BandChoice",
    "area": "backend/curated",
    "purpose": "One band the hole accepts: its form, its rendered parts and the stories it prints.",
@@ -5336,6 +5336,16 @@
    "purpose": "The honest fallback when a stated picture is absent, or cannot be filled.",
    "consumers": 2,
    "lines": 9
+  },
+  {
+   "name": "FormJudgement",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/form.py",
+   "symbol": "FormJudgement",
+   "area": "backend/curated",
+   "purpose": "A form, the evidence that states it, and where that evidence came from.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "FormRecipe",
@@ -5660,7 +5670,7 @@
   {
    "name": "_board",
    "kind": "function",
-   "path": "backend/app/curated/flow/sheet.py",
+   "path": "backend/app/curated/flow/contact_sheet.py",
    "symbol": "_board",
    "area": "backend/curated",
    "purpose": "The sheet: screens at their pictures' own shapes, filled to the page, one lead if it earns.",
@@ -5730,7 +5740,7 @@
   {
    "name": "_image_item",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "_image_item",
    "area": "backend/curated",
    "purpose": "One picture from the body, at the column's width (§5a, §7.3).",
@@ -6180,7 +6190,7 @@
   {
    "name": "chord_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/form_method.py",
+   "path": "backend/app/curated/flow/form_material.py",
    "symbol": "chord_of",
    "area": "backend/curated",
    "purpose": "The entry's own art chord; an unmeasured show falls back to the house night.",
@@ -6260,7 +6270,7 @@
   {
    "name": "column_rule",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "column_rule",
    "area": "backend/curated",
    "purpose": "The style's §7.3 row for a column item the style names (`text_line`, `title_block`).",
@@ -6290,7 +6300,7 @@
   {
    "name": "compose_lead",
    "kind": "function",
-   "path": "backend/app/curated/flow/lead.py",
+   "path": "backend/app/curated/flow/lead_section.py",
    "symbol": "compose_lead",
    "area": "backend/curated",
    "purpose": "Compose the editorial plan's lead as a page plan in `frame_id`'s frame.",
@@ -6320,7 +6330,7 @@
   {
    "name": "count",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "count",
    "area": "backend/curated",
    "purpose": "`N items` in the paper's own words, singular when it is one (§4, §8).",
@@ -6490,7 +6500,7 @@
   {
    "name": "echoes_title",
    "kind": "function",
-   "path": "backend/app/curated/flow/row.py",
+   "path": "backend/app/curated/flow/makeup_row.py",
    "symbol": "echoes_title",
    "area": "backend/curated",
    "purpose": "Whether a brief only restates its headline: a line the reader already has is no line.",
@@ -6570,7 +6580,7 @@
   {
    "name": "fill",
    "kind": "function",
-   "path": "backend/app/curated/flow/blocks.py",
+   "path": "backend/app/curated/flow/block_parts.py",
    "symbol": "fill",
    "area": "backend/curated",
    "purpose": "Replace `{slot}` in a block's text; an unfilled slot prints nothing and is recorded.",
@@ -6640,7 +6650,7 @@
   {
    "name": "format_spec",
    "kind": "function",
-   "path": "backend/app/curated/flow/desks.py",
+   "path": "backend/app/curated/flow/desk_format.py",
    "symbol": "format_spec",
    "area": "backend/curated",
    "purpose": "The style's row for this desk's format, or a refusal that names the fix.",
@@ -6890,7 +6900,7 @@
   {
    "name": "leaf",
    "kind": "function",
-   "path": "backend/app/curated/flow/blocks.py",
+   "path": "backend/app/curated/flow/block_parts.py",
    "symbol": "leaf",
    "area": "backend/curated",
    "purpose": "One part that draws something, measured at `w_px`; its place is set by `_place`.",
@@ -6970,7 +6980,7 @@
   {
    "name": "marks_width",
    "kind": "function",
-   "path": "backend/app/curated/flow/marks.py",
+   "path": "backend/app/curated/flow/marks_width.py",
    "symbol": "marks_width",
    "area": "backend/curated",
    "purpose": "The width a row of `of` marks draws: the squares and the spaces between them.",
@@ -7120,7 +7130,7 @@
   {
    "name": "number_disagrees",
    "kind": "function",
-   "path": "backend/app/curated/critic/rules/ledger.py",
+   "path": "backend/app/curated/critic/rules/printed_ledger.py",
    "symbol": "number_disagrees",
    "area": "backend/curated",
    "purpose": "Refuse any keyed number that does not read the edition's ledger, and any count that lies.",
@@ -7300,7 +7310,7 @@
   {
    "name": "picture_record",
    "kind": "function",
-   "path": "backend/app/curated/critic/art/base.py",
+   "path": "backend/app/curated/critic/art/art_finding.py",
    "symbol": "picture_record",
    "area": "backend/curated",
    "purpose": "The measured picture record a print primitive draws, or `None` when the pool lacks it.",
@@ -7310,7 +7320,7 @@
   {
    "name": "pictures_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/pictures.py",
+   "path": "backend/app/curated/flow/item_pictures.py",
    "symbol": "pictures_of",
    "area": "backend/curated",
    "purpose": "An item's pictures in the order a reader meets them: its own, then its body's.",
@@ -7330,7 +7340,7 @@
   {
    "name": "pictures_under",
    "kind": "function",
-   "path": "backend/app/curated/critic/art/base.py",
+   "path": "backend/app/curated/critic/art/art_finding.py",
    "symbol": "pictures_under",
    "area": "backend/curated",
    "purpose": "The pictures a box prints over, with their rectangles.",
@@ -7683,7 +7693,7 @@
    "path": "backend/app/curated/critic/rules/__init__.py",
    "symbol": "rule_of",
    "area": "backend/curated",
-   "purpose": "The registered rule that raised a row: its code's first word, or the ledger rule for the codes that rule names by the lie it found (`ledger.CODES`).",
+   "purpose": "The registered rule that raised a row: its code's first word, or the ledger rule for the codes that rule names by the lie it found (`printed_ledger.CODES`).",
    "consumers": 2,
    "lines": 5
   },
@@ -7790,7 +7800,7 @@
   {
    "name": "short_entry_block",
    "kind": "function",
-   "path": "backend/app/curated/flow/pieces.py",
+   "path": "backend/app/curated/flow/column_items.py",
    "symbol": "short_entry_block",
    "area": "backend/curated",
    "purpose": "The row a short entry prints in, wherever it lands (facts owns the sentence).",
@@ -7800,7 +7810,7 @@
   {
    "name": "side_by_side",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/page.py",
+   "path": "backend/app/curated/flow/furniture/page_build.py",
    "symbol": "side_by_side",
    "area": "backend/curated",
    "purpose": "Two rendered columns as one run: level at the top, each at its own half's width.",
@@ -7820,7 +7830,7 @@
   {
    "name": "sitting_words",
    "kind": "function",
-   "path": "backend/app/curated/flow/furniture/words.py",
+   "path": "backend/app/curated/flow/furniture/page_words.py",
    "symbol": "sitting_words",
    "area": "backend/curated",
    "purpose": "The cover's masthead line: the minutes the paper holds, in the paper's words.",
@@ -7870,7 +7880,7 @@
   {
    "name": "spread_pages",
    "kind": "function",
-   "path": "backend/app/curated/critic/art/base.py",
+   "path": "backend/app/curated/critic/art/art_finding.py",
    "symbol": "spread_pages",
    "area": "backend/curated",
    "purpose": "The edition's spreads as page pairs: 1-2, 3-4, and a last odd page alone.",
@@ -8030,7 +8040,7 @@
   {
    "name": "validate_form_marks",
    "kind": "function",
-   "path": "backend/app/curated/flow/form_marks.py",
+   "path": "backend/app/curated/flow/compile_form_marks.py",
    "symbol": "validate_form_marks",
    "area": "backend/curated",
    "purpose": "One crossing and one monumental, counted on the marks the plan actually carries.",
