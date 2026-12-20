@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1165,
-  "inline": 1561,
-  "total": 2726
+  "inline": 1559,
+  "total": 2724
  },
  "concepts": [
   {
@@ -1494,7 +1494,7 @@
    "symbol": "Item",
    "area": "backend/curated",
    "purpose": "One thing a column may take, measured before the pour begins.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 48
   },
   {
@@ -1504,7 +1504,7 @@
    "symbol": "Section",
    "area": "backend/curated",
    "purpose": "One section of the edition: its head (if any) and the items poured after it.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 56
   },
   {
@@ -2318,6 +2318,16 @@
    "lines": 12
   },
   {
+   "name": "arc",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/breather.py",
+   "symbol": "arc",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 7,
+   "lines": 20
+  },
+  {
    "name": "ask",
    "kind": "function",
    "path": "backend/app/curated/contracts/shots.py",
@@ -2586,16 +2596,6 @@
    "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
    "consumers": 6,
    "lines": 19
-  },
-  {
-   "name": "arc",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/breather.py",
-   "symbol": "arc",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 6,
-   "lines": 20
   },
   {
    "name": "blocks_of",
@@ -5026,6 +5026,16 @@
    "purpose": "The text with nothing a column, a renderer or a face cannot take (design §3).",
    "consumers": 3,
    "lines": 15
+  },
+  {
+   "name": "rest_still_rank",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/pacing.py",
+   "symbol": "rest_still_rank",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 16
   },
   {
    "name": "row_span",
@@ -7696,16 +7706,6 @@
    "purpose": "Refuse a form whose rule-chosen decisions emitted no typed reason.",
    "consumers": 2,
    "lines": 7
-  },
-  {
-   "name": "rest_still_rank",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/pacing.py",
-   "symbol": "rest_still_rank",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 16
   },
   {
    "name": "restated_details",

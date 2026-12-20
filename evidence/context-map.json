@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 671,
+    "documents": 672,
     "markdown_links": 390,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 354
+      "other": 355
     },
-    "orphan_bytes": 4845488,
-    "orphan_docs": 525,
+    "orphan_bytes": 4854301,
+    "orphan_docs": 526,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -964,6 +964,7 @@
       "evidence/worklogs/lanes/dx-lane-finish-1.md",
       "evidence/worklogs/lanes/dx-p0-baseline-safe-diff-1-pass2.md",
       "evidence/worklogs/lanes/dx-p0-baseline-safe-diff-1.md",
+      "evidence/worklogs/lanes/dx-pacing-option-a-impl-1-pass2.md",
       "evidence/worklogs/lanes/dx-pacing-option-a-impl-1.md",
       "evidence/worklogs/lanes/dx-prune-on-land-1.md",
       "evidence/worklogs/lanes/dx-residual-refs-cleanup-1.md",
