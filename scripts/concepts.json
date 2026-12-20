@@ -2,9 +2,9 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1145,
-  "inline": 1526,
-  "total": 2671
+  "shared": 1149,
+  "inline": 1528,
+  "total": 2677
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 228,
+   "consumers": 229,
    "lines": 207
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 102,
+   "consumers": 103,
    "lines": 77
   },
   {
@@ -1404,7 +1404,7 @@
    "symbol": "Primitive",
    "area": "backend/curated",
    "purpose": "One positioned thing on a page.",
-   "consumers": 96,
+   "consumers": 97,
    "lines": 346
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 90,
+   "consumers": 91,
    "lines": 45
   },
   {
@@ -1468,6 +1468,16 @@
    "lines": 2
   },
   {
+   "name": "Context",
+   "kind": "class",
+   "path": "backend/app/curated/critic/rules/base.py",
+   "symbol": "Context",
+   "area": "backend/curated",
+   "purpose": "The four documents one rule reads, and the frame they were composed for.",
+   "consumers": 39,
+   "lines": 49
+  },
+  {
    "name": "Entry",
    "kind": "class",
    "path": "backend/app/curated/contracts/facts.py",
@@ -1476,16 +1486,6 @@
    "purpose": "One row of a stated band: a fact, never a zone or a guessed number.",
    "consumers": 39,
    "lines": 26
-  },
-  {
-   "name": "Context",
-   "kind": "class",
-   "path": "backend/app/curated/critic/rules/base.py",
-   "symbol": "Context",
-   "area": "backend/curated",
-   "purpose": "The four documents one rule reads, and the frame they were composed for.",
-   "consumers": 38,
-   "lines": 49
   },
   {
    "name": "Item",
@@ -1578,6 +1578,16 @@
    "lines": 26
   },
   {
+   "name": "compose",
+   "kind": "function",
+   "path": "backend/app/curated/flow/book.py",
+   "symbol": "compose",
+   "area": "backend/curated",
+   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
+   "consumers": 24,
+   "lines": 282
+  },
+  {
    "name": "sized",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -1606,16 +1616,6 @@
    "purpose": "The single keyed source of every number the edition prints.",
    "consumers": 23,
    "lines": 119
-  },
-  {
-   "name": "compose",
-   "kind": "function",
-   "path": "backend/app/curated/flow/book.py",
-   "symbol": "compose",
-   "area": "backend/curated",
-   "purpose": "Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.",
-   "consumers": 23,
-   "lines": 282
   },
   {
    "name": "real_day_plans",
@@ -2518,6 +2518,16 @@
    "lines": 69
   },
   {
+   "name": "RundownMore",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "RundownMore",
+   "area": "backend/curated",
+   "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
+   "consumers": 6,
+   "lines": 19
+  },
+  {
    "name": "blocks_of",
    "kind": "function",
    "path": "backend/app/curated/critic/piece.py",
@@ -2826,16 +2836,6 @@
    "purpose": "The ids the paper will print, from real emitted material, never intent.",
    "consumers": 5,
    "lines": 53
-  },
-  {
-   "name": "RundownMore",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "RundownMore",
-   "area": "backend/curated",
-   "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
-   "consumers": 5,
-   "lines": 19
   },
   {
    "name": "aspect_of",
@@ -4276,6 +4276,16 @@
    "purpose": "One band line from the typed batch, with the style's own words.",
    "consumers": 3,
    "lines": 33
+  },
+  {
+   "name": "_pool",
+   "kind": "function",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "_pool",
+   "area": "backend/curated",
+   "purpose": "The plan's own reading order, without the critic's rules or a new contract field.",
+   "consumers": 3,
+   "lines": 14
   },
   {
    "name": "_row",
@@ -5838,16 +5848,6 @@
    "lines": 13
   },
   {
-   "name": "_pool",
-   "kind": "function",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "_pool",
-   "area": "backend/curated",
-   "purpose": "The plan's own reading order, without the critic's rules or a new contract field.",
-   "consumers": 2,
-   "lines": 14
-  },
-  {
    "name": "_text_colour",
    "kind": "function",
    "path": "backend/app/curated/critic/contrast.py",
@@ -6096,6 +6096,16 @@
    "purpose": "Whether an item carries one of the page's own controls, not just a capital.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "cast_desks",
+   "kind": "function",
+   "path": "backend/app/curated/flow/crown_rules.py",
+   "symbol": "cast_desks",
+   "area": "backend/curated",
+   "purpose": "The departments that print the judged cast pages, in page order, once each.",
+   "consumers": 2,
+   "lines": 13
   },
   {
    "name": "cast_pages",
@@ -7328,6 +7338,16 @@
    "lines": 9
   },
   {
+   "name": "plan_more_rows",
+   "kind": "function",
+   "path": "backend/app/curated/flow/band_rows.py",
+   "symbol": "plan_more_rows",
+   "area": "backend/curated",
+   "purpose": "The plan's own remainders routed to More: rundown_more, then desk left counts.",
+   "consumers": 2,
+   "lines": 20
+  },
+  {
    "name": "plate",
    "kind": "function",
    "path": "backend/app/curated/flow/exhibit.py",
@@ -7386,6 +7406,16 @@
    "purpose": "One colour's two printable tones: the vivid as printed, the deep that clears paper.",
    "consumers": 2,
    "lines": 21
+  },
+  {
+   "name": "printed_elsewhere",
+   "kind": "function",
+   "path": "backend/app/curated/flow/band_rows.py",
+   "symbol": "printed_elsewhere",
+   "area": "backend/curated",
+   "purpose": "Every printed id except a More row: those rows become the band's offers.",
+   "consumers": 2,
+   "lines": 15
   },
   {
    "name": "printed_ink",
@@ -7846,6 +7876,16 @@
    "purpose": "The edition's spreads as page pairs: 1-2, 3-4, and a last odd page alone.",
    "consumers": 2,
    "lines": 8
+  },
+  {
+   "name": "stated_a_crown",
+   "kind": "function",
+   "path": "backend/app/curated/flow/crown_rules.py",
+   "symbol": "stated_a_crown",
+   "area": "backend/curated",
+   "purpose": "Whether the trial's paper actually states a crown on the page it was asked to crown.",
+   "consumers": 2,
+   "lines": 6
   },
   {
    "name": "stated_instant",
