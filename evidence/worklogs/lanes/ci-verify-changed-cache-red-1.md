@@ -13,6 +13,7 @@
 {"t": null, "stamp": "none", "cmd": "edit scripts/tests/test_verify_changed_cache.py scripts/tests/test_verify_changed_selection.py", "exit": 0, "why": "added autouse fixture clearing land-check's TDTOBS_OWNER_TESTS_CAP ambient transport"}
 {"t": null, "stamp": "none", "cmd": "TDTOBS_OWNER_TESTS_CAP=1200 uv run pytest scripts/tests/test_verify_changed_cache.py scripts/tests/test_verify_changed_selection.py -q", "exit": 0, "why": "same cap-env command green after fix: 33 passed in 39.43s"}
 {"t": null, "stamp": "none", "cmd": "TDTOBS_OWNER_TESTS_CAP=1200 uv run pytest scripts/tests/test_verify_changed.py scripts/tests/test_verify_changed_cache.py scripts/tests/test_verify_changed_selection.py scripts/tests/test_selection_lake_write.py scripts/tests/test_land_check_workers.py harness/tests/test_visibility_run_cache.py harness/tests/test_visibility_lake_catchup.py harness/tests/test_visibility_lake.py -q", "exit": 0, "why": "focused verify-changed/lake neighbors green under cap env: 130 passed in 56.71s"}
+{"t": null, "stamp": "none", "cmd": "make lane-finish LANE=ci-verify-changed-cache-red-1 BASE=ca620d3ca", "exit": 2, "why": "derived-pins/context-map-write/verify-static-changed/context-map-check exit 0; log-lint exit 1 pre-existing land-79-lander-r4.md; derived-files pending context-map.json"}
 ```
 
 ## Reframe + Ambition
@@ -69,8 +70,9 @@ No perf change: test-only env isolation; no production code, cache, lake or sele
 ## 7. Checks run
 
 - Focused red -> green and neighbor pytest commands: see §3 and LOG.
-- `make check-comments` / `make verify-static-changed BASE=ca620d3ca`: run in lane-finish at the committed clean tip.
-- `make lane-finish LANE=ci-verify-changed-cache-red-1 BASE=ca620d3ca`: final receipt recorded in the lane completion report.
+- `make lane-finish LANE=ci-verify-changed-cache-red-1 BASE=ca620d3ca` at commit e676fae11: worklog valid, derived-pins **exit 0**, context-map-write **exit 0** (703 docs), verify-static-changed **exit 0** (INFO 0 errors), context-map-check **exit 0**, derived-files exit 1 because new `evidence/context-map.json` awaited its final commit.
+- `make log-lint`: **exit 1**, pre-existing unrelated red `land-79-lander-r4.md` (missing lane start row); our worklog has 0 red.
+- `make verify-static-changed BASE=ca620d3ca`: **exit 0** at the committed clean tip (includes scoped comments/sizes/context-map).
 
 ## 10. Tools I did not use, and why
 
