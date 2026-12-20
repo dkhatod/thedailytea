@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1171,
-  "inline": 1573,
+  "shared": 1174,
+  "inline": 1570,
   "total": 2744
  },
  "concepts": [
@@ -10688,6 +10688,16 @@
    "lines": 86
   },
   {
+   "name": "write_json",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/common.py",
+   "symbol": "write_json",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 2
+  },
+  {
    "name": "build_summary",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/summary.py",
@@ -10726,16 +10736,6 @@
    "purpose": "Skipped and xfailed results by skip_reason (falling back to reason_code for runs ingested before reason capture) per stage and host over the last N runs.",
    "consumers": 5,
    "lines": 32
-  },
-  {
-   "name": "write_json",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/common.py",
-   "symbol": "write_json",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 2
   },
   {
    "name": "RunOptions",
@@ -10866,6 +10866,16 @@
    "purpose": "",
    "consumers": 3,
    "lines": 6
+  },
+  {
+   "name": "_parse_ts",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/lake_ingest.py",
+   "symbol": "_parse_ts",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
+   "consumers": 3,
+   "lines": 17
   },
   {
    "name": "_rows",
@@ -11068,16 +11078,6 @@
    "lines": 23
   },
   {
-   "name": "_parse_ts",
-   "kind": "function",
-   "path": "harness/bin/tdt_test_visibility/lake_ingest.py",
-   "symbol": "_parse_ts",
-   "area": "harness/tdt_test_visibility",
-   "purpose": "Parse an ISO timestamp into naive UTC for DuckDB TIMESTAMP columns.",
-   "consumers": 2,
-   "lines": 17
-  },
-  {
    "name": "command_signature",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/vitest.py",
@@ -11278,6 +11278,16 @@
    "lines": 16
   },
   {
+   "name": "parse",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/receipt_sources.py",
+   "symbol": "parse",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "Every parseable receipt line, and how many lines were not one.",
+   "consumers": 2,
+   "lines": 27
+  },
+  {
    "name": "parse_junit",
    "kind": "function",
    "path": "harness/bin/tdt_test_visibility/native.py",
@@ -11296,6 +11306,16 @@
    "purpose": "Per route: requests, p50/p95/p99 ms and queries per request over the newest N requests beside the N before (prior p95), worst p95 first; a blank prior column means insufficient history.",
    "consumers": 2,
    "lines": 49
+  },
+  {
+   "name": "receipt_run_id",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/lake_receipt_fields.py",
+   "symbol": "receipt_run_id",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 2
   },
   {
    "name": "reconcile",
@@ -11336,6 +11356,16 @@
    "purpose": "",
    "consumers": 2,
    "lines": 33
+  },
+  {
+   "name": "run_seen",
+   "kind": "function",
+   "path": "harness/bin/tdt_test_visibility/lake_index.py",
+   "symbol": "run_seen",
+   "area": "harness/tdt_test_visibility",
+   "purpose": "",
+   "consumers": 2,
+   "lines": 5
   },
   {
    "name": "scrub_run_evidence",

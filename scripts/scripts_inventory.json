@@ -13,6 +13,7 @@
         ],
         "tests": [
           "backend/tests/test_migrate.py",
+          "harness/tests/test_visibility_lake_catchup.py",
           "scripts/edition_reel/tests/test_page_shots.py",
           "scripts/tests/test_land_floor.py",
           "scripts/tests/test_rederive_docs.py",
@@ -4181,7 +4182,7 @@
     "review_verdict": {
       "role": "library",
       "owner": "harness",
-      "lines": 622,
+      "lines": 630,
       "callers": {
         "make": [],
         "scripts": [
@@ -5474,7 +5475,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 624,
+      "lines": 628,
       "callers": {
         "make": [
           "verify-changed"
