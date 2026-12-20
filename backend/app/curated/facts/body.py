@@ -562,9 +562,6 @@ def _list_item(block: BodyBlock) -> str | None:
     if marked is not None:
         return block.text[marked.end() :].strip() or None
     if rundown_line(block.text):
-        # A week's rundown prints one item per line. Its rows are the publisher's own words,
-        # so nothing is removed: two or more rows become the list they are, and a cut never
-        # falls between them (`facts.breaks` never breaks after a list).
         return block.text.strip()
     words = block.text.split()
     if len(words) <= JOINED_ITEM_WORDS and not block.text.rstrip().endswith(SENTENCE_END):

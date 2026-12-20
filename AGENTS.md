@@ -1,6 +1,6 @@
 ---
 governs: Makefile harness/harness.toml scripts/check_sizes.py
-verified: 2026-12-19
+verified: 2026-12-20
 ---
 
 # The Daily Tea — personal newspapers from reader-chosen sources

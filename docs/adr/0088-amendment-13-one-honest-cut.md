@@ -23,7 +23,7 @@ move, and `flow.preview_cut` with `settle/settlement.py:74`. They disagree. A fi
 changes the count by a paragraph. A desk format can turn a feature into a row after the
 editor priced a body; amendment 12 states minutes no frame printed.
 
-`facts/breaks.py` already states every legal paragraph break with a score and reasons
+`contracts/breaks.py` already states every legal paragraph break with a score and reasons
 (`ItemFacts.breaks`). No production consumer reads that fact. Amendment 10 §3 specified
 fitted previews at scored breaks; the code never implemented the hand-off.
 
@@ -77,7 +77,7 @@ BodyCut:
   blocks:       tuple[BodyBlock, …]  # copied from ItemFacts in source order
   body_words:   int                  # one counter, over this printed prefix
   total_words:  int                  # one counter, over the whole source body
-  break_at:     Break | None         # a scored break from facts/breaks.py
+  break_at:     Break | None         # a scored break from contracts/breaks.py
   reason:       Reason               # kind="editor"
   label_key:    str                  # empty for a full cut
 
@@ -140,7 +140,7 @@ its prose or shrinking its type.
 
 ### 3. Scoring, legal breaks and the one threshold
 
-`facts/breaks.py` keeps one job: `state_breaks` states every legal paragraph break, its
+`contracts/breaks.py` keeps one job: `state_breaks` states every legal paragraph break, its
 words before, its minutes after, its score in milli and its `BreakReason`s. Scores and their
 reasons do not change.
 
