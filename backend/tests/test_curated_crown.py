@@ -152,7 +152,6 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
         assert _crown(paper) is None, "no judged cast, no crown"
         assert paper.model_dump() == _compose(day, crown=False).model_dump()
         return
-    # The law is per page; a refused trial leaves the equal form intact.
     assert named, "the equal form names no cast, so the crown has nothing to clear"
     pins = settle.arrange._crown_pins(incumbent, named)
     assert set(pins) == set(named), "each judged cast pins its own lead"
@@ -194,7 +193,6 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
     paper = _compose(day)
     crowns = [one for one in paper.findings if one.code == "layout.desk_crowned"]
     if not crowns:
-        # Every trial failed the floor; the paper keeps the equal form and refused no eligible one.
         assert paper.model_dump() == _compose(day, crown=False).model_dump(), (
             "a refused crown leaves the paper exactly as the equal form states it"
         )
