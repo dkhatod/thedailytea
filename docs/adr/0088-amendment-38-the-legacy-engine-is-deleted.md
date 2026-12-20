@@ -89,8 +89,8 @@ are gone and `frozen_layout` / `composer_plan` / `composer_version` stay.
   `test_page_contract.py`, `test_composition_dead_names.py`, `harness/corpus/page-contract-edition-no1.json`,
   the frontend `page-contract-edition-no1.json` fixture and the legacy In Brief rail tests
   are deleted; `size_budgets.json` is pruned to the surviving files.
-- The five stale design pages are deleted: `composition.md`, `composer-design.md`,
-  `looks-and-arrangement-design.md`, `layout-and-rendering.md`, `page-contract.md`.
+- The five stale design pages are deleted (paths recorded in git history and
+  `scripts/doc_path_ledger.json`).
   `composition-engine*.md` and `curated-edition-*` stay and describe one engine; the ADRs
   stay (the deleted paths they recorded are licensed in `scripts/doc_path_ledger.json`).
   `docs/schema.md` is regenerated from a database at 0043; `docs/data-model.md` records the

@@ -202,7 +202,7 @@ def test_svelte_script_line_comment_counts(tmp_path: Path) -> None:
     write(
         root,
         "frontend/src/a.svelte",
-        '<script lang="ts">\n// why: one-shot loader · ADR-0040\n'
+        '<script lang="ts">\n// why: one-shot loader · ADR-0088\n'
         "const x = 1;\n</script>\n<p>{x}</p>\n",
     )
     comments = check_comments.scan_files(root, check_comments.files_of(root, "frontend"))

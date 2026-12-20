@@ -43,7 +43,7 @@ class FacetArt(BaseModel):
 
 
 class FacetView(BaseModel):
-    """The one typed view of an item a look draws (ADR-0039, design §4.1)."""
+    """The one typed view of an item a look draws (ADR-0093; `docs/data-model.md`)."""
 
     title: str
     subtitle: str | None = None
@@ -78,8 +78,7 @@ class EditionItemEntry(BaseModel):
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
-    # Where the composer placed this item (docs/composer-design.md §5.1). Null
-    # on editions composed before schema 3, which the reader still flows.
+    # why: where the composer placed this item; null before schema 3 · docs/data-model.md
     page: str | None = None
     # A page row: 0 is the paper's top edge, so the masthead band is included.
     row: int | None = None
@@ -92,7 +91,7 @@ class EditionItemEntry(BaseModel):
     parts: int | None = None
     continues_on_page: str | None = None
     continued_from_page: str | None = None
-    # The body blocks this row prints; the title is not a block (ADR-0013 §11).
+    # why: a row prints its stored body-block range; the title is not a block · ADR-0010
     block_start: int | None = None
     block_end: int | None = None
     lines: int | None = None
@@ -127,7 +126,7 @@ class SectionFill(BaseModel):
 
     The preview turns this into the sentence under the sheet ("2 of 4 pages —
     your sources hold 9 items since 12 October"), which is what separates a quiet
-    section from a broken source (`docs/paper-flow-design.md` §5).
+    section from a broken source (`docs/composition-engine.md` §5).
 
     `pages_allowance` is `null` for a section that may take the rest of the
     paper ("as needed", last section only), and `pages_used` counts the pages a
@@ -140,7 +139,7 @@ class SectionFill(BaseModel):
     pages_used: int
     # The letter the section begins at, derived after the page is solved. `None`
     # for a quiet section: the paper charges it no page, so there is no map to
-    # give (ADR-0047).
+    # why: a quiet section charges no page, so starts_on is None · docs/composition-engine.md
     starts_on: str | None = None
     items_placed: int
     # What the section could print before its cap and its pages, under the
@@ -161,7 +160,7 @@ class QuietSection(BaseModel):
 
 
 class EditionNote(BaseModel):
-    """A quiet section's line, where the composer charged it (ADR-0047).
+    """A quiet section's line, where the composer charged it (docs/composition-engine.md).
 
     A note is not an item: it names the section, the sentence the section itself
     carries, and the page and row it takes. The renderer draws it there and

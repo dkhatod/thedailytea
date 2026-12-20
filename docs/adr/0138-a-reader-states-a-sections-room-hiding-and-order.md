@@ -77,4 +77,4 @@ reads, or move Listening up.
 ## References
 
 - `backend/app/curated/editor/ledger.py` (`ROOM_WEIGHTS`), `editor/desks.py` (`open_desks`)
-- `docs/paper-settings-v5-design.md`, `docs/mockups/curated-edition/settings-v6.html`
+- `docs/mockups/curated-edition/settings-v6.html`

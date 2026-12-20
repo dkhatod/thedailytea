@@ -5,7 +5,7 @@ block may carry its own picture (`Picture`). Facts state what the page needs to
 place a picture without decoding the file; ingest fills the measurements.
 
 `ItemFacts` holds these; import the names from here when a module works on the
-body itself (`docs/curated-edition-implementation-plan.md` §2.10, page kit §5a).
+body itself (`docs/archive/curated-edition-implementation-plan-2026-11.md` §2.10, page kit §5a).
 """
 
 from __future__ import annotations

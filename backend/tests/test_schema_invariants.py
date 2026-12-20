@@ -664,7 +664,7 @@ async def test_one_part_in_two_blocks_is_the_teaser_and_its_story(
     session: AsyncSession,
 ) -> None:
     """A front-page teaser and the full story it points at are two placements of
-    one item, each part 1, in different blocks (docs/page-contract.md §3)."""
+    one item, each part 1, in different blocks (docs/composition-engine.md)."""
     user_id = await make_user(session)
     ids = await _seed_paper(session, user_id)
     first_row = await _insert_placement(

@@ -129,5 +129,5 @@ Three tables, one per kind of state, with three different lifetimes.
 - `docs/reader-rebuild-design.md` — the reader this state serves.
 - `docs/data-model.md` §5 — editions, `profile_item_seen`, and why it is not read state.
 - `docs/extension-seams.md` §2 item 4 (retention registry), §3 (annotations not reserved).
-- `docs/adr/0010-item-body-blocks.md`, `docs/adr/0013-composer-engine.md` §11 — block lists and parts.
+- `docs/adr/0010-full-text-articles-body-blocks.md` — block lists and parts.
 - `backend/app/core/retention.py` — the registry the new table joins.

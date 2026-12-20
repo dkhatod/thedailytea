@@ -6,7 +6,7 @@
   draft by DK0395 for `TASK-DK0382`
 - **Related:** ADR-0088 (the curated engine), ADR-0092 (desks and formats), ADR-0091 (a
   feed fetches its story), `docs/plugins.md` §3 (the item envelope, `length_hint`),
-  `docs/curated-edition-implementation-plan.md` §8.0, `docs/extension-seams.md` (a
+  `docs/archive/curated-edition-implementation-plan-2026-11.md` §8.0, `docs/extension-seams.md` (a
   reserved seam: this document must be accepted before the fact table is extended)
 
 ## Context
@@ -172,9 +172,9 @@ existing document *means*, or a field without a default, still raises it.
 
 ## References
 
-- `docs/curated-edition-implementation-plan.md` §8.0 "Many kinds of data"
+- `docs/archive/curated-edition-implementation-plan-2026-11.md` §8.0 "Many kinds of data"
 - `docs/plugins.md` §3 (the item envelope, `length_hint`)
-- `docs/looks-and-arrangement-design.md` §4.2 (the generic conventions, and the table this
+- `docs/drawing-vocabulary.md` (the generic conventions, and the table this
   ADR replaces with facets)
 - `harness-local/agent-workflow/evidence/dk0393/handoff.md` (the two impossible lengths)
 - `harness-local/agent-workflow/evidence/dk0395/handoff.md` (the evidence for this lane)

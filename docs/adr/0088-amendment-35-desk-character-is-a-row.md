@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 - **Amends:** ADR-0088 (`docs/adr/0088-the-curated-engine.md`), and by reference amendment 27
   (one front, one lead) and amendment 30 (one row language for claims)
-- **Related:** `docs/style-authoring.md` (the desk rows), `docs/composition.md` §5,
+- **Related:** `docs/style-authoring.md` (the desk rows), `docs/composition-engine.md`,
   ORDER.md C5, EXTENSIBILITY-GAPS G2–G5
 
 ## Context

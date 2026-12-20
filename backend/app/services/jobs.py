@@ -40,8 +40,7 @@ EXHAUSTED_REPAIR_BATCH = 100
 STALE_REAP_BATCH = 1000
 
 
-# Job kinds. `compose` builds an edition; `ingest` fetches a paper's sources a
-# lead time before its scheduled compose (docs/composition.md §1).
+# why: compose builds an edition; ingest fetches sources a lead time before · ADR-0088
 COMPOSE = "compose"
 INGEST = "ingest"
 

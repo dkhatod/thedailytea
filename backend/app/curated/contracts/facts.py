@@ -3,7 +3,7 @@
 Facts are the only material the engine may print. A block prints text the source
 wrote and nothing else (page kit §1). Facts never carry a favourite, a mode, a
 seat or a reason: those belong to the reader and the editor, and they live in the
-editorial plan (`docs/curated-edition-implementation-plan.md` §2.10).
+editorial plan (`docs/archive/curated-edition-implementation-plan-2026-11.md` §2.10).
 
 The facts **builder** (step 3) derives what a source's payload cannot state: a
 stable `Creator.creator_id` from the source and the normalised name, an

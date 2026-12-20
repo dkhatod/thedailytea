@@ -5,7 +5,7 @@ chosen the sources and the pool is empty). Every other compose prints the pool a
 scheduler's `ingest` job already fetched at slot - lead (`fresh_since` skips sources fetched in
 that window), and a reader who wants one source now fetches it from its own screen. Refreshing on
 every manual compose re-fetched all sources and cancelled them at the deadline — 20 s per compose,
-measured 2026-12-02 (docs/composition.md §1).
+measured 2026-12-02 (docs/composition-engine.md).
 
 Rules:
 

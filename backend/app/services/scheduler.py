@@ -1,6 +1,6 @@
 """The scheduler tick: papers composed at the times their owners chose.
 
-docs/composition.md §1 and §7, docs/user-flows.md §2, decision 6 (Postgres
+docs/composition-engine.md §1 and §7, docs/user-flows.md §2a, decision 6 (Postgres
 as queue and scheduler; catch up once). TASK-U0003.
 
 `schedule_due` runs once per worker tick. For every live paper whose

@@ -276,7 +276,7 @@ async def test_concurrent_publishers_with_same_request_key_write_one_issue(
 
 
 async def test_compose_leaves_next_compose_at_to_the_scheduler(session: AsyncSession) -> None:
-    """Compose must not move the slot; the scheduler owns it (rule L, docs/composition.md).
+    """Compose must not move the slot; the scheduler owns it (rule L, docs/composition-engine.md).
 
     Filling a NULL slot is the scheduler's job, so the slot is seeded here and
     must come back exactly as it was.
@@ -303,7 +303,7 @@ async def test_the_pool_keeps_live_events_and_excludes_over_ones(
     """An ended event must not re-surface from an old ingest row: the pool drops
     event items whose start is past the grace buffer, whatever the ranker would
     do with them. The rule is the composition layer's and reads the injected
-    clock (ADR-0037), not `now()` in SQL."""
+    clock (docs/plugins.md), not `now()` in SQL."""
     from datetime import timedelta as _td
 
     from app.repositories.editions import EditionReadRepo
@@ -391,7 +391,7 @@ async def test_an_upcoming_event_is_still_selectable_a_week_later(
 ) -> None:
     """The review's finding 2: with an article clock, an upcoming event printed
     once and then fell out of every window forever. Its own start keeps it
-    eligible until it happens (ADR-0037)."""
+    eligible until it happens (docs/plugins.md)."""
     from app.repositories.editions import EditionReadRepo
 
     user = await make_user(session)

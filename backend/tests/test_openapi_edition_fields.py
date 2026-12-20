@@ -19,8 +19,7 @@ READING_FIELDS = (
     "image",
 )
 
-# The stored placement (docs/composer-design.md §5.1). A reader draws where it
-# is told, so these are part of the reading contract, not admin detail.
+# why: the stored placement is part of the reading contract, not admin detail · docs/data-model.md
 PLACEMENT_FIELDS = (
     "page",
     "row",

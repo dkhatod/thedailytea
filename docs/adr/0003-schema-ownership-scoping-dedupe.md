@@ -5,7 +5,7 @@
 - **Date:** 2026-10-09
 - **Deciders:** dkhatod (decisions 1–3), agent (decision 4, delegated)
 - **Related:** TASK-0004 (baseline migration), TASK-0005 (implementation),
-  docs/schema.md, docs/data-model.md, docs/composition.md
+  docs/schema.md, docs/data-model.md, docs/composition-engine.md
 
 ## Context
 

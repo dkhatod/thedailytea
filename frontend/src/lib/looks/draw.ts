@@ -1,10 +1,4 @@
-/**
- * The text each look draws, taken from the frozen facet view (ADR-0039 §4).
- *
- * These are the same joins the composer measured (`backend/app/composition/
- * look_measure.py`), so text and rows are counted from one definition. A look
- * never reads a type payload.
- */
+// why: each look draws the frozen facet view, never the item payload · ADR-0093
 import type { Facets } from '../layout/types';
 
 /** `a · b · c`, skipping what the item does not have. */

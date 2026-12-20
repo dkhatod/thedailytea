@@ -4,7 +4,7 @@
 - **Date:** 2026-11-28
 - **Approved:** 2026-11-28 by Dhruv Khatod
 - **Deciders:** Dhruv Khatod, OakNova
-- **Related:** TASK-DK0483, TASK-DK0482, ADR-0088 a10 §6d, ADR-0096, `docs/curated-edition-implementation-plan.md`
+- **Related:** TASK-DK0483, TASK-DK0482, ADR-0088 a10 §6d, ADR-0096, `docs/archive/curated-edition-implementation-plan-2026-11.md`
 
 ## Context
 

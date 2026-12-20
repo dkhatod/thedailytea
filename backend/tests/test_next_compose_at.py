@@ -1,4 +1,4 @@
-"""`next_compose_at` owner (docs/composition.md §7; TASK-0006 rule L).
+"""`next_compose_at` owner (docs/composition-engine.md; TASK-0006 rule L).
 
 **Written before the implementation** (TDD, TASK-DK0003). One function owns
 the computation (`app.core.schedule`): the scheduler and every schedule write call
@@ -92,7 +92,7 @@ def test_result_is_aware_utc_compatible(tz: str) -> None:
     slot.astimezone(UTC)  # must not raise
 
 
-# --- DST rules (TASK-U0003; docs/composition.md §7) -------------------------
+# why: DST gap and overlap resolve to the first valid instant · docs/composition-engine.md
 # Gap: a wall time that does not exist fires at the first valid instant after
 # the gap, which is the transition instant itself. Overlap: a wall time that
 # happens twice fires once, at its first occurrence (fold=0).

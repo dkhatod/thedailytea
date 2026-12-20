@@ -5,10 +5,9 @@
  * This module is the one place those codes become sentences, so a code without
  * copy fails `why.test.ts` instead of printing a bare token on the page.
  *
- * `docs/composition.md` §5 used to own the code table; ADR-0088 amendment 38 deleted
- * that page with the legacy composer. The legacy codes below are still what the
- * reader's fixture editions and stored rows carry, and `why.test.ts` reads the
- * fixtures for them. The curated engine records its own codes (`printed`,
+ * The legacy codes below are still what the reader's fixture editions and stored
+ * rows carry, and `why.test.ts` reads the fixtures for them. The curated engine
+ * records its own codes (`printed`,
  * `editor.repeat_history`, `story_coverage`, `cut.lead_reassigned`), whose sentences
  * the style owns (`styles/magazine/words.json` `reason_text`); that text is not on
  * the reader wire yet, so whyFor says a reason was recorded rather than claiming none.

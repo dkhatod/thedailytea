@@ -1,6 +1,6 @@
-"""Which engine composed the paper, and the plan it kept (TASK-DK0323, ADR-0082).
+"""Which engine composed the paper, and the plan it kept (TASK-DK0323, ADR-0089).
 
-Rung 2 of the cutover (`docs/adr/0072-…`, option C — build alongside) puts the
+Rung 2 of the cutover (build alongside) puts the
 intent engine behind a per-paper flag. Three columns, all additive:
 
 - `profiles.composer` — the paper's choice: `legacy` (the composer that has
@@ -14,7 +14,7 @@ intent engine behind a per-paper flag. Three columns, all additive:
 - `editions.composer_reasons` — why that engine composed it, including a
   `composer` / `fell-back` reason when the new engine refused and the legacy
   path printed the paper. A fallback that cannot say why is a silent omission
-  (`docs/composition.md`).
+  (`docs/composition-engine.md`).
 
 No existing row changes meaning: every column is nullable or defaulted, and no
 column is rewritten. Editions stay append-only.

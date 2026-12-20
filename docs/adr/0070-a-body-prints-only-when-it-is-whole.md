@@ -5,8 +5,8 @@
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0216; ADR-0043 (the `substack` plugin), ADR-0044
   (signed-in paid posts), ADR-0061 (a refused request is not an unreachable
-  host), ADR-0037 (an item's own time axis), docs/plugins.md §3,
-  docs/composition.md §2, docs/data-model.md §5
+  host), docs/plugins.md §3 (an item's own time axis),
+  docs/composition-engine.md, docs/data-model.md §5
 
 ## Context
 
@@ -46,7 +46,7 @@ the paper will print only a body it can prove is whole.**
    plugin that can meet a paywall writes the key. `app.composition.paywall` owns
    the vocabulary and the predicate; the plugin writes the literal keys and a
    contract test parses them back with that module, as `payload.starts_at` is
-   pinned for the item time axis (ADR-0037).
+   pinned for the item time axis (`docs/plugins.md`).
 2. **The rule.** An item prints when `body` is `full`. A free post's body is
    whole (the feed serves it whole). A paid post's body is whole only when the
    signed-in read returned **more of the post than the feed did**: the endpoint
@@ -169,4 +169,4 @@ the paper will print only a body it can prove is whole.**
 - `backend/tests/test_paywall.py`, `backend/tests/test_paywall_pipeline.py`,
   `backend/tests/test_edition_preview.py`,
   `frontend/src/lib/settings/paywall.test.ts`
-- ADR-0043, ADR-0044, ADR-0061, ADR-0037
+- ADR-0043, ADR-0044, ADR-0061

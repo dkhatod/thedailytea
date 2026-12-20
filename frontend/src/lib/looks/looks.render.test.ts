@@ -1,11 +1,4 @@
-/**
- * The four stacked looks draw the frozen facet view, not the item payload
- * (ADR-0039 §4, TASK-DK0093).
- *
- * Each payload string below differs from its facet, so a component that reads
- * `item.title` prints the wrong text. Rendered with `svelte/server`, the same
- * way `facets.render.test.ts` proves the older renderers.
- */
+// why: the four stacked looks draw the frozen facet view, not the item payload · ADR-0093
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Agenda from './Agenda.svelte';

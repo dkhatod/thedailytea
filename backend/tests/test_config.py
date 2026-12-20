@@ -193,7 +193,7 @@ def test_lead_time_defaults_to_15_minutes() -> None:
 
 
 def test_cut_retention_defaults_to_six_months() -> None:
-    """§7 / §16: cut records are retained six months (ADR-0033)."""
+    """cut records are retained six months (docs/data-model.md)."""
     assert make_settings().cut_retention_days == 180
 
 

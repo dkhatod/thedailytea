@@ -69,16 +69,12 @@ class Composed:
     geometry: Mapping[str, object]
     type_spec: Mapping[str, object]
     # Per section: the pages it may spend, the pages it spent, what it placed and
-    # what its sources held (docs/paper-flow-design.md §5). The preview reads it
+    # what its sources held (docs/composition-engine.md §5). The preview reads it
     # to tell a quiet section from a broken source; a stored edition ignores it.
     fill: tuple[Mapping[str, object], ...] = ()
-    # One line per quiet section, where the composer charged it (ADR-0047). The
-    # stored edition prints them, so a reader of a past paper also learns that
-    # Books had nothing, instead of wondering where it went.
+    # why: stored editions keep each quiet section's charged note row · docs/composition-engine.md
     notes: tuple[Mapping[str, object], ...] = ()
-    # The engine's plan, stored beside the layout the reader draws (ADR-0082,
-    # ADR-0089 §4). The legacy engine keeps none, and that absence is what makes
-    # `composer_version` a checkable claim instead of a label.
+    # why: composer_plan is the engine's own plan, stored beside the edition · ADR-0089 §4
     composer_plan: Mapping[str, object] | None = None
     # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
     # with the edition and never updated.

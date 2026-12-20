@@ -1,4 +1,4 @@
-"""An edition remembers the sections that printed nothing (ADR-0047).
+"""An edition remembers the sections that printed nothing (docs/composition-engine.md).
 
 A quiet section charges no band and no page: the composer advances to the next
 section, which is why a paper never spends ink on a section that had nothing.

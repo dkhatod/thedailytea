@@ -4,7 +4,7 @@
 - **Date:** 2026-12-01
 - **Deciders:** manager (gate 22), on D36, D40, D45
 - **Related:** ADR-0088 (the curated engine's contracts), ADR-0111 (a grid is a row),
-  `docs/composition.md` (structured reasons), gate 21 §3b, gate 22's census
+  `docs/composition-engine.md` (structured reasons), gate 21 §3b, gate 22's census
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""Canonical URLs for duplicate and seen checks (docs/composition.md §2 steps 3-4).
+"""Canonical URLs for duplicate and seen checks (docs/composition-engine.md).
 
 Ingest stores the canonical URL on each item version; the composer compares
 it. The transform is versioned: `item_versions.canonical_url_version` records

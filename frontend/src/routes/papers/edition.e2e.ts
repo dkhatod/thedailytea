@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { visibleEdition } from '../../../tests/support/visible-edition';
 
 /**
- * The edition page (issue #18). Docs: layout-and-rendering.md §4, §6, and the
+ * The edition page (issue #18). Docs: docs/composition-engine.md §4, §6, and the
  * Reader mockup notes. Every edition is read from the stand-in API
  * (`tests/fake-api.mjs`); this spec opens the second edition of the fixture
  * paper, a stored edition the reading-order page can print without a plan.

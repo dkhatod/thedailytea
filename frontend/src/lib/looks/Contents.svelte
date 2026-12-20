@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * The `contents` look: one pointer, a headline and the page it names
-	 * (ADR-0045, docs/page-contract.md §3.5).
+	 * (ADR-0147, docs/composition-engine.md §3.5).
 	 *
 	 * The composer measured the headline only and stored the letter after the
 	 * solve, so this component prints both and decides nothing: no page is

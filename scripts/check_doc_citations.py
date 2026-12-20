@@ -53,10 +53,7 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: so they cannot agree with a blinded sweep: a citation spelled `reads.py :: forget` leaves
 #: `_walk` without a finding and a doc renamed `.mdx` leaves `_documents`.
 #:
-#: Measured 17 Dec: `{'root': 0, 'docs/': 956, 'scripts/': 72}` after the concepts ledger moved
-#: from `docs/concepts.md` to `scripts/concepts.json` (785 `path::symbol` rows left the swept
-#: docs/ population; JSON is data), so the docs/ floor fell 1740 -> 955 then, per
-#: `reader_floor.POLICY`. Measured 15 Dec before that: `{'root': 1, 'docs/': 1741, 'scripts/': 59}`.
+# why: docs/ floor 955 -> 879 after docs-rot cleanup deleted 63 ADRs, 3 stubs, 15 docs · plan 20 Dec
 #: Three floors rather than one sum of 1801, because the review cancelled blindness in one
 #: population with noise in another: it blinded the two citations a page held and added three
 #: citation-shaped comments to `scripts/vocab.py`, and the total gate read the same sentence.
@@ -64,7 +61,7 @@ import reader_floor  # noqa: E402 - after SCRIPTS  # pyrefly: ignore[missing-imp
 #: Slack one in `docs/` and `scripts/`, zero in `root/`: below the reviewer's two-citation page.
 #: The tip-audit land de-cited two fixtures on 15 Dec and the old zero-slack total told the next
 #: lane to "lower the floor"; `reader_floor.POLICY` says lowering belongs in the deleting commit.
-TREE = {"root": 0, "docs/": 955, "scripts/": 58}
+TREE = {"root": 0, "docs/": 879, "scripts/": 58}
 #: `root` is **0 on purpose**: the pages at the repository root hold no citations, so a floor of
 #: 1 was my arithmetic, not a fact — it redded every run (`root 0/1`) from the commit that set it
 #: and blocked `make verify-docs` for everyone. A zero floor never fires, which is honest for a

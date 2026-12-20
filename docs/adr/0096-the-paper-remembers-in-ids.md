@@ -352,7 +352,7 @@ phase ever changes an edition the reader already has. Editions composed before p
 | `backend/app/services/curated_compose.py` | no doc trigger; `seam_warn` off | review only |
 | `backend/app/api/v1/reads.py` (unchanged route, one new proxy), `frontend/src/routes/api/editions/[id]/reads/+server.ts`, the Memory settings row | API and auth | **auto** for the API (CI regenerates the client) + **gated** for `docs/auth-and-api.md` if the route's contract changes — it does not |
 | `docs/schema.md` (the plan's two new fields, no DDL change), `docs/data-model.md` (two retention rows) | the schema's and the retention's source of truth | **gated** (a `docs/` change) |
-| `docs/composition.md` §5 (reason codes) | the reason appendix | **gated** — this ADR records the two codes |
+| `docs/composition-engine.md` (reason codes) | the reason contract | **gated** — this ADR records the two codes |
 | `backend/app/core/retention.py` | the retention registry | **not touched**: nothing new pins `item_versions` |
 | `backend/migrations/` | schema | **not touched**: no table, no column |
 | `backend/app/features/`, `backend/app/decision/` | the §12 decision-model seam | **not touched**. A later model reads `EditionMemory` through §7.3's existing narrow output. Nothing here is `spec` tier, so this ADR needs no human review *for the seam* — it needs one because it changes a contract. |

@@ -3,8 +3,8 @@
 - **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-11-05
 - **Deciders:** Andy Chang (review: Dhruv Khatod)
-- **Related:** TASK-AC0005, ADR-0037 (the item time axis), ADR-0013
-  (identity vs settings), docs/plugins.md §2 §4
+- **Related:** TASK-AC0005, docs/plugins.md §2 §3 §4 (the item time axis),
+  ADR-0013 (identity vs settings)
 
 ## Context
 
@@ -117,7 +117,7 @@ cannot read.
 - An anime reader's paper says what aired and what is coming, with no account
   or key to set up.
 - No SDK, schema, migration or API change. The setup card, settings card
-  and add check are the existing generic ones (ADR-0037 follow-up).
+  and add check are the existing generic ones (`docs/plugins.md`).
 
 ### Negative
 - **Public profiles only.** A private profile cannot be followed until a login

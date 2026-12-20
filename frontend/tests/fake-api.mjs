@@ -63,8 +63,7 @@ export const V5_PROFILE = '00000000-0000-4000-8000-00000000000b';
  *  files cannot reset one another's paper mid-test (TASK-DK0098). */
 export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
 export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
-/** A paper saved before ADR-0046: it still carries `feed.types`, which the
- *  validator refuses and the preview must not send. */
+// why: a paper saved before tags replaced item kinds carries feed.types; the preview must not send it · docs/product-architecture.md
 export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 // Separate mutable settings for enhanced and native form submissions.
@@ -424,8 +423,7 @@ const DETAILS = {
 		status: 'ready',
 		frozen_layout: layout,
 		quiet_sections: [{ section_key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }],
-		// The same section as the printed line the composer charged (ADR-0047):
-		// below the Front Page's blocks, in one row of its own.
+		// why: the quiet section note is the same line the composer charged · docs/composition-engine.md
 		notes: [
 			{ section_key: 'latest', title: 'Latest', text: 'Nothing else in this window.', page: 'A1', row: 14 }
 		],

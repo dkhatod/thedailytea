@@ -63,7 +63,7 @@
     "adr_index": {
       "role": "gate",
       "owner": "docs",
-      "lines": 221,
+      "lines": 243,
       "callers": {
         "make": [
           "verify-docs"
@@ -201,7 +201,7 @@
     "check_doc_citations": {
       "role": "gate",
       "owner": "docs",
-      "lines": 412,
+      "lines": 409,
       "callers": {
         "make": [
           "verify-docs",
@@ -1990,10 +1990,8 @@
         "tests": [],
         "docs": [
           "backend/app/repositories/CONTEXT.md",
-          "docs/KNOWN-ISSUES.md",
           "docs/adr/0004-schema-single-source-of-truth.md",
           "docs/adr/0190-concepts-have-homes.md",
-          "docs/onboarding/db-overview.md",
           "docs/postgres-implementation-brief.md",
           "docs/projection-layer-design.md",
           "docs/schema.md"

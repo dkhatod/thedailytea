@@ -1,4 +1,4 @@
-"""The item time axis (docs/composition.md §2 step 2; ADR-0037).
+"""The item time axis (docs/plugins.md; ADR-0088 amendment 14).
 
 Not every item ages like an article. An `event` has no publish time; its
 meaningful time is the moment it *happens*. Reading it through the article

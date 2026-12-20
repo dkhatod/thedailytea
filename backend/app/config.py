@@ -189,10 +189,9 @@ class Settings(ConnectedAccountsConfig, TelemetryConfig, EnvNamespaceConfig, Bas
         ge=1,
         le=1000,
         description=(
-            "Hard page ceiling for one edition (page contract §3): compose "
-            "refuses material that would pass it rather than quietly "
-            "truncating (ADR-0051). The operator parameter behind "
-            "core.edition_limits.edition_pages_max()."
+            "Hard page ceiling for one edition: compose refuses material that "
+            "would pass it rather than quietly truncating (docs/composition-engine.md). "
+            "The operator parameter behind core.edition_limits.edition_pages_max()."
         ),
     )
     ingest_lead_time_minutes: int = Field(

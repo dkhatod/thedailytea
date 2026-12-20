@@ -122,7 +122,7 @@ class EditionReadRepo:
         An item whose own time axis is well past (an event that happened) is
         not in the pool: re-fetched listings would otherwise re-surface it
         forever. The rule is the composition layer's
-        (`app.core.itemtime`, ADR-0037), applied here so no SQL string
+        (`app.core.itemtime`, docs/plugins.md), applied here so no SQL string
         owns a domain constant or a JSON payload's meaning. `now` is the
         composer's injected clock, never `now()`.
 

@@ -5,9 +5,8 @@
   cycle, the intermediate surface, no edition, and the identity rules that are still evidence-gated.
 - **Date:** 2026-11-10.
 - **Deciders:** the owner (acceptance), the S1 slice work (drafting).
-- **Related:** ADR-0072 (build alongside), ADR-0070 (a body prints only when it is whole),
-  ADR-0067 (a device is a page shape with measured rows), ADR-0066 (a look may vary type and
-  plate), `docs/studies/slice-s1.md`, `docs/studies/slice-pagination-numbers.md`.
+- **Related:** ADR-0070 (a body prints only when it is whole),
+  `docs/studies/slice-s1.md`, `docs/studies/slice-pagination-numbers.md`.
   Code: `backend/app/composition/intent/` (`contract`, `pagination`, `geometry`, `plan`,
   `ledger`, `report`, `gate`), `scripts/slice/` (`build.py`, `probe-dom.mjs`,
   `shoot-pages.mjs`, `manifest.py`, `surface/`).

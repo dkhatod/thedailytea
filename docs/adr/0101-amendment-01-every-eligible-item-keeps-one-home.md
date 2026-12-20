@@ -40,7 +40,8 @@ edition, not a duplicate-all index. No cross-source story or event synthesis is 
   rows with a count. Prefer individual rows for this PR. A grouping hint may affect presentation
   only when every member remains identifiable and individually actionable.
 - Same-series episodes or versions keep a visible discriminator from supported facts (episode,
-  season, date, edition or version). Never deduplicate by title or summary.
+  season, date, edition or version). Never deduplicate by title or summary, and never silently
+  skip by `series_id`.
 - More continues by measured capacity until its residual is exhausted. A finite page capacity
   may continue the back on another page; it never drops a row for a count cap, and no empty tail
   page is left.

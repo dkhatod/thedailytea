@@ -113,7 +113,7 @@ def test_the_whole_path_reader_prints_its_count(check: Any) -> None:
 #: accepted decisions stay, the files they measured are gone. A number, not a recount, because a
 #: pin that recomputes itself pins nothing: a lane that adds a phantom path and its licence in
 #: one commit leaves every other test in this file green.
-LEDGER_LENGTH = 85
+LEDGER_LENGTH = 19
 
 
 def test_the_ledger_length_is_pinned(check: Any) -> None:

@@ -1,12 +1,4 @@
-/**
- * Facets the page draws, and the envelope view the edition fixtures still need.
- *
- * A real read carries `facets` (ADR-0039 §4; `TASK-DK0092`). The stored
- * editions in `server/fixtures` and the tests written against them are JSON,
- * so most have none; `facetsOf` builds the same view from the envelope fields
- * they do carry. That fallback adds no per-type rule — an article is the only
- * shape those fixtures have — so it cannot drift from the adapters.
- */
+// why: facetsOf falls back to the fixture envelope shape without adding a per-type rule · ADR-0093
 import type { EditionItem, Facets } from '../layout/types';
 
 export function facetsOf(item: EditionItem): Facets {
