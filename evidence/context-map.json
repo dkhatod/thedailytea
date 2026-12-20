@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 242,
     "adr_unreachable": 188,
-    "documents": 715,
+    "documents": 716,
     "markdown_links": 395,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 331
+      "other": 332
     },
-    "orphan_bytes": 5077518,
-    "orphan_docs": 561,
+    "orphan_bytes": 5087733,
+    "orphan_docs": 562,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1010,6 +1010,7 @@
       "evidence/worklogs/lanes/docstring-union.md",
       "evidence/worklogs/lanes/dx-lake-run-cache-1.md",
       "evidence/worklogs/lanes/dx-lake-run-cache-pass2.md",
+      "evidence/worklogs/lanes/dx-visibility-fixture-helper-1.md",
       "evidence/worklogs/lanes/edition-api-leak-1.md",
       "evidence/worklogs/lanes/empty-owner.md",
       "evidence/worklogs/lanes/escape-at-landing-pass2.md",
