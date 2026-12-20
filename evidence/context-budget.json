@@ -141,9 +141,9 @@
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 543,
+      "files": 544,
       "id": "L4",
-      "measured_bytes": 5044325,
+      "measured_bytes": 5055915,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -189,9 +189,9 @@
       "adr_orphans": 119,
       "adr_readme_links": 0,
       "adr_total": 182,
-      "documents": 698,
-      "orphan_bytes": 5151616,
-      "orphan_docs": 552,
+      "documents": 699,
+      "orphan_bytes": 5163206,
+      "orphan_docs": 553,
       "reachable_from_entries": 130
     },
     "read_cut": {
@@ -214,9 +214,9 @@
       "T2": 44899,
       "T3": 47340
     },
-    "tracked_doc_bytes": 7025086,
-    "tracked_doc_files": 698,
-    "unverified_pages": 682,
+    "tracked_doc_bytes": 7036676,
+    "tracked_doc_files": 699,
+    "unverified_pages": 683,
     "verified_pages": 16
   },
   "tasks": [
@@ -409,10 +409,10 @@
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 7025086,
-    "files": 698,
-    "lines": 92182,
-    "present_files": 698
+    "bytes": 7036676,
+    "files": 699,
+    "lines": 92270,
+    "present_files": 699
   },
   "violations": [
     "L3 15 of 89 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/connect-spotify.md, docs/curated-edition-page-kit.md)",
