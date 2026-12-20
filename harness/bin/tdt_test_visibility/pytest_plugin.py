@@ -278,6 +278,9 @@ def pytest_configure(config: Any) -> None:
     binding_id = os.environ.get("TDTOBS_BINDING_ID")
     if not (run_dir and run_id and binding_id):
         return
+    workerinput = getattr(config, "workerinput", None)
+    if workerinput is None and bool(getattr(getattr(config, "option", None), "numprocesses", None)):
+        return
     events_path = Path(run_dir) / "events.jsonl"
     writer = EventWriter(
         events_path,
@@ -289,17 +292,8 @@ def pytest_configure(config: Any) -> None:
     )
     collector = None
     if coverage_requested():
-        workerinput = getattr(config, "workerinput", None)
-        # The xdist master receives logstart hooks for remote reports but
-        # executes no test code; collecting there would trace the
-        # controller itself. Workers carry workerinput, a plain run has
-        # no numprocesses, and only an xdist master has both absences.
-        is_xdist_master = workerinput is None and bool(
-            getattr(getattr(config, "option", None), "numprocesses", None)
-        )
-        if not is_xdist_master:
-            worker = workerinput.get("workerid", "master") if workerinput else "master"
-            collector = CoverageCollector(Path(run_dir), str(worker))
+        worker = workerinput.get("workerid", "master") if workerinput else "master"
+        collector = CoverageCollector(Path(run_dir), str(worker))
     plugin = VisibilityPlugin(config, writer, coverage_collector=collector)
     config.pluginmanager.register(plugin, "tdt_test_visibility_plugin")
     _registered_plugin = plugin
