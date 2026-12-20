@@ -464,6 +464,44 @@
       "path": "backend/tests/test_curated_real_pictures.py",
       "why": "Conflict resolved keeping the pass2 body and probes import (app.curated.probes.review), replacing the old dev.review line.",
       "date": "2026-12-19"
+    },
+    {
+      "branch": "lane/curated-band-gap-fill-1-pass3",
+      "path": "backend/tests/page_compositions_baseline.json",
+      "hunk": 1,
+      "why": "Conflict resolved to one tracked baseline writer (backend/tests/page_compositions_baseline.py) and a baseline re-measured on the combined watching-native-title + band-gap material; the lane's pre-watching baseline blob is superseded by the merged-tree oracle pins.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-band-gap-fill-1-pass3",
+      "path": "backend/tests/test_curated_page_compositions.py",
+      "hunk": 1,
+      "why": "Single baseline writer: the test imports tests.page_compositions_baseline (backend/tests/page_compositions_baseline.py); the lane's duplicate scripts.page_compositions_baseline module was removed in the merge resolution, so its import hunk is intentionally absent.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-band-gap-fill-1-pass3",
+      "path": "backend/app/curated/flow/pages/page_end.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob fcc1e6e32bbd3342f9ffa7068b491a0861298ad2); flagged removed lines moved or remain elsewhere in the file, not dropped.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/curated-band-gap-fill-1-pass3",
+      "path": "backend/tests/test_curated_edition_shape.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 47479adcee58386fe28cfae854581c06eaf4ea35); flagged punctuation lines ('-' / '+' reformatting) still occur throughout the file.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/page-png-picture-fetch-1-pass3",
+      "path": "scripts/edition_reel/pictures.mjs",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob b236470f0d6fa359938c024f3dc581700fbda396); 'const id = hash(url.href);' is a moved line still present at line 46, so the removed-line check flags its added copy.",
+      "date": "2026-12-20"
+    },
+    {
+      "branch": "lane/page-png-picture-fetch-1-pass3",
+      "path": "scripts/page_png.py",
+      "why": "Line-based false positive: merged file is byte-identical to the lane tip (blob 7bf6ee8f4e6afa38ecf895b7960ac056823c2b51); 'names = picture_names(result[\"bundle\"])' is a moved line still present at line 350, so the removed-line check flags its added copy.",
+      "date": "2026-12-20"
     }
   ]
 }
