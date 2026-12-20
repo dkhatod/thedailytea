@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 701,
+    "documents": 702,
     "markdown_links": 390,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 384
+      "other": 385
     },
-    "orphan_bytes": 5183098,
-    "orphan_docs": 555,
+    "orphan_bytes": 5196946,
+    "orphan_docs": 556,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -896,6 +896,7 @@
       "evidence/worklogs/lanes/ci-owner-tests-red.md",
       "evidence/worklogs/lanes/ci-owner-tests-timeout-1.md",
       "evidence/worklogs/lanes/ci-red-after-land77-1.md",
+      "evidence/worklogs/lanes/ci-suite-green-stdout-fix-1.md",
       "evidence/worklogs/lanes/ci-walls-baseline-1.md",
       "evidence/worklogs/lanes/comment-gate-pass2.md",
       "evidence/worklogs/lanes/comment-gate.md",
