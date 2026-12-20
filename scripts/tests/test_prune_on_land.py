@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import sys
 from pathlib import Path
@@ -109,9 +110,10 @@ def test_held_and_claimed_paths_survive_prune_on_land(
     lt._git(root, "worktree", "add", "-q", "-b", "lane/claimed", str(claimed), floor)
     ledger = root / ".git" / "tea-lanes"
     ledger.mkdir()
+    started = (dt.datetime.now() - dt.timedelta(minutes=5)).isoformat(timespec="seconds")
     (ledger / "claim.json").write_text(
-        '{"lane": "lane/claimed", "paths": ["a.py"], "started": "2026-12-20T00:00:00", '
-        f'"pid": 999999, "cwd": "{claimed}"}}',
+        f'{{"lane": "lane/claimed", "paths": ["a.py"], "started": "{started}", '
+        f'"pid": {os.getpid()}, "cwd": "{claimed}"}}',
         encoding="utf-8",
     )
     for path in (held, claimed):

@@ -6,6 +6,7 @@ says about ancestry, cleanliness and locks, not what a mock would say.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import sys
@@ -40,6 +41,17 @@ def backdate(path: Path, hours: float = 5.0) -> None:
     os.utime(path, (old, old))
 
 
+def live_claim(lane: str, **extra: object) -> dict[str, object]:
+    row: dict[str, object] = {
+        "lane": lane,
+        "paths": ["a.txt"],
+        "started": (dt.datetime.now() - dt.timedelta(minutes=5)).isoformat(timespec="seconds"),
+        "pid": os.getpid(),
+    }
+    row.update(extra)
+    return row
+
+
 def add_worktree(repo: Path, tmp: Path, name: str, branch: str, *, merged: bool = True) -> Path:
     path = tmp / name
     git(repo, "worktree", "add", "-q", "-b", branch, str(path), BASE)
@@ -56,6 +68,7 @@ def make_fixture(tmp_path: Path) -> tuple[Path, Path, dict[str, Path]]:
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
     (repo / "a.txt").write_text("a\n", encoding="utf-8")
+    (repo / ".gitignore").write_text("ignored-held/\n.env\nharness-local/\n", encoding="utf-8")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "one")
     git(repo, "update-ref", f"refs/remotes/{BASE}", "HEAD")
@@ -278,11 +291,7 @@ def test_a_merged_worktree_with_a_lane_claim_is_kept(
     (ledger / "active.json").write_text(
         json.dumps(
             {
-                "lane": "lane/merged",
-                "paths": ["a.txt"],
-                "started": "2026-12-20T00:00:00",
-                "pid": 999999,
-                "cwd": str(paths["merged"]),
+                **live_claim("lane/merged", cwd=str(paths["merged"])),
             }
         ),
         encoding="utf-8",
@@ -294,6 +303,97 @@ def test_a_merged_worktree_with_a_lane_claim_is_kept(
     capsys.readouterr()
     assert paths["merged"].is_dir()
     assert "lane/merged" in git(repo, "branch", "--format=%(refname:short)")
+
+
+def test_a_claim_in_the_env_ledger_or_without_cwd_protects_its_branch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    ledger = tmp_path / "env-lanes"
+    ledger.mkdir()
+    (ledger / "active.json").write_text(
+        json.dumps(live_claim("lane/merged", cwd=str(paths["merged"]))), encoding="utf-8"
+    )
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(ledger))
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] protected: lane claim" in out
+
+    monkeypatch.delenv("TDTOBS_LANES_DIR")
+    (ledger / "active.json").write_text(json.dumps(live_claim("merged")), encoding="utf-8")
+    monkeypatch.setenv("TDTOBS_LANES_DIR", str(ledger))
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out2 = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] protected: lane claim" in out2
+
+
+def test_a_stale_claim_no_longer_protects_a_merged_worktree(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    ledger = repo / ".git" / "tea-lanes"
+    ledger.mkdir()
+    (ledger / "old.json").write_text(
+        json.dumps(
+            live_claim(
+                "lane/merged",
+                cwd=str(paths["merged"]),
+                started="2020-01-01T00:00:00",
+                pid=999999,
+            )
+        ),
+        encoding="utf-8",
+    )
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in out
+
+
+def test_ignored_held_content_is_refused_but_known_copies_are_not(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    (paths["merged"] / ".env").write_text("SECRET=x\n", encoding="utf-8")
+    (paths["merged"] / "harness-local" / "cache").mkdir(parents=True)
+    (paths["merged"] / "harness-local" / "cache" / "x").write_text("x\n", encoding="utf-8")
+    (paths["merged"] / "ignored-held").mkdir()
+    (paths["merged"] / "ignored-held" / "held.html").write_text("<p>held</p>\n", encoding="utf-8")
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out = capsys.readouterr().out
+    assert f"KEEP {paths['merged']} [lane/merged] dirty:" in out
+    assert "ignored-held" in out
+    assert wp.main(["--apply", "--reviews", str(reviews)], root=repo) == 0
+    capsys.readouterr()
+    assert paths["merged"].is_dir(), "ignored unknown content must survive"
+    assert (paths["merged"] / "ignored-held" / "held.html").read_text() == "<p>held</p>\n"
+    (paths["merged"] / "ignored-held" / "held.html").unlink()
+    (paths["merged"] / "ignored-held").rmdir()
+    backdate(paths["merged"])
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    out2 = capsys.readouterr().out
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in out2
+
+
+def test_render_plan_has_no_applied_label(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, reviews, paths = make_fixture(tmp_path)
+    assert wp.main(["--dry-run", "--reviews", str(reviews)], root=repo) == 0
+    capsys.readouterr()
+    rows, error = wp._rows(
+        repo,
+        base_ref=BASE,
+        reviews_dir=reviews,
+        min_age_minutes=60,
+        now=time.time(),
+    )
+    assert error == ""
+    assert rows is not None
+    with pytest.raises(TypeError):
+        wp.render_plan(rows, applied=True)
+    text = wp.render_plan(rows)
+    assert "PLAN-REMOVE" not in text
+    assert f"REMOVE {paths['merged']} [lane/merged] merged, clean" in text
 
 
 def test_apply_caps_and_logs_the_remaining_eligible_worktrees(

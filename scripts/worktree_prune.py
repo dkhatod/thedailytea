@@ -9,8 +9,9 @@ The planner is pure (`plan`: tables in, decisions out) and the git calls are thi
 removed only when **all** of these hold:
 
 * its branch is an ancestor of the base ref (`origin/land/final5`) - merged, ahead == 0;
-* its tree is clean according to `git status --porcelain` (untracked and modified files both
-  count as dirty, because `git worktree remove` refuses and deletes ignored files only);
+* its tree is clean according to `git status --porcelain --ignored`: untracked and modified
+  files count as dirty, and so does any ignored path outside the shared copies `.worktreeinclude`
+  creates (`.env`, `harness-local/`, `frontend/node_modules`, `.venv`) and Python caches;
 * its branch is not in the protected set (`main`, `master`, `land/final5`, `final5`, the base
   ref's own local branch), and its path is neither the main worktree nor the current worktree nor
   under `/tmp/pi-bg` or `/tmp/wt-lf`;
@@ -30,8 +31,10 @@ unmerged branch is kept whether or not its worktree is dirty; remote branches ar
 a missing worktree directory is named and left for `git worktree prune`; review verdict files are
 read from the freshest `harness-local/agent-workflow/reviews` among the worktrees (or
 `--reviews DIR`), and a malformed
-JSON row there is silently skipped; and a worktree older than the age window whose lane is still
-alive on an already-merged branch is indistinguishable from litter.
+JSON row there is silently skipped; ignored content inside the allowed shared copies is removed
+with the worktree, so held material belongs in a protected root or tracked paths; and a worktree
+older than the age window whose lane is still alive on an already-merged branch is
+indistinguishable from litter.
 """
 
 from __future__ import annotations
@@ -47,9 +50,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _path in (str(ROOT), str(ROOT / "scripts")):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
+import lanes_ledger  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
 
 BASE_REF = "origin/land/final5"
@@ -79,6 +84,10 @@ REVIEW_VERDICTS = frozenset({"trustworthy", "trustworthy with the stated gap"})
 MIN_AGE_MINUTES = 120.0
 DEFAULT_CAP = 3
 GIT_TIMEOUT = 60.0
+KNOWN_IGNORED_ROOTS = frozenset(
+    {".env", ".venv", "harness-local", "frontend/node_modules", "node_modules"}
+)
+KNOWN_IGNORED_DIRS = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
 
 
 @dataclass(frozen=True)
@@ -126,33 +135,24 @@ def _git(cwd: Path, *args: str, timeout: float = GIT_TIMEOUT) -> proc.Ran:
     return proc.run(("git", "-C", str(cwd), *args), timeout=timeout)
 
 
-def claimed_paths(repo: Path) -> tuple[str, ...]:
-    """Every cwd named by a claim row in this clone's shared lane ledger."""
-    common = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if common.code != 0:
-        return ()
-    folder = Path(common.stdout.strip()) / "tea-lanes"
-    if not folder.is_dir():
-        return ()
-    found: list[str] = []
-    for path in sorted(folder.glob("*.json")):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        cwd = data.get("cwd") if isinstance(data, dict) else None
-        if isinstance(cwd, str) and cwd and cwd not in found:
-            found.append(cwd)
-    return tuple(found)
+def _known_ignored(path: str) -> bool:
+    normalized = path.strip().strip('"').rstrip("/")
+    if normalized in KNOWN_IGNORED_ROOTS:
+        return True
+    return any(part in KNOWN_IGNORED_DIRS for part in Path(normalized).parts)
 
 
 def _status(cwd: str) -> tuple[str, ...] | None:
-    """`git status --porcelain` lines for one worktree, or None when git could not answer."""
+    """Status lines for one worktree, or None when git could not answer."""
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
-    ran = proc.run(("git", "-C", cwd, "status", "--porcelain"), env=env, timeout=30.0)
+    ran = proc.run(("git", "-C", cwd, "status", "--porcelain", "--ignored"), env=env, timeout=30.0)
     if ran.code != 0:
         return None
-    return tuple(line for line in ran.stdout.splitlines() if line.strip())
+    return tuple(
+        line
+        for line in ran.stdout.splitlines()
+        if line.strip() and not (line.startswith("!! ") and _known_ignored(line[3:]))
+    )
 
 
 def read_worktrees(repo: Path) -> tuple[Worktree, ...]:
@@ -318,6 +318,7 @@ def plan(
     protected_branches: frozenset[str] = PROTECTED_BRANCHES,
     protected_paths: Sequence[str] = PROTECTED_PATHS,
     claimed_paths: Sequence[str] = (),
+    claimed_branches: Sequence[str] = (),
 ) -> tuple[Row, ...]:
     """The pure planner: worktrees + branch states + measurements -> one row each."""
     main_real = os.path.realpath(main_path)
@@ -347,7 +348,7 @@ def plan(
         elif any(
             path_real == claimed or claimed.startswith(path_real + os.sep)
             for claimed in claimed_real
-        ):
+        ) or (branch and _claimed_branch(branch, claimed_branches)):
             reason = "protected: lane claim"
         elif not wt.exists:
             reason = "missing directory (left for git worktree prune)"
@@ -394,6 +395,14 @@ def plan(
     return tuple(rows)
 
 
+def _claimed_branch(branch: str, claimed_branches: Sequence[str]) -> bool:
+    for claimed in claimed_branches:
+        bare = claimed.removeprefix("lane/")
+        if branch in (claimed, bare, f"lane/{claimed}"):
+            return True
+    return False
+
+
 def _local_base(base_ref: str = BASE_REF) -> str:
     """`origin/land/final5` -> `land/final5`, the local integration branch to protect."""
     return base_ref.split("/", 1)[1] if "/" in base_ref else base_ref
@@ -423,8 +432,8 @@ def render_view(rows: Sequence[Row]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_plan(rows: Sequence[Row], *, applied: bool = False, cap: int = DEFAULT_CAP) -> str:
-    """The prune plan: one REMOVE/KEEP (or applied result) line per worktree."""
+def render_plan(rows: Sequence[Row], *, cap: int = DEFAULT_CAP) -> str:
+    """The prune plan: one REMOVE/KEEP line per worktree."""
     remove = [row for row in rows if row.action == "prune"]
     keep = [row for row in rows if row.action == "keep"]
     over = max(0, len(remove) - cap)
@@ -439,8 +448,7 @@ def render_plan(rows: Sequence[Row], *, applied: bool = False, cap: int = DEFAUL
         if seen >= cap:
             lines.append(f"CAPPED {row.path} [{label}] eligible, over cap {cap}")
         else:
-            verb = "REMOVE" if not applied else "PLAN-REMOVE"
-            lines.append(f"{verb} {row.path} [{label}] {row.reason}")
+            lines.append(f"REMOVE {row.path} [{label}] {row.reason}")
         seen += 1
     return "\n".join(lines) + "\n"
 
@@ -500,6 +508,7 @@ def _rows(
         if wt.exists and wt.branch and wt.branch in branches and branches[wt.branch].ahead == 0
     ]
     dirty = measure_dirty(candidates)
+    claimed_paths, claimed_branches = lanes_ledger.live_holders(repo)
     rows = plan(
         worktrees,
         branches,
@@ -510,7 +519,8 @@ def _rows(
         now=now,
         min_age_minutes=min_age_minutes,
         protected_paths=protected_paths,
-        claimed_paths=claimed_paths(repo),
+        claimed_paths=claimed_paths,
+        claimed_branches=claimed_branches,
     )
     return rows, ""
 
