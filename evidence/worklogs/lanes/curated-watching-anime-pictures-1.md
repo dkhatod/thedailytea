@@ -115,7 +115,9 @@ were sparse Watching pages (they were the 3-page Anime digest plus From More).
 
 ## 5. What I could not find
 
-No human art judgement of the rendered pages: the outside judge is tests + plan geometry + PNG render tally
+The corpus-wide band-hole test `test_curated_spine.py::test_the_corpus_pages_have_no_band_hole_over_the_limit`
+was not completed (it composes every real day; stopped after >8 min, deselected from the owning batch of 113
+passed). No human art judgement of the rendered pages: the outside judge is tests + plan geometry + PNG render tally
 (0 broken), not a person beside the previous design; docs decisions entries remain **Provisional** for that
 judgement. The phone wall prints 4 large covers + 11 strip thumbnails (all 15 pictures drawn; 20x28 px
 thumbs); if the art reviewer wants larger covers, the wall row's floor/strip/pages are style data. The
@@ -159,9 +161,12 @@ measured path keeps the fallback in style rows.
   ANIME/WATCHING/YOUTUBE/YOUTUBE; phone desks likewise; red before fix 4 failed 51.71 s.
 - Preview finding 2 (evidenced, preview b3e8f25b0 compose): phone p53-55 3 digest pages; p55 has
   `From More · 5` and 5 repeated exact titles across 10 distinct IDs; our branch p53 15 covers, no repeats.
-- Tests (evidenced): `test_curated_watch_anime_pictures.py` 18 passed 74.65 s; mutations earlier 2/2 red;
-  `watch_program` 7 passed; prior batch 65+7 passed; page_hashes 6/6; baseline 36/38 pages byte-identical;
-  render 32.0 s + 32.3 s pictures 15/15,2/2,6/6,8/8 and 15/15,1/1,1/1,4/4,8/8 drawn 0 broken.
+- Tests (evidenced): `test_curated_watch_anime_pictures.py` 18 passed 74.65 s; focused owning batch
+  (watch/anime/page_parts/watching_aired/desk_page_content/desk_paper_truth/desk_truth/spine unit/phone
+  linearises) 113 passed 575.06 s, 1 deselected (`test_curated_spine.py::test_the_corpus_pages_have_no_band
+  _hole_over_the_limit`, composes every real day; stopped after >8 min as honest gap); mutations earlier 2/2
+  red; `watch_program` 7 passed; page_hashes 6/6; baseline 36/38 pages byte-identical; render 32.0 s + 32.3 s
+  pictures 15/15,2/2,6/6,8/8 and 15/15,1/1,1/1,4/4,8/8 drawn 0 broken.
 - Time lost to the prior network EPIPE and redo: unevidenced ~10 min; current structural split + lint fix:
   evidenced ~4 min; preview worktree probe: evidenced ~20 s.
 
