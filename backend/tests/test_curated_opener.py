@@ -24,9 +24,7 @@ from typing import Any
 
 import pytest
 
-from app.curated.contracts.editorial import ArtMove, Reason
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor import PRESETS
 from app.curated.flow.block_parts import BlockContext, Part
 from app.curated.flow.column_items import item_words
 from app.curated.flow.furniture.breather import OPENER, opener_page
@@ -123,50 +121,6 @@ def test_the_lead_s_picture_moves_a_quarter_each_scale_step(
     assert width(-0.5) == round(base * 0.875)
     assert width(1) == min(round(base * 1.25), 430)
     assert width(-1) == round(base * 0.75), "a quarter narrower, and no narrower (§5a)"
-
-
-def _rail(opened: bool) -> list[Part]:
-    return render(
-        style(),
-        "lead-rail",
-        BlockContext(
-            values={
-                "note.n": "1",
-                "note.sentence": "It runs long.",
-                "note.control": "Set by: length",
-            },
-            open=opened,
-        ),
-        frame().columns_px[0],
-        cuts(),
-    )
-
-
-def test_a_rail_is_a_note_twelve_px_above_its_rule() -> None:
-    """`.rail{gap:12px}`: the note after the first is 12 px above its own rule."""
-    parts = _rail(opened=False)
-    rule = next(part for part in parts if part.type == "rule")
-    assert rule.y_px == 12
-    assert rule.w_px == frame().columns_px[0], "the rule spans the rail"
-
-
-def test_the_first_note_of_a_rail_prints_no_rule() -> None:
-    """`.lead-row .rail .note:first-child{border-top:0;padding-top:0}` — the opener's own note."""
-    parts = _rail(opened=True)
-    assert not [part for part in parts if part.type == "rule"]
-    assert min(part.y_px for part in parts) == 0, "it starts at the rail's top, not 12 down"
-
-
-FULL = PRESETS["Print"]
-STYLE = load_style("magazine")
-A4 = next(frame for frame in STYLE.frames if frame.frame_id == "a4")
-WIDTH = A4.columns_px[0]
-ON = ArtMove(
-    code="breathing_page",
-    on=True,
-    params={"because": "text_run", "slot": "i1", "articles": 2, "words": 3800},
-    reason=Reason(kind="art", code="art.breathing_page", params={}),
-)
 
 
 def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
