@@ -392,7 +392,16 @@ def receipt_refusal(receipt: Mapping[str, Any], root: Path) -> str:
         if not required:
             continue
         value = statuses[row.id]
-        if value.get("state") != lo.PASSED:
+        receipt_corpus = receipt.get("corpus_skipped")
+        fresh_clone_corpus = (
+            row.required_when == "corpus"
+            and value.get("state") == lo.UNKNOWN
+            and value.get("blocking") is False
+            and isinstance(receipt_corpus, int)
+            and not isinstance(receipt_corpus, bool)
+            and str(value.get("why") or "").startswith(lo.NOT_MEASURED_HERE)
+        )
+        if value.get("state") != lo.PASSED and not fresh_clone_corpus:
             return (
                 f"required obligation {row.id!r} ({row.invoker}) is {value.get('state')}"
                 f" ({value.get('why')}): a green receipt cannot carry a blocking obligation"

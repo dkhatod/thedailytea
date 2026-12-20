@@ -341,7 +341,7 @@ def test_suite_check_names_corpus_skips_and_accepts_a_fresh_clone_receipt_with_c
                 **good,
                 "digest": land_check.tree_digest(present),
                 "sha": land_check.head_sha(present),
-                "obligations": _obligations(present, corpus=True),
+                "obligations": _obligations(present, corpus=False),
             }
         ),
         encoding="utf-8",
