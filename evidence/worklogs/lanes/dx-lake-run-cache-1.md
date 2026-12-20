@@ -54,7 +54,7 @@ Fingerprint `env_snapshots` without `extra` (hostname/cwd differ across worktree
 - Second sample (sha 70811c83d3ba): 2 files, 49 nodeids, prior 226,931.9 ms (evidenced: same query).
 - `pytest --collect-only` one small file: 0.66 s (evidenced: timed command).
 - Red-first tests: 14 new tests pass; 40 with existing verify_changed tests; mutation proofs fail/revert green (evidenced: pytest output).
-- Full `verify_changed --base 9b62c56b7`: static green for 4 files; selected 33 files, 409 passed, 8 failed in 328.1 s. The 8 are derived-pin failures (`test_size_pins` PINNED_ROWS_50 drift, 4 `test_tip_audit`/`test_wall_signal` stale walls, `test_land_precheck` derived pins), not cache logic; rederive/refresh at land owns them (evidenced: /tmp/dxcache-vc.log tail).
+- Full `verify_changed --base 9b62c56b7`: static green for 4 files; selected 33 files, 409 passed, 8 failed in 328.1 s. After `scripts/rederive.py` + commit `baad78d0c`, `test_size_pins` + `test_land_precheck` + `test_projection_census` are 12/12 green; the remaining 6 failures are stale wall stamps (`test_tip_audit` ×4, `test_wall_signal` ×2) needing `make walls-refresh`/rederive at land (383.8 s measured refresh, plan #7 owner) — not cache logic.
 
 ## 10. Tools I did not use, and why
 make explain — not_used (brief named files); make cost — not_used; make verdict — not_run (no merge gate in a lane); make lanes — not_used (single lane); none needed inside the kit — used read-only lake SQL directly because no report answers a cache-hit query (plan #8 gap).
