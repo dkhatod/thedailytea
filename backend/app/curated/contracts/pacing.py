@@ -48,6 +48,17 @@ def rest_still_rank(item_id: str, item: ItemFacts) -> tuple[int, float, str] | N
         if shape is not None and shape.aspect is not None
         else capacity.px_w / capacity.px_h
         if capacity.px_w and capacity.px_h
-        else 0.0
+        else _aspect_label(capacity.aspect_label)
     )
     return ((capacity.px_w or 0) * (capacity.px_h or 0), aspect, item_id)
+
+
+def _aspect_label(label: str | None) -> float:
+    text = (label or "").replace(" ", "")
+    if ":" not in text:
+        return 0.0
+    width, _, height = text.partition(":")
+    try:
+        return float(width) / float(height) if float(height) else 0.0
+    except ValueError:
+        return 0.0

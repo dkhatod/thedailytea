@@ -20,6 +20,10 @@ def _desk_booked(desk: DeskPlan) -> set[str]:
     return {*desk.features, *desk.briefs, *desk.rows}
 
 
+def _desk_owned(desk: DeskPlan) -> set[str]:
+    return {*desk.item_ids, *_desk_booked(desk)}
+
+
 def _first_dense_pair(plan: EditorialPlan) -> tuple[DeskPlan, DeskPlan] | None:
     for left, right in pairwise(plan.desks):
         if _desk_counts(left) >= DENSE_SECTION_ITEMS and _desk_counts(right) >= DENSE_SECTION_ITEMS:
@@ -41,7 +45,7 @@ def _valid_rows_pair(desks: Sequence[DeskPlan], left: DeskPlan, right: DeskPlan)
 def _desk_assignments(plan: EditorialPlan) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for desk in plan.desks:
-        for item_id in _desk_booked(desk):
+        for item_id in _desk_owned(desk):
             found.setdefault(item_id, set()).add(desk.desk_id)
     return found
 

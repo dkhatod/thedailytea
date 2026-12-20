@@ -57,10 +57,14 @@ def _desk_booked(desk: DeskPlan) -> set[str]:
     return {*desk.features, *desk.briefs, *desk.rows}
 
 
+def _desk_owned(desk: DeskPlan) -> set[str]:
+    return {*desk.item_ids, *_desk_booked(desk)}
+
+
 def _desk_assignments(plan: EditorialPlan) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for desk in plan.desks:
-        for item_id in _desk_booked(desk):
+        for item_id in _desk_owned(desk):
             found.setdefault(item_id, set()).add(desk.desk_id)
     return found
 
@@ -126,7 +130,7 @@ def _run_sound(run: TextRun, facts: Mapping[str, ItemFacts]) -> bool:
     return sum(_item_body_words(facts[item_id]) for item_id in run.ids) == run.words
 
 
-def _primary_ids(section: Section) -> set[str]:
+def _section_primary_ids(section: Section) -> set[str]:
     if section.section_id in ("more", "colophon"):
         return set()
     found = {str(item_id) for item_id in section.features if item_id}
@@ -139,6 +143,48 @@ def _primary_ids(section: Section) -> set[str]:
             if part_id:
                 found.add(str(part_id))
     return found
+
+
+def _primary_homes(sections: Sequence[Section]) -> dict[str, set[str | None]]:
+    homes: dict[str, set[str | None]] = {}
+    for section in sections:
+        for item_id in _section_primary_ids(section):
+            homes.setdefault(item_id, set()).add(section.desk_id)
+    return homes
+
+
+def _rows_seam(
+    sections: Sequence[Section],
+    plan: EditorialPlan,
+    left: DeskPlan,
+    right: DeskPlan,
+    left_span: tuple[int, int],
+    right_span: tuple[int, int],
+) -> tuple[set[str], set[str], list[str], bool]:
+    assigned = _desk_assignments(plan)
+    homes = _primary_homes(sections)
+    own: list[set[str]] = []
+    clean = True
+    for desk_id, span in ((left.desk_id, left_span), (right.desk_id, right_span)):
+        start, end = span
+        found: set[str] = set()
+        for section in sections[start : end + 1]:
+            for item_id in _section_primary_ids(section):
+                if assigned.get(item_id) != {desk_id}:
+                    clean = False
+                    continue
+                found.add(item_id)
+                if homes.get(item_id) != {desk_id}:
+                    clean = False
+        own.append(found)
+    left_ids, right_ids = own
+    eligible = [
+        item_id
+        for item_id in _rows_eligible(plan, left, right, plan.text_run)
+        if (assigned.get(item_id) == {left.desk_id} and item_id in left_ids)
+        or (assigned.get(item_id) == {right.desk_id} and item_id in right_ids)
+    ]
+    return left_ids, right_ids, eligible, clean
 
 
 def _desk_span(sections: Sequence[Section], desk_id: str) -> tuple[int, int] | None:

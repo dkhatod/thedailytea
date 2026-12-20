@@ -16,7 +16,6 @@ from ..column_items import block_item, item_words, picture_aspect
 from ..columns import Item
 from ..section_types import Built, Section, Sections
 from .breather_evidence import (
-    _desk_assignments,
     _desk_counts,
     _desk_span,
     _head_offer,
@@ -25,11 +24,10 @@ from .breather_evidence import (
     _param_uint,
     _picture_keys,
     _place_after,
-    _primary_ids,
     _printed_body_words,
     _reason,
     _refusal,
-    _rows_eligible,
+    _rows_seam,
     _run_sound,
     _text_prefix,
     _unprinted,
@@ -224,16 +222,13 @@ def _rows_arc(
     right_span = _desk_span(sections, right.desk_id)
     if left_span is None or right_span is None:
         return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
-    left_start, left_end = left_span
-    right_start, right_end = right_span
+    _, left_end = left_span
+    right_start, _ = right_span
     if right_start != left_end + 1:
         return _refusal(state, sections, "lost_neighbor", because="rows", slot=slot, available=0)
-    left_ids: set[str] = set()
-    for section in sections[left_start : left_end + 1]:
-        left_ids |= _primary_ids(section)
-    right_ids: set[str] = set()
-    for section in sections[right_start : right_end + 1]:
-        right_ids |= _primary_ids(section)
+    left_ids, right_ids, eligible, clean = _rows_seam(
+        sections, state.plan, left, right, left_span, right_span
+    )
     if len(left_ids) < DENSE_SECTION_ITEMS or len(right_ids) < DENSE_SECTION_ITEMS:
         return _refusal(
             state,
@@ -244,16 +239,17 @@ def _rows_arc(
             before=len(left_ids),
             after=len(right_ids),
         )
-    assigned = _desk_assignments(state.plan)
-    eligible: list[str] = []
-    for item_id in _rows_eligible(state.plan, left, right, state.plan.text_run):
-        owners = assigned.get(item_id, set())
-        if len(owners) != 1:
-            continue
-        owner = next(iter(owners))
-        span_ids = left_ids if owner == left.desk_id else right_ids
-        if item_id in span_ids:
-            eligible.append(item_id)
+    if not clean:
+        return _refusal(
+            state,
+            sections,
+            "lost_neighbor",
+            because="rows",
+            slot=slot,
+            before=len(left_ids),
+            after=len(right_ids),
+            available=0,
+        )
     lawful, _blocked = _offers(eligible, state.facts)
     remaining = _unprinted(lawful, state.facts, _picture_keys(sections, state.drawn))
     if not remaining:
