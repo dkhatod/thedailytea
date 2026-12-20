@@ -1918,7 +1918,7 @@
     "reviews",
     "tip_stamps"
    ],
-   "lines": 417,
+   "lines": 436,
    "tool": "",
    "cls": "view",
    "why": "the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures)"
@@ -3366,7 +3366,7 @@
    "renderer": 36,
    "printer": 62
   },
-  "orphan_lines": 45317,
+  "orphan_lines": 45336,
   "views_without_ir": 0
  }
 }
