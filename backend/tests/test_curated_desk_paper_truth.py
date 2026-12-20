@@ -85,9 +85,10 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     slack = sum(one.slack_px for one in paper.pages)
     assert slack == 2657 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
     assert max(one.slack_px for one in paper.pages) == 596
-    chosen = next(one for one in paper.findings if one.code == "layout.arrangement.chosen")
-    assert "news@briefing_lead" in chosen.params["name"], chosen.params["name"]
-    assert "news@crowned_cast" not in chosen.params["name"], chosen.params["name"]
+    chosen = next(one for one in paper.findings if one.code == "arrangement.chosen")
+    name = str(chosen.params["name"])
+    assert "news@briefing_lead" in name, name
+    assert "news@crowned_cast" not in name, name
     assert not [one for one in paper.findings if one.code == "layout.desk_crowned"]
     p23 = next(one for one in paper.pages if one.n == 23)
     assert p23.slack_px == 18 and _band_ids(p23), (p23.slack_px, _band_ids(p23))
@@ -121,7 +122,9 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     assert warm_page.slack_px <= 60, warm_page.slack_px
     assert not once(Context.of(warm, plan, by_id, STYLE)), "the warm pass prints each story once"
     wide = _station_frame("fullstory-2026-11-16", "a4")
-    wide_bands = [(one.n, one.slack_px, len(_band_ids(one))) for one in wide.pages if _band_ids(one)]
+    wide_bands = [
+        (one.n, one.slack_px, len(_band_ids(one))) for one in wide.pages if _band_ids(one)
+    ]
     assert wide_bands == [(11, 18, 2)], wide_bands
     assert len(wide.pages) == 22, len(wide.pages)
     assert sum(one.slack_px for one in wide.pages) == 1304
