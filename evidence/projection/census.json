@@ -1781,7 +1781,8 @@
     "verdict"
    ],
    "importers": [
-    "scripts/quick_affected.py"
+    "scripts/quick_affected.py",
+    "scripts/review_verdict.py"
    ],
    "ir": [
     "escalation",
@@ -1884,6 +1885,7 @@
    "importers": [
     "scripts/claim_kit.py",
     "scripts/quick_affected.py",
+    "scripts/review_verdict.py",
     "scripts/verdict.py",
     "scripts/verdict_lake.py",
     "scripts/verdict_sources.py",
@@ -3277,7 +3279,7 @@
  },
  "flags": {
   "json": 29,
-  "brief": 0
+  "brief": 1
  },
  "byte_baselines": {
   "selftest brief": {

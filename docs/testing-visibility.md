@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-18
+verified: 2026-12-20
 ---
 
 # Test visibility — query the lake before rerunning suites
@@ -74,6 +74,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 | Tests for a diff (shadow) | `$OBS affected --base <ref> --json` |
 | What did my selection cost? | `$OBS report selection-cost` — per `verify-changed` `selection_runs` row joined to its observed test-bearing run's results: selected files/tests, selected ms vs the run's test ms, share, worst 3 files, pr; a row with no test-bearing run is shown *not measured* |
 | Did the landing's selection miss a failure? | `make escape-rate` — per recorded selection: not-selected failure pairs (escaped / excused / pre-existing) and the over-selection against the `land-suite` truth run at its sha (§4) |
+| Reviewer evidence brief at a lane sha/base | `uv run python scripts/review_verdict.py --brief <sha> --base <base>` — read-only lake+git brief: `TRUSTED` vs `PARTIAL`/`UNKNOWN` runs at the sha/content, env fingerprint, owner-test nodeids outcomes, gaps, and the exact observed backfill command; never 0 or trusted for missing data |
 | Ad-hoc question | `$OBS sql "<SELECT …>"` |
 | One pytest selection: one line, its exit, a lake row | `make tests FILES="a.py b.py" [WHY="…"] [MEM=4000]` — refuses an unexplained `--deselect`, prices the cap, folds a `receipt` row (§2c) |
 | Backfill / merge a lake | `$OBS ingest` / `$OBS ingest --from <path>` |

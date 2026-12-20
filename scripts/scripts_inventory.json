@@ -4088,7 +4088,7 @@
     "review_verdict": {
       "role": "library",
       "owner": "harness",
-      "lines": 207,
+      "lines": 622,
       "callers": {
         "make": [],
         "scripts": [
@@ -4096,11 +4096,13 @@
           "scripts/land_train.py"
         ],
         "tests": [
+          "scripts/tests/test_review_brief.py",
           "scripts/tests/test_review_verdict.py"
         ],
         "docs": [
           "docs/harness/HOWTO-tooling.md",
-          "docs/harness/REVIEW.md"
+          "docs/harness/REVIEW.md",
+          "docs/testing-visibility.md"
         ],
         "ci": []
       },
@@ -5194,7 +5196,8 @@
           "verdict"
         ],
         "scripts": [
-          "scripts/quick_affected.py"
+          "scripts/quick_affected.py",
+          "scripts/review_verdict.py"
         ],
         "tests": [
           "scripts/tests/test_quarantine.py",
@@ -5291,9 +5294,11 @@
       "callers": {
         "make": [],
         "scripts": [
+          "scripts/review_verdict.py",
           "scripts/verdict.py"
         ],
         "tests": [
+          "scripts/tests/test_review_brief.py",
           "scripts/tests/test_verdict.py",
           "scripts/tests/test_verdict_join.py"
         ],
@@ -5304,7 +5309,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_verdict_join.py"
+        "via": "import from scripts/review_verdict.py"
       },
       "last_change": "2026-12-16"
     },
@@ -5320,6 +5325,7 @@
           "scripts/land_train.py",
           "scripts/ops_queue.py",
           "scripts/quick.py",
+          "scripts/review_verdict.py",
           "scripts/sabotage_catalogue.py",
           "scripts/static_delta.py",
           "scripts/verdict.py",
@@ -5481,12 +5487,14 @@
         "scripts": [
           "scripts/claim_kit.py",
           "scripts/quick_affected.py",
+          "scripts/review_verdict.py",
           "scripts/verdict.py",
           "scripts/verdict_lake.py",
           "scripts/verdict_sources.py",
           "scripts/verify_commit.py"
         ],
         "tests": [
+          "scripts/tests/test_review_brief.py",
           "scripts/tests/test_verdict_end_to_end.py",
           "scripts/tests/test_verify_commit.py",
           "scripts/tests/test_verify_tally.py"

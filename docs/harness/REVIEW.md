@@ -101,6 +101,33 @@ was earned, or that `sha` names the reviewed tip — that is `scripts/reviews.py
 and it reads `git diff <base>..HEAD` only, so uncommitted or untracked code in the working tree
 does not trigger it (the pins stage refuses a dirty tree, but it runs after the review check).
 
+## Before the diff: the reviewer's lake brief
+
+A reviewer reads what the lake already proved at the lane sha before paying for heavy tests:
+
+```sh
+uv run python scripts/review_verdict.py --brief <reviewed-tip> --base <base>
+```
+
+It is read-only (no tests run) and reuses the merge gate's content join (ADR-0192) and owner-test
+mapping. It prints: runs at the reviewed sha or matching content with `TRUSTED` / `PARTIAL` /
+`UNKNOWN`; the expected and recorded env fingerprint/scope; owner-test nodeids with passed,
+failed and skipped outcomes; coverage/could-not-check gaps; and the exact observed command to
+backfill a missing test. `TRUSTED` requires a whole-change content proof (clean at the sha, or a
+dirty run whose recorded worktree blobs match every changed path), a recorded env that matches
+the current env, and a non-receipt run: a wrong sha/content, missing or mismatched env, dirty run
+without recorded blobs, killed run and receipt table are `UNKNOWN` or `PARTIAL`, never green.
+A missing lake or unresolved sha/base exits 2 and says `UNKNOWN`; an empty lake says no trusted
+suite run, never `0` passed.
+
+How a reviewer uses it: cite only `TRUSTED` rows instead of rerunning their command; put each
+`## Could not check / gaps` line that blocks a claim in the verdict JSON's `could_not_check`
+(or `gap`); run the `## Must run fresh` backfill command from a clean worktree at the reviewed
+sha (`TDTOBS_TESTS_OBSERVE=verify-changed make tests FILES="..."` lands test-bearing rows in the
+lake). A module with no owner test needs a test written that names it. The brief searches the
+reviewed sha and the newest 32 lake shas; other history is not searched, receipts carry no
+per-test rows, and the brief makes no judgement about whether the code is right.
+
 ## Where it plugs into the flow
 
 | gate | rule |
