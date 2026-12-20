@@ -23,7 +23,7 @@ from app.curated.flow import compose
 from app.curated.probes.review import CORPUS
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit, edition, facts
-from tests.curated_stories_phase2_fixtures import TITLE, _desks, _pool, _story_item
+from tests.curated_stories_phase2_fixtures import TITLE, _desks, _pool, _story_item, no_member
 
 
 def _printed_ids(plan: EditorialPlan) -> list[str]:
@@ -53,15 +53,7 @@ def test_the_once_check_counts_an_also_line_under_its_principal() -> None:
     composed = compose(style=load_style(), plan=plan, facts=facts_by_id, frame_id="a4")
     # Reading pages now return ALSO members to More (owner D59). Inject an ALSO line so this
     # critic test still proves its contract without requiring the current form to print one.
-    pages = [
-        page.model_copy(
-            update={
-                "primitives": [p for p in page.primitives if p.item_id != "member"],
-                "rids": [one for one in page.rids if one != "member"],
-            }
-        )
-        for page in composed.pages
-    ]
+    pages = [no_member(page) for page in composed.pages]
     sample = pages[0].primitives[0]
     also = sample.model_copy(update={"item_id": "member", "group_id": "also:principal:member"})
     pages[0] = pages[0].model_copy(update={"primitives": [*pages[0].primitives, also]})

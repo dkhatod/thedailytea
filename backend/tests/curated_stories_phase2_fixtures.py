@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.curated.contracts.facts import ItemFacts
 from tests.curated_editor_fixtures import WHEN, facts
 
@@ -33,3 +35,12 @@ def _pool() -> list[ItemFacts]:
 def _desks() -> dict[str, str | None]:
     names = ("news", "local", "watching", "listen", "news", "local")
     return {f"src{i}": desk for i, desk in enumerate(names, 1)}
+
+
+def no_member(page: Any) -> Any:
+    return page.model_copy(
+        update={
+            "primitives": [one for one in page.primitives if one.item_id != "member"],
+            "rids": [one for one in page.rids if one != "member"],
+        }
+    )
