@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 222,
+   "consumers": 223,
    "lines": 9
   },
   {
@@ -1374,7 +1374,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 217,
+   "consumers": 218,
    "lines": 32
   },
   {
@@ -1514,7 +1514,7 @@
    "symbol": "DeskPlan",
    "area": "backend/curated",
    "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 31,
+   "consumers": 32,
    "lines": 26
   },
   {
@@ -1548,6 +1548,16 @@
    "lines": 165
   },
   {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 29,
+   "lines": 119
+  },
+  {
    "name": "height_of",
    "kind": "function",
    "path": "backend/app/curated/flow/measure/block_layout.py",
@@ -1556,16 +1566,6 @@
    "purpose": "A block's height: the deepest bottom any of its parts reaches.",
    "consumers": 29,
    "lines": 3
-  },
-  {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 28,
-   "lines": 119
   },
   {
    "name": "Picture",
