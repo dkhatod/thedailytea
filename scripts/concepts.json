@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1152,
-  "inline": 1527,
-  "total": 2679
+  "inline": 1533,
+  "total": 2685
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 229,
+   "consumers": 232,
    "lines": 207
   },
   {
@@ -1354,7 +1354,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 219,
+   "consumers": 222,
    "lines": 310
   },
   {
@@ -1364,7 +1364,7 @@
    "symbol": "load_style",
    "area": "backend/curated",
    "purpose": "The named style, merged from its fragments and validated against the contract.",
-   "consumers": 214,
+   "consumers": 215,
    "lines": 9
   },
   {
@@ -1384,7 +1384,7 @@
    "symbol": "EditorialPlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the editorial plan contract.",
-   "consumers": 125,
+   "consumers": 127,
    "lines": 235
   },
   {
@@ -1394,7 +1394,7 @@
    "symbol": "PagePlan",
    "area": "backend/curated",
    "purpose": "The top-level model of the page plan contract.",
-   "consumers": 103,
+   "consumers": 104,
    "lines": 77
   },
   {
@@ -1414,7 +1414,7 @@
    "symbol": "Page",
    "area": "backend/curated",
    "purpose": "One page: its primitives, what it proves, and the moves that shaped it.",
-   "consumers": 91,
+   "consumers": 92,
    "lines": 45
   },
   {
@@ -1424,7 +1424,7 @@
    "symbol": "Part",
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
-   "consumers": 66,
+   "consumers": 67,
    "lines": 102
   },
   {
@@ -1434,7 +1434,7 @@
    "symbol": "of",
    "area": "backend/curated",
    "purpose": "The one accessor every caller uses; a picture has no second fact record.",
-   "consumers": 60,
+   "consumers": 61,
    "lines": 3
   },
   {
@@ -1548,6 +1548,16 @@
    "lines": 39
   },
   {
+   "name": "DeskPlan",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "DeskPlan",
+   "area": "backend/curated",
+   "purpose": "A desk's ordered ownership and references into the global plan.",
+   "consumers": 27,
+   "lines": 26
+  },
+  {
    "name": "Picture",
    "kind": "class",
    "path": "backend/app/curated/contracts/blocks.py",
@@ -1568,14 +1578,14 @@
    "lines": 8
   },
   {
-   "name": "DeskPlan",
+   "name": "FormDirection",
    "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "DeskPlan",
+   "path": "backend/app/curated/contracts/form_grammar.py",
+   "symbol": "FormDirection",
    "area": "backend/curated",
-   "purpose": "A desk's ordered ownership and references into the global plan.",
-   "consumers": 25,
-   "lines": 26
+   "purpose": "One selected route's five decisions, with one reason per decision.",
+   "consumers": 24,
+   "lines": 16
   },
   {
    "name": "compose",
@@ -1596,16 +1606,6 @@
    "purpose": "One picture from its payload, stated at the size the source or its URL gives.",
    "consumers": 24,
    "lines": 170
-  },
-  {
-   "name": "FormDirection",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/form_grammar.py",
-   "symbol": "FormDirection",
-   "area": "backend/curated",
-   "purpose": "One selected route's five decisions, with one reason per decision.",
-   "consumers": 23,
-   "lines": 16
   },
   {
    "name": "Ledger",
@@ -1698,6 +1698,16 @@
    "lines": 49
   },
   {
+   "name": "one_day_edition",
+   "kind": "function",
+   "path": "backend/app/curated/probes/review.py",
+   "symbol": "one_day_edition",
+   "area": "backend/curated",
+   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
+   "consumers": 19,
+   "lines": 5
+  },
+  {
    "name": "contrast_ratio",
    "kind": "function",
    "path": "backend/app/curated/contracts/common.py",
@@ -1706,16 +1716,6 @@
    "purpose": "The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.",
    "consumers": 18,
    "lines": 8
-  },
-  {
-   "name": "one_day_edition",
-   "kind": "function",
-   "path": "backend/app/curated/probes/review.py",
-   "symbol": "one_day_edition",
-   "area": "backend/curated",
-   "purpose": "Load exactly the named day; a probe of one day never composes the other days.",
-   "consumers": 18,
-   "lines": 5
   },
   {
    "name": "Length",
@@ -1768,6 +1768,16 @@
    "lines": 31
   },
   {
+   "name": "Built",
+   "kind": "class",
+   "path": "backend/app/curated/flow/section_types.py",
+   "symbol": "Built",
+   "area": "backend/curated",
+   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
+   "consumers": 15,
+   "lines": 52
+  },
+  {
    "name": "lead_picture",
    "kind": "function",
    "path": "backend/app/curated/facts/pictures.py",
@@ -1778,6 +1788,16 @@
    "lines": 38
   },
   {
+   "name": "passes_predicate",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/form_route.py",
+   "symbol": "passes_predicate",
+   "area": "backend/curated",
+   "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
+   "consumers": 15,
+   "lines": 28
+  },
+  {
    "name": "render",
    "kind": "function",
    "path": "backend/app/curated/flow/furniture/page.py",
@@ -1786,16 +1806,6 @@
    "purpose": "One furniture block, measured at the width the page gives it.",
    "consumers": 15,
    "lines": 25
-  },
-  {
-   "name": "Built",
-   "kind": "class",
-   "path": "backend/app/curated/flow/section_types.py",
-   "symbol": "Built",
-   "area": "backend/curated",
-   "purpose": "The working state while the sections are built: notes, pairings, the notice run.",
-   "consumers": 14,
-   "lines": 52
   },
   {
    "name": "PictureFacts",
@@ -1818,14 +1828,14 @@
    "lines": 196
   },
   {
-   "name": "passes_predicate",
+   "name": "resolve_fact",
    "kind": "function",
    "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "passes_predicate",
+   "symbol": "resolve_fact",
    "area": "backend/curated",
-   "purpose": "One typed predicate evaluator, shared by the validator and the composer.",
+   "purpose": "Resolve one allowlisted path against typed facts, never against a payload.",
    "consumers": 14,
-   "lines": 28
+   "lines": 29
   },
   {
    "name": "Preset",
@@ -1856,16 +1866,6 @@
    "purpose": "",
    "consumers": 13,
    "lines": 44
-  },
-  {
-   "name": "resolve_fact",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/form_route.py",
-   "symbol": "resolve_fact",
-   "area": "backend/curated",
-   "purpose": "Resolve one allowlisted path against typed facts, never against a payload.",
-   "consumers": 13,
-   "lines": 29
   },
   {
    "name": "BodyCut",
@@ -2305,7 +2305,7 @@
    "area": "backend/curated",
    "purpose": "One department's pages, composed on demand: the pour asks for the room it has left.",
    "consumers": 7,
-   "lines": 564
+   "lines": 574
   },
   {
    "name": "PictureCropRules",
@@ -2336,6 +2336,16 @@
    "purpose": "The stated figure: floor to a quarter ONCE, so it never exceeds the raw cost.",
    "consumers": 7,
    "lines": 5
+  },
+  {
+   "name": "folio",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/head.py",
+   "symbol": "folio",
+   "area": "backend/curated",
+   "purpose": "The foot: the paper's name at the left, the page's number, and the page's own label.",
+   "consumers": 7,
+   "lines": 33
   },
   {
    "name": "gap",
@@ -2498,6 +2508,16 @@
    "lines": 7
   },
   {
+   "name": "FormatSpec",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/desk_records.py",
+   "symbol": "FormatSpec",
+   "area": "backend/curated",
+   "purpose": "One printed form: the blocks, the words and the cost it uses.",
+   "consumers": 6,
+   "lines": 48
+  },
+  {
    "name": "Pairing",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -2616,16 +2636,6 @@
    "purpose": "The family the style marked as the day's floor.",
    "consumers": 6,
    "lines": 3
-  },
-  {
-   "name": "folio",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/head.py",
-   "symbol": "folio",
-   "area": "backend/curated",
-   "purpose": "The foot: the paper's name at the left, the page's number, and the page's own label.",
-   "consumers": 6,
-   "lines": 33
   },
   {
    "name": "frame_share",
@@ -2796,16 +2806,6 @@
    "purpose": "The values one form token states.",
    "consumers": 5,
    "lines": 62
-  },
-  {
-   "name": "FormatSpec",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/desk_records.py",
-   "symbol": "FormatSpec",
-   "area": "backend/curated",
-   "purpose": "One printed form: the blocks, the words and the cost it uses.",
-   "consumers": 5,
-   "lines": 46
   },
   {
    "name": "PaletteCluster",
@@ -3016,6 +3016,16 @@
    "purpose": "One source text as the paper may print it: entities decoded, then made readable.",
    "consumers": 5,
    "lines": 7
+  },
+  {
+   "name": "refusal_of",
+   "kind": "function",
+   "path": "backend/app/curated/contracts/facts.py",
+   "symbol": "refusal_of",
+   "area": "backend/curated",
+   "purpose": "Why this item's picture is not a still, or `None` when it is one.",
+   "consumers": 5,
+   "lines": 11
   },
   {
    "name": "source_display_name",
@@ -3658,16 +3668,6 @@
    "lines": 13
   },
   {
-   "name": "refusal_of",
-   "kind": "function",
-   "path": "backend/app/curated/contracts/facts.py",
-   "symbol": "refusal_of",
-   "area": "backend/curated",
-   "purpose": "Why this item's picture is not a still, or `None` when it is one.",
-   "consumers": 4,
-   "lines": 11
-  },
-  {
    "name": "rendition_reasons",
    "kind": "function",
    "path": "backend/app/curated/flow/picture_width.py",
@@ -4175,7 +4175,7 @@
    "area": "backend/curated",
    "purpose": "One page's shape: the bands that open it, and the bands that fill it.",
    "consumers": 3,
-   "lines": 6
+   "lines": 9
   },
   {
    "name": "TextRun",
@@ -4606,6 +4606,16 @@
    "purpose": "Whether a picture prints whole inside a box of `aspect`: the one outcome a crop cannot serve.",
    "consumers": 3,
    "lines": 25
+  },
+  {
+   "name": "format_spec",
+   "kind": "function",
+   "path": "backend/app/curated/flow/desks.py",
+   "symbol": "format_spec",
+   "area": "backend/curated",
+   "purpose": "The style's row for this desk's format, or a refusal that names the fix.",
+   "consumers": 3,
+   "lines": 17
   },
   {
    "name": "glue_px",
@@ -6188,16 +6198,6 @@
    "lines": 19
   },
   {
-   "name": "chosen_compositions",
-   "kind": "function",
-   "path": "backend/app/curated/flow/desk_compositions.py",
-   "symbol": "chosen_compositions",
-   "area": "backend/curated",
-   "purpose": "The compositions this desk's pages print, best first, and why each other did not print.",
-   "consumers": 2,
-   "lines": 48
-  },
-  {
    "name": "clear_folios_under_plates",
    "kind": "function",
    "path": "backend/app/curated/flow/folios.py",
@@ -6468,6 +6468,16 @@
    "lines": 31
   },
   {
+   "name": "direction_of",
+   "kind": "function",
+   "path": "backend/app/curated/flow/desk_direction.py",
+   "symbol": "direction_of",
+   "area": "backend/curated",
+   "purpose": "The form direction this desk prints its letterhead in, or None when no route names it.",
+   "consumers": 2,
+   "lines": 9
+  },
+  {
    "name": "distance",
    "kind": "function",
    "path": "backend/app/curated/critic/variety.py",
@@ -6646,16 +6656,6 @@
    "purpose": "Why a form was chosen or skipped: the measured facts, never prose (D182/D183).",
    "consumers": 2,
    "lines": 23
-  },
-  {
-   "name": "format_spec",
-   "kind": "function",
-   "path": "backend/app/curated/flow/desks.py",
-   "symbol": "format_spec",
-   "area": "backend/curated",
-   "purpose": "The style's row for this desk's format, or a refusal that names the fix.",
-   "consumers": 2,
-   "lines": 17
   },
   {
    "name": "frame_height",
@@ -7160,12 +7160,12 @@
   {
    "name": "offers_of",
    "kind": "function",
-   "path": "backend/app/curated/flow/desk_compositions.py",
+   "path": "backend/app/curated/flow/desk_offers.py",
    "symbol": "offers_of",
    "area": "backend/curated",
    "purpose": "The material one desk offers tonight, in the desk's own order.",
    "consumers": 2,
-   "lines": 5
+   "lines": 11
   },
   {
    "name": "once",
@@ -8904,7 +8904,7 @@
    "symbol": "compose_plans",
    "area": "backend/services",
    "purpose": "Compose and judge every frame the style declares, or the frames named here.",
-   "consumers": 36,
+   "consumers": 37,
    "lines": 88
   },
   {

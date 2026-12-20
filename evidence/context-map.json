@@ -511,7 +511,7 @@
         "scripts/check_doc_citations.py",
         "scripts/check_doc_freshness.py"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-20"
     },
     "docs/art-direction.md": {
       "governs": [
@@ -534,14 +534,14 @@
         "backend/app/curated/facts/body_text.py",
         "backend/app/services/curated_compose.py"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-20"
     },
     "docs/data-model.md": {
       "governs": [
         "backend/migrations/versions/",
         "backend/app/repositories/"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-20"
     },
     "docs/extension-seams.md": {
       "governs": [
@@ -549,7 +549,7 @@
         "backend/migrations/versions/",
         "backend/app/plugins/"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-20"
     },
     "docs/harness/WORKFLOW-EVAL.md": {
       "governs": [
@@ -576,7 +576,7 @@
         "backend/migrations/versions/",
         "backend/app/repositories/"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-20"
     },
     "docs/review-rubric.md": {
       "governs": [
@@ -585,7 +585,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-20"
     },
     "docs/test-value.md": {
       "governs": [
@@ -627,7 +627,7 @@
         "backend/app/core/job_keys.py",
         "backend/app/worker.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-20"
     },
     "harness/README.md": {
       "governs": [
@@ -640,21 +640,21 @@
     }
   },
   "link_graph": {
-    "adr_orphans": 171,
+    "adr_orphans": 118,
     "adr_readme_links": 0,
-    "adr_total": 241,
-    "adr_unreachable": 188,
-    "documents": 713,
-    "markdown_links": 394,
+    "adr_total": 180,
+    "adr_unreachable": 121,
+    "documents": 643,
+    "markdown_links": 382,
     "orphan_areas": {
       ".agents/skills": 24,
-      "docs/adr": 172,
-      "docs/archive": 7,
+      "docs/adr": 118,
+      "docs/archive": 1,
       "docs/harness": 27,
-      "other": 330
+      "other": 335
     },
-    "orphan_bytes": 5079172,
-    "orphan_docs": 560,
+    "orphan_bytes": 4666533,
+    "orphan_docs": 505,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -699,17 +699,8 @@
       "docs/adr/0010-amendment-01-link-evidence-is-version-significant.md",
       "docs/adr/0010-amendment-02-a-figure-keeps-its-caption.md",
       "docs/adr/0010-full-text-articles-body-blocks.md",
-      "docs/adr/0011-pages-are-the-unit-of-layout.md",
-      "docs/adr/0012-pagination-and-pointer-resolution-are-composer-stages.md",
-      "docs/adr/0013-composer-engine.md",
-      "docs/adr/0016-measured-uncropped-paper-placements.md",
-      "docs/adr/0018-sheets-are-shared.md",
-      "docs/adr/0019-a-section-finishes-its-stories.md",
-      "docs/adr/0020-a-front-page-teaser-points-inside.md",
-      "docs/adr/0021-a-picture-prints-at-its-own-size.md",
       "docs/adr/0022-username-no-max-length.md",
       "docs/adr/0023-onboarding-default-first-paper.md",
-      "docs/adr/0024-the-in-brief-rail-prints-at-the-thirteen-pixel-step.md",
       "docs/adr/0025-wheel-gesture-rearming.md",
       "docs/adr/0026-notebook-account-preferences-and-device-layout.md",
       "docs/adr/0026-private-account-profile.md",
@@ -717,68 +708,29 @@
       "docs/adr/0028-account-scoped-saved-reading-discovery.md",
       "docs/adr/0029-edition-detail-item-identity.md",
       "docs/adr/0030-note-set-aside-persisted.md",
-      "docs/adr/0032-the-composers-page-is-one-cursor.md",
-      "docs/adr/0033-a-sections-pages-are-a-budget.md",
       "docs/adr/0034-e2e-smoke-gate-and-nightly.md",
       "docs/adr/0035-saved-reading-search-defaults-to-printed-reading.md",
       "docs/adr/0036-stealth-render-capability.md",
-      "docs/adr/0037-item-time-axis.md",
-      "docs/adr/0038-authoring-vocabulary-and-layout-editor.md",
-      "docs/adr/0039-looks-and-facets.md",
-      "docs/adr/0040-measurement-registry.md",
-      "docs/adr/0041-spare-space-holdovers-and-filler.md",
-      "docs/adr/0042-density-and-arrangement-are-looks.md",
       "docs/adr/0043-substack-plugin-and-paid-posts.md",
-      "docs/adr/0043-the-paper-settings-surface.md",
-      "docs/adr/0044-a-blocks-height-is-a-share-of-the-page.md",
       "docs/adr/0044-paper-status-reasons.md",
       "docs/adr/0044-substack-login-for-paid-posts.md",
-      "docs/adr/0045-a-contents-block-points-at-later-sections.md",
       "docs/adr/0045-anilist-plugin.md",
-      "docs/adr/0046-tags-replace-item-kinds.md",
       "docs/adr/0046-youtube-plugin.md",
-      "docs/adr/0047-a-quiet-section-says-so.md",
-      "docs/adr/0048-the-paper-prints-an-index-line.md",
-      "docs/adr/0049-paginated-paper-settings-search.md",
-      "docs/adr/0050-block-source-selection-and-section-caps.md",
-      "docs/adr/0052-placement-aware-claims.md",
-      "docs/adr/0053-invariant-space-for-a-contents-block.md",
       "docs/adr/0054-split-the-compose-service.md",
       "docs/adr/0055-reconcile-edition-migration-history.md",
       "docs/adr/0056-release-a-duplicate-cut-that-guarded-nothing.md",
-      "docs/adr/0057-split-the-walk-at-its-strategies.md",
       "docs/adr/0058-hash-rendered-item-content.md",
-      "docs/adr/0059-a-blocks-spare-slots-come-from-the-archive.md",
-      "docs/adr/0060-no-filler-and-holdovers-stay-a-design-note.md",
       "docs/adr/0061-a-refused-request-is-not-unreachable.md",
       "docs/adr/0062-account-weather-preferences.md",
-      "docs/adr/0062-reader-page-limit-and-complete-stories.md",
       "docs/adr/0063-account-appearance-preference.md",
-      "docs/adr/0063-preserve-body-indices-when-removing-a-plate.md",
-      "docs/adr/0064-a-page-may-end-short-and-a-voice-is-judged-by-its-reasons.md",
-      "docs/adr/0066-a-look-may-vary-type-and-plate-within-the-page-contract.md",
-      "docs/adr/0067-a-device-is-a-page-shape-with-measured-rows.md",
-      "docs/adr/0068-source-chrome-is-not-editorial-voice.md",
       "docs/adr/0069-recipes-for-users-code-for-operators.md",
-      "docs/adr/0072-amendment-04-the-grid-is-the-boxes.md",
+      "docs/adr/0070-a-body-prints-only-when-it-is-whole.md",
       "docs/adr/0073-the-printed-page-is-the-witness.md",
-      "docs/adr/0076-amendment-01-two-facts-and-a-typed-payload.md",
-      "docs/adr/0076-block-settings-describe-intent.md",
       "docs/adr/0077-amendment-01-what-the-sweep-can-prove.md",
       "docs/adr/0077-session-bound-weather-writes.md",
       "docs/adr/0077-substack-links-a-reader-copies.md",
-      "docs/adr/0078-a-look-is-chosen-by-what-the-item-carries.md",
       "docs/adr/0078-google-news-sources.md",
-      "docs/adr/0079-a-trailer-block-is-decided-on-its-own-text.md",
-      "docs/adr/0080-a-repeat-states-the-block-it-repeats.md",
-      "docs/adr/0081-a-voice-is-a-face-and-an-alignment.md",
-      "docs/adr/0082-the-composer-flag-binds-the-plan-to-the-edition.md",
-      "docs/adr/0083-a-split-block-reaches-the-reader-as-written-pieces.md",
-      "docs/adr/0084-a-page-states-its-head-once.md",
       "docs/adr/0085-a-publishers-promotion-is-not-the-papers-content.md",
-      "docs/adr/0085-amendment-01-an-advertisements-picture-is-its-text.md",
-      "docs/adr/0086-the-pin-is-this-paper.md",
-      "docs/adr/0087-a-page-holds-placements-not-an-item.md",
       "docs/adr/0088-amendment-03-type-words-can-be-small-caps.md",
       "docs/adr/0088-amendment-04-the-look-is-the-palette.md",
       "docs/adr/0088-amendment-05-the-crowned-cast.md",
@@ -859,23 +811,10 @@
       "docs/adr/0143-a-section-can-claim-the-sources-platform.md",
       "docs/adr/0144-a-source-can-name-the-story-destination.md",
       "docs/adr/0148-a-route-states-its-material.md",
-      "docs/adr/0150-separate-source-lifecycle-from-paper-membership.md",
-      "docs/adr/0191-the-merge-gate-asks-for-evidence-not-a-suite-run.md",
-      "docs/adr/0193-a-shot-must-prove-it-rendered-the-plan-that-was-measured.md",
-      "docs/adr/0197-the-reader-gets-a-projected-split-precompressed-plan.md",
-      "docs/adr/0198-a-merge-resolution-is-audited-against-every-lane-it-lands.md",
-      "docs/adr/README.md",
       "docs/agent-context/README.md",
       "docs/agent-context/TEMPLATE.md",
       "docs/archive/README.md",
-      "docs/archive/e2-probe.md",
-      "docs/archive/editorial-direction.md",
-      "docs/archive/paper-engine.md",
-      "docs/archive/paper-pages.md",
-      "docs/archive/review-scope.md",
-      "docs/archive/uncropped-paper-design.md",
       "docs/bombadil-trial-design.md",
-      "docs/composer-extensibility.md",
       "docs/harness/ANSWERING.md",
       "docs/harness/BETA.md",
       "docs/harness/CONTEXT-PLAN.md",
@@ -903,11 +842,8 @@
       "docs/harness/TOOLBELT.md",
       "docs/harness/WORKFLOW-EVAL.md",
       "docs/harness/WRITING.md",
-      "docs/in-brief-rail-design.md",
       "docs/mockups/curated-edition/edition-1/README.md",
       "docs/mockups/curated-edition/references/README.md",
-      "docs/onboarding/db-overview.md",
-      "docs/paper-flow-design.md",
       "docs/projection-layer-design.md",
       "evidence/adoption-sample/README.md",
       "evidence/audit/TARGETS.md",
@@ -976,6 +912,8 @@
       "evidence/worklogs/lanes/crew-docs.md",
       "evidence/worklogs/lanes/critic-axes-1-pass2.md",
       "evidence/worklogs/lanes/critic-axes-1.md",
+      "evidence/worklogs/lanes/curated-129-contracts-1.md",
+      "evidence/worklogs/lanes/curated-129-routing-placement-1.md",
       "evidence/worklogs/lanes/curated-band-fixture-once-1-pass2.md",
       "evidence/worklogs/lanes/curated-band-fixture-once-1.md",
       "evidence/worklogs/lanes/curated-band-gap-fill-1-pass2.md",
@@ -983,6 +921,11 @@
       "evidence/worklogs/lanes/curated-band-gap-fill-1.md",
       "evidence/worklogs/lanes/curated-desk-paper-truth-1-pass2.md",
       "evidence/worklogs/lanes/curated-desk-paper-truth-1.md",
+      "evidence/worklogs/lanes/curated-docs-rot-cleanup.md",
+      "evidence/worklogs/lanes/curated-more-source-truth-1-pass2.md",
+      "evidence/worklogs/lanes/curated-more-source-truth-1-pass3.md",
+      "evidence/worklogs/lanes/curated-more-source-truth-1-pass4.md",
+      "evidence/worklogs/lanes/curated-more-source-truth-1.md",
       "evidence/worklogs/lanes/curated-oracles-repin-1.md",
       "evidence/worklogs/lanes/curated-phone-layout-truth-1-pass2.md",
       "evidence/worklogs/lanes/curated-phone-layout-truth-1.md",
@@ -993,6 +936,7 @@
       "evidence/worklogs/lanes/curated-prune-templates.md",
       "evidence/worklogs/lanes/curated-template-wins-fix-1-pass2.md",
       "evidence/worklogs/lanes/curated-template-wins-fix-1.md",
+      "evidence/worklogs/lanes/curated-watching-anime-pictures-1.md",
       "evidence/worklogs/lanes/dead-code-prune-1.md",
       "evidence/worklogs/lanes/defect-classes.md",
       "evidence/worklogs/lanes/demo-name-removal.md",
@@ -1042,6 +986,7 @@
       "evidence/worklogs/lanes/instrument-review.md",
       "evidence/worklogs/lanes/knob-rename.md",
       "evidence/worklogs/lanes/land-79-80-steward-1.md",
+      "evidence/worklogs/lanes/land-79-lander-r4.md",
       "evidence/worklogs/lanes/land-79-suite-reds-1.md",
       "evidence/worklogs/lanes/land-devx.md",
       "evidence/worklogs/lanes/land-final.md",
@@ -1217,27 +1162,27 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 120,
+    "reachable_from_entries": 122,
     "top_inbound": [
-      {
-        "inbound": 13,
-        "path": "docs/composition-engine.md"
-      },
       {
         "inbound": 13,
         "path": "docs/data-model.md"
       },
       {
         "inbound": 12,
+        "path": "docs/adr/0101-amendment-01-every-eligible-item-keeps-one-home.md"
+      },
+      {
+        "inbound": 12,
+        "path": "docs/composition-engine.md"
+      },
+      {
+        "inbound": 11,
         "path": "docs/product-architecture.md"
       },
       {
         "inbound": 10,
         "path": "docs/README.md"
-      },
-      {
-        "inbound": 8,
-        "path": "docs/extension-seams.md"
       }
     ]
   },
