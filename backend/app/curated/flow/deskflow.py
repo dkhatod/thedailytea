@@ -22,7 +22,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.picture_facts import of
 
-from . import page_templates, screening_room
+from . import page_templates, screening_room, watch_cards
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
@@ -114,7 +114,7 @@ def build_desks(state: Built) -> None:
                 and (lead is None or one != lead.item_id)
                 and one not in state.paired
             ]
-            from .desk_compositions import chosen_compositions, offers_of
+            from .desk_compositions import chosen_for_desk
             from .desk_forms import PROCEDURES
             from .desk_pages import SECTION_PROCEDURES, form_section, unknown_form_section
 
@@ -123,7 +123,7 @@ def build_desks(state: Built) -> None:
             # and this pipeline only picks the adapter that turns a page procedure's primitives
             # into the section the pour places. A form with no section adapter states itself.
             chosen = (
-                chosen_compositions(record, offers_of(desk, state.facts, state.style))[0]
+                chosen_for_desk(record, desk, state.plan, state.facts, state.style)
                 if record is not None
                 else []
             )
@@ -157,10 +157,9 @@ def build_desks(state: Built) -> None:
                         width,
                         after_form=True,
                     )
-            elif format_spec(state.style, desk).body_shape == "program":
+            elif watch_cards.prints_program(state, desk, ids):
                 # A format that states the programme slate is the Screening Room (§14.6, the
-                # owner's r10 plan): a marquee, then the numbered slate. It pours as one
-                # full-measure column, so no row ever stands beside a hole.
+                # why: a slate prints no picture, so cover art takes cards · ADR-0121
                 _watch_program(state, desk, ids, stage=_stocked(state, desk))
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
@@ -479,6 +478,7 @@ def _listing_offers(state: Built, desk: DeskPlan, width: int) -> Offers | None:
 #: still bands: a day with no still to open on opens on one piece of text at the page measure
 #: instead of on two brief rows of one weight, which is the mass `rhythm.dominance` wants.
 TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
+    "watch_grid": ("card_grid",),
     "briefing": ("still_hero", "second_still", "display_page", "briefing_lead"),
     "digest": ("second_still", "display_page", "briefing_lead", "grid_of_stills"),
     "feature": ("second_still", "display_page", "briefing_lead"),

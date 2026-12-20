@@ -45,15 +45,12 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.page_plan import Page, Palette, Primitive
 from app.curated.contracts.style import Frame, Style
 
-from .desk_compositions import (
-    CHOSEN,
-    candidates,
-    chosen_compositions,
-    offers_of,
-    page_budget,
-)
+from .desk_compositions import CHOSEN, candidates, chosen_compositions, page_budget
+from .desk_direction import direction_of as _direction_of
+from .desk_offers import offers_of
 from .form_marks import compile_form_marks
 from .form_method import house_night
+from .furniture.head import folio
 from .plan_assemble import palette_for_look
 
 #: The furniture a page keeps when a form draws over it: its folio and its credit line.
@@ -132,7 +129,10 @@ def desk_forms(
         record = style.desk_row(desk.desk_id)
         if record is None or not desk.item_ids or not candidates(record):
             continue
-        chosen, choice_reasons = chosen_compositions(record, offers_of(desk, facts, style))
+        direction = _direction_of(editorial, style, desk.desk_id)
+        chosen, choice_reasons = chosen_compositions(
+            record, offers_of(desk, facts, style, directed=direction is not None)
+        )
         findings.extend(choice_reasons)
         if not chosen:
             continue
@@ -490,7 +490,9 @@ def _draw(
             kept = [
                 one
                 for one in page.primitives
-                if one.role in FURNITURE and not (one.item_id and one.item_id in desk.item_ids)
+                if one.role in FURNITURE
+                and one.role != "folio"
+                and not (one.item_id and one.item_id in desk.item_ids)
             ]
             procedure = PROCEDURES.get(slot.form)
             if procedure is None:
@@ -534,9 +536,22 @@ def _draw(
                     ground=palette.paper if palette is not None else _plan_ground(style),
                     night=house_night(style),
                 )
+            foot = (
+                folio(
+                    style,
+                    editorial,
+                    frame,
+                    page.n,
+                    cuts=cuts,
+                    section=desk.name,
+                    cover=page.role == "cover",
+                )
+                if editorial is not None
+                else [one for one in page.primitives if one.role == "folio"]
+            )
             out[index] = page.model_copy(
                 update={
-                    "primitives": [*kept, *printed],
+                    "primitives": [*kept, *printed, *foot],
                     # A page that states its ink as the paper's prints in daylight (room.ledger).
                     "stock": page.stock if paper else record.stock or page.stock,
                     "palette": page.palette if paper else palette,
@@ -570,27 +585,6 @@ def _feats_of(printed: Sequence[Primitive]) -> list[str]:
             if one.item_id and "tape" not in str(one.group_id or "").split(":")[:2]
         )
     )
-
-
-def _direction_of(
-    editorial: EditorialPlan | None, style: Style, desk_id: str
-) -> FormDirection | None:
-    """The form direction this desk prints its letterhead in: its own, else the incumbent's.
-
-    A page a composition drew is a department's page, so it carries that department's marks. A
-    desk no route speaks for (a second paper's shape, a style without routes) falls back to the
-    incumbent's direction, which is the paper's own hand (`flow/form_marks.py::apply_form_marks`
-    states the same rule for a page no desk owns).
-    """
-    if editorial is None:
-        return None
-    art = editorial.art
-    route_of = {row.route_id: row.desk_id for row in style.form_routes}
-    # A desk marks its own pages and never another department's (G16), so a desk whose row states
-    # no route of its own prints no marks: borrowing a parent's letterhead would put the Watching
-    # hand on YouTube's page and make the mark lie about whose page it is. A desk that wants a
-    # letterhead states `form_routes` in its own row, and this finds it with no code.
-    return next((one for one in art.forms if route_of.get(one.route_id) == desk_id), None)
 
 
 def _plan_ground(style: Style) -> str:

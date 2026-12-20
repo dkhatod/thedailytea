@@ -126,6 +126,18 @@ A desk that states no `compositions` falls back to its `feature`/`wall` shorthan
 composition states its own spec and only that one. Do not add empty placeholder keys: the
 contract forbids extra fields (`extra="forbid"`), so an unknown or placeholder key is refused.
 
+A `watch_grid` format row may also state `card_when`: typed fact predicates that make an
+item's usable portrait still a grid card (`watch-grid-cell`, picture 260-306 px) instead of
+a Screening Room slate row. The shipped row states `facts.kind eq episode`; a format with no
+`card_when` keeps the Screening Room for every day. The format's `body_shape: program` still
+chooses the programme slate where the predicates or a usable still do not hold. The new
+measured fact path `plan.form_direction` is a desk composition need: it is true when the
+edition names a form direction for the desk (a route the desk's row names), false otherwise.
+The Anime row uses it to choose `page.atelier` (needs direction true) on directed nights and
+the `page.covers` wall fallback (needs direction false) on undirected nights; the chooser
+states `composition.needs_unmet` with `path: plan.form_direction` and every candidate's
+reason.
+
 ## 3. A cover family: a briefing that leads
 
 A cover family is one row in `covers.json` `families`, plus one entry in a Look's group.

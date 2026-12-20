@@ -31,10 +31,11 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from . import spine
-from .blocks import Part, Slots
+from .blocks import Part
+from .cell_parts import already_on_a_page, render_block, shift
 from .columns import Item
 from .desks import has_still
-from .measure.block_layout import height_of, render
+from .measure.block_layout import height_of
 from .page_templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 from .pieces import box_of, item_words, picture_aspect, quote_of, src_key
 from .row import MAX_BRIEF_LINES, fit_brief, meta_words
@@ -214,7 +215,7 @@ class PageFiller:
                     y += lead + row_height
                     index += 1
                     continue
-            out.extend(_shift(measured.parts, y + lead))
+            out.extend(shift(measured.parts, y + lead))
             taken.extend(measured.taken)
             y += lead + measured.height_px
             index += 1
@@ -309,7 +310,7 @@ class PageFiller:
                 close = self._close(room_left, taken)
                 if close is None:
                     break
-                out.extend(_shift(close.parts, y + lead))
+                out.extend(shift(close.parts, y + lead))
                 taken.extend(close.taken)
                 y += lead + close.height_px
             if room_px - y <= self.band_px:
@@ -487,7 +488,7 @@ class PageFiller:
                 return None
             values["block.text"] = quote.text
             values["block.by"] = quote.by or ""
-        return _render(
+        return render_block(
             self.style,
             self.cuts,
             zone.block,
@@ -516,6 +517,8 @@ class PageFiller:
                 item = self.facts[item_id]
                 if self.light and self._reserved(item):
                     continue
+                if self.template.keeps_stills and self._opens_next_page(item):
+                    continue
                 for lines in range(MAX_CLOSE_LINES, 0, -1):
                     values = {
                         **item_words(self.style, item, self.ledger),
@@ -525,7 +528,7 @@ class PageFiller:
                         values["item.brief"] = fit_brief(
                             self.style, self.cuts, item, self.content_px, self.type_scale, lines
                         )
-                    parts = _render(
+                    parts = render_block(
                         self.style,
                         self.cuts,
                         band.zones[0].block,
@@ -580,7 +583,7 @@ class PageFiller:
             capacity = of(item.picture).capacity if item.picture is not None else None
             if capacity is None or capacity.px_w is None or capacity.px_h is None:
                 return False
-        if zone.needs == "picture" and _already_on_a_page(self.drawn, item):
+        if zone.needs == "picture" and already_on_a_page(self.drawn, item):
             # The edition already draws this still: the owner's rule is that a picture appears
             # once, so the cell prints the item as a row instead (§15 rule 8).
             return False
@@ -625,6 +628,14 @@ class PageFiller:
         first = opening[0].zones[0]
         return first.needs == "picture" and self._fits(first, item)
 
+    def _opens_next_page(self, item: ItemFacts) -> bool:
+        """Whether the next band would print this item as a picture card, not a closing row."""
+        return any(
+            zone.needs == "picture" and self._fits(zone, item)
+            for frame in (*self.template.opening, *self.template.stride)
+            for zone in frame.zones
+        )
+
     def width_of(self, zone: Zone) -> int:
         """A zone's width: one column, or the content width when it spans both.
 
@@ -638,51 +649,3 @@ class PageFiller:
     def group_of(self, item_id: str) -> str:
         """The group a composed page prints a cell under: the desk's row group, once."""
         return f"rundown:desk:{self.desk_id}:{item_id}"
-
-
-def _render(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    block: str,
-    values: Slots,
-    item: ItemFacts,
-    width: int,
-    type_scale: TypeScale | None,
-    rows: Sequence[str] = (),
-) -> list[Part] | None:
-    """One block's parts at `width`, or None when the style has no such block."""
-    if block not in style.blocks:
-        return None
-    parts = render(
-        style,
-        block,
-        _context(values, item, type_scale, rows),
-        width,
-        cuts,
-    )
-    return parts or None
-
-
-def _context(
-    values: Slots,
-    item: ItemFacts,
-    type_scale: TypeScale | None,
-    rows: Sequence[str] = (),
-):
-    """A block's render context: the words, the item, the list it prints, the type factors."""
-    from .blocks import BlockContext
-
-    return BlockContext(
-        values=dict(values), item=item, type_scale=type_scale or TypeScale(), rows=tuple(rows)
-    )
-
-
-def _already_on_a_page(drawn: set[str], item: ItemFacts) -> bool:
-    """Whether the item's still is already printed somewhere in the edition."""
-    picture = item.picture
-    return picture is not None and bool(picture.url) and src_key(picture.url) in drawn
-
-
-def _shift(parts: Sequence[Part], dy: int) -> list[Part]:
-    """The same parts, moved down the page; each keeps the item and group it names."""
-    return [replace(part, y_px=part.y_px + dy) for part in parts]

@@ -20,14 +20,9 @@ from pydantic import AfterValidator, Field, ValidationInfo
 
 from .common import CuratedModel
 from .cover_families import CoverFamily, validate_cover_families
-from .desk_records import (
-    DeskRecord,
-    FormatSpec,
-    validate_desk_records,
-    validate_format_words,
-    validate_formats,
-)
+from .desk_records import DeskRecord, FormatSpec, validate_desk_records
 from .form_route import FormRoute, form_routes_with_known_tokens
+from .format_rows import validate_format_words, validate_formats
 
 
 def check_section_rows(

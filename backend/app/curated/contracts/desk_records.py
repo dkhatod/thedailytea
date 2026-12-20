@@ -8,7 +8,7 @@ rule and no expression language are part of the contract.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -57,6 +57,8 @@ class FormatSpec(CuratedModel):
     #: The block that opens a department with its dominant piece, and its narrow-frame form.
     module_block: str = Field(default="second-module")
     module_block_narrow: str = Field(default="second-module-narrow")
+    # why: style data selects the card material, not a format branch · ADR-0114
+    card_when: tuple[FormPredicate, ...] = ()
     #: A typed fact path the rows group under, with the words its head prints. Absent means
     #: the rows keep the order the plan already gave them.
     group_by: str | None = None
@@ -454,48 +456,6 @@ class DeskRecord(CuratedModel):
         if self.parent is not None:
             params["parent"] = self.parent
         return Reason(kind="desk", code=rung, params=params)
-
-
-def validate_formats(rows: Mapping[str, FormatSpec]) -> None:
-    """Refuse a formats map without the form names every existing plan can print."""
-    for run, spec in rows.items():
-        if spec.body_shape not in BODY_SHAPES:
-            raise DeskRecordError(
-                key=f"formats[{run!r}].body_shape",
-                problem=f"body shape {spec.body_shape!r} is not a page shape",
-                allowed=BODY_SHAPES,
-                fix="Name a body shape, or add its drawing with the others.",
-            )
-        if spec.group_by is not None and spec.group_by not in ROW_PATHS:
-            raise DeskRecordError(
-                key=f"formats[{run!r}].group_by",
-                problem=f"unknown fact path {spec.group_by!r}",
-                allowed=sorted(ROW_PATHS),
-                fix="Name a typed fact path the rows may group under.",
-            )
-    missing = sorted(set(FORMAT_IDS) - set(rows))
-    if missing:
-        raise DeskRecordError(
-            key="formats",
-            problem=f"missing format rows: {', '.join(missing)}",
-            allowed=FORMAT_IDS,
-            fix="State a row for each format the paper can print.",
-        )
-
-
-def validate_format_words(formats: Collection[str], labels: Mapping[str, str]) -> None:
-    """Every format names a words.json key; style owns no English sentence here."""
-    for key in sorted(formats):
-        if key not in labels:
-            raise DeskRecordError(
-                key=f"formats[{key!r}].detail_key",
-                problem=f"no word row for {key!r}",
-                allowed=sorted(labels),
-                fix=(
-                    "State this sentence in words.json, or point detail_key "
-                    "at an existing word key."
-                ),
-            )
 
 
 def _check_compositions(row: DeskRecord, key: str) -> None:

@@ -31,6 +31,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.picture_facts import of
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -48,6 +49,22 @@ SLATE_BLOCK = "watch-program-row"
 #: the type marquee instead. The floor is the one `templates.HERO` sets for a still across the
 #: measure: a zone that draws a still at the content width refuses a portrait one.
 MARQUEE_ASPECT = 1.3
+
+
+def card_still(item: ItemFacts) -> bool:
+    """Whether this item states a usable still a watch-grid card draws, not a marquee still.
+
+    The card block is the style's `watch-grid-cell` (picture 260-306 px). A still narrower
+    than `MARQUEE_ASPECT` cannot hold the full-measure marquee, and a card is where a portrait
+    cover belongs; a refused file or an unmeasured capacity is no still at all.
+    """
+    picture = item.picture
+    if picture is None or not (picture.url or "").strip() or not has_still(item):
+        return False
+    capacity = of(picture).capacity
+    if capacity.px_w is None or capacity.px_h is None:
+        return False
+    return picture_aspect(item) < MARQUEE_ASPECT
 
 
 def marquee_block(item: ItemFacts) -> str:

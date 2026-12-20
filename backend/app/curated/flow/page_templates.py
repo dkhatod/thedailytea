@@ -110,6 +110,9 @@ class Template:
     name: str
     opening: tuple[Frame, ...]
     stride: tuple[Frame, ...]
+    keeps_stills: bool = False
+    """Whether a still this template still holds opens the next page as a card rather than
+    closing this page as a text row: a card grid is a row of pictures, not a standfirst."""
 
 
 #: The one dominant band a page opens on: a still across the page. It is 646 px wide, so its
@@ -145,6 +148,9 @@ CROWNED_CAST = "crowned_cast"
 #: What a zone that needs a still prints on a day with none left: the same item as a row, so
 #: the band keeps its columns and the page keeps its grid (§15 rule 14b).
 BRIEF_BLOCK = "brief-row"
+
+# why: the style's watch-grid-cell draws a 260-306 px cover on a two-card band · ADR-0121
+CARD_BAND = Band((CELL, CELL))
 
 #: The compact text rows: a title, its brief or its length, a rule.
 BRIEF = Zone(BRIEF_BLOCK, span=1, needs="text", fit="brief")
@@ -197,6 +203,12 @@ TEMPLATES: tuple[Template, ...] = (
         # live day). The spine's columns are filled to one datum, so the cast's briefs stand
         # beside the tile instead of under a band-sized hole.
         stride=(TILE_SPINE,),
+    ),
+    Template(
+        name="card_grid",
+        opening=(CARD_BAND,),
+        stride=(CARD_BAND,),
+        keeps_stills=True,
     ),
     Template(
         name="second_still",

@@ -175,8 +175,8 @@ its group head, the words it prints (`styles/magazine/desks.json`; ADR-0088 amen
 
 A desk row states **candidate page compositions** (`contracts/desk_records.py` `DeskComposition`):
 each names the procedure that draws it, the typed facts it needs, the count band it holds and a
-preference. `offers_of` reads what the night holds (`flow/desk_compositions.py:60`);
-`chosen_compositions` (`:111`) picks the highest-preference candidate whose needs hold and whose shape
+preference. `offers_of` reads what the night holds (`flow/desk_offers.py:45`);
+`chosen_compositions` (`flow/desk_compositions.py:95`) picks the highest-preference candidate whose needs hold and whose shape
 fits, and states why every other candidate did not (`chosen`, `needs_unmet`, `recent` — ADR-0114 §2).
 
 `desk_forms` (`flow/desk_forms.py:1-30`) then:
