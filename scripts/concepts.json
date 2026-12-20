@@ -1424,7 +1424,7 @@
    "symbol": "Part",
    "area": "backend/curated",
    "purpose": "One measured part of a block, where it sits in the block, and the space above it.",
-   "consumers": 67,
+   "consumers": 68,
    "lines": 102
   },
   {
@@ -1454,7 +1454,7 @@
    "symbol": "BlockContext",
    "area": "backend/curated",
    "purpose": "What a block may print: the words, the item, and the rows a list part holds.",
-   "consumers": 49,
+   "consumers": 50,
    "lines": 51
   },
   {
@@ -2138,16 +2138,6 @@
    "lines": 17
   },
   {
-   "name": "ArtMove",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "ArtMove",
-   "area": "backend/curated",
-   "purpose": "One bold move, and the numbers its decision rested on (amendment 11 §1).",
-   "consumers": 8,
-   "lines": 12
-  },
-  {
    "name": "Block",
    "kind": "class",
    "path": "backend/app/curated/contracts/block_language.py",
@@ -2438,6 +2428,16 @@
    "lines": 16
   },
   {
+   "name": "ArtMove",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "ArtMove",
+   "area": "backend/curated",
+   "purpose": "One bold move, and the numbers its decision rested on (amendment 11 §1).",
+   "consumers": 6,
+   "lines": 12
+  },
+  {
    "name": "BeatStill",
    "kind": "class",
    "path": "backend/app/curated/flow/beat/pool.py",
@@ -2586,6 +2586,16 @@
    "purpose": "One source's items the rundown did not list: a count, and the ids it counts.",
    "consumers": 6,
    "lines": 19
+  },
+  {
+   "name": "arc",
+   "kind": "function",
+   "path": "backend/app/curated/flow/furniture/breather.py",
+   "symbol": "arc",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 6,
+   "lines": 20
   },
   {
    "name": "blocks_of",
@@ -2846,16 +2856,6 @@
    "purpose": "The ids the paper will print, from real emitted material, never intent.",
    "consumers": 5,
    "lines": 53
-  },
-  {
-   "name": "arc",
-   "kind": "function",
-   "path": "backend/app/curated/flow/furniture/breather.py",
-   "symbol": "arc",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 5,
-   "lines": 20
   },
   {
    "name": "aspect_of",
@@ -4566,6 +4566,16 @@
    "purpose": "The desk a primitive's group names, or empty when it names none.",
    "consumers": 3,
    "lines": 7
+  },
+  {
+   "name": "earn_breathing_page",
+   "kind": "function",
+   "path": "backend/app/curated/editor/direction.py",
+   "symbol": "earn_breathing_page",
+   "area": "backend/curated",
+   "purpose": "",
+   "consumers": 3,
+   "lines": 99
   },
   {
    "name": "editors_read",
@@ -6556,16 +6566,6 @@
    "purpose": "Whether a band is a binge drop by the style's count and window, never a numeral.",
    "consumers": 2,
    "lines": 4
-  },
-  {
-   "name": "earn_breathing_page",
-   "kind": "function",
-   "path": "backend/app/curated/editor/direction.py",
-   "symbol": "earn_breathing_page",
-   "area": "backend/curated",
-   "purpose": "",
-   "consumers": 2,
-   "lines": 99
   },
   {
    "name": "echoes_title",
