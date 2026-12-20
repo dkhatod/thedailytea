@@ -140,7 +140,7 @@ named patterns.
 | `scripts/trial_report.py` | 698 | renderer | trial-report | receipts, registry, taxonomy | receipts lake -> per-session trial rows |
 | `scripts/upkeep.py` | 580 | renderer | upkeep | budgets | git log + import graph + budgets -> maintainability ranking |
 | `scripts/verdict_answer.py` | 502 | renderer | verdict | escalation, explain_tables | verdict rows -> the verdict page (split page module) |
-| `scripts/view.py` | 417 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
+| `scripts/view.py` | 436 | renderer | view | claims, explain_tables, parameter_proofs, reds, registry, reviews, tip_stamps | the one read verb: views as data (explain/Makefile -> census, claims.jsonl -> claims, tip_stamps/parameter_proofs/selftest -> walls, reds/reviews -> failures) |
 | `scripts/worktree_prune.py` | 690 | renderer | land-train, worktrees | lanes_ledger, worktrees | git worktree list + refs -> one row per worktree and its prune decision |
 
 ### one-offs (28)

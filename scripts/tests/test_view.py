@@ -14,6 +14,7 @@ never an empty table with exit 0.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -27,6 +28,12 @@ for _path in (str(SCRIPTS), str(Path(__file__).resolve().parent)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import escapes  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_brief  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_gates  # noqa: E402  # pyrefly: ignore[missing-import]
+import explain_targets  # noqa: E402  # pyrefly: ignore[missing-import]
+import tip_audit  # noqa: E402  # pyrefly: ignore[missing-import]
 import view  # noqa: E402  # pyrefly: ignore[missing-import]
 from git_fixtures import head_tree  # noqa: E402  # pyrefly: ignore[missing-import]
 from harness.core import proc  # noqa: E402  # pyrefly: ignore[missing-import]
@@ -43,6 +50,33 @@ def _baselines() -> dict[str, Any]:
 def _run(script: str, *args: str, cwd: Path = ROOT) -> proc.Ran:
     """One real command, so the bytes compared are the bytes a lane's `make view` prints."""
     return proc.run([sys.executable, script, *args], cwd=cwd, timeout=180)
+
+
+_RECORDER = """
+import atexit, json, os, runpy, sys
+out = os.environ["TD_VIEW_IMPORT_PROBE"]
+def dump():
+    names = sorted({name.partition(".")[0] for name in sys.modules})
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(names, fh)
+atexit.register(dump)
+script = sys.argv[1]
+sys.path[0] = os.path.dirname(os.path.abspath(script))
+sys.argv = [script, *sys.argv[2:]]
+runpy.run_path(script, run_name="__main__")
+"""
+
+
+def _recorded_run(
+    probe: Path, script: str, *args: str, cwd: Path = ROOT
+) -> tuple[proc.Ran, list[str]]:
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+    env["TD_VIEW_IMPORT_PROBE"] = str(probe)
+    ran = proc.run(
+        [sys.executable, "-B", "-c", _RECORDER, script, *args], cwd=cwd, env=env, timeout=180
+    )
+    assert probe.is_file(), (ran.code, ran.stdout, ran.stderr, "the import recorder wrote no names")
+    return ran, cast(list[str], json.loads(probe.read_text(encoding="utf-8")))
 
 
 def _clean_tip_audit_page(stdout: str) -> bool:
@@ -73,6 +107,16 @@ def test_census_full_is_explain_map_byte_for_byte() -> None:
     assert got.stdout == want.stdout
 
 
+def test_census_cli_does_not_load_walls_or_failures_owners(tmp_path: Path) -> None:
+    ran, loaded = _recorded_run(tmp_path / "census.json", "scripts/view.py", "census")
+    assert ran.code == 0, ran.stderr
+    assert ran.stdout != ""
+    assert ran.stderr == ""
+    assert "explain" in loaded
+    assert "tip_audit" not in loaded
+    assert "escapes" not in loaded
+
+
 def test_map_and_brief_spellings_are_accepted_aliases() -> None:
     """`--map` is `--full`'s alias and `--brief` is the default's no-op spelling (design §5)."""
     brief, full = _run("scripts/explain.py"), _run("scripts/explain.py", "--map")
@@ -96,9 +140,9 @@ def test_census_bytes_equal_the_recorded_baselines() -> None:
 def test_a_drifted_page_reds_the_byte_comparison(monkeypatch: pytest.MonkeyPatch) -> None:
     """The red-before proof: a one-space edit to the brief's output is caught by the pins."""
     base = _baselines()
-    _code, census = view.explain.render_census()
-    drifted = view.explain_brief.render_brief(census) + " "
-    monkeypatch.setattr(view.explain_brief, "render_brief", lambda _c: drifted)
+    _code, census = explain.render_census()
+    drifted = explain_brief.render_brief(census) + " "
+    monkeypatch.setattr(explain_brief, "render_brief", lambda _c: drifted)
     got = view._census_brief()
     assert len(got.text.encode("utf-8")) != base["explain brief"], (
         "a drifted brief must not equal the recorded baseline"
@@ -108,9 +152,11 @@ def test_a_drifted_page_reds_the_byte_comparison(monkeypatch: pytest.MonkeyPatch
 # --- the walls view: tip-audit's page, byte for byte ------------------------------------------
 
 
-def test_walls_page_is_tip_audit_page_byte_for_byte() -> None:
+def test_walls_page_is_tip_audit_page_byte_for_byte(tmp_path: Path) -> None:
     """`make view ARGS=walls` is `make tip-audit`'s page and exit code, whatever the tree state."""
-    got, want = _run("scripts/view.py", "walls"), _run("scripts/tip_audit.py")
+    got, loaded = _recorded_run(tmp_path / "walls.json", "scripts/view.py", "walls")
+    want = _run("scripts/tip_audit.py")
+    assert "tip_audit" in loaded
     assert got.stdout == want.stdout
     assert got.code == want.code
 
@@ -179,9 +225,7 @@ def test_census_rows_are_the_whole_explain_catalogue() -> None:
     kinds = {str(row["kind"]) for row in rows}
     assert kinds == {"gate", "alias", "non-gate"}
     assert len(rows) == (
-        len(view.explain_gates.GATES)
-        + len(view.explain_targets.ALIASES)
-        + len(view.explain_targets.NON_GATES)
+        len(explain_gates.GATES) + len(explain_targets.ALIASES) + len(explain_targets.NON_GATES)
     )
 
 
@@ -199,17 +243,17 @@ def test_walls_rows_are_the_four_walls() -> None:
 def test_walls_json_reads_once_and_keeps_verdict_with_printed_rows(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    red = view.tip_audit.Audit()
+    red = tip_audit.Audit()
     red.red("reachability", "walls-probe", "red check with every wall row ok")
     red.walls = [("sabotage", "guards that bit", "111111111", "ok", "green")]
     red.staleness_checked = True
-    green = view.tip_audit.Audit()
+    green = tip_audit.Audit()
     green.walls = [("sabotage", "guards that bit", "222222222", "ok", "green")]
     green.staleness_checked = True
     calls: list[int] = []
     queue = [red, green, green, green]
 
-    def next_audit() -> view.tip_audit.Audit:
+    def next_audit() -> tip_audit.Audit:
         calls.append(1)
         return queue.pop(0)
 
@@ -246,7 +290,7 @@ def test_walls_json_reads_once_and_keeps_verdict_with_printed_rows(
 def test_walls_json_unchecked_staleness_reads_once_and_stays_red(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    audit = view.tip_audit.Audit()
+    audit = tip_audit.Audit()
     audit.walls = [("sabotage", "guards that bit", "333333333", "ok", "green")]
     calls: list[int] = []
     monkeypatch.setattr(view, "_audit", lambda: calls.append(1) or audit)
@@ -260,7 +304,7 @@ def test_walls_json_unchecked_staleness_reads_once_and_stays_red(
 def test_walls_json_empty_rows_refuse_with_named_stderr(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    audit = view.tip_audit.Audit()
+    audit = tip_audit.Audit()
     audit.staleness_checked = True
     calls: list[int] = []
     monkeypatch.setattr(view, "_audit", lambda: calls.append(1) or audit)
@@ -316,13 +360,13 @@ def test_every_mode_carries_the_tools_exit_code(
 ) -> None:
     """A red tool reds the view in every mode: brief, full, json and the map alias alike."""
     if name == "census":
-        monkeypatch.setattr(view.explain, "render_census", lambda *a, **k: (3, "drifted"))
+        monkeypatch.setattr(explain, "render_census", lambda *a, **k: (3, "drifted"))
         expected = 3
     elif name == "failures":
-        empty = view.escapes.Answer(
+        empty = escapes.Answer(
             root=view.ROOT, sha="", dirty=False, since="", until="", days=0, defects=[]
         )
-        monkeypatch.setattr(view.escapes, "read", lambda *a, **k: empty)
+        monkeypatch.setattr(escapes, "read", lambda *a, **k: empty)
         expected = 2
     elif name == "claims":
         monkeypatch.setattr(
@@ -330,7 +374,7 @@ def test_every_mode_carries_the_tools_exit_code(
         )
         expected = 2
     else:
-        audit = view.tip_audit.Audit()
+        audit = tip_audit.Audit()
         audit.red("anchors", "probe", f"red store probe ({mode})")
         audit.walls.append(("sabotage", "60", "0" * 12, "red", f"red probe ({mode})"))
         audit.staleness_checked = True

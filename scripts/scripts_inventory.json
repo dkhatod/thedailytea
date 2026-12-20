@@ -1137,7 +1137,9 @@
           "scripts/view.py"
         ],
         "tests": [
-          "scripts/tests/test_escapes.py"
+          "scripts/tests/test_escapes.py",
+          "scripts/tests/test_view.py",
+          "scripts/tests/test_view_failures.py"
         ],
         "docs": [
           "docs/projection-layer-design.md"
@@ -1204,7 +1206,8 @@
           "scripts/tests/test_explain_brief.py",
           "scripts/tests/test_explain_provenance.py",
           "scripts/tests/test_explain_setup_steps.py",
-          "scripts/tests/test_explain_targets.py"
+          "scripts/tests/test_explain_targets.py",
+          "scripts/tests/test_view.py"
         ],
         "docs": [
           "docs/projection-layer-design.md",
@@ -1233,7 +1236,9 @@
           "scripts/explain.py",
           "scripts/view.py"
         ],
-        "tests": [],
+        "tests": [
+          "scripts/tests/test_view.py"
+        ],
         "docs": [
           "docs/projection-layer-design.md"
         ],
@@ -1243,7 +1248,7 @@
       "test": "scripts/tests/test_explain_brief.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/explain.py"
+        "via": "import from scripts/tests/test_view.py"
       },
       "last_change": "2026-12-15"
     },
@@ -1399,7 +1404,8 @@
           "scripts/tests/test_explain.py",
           "scripts/tests/test_explain_targets.py",
           "scripts/tests/test_scripts_package.py",
-          "scripts/tests/test_tool_inventory.py"
+          "scripts/tests/test_tool_inventory.py",
+          "scripts/tests/test_view.py"
         ],
         "docs": [
           "docs/decisions.md",
@@ -1415,7 +1421,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/verdict_answer.py"
+        "via": "import from scripts/tests/test_view.py"
       },
       "last_change": "2026-12-17"
     },
@@ -1580,7 +1586,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/reachable_graph.py"
+        "via": "import from scripts/explain_targets.py"
       },
       "last_change": "2026-12-15"
     },
@@ -1709,7 +1715,8 @@
           "scripts/tests/test_explain_provenance.py",
           "scripts/tests/test_explain_targets.py",
           "scripts/tests/test_facts.py",
-          "scripts/tests/test_tool_inventory.py"
+          "scripts/tests/test_tool_inventory.py",
+          "scripts/tests/test_view.py"
         ],
         "docs": [
           "docs/decisions.md",
@@ -1725,7 +1732,7 @@
       "test": "scripts/tests/test_explain_targets.py",
       "reached": {
         "state": "live",
-        "via": "import from scripts/tests/test_facts.py"
+        "via": "import from scripts/tests/test_view.py"
       },
       "last_change": "2026-12-18"
     },
@@ -2835,7 +2842,7 @@
       "test": null,
       "reached": {
         "state": "live",
-        "via": "import from scripts/reachable_graph.py"
+        "via": "import from scripts/explain_targets.py"
       },
       "last_change": "2026-12-16"
     },
@@ -4940,6 +4947,7 @@
           "scripts/tests/test_tip_audit.py",
           "scripts/tests/test_tip_inputs.py",
           "scripts/tests/test_tip_stamps.py",
+          "scripts/tests/test_view.py",
           "scripts/tests/test_wall_signal.py"
         ],
         "docs": [
@@ -5529,7 +5537,7 @@
     "view": {
       "role": "view",
       "owner": "harness",
-      "lines": 417,
+      "lines": 436,
       "callers": {
         "make": [
           "view"
