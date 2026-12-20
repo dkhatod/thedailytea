@@ -569,7 +569,7 @@
         "scripts/lanes_stale.py",
         "scripts/lanes_content.py"
       ],
-      "verified": "2026-12-18"
+      "verified": "2026-12-20"
     },
     "docs/postgres-architecture.md": {
       "governs": [
