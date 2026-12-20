@@ -554,17 +554,17 @@ def _compose_at(
         style=style,
         stories=getattr(plan, "stories", ()),
     )
+    if not plan.desks:
+        body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     back_first = len(front) + len(body) + 1
     more = more_pages(style, plan, facts, owed, frame, tables, first=back_first)
     if more:
-        # More's foot names the page the colophon will take. The colophon is appended once on the
-        # winning paper, after this candidate search has finished.
         more = point_cue(more, more[-1].n + 1, tables)
-        # One ending: the mark and goodbye travel to the last page of More (owner Q4).
-        body, closing = move_close(body, more[-1], frame)
-        closing = more_ending(style, frame, closing, goodbye)
+        closing = more_ending(style, frame, more[-1], goodbye) if plan.desks else more[-1]
+        if not plan.desks:
+            body, closing = move_close(body, more[-1], frame)
         body.extend([*more[:-1], closing])
-    else:
+    elif plan.desks:
         body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     ledger = ledger_with(plan.ledger, [*spilled.values(), *owed.counts])
     # The back page is the owner of `more.desk.<id>`; only now can the front and the desk heads
