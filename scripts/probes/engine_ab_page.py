@@ -106,16 +106,25 @@ def _rows(pair: Pair, first: int = 1, frame: str = "a4") -> str:
     for change in pair.changes:
         n = change.n
         same = change.kind == "identical"
-        cls = "row same" if same else "row changed"
-        left = f"shots/{pair.a.slug}/{frame}/page-{n:02d}.png"
-        right = f"shots/{pair.b.slug}/{frame}/page-{n:02d}.png"
-        # A page that exists on one side only has no sheet on the other: an <img> pointing at a
-        # file that was never drawn is a broken image, which reads as a defect in the paper.
-        here = "" if change.kind == "page_added" else _sheet(left, pair.a.label, n, frame)
-        there = "" if change.kind == "page_removed" else _sheet(right, pair.b.label, n, frame)
+        if same:
+            cls = "row same"
+        elif change.kind == "page_moved":
+            cls = "row moved"
+        else:
+            cls = "row changed"
+        a_n, b_n = change.a_n, change.b_n
+        left = f"shots/{pair.a.slug}/{frame}/page-{a_n:02d}.png" if a_n is not None else ""
+        right = f"shots/{pair.b.slug}/{frame}/page-{b_n:02d}.png" if b_n is not None else ""
+        here = _sheet(left, pair.a.label, a_n, frame) if a_n is not None else ""
+        there = _sheet(right, pair.b.label, b_n, frame) if b_n is not None else ""
+        page_label = str(a_n) if a_n is None or b_n is None or a_n == b_n else f"{a_n} → {b_n}"
+        anchor = f"pair{first}-page{n}"
+        if change.kind == "page_ambiguous":
+            side = "a" if a_n is not None else "b"
+            anchor = f"pair{first}-page-{side}{a_n if a_n is not None else b_n}"
         out.append(
-            f'<tr class="{cls}" data-kind="{change.kind}" id="pair{first}-page{n}">'
-            f'<td class="page">{n}</td>'
+            f'<tr class="{cls}" data-kind="{change.kind}" id="{anchor}">'
+            f'<td class="page">{page_label}</td>'
             f'<td class="sheet">{here}</td><td class="sheet">{there}</td>'
             f'<td class="what">{"" if same else _chip(change)}<span>'
             f"{html_text.escape(change.text)}</span></td>"
@@ -237,6 +246,8 @@ def _pair_section(
     counts = pair.counts
     named = [
         ("page count", counts["page_added"] + counts["page_removed"]),
+        ("page identity ambiguous", counts["page_ambiguous"]),
+        ("pages renumbered (same content)", counts["page_moved"]),
         ("which stories print", counts["items_changed"]),
         ("story order", counts["items_reordered"]),
         ("type sizes", counts["type_rescaled"]),

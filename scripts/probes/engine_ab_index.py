@@ -36,6 +36,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT))
 
+import engine_ab_identity  # noqa: E402  # pyrefly: ignore[missing-import]
+from engine_ab_identity import PageChange  # noqa: E402  # pyrefly: ignore[missing-import]
 from engine_ab_space import (  # noqa: E402 - after ROOT  # pyrefly: ignore[missing-import]
     Space,
     spaces,
@@ -47,6 +49,8 @@ from plan_diff import pixel_highlight  # noqa: E402 - after ROOT  # pyrefly: ign
 KINDS = (
     "page_added",
     "page_removed",
+    "page_moved",
+    "page_ambiguous",
     "items_changed",
     "items_reordered",
     "type_rescaled",
@@ -76,19 +80,6 @@ class Paper(Protocol):
     fresh: bool
 
     def record(self) -> dict[str, Any]: ...
-
-
-@dataclass(frozen=True)
-class PageChange:
-    """One row of the report: a page, the kind of change, and the numbers that moved."""
-
-    n: int
-    kind: str
-    text: str
-    #: The two panes' foot slack, interior air and largest hole (`engine_ab_space`), measured
-    #: from the plans when the row was built. `None` for a page only one paper has, and for a
-    #: synthetic plan that has no frame to measure in.
-    space: tuple[Space | None, Space | None] = (None, None)
 
 
 def _text(primitives: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -167,7 +158,7 @@ def _first_difference(
     return min(len(before), len(after)), (), ()
 
 
-def classify_page(
+def _classify_page(
     before: dict[str, Any] | None, after: dict[str, Any] | None, *, n: int = 0
 ) -> PageChange:
     """What kind of change this page pair is, first rule that matches, with its numbers.
@@ -294,6 +285,17 @@ def classify_page(
     )
 
 
+def classify_page(
+    before: dict[str, Any] | None, after: dict[str, Any] | None, *, n: int = 0
+) -> PageChange:
+    row = _classify_page(before, after, n=n)
+    if before is None:
+        return replace(row, a_n=None, b_n=row.n)
+    if after is None:
+        return replace(row, a_n=row.n, b_n=None)
+    return replace(row, a_n=row.n, b_n=row.n)
+
+
 def classify(before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]]) -> list[PageChange]:
     """One row per page of the longer paper: pages pair by their number, and none is dropped."""
     rows: list[PageChange] = []
@@ -302,6 +304,12 @@ def classify(before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]]) 
         right = after[index] if index < len(after) else None
         rows.append(classify_page(left, right, n=index + 1))
     return rows
+
+
+def classify_identity(
+    before: Sequence[dict[str, Any]], after: Sequence[dict[str, Any]]
+) -> list[PageChange]:
+    return engine_ab_identity.classify_identity(before, after, classify_page)
 
 
 @dataclass(frozen=True)
@@ -314,8 +322,12 @@ class Pair:
     changes: list[PageChange]
 
     @property
+    def moved(self) -> list[PageChange]:
+        return [one for one in self.changes if one.kind == "page_moved"]
+
+    @property
     def changed(self) -> list[PageChange]:
-        return [one for one in self.changes if one.kind != "identical"]
+        return [one for one in self.changes if one.kind not in ("identical", "page_moved")]
 
     @property
     def pages_differ(self) -> int:
@@ -347,7 +359,11 @@ def _spent(found: Sequence[tuple[Space | None, Space | None]], side: int) -> dic
 
 
 def pairs_for(
-    engines: Sequence[Paper], desked: Paper, free: Paper | None, only: set[int] | None = None
+    engines: Sequence[Paper],
+    desked: Paper,
+    free: Paper | None,
+    only: set[int] | None = None,
+    match: str = "identity",
 ) -> list[Pair]:
     """One pair per composition against the ladder of its own day class (the ladder is A).
 
@@ -365,18 +381,30 @@ def pairs_for(
                 continue
             left = spaces(getattr(ladder, "plan", {}) or {})
             right = spaces(getattr(engine, "plan", {}) or {})
-            found.append(
-                Pair(
-                    title=title_of(ladder, engine),
-                    a=ladder,
-                    b=engine,
-                    changes=[
-                        replace(one, space=(left.get(one.n), right.get(one.n)))
-                        for one in classify(ladder.pages, engine.pages)
-                        if only is None or one.n in only
-                    ],
-                )
+            if match not in ("identity", "exact"):
+                raise ValueError(f"engine_ab_index: unknown page matching {match!r}")
+            rows = (
+                classify_identity(ladder.pages, engine.pages)
+                if match == "identity"
+                else classify(ladder.pages, engine.pages)
             )
+            changes = []
+            for one in rows:
+                if only is not None:
+                    if one.a_n is not None and one.a_n not in only:
+                        continue
+                    if one.b_n is not None and one.b_n not in only:
+                        continue
+                changes.append(
+                    replace(
+                        one,
+                        space=(
+                            left.get(one.a_n) if one.a_n is not None else None,
+                            right.get(one.b_n) if one.b_n is not None else None,
+                        ),
+                    )
+                )
+            found.append(Pair(title=title_of(ladder, engine), a=ladder, b=engine, changes=changes))
     found.sort(key=lambda one: (one.b.pin != one.a.step, not one.a.desks))
     return found
 
@@ -422,7 +450,11 @@ def verdict(pairs: Sequence[Pair], controls: Sequence[Control], expect: str) -> 
         if moved:
             return Verdict(1, f"FAILED: pages differ — {'; '.join(moved)}")
         compared = sum(len(pair.changes) for pair in pairs)
-        return Verdict(0, f"identical: 0 of {compared} compared pages differ")
+        moved = sum(len(pair.moved) for pair in pairs)
+        suffix = (
+            f" ({moved} page-number shift{'s' if moved != 1 else ''} diagnostic)" if moved else ""
+        )
+        return Verdict(0, f"identical: 0 of {compared} compared pages differ{suffix}")
     if expect == "control":
         if not controls:
             return Verdict(0, "no control shot")
@@ -510,9 +542,15 @@ def pixel_findings(pairs: Sequence[Pair], frame: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for pair in pairs:
         for change in pair.changes:
-            before = sheet_sha256(pair.a.out / frame / f"page-{change.n:02d}.png")
-            after = sheet_sha256(pair.b.out / frame / f"page-{change.n:02d}.png")
-            row = pixel_highlight(before or None, after, day=pair.a.day, frame=frame, page=change.n)
+            if change.kind in ("page_moved", "page_ambiguous"):
+                continue
+            if change.a_n is None or change.b_n is None:
+                continue
+            before = sheet_sha256(pair.a.out / frame / f"page-{change.a_n:02d}.png")
+            after = sheet_sha256(pair.b.out / frame / f"page-{change.b_n:02d}.png")
+            row = pixel_highlight(
+                before or None, after, day=pair.a.day, frame=frame, page=change.b_n
+            )
             if row is not None:
                 rows.append(row)
     return rows

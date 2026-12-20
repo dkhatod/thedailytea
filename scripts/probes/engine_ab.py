@@ -155,6 +155,15 @@ def _argument_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--match",
+        choices=("identity", "exact"),
+        default="identity",
+        help=(
+            "page matching: identity (default) pairs by role, desk, section, feature or "
+            "blocks and ordinal so page-number shifts stay diagnostic; exact pairs by page number"
+        ),
+    )
+    parser.add_argument(
         "--expect",
         choices=("control", "identical", "none"),
         default="control",
@@ -323,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
                 pages=sorted(drawn[ladder.slug] & drawn[second.slug]),
             )
         )
-    pairs = pairs_for(engines, desked, free, only=only)
+    pairs = pairs_for(engines, desked, free, only=only, match=args.match)
     claim = verdict(pairs, controls, args.expect)
     picture_findings = pixel_findings(pairs, frame)
     notes = [
@@ -333,6 +342,11 @@ def main(argv: list[str] | None = None) -> int:
         "The two day classes are never compared with each other: they are two different papers, "
         "and each pair below holds the day class fixed.",
     ]
+    if args.match == "identity":
+        notes.append(
+            "Pages pair by editorial identity (role, desk, section, feature or blocks, ordinal); "
+            "a page-number shift is a moved diagnostic, not a changed page."
+        )
     if len(only) < len(desked.pages):
         notes.append(
             f"This run drew {len(only)} of {len(desked.pages)} pages (--pages); every count on "
@@ -350,6 +364,7 @@ def main(argv: list[str] | None = None) -> int:
             {
                 "schema": "tdt.engine-ab.changes.v2",
                 "frame": frame,
+                "match": args.match,
                 "claim": {"code": claim.code, "line": claim.line},
                 "notes": notes,
                 "pairs": [
@@ -365,6 +380,9 @@ def main(argv: list[str] | None = None) -> int:
                                 "n": one.n,
                                 "kind": one.kind,
                                 "text": one.text,
+                                "a_n": one.a_n,
+                                "b_n": one.b_n,
+                                "identity": one.identity,
                                 "a_space": one.space[0].record() if one.space[0] else None,
                                 "b_space": one.space[1].record() if one.space[1] else None,
                             }
@@ -478,9 +496,10 @@ def _readme(
         )
     lines += ["", "## Pairs", ""]
     for pair in pairs:
+        moved = f", {len(pair.moved)} renumbered" if pair.moved else ""
         lines.append(
             f"- **{pair.title}**: {len(pair.changed)} of {len(pair.changes)} pages differ "
-            f"({pair.counts})"
+            f"({pair.counts}){moved}"
         )
     if controls:
         lines += ["", "## The controls", ""]
@@ -536,6 +555,18 @@ def _recorded_engine(one: dict[str, Any], out: Path) -> Engine:
         out=out / "shots",
         variant=str(one.get("variant") or ""),
     )
+
+
+def _recorded_side(row: dict[str, Any], side: str) -> int | None:
+    key = "a_n" if side == "a" else "b_n"
+    if key in row:
+        return row[key]
+    n = int(row["n"])
+    if side == "a" and row["kind"] == "page_added":
+        return None
+    if side == "b" and row["kind"] == "page_removed":
+        return None
+    return n
 
 
 def _recorded_space(raw: dict[str, Any] | None) -> Space | None:
@@ -598,6 +629,9 @@ def render_saved(out: Path) -> int:
                         _recorded_space(row.get("a_space")),
                         _recorded_space(row.get("b_space")),
                     ),
+                    a_n=_recorded_side(row, "a"),
+                    b_n=_recorded_side(row, "b"),
+                    identity=str(row.get("identity") or ""),
                 )
                 for row in one["rows"]
             ],
