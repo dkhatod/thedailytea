@@ -19,6 +19,7 @@ from app.curated.contracts.page_plan import Page, Primitive, TextLine
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut, break_lines
 
+from .desk_more_template import _printed_minutes, _template_of
 from .placement_errors import FlowError
 
 SKIPPED_ROLES = frozenset({"cover", "contents", "colophon"})
@@ -66,29 +67,6 @@ def _printed_items(page: Page, desk_id: str, pages_by_desk: Mapping[str, set[int
     }
 
 
-def _template_of(part: Primitive, style: Style, held: str, minutes: str) -> tuple[str, str, str]:
-    """The style's own desk-detail template and the words it first printed.
-
-    A desk opener can carry a format name before the detail, so the rendered
-    template is a substring of the line rather than the whole line.
-    """
-    current = " ".join(line.text for line in part.lines)
-    for key, template in style.labels.items():
-        if not key.startswith("desk.detail.") or "{n}" not in template:
-            continue
-        probes = (
-            template.replace("{n}", held).replace("{minutes}", minutes).replace("{in_more}", ""),
-            template.replace(" · {minutes} min", "")
-            .replace("{n}", held)
-            .replace("{minutes}", minutes)
-            .replace("{in_more}", ""),
-        )
-        for probe in probes:
-            if probe and probe in current:
-                return template, probe, key
-    raise FlowError(f"no desk detail template prints `{current}`")
-
-
 def restated_details(
     pages: Sequence[Page],
     style: Style,
@@ -130,6 +108,7 @@ def restated_details(
                 raise FlowError(f"the desk line states an unknown cut `{part.cut}`")
             numbers = [number for number in part.numbers if number.key.endswith(".left")]
             text = " ".join(line.text for line in part.lines)
+            skipped = False
             for desk_id in desks:
                 ids = tuple(sorted(printed[desk_id]))
                 shown = float(len(ids))
@@ -151,12 +130,18 @@ def restated_details(
                 # pass's minutes from; its line states a count, and the count is what the pages
                 # print (a listing's reach prints more days than the plan held). A wall also
                 # prices none, but its cells are not item rows, so only a listing restates.
-                template, old_words, label_key = _template_of(
-                    part,
-                    style,
-                    str(int(held.value)),
-                    format_minutes(before.value) if before is not None else "",
-                )
+                try:
+                    template, old_words, label_key = _template_of(
+                        part,
+                        style,
+                        str(int(held.value)),
+                        format_minutes(before.value) if before is not None else "",
+                    )
+                except FlowError:
+                    if any(character.isdigit() for character in text):
+                        raise
+                    skipped = True
+                    break
                 if shown == 1 and not label_key.endswith(".one"):
                     # One of a thing takes the style's singular, whichever template the
                     # first pass printed: "1 stories" is the page's most visible error.
@@ -183,6 +168,9 @@ def restated_details(
                     .replace("{in_more}", "")
                 )
                 text = text.replace(old_words, new_words)
+            if skipped:
+                parts.append(part)
+                continue
             text += "".join(words.replace("{n}", str(int(number.value))) for number in counts)
             lines = break_lines(
                 text,
@@ -211,18 +199,3 @@ def _states_a_listing(style: Style, desk_id: str) -> bool:
     row = style.desk_row(desk_id)
     spec = style.formats.get(row.format) if row is not None else None
     return spec is not None and spec.listing_days is not None
-
-
-def _printed_minutes(ledger: Ledger, ids: Sequence[str]) -> float:
-    """The minutes a desk prints: the sum of its printed items' own priced lengths.
-
-    One fact printed once. Each item's cut is already priced against the reader's speed
-    (`item.<id>.printed`, on the quarter grid), so the desk line reads that number per
-    story. Nothing here counts printed words a second way: a desk line cannot disagree
-    with the stories it totals because it is the same numbers, added (D29, ruling 1).
-    """
-    return sum(
-        ledger.numbers[key].value
-        for item_id in ids
-        if (key := f"item.{item_id}.printed") in ledger.numbers
-    )

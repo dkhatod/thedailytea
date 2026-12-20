@@ -57,25 +57,9 @@ def _row(
     *,
     number: int,
     thin: bool,
-    numbered: bool,
 ) -> _Unit:
-    """One line, its minutes when stated, and its own ordinal when it is an item line."""
+    """One line, its minutes when stated, and its own ordinal."""
     owner: Owner = (entry.item_id, f"more:desk:{desk_id}", None)
-    if not numbered:
-
-        def note(words: str) -> list[Part]:
-            return render(
-                style,
-                "more-group-note",
-                {"item.title": words},
-                width,
-                cuts,
-                item=facts.get(entry.item_id),
-                type_scale=frame.type_scale,
-            )
-
-        parts = _within_cap(style, note(entry.title), entry.title, redraw=note)
-        return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source)
     length = entry.length or Keyed(style.labels["more.no_length"])
     minutes = [number.value for number in entry.length.numbers if number.unit == "minutes"]
     # **A figure pops in the rundown** (owner, 3 December 2026; `Style.figure.pops_rundown`).

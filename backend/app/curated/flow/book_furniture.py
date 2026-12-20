@@ -21,6 +21,7 @@ from .column_items import src_key
 from .furniture.colophon import colophon_pages
 from .furniture.covers import covers_for, floor_family, lead_family
 from .furniture.head import _furnished
+from .furniture.more_close import point_cue
 from .more_entries import ledger_with, printed_ids
 from .plan_assemble import Edition
 from .route_pages import closing_pages as route_closing_pages
@@ -80,8 +81,12 @@ def _with_colophon(
     A candidate is judged on its body; the last page adds no arrangement choice and no
     cost. Composing it once, on the winner, is what keeps the search's memory bounded.
     """
+    if any(page.section == "colophon" for page in composed.pages):
+        return composed
     last = composed.pages[-1].n
     closing = route_closing_pages(plan.art.route, facts, style, frame, first=last + 1)
+    first_colophon = last + 1 + len(closing)
+    pages = point_cue([*composed.pages, *closing], first_colophon, cuts)
     # Every page's accent and its ink, in page order: `colophon_facts` owns both lists, so the strip
     # and the colour band cannot disagree (D132, D138).
     accents = accents_of(composed.pages)
@@ -105,10 +110,10 @@ def _with_colophon(
         paper_ink=str(composed.palette.paper) if composed.palette is not None else "",
         printed=printed_ids(*composed.pages),
         more_page=last,
-        first=last + 1 + len(closing),
+        first=first_colophon,
     )
     colophon = [_furnished(style, plan, facts, cuts, frame, page) for page in colophon]
-    pages = [*composed.pages, *closing, *colophon]
+    pages = [*pages, *colophon]
     order = [
         *composed.reading_order,
         *(

@@ -25,13 +25,14 @@ from ..runtime import fanout
 from ..runtime import memo as memo_mod
 from . import budget, compose_batch, cut_trace
 from .accent import accent_parameters
+from .book_back import body_plan, close_and_furnish, with_ledger
 from .book_furniture import _cover_claim, _edition, _with_colophon
 from .book_navigation import RUNDOWN, _page_of, desk_pages
 from .choices import Candidate, Composed, Variant
 from .column_items import src_key
 from .compile_form_marks import apply_form_marks
 from .compose_settle import settle_winner, with_critique
-from .composition import render_composition, will_render_composition
+from .composition import render_composition
 from .composition_items import render_item_compositions
 from .continuation import with_continuation
 from .cut_tables import cuts_for
@@ -39,7 +40,6 @@ from .desk_more_count import restated_details
 from .edition_sections import build, lead_on_cover
 from .form_compose import RecipePass
 from .furniture import contents_pages, cover_holds_pairing, cover_page
-from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
 from .furniture.contents import contents_page_count
 from .furniture.covers import (
@@ -49,7 +49,8 @@ from .furniture.covers import (
 )
 from .furniture.end import more_ending
 from .furniture.head import furnish_run
-from .furniture.more import more_pages, move_close, point_cue
+from .furniture.more import more_pages
+from .furniture.more_close import move_close
 from .glyph_findings import glyph_findings
 from .ground import grounded, printed_paper
 from .layout_findings import layout_findings
@@ -243,8 +244,6 @@ def compose(
                 else walked.paper
             )
             walked = replace(walked, paper=winner_paper)
-            if will_render_composition(candidate, facts, style, frame.frame_id):
-                return walked  # the drawn form replaces the colophon, as it did before
             paper = _with_colophon(style, candidate, facts, tables, frame, walked.paper)
             return replace(walked, paper=paper)
         from . import settle
@@ -272,8 +271,6 @@ def compose(
         if best is None:  # pragma: no cover - `steps` is never empty
             raise FlowError("the style names no scale to compose the edition at")
         cost, step, composed = best
-        if will_render_composition(editorial, facts, style, frame.frame_id):
-            return Composed(paper=composed, candidate=None, step=step)
         paper = _with_colophon(style, candidate, facts, tables, frame, composed)
         return Composed(paper=paper, candidate=None, step=step)
 
@@ -321,8 +318,6 @@ def compose(
         trace), so the colophon counts the same labelled reasons it counted when every
         settling pass drew it; the settle's decisions never read the colophon pages.
         """
-        if will_render_composition(settled, facts, style, frame.frame_id):
-            return paper
         return _with_colophon(style, settled, facts, tables, frame, paper)
 
     winner = run(plan, False, cut_ends, variants)
@@ -386,24 +381,27 @@ def _compose_at(
     if not already_settled:
         plan = settled_plan(style, plan, facts, step)
     plan = cut_trace.bind_numbers(plan, facts, style, frame.frame_id, cut_ends=cut_ends)
+    display = body_plan(plan, style)
     # A quiet day folds its front matter into the cover: no contents page, either frame (owner,
     # capture 3057aeec), so the body begins on page 2.
     prints_contents = has_contents(style, plan)
-    offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if prints_contents else 0)
-    opener, stated = _opener_picture(plan, facts)
+    offset = 1 + (
+        contents_page_count(style, display, facts, tables, frame) if prints_contents else 0
+    )
+    opener, stated = _opener_picture(display, facts)
     # The cover holds a video lead's pairing or hands its items to the rundown; the pour needs the
     # answer first, because a paired item leaves the rundown (§8.0, 16 November).
-    on_cover = lead_on_cover(style, plan, facts) and cover_holds_pairing(
-        style, plan, facts, tables, frame
+    on_cover = lead_on_cover(style, display, facts) and cover_holds_pairing(
+        style, display, facts, tables, frame
     )
     # The cover is page one, and it is composed last (it needs every page number). Its still is
     # therefore reserved here, before the body is built: the registry the builder shares with the
     # compositor and the notices starts with it, so no page after the cover prints that file again
     # and the cover does not have to give up its own picture (§15 rule 8).
-    claimed = _cover_claim(style, plan, facts, candidate.cover if candidate else None)
+    claimed = _cover_claim(style, display, facts, candidate.cover if candidate else None)
     built = build(
         style,
-        plan,
+        display,
         facts,
         tables,
         frame_id=frame.frame_id,
@@ -455,7 +453,7 @@ def _compose_at(
             built,
             facts,
             style,
-            plan,
+            display,
             {
                 "content_px": float(frame.content_px),
                 "content_height_px": float(
@@ -482,9 +480,9 @@ def _compose_at(
         style=style,
         frame=frame,
         cuts=tables,
-        edition=_edition(plan, style),
+        edition=_edition(display, style),
         offset=offset,
-        reserve_px=panel_reserve(style, plan, facts, tables, frame),
+        reserve_px=panel_reserve(style, display, facts, tables, frame),
     )
     body = list(poured.pages)
     # The room's lingering: the page a dark room leaves behind takes the room's own colour at the
@@ -493,12 +491,14 @@ def _compose_at(
 
     body = wash_pages(style, body)
     recipe = RecipePass.start(
-        plan, style, facts, built, tables, frame, _edition(plan, style), offset, drawer=drawer
+        display, style, facts, built, tables, frame, _edition(display, style), offset, drawer=drawer
     )
     if recipe.body is not None and recipe.body.pages:
         body = list(recipe.body.pages)
 
-    body, item_findings = render_item_compositions(body, plan, facts, style, frame, drawer=drawer)
+    body, item_findings = render_item_compositions(
+        body, display, facts, style, frame, drawer=drawer
+    )
     pages = _page_of(body)
     # A video lead's page is the cover (§8.0, the owner's decision of 16 November): the build prints
     # no watch page for it in the body, so the cover states the lead as the feature it prints and
@@ -510,7 +510,7 @@ def _compose_at(
     cover_findings: list[Reason] = []
     cover = cover_page(
         style,
-        plan,
+        display,
         facts,
         tables,
         frame,
@@ -527,81 +527,74 @@ def _compose_at(
         front.extend(
             contents_pages(
                 style,
-                plan,
+                display,
                 facts,
                 tables,
                 frame,
                 n=2,
                 refs=pages,
                 rundown_page=pages.get(RUNDOWN, 0),
-                desk_pages=desk_pages(plan, pages),
+                desk_pages=desk_pages(display, pages),
             )
         )
-    # More is the last page: it reads the counts the fronts returned after the pour and names the
-    # strongest leftovers the paper did not print. Nothing here mutates the plan.
     spilled = spilled_from(built)
-    # Which stories poured a body on these pages: the one authority a cut's continuation row needs
-    # (a story printed as a brief row was never cut, ruling D149).
-    bodies = cut_trace.records(plan, facts, style, frame.frame_id, [*front, *body])
+    ledger = ledger_with(plan.ledger, [*spilled.values()])
+    body = furnish_run(style, display, facts, tables, frame, body)
+    front = furnish_run(style, display, facts, tables, frame, front)
+    edition = _edition(display, style)
+    composed = page_plan(style, frame, [*front, *body], edition, ledger, facts)
+    composed = composed.model_copy(update={"findings": [*composed.findings, *item_findings]})
+    stamped = recipe.stamp(composed, facts, style)
+    drawn: PagePlan = render_composition(stamped or composed, display, facts, style, drawer=drawer)
+    if stamped is None and candidate is not None:
+        drawn = apply_form_marks(drawn, display.art, facts, style)
+    composed = with_continuation(drawn, display, facts, style, frame)
+    composed = accent_pages(
+        composed, facts, base=composed.palette, parameters=accent_parameters(style)
+    )
+    composed = align_folios(style, display, frame, tables, composed)
+    composed = composed.model_copy(
+        update={
+            "printed_bodies": cut_trace.records(
+                display, facts, style, frame.frame_id, composed.pages
+            )
+        }
+    )
+    composed = page_end.mark_cut_stories(composed, display, style)
+    composed = page_end.fill_last_page(
+        composed, display, style, facts, tables, type_scale=frame.type_scale, words=words
+    )
+    pages = list(composed.pages)
+    if not plan.desks:
+        pages = close_and_furnish(style, display, facts, tables, frame, pages, goodbye)
+    bodies = cut_trace.records(plan, facts, style, frame.frame_id, pages)
     owed = collect_more(
         plan,
         facts,
         plan.ledger,
-        printed=printed_ids(*front, *body),
+        printed=printed_ids(*pages),
         spilled=spilled,
         bodies=frozenset(bodies),
         frame_id=frame.frame_id,
         style=style,
         stories=getattr(plan, "stories", ()),
     )
-    if not plan.desks:
-        body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
-    back_first = len(front) + len(body) + 1
-    more = more_pages(style, plan, facts, owed, frame, tables, first=back_first)
+    first_more = max((page.n for page in pages), default=0) + 1
+    more = more_pages(style, display, facts, owed, frame, tables, first=first_more)
     if more:
-        more = point_cue(more, more[-1].n + 1, tables)
-        closing = more_ending(style, frame, more[-1], goodbye) if plan.desks else more[-1]
-        if not plan.desks:
-            body, closing = move_close(body, more[-1], frame)
-        body.extend([*more[:-1], closing])
+        if plan.desks:
+            closing = more_ending(style, frame, more[-1], goodbye)
+            more = [*more[:-1], closing]
+        else:
+            pages, closing = move_close(pages, more[-1], frame)
+            more = [*more[:-1], closing]
+        more = furnish_run(style, display, facts, tables, frame, more)
+        pages.extend(more)
     elif plan.desks:
-        body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
+        pages = close_and_furnish(style, display, facts, tables, frame, pages, goodbye)
     ledger = ledger_with(plan.ledger, [*spilled.values(), *owed.counts])
-    # The back page is the owner of `more.desk.<id>`; only now can the front and the desk heads
-    # state how many of that desk's rows it really prints (decision 9).
-    restated = restated_details([*front, *body], style, ledger, tables)
-    front, body = restated[: len(front)], restated[len(front) :]
-    body = furnish_run(style, plan, facts, tables, frame, body)
-    front = furnish_run(style, plan, facts, tables, frame, front)
-    edition = _edition(plan, style)
-    composed = page_plan(style, frame, [*front, *body], edition, ledger, facts)
-    composed = composed.model_copy(update={"findings": [*composed.findings, *item_findings]})
-    stamped = recipe.stamp(composed, facts, style)
-    # Each desk draws its own pages from its route's named blocks, on top of the pages the
-    # incumbent's recipe already owns (G17): one department's shape never replaces the paper. A
-    # sheet leaves the form compiler carrying its own desk's marks; a paper no recipe owns has the
-    # edition's form stamped over the plan it settled on, desk by desk (G16).
-    drawn: PagePlan = render_composition(stamped or composed, plan, facts, style, drawer=drawer)
-    if stamped is None and candidate is not None:
-        drawn = apply_form_marks(drawn, plan.art, facts, style)
-    composed = with_continuation(drawn, plan, facts, style, frame)
-    # The article's accent is its own pictures' colour (ADR-0113 §2); the folio aligns after.
-    composed = accent_pages(
-        composed, facts, base=composed.palette, parameters=accent_parameters(style)
-    )
-    composed = align_folios(style, plan, frame, tables, composed)
-    composed = composed.model_copy(
-        update={
-            "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)
-        }
-    )
-    # The page's end: a story the paper cut closes on its own mark, decided on the PRINTED pages so
-    # no later pass can lose it (owner, D138/D162).
-    composed = page_end.mark_cut_stories(composed, plan, style)
-    # …and the hole below it takes the one offer that fits: today the 'From More' band (D172).
-    composed = page_end.fill_last_page(
-        composed, plan, style, facts, tables, type_scale=frame.type_scale, words=words
-    )
+    restated = restated_details(pages, style, ledger, tables)
+    composed = with_ledger(composed, ledger, restated)
     findings = [
         *(candidate.reasons if candidate is not None else ()),
         *picture_reasons,
@@ -617,7 +610,7 @@ def _compose_at(
         # Every reason a composed page added (a crop refused, a type fitted, a row short) rides the
         # composed plan; rebuild the final list from it, never from scratch.
         *composed.findings,
-        *([reason] if (reason := no_main_reason(built, plan, style)) is not None else []),
+        *([reason] if (reason := no_main_reason(built, display, style)) is not None else []),
     ]
     if plate_selection is not None:
         story, index = plate_selection
@@ -637,10 +630,10 @@ def _compose_at(
                 )
             )
     # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).
-    family = family_reason(style, plan, facts)
+    family = family_reason(style, display, facts)
     if family is not None:
         findings.append(family)
-    pages = grounded(style, plan, composed.pages)
+    pages = grounded(style, display, composed.pages)
     return composed.model_copy(update={"scale_step": step, "findings": findings, "pages": pages})
 
 

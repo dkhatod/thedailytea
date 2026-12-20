@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from app.curated.contracts.editorial import ALSO_PRINT_LIMIT, EditorialPlan, Ledger, LedgerNumber
+from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber
 
 
 @dataclass(frozen=True)
@@ -19,13 +19,8 @@ class Held:
 
 
 def committed(plan: EditorialPlan) -> list[str]:
-    """The story members the edition placed under a principal: they print once, so More
-    holds them before the optional remainder the ledger offers."""
-    return [
-        line.item_id
-        for feature in plan.features
-        for line in (feature.also or ())[:ALSO_PRINT_LIMIT]
-    ]
+    """Every story member placed under a principal, so More never repeats one that printed."""
+    return [line.item_id for feature in plan.features for line in feature.also or ()]
 
 
 def held(

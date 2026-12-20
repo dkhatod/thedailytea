@@ -473,38 +473,6 @@ def _level_rows(groups: Sequence[Sequence[Owned]]) -> list[Owned]:
     return list(zip(parts, owners, strict=True))
 
 
-def more_cue(
-    style: Style, frame: Frame, cuts: Mapping[str, Cut], page: int, thin: bool = False
-) -> tuple[list[Part], list[Owner]]:
-    """One colophon line at More's foot (decision 33)."""
-    words = style.labels["more.colophon"]
-    parts = render(
-        style,
-        "more-colophon",
-        {"more.colophon": f"{words} · p. {page}" if page else words},
-        frame.content_px,
-        cuts,
-        type_scale=frame.type_scale,
-    )
-    return parts, [(None, "more:colophon", None) for _ in parts]
-
-
-def more_thin_note(
-    style: Style, frame: Frame, cuts: Mapping[str, Cut], words: str
-) -> tuple[Part, ...]:
-    """The one honest reason line that gives a thin More its designed foot."""
-    return tuple(
-        render(
-            style,
-            "more-thin-note",
-            {"more.thin.note": words},
-            frame.content_px,
-            cuts,
-            type_scale=frame.type_scale,
-        )
-    )
-
-
 def more_coming(
     style: Style,
     plan: EditorialPlan,
