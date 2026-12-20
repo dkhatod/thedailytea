@@ -694,7 +694,7 @@
   "backend/tests/test_curated_critic_space.py": 478,
   "backend/tests/test_curated_critic_text.py": 91,
   "backend/tests/test_curated_cross_source_identity.py": 83,
-  "backend/tests/test_curated_crown.py": 358,
+  "backend/tests/test_curated_crown.py": 356,
   "backend/tests/test_curated_cut_once.py": 151,
   "backend/tests/test_curated_cut_truth.py": 217,
   "backend/tests/test_curated_desk_character.py": 176,
