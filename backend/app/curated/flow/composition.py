@@ -159,18 +159,6 @@ def admitted_composition(
     return route, direction, recipe, frame
 
 
-def will_render_composition(
-    editorial: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    style: Style,
-    frame_id: str,
-    *,
-    drawer: str | None = None,
-) -> bool:
-    """Whether a block composition, not a hand-drawn drawer, owns this route."""
-    return admitted_composition(editorial, facts, style, frame_id, drawer=drawer) is not None
-
-
 def render_composition(
     plan: PagePlan,
     editorial: EditorialPlan,

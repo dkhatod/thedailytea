@@ -63,8 +63,8 @@ Brief pinned land/land-79 7e2736bc9, but the clean tip was b37b1d98b (five deriv
 
 ## 7. What I would delete, and what I would keep
 
-- Deleted: band_rows.restate_more/strip_more_rows and book_back dead wrapper; old cap/group/fold constants and omission branch. Keep: oracle/freeze/semantic unchanged; semantic-adapter separation (oracle owns expected shape, adapter owns joining).
-- Delete next: more_row's stale docstring claim about grouped_source? Updated behavior by code; docstring mostly refreshed? kept no comments.
+- Deleted: band_rows.restate_more/strip_more_rows, book_back dead wrapper, composition.will_render_composition branch (close now always supplied once), source_lines.batch_words, old cap/group/fold constants and omission branch. Keep: oracle/freeze/semantic unchanged; semantic-adapter separation (oracle owns expected shape, adapter owns joining).
+- Now-unused style words/facts left for separate review (not deleted here): `more.grouped`, `more.batch`, `more.duplicate` labels and `group_rows` persisted fact (fact retained).
 
 ## 8. What I would tell the next lane, in three lines
 
