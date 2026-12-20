@@ -21,7 +21,7 @@ the budget cannot reach is not placed — it states itself (`desk.form_unplaced`
    reader paints a stock page from the page's own palette. The page then carries its desk's own
    form marks, so a composition page is a department's letterhead and not an orphan.
 
-A composition draws in **page space** (see `flow/pages/page_parts.py`): primitives it returns are
+A composition draws in **page space** (see `flow/pages/part_adapter.py`): primitives it returns are
 the ones the reader draws, already inside the frame's margins.
 """
 

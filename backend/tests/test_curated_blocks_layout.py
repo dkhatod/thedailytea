@@ -420,14 +420,14 @@ def test_a_shape_part_with_no_geometry_is_refused_by_name() -> None:
 def test_a_page_shape_keeps_its_geometry_through_the_pour() -> None:
     """A shape primitive that becomes a part and comes back is the same shape.
 
-    `page_parts.part_of` maps a desk page's primitives to parts for the pour, and the writer
+    `part_adapter.part_of` maps a desk page's primitives to parts for the pour, and the writer
     maps them back. The reverse mapping read every shape as text, so a page that stated a
     circle printed no circle (ADR-0122 item 1).
     """
     from app.curated.contracts.page_draw import ShapeGeometry
     from app.curated.contracts.page_plan import Primitive as PagePrimitive
     from app.curated.flow.page_primitives import parts_primitives
-    from app.curated.flow.pages.page_parts import items_of
+    from app.curated.flow.pages.part_adapter import items_of
 
     ring = ShapeGeometry(kind="circle", cx=30, cy=40, r=30, fill="accent")
     page = [
@@ -453,7 +453,7 @@ def test_a_half_pixel_type_size_round_trips_through_the_pour() -> None:
     from app.curated.contracts.page_plan import Primitive as PagePrimitive
     from app.curated.contracts.page_plan import TextLine
     from app.curated.flow.page_primitives import parts_primitives
-    from app.curated.flow.pages.page_parts import items_of
+    from app.curated.flow.pages.part_adapter import items_of
 
     page = [
         PagePrimitive(

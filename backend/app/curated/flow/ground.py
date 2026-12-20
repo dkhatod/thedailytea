@@ -112,7 +112,7 @@ def _drawn_desk(page: Page) -> str:
     """
     for one in page.primitives:
         parts = str(one.group_id or "").split(":")
-        # `page_parts.items_of` prefixes every part with its desk: `<desk>:feature:<item>`.
+        # `part_adapter.items_of` prefixes every part with its desk: `<desk>:feature:<item>`.
         if len(parts) >= 3 and parts[1] in ("feature", "wall", "tape"):
             return parts[0]
     return ""

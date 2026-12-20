@@ -276,11 +276,11 @@ def test_a_display_title_s_lines_fit_the_box_they_print_in() -> None:
 def test_a_page_procedure_s_primitives_lie_inside_the_page() -> None:
     """The falsifier for the coordinate contract: no part of a drawn page leaves the page.
 
-    A page procedure draws in page space and `page_parts` converts to the content box in one
+    A page procedure draws in page space and `part_adapter` converts to the content box in one
     place; this is the cheap, permanent guard that a conversion bug shows on a plain pytest run
     instead of on a screenshot (the 1 Dec feature page was shifted by the left margin).
     """
-    from app.curated.flow.pages.page_parts import parts_of
+    from app.curated.flow.pages.part_adapter import parts_of
 
     primitives = [
         Primitive(

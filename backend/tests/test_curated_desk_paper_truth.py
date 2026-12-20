@@ -27,6 +27,10 @@ def _day(name: str):
 
 
 def test_the_gap_days_print_every_desk_item_once_on_the_sheet() -> None:
+    import pytest
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent: NOT MEASURED")
     for name in ("fullstory-2026-11-16", "live-2026-11-16"):
         plan, by_id = _day(name)
         for frame in ("a4", "phone"):
@@ -185,6 +189,10 @@ def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> N
 
 
 def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:
+    import pytest
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent: NOT MEASURED")
     for name in ("live-2026-11-28-events", "live-2026-11-28"):
         plan, by_id = _day(name)
         paper = compose(style=STYLE, plan=plan, facts=by_id, frame_id="a4")

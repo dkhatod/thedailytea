@@ -14,7 +14,7 @@ from tests.test_curated_editor import facts
     ("kind", "minutes", "expected", "code"),
     [
         ("video", 5, "youtube", "desk.kind"),
-        ("episode", 5, "watching", "desk.kind"),
+        ("episode", 5, "watching", "desk.claim"),
         ("event", 5, "local", "desk.kind"),
         ("article", 16, "news", "desk.kind"),
         ("article", 55, "news", "desk.kind"),

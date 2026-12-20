@@ -183,7 +183,9 @@ def restate_more(
         ):
             figure = figure.replace("{" + name + "}", _tally(value, name[:-1]))
         figure = " ".join(figure.split())
-    desk_names = {desk.desk_id: desk.name for desk in getattr(plan, "desks", ())}
+    desk_names = {
+        desk.desk_id: getattr(desk, "name", desk.desk_id) for desk in getattr(plan, "desks", ())
+    }
     old_at = 0
     out: list[Page] = []
     number = 0

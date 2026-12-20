@@ -398,7 +398,6 @@ ALLOWLIST: dict[str, str] = {
     "fit.end_panel_continues_on_next_page": "BARE a panel that continues; same closing case",
     "fit.grow_picture_in_head": "a head picture grown; needs a head-fit case",
     "fit.leave_slack_at_foot": "the foot's slack; needs a pour-page test",
-    "fit.more_last_page": "More's last page; needs a More fit test",
     "fit.region_empty": "a shape region empty; needs a shape-layout case",
     "fit.share_gaps": "gaps shared between bands; needs a fits test",
     "fit.still_refused": "a still refused for its facts; needs a paging case with a refused still",

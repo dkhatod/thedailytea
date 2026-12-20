@@ -470,3 +470,16 @@ def test_duplicate_or_unowned_native_printing_fails_the_oracle() -> None:
     target.primitives.append(spine.model_copy(update={"x_px": 720}))
     moved = native_title_problems(mutated, healthy_facts)
     assert any("unowned by the page" in one for one in moved), moved
+
+
+def test_a_printed_part_states_its_page_part_reason() -> None:
+    """The part's finding names the desk, part index, bound item and frame."""
+    item = _item("e1", "薬屋のひとりごと 第3期", series_id="shelf-a:1")
+    style = _style(_desk("shelf.a", prefix="shelf-a:", page_parts=(_part(BOX),)))
+    plan, _by_id = _compose(style, item, sources={"src1": "shelf.a"})
+    reasons = [one for one in plan.findings if one.code == "page.part"]
+    assert len(reasons) == 1, reasons
+    assert reasons[0].kind == "layout"
+    assert reasons[0].params == {"desk": "shelf.a", "part": 0, "item": "e1", "frame": "a4"}
+    on_page = [one for page in plan.pages for one in page.reasons if one.code == "page.part"]
+    assert on_page == reasons

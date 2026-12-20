@@ -18,7 +18,7 @@ MODULES = (
     "page_keep",
     "page_names",
     "page_offers",
-    "page_parts",
+    "part_adapter",
     "page_side_offer",
     "pages",
 )

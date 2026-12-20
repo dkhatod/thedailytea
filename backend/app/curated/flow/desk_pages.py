@@ -35,7 +35,7 @@ def feature_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) 
     )
     if not page.primitives:
         return ""
-    from .pages.page_parts import items_of
+    from .pages.part_adapter import items_of
 
     state.sections.append(
         replace(
@@ -84,7 +84,7 @@ def wall_section(state: Built, desk: DeskPlan, ids: list[str], spec: object) -> 
     )
     if not drawn.primitives:
         return []
-    from .pages.page_parts import items_of
+    from .pages.part_adapter import items_of
 
     state.sections.append(
         replace(
@@ -121,7 +121,7 @@ def form_section(
     takes one story, the wall none) keep their adapter in `SECTION_PROCEDURES`.
     """
     from .desk_forms import PROCEDURES, Slot, _PlateAsk, content_box
-    from .pages.page_parts import items_of
+    from .pages.part_adapter import items_of
 
     frame = next(one for one in state.style.frames if one.content_px == state.frame_width)
     slot = Slot(first=0, count=1, name=form, form=form, spec=spec)  # type: ignore[arg-type]
