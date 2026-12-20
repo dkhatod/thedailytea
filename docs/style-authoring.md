@@ -102,7 +102,7 @@ optional `group_block`, `detail_key`, `costs_minutes`, `rows_across`, `printed_m
 `body_shape`, `module_block`, `module_block_narrow`, `group_by`, `group_label`,
 `group_label_none`, `group_count`, `listing_days`, `listing_reach_days`, `prints_all`,
 `rank_by` and `list_form` (`briefs` or `rows`). The load does not check `row_block` or `group_block` against `blocks.json`: a `row_block`
-naming no drawn block is refused when the composer draws that desk, by `flow/desks.py::format_spec`
+naming no drawn block is refused when the composer draws that desk, by `flow/desk_format.py::format_spec`
 with the file, the format key, the missing block and the fix; a `group_block` naming no drawn
 block is refused then by the block renderer (`the style has no block `<name>``) when a group head
 draws. A `group_by` names a typed fact path and pairs with its label rows.
