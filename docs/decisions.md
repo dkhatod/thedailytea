@@ -435,3 +435,27 @@ are unchanged: `make tests`/`verify-changed`'s 600 s memguard selection cap, `la
 owner-tests cap, `land-suite`'s 3600 s pytest child and the CI jobs' 35/40 min. Reproduced with a
 2 s slow probe under `-o timeout=1` (passes; an unmarked 2 s probe fails). **Provisional** until a
 slow test approaches 900 s or an owner revisits the 600 s memguard cap.
+
+**Provisional — a reading page prints the accepted "From More" band; More names a cut story's
+continuation once (19 December 2026).** The band contract is owned by
+[composition-engine.md §10](composition-engine.md#10-the-pages-end) (lines 252-253); its edition
+ration is `band_max_per_edition` in `contracts/edition_shape.py` (code citation: owner, D183),
+and the page-end offers are `flow/pages/page_offers.py` / `flow/pages/page_end.py` `fill_last_page`
+(code citation: D221: balance, own material, then the band). `composition-engine-gaps.md` GAP-01
+calls it "the accepted 'From More' band on a cut story's last page", and archived GAP-09
+(2 December) marks the two `test_curated_pairing_reading_page.py` assertions as expected reds
+because "the ruling that accepts it is not in `docs/`"; no tracked owner log carries that
+2 December ruling, so its acceptance is Provisional until an owner record is tracked. What the
+product prints: a reading page's foreign primitives sit only in the band (`flow/page_end_band.py`
+`_rendered_uncached`/`_spotlight`; `flow/makeup_row.py` `preview_grid`) with group id
+`band:<owner>`, `preview:band:<owner>` or `preview:band-rows:<owner>`, or the continuation
+`tape:<item>` picture strip (`flow/feature_page.py`). The owner is a story the page prints
+(`flow/pages/page_end.py` `fill_last_page` sets `owner` to the cut story: `band:<story>`,
+`preview:band:<story>`, `preview:band-rows:<story>`) or a page's own desk
+(`flow/pages/page_end_hole.py` `page_hole_entries` sets `desk:{page.desk}`: `band:desk:<desk>`,
+`preview:band:desk:<desk>`, `preview:band-rows:desk:<desk>`), and More repeats an item only as a
+cut story's one continuation row (`article.cut`, `flow/more_cuts.py`, rulings D128/D130;
+`more:desk:<desk>` in `flow/furniture/more_fit.py`) or an accepted band teaser; an uncut
+feature, pairing or rundown row never repeats. One-print ownership across pages stays GAP-01
+open: if the owner rules that the band and More print an item once, the change is GAP-01's
+one-placer, not a weaker assertion in the pairing tests.

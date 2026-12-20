@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Current (rechecked 20 December 2026; GAP-68 overtaken and GAP-77 preserved under the 20 December ballot). Each gap was confirmed against the code on this tip and, where a measurement is named, against a real night's plan. |
+| **Status** | Current (2 December 2026). Each gap was confirmed against the code on this tip and, where a measurement is named, against a real night's plan. |
 | **Audience** | The owner, the manager, and any contributor who is about to add a desk, a form or a number. |
 | **Source of truth for** | Where the engine is not yet data-driven or not yet correct; the seam each gap should become; what is deliberately not in the engine; the red tests on this tip. |
 
@@ -27,12 +27,12 @@ that no page prints; one says 27 printed items are not in the editorial plan
 rows in `critic.findings` with codes `once.twice`, `once.missing`, `once.foreign`). The same six
 duplicates are on the phone frame.
 
-**Location.** The rule is `backend/app/curated/critic/rules/membership.py:39`. The duplicate is made by
-two decisions that never meet: the More set is built from the ids the body printed
-(`flow/more_entries.py:105`, `printed_ids` at `:240`) while the accepted "From More" band on a cut
-story's last page (`flow/pages/page_end.py:241`) prints a More entry on a body page. The only reservation in
-the engine is the cover's still, `flow/book.py:531` (`_cover_claim`); nothing owns an **item** across
-pages.
+**Location.** The rule is `backend/app/curated/critic/rules/membership.py` `once`. The duplicate is
+made by two decisions that never meet: the More set is built from the ids the body printed
+(`flow/more_entries.py` `collect_more`, `printed_ids`) while the accepted "From More" band on a cut
+story's last page (`flow/page_end_band.py`, served by `fill_last_page` in `flow/pages/page_end.py`) prints a More
+entry on a body page. The only reservation in the engine is the cover's still, `flow/book.py`
+(`_cover_claim`); nothing owns an **item** across pages.
 
 **Seam.** One reservation ledger (a one-placer): an item, once placed, is refused to every later
 placer, and the refusal is a `once.*` reason the colophon can print. **That mechanism is not in the
@@ -77,7 +77,7 @@ address half of the invariant is clean: the `src` is one of the owner's stated a
 **Symptom.** The style system claims every number a designer would tune is a row. Two are not.
 
 - **The contact sheet's row floor.** `ROW_FLOOR_SHARE = 0.62` is a Python constant
-  (`flow/contact_sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
+  (`flow/sheet.py:34`, used at `:76`) while the same concept is a style row one step away:
   `contracts/desk_records.py:111` `size_floor` defaults to 0.62 and the shipped Watching wall row sets
   `0.4` (`styles/magazine/desks.json:546`). A designer cannot move the row floor without a code change.
 - **The reader's frame breakpoint.** `width < 700` chooses `phone`, else `a4`, as a literal in
@@ -215,7 +215,7 @@ resolved day **and** the way it was named. Doctrine and the command examples are
 | A new source's fact was an engine change | `facts.topics` and `facts.coverage` are typed, defaulted fields, and `FACT_PATHS` derives from `ItemFacts.model_fields`, so a claim, a rung or a section record may name them on the next load with **no code** | — |
 | A substring test stood in for membership (`in`) | `has` is exact membership in a stated list; `in` keeps its meaning, so no existing row moved | — |
 | A count of newsrooms had nowhere to live | `facts.coverage.count` is a derived path, so breadth is a `gte` on an integer like any other comparison | one source states coverage today; the second consumer decides whether the offer shape moves to `contracts/offers.py` (ADR-0121 §5) |
-| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/settle/pack_board.py` packs, and no desk names it in `form_routes` |
+| A board's numbers were a module's | `forms.json` `board` states the columns, gutter, wide-aspect, balance, narrow share, smallest cell and preference; the packer reads the row | the **route** that prints a board is not wired yet: `flow/board.py` packs, and no desk names it in `form_routes` |
 | `desk.shape` and `desk.topic` were ADR-0100's ladder steps with no code | both are claim codes, and both print their own reason | — |
 
 **Two reds this work did not touch, and one it found:** `test_the_committed_css_is_exactly_what_the_sheet_exports`
@@ -351,7 +351,7 @@ plan (OpenAPI regenerated) that the reader reads to drop the hairline on the cla
 ### GAP-25 · A suite stood in one arrangement whatever room its page had — **resolved 5 Dec (DK0554)**
 
 **Symptom.** 2 Dec a4 p19 (Veritasium suite): the lead beside one sub cell, the third story shed, 329 px of
-page empty. **Misdiagnosis recorded.** I first blamed `flow/page_templates.py` (Python constants): wrong for this page,
+page empty. **Misdiagnosis recorded.** I first blamed `flow/templates.py` (Python constants): wrong for this page,
 which is `flow/suite_row.py`, already style data (`suite.lead.share`). Templates stay code (still a gap for
 other desks) but did not cause this hole. **Seam.** `suite.arrangement` (`across|over`) and `suite.room_share`
 (words.json): the row offers the lead over its cast first and keeps it only when it fits the share of the body
@@ -390,7 +390,7 @@ key or a typo falls back to a number nobody stated, and neither parameter is dec
 reader finds it. The same family sits in code: `head_height + 96 > self.bottom` in `_place`
 (load-bearing for page breaks, no comment), `spacing_px[1] * 6` in `_stands_hollow`,
 `FILLER_MAX_ROWS = 12`, `FILLER_MIN_ROOM_PX = 60` and `PAGES_ALLOWANCE = 20` in
-`pour_state.py`. **Location.** `flow/pour/pour_section.py` (the reads), `flow/pour/pour_state.py`
+`pour_state.py`. **Location.** `flow/pour_section.py` (the reads), `flow/pour_state.py`
 (constants). **Seam wanted.** One typed row on the style contract (a `PourRules` field, loaded
 and validated like `Fit` or `Tokens`) holding the floor, the max trailing slack, the filler
 cap and min room; the 96 px first-lines heuristic named and its measurement stated. Law 2:
@@ -401,7 +401,7 @@ a number a designer would tune is a row, not a string or a constant.
 **Symptom.** Three vestiges of earlier ladder designs: `_Pour.cuts` is stored in the
 constructor and read nowhere; `_Pour._columns_at` is defined and called nowhere; `_fill` takes
 `moves: list[str]`, the caller allocates the list and the callee ignores it. **Location.**
-`flow/pour/pour.py` (`cuts`), `flow/pour/pour_fill.py` (`_columns_at`, `moves`). **Seam wanted.**
+`flow/pour.py` (`cuts`), `flow/pour_fill.py` (`_columns_at`, `moves`). **Seam wanted.**
 Remove once the surrounding placement is proved stable by the pour test suite; the page
 ladder's five moves now state themselves through the style's `fit.moves`, so no caller
 needs the vestige.
@@ -410,9 +410,9 @@ needs the vestige.
 
 **Symptom.** Composition obeys RULE-006 (the same fonts and metrics in composition and
 rendering) only because the metrics helpers — `_text`, `_rows`, `_initial_font_px`,
-`_reserve_initial`, `_half_up`, `_up` — are private to `flow/block_parts.py`. A copy-paste into the
+`_reserve_initial`, `_half_up`, `_up` — are private to `flow/blocks.py`. A copy-paste into the
 critic or the renderer would compile and drift silently. **Location.**
-`backend/app/curated/flow/measure/block_text.py`. **Seam wanted.** One named metrics module that
+`backend/app/curated/flow/block_text.py`. **Seam wanted.** One named metrics module that
 composition and critic import, so a second copy becomes a review event instead of a silent
 drift.
 
@@ -423,7 +423,7 @@ type-checks each lane against its own class and rejects the self-type annotation
 a subclass of the defining class); cross-lane calls (`_filler` → `_group_head`, `_place` →
 `_roll_back`) were uncheckable until the lanes' cross contract was declared on the shared state
 (`pour_state._PourState` stubs, `raise NotImplementedError`). **Location.**
-`flow/pour/pour_state.py`, `flow/pour/pour_page.py`, `flow/pour/pour_section.py`, `flow/pour/pour_fill.py`.
+`flow/pour_state.py`, `flow/pour_page.py`, `flow/pour_section.py`, `flow/pour_fill.py`.
 **Seam wanted.** Nothing to fix in the engine: a contributor splitting `book.py` or
 `compose_settle.py` the same way must budget for the stub contract, and knows the test suite
 is the cross-lane oracle, pyrefly the within-lane one.
@@ -435,7 +435,7 @@ balanced take, the "never turn a column on its last row" guard) and the More des
 (`furniture/more.py`: `_column_height`, `_balanced`, `_take`, `_with_its_row`,
 `_never_one_row_over`) implement the same column-balancing rule twice, each with its own
 constants. A fix to one balancing rule (like the owner's list-tail rule of GAP-27) can drift
-from the other. **Location.** `flow/pour/pour_fill.py`, `flow/furniture/more.py`. **Seam wanted.**
+from the other. **Location.** `flow/pour_fill.py`, `flow/furniture/more.py`. **Seam wanted.**
 One named column module both import: heights, the take, the tail guard — so the rule "a
 column never turns on its last row" stands in one place.
 
@@ -540,7 +540,7 @@ Mocked 5 December (`studies/room-light/forms.html`, sheets pa, pw, pm). Picture-
 
 ### GAP-45 · A `marks` part can only count an episode — **open**
 
-Found 6 December reading `blocks.json` for the room. The `marks` primitive draws one square per `episode.of` (see the `previously` block and `flow/marks_width.py`); it has no way to count another fact. A breadth mark (one per newsroom, `facts.coverage.count`) or any other "one mark per unit" needs the count bound as data (`"of": "{item.coverage.count}"`), with the same measured width (`marks_width`).
+Found 6 December reading `blocks.json` for the room. The `marks` primitive draws one square per `episode.of` (see the `previously` block and `flow/marks.py`); it has no way to count another fact. A breadth mark (one per newsroom, `facts.coverage.count`) or any other "one mark per unit" needs the count bound as data (`"of": "{item.coverage.count}"`), with the same measured width (`marks_width`).
 
 ### GAP-46 · No composition form packs a list of blocks by what fits — **open**
 
@@ -568,7 +568,7 @@ Found 6 December adding the `room` form. A page procedure needs two registration
 
 ### GAP-52 · Stale tests were red at HEAD — **closed in part**
 
-Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py` plus `test_curated_desk_editor.py` were red before the room work, for three stale premises, now repaired: a fixture desk row stated `code` (the field was removed with "nothing routes by a name"); expected desk lists omitted `world`; two tests expected a desk tail line that `flow/desk_format.py::more` no longer prints by the owner's 1 Dec ruling. Still red at HEAD and not repaired (own tasks): `test_a_desk_plan_opens_each_section_once...` (the desk head's detail line reads `1 story · 1 min`, the test computes `2 stories · 1¾ min`), the two `test_a_captured_days_desks_print_in_order_and_every_item_once` (the critic's `once.twice`: an item prints as a feature and again in More on the 16 Nov night, a real defect), `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (1 edition over the sitting on 28 Nov), and the stale `tokens.generated.css`.
+Twenty-one tests in `test_curated_desk_forms.py` and `test_curated_desk_flow.py` plus `test_curated_desk_editor.py` were red before the room work, for three stale premises, now repaired: a fixture desk row stated `code` (the field was removed with "nothing routes by a name"); expected desk lists omitted `world`; two tests expected a desk tail line that `flow/desks.py::more` no longer prints by the owner's 1 Dec ruling. Still red at HEAD and not repaired (own tasks): `test_a_desk_plan_opens_each_section_once...` (the desk head's detail line reads `1 story · 1 min`, the test computes `2 stories · 1¾ min`), the two `test_a_captured_days_desks_print_in_order_and_every_item_once` (the critic's `once.twice`: an item prints as a feature and again in More on the 16 Nov night, a real defect), `test_a_desk_paper_does_not_print_more_than_its_sitting[a4]` (1 edition over the sitting on 28 Nov), and the stale `tokens.generated.css`.
 
 
 ### GAP-53 · The picture pool is starved before taste: only body stills are offered — **open**
@@ -646,9 +646,7 @@ On the mid and quiet nights (M5) every band of the room is partly covered, so th
 
 ### GAP-68 · A kept-out story's reason words do not vary by cause — **open** (corrected 6 December)
 
-**Overtaken by the owner final ballot (20 December 2026; #129; [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)).** The terminal-cap regime this task's reason words describe is superseded: More is the unbounded measured residual and `more.curated_out` with `over_source`, `over_sources`, `over_page` or `grouped` cannot omit an eligible item. The wording task is overtaken, not silently resolved: old reason decoding stays for historical editions, while new admission must not use those causes for an eligible item.
-
-A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `probes/review.py`, with one lookup helper both call.
+A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `dev/review.py`, with one lookup helper both call.
 
 ### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **answered 6 December**
 
@@ -694,8 +692,6 @@ Seen 6 December while testing `FeatureSpec.card_trim_bleed`. With `title_floor_p
 Closed in passing (GAP-73): `test_curated_screen_print.py` read feature and wall reasons from the paper's `findings`; they ride their pages since GAP-51. Two of the 66 baseline reds were this stale read and now pass.
 
 ### GAP-77 · A page can print no running head by design, and the ghost test names it an error — **open**
-
-**Preserved under Option A (20 December 2026; [ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** The quote-only rest/page is removed for #129, but this no-name rule and its `beat.sheet_sections`/whole-sheet evidence stand for a qualifying still/plate and a genuine text-run opener; a rest page keeps no inherited head.
 
 Seen 6 December on the live 5 Dec edition, a4. A page the pour opens by overflow named no section, so its head printed the rule and no words; six `ghost.absent` findings. Fixed: `furnish_run` carries the name from the page before (`tests/test_curated_head_carry.py`); pages 4, 6, 9, 10 and 11 now print their head and the six runs fall to three. The three left are pages that draw no head words by design: the contents page (p2), the YouTube desk's two whole-sheet pages (p14, p15: a feature card trim to trim, a wall) and the More back pages (p17, p18). The critic charges them as `ghost.absent` on this edition and not on the corpus nights, so it does not read a page's own statement that it is a sheet. Art-direction §4 wants a head after the opener, and the cinema page wants the sheet: that is a law to settle (a page states "I am a whole sheet" and the critic reads the statement, as the rest page already does through `beat.sheet_sections`), not a fix to make by printing a head over a picture.
 
