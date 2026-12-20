@@ -2527,7 +2527,7 @@
     "land_suite_config": {
       "role": "library",
       "owner": "landing",
-      "lines": 179,
+      "lines": 185,
       "callers": {
         "make": [],
         "scripts": [
@@ -2549,7 +2549,7 @@
         "state": "live",
         "via": "import from scripts/land_check.py"
       },
-      "last_change": "2026-12-19"
+      "last_change": "2026-12-20"
     },
     "land_train": {
       "role": "gate",

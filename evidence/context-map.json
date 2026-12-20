@@ -644,17 +644,17 @@
     "adr_readme_links": 0,
     "adr_total": 182,
     "adr_unreachable": 122,
-    "documents": 706,
+    "documents": 707,
     "markdown_links": 391,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 119,
       "docs/archive": 1,
       "docs/harness": 27,
-      "other": 389
+      "other": 390
     },
-    "orphan_bytes": 5247334,
-    "orphan_docs": 560,
+    "orphan_bytes": 5255823,
+    "orphan_docs": 561,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1124,6 +1124,7 @@
       "evidence/worklogs/lanes/quick-verdict.md",
       "evidence/worklogs/lanes/read-path-1-pass2.md",
       "evidence/worklogs/lanes/read-path-1.md",
+      "evidence/worklogs/lanes/receipt-scope-fix-1.md",
       "evidence/worklogs/lanes/recon-verbs-debloat-1-pass2.md",
       "evidence/worklogs/lanes/recon-verbs-debloat-1.md",
       "evidence/worklogs/lanes/recorder-gap.md",
