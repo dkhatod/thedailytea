@@ -104,8 +104,9 @@ which is why the name rule alone undercounted the page population.
 The shape "brief by default, `--full` for the long page, `--json` for rows" exists in **two**
 places already — `scripts/explain_brief.py` (brief default, `--map` long) and
 `harness/core/selftest_page.py` (brief default, `--full` long) — and `--json` exists in **29**
-scripts/harness modules (`git grep -l 'add_argument("--json"'`). There is no `--brief` flag
-anywhere: brief is the default. The layer reuses that shape; it does not invent a third.
+scripts/harness modules (`git grep -l 'add_argument("--json"'`). A `--brief` flag exists in **1**
+module (`scripts/review_verdict.py`'s read-only lake evidence brief, not a page tool); for pages
+brief is the default. The layer reuses that shape; it does not invent a third.
 
 ## 3. The 97 page-orphans — enumerated, classified, with IR
 
@@ -433,8 +434,8 @@ break class (`e201aa01f`). Plan the wall re-reads into the build lane, not after
   wall inputs from `tip_inputs.wall_inputs` at `cc73f6f5d`.
 - **Proved here:** population 105 = 8 tool modules + 97 orphans (36 renderer + 61 printer);
   classes 24 view / 28 one-off / 45 different, `unclassified: 0`, `views_without_ir: 0`;
-  the 15-view grouping; four tools' shapes and measured page bytes; 29 `--json` flags, no
-  `--brief`; 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1107 logic / 427 overhead); 1 838 foldable lines before byte-identity; live wall-input
+  the 15-view grouping; four tools' shapes and measured page bytes; 29 `--json` flags, 1
+  `--brief` flag (review evidence brief, not a page); 2 default-page parser sites in 2 files; the line split of the 8 page halves (527 render / 1107 logic / 427 overhead); 1 838 foldable lines before byte-identity; live wall-input
   membership (36 of the 105 universe modules are in a wall input set; `Makefile` and
   `harness/selftest.toml` are in all four).
 - **Not proved:** the labels are adjudicated under a stated criterion, not measured — 4 flips of
