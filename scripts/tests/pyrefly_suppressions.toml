@@ -152,13 +152,6 @@ count = 2
 reason = "the fixture builds a `types.ModuleType` and assigns `lake_path` and `connect` onto it before substituting it for the real `lake` module, so they exist only at run time"
 
 [[suppression]]
-file = "scripts/cover.py"
-tool = "type"
-kind = "arg-type"
-count = 2
-reason = "`inputs` is the one `dict[str, object]` where the cache-key fields are assembled, and `input_key(**inputs)` takes them as named, typed parameters"
-
-[[suppression]]
 file = "scripts/edition_reel/grab_watching.py"
 tool = "type"
 kind = "arg-type"
