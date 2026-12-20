@@ -646,6 +646,8 @@ On the mid and quiet nights (M5) every band of the room is partly covered, so th
 
 ### GAP-68 · A kept-out story's reason words do not vary by cause — **open** (corrected 6 December)
 
+**Overtaken by the owner final ballot (20 December 2026; #129; [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)).** The terminal-cap regime this task's reason words describe is superseded: More is the unbounded measured residual and `more.curated_out` with `over_source`, `over_sources`, `over_page` or `grouped` cannot omit an eligible item. The wording task is overtaken, not silently resolved: old reason decoding stays for historical editions, while new admission must not use those causes for an eligible item.
+
 A single "Cyber Monday deals" story on the world desk printed no page. Reading `flow/more_entries.py`: the reason exists (`more.curated_out`, params `cause: over_page | over_sources | over_source | grouped`, `rank`), and the item was simply ranked 567th, so the engine did nothing wrong. What is missing is words: `reason_text` is keyed by code alone (`more.curated_out`: "did not reach a printed page; the editor kept the sitting to what fits"), so `over_sources` (the desk does not take that source) and `grouped` read as `over_page`. Direction: resolve `reason_text` by `code.cause` first (as the colophon now resolves `colophon.page.<code>.<why>`), in `critic/reading.py` and `probes/review.py`, with one lookup helper both call.
 
 ### GAP-69 · A monument that does not fit beside its numeral is dropped, not re-arranged — **answered 6 December**
@@ -692,6 +694,8 @@ Seen 6 December while testing `FeatureSpec.card_trim_bleed`. With `title_floor_p
 Closed in passing (GAP-73): `test_curated_screen_print.py` read feature and wall reasons from the paper's `findings`; they ride their pages since GAP-51. Two of the 66 baseline reds were this stale read and now pass.
 
 ### GAP-77 · A page can print no running head by design, and the ghost test names it an error — **open**
+
+**Preserved under Option A (20 December 2026; [ADR-0102 amendment 01](0102-amendment-01-a-rest-stands-on-its-own-material.md)).** The quote-only rest/page is removed for #129, but this no-name rule and its `beat.sheet_sections`/whole-sheet evidence stand for a qualifying still/plate and a genuine text-run opener; a rest page keeps no inherited head.
 
 Seen 6 December on the live 5 Dec edition, a4. A page the pour opens by overflow named no section, so its head printed the rule and no words; six `ghost.absent` findings. Fixed: `furnish_run` carries the name from the page before (`tests/test_curated_head_carry.py`); pages 4, 6, 9, 10 and 11 now print their head and the six runs fall to three. The three left are pages that draw no head words by design: the contents page (p2), the YouTube desk's two whole-sheet pages (p14, p15: a feature card trim to trim, a wall) and the More back pages (p17, p18). The critic charges them as `ghost.absent` on this edition and not on the corpus nights, so it does not read a page's own statement that it is a sheet. Art-direction §4 wants a head after the opener, and the cinema page wants the sheet: that is a law to settle (a page states "I am a whole sheet" and the critic reads the statement, as the rest page already does through `beat.sheet_sections`), not a fix to make by printing a head over a picture.
 

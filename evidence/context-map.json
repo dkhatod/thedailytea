@@ -642,19 +642,19 @@
   "link_graph": {
     "adr_orphans": 171,
     "adr_readme_links": 0,
-    "adr_total": 241,
-    "adr_unreachable": 188,
-    "documents": 712,
-    "markdown_links": 394,
+    "adr_total": 243,
+    "adr_unreachable": 189,
+    "documents": 715,
+    "markdown_links": 408,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 329
+      "other": 330
     },
-    "orphan_bytes": 5063642,
-    "orphan_docs": 559,
+    "orphan_bytes": 5072706,
+    "orphan_docs": 560,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -976,6 +976,7 @@
       "evidence/worklogs/lanes/crew-docs.md",
       "evidence/worklogs/lanes/critic-axes-1-pass2.md",
       "evidence/worklogs/lanes/critic-axes-1.md",
+      "evidence/worklogs/lanes/curated-129-contracts-1.md",
       "evidence/worklogs/lanes/curated-band-fixture-once-1-pass2.md",
       "evidence/worklogs/lanes/curated-band-fixture-once-1.md",
       "evidence/worklogs/lanes/curated-band-gap-fill-1-pass2.md",
@@ -1216,7 +1217,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 120,
+    "reachable_from_entries": 121,
     "top_inbound": [
       {
         "inbound": 13,
@@ -1228,15 +1229,15 @@
       },
       {
         "inbound": 12,
+        "path": "docs/adr/0101-amendment-01-every-eligible-item-keeps-one-home.md"
+      },
+      {
+        "inbound": 12,
         "path": "docs/product-architecture.md"
       },
       {
         "inbound": 10,
         "path": "docs/README.md"
-      },
-      {
-        "inbound": 8,
-        "path": "docs/extension-seams.md"
       }
     ]
   },

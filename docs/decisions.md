@@ -216,6 +216,8 @@ refused `stories_taken` because p28 took that desk's one pool (GAP-78). No page'
 keeps 18 px of slack before and after — the D224 property). A quote is not a continuation: p28's story
 is quoted on p30's breather page and its run still ended on p28.
 
+*(Historic example: the p28/p30 pair records the attribution/continuation distinction, not a requirement to reproduce a fixed page number or keep a quote-only breather; see ADR-0102 amendment 01 and ADR-0101 amendment 01.)*
+
 **Proposed — a type front sets the display step (14 December 2026).** A cover that drops a lead
 picture takes its type front, and that front sets the lead in the same display role the pictured
 cover uses: the role's own fit ladder (`TypeSpec.sizes` with its line cap) keeps the largest step

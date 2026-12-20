@@ -324,3 +324,17 @@ why = """STATE.md is the lane working-state file HEAD.md tells every lane to rew
 doc = "docs/concepts.md"
 heading = "backend/rankers"
 why = "the S2 backend cutover deletes app.rankers (legacy ranker module, no importers after the curated-only cutover); the generated concept ledger drops the section with the module."
+
+[[allow]]
+doc = "docs/adr/README.md"
+heading = "Everything else (208 ADRs, by number)"
+why = """scripts/adr_index.py owns this generated heading; the ADR count moved 208 -> 210 when
+  PR #129 added ADR-0101 amendment 01 and ADR-0102 amendment 01 (curated-129-contracts-1 lane).
+  The section and its rows stayed; only the number in the heading changed."""
+
+[[allow]]
+doc = "STATE.md"
+heading = "STATE — land/land-79 steward integration"
+why = """STATE.md is the lane working-state file HEAD.md tells every lane to rewrite at each
+  commit; the base heading is the previous lane's status headline, replaced by this lane's
+  status with no section lost (curated-129-contracts-1, base 9b62c56b7)."""

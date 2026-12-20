@@ -44,6 +44,7 @@ aired episode cannot lead the paper or print outside More." Today the adapter ma
    engine line names the source.
 4. **`ItemFacts.group_rows`** (bool, default false) carries the source's declaration to the back
    page, which groups a source's title-only items into one keyed line when the fact says so.
+   *Clarified by [ADR-0101 amendment 01](0101-amendment-01-every-eligible-item-keeps-one-home.md) (#129, 20 December 2026):* one keyed source line is not sufficient representation. Prefer individual rows. A grouping hint may affect presentation only if every member remains identifiable and individually actionable; keep the source-declared behaviour and adapter boundary, with no new grant to remove `group_rows` or persisted facts.
 
 ## Consequences
 

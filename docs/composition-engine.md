@@ -43,7 +43,7 @@ Three consequences hold everywhere below:
 |---|---|
 | **edition** | One day's paper. The paper numbers and dates it; the engine does not. |
 | **frame** | One device's page geometry: A4 (794 × 1123 px, two columns) and phone (346 × 844 px, one column). One plan per frame. |
-| **style** | The fourteen JSON fragments plus one token sheet the engine obeys. A designer writes it, and the engine follows it wherever a row exists. |
+| **style** | The JSON fragments in `styles/__init__.py::STYLE_PARTS` (15 fragments plus one token sheet here) the engine obeys. A designer writes it, and the engine follows it wherever a row exists. |
 | **row** | One entry in a style fragment: a block, a desk, a form rung, a picture treatment, a word, a number. "It is a row" means "it is data". |
 | **editorial plan** | The document that says what prints, in what order, and why. It knows no pixels. |
 | **page plan** (`PagePlan`) | The frozen display list the reader draws: pages, primitives with resolved boxes and lines, the palette, the reading order and the reasons. |
@@ -257,17 +257,37 @@ The order: balance the read's last spread; close it (the mark, then the
 coda); the article's own picture when the page still keeps too much air; the "From More" band within
 the edition's ration, offered from the paper's real More rows and that desk's own remainders
 (`flow/band_rows.py`, `unprinted_pool`); designed air, stated as the choice it is
-(`mark: none` on a page whose run ended without one). When a band takes a story, its More row is
-stripped from More's primitives, `rids` and `refs` (a remaining reference repoints to the band's
-page), so the story prints once. Every offer or refusal leaves a `page_end.*` reason naming the
-fact that decided it.
+(`mark: none` on a page whose run ended without one). Only “From More” gap bands are allowed as
+previews in the body for this PR (ADR-0101 amendment 01; ADR-0102 amendment 01). A promoted band
+is a body placement, not a second home: when a band takes a story, its More row is stripped from
+More's primitives, `rids` and `refs` (a remaining reference repoints to the band's page), so the
+story prints once, and More's counts, cue and ending are reconciled on the post-promotion
+residual. Every offer or refusal leaves a `page_end.*` reason naming the fact that decided it.
 
 ## 11. More and the close
 
-`collect_more` (`flow/more_entries.py:105`) reads the front's cap, the fitter's room and the plan's
-reading order, and makes one immutable set: the strongest leftovers that fit the back page, a few per
-source, grouped by desk in edition order. Nothing disappears without a reason: a selected item states
-`more.to_more`, an item the back did not take states `more.curated_out` and the rule that left it out.
+Governing contract for #129: [ADR-0101 amendment 01](adr/0101-amendment-01-every-eligible-item-keeps-one-home.md)
+(owner final ballot, 20 December 2026). In each frame every eligible new item has exactly one
+primary home: the selected body, including a promoted band, or More. More is the unbounded,
+measured residual of that frame, not a duplicate-all index and not a cap-limited choice. No
+cross-source story/event synthesis is in this PR; a feature's unprinted continuation is a
+separate promise, and continuations, cross-references, indexes and continuation rows are typed
+references and explicit labelled pointers, not second homes or extra selections.
+
+`collect_more` (`flow/more_entries.py::collect_more`) reads the plan and the ids the body
+actually printed, makes one immutable residual set (grouped by desk in edition order, then
+source, then stably), and continues by measured capacity until the residual is exhausted. A
+finite page continues onto another page; an eligible row is never dropped for a count cap, and
+no empty tail page is left. The old terminal caps (per-source 4, per-desk 5 sources, the 34-row
+cap and grouped-at-five) and `more.curated_out` causes `over_source`, `over_sources`,
+`over_page` and `grouped` are retired as admission or omission rules and kept only to decode old
+editions and historical reasons. A historical `curated_out` finding is not evidence of absence.
+
+Source headings may organise rows but never replace them with a count; every residual item is an
+individually identifiable, openable row, and same-series episodes/versions carry a visible
+discriminator from supported facts (never deduplicated by title). More's counts, headings, foot
+cue and one ending are reconciled after band promotions, and the back is uncharged in the sitting
+(ADR-0101 §6).
 
 `more_pages` draws that set. When the back page exists, the ending (the mark and the goodbye) travels
 to its last page (`furniture.more.move_close`, `:641`); otherwise `furniture.closing.close` closes the
@@ -276,10 +296,11 @@ last body page. The colophon is appended once, after the arrangement search has 
 
 One row is one list line, so its title takes at most `more.row.title_max_lines` (4) lines. A title
 that needs more prints the most words that keep the cap, then an ellipsis, which the critic reports
-as `fitted.ellipsis` and the colophon prints as **TITLES CUT**. The cap is the tallest line count a
-captured title needs (10 of 10,177 titles take four lines; none takes five), so no captured row is
-shortened. It stops a title that no paper sets as a list line — an 80-word one is 27 lines — instead
-of pouring the row past the foot of its column.
+as `fitted.ellipsis` and the colophon prints as **TITLES CUT**. This retained measured cap is a
+layout constraint on a row, not an omission rule: it stops a title that no paper sets as a list
+line — an 80-word one is 27 lines — instead of pouring the row past the foot of its column. The
+coverage lane owns the implementation in `flow/more_entries.py` and `flow/furniture/more.py`;
+this page states the contract and the evidence obligations are in amendment 01.
 
 ## 12. The ledger, the reasons and the critic
 

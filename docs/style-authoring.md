@@ -41,30 +41,30 @@ A section that lives under another section names its parent. You add one row to 
   "id": "watching.youtube",
   "name": "YouTube in Watching",
   "parent": "watching",
-  "format": "watch_grid",
-  "position": 7,
-  "priority": 5,
-  "subject_claim": [
-    {"path": "facts.outlet", "op": "eq", "value": "YouTube TechMedia"}
-  ],
-  "subject_code": "desk.claim",
-  "claim": [{"path": "facts.kind", "op": "eq", "value": "video"}],
-  "code": "desk.kind"
+  "format": "watch_channels",
+  "position": 14,
+  "priority": 25,
+  "claim": [
+    {"path": "facts.kind", "op": "eq", "value": "video"},
+    {"path": "facts.outlet", "op": "in", "value": "@mrbeast"}
+  ]
 }
 ```
 
-- `subject_claim` is tried before `claim`. It reads a typed fact about the subject, here the
-  outlet. Every predicate in the list is an OR: one that holds claims the item.
-- `claim` is the section's kind rule. It fires when no subject row above it fired.
-- `priority` decides precedence between rows. A higher priority is tried first. `position`
-  decides where the section prints, not which item it wins.
+- `claim` is a list of typed fact predicates and the list is an OR: one predicate that holds
+  claims the item. A row claims by typed facts only; the retired `subject_claim`/`subject_code`
+  shorthand and source-name rules are gone.
+- `priority` decides precedence between rows; `position` decides where the section prints, not
+  which item it wins. A higher `priority` is tried first.
 - `parent` makes it a subsection of `watching` in the contents.
+- `format` must name a row in the style's `formats`; `hidden` is a style opt-in row, not a
+  reader-hidden choice.
 
 Get it wrong: the outlet fact is misspelled.
 
 ```
 styles/magazine/desks.json: desks['watching.youtube'].claim.path: unknown fact path
-'facts.outletname'. Allowed: facts.album_id, facts.body, …, shape. Fix: name a typed fact
+'facts.outletname'. Allowed: facts.album_id, facts.body, …, shape. Fix: Name a typed fact
 path, or add the facet to the typed facts contract.
 ```
 
@@ -92,9 +92,35 @@ Get it wrong: the format does not exist.
 
 ```
 styles/magazine/desks.json: desks['podcasts'].format: format 'podcasts' is not a style
-format. Allowed: agenda, briefing, digest, feature, watch_grid. Fix: name a format in the
-style's formats map, or add that format row.
+format. Allowed: agenda, briefing, digest, feature, watch_channels, watch_grid, wire. Fix:
+Name a format in the style's formats map, or add that format row.
 ```
+
+**Compatible fields.** A format row states `row_block` (a block that exists in `blocks.json`),
+optional `group_block`, `detail_key`, `costs_minutes`, `rows_across`, `printed_minutes`,
+`body_shape`, `module_block`, `module_block_narrow`, `group_by`, `group_label`,
+`group_label_none`, `group_count`, `listing_days`, `listing_reach_days`, `prints_all`,
+`rank_by` and `list_form` (`briefs` or `rows`). A `row_block` or `group_block` naming no drawn
+block is refused by name; a `group_by` names a typed fact path and pairs with its label rows.
+A route's `format` metadata in `forms.json` need not equal the desk's `format`
+(`anime.grid` states `watch_grid` on the Anime `digest` desk; `news.front` states `feature`
+on `briefing`); there is no route-format equality validator, and the composer reads the
+format row, not the route name.
+
+**A tested twin, then one parameter change.** Copy a format row under a new key (a twin) and
+point one desk at it: the paper must be identical to the original (same outputs, pricing,
+template eligibility and order, rendered result and reasons modulo intentional identity). Then
+change one nontrivial parameter on that row — for example `rows_across` from 2 to 3 or
+`costs_minutes` — and render the same day: the paper must move in the predicted way. The twin
+proves the seam is data, not a format name.
+
+**Empty and fallback template semantics.** `TEMPLATE_ORDER` in `flow/deskflow.py` owns the one
+template order per format; a format absent from it falls back to `briefing_lead`. A named
+template that is unknown is skipped by `flow/page_templates.py::by_name` while the format order
+still offers its fits; template search offers nothing when no template opens on the material.
+A desk that states no `compositions` falls back to its `feature`/`wall` shorthand, and a
+composition states its own spec and only that one. Do not add empty placeholder keys: the
+contract forbids extra fields (`extra="forbid"`), so an unknown or placeholder key is refused.
 
 ## 3. A cover family: a briefing that leads
 
@@ -289,17 +315,20 @@ then left margin, for the first two show titles on a page:
   `facts.*`, `entry.*`, `shape`, `entries`, `body.*`, and the six `plan.*` measures.
 - You may not write a sentence outside `words.json`. A missing key is refused at load, not
   printed as English.
-- You may not add a format the composer cannot draw. A format row names blocks that exist.
+- You may not add a format the composer cannot draw. A format row names blocks that exist;
+  prove a new format as a twin first and change one parameter to show the paper moves.
 - You may not state a family in a component. `frontend/src/lib/curated/curated-fonts.css` is
   generated from `faces.json`, and a test fails when a component names a shipped family.
 - You may not move a house-hand role — `body` or `furniture` — into a movement's scope.
 
 ## Where these examples are proved
 
-`harness-local/agent-workflow/evidence/sections-records/probe/` holds the probe test and the
-script that adds exactly these four rows to a style. At base the four tests fail; with the
-rows they pass, and the judge counts every change as a style row (`DOOR`), never as an engine
-edit (`FRICTION 0`).
+The section, format and claim rows are proved by `backend/tests/test_curated_desk_records.py`
+(an unknown format or fact path names the file, key, allowed set and fix; sections claim by
+typed facts only), `backend/tests/test_curated_style_fixture.py` (the style validates and the
+fixture editions agree) and `backend/tests/test_curated_desk_forms.py` (a desk's stated
+composition rows draw their pages). The old sections-records probe path is retired; these
+tests are the current proof.
 
 The face and mood examples are proved by `backend/tests/test_curated_faces.py`. It adds one
 face row and one role mapping to a fixture style and checks that the reader's sheet grows with
