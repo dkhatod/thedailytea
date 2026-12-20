@@ -97,7 +97,7 @@ schema only with a future owner.
 Base 898b9f10f T1 minimal routed set = 76547 B; final = 76596 B (+49 B from longer renamed
 path citations in docs/composition-engine.md and docs/composition-engine-decisions.md).
 Recorded floor remains 73820 B; `context_budget.py --check` is red on the pre-existing T1 floor
-(73820 -> 76596) and unchanged on always-read/L3/T2/T3.` Always-read stack stays 13431 B.
+(73820 -> 76596) and unchanged on always-read/L3/T2/T3. Always-read stack stays 13431 B.
 
 ## Risks / follow-ups
 
