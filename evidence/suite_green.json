@@ -1,20 +1,20 @@
 {
-  "digest": "dd6870fe4f992e7b6bfec8af485ba0d196a2b7a56962fb7a182d715edeb3288f",
-  "sha": "82cd7ca7428eb5986f5d6517bd73815bd4d42396",
+  "digest": "bb4720a8abd0f091b2067d693e49a80b884feedad767a905c8c8c1d97b48c8d0",
+  "sha": "a6ca6fdd12a2e702b0298821207fe8d951f3e508",
   "scope": [
     "scripts/tests",
     "backend/tests",
     "harness/tests"
   ],
-  "passed": 9443,
+  "passed": 9451,
   "failed": 0,
   "skipped": 318,
   "xfail": 4,
   "corpus_skipped": 251,
-  "tests": 9765,
-  "seconds": 996.8,
+  "tests": 9773,
+  "seconds": 981.2,
   "workers": "auto",
-  "run": "20261220T151941-eb862dde8f",
+  "run": "20261220T161020-c7b9b3e48d",
   "obligations": {
     "local_green": true,
     "summary": {
@@ -184,7 +184,7 @@
         "receipt_field": ""
       }
     },
-    "precheck_sha256": "f507d7d01ed88e39cf6c678f3edb2ec9bc201335d6b2ab1531ab31661b59197e"
+    "precheck_sha256": "85fd717788f16842cbad99c76b2d2366a4ac766fe8f468c32e2061445a4500ef"
   },
   "hermeticity": {
     "declared": [
@@ -204,12 +204,12 @@
       "corpus"
     ],
     "values": {
-      "git-ref": "82cd7ca7428e",
+      "git-ref": "a6ca6fdd12a2",
       "env:TEST_DATABASE_URL": "set",
       "env:HOME": "set",
       "corpus": "harness-local/corpus: absent",
       "workers": "auto"
     }
   },
-  "when": "2026-12-20T15:36:18Z"
+  "when": "2026-12-20T16:26:42Z"
 }
