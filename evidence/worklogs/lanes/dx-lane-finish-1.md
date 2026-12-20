@@ -1,7 +1,7 @@
 # dx-lane-finish-1 — work log
 
-**Wall clock:** 2026-12-20T03:28:58-05:00 → (finish pending)   **Commands:** see LOG   **Guarded seconds:** lane-start 1s / claim 8s
-**Tip at start:** 898b9f10f   **Tip at end:** final tip in receipt   **Files touched:** see §9
+**Wall clock:** 2026-12-20T03:28:58-05:00 → 2026-12-20T03:46:47-05:00   **Commands:** see LOG   **Guarded seconds:** lane-start 1s / claim 8s
+**Tip at start:** 898b9f10f   **Tip at end:** lane tip after final derived commit   **Files touched:** see §9
 
 ## LOG
 
@@ -15,6 +15,7 @@
 {"t": null, "stamp": "none", "cmd": "make lane-finish LANE=dx-lane-finish-1 BASE=898b9f10f ARGS=--dry-run", "exit": 0, "why": "printed plan; wrote and checked nothing"}
 {"t": null, "stamp": "none", "cmd": "uv run python harness/devx/lane_finish.py --lane dx-lane-finish-1 --base 898b9f10f --check-only", "exit": 1, "why": "caught own worklog with only opening LOG row and no ## 10 before any write"}
 {"t": null, "stamp": "none", "cmd": "uv run pytest harness/devx/tests/test_lane_finish.py scripts/tests/test_tool_inventory.py scripts/tests/test_explain_targets.py scripts/tests/test_explain_provenance.py scripts/tests/test_explain.py scripts/tests/test_evidence_lane_start.py -q", "exit": 0, "why": "84 passed in 20.23s"}
+{"t": null, "stamp": "none", "cmd": "make lane-finish LANE=dx-lane-finish-1 BASE=898b9f10f (three passes)", "exit": 0, "why": "pass1 refresh exit1 naming derived files 70.7s; after derived + scripts_inventory last-change commit, pass2 red on view.py last-change; final pass green 55.4s at clean tip"}
 ```
 
 ## 1. Where I started, and why there
@@ -115,8 +116,14 @@ hand-typed orders that failed today. Keep: the existing LOG/§10 rules, `tree_pi
   checks, failed derived pins, dry-run and exit codes.
 - **Measured:** red-first collection failure → 12 lane-finish tests passed (7.01 s); focused explain
   + lane + evidence-lane-start tests 84 passed (20.23 s); check-comments --changed 0 added;
-  check_sizes --changed 7 files 0 over budget/0 over ceiling. Final lane-finish run times are in the
-  receipt on the final tip; the worklog itself was edited before the final derived refresh.
+  check_sizes --changed 7 files 0 over budget/0 over ceiling.
+- **Dogfooded lane-finish:** first refresh on committed tip 05f80554b took 70.7 s and exited 1
+  naming 7 derived files; after committing them and one `scripts_inventory.json` last-change
+  correction (commit date moved when `scripts/view.py` landed), rerun at 645cec192 was green in
+  55.4 s (derived-pins 19.6 s, map-write 0.2 s, log-lint 0.1 s, verify-static-changed 34.9 s,
+  map-check 0.3 s). Projection census 10 passed (29.76 s); static_delta PASS 0/0/0; final
+  verify-static-delta 0 introduced/0 pre-existing. Worklog/STATE finalized and the same
+  lane-finish passed clean before review.
 
 ## 10. Tools I did not use, and why
 
