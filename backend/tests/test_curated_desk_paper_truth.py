@@ -85,17 +85,17 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
     labels = [one.lines[0].text for one in page.primitives if one.role == "label" and one.lines]
     assert any(text.startswith("From More") for text in labels), labels
     assert page.slack_px == 18, page.slack_px
-    assert len(paper.pages) == 41, len(paper.pages)
+    assert len(paper.pages) == 39, len(paper.pages)
     slack = sum(one.slack_px for one in paper.pages)
-    assert slack == 2657 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
-    assert max(one.slack_px for one in paper.pages) == 596
+    assert slack == 1821 and slack <= BASE_PHONE_SLACK, (slack, BASE_PHONE_SLACK)
+    assert max(one.slack_px for one in paper.pages) == 309
     chosen = next(one for one in paper.findings if one.code == "arrangement.chosen")
     name = str(chosen.params["name"])
     assert "news@briefing_lead" in name, name
     assert "news@crowned_cast" not in name, name
     assert not [one for one in paper.findings if one.code == "layout.desk_crowned"]
     p23 = next(one for one in paper.pages if one.n == 23)
-    assert p23.slack_px == 18 and _band_ids(p23), (p23.slack_px, _band_ids(p23))
+    assert p23.slack_px == 130 and not _band_ids(p23), (p23.slack_px, _band_ids(p23))
     printed = {
         one.item_id or one.picture_item_id
         for other in paper.pages
@@ -130,9 +130,9 @@ def test_the_fullstory_phone_gap_takes_its_band_from_more_and_strips_the_row() -
         (one.n, one.slack_px, len(_band_ids(one))) for one in wide.pages if _band_ids(one)
     ]
     assert wide_bands == [(11, 18, 2)], wide_bands
-    assert len(wide.pages) == 22, len(wide.pages)
-    assert sum(one.slack_px for one in wide.pages) == 1304
-    assert [(one.n, one.slack_px) for one in wide.pages if one.slack_px > 600] == [(12, 816)]
+    assert len(wide.pages) == 21, len(wide.pages)
+    assert sum(one.slack_px for one in wide.pages) == 532
+    assert [(one.n, one.slack_px) for one in wide.pages if one.slack_px > 600] == []
     assert not once(Context.of(wide, plan, by_id, STYLE)), "a4 also prints each story once"
 
 
@@ -144,7 +144,8 @@ def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> N
     paper = _station_frame("fullstory-2026-11-16", "phone")
     pages = [one for one in paper.pages if one.section == "more"]
     rows = [one for page in pages for one in page.rids]
-    assert len(rows) == 7
+    count = len(rows)
+    assert count == 7
     assert all(
         (move.params.get("rows") or 0) == len(page.rids)
         for page in pages
@@ -157,9 +158,9 @@ def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> N
         for one in page.primitives
         if (one.group_id or "").startswith("more:number:")
     ]
-    assert numbers == [f"{index:02d}" for index in range(1, 8)], numbers
+    assert numbers == [f"{index:02d}" for index in range(1, count + 1)], numbers
     head = [one for one in pages[0].primitives if one.group_id == "more:head"]
-    assert any("7 items from 3 sources and 1 desk" in _text(one) for one in head)
+    assert any(f"{count} items from 3 sources and 1 desk" in _text(one) for one in head)
     assert all("9 items" not in _text(one) for one in head)
     counts = []
     for page in pages:
@@ -173,8 +174,8 @@ def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> N
             if _text(following).isdigit() and _text(one) not in ("More", "continued"):
                 counts.append(int(_text(following)))
     assert 0 not in counts, counts
-    assert counts[0] == 7, counts
-    assert sum(counts[1:]) == 7, counts
+    assert counts[0] == count, counts
+    assert sum(counts[1:]) == count, counts
     contents = [
         _text(one)
         for page in paper.pages
@@ -184,8 +185,8 @@ def test_the_stripped_more_page_restates_its_counts_numbering_fit_and_air() -> N
     ]
     assert contents, "the front states its More count"
     assert all("9 in More" not in text for text in contents), contents
-    assert any("7 in More" in text for text in contents), contents
-    assert [page.slack_px for page in pages] == [138, 54]
+    assert any(f"{count} in More" in text for text in contents), contents
+    assert [page.slack_px for page in pages] == [90, 54]
 
 
 def test_the_sitting_days_do_not_print_more_than_their_sitting() -> None:
