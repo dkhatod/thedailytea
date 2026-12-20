@@ -152,6 +152,8 @@ timeout_func_only = true
 # which is gitignored, instead of scattering dot-directories next to the source.
 # Override for a throwaway run with `-o cache_dir=/tmp/x`.
 cache_dir = ".cache/pytest"
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 3
 filterwarnings = [
   # starlette 1.x wants `httpx2`; fastapi's TestClient still imports the httpx
   # path until it ships the fix. Library-internal; drop this after upgrading.
