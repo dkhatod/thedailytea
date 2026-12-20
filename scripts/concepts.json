@@ -2,8 +2,8 @@
  "schema": 1,
  "generated_by": "scripts/concepts.py",
  "counts": {
-  "shared": 1165,
-  "inline": 1544,
+  "shared": 1166,
+  "inline": 1543,
   "total": 2709
  },
  "concepts": [
@@ -6146,6 +6146,16 @@
    "purpose": "The facts of one stored item version, or `FactsError` if they cannot be stated.",
    "consumers": 2,
    "lines": 178
+  },
+  {
+   "name": "build_real_bundles",
+   "kind": "function",
+   "path": "backend/app/curated/probes/real_cache.py",
+   "symbol": "build_real_bundles",
+   "area": "backend/curated",
+   "purpose": "Every captured day as a bundle; the house snapshot serves a later reader.",
+   "consumers": 2,
+   "lines": 49
   },
   {
    "name": "byline_close_line",
