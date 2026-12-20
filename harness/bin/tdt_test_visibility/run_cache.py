@@ -5,7 +5,7 @@ reusable only when every nodeid pytest currently collects for it (1) has a passi
 run at the clean HEAD sha and the same environment fingerprint, and (2) has no failing or skipped
 row in any run at that exact (sha, env). A changed env fingerprint (the fields runner_common's env
 probes record: python/pillow/platform/corpus/model/parameters, never the hostname/cwd in extra), a
-different sha, a dirty tree, a red/skip, a new nodeid, or a missing lake all rerun.
+different sha, a dirty tree, a red/skip, a new nodeid, or a missing lake all rerun with a reason.
 """
 
 from __future__ import annotations
@@ -42,6 +42,15 @@ class Plan:
     sha: str
     fingerprint: str
     reason: str
+
+
+@dataclass(frozen=True)
+class _Evidence:
+    clean_runs: int
+    matching_runs: int
+    green_runs: int
+    passes: dict[str, set[str]]
+    bad: dict[str, set[str]]
 
 
 def _norm(path: str) -> str:
@@ -101,15 +110,7 @@ def _run_env(row: Sequence[Any]) -> dict[str, Any]:
     return {name: row[index] for index, name in enumerate(_ENV_FIELDS, start=2)}
 
 
-def lookup(conn: Any, sha: str, fingerprint: str, files: Sequence[str]) -> dict[str, set[str]]:
-    """Per-file cacheable green nodeids at exact clean sha + env fingerprint.
-
-    Passes come only from green runs; any non-pass outcome (failed/skipped/error/unknown) in any
-    run at the same clean sha and env poisons that nodeid, so a red is never cached.
-    """
-    wanted = tuple(dict.fromkeys(_norm(f) for f in files if f))
-    if not wanted:
-        return {}
+def _evidence(conn: Any, sha: str, fingerprint: str, wanted: Sequence[str]) -> _Evidence:
     runs = conn.execute(
         "SELECT r.run_id, r.verdict, e.python_version, e.pillow_version, e.platform,"
         " e.corpus_present, e.model_files_present, e.parameters"
@@ -118,40 +119,29 @@ def lookup(conn: Any, sha: str, fingerprint: str, files: Sequence[str]) -> dict[
         " WHERE g.sha = ? AND g.dirty = false",
         [sha],
     ).fetchall()
-    green: set[str] = set()
-    all_ids: list[str] = []
-    for row in runs:
-        if env_fingerprint(_run_env(row)) != fingerprint:
-            continue
-        run_id = str(row[0])
-        all_ids.append(run_id)
-        if str(row[1] or "") == "green":
-            green.add(run_id)
-    if not all_ids:
-        return {}
-    marks = ", ".join("?" for _ in all_ids)
+    matching = [row for row in runs if env_fingerprint(_run_env(row)) == fingerprint]
+    green_ids = {str(row[0]) for row in matching if str(row[1] or "") == "green"}
+    if not matching:
+        return _Evidence(len(runs), 0, 0, {}, {})
+    marks = ", ".join("?" for _ in matching)
     file_marks = ", ".join("?" for _ in wanted)
     rows = conn.execute(
         "SELECT run_id, nodeid, replace(coalesce(file, ''), './', ''),"  # noqa: S608 - marks='?, ?'
         " lower(coalesce(outcome, '')) FROM test_results"
         f" WHERE run_id IN ({marks}) AND replace(coalesce(file, ''), './', '')"
         f" IN ({file_marks})",
-        [*all_ids, *wanted],
+        [*(str(row[0]) for row in matching), *wanted],
     ).fetchall()
     passes: dict[str, set[str]] = {}
     bad: dict[str, set[str]] = {}
     for run_id, nodeid, file_name, outcome in rows:
         file_key = _norm(str(file_name))
         node = str(nodeid)
-        if str(run_id) in green and str(outcome) in _PASS:
+        if str(run_id) in green_ids and str(outcome) in _PASS:
             passes.setdefault(file_key, set()).add(node)
         if str(outcome) not in _PASS:
             bad.setdefault(file_key, set()).add(node)
-    return {
-        file_key: (nodes - bad.get(file_key, set()))
-        for file_key, nodes in passes.items()
-        if nodes - bad.get(file_key, set())
-    }
+    return _Evidence(len(runs), len(matching), len(green_ids), passes, bad)
 
 
 def collect_nodeids(root: Path, files: Sequence[str]) -> dict[str, set[str]] | None:
@@ -199,6 +189,8 @@ def check(
 ) -> Plan:
     """The full decision: exact (nodeid, clean sha, env fingerprint) or a measured rerun."""
     wanted = tuple(dict.fromkeys(_norm(f) for f in files if f))
+    if not wanted:
+        return Plan(False, wanted, 0, "", "", "no selected files")
     sha, clean = head(root)
     if not sha:
         return Plan(False, wanted, 0, "", "", "no git sha")
@@ -210,28 +202,84 @@ def check(
     if conn is None:
         from . import lake
 
+        lake_path = lake.lake_path()
+        if not lake_path.is_file():
+            return Plan(False, wanted, 0, sha, fingerprint, f"lake missing at {lake_path}")
         conn = lake.connect(read_only=True)
     try:
-        green = lookup(conn, sha, fingerprint, wanted)
+        evidence = _evidence(conn, sha, fingerprint, wanted)
     finally:
         if own and conn is not None:
             conn.close()
-    if not wanted or any(not green.get(f) for f in wanted):
-        return Plan(False, wanted, 0, sha, fingerprint, "no cached green nodeids at this sha+env")
-    collected = collect(root, wanted)
+    if evidence.clean_runs == 0:
+        return Plan(False, wanted, 0, sha, fingerprint, f"no clean run at sha {sha[:12]}")
+    if evidence.matching_runs == 0:
+        return Plan(
+            False, wanted, 0, sha, fingerprint, f"env fingerprint mismatch at sha {sha[:12]}"
+        )
+    if evidence.green_runs == 0:
+        return Plan(
+            False, wanted, 0, sha, fingerprint, "no green run at this sha+env (red or unknown)"
+        )
+    cacheable: dict[str, set[str]] = {}
+    for file_name in wanted:
+        nodes = evidence.passes.get(file_name, set()) - evidence.bad.get(file_name, set())
+        if nodes:
+            cacheable[file_name] = nodes
+        elif evidence.bad.get(file_name):
+            return Plan(
+                False, wanted, 0, sha, fingerprint, "red or skipped nodeid(s) at this sha+env"
+            )
+        else:
+            return Plan(
+                False, wanted, 0, sha, fingerprint, f"no cached green nodeids for {file_name}"
+            )
+    try:
+        collected = collect(root, wanted)
+    except Exception as exc:
+        return Plan(
+            False,
+            wanted,
+            0,
+            sha,
+            fingerprint,
+            f"pytest collection error: {type(exc).__name__}: {exc}",
+        )
+    if collected is None:
+        return Plan(False, wanted, 0, sha, fingerprint, "pytest collection failed")
     if not collected:
         return Plan(False, wanted, 0, sha, fingerprint, "pytest collection returned no nodeids")
     total = 0
     for file_name in wanted:
         current_nodes = {_norm(n) for n in (collected.get(file_name) or set())}
-        if not current_nodes or not current_nodes <= green.get(file_name, set()):
+        if not current_nodes:
             return Plan(
                 False,
                 wanted,
                 0,
                 sha,
                 fingerprint,
-                f"not every collected nodeid is cached for {file_name}",
+                f"pytest collection returned no nodeids for {file_name}",
+            )
+        missing = sorted(current_nodes - cacheable.get(file_name, set()))
+        if missing:
+            poisoned = [node for node in missing if node in evidence.bad.get(file_name, set())]
+            if poisoned:
+                return Plan(
+                    False,
+                    wanted,
+                    0,
+                    sha,
+                    fingerprint,
+                    f"red or skipped nodeid(s) for {file_name}: {', '.join(poisoned[:3])}",
+                )
+            return Plan(
+                False,
+                wanted,
+                0,
+                sha,
+                fingerprint,
+                f"new or uncached nodeid(s) for {file_name}: {', '.join(missing[:3])}",
             )
         total += len(current_nodes)
     return Plan(True, wanted, total, sha, fingerprint, "")

@@ -5349,7 +5349,7 @@
     "verify_changed": {
       "role": "gate",
       "owner": "landing",
-      "lines": 619,
+      "lines": 624,
       "callers": {
         "make": [
           "verify-changed"
@@ -5368,6 +5368,7 @@
           "scripts/tests/test_verify_changed_selection.py"
         ],
         "docs": [
+          "docs/adr/0199-verify-changed-reuses-only-exact-lake-green.md",
           "docs/decisions.md",
           "docs/harness/HOWTO-tooling.md",
           "docs/projection-layer-design.md"

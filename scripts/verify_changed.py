@@ -248,7 +248,7 @@ def _run(argv: list[str], run: Runner, env: dict[str, str] | None = None) -> tup
     return done.returncode, time.monotonic() - started
 
 
-# why: TDTOBS_VERIFY_CACHE=0 is the explicit opt-out from lake reuse · verify_changed.py
+# why: TDTOBS_VERIFY_CACHE=0 is the explicit opt-out from lake reuse · ADR-0199
 CACHE_ENV = "TDTOBS_VERIFY_CACHE"
 
 
@@ -256,12 +256,13 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
     """The lake cache's hit plan for a selected python stage, or None to measure normally.
 
     Only the python selected path is cached: the whole-suite fallback and the frontend target
-    have no nodeid-level `test_results` at this sha/env. Best-effort by contract — a lake or
-    collection failure prints why and reruns; it never changes the gate's exit code.
+    have no nodeid-level `test_results` at this sha/env. Every miss prints its exact reason
+    before the gate reruns; a cache failure never changes the gate's exit code.
     """
     if kind != SELECTED or _tests_target(found) != "tests":
         return None
     if os.environ.get(CACHE_ENV, "") == "0":
+        print(f"verify-changed: cache miss: {CACHE_ENV}=0 (opt-out)")
         return None
     try:
         if cache is not None:
@@ -273,7 +274,11 @@ def _cache_hit(found: Selection, kind: str, cache: Callable[..., Any] | None) ->
     except Exception as exc:  # telemetry may never fail the gate
         print(f"verify-changed: cache skipped: {type(exc).__name__}: {exc}")
         return None
-    return plan if getattr(plan, "hit", False) else None
+    if getattr(plan, "hit", False):
+        return plan
+    reason = getattr(plan, "reason", "") or "no reason recorded"
+    print(f"verify-changed: cache miss: {reason}")
+    return None
 
 
 #: The observer stage the gate's selected child runs under, and the child env that lets it:

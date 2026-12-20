@@ -642,19 +642,19 @@
   "link_graph": {
     "adr_orphans": 171,
     "adr_readme_links": 0,
-    "adr_total": 241,
+    "adr_total": 242,
     "adr_unreachable": 188,
-    "documents": 713,
-    "markdown_links": 394,
+    "documents": 715,
+    "markdown_links": 395,
     "orphan_areas": {
       ".agents/skills": 24,
       "docs/adr": 172,
       "docs/archive": 7,
       "docs/harness": 27,
-      "other": 330
+      "other": 331
     },
-    "orphan_bytes": 5068394,
-    "orphan_docs": 560,
+    "orphan_bytes": 5077518,
+    "orphan_docs": 561,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
       ".agents/skills/animation-vocabulary/SKILL.md",
@@ -1009,6 +1009,7 @@
       "evidence/worklogs/lanes/docs-truth-pass3.md",
       "evidence/worklogs/lanes/docstring-union.md",
       "evidence/worklogs/lanes/dx-lake-run-cache-1.md",
+      "evidence/worklogs/lanes/dx-lake-run-cache-pass2.md",
       "evidence/worklogs/lanes/edition-api-leak-1.md",
       "evidence/worklogs/lanes/empty-owner.md",
       "evidence/worklogs/lanes/escape-at-landing-pass2.md",
@@ -1217,7 +1218,7 @@
       "scripts/CONTEXT.md",
       "scripts/edition_reel/README.md"
     ],
-    "reachable_from_entries": 120,
+    "reachable_from_entries": 121,
     "top_inbound": [
       {
         "inbound": 13,

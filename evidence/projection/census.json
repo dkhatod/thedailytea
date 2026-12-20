@@ -1820,7 +1820,7 @@
    "module": "scripts/verify_changed.py",
    "found_by": "printer",
    "functions": [],
-   "prints": 22,
+   "prints": 24,
    "targets": [
     "verify-changed"
    ],
@@ -1829,7 +1829,7 @@
     "scripts/land_precheck.py"
    ],
    "ir": [],
-   "lines": 619,
+   "lines": 624,
    "tool": "",
    "cls": "different",
    "why": "gate runner: scoped gate composed of three pieces"
@@ -3333,7 +3333,7 @@
    "renderer": 36,
    "printer": 61
   },
-  "orphan_lines": 44718,
+  "orphan_lines": 44723,
   "views_without_ir": 0
  }
 }
