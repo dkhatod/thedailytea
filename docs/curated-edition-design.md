@@ -1164,6 +1164,7 @@ The bar uses the same page-plan primitives, so it asks for no frontend contract 
   (`evidence/dk0418/levers.log`). Measured on the corpus's 14 plans
   (`evidence/dk0418/corpus.py`, before the owner's floor ruling fixed the acceptance): 3 crowns
   accepted, 8 refused by the rank guard, 2 legacy casts the crown cannot answer, and the other
-  11 plans byte-identical.
+  11 plans byte-identical. The captured `dk0418` evidence is not carried in this repository;
+  these quoted counts are historical and uncheckable from the tracked tree.
 - **The pacing plot is a signal, not a target.** A flat plot starts a review. It never sets a
   number to tune.

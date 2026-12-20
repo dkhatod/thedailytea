@@ -1,6 +1,6 @@
 # ADR-0088 amendment 05: a cast of equals is answered by a crown the rank must buy
 
-- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR). Was: proposed (a draft — the owner merges it with the code)
+- **Status:** accepted by the owner (1 Dec 2026; DECISIONS-LOG D79, bulk acceptance of every pending ADR); amended wording confirmed by the owner (19 December 2026, `curated-band-gap-fill-1-pass3`, see `docs/decisions.md`). Was: proposed (a draft — the owner merges it with the code)
 - **Deciders:** the owner
 - **Related:** ADR-0088 (the curated engine), `docs/curated-edition-design.md` §15 (the spread
   grammar and its judges), `backend/app/curated/critic/piece.py` (`equals`),
@@ -80,7 +80,9 @@ stills — so the reading had to name a band, not a vibe.
   8 refused by the rank guard, 2 legacy casts named as left (their leads have no still to
   crown), and the other **11 of 14 plans byte-identical**. Every changed page sits inside its
   own crowned spread; no day changes page count. The crowned live day keeps 16 pages, holds 7 items on the crowned page, and the
-  crowned spread answers every rhythm check.
+  crowned spread answers every rhythm check. The captured `dk0418` evidence (`evidence/dk0418/corpus.py`,
+  `result.json`, `levers.log`, and the `harness-local/agent-workflow/evidence/dk0418/` path) is not
+  carried in this repository; these quoted counts are historical and uncheckable from the tracked tree.
 - The judge's charge and the composer's trigger can never disagree about which spread it is:
   the crowned pages come from the judge's own reading (`score.cast_pages` ->
   `rhythm.equal_cast`), not from a second measure in the flow.
@@ -134,4 +136,5 @@ stills — so the reading had to name a band, not a vibe.
 - `backend/tests/test_curated_crown.py` (the spread-local bar, byte-identity, the rank guard)
 - `harness-local/agent-workflow/evidence/dk0416/cast-handoff.md` (the dead ends)
 - `harness-local/agent-workflow/evidence/dk0418/corpus.py`, `result.json`, `levers.log`
-  (the 14-plan bar and the 2x2 lever proof)
+  (the 14-plan bar and the 2x2 lever proof; not carried in this repository — the quoted counts are
+  historical and uncheckable from the tracked tree)
