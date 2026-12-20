@@ -34,9 +34,9 @@ from .lake_ingest import (
     _ingest_conn,
     _load_json,
     _parse_ts,
-    _refresh_signatures,
     normalize_failure,
 )
+from .lake_signatures import refresh_signatures
 from .runner_common import PROBES, build_snapshot, write_snapshot
 from .schema import KEY_DEFAULTS, SCHEMA_VERSION, TABLES, delete_sql, statements
 from .schema_migrate import ensure_schema
@@ -575,7 +575,7 @@ def prune_lake(conn: Any, keep_runs: int = 200, max_age_days: int = 90) -> int:
                 conn.execute(delete, [sorted(candidates)])
         conn.execute("DELETE FROM spans WHERE ended_unix_ms < ?", [cutoff_ms])
         conn.execute("DELETE FROM product_spans WHERE ended_unix_ms < ?", [cutoff_ms])
-        _refresh_signatures(conn, affected_signatures)
+        refresh_signatures(conn, affected_signatures)
         conn.execute("COMMIT")
     except Exception:
         with suppress(Exception):

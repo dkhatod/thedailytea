@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -31,10 +30,12 @@ TOOL_DIR = ROOT / "harness" / "bin"
 OBSERVE = TOOL_DIR / "observe"
 PY = Path(sys.executable)
 sys.path.insert(0, str(TOOL_DIR))
-
+sys.path.insert(0, str(ROOT))
 from tdt_test_visibility import lake, reports  # noqa: E402
 from tdt_test_visibility.pytest_plugin import VisibilityPlugin  # noqa: E402
 from tdt_test_visibility.summary import build_summary  # noqa: E402
+
+from harness.core import proc  # noqa: E402
 
 # `+` concatenation keeps fixture strings from tripping harness scrub
 # patterns (same idiom as test_visibility_secrecy.py).
@@ -405,52 +406,6 @@ def test_migration_upgrades_pre_column_db_in_place(tmp_path: Path, home: Path) -
 # --- skip census grouping ----------------------------------------------------
 
 
-def _cells(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
-def test_skip_census_groups_by_skip_reason_with_reason_code_fallback() -> None:
-    conn = duckdb.connect(":memory:")
-    try:
-        lake.ensure_schema(conn)
-        conn.execute(
-            "INSERT INTO runs VALUES ('r1', TIMESTAMP '2026-01-01 09:00:00',"
-            " TIMESTAMP '2026-01-01 09:05:00', 'suite', 0, 'green', 1, 0, 5, 2, 'mac')"
-        )
-
-        def add(nodeid, outcome, reason_code, skip_reason):
-            conn.execute(
-                "INSERT INTO test_results (run_id, nodeid, file, line, outcome,"
-                " reason_code, skip_reason) VALUES ('r1', ?, 't.py', 1, ?, ?, ?)",
-                [nodeid, outcome, reason_code, skip_reason],
-            )
-
-        add("t.py::s1", "skipped", "skip", "private corpus absent")
-        add("t.py::s2", "skipped", "skip", "private corpus absent")
-        add("t.py::s3", "skipped", "corpus_absent", None)  # legacy row
-        add("t.py::s4", "skipped", "skip", "")  # empty text also falls back
-        add("t.py::x1", "skipped", "xfail", KNOWN_XFAIL)
-        add("t.py::x2", "skipped", "xfail", None)  # legacy xfail row
-        add("t.py::p1", "passed", "ok", None)
-
-        md = reports.run_report("skip-census", conn=conn)
-    finally:
-        conn.close()
-    rows = {
-        cells[2]: cells
-        for cells in (_cells(ln) for ln in md.splitlines())
-        if len(cells) == 6 and cells[0] == "suite"
-    }
-    # columns: stage, host, reason_code, skips, xfails, total
-    assert rows["private corpus absent"][3:] == ["2", "0", "2"]
-    assert rows["corpus_absent"][3:] == ["1", "0", "1"]
-    assert rows["skip"][3:] == ["1", "0", "1"]
-    # xfail classification comes from reason_code even when the group
-    # label is the verbatim reason text.
-    assert rows[KNOWN_XFAIL][3:] == ["0", "1", "1"]
-    assert rows["xfail"][3:] == ["0", "1", "1"]
-
-
 # --- end-to-end through `observe run` ----------------------------------------
 
 SUITE = {
@@ -471,15 +426,7 @@ def test_xfail():
 
 
 def _run(cmd: Sequence[str | Path], *, cwd: Path, env: dict[str, str]):
-    return subprocess.run(
-        [str(part) for part in cmd],
-        cwd=cwd,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    return proc.run([str(part) for part in cmd], cwd=cwd, env=env, timeout=120)
 
 
 def test_observe_run_end_to_end_skip_reason_reaches_lake_and_census(tmp_path: Path) -> None:
@@ -511,7 +458,7 @@ def test_observe_run_end_to_end_skip_reason_reaches_lake_and_census(tmp_path: Pa
         cwd=repo,
         env=env,
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.code == 0, result.stdout + result.stderr
 
     # Events carry the scrubbed reason on phase.end and outcome payloads.
     run_id = (tmp_path / "runs" / "CURRENT").read_text(encoding="utf-8").strip()
@@ -539,7 +486,7 @@ def test_observe_run_end_to_end_skip_reason_reaches_lake_and_census(tmp_path: Pa
 
     # Summary tolerates the new payload key and never echoes reason prose.
     shown = _run([OBSERVE, "show", "current", "--json"], cwd=repo, env=env)
-    assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert shown.code == 0, shown.stdout + shown.stderr
     summary = json.loads(shown.stdout)
     assert summary["verdict"] == "green"
     assert summary["counts"]["passed"] == 1

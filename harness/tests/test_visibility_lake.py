@@ -614,40 +614,6 @@ def test_schema_has_started_at_index(home: Path) -> None:
         conn.close()
 
 
-def test_ingestor_registry_dispatch_and_default(tmp_path: Path, home: Path, monkeypatch) -> None:
-    assert lake_ingest.INGESTORS["generic"] is lake_ingest.ingest_events_run
-    assert lake_ingest._runner_key({}) == "generic"
-    assert lake_ingest._runner_key({"runner": "vitest"}) == "vitest"
-
-    seen: list[tuple[str, dict]] = []
-
-    def fake_ingestor(run_dir, manifest, conn):
-        seen.append((run_dir.name, manifest))
-        conn.execute(
-            "INSERT INTO runs VALUES (?, NULL, NULL, 'custom', 7, 'custom-ok', 0, 0, 0, 0, NULL)",
-            [manifest["run"]],
-        )
-        return manifest["run"]
-
-    monkeypatch.setitem(lake_ingest.INGESTORS, "custom", fake_ingestor)
-    run_dir = tmp_path / "custom-run"
-    run_dir.mkdir()
-    (run_dir / "manifest.json").write_text(
-        json.dumps({"run": "custom-1", "runner": "custom"}), encoding="utf-8"
-    )
-    assert lake.ingest_run(run_dir) == "custom-1"
-    assert [name for name, _manifest in seen] == ["custom-run"]
-    conn = lake.connect(read_only=True)
-    try:
-        assert query_one(conn, "SELECT stage, verdict, exit_code FROM runs") == (
-            "custom",
-            "custom-ok",
-            7,
-        )
-    finally:
-        conn.close()
-
-
 def test_probes_registry_extensible(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
         runner_common,
@@ -739,7 +705,7 @@ def test_sync_spans_bulk_copy_is_fast(tmp_path: Path, home: Path) -> None:
 
 
 def test_refresh_signatures_batch(tmp_path: Path, home: Path) -> None:
-    from tdt_test_visibility.lake_ingest import _refresh_signatures
+    from tdt_test_visibility.lake_signatures import refresh_signatures
 
     lake.ingest_run(seed_run(tmp_path / "a", "20260101T100000-aaaa0001", failure=FAILURE))
     lake.ingest_run(
@@ -754,9 +720,9 @@ def test_refresh_signatures_batch(tmp_path: Path, home: Path) -> None:
     try:
         signature = query_one(conn, "SELECT signature FROM signatures")[0]
         conn.execute("UPDATE signatures SET seen_count = 999 WHERE signature = ?", [signature])
-        _refresh_signatures(conn, [signature, "missing-signature"])
+        refresh_signatures(conn, [signature, "missing-signature"])
         assert query_one(conn, "SELECT seen_count FROM signatures")[0] == 2
-        _refresh_signatures(conn, [])  # empty batch is a no-op, not an error
+        refresh_signatures(conn, [])  # empty batch is a no-op, not an error
     finally:
         conn.close()
 

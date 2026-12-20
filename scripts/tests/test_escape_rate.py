@@ -102,7 +102,8 @@ class _Seeded:
         when = self.clock + timedelta(hours=1)
         failed = sum(1 for _n, outcome, _s in (results or []) if outcome == "failed")
         self.conn.execute(
-            "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code, verdict,"
+            " passed, failed, skipped, xfail, host) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 run_id,
                 when,

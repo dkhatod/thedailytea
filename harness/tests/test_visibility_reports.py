@@ -908,10 +908,10 @@ def test_pre_column_lake_degrades_until_writable_connect(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Doctrine: reports never migrate on read. A pre-column lake renders
-    the graceful no-lake markdown naming the binder error (F5 surfacing
-    intact) and is left untouched; after a writable ``lake.connect()``
-    (the ingest path, which runs ``ensure_schema``) the same report
-    renders rows. Stale local lakes are reset, not upgraded by reads."""
+    the schema-behind markdown naming the binder error and migration, and
+    is left untouched; after a writable ``lake.connect()`` (the ingest
+    path, which runs ``ensure_schema``) the same report renders rows.
+    Stale local lakes are reset, not upgraded by reads."""
     lake_mod = pytest.importorskip(f"{_pkg.__name__}.lake")
     monkeypatch.setitem(sys.modules, LAKE_KEY, lake_mod)
     monkeypatch.setattr(_pkg, "lake", lake_mod, raising=False)
@@ -922,8 +922,8 @@ def test_pre_column_lake_degrades_until_writable_connect(
 
     md = reports.run_report("slow")
     assert "test_old.py::test_ancient_slow" not in md
-    assert "no lake data yet" in md
-    assert "Binder" in md and "total_us" in md
+    assert "schema is behind" in md and "no lake file" not in md
+    assert "Binder" in md and "total_us" in md and "visibility-ingest" in md
     conn = duckdb.connect(str(path), read_only=True)
     try:
         columns = {row[0] for row in conn.execute("DESCRIBE test_results").fetchall()}

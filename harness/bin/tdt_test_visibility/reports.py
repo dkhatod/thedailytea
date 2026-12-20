@@ -40,10 +40,6 @@ from typing import Any
 
 from .reports_sql import REPORTS, ReportSpec
 from .reports_sql._catalogue import DEFAULT_LIMITS, EMPTY_NOTES
-
-# Reading a rendered page back lives in tablemd (one walk, two readers) and the
-# terminal scrubber in terminal (one ANSI pattern, the repo's). Re-exported
-# here because `reports` is where readers and the CLI already look for them.
 from .tablemd import has_breach, has_refusal, measured_rows
 from .terminal import scrub_control
 
@@ -192,10 +188,6 @@ def _fmt_cell(value: Any) -> str:
         text = str(int(value)) if value.is_integer() else f"{value:.2f}".rstrip("0").rstrip(".")
     else:
         text = str(value)
-    # One cell is one table row: flatten line breaks, then scrub (colour and
-    # hyperlinks stripped, other controls visible). Every rendered cell --
-    # header, data, takeaway, error detail -- passes through here, so no other
-    # call site has to remember to.
     flat = text.replace("\r", " ").replace("\n", " ")
     return scrub_control(flat).replace("|", "\\|")
 
@@ -220,8 +212,6 @@ def _mttc_takeaway(headers: list[str] | tuple[str, ...], rows: list[tuple]) -> s
     return verdict_line(list(headers), rows)
 
 
-# Per-report takeaway overrides: severity belongs in the one line skimmers
-# read, not buried in a verdict column. Keyed by report name.
 _TAKEAWAY_OVERRIDES = {"error-budget": _error_budget_takeaway, "mttc": _mttc_takeaway}
 
 
@@ -274,12 +264,18 @@ def _render(
     return "\n".join(lines) + "\n"
 
 
+def _lake_query_failed_md(title: str, detail: str, path: str) -> str:
+    return (
+        f"# {title}\n\n"
+        f"**Takeaway:** lake query failed: {_fmt_cell(detail)}.\n\n"
+        "The lake file exists but querying it failed, most likely because its schema is "
+        "behind this tool. A writable connect (an ingest, e.g. `make visibility-ingest`) "
+        "applies the additive migrations; reads never migrate a lake.\n"
+        f"\n_Source: {_lake_label(path)} (read-only; schema behind or query failed)._\n"
+    )
+
+
 def _no_lake_md(title: str, detail: str = "", path: str | None = None) -> str:
-    # A bare "lake unavailable" (no file yet) is routine; a named failure is
-    # not — it takes over the takeaway so it can never read as an empty lake.
-    # Either way the file that was looked for is named: `VISIBILITY_HOME`
-    # names the runs directory and the lake is its sibling, so a wrong home
-    # silently reads a different file one level up.
     looked_for = f"\n_Source: no lake file at {path}._\n" if path else ""
     if detail and detail != "lake unavailable":
         return (
@@ -364,8 +360,11 @@ def run_report(name: str, conn: Any = None, params: dict | None = None) -> str:
             report_name=name,
             source=source,
         )
-    except Exception as exc:  # missing tables, unavailable lake, bad conn
-        return _no_lake_md(spec.title, f"{type(exc).__name__}: {exc}"[:200], path=path)
+    except Exception as exc:
+        detail = f"{type(exc).__name__}: {exc}"[:200]
+        if path and path != ":memory:" and Path(path).is_file():
+            return _lake_query_failed_md(spec.title, detail, path)
+        return _no_lake_md(spec.title, detail, path=path)
     finally:
         if owned and active is not None:
             with suppress(Exception):
@@ -490,8 +489,6 @@ def _scan_sql(query: str) -> tuple[str | None, str]:
         pos = semicolons[0]
         if text[pos + 1 :].strip():
             return "multiple statements are not allowed", ""
-        # cleaned[] maps 1:1 onto query indices; execute the original text
-        # (literals intact) up to the trailing semicolon.
         statement = query[:pos].rstrip()
         text = text[:pos].rstrip()
     tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text.lower())

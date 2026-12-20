@@ -1,6 +1,6 @@
 ---
 governs: harness/bin/tdt_test_visibility/ harness/bin/observe scripts/verdict.py scripts/verdict_base.py scripts/verify_shard.py scripts/run_drills.py
-verified: 2026-12-18
+verified: 2026-12-20
 ---
 
 # Test visibility — query the lake before rerunning suites
@@ -54,6 +54,7 @@ If `show current` says `no CURRENT run`, no observed run has published yet in th
 |---|---|
 | Last observed run | `$OBS show current` (`--json` for the claim as data) |
 | A killed run: what finished, what to run next | `$OBS resume [<run-id>|current]` — files per bucket, then a command for the rest; `scripts/verify_shard.py --cap 900 FILES…` runs a shard so this exists |
+| Which runs were killed, by what cap, and how many seconds did they cost? | `$OBS report run-health` — every killed run row names the killer/cap/peak in `killer`/`issues` and carries `killed_s` (seconds lost) and `killed_count`; clean exits are not listed |
 | Triage failures, fix-first | `$OBS digest`, then `$OBS report signatures` |
 | Brief before touching files | `$OBS brief path/to/file.py …` |
 | Did my compose change a page? | `uv run python scripts/page_hashes.py --check` — the canonical plan of three cheap nights, hashed per `(day, frame, style)` (baseline: `backend/tests/page_hashes.json`); red names the day and the first path that moved, exit 2 when there is no baseline |
@@ -180,6 +181,15 @@ file's last `MEMGUARD: KILLED FOR …` line when `show`/`resume` ask. **A receip
 refine a kill, never invent one** — a green run stays `ended: exit 0` however stale the
 receipt beside it, because a receipt is appended across runs and never truncated.
 
+The same kill record is persisted on the lake's `runs` row on ingest (`killer`,
+`killer_reason`, `killer_cap_s`, `killer_cap_mb`, `killer_peak_mb`, `killed_s`,
+`killed_count`) from `summary.json`'s `killer` and from each guard receipt row; a clean exit
+stores `killer = exit`, `killed_s` NULL and `killed_count = 0`. `$OBS report run-health` lists
+every killed run with `killed_s` and the cap/reason in `issues` (`killed: cap 900s`,
+`killed: memory 4000 MB cap`, `killed: signal:15 (SIGTERM)`, `killed: unreported`), and
+coalesces `killed_s` from `finished_at - started_at` for rows written before the columns
+existed. A hard-killed run whose receipt is gone is `killed: unreported`, never clean.
+
 ### 1b-iii. A stuck test names itself
 
 Two dumps, in this order, and neither is a duplicate:
@@ -217,7 +227,7 @@ $OBS quarantine                                # ≥2 flips or pass+fail mix, + 
 $OBS report near-timeout --threshold-ms 240000 # margin to assumed cap shown (cap assumed, not read — see --list)
 $OBS report file-budget                        # total_ms by file, latest run
 $OBS report suite-wall                         # wall seconds per test-bearing run vs the 600 s constant budget
-$OBS report run-health                         # untrustworthy runs only; 0 rows = healthy. $OBS run-health adds last-verdict-per-stage
+$OBS report run-health                         # killed or untrustworthy runs; 0 rows = healthy. $OBS run-health adds last-verdict-per-stage
 ```
 
 Every window that reads `runs` for test results excludes **receipt** rows (a receipt is one guarded
@@ -908,7 +918,7 @@ table — it sits beside the lake and the lake never ingests it.
 
 | table | one row is | read by |
 |---|---|---|
-| `runs` | one observed run: stage, exit, pass/fail counts, host | `$OBS report`, `scripts/verify_tally.py` |
+| `runs` | one observed run or guarded receipt: stage, exit, pass/fail counts, host, killer/cap/peak, `killed_s`, `killed_count` | `$OBS report` (incl. `run-health`), `scripts/verify_tally.py` |
 | `test_results` | one test in one run: `nodeid`, `file`, `line`, `outcome`, `total_ms`/`total_us`, `attempt`, `signature` | failure triage (§1), flake (§2), **`scripts/test_value.py` cost** — median `total_ms` per nodeid, flake from outcome counts |
 | `test_coverage` | one test's executed line ranges for one source file (`TDT_COVERAGE_NIGHTLY=1`) | `scripts/mutation_probe.py` selection (which test file ran the mutated line), `reach` |
 | `coverage_runs` | one coverage collection, and whether it was ok | freshness of the above |

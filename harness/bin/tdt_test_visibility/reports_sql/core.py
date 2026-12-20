@@ -33,6 +33,7 @@ Heuristics worth knowing:
 from __future__ import annotations
 
 from ._spec import ReportSpec
+from .health import REPORTS_HEALTH
 
 __all__ = ["REPORTS", "ReportSpec"]
 
@@ -45,6 +46,7 @@ _PARAM_NAMES = ("limit", "runs_window", "threshold_ms")
 
 
 REPORTS: dict[str, ReportSpec] = {
+    **REPORTS_HEALTH,
     "compose-stages": ReportSpec(
         "Compose stages",
         "Span duration stats (median/p95) per pipeline stage plus outcome counts, all spans.",
@@ -193,44 +195,5 @@ REPORTS: dict[str, ReportSpec] = {
         ORDER BY distinct_nodeids DESC, kind, "group" LIMIT $limit
         """,
         ("kind", "group", "distinct_nodeids", "distinct_files", "nodeids"),
-    ),
-    "run-health": ReportSpec(
-        "Run health",
-        "Runs with an untrustworthy/unknown verdict, a missing finished_at, or an "
-        "exit_code that disagrees with the recorded failure count; issues are listed.",
-        """
-        WITH flagged AS (
-            SELECT run_id, 'verdict untrustworthy/unknown' AS issue FROM runs
-            WHERE verdict IS NULL OR lower(verdict) = 'unknown'
-               OR lower(verdict) LIKE '%untrust%'
-            UNION ALL
-            SELECT run_id, 'missing finished_at' FROM runs WHERE finished_at IS NULL
-            UNION ALL
-            SELECT run_id, 'exit 0 but failures recorded' FROM runs
-            WHERE exit_code = 0 AND coalesce(failed, 0) > 0
-            UNION ALL
-            SELECT run_id, 'exit non-zero but no failures recorded' FROM runs
-            WHERE exit_code IS NOT NULL AND exit_code <> 0
-              AND coalesce(failed, 0) = 0 AND coalesce(passed, 0) > 0)
-        SELECT r.run_id, r.started_at, coalesce(r.stage, '<none>') AS stage,
-               coalesce(r.verdict, '<none>') AS verdict, r.exit_code, r.finished_at,
-               r.passed, r.failed,
-               string_agg(f.issue, '; ' ORDER BY f.issue) AS issues
-        FROM runs r JOIN flagged f USING (run_id)
-        GROUP BY r.run_id, r.started_at, r.stage, r.verdict, r.exit_code,
-                 r.finished_at, r.passed, r.failed
-        ORDER BY r.started_at DESC NULLS LAST, r.run_id LIMIT $limit
-        """,
-        (
-            "run_id",
-            "started_at",
-            "stage",
-            "verdict",
-            "exit_code",
-            "finished_at",
-            "passed",
-            "failed",
-            "issues",
-        ),
     ),
 }

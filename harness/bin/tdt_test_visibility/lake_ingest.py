@@ -18,6 +18,9 @@ from typing import Any, cast
 
 from .common import canonical
 from .evidence_scrub import _redact_secrets, _scrub_paths
+from .killer import is_kill
+from .killer import stored as stored_kill
+from .lake_signatures import refresh_signatures
 from .lake_vitest_ingest import ingest_vitest_run
 from .schema import delete_sql
 from .summary import build_summary, load_events, safe_location
@@ -322,6 +325,17 @@ def _runs_counts(chosen: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str
     return values
 
 
+def _kill_fields(
+    chosen: dict[str, Any], verdict: str, counts: dict[str, int | None]
+) -> dict[str, Any]:
+    record = chosen.get("killer") if isinstance(chosen.get("killer"), dict) else {}
+    killed = verdict == "killed" or is_kill(record)
+    wall_ms = _int_or_none(chosen.get("wall_ms")) or 0
+    return stored_kill(
+        record, killed=killed, killed_count=_int_or_none(counts.get("killed")), wall_ms=wall_ms
+    )
+
+
 def _exit_code(
     chosen: dict[str, Any], manifest: dict[str, Any], events: list[dict[str, Any]]
 ) -> int | None:
@@ -339,37 +353,6 @@ def _exit_code(
         if exit_code is not None:
             return exit_code
     return None
-
-
-def _refresh_signatures(conn: Any, signatures: Any) -> None:
-    """Recompute seen_count/first/last for many signatures in ONE grouped scan.
-
-    Per-signature recounts full-scan test_results each time; at lake scale
-    (400k rows, thousands of signatures) the grouped form is one pass.
-    Signatures with no remaining rows are deleted.
-    """
-    wanted = sorted({sig for sig in signatures if sig})
-    if not wanted:
-        return
-    found: dict[str, tuple[Any, Any, Any]] = {}
-    for sig, count, first, last, lex_first, lex_last in conn.execute(
-        "SELECT t.signature, COUNT(*), arg_min(r.run_id, r.started_at), "
-        "arg_max(r.run_id, r.started_at), min(r.run_id), max(r.run_id) "
-        "FROM test_results t JOIN runs r ON r.run_id = t.run_id "
-        "WHERE t.signature IN ? GROUP BY t.signature",
-        [wanted],
-    ).fetchall():
-        found[sig] = (count, first or lex_first, last or lex_last)
-    for sig in wanted:
-        if sig in found:
-            count, first_run, last_run = found[sig]
-            conn.execute(
-                "UPDATE signatures SET seen_count = ?, first_run = ?, last_run = ? "
-                "WHERE signature = ?",
-                [count, first_run, last_run, sig],
-            )
-        else:
-            conn.execute("DELETE FROM signatures WHERE signature = ?", [sig])
 
 
 # Shared run-row plumbing for every ingestor: identity, stage/stamps and the env/git snapshot rows
@@ -480,6 +463,7 @@ def _write_run_tx(
     verdict: str,
     counts: dict[str, int | None],
     host: str | None,
+    kill: dict[str, Any],
     rows: list[dict[str, Any]],
     env_row: tuple[Any, ...],
     git_row: tuple[Any, ...],
@@ -500,7 +484,10 @@ def _write_run_tx(
         for delete in delete_sql("= ?").values():
             conn.execute(delete, [run_id])
         conn.execute(
-            "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code, verdict,"
+            " passed, failed, skipped, xfail, host, killer, killer_reason, killer_cap_s,"
+            " killer_cap_mb, killer_peak_mb, killed_s, killed_count)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 run_id,
                 started,
@@ -513,6 +500,13 @@ def _write_run_tx(
                 counts["skipped"],
                 counts["xfail"],
                 host,
+                kill.get("killer"),
+                kill.get("killer_reason"),
+                kill.get("killer_cap_s"),
+                kill.get("killer_cap_mb"),
+                kill.get("killer_peak_mb"),
+                kill.get("killed_s"),
+                kill.get("killed_count"),
             ),
         )
         if rows:
@@ -541,7 +535,7 @@ def _write_run_tx(
                    ON CONFLICT (signature) DO NOTHING""",
                 [signature, normalized, sample, run_id, run_id],
             )
-        _refresh_signatures(conn, [*old_signatures, *signatures])
+        refresh_signatures(conn, [*old_signatures, *signatures])
         conn.execute("COMMIT")
     except Exception:
         with suppress(Exception):
@@ -579,6 +573,7 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
     started, finished = _run_stamps(manifest, events)
     env_row, git_row, env_extra, worktree_blobs = _env_git_rows(run_id, manifest, snapshot)
     signatures = _signatures_for(rows)
+    verdict = _str_or_none(chosen.get("verdict")) or "unknown"
 
     _write_run_tx(
         conn,
@@ -587,9 +582,10 @@ def ingest_events_run(run_dir: Path, manifest: dict[str, Any], conn: Any) -> str
         finished=finished,
         stage=stage,
         exit_code=_exit_code(chosen, manifest, events),
-        verdict=_str_or_none(chosen.get("verdict")) or "unknown",
+        verdict=verdict,
         counts=counts,
         host=_str_or_none(env_extra.get("hostname")),
+        kill=_kill_fields(chosen, verdict, counts),
         rows=rows,
         env_row=env_row,
         git_row=git_row,
