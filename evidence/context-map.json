@@ -534,7 +534,7 @@
         "backend/app/curated/facts/body_text.py",
         "backend/app/services/curated_compose.py"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-20"
     },
     "docs/data-model.md": {
       "governs": [
@@ -585,7 +585,7 @@
         "harness/harness.toml",
         "scripts/check_sizes.py"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-20"
     },
     "docs/test-value.md": {
       "governs": [
@@ -653,7 +653,7 @@
       "docs/harness": 27,
       "other": 330
     },
-    "orphan_bytes": 5070418,
+    "orphan_bytes": 5078125,
     "orphan_docs": 560,
     "orphans": [
       ".agents/skills/animate/SKILL.md",
