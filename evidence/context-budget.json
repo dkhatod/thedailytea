@@ -116,11 +116,10 @@
     "L3": {
       "budget_bytes": 8192,
       "id": "L3",
-      "measured_bytes": 1484868,
+      "measured_bytes": 1516681,
       "name": "one-owner page",
       "offender_paths": [
         "docs/ARCHITECTURE.md",
-        "docs/composition-engine-decisions.md",
         "docs/connect-spotify.md",
         "docs/curated-edition-page-kit.md",
         "docs/decision-guide.md",
@@ -128,22 +127,23 @@
         "docs/mockups/curated-edition/README.md",
         "docs/notebook-source-discovery-design.md",
         "docs/postgres-architecture.md",
-        "docs/postgres-design.md"
+        "docs/postgres-design.md",
+        "docs/postgres-implementation-brief.md"
       ],
       "over": true,
-      "over_by": 16,
+      "over_by": 15,
       "over_cut": 52,
-      "pages": 83,
+      "pages": 89,
       "read": true,
       "rule": "<= 8 KB read whole OR a TL;DR in the first 20 lines; no byte cap",
       "target": "docs/**/*.md",
-      "without_tldr": 16
+      "without_tldr": 15
     },
     "L4": {
       "budget_bytes": 0,
-      "files": 486,
+      "files": 543,
       "id": "L4",
-      "measured_bytes": 4471158,
+      "measured_bytes": 5044325,
       "name": "generated/record",
       "over": false,
       "over_by": 0,
@@ -153,7 +153,7 @@
     },
     "L5": {
       "budget_bytes": 0,
-      "files": 2131,
+      "files": 2199,
       "id": "L5",
       "measured_bytes": 0,
       "name": "executable spec",
@@ -171,7 +171,7 @@
     "always_read_over_by": 5224,
     "duplicate_rules": {
       "avg": 8.8,
-      "in_scope_docs": 152,
+      "in_scope_docs": 158,
       "per_rule": {
         "404_not_403": 14,
         "append_only": 13,
@@ -186,19 +186,19 @@
       "rules": 8
     },
     "orphans": {
-      "adr_orphans": 118,
+      "adr_orphans": 119,
       "adr_readme_links": 0,
-      "adr_total": 180,
-      "documents": 635,
-      "orphan_bytes": 4574233,
-      "orphan_docs": 497,
-      "reachable_from_entries": 122
+      "adr_total": 182,
+      "documents": 698,
+      "orphan_bytes": 5151616,
+      "orphan_docs": 552,
+      "reachable_from_entries": 130
     },
     "read_cut": {
-      "offenders": 52,
+      "offenders": 51,
       "over_cut": 101,
-      "scope_pages": 278,
-      "with_tldr": 49
+      "scope_pages": 286,
+      "with_tldr": 50
     },
     "red_gates": {
       "concepts_check": 0,
@@ -207,16 +207,16 @@
     "task_linked_bytes": {
       "T1": 106305,
       "T2": 69213,
-      "T3": 209100
+      "T3": 214766
     },
     "task_minimal_bytes": {
-      "T1": 79265,
+      "T1": 73397,
       "T2": 44899,
-      "T3": 47327
+      "T3": 47340
     },
-    "tracked_doc_bytes": 6420106,
-    "tracked_doc_files": 635,
-    "unverified_pages": 619,
+    "tracked_doc_bytes": 7025086,
+    "tracked_doc_files": 698,
+    "unverified_pages": 682,
     "verified_pages": 16
   },
   "tasks": [
@@ -255,27 +255,27 @@
           "present": true
         },
         {
-          "bytes": 32862,
+          "bytes": 32378,
           "path": "docs/composition-engine.md",
           "present": true
         },
         {
-          "bytes": 8551,
+          "bytes": 8049,
           "path": "docs/composition-engine-decisions.md",
           "present": true
         },
         {
-          "bytes": 27669,
+          "bytes": 22787,
           "path": "docs/composition-engine-operating.md",
           "present": true
         }
       ],
-      "minimal_bytes": 79265,
+      "minimal_bytes": 73397,
       "minimal_missing": [],
-      "minimal_tokens_approx": 19816,
+      "minimal_tokens_approx": 18349,
       "name": "Change a composition stage",
       "over": true,
-      "over_by": 46497
+      "over_by": 40629
     },
     {
       "budget_bytes": 32768,
@@ -339,7 +339,7 @@
       "id": "T3",
       "linked": [
         {
-          "bytes": 97749,
+          "bytes": 100805,
           "path": "docs/testing-visibility.md",
           "present": true
         },
@@ -349,7 +349,7 @@
           "present": true
         },
         {
-          "bytes": 36559,
+          "bytes": 39169,
           "path": "docs/harness/HOWTO-tooling.md",
           "present": true
         },
@@ -374,9 +374,9 @@
           "present": true
         }
       ],
-      "linked_bytes": 209100,
+      "linked_bytes": 214766,
       "linked_missing": [],
-      "linked_tokens_approx": 52275,
+      "linked_tokens_approx": 53691,
       "minimal": [
         {
           "bytes": 4066,
@@ -389,7 +389,7 @@
           "present": true
         },
         {
-          "bytes": 17942,
+          "bytes": 17955,
           "path": "docs/testing-and-deployment.md",
           "present": true
         },
@@ -399,26 +399,26 @@
           "present": true
         }
       ],
-      "minimal_bytes": 47327,
+      "minimal_bytes": 47340,
       "minimal_missing": [],
-      "minimal_tokens_approx": 11831,
+      "minimal_tokens_approx": 11835,
       "name": "Add a review gate",
       "over": true,
-      "over_by": 14559
+      "over_by": 14572
     }
   ],
   "token_note": "bytes / 4 (approximation, not a tokenizer)",
   "tracked_docs": {
-    "bytes": 6420106,
-    "files": 635,
-    "lines": 86372,
-    "present_files": 635
+    "bytes": 7025086,
+    "files": 698,
+    "lines": 92182,
+    "present_files": 698
   },
   "violations": [
-    "L3 16 of 83 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/composition-engine-decisions.md, docs/connect-spotify.md)",
+    "L3 15 of 89 L3 page(s) are over 8192 B with no TL;DR in the first 20 lines (e.g. docs/ARCHITECTURE.md, docs/connect-spotify.md, docs/curated-edition-page-kit.md)",
     "always-read stack is 13416 B, over the 8192 B budget by 5224 B",
-    "T1 Change a composition stage minimal routed set is 79265 B, over the 32768 B first ratchet by 46497 B",
+    "T1 Change a composition stage minimal routed set is 73397 B, over the 32768 B first ratchet by 40629 B",
     "T2 Add a source plugin minimal routed set is 44899 B, over the 32768 B first ratchet by 12131 B",
-    "T3 Add a review gate minimal routed set is 47327 B, over the 32768 B first ratchet by 14559 B"
+    "T3 Add a review gate minimal routed set is 47340 B, over the 32768 B first ratchet by 14572 B"
   ]
 }

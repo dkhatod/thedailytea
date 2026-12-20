@@ -6,7 +6,7 @@
 ## LOG
 
 ```jsonl
-{"t": "2026-12-20T02:48:19-05:00", "stamp": "observed", "why": "lane start (lane-start opened after the initial ff and the five lane merges were already on land/land-79)"}
+{"t": "2026-12-20T02:48:19-05:00", "stamp": "observed", "why": "lane start", "note": "lane-start opened after the initial ff and the five lane merges were already on land/land-79"}
 {"t": null, "stamp": "none", "cmd": "git rev-parse verified reviewed lane tips == worktree tips; git merge --ff-only 898b9f10f (ancestor of 825ef2887)", "exit": 0, "why": "restored the reviewed suite-reds fix on land/land-79; 898b9f10fdd62458693bbec87c0bdc886b5e3ab1"}
 {"t": null, "stamp": "none", "cmd": "git merge --no-ff 987fa0014 contracts, 92cec6ea3 docs cleanup, fdf51bdcb routing pass2, 499e22c41 watching pictures, ca2d7d2d0 source-truth", "exit": 0, "why": "merged reviewed stack; conflicts only STATE.md/evidence/context-map.json/scripts/tip_stamps.json/scripts/concepts.json/docs/concepts.md/scripts/tests/test_check_sizes_write_tree.py (derived/pins, floor-side) and docs/style-authoring.md (combined both sides); merge headers 316c5ef7f, 60073aaab, c503cf87f, 541f6d221, 33418c730"}
 {"t": null, "stamp": "none", "cmd": "uv run python scripts/merge_audit.py --base 898b9f10f --tip HEAD", "exit": 0, "why": "5 lanes, 564 non-derived hunks, 0 dropped after one recorded line-coincidence override for docs-cleanup evidence/context-budget.json blob 1e2863ad2; merged product files checked against every lane patch (renames only differ)"}
