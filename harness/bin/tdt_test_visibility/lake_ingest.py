@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
+from . import lake_run_row
 from .common import canonical
 from .evidence_scrub import _redact_secrets, _scrub_paths
 from .killer import is_kill
@@ -483,31 +484,28 @@ def _write_run_tx(
         ]
         for delete in delete_sql("= ?").values():
             conn.execute(delete, [run_id])
-        conn.execute(
-            "INSERT INTO runs (run_id, started_at, finished_at, stage, exit_code, verdict,"
-            " passed, failed, skipped, xfail, host, killer, killer_reason, killer_cap_s,"
-            " killer_cap_mb, killer_peak_mb, killed_s, killed_count)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                run_id,
-                started,
-                finished,
-                stage,
-                exit_code,
-                verdict,
-                counts["passed"],
-                counts["failed"],
-                counts["skipped"],
-                counts["xfail"],
-                host,
-                kill.get("killer"),
-                kill.get("killer_reason"),
-                kill.get("killer_cap_s"),
-                kill.get("killer_cap_mb"),
-                kill.get("killer_peak_mb"),
-                kill.get("killed_s"),
-                kill.get("killed_count"),
-            ),
+        lake_run_row.insert_run_row(
+            conn,
+            {
+                "run_id": run_id,
+                "started_at": started,
+                "finished_at": finished,
+                "stage": stage,
+                "exit_code": exit_code,
+                "verdict": verdict,
+                "passed": counts["passed"],
+                "failed": counts["failed"],
+                "skipped": counts["skipped"],
+                "xfail": counts["xfail"],
+                "host": host,
+                "killer": kill.get("killer"),
+                "killer_reason": kill.get("killer_reason"),
+                "killer_cap_s": kill.get("killer_cap_s"),
+                "killer_cap_mb": kill.get("killer_cap_mb"),
+                "killer_peak_mb": kill.get("killer_peak_mb"),
+                "killed_s": kill.get("killed_s"),
+                "killed_count": kill.get("killed_count"),
+            },
         )
         if rows:
             conn.executemany(

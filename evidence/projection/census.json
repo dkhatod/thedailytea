@@ -2990,7 +2990,7 @@
    ]
   },
   "parameter-proofs": {
-   "paths": 59,
+   "paths": 60,
    "universe": 22,
    "command": "make parameter-proofs",
    "declared": [
@@ -3018,6 +3018,7 @@
     "harness/bin/tdt_test_visibility/killer.py",
     "harness/bin/tdt_test_visibility/lake_receipt_fields.py",
     "harness/bin/tdt_test_visibility/lake_receipts.py",
+    "harness/bin/tdt_test_visibility/lake_run_row.py",
     "harness/bin/tdt_test_visibility/receipt_sources.py",
     "harness/bin/tdt_test_visibility/schema.py",
     "harness/bin/tdt_test_visibility/schema_migrations.py",
@@ -3062,7 +3063,7 @@
    ]
   },
   "scenarios": {
-   "paths": 178,
+   "paths": 179,
    "universe": 16,
    "command": "make scenarios",
    "declared": [
@@ -3156,6 +3157,7 @@
     "harness/bin/tdt_test_visibility/lake.py",
     "harness/bin/tdt_test_visibility/lake_churn.py",
     "harness/bin/tdt_test_visibility/lake_ingest.py",
+    "harness/bin/tdt_test_visibility/lake_run_row.py",
     "harness/bin/tdt_test_visibility/lake_signatures.py",
     "harness/bin/tdt_test_visibility/lake_vitest_coverage.py",
     "harness/bin/tdt_test_visibility/lake_vitest_ingest.py",
