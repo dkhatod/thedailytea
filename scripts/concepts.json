@@ -1354,7 +1354,7 @@
    "symbol": "Style",
    "area": "backend/curated",
    "purpose": "The top-level model of the style contract.",
-   "consumers": 225,
+   "consumers": 224,
    "lines": 310
   },
   {
