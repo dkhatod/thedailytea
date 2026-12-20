@@ -1,6 +1,6 @@
 ---
 governs: backend/app/core/retention.py backend/migrations/versions/ backend/app/plugins/
-verified: 2026-12-18
+verified: 2026-12-20
 ---
 
 # Extension seams
