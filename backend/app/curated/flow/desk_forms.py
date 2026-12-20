@@ -132,7 +132,10 @@ def desk_forms(
         record = style.desk_row(desk.desk_id)
         if record is None or not desk.item_ids or not candidates(record):
             continue
-        chosen, choice_reasons = chosen_compositions(record, offers_of(desk, facts, style))
+        direction = _direction_of(editorial, style, desk.desk_id)
+        chosen, choice_reasons = chosen_compositions(
+            record, offers_of(desk, facts, style, directed=direction is not None)
+        )
         findings.extend(choice_reasons)
         if not chosen:
             continue

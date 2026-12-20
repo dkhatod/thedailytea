@@ -96,6 +96,9 @@ MEASURED_PATHS: frozenset[str] = frozenset(
         "plan.desk_count",
         "plan.lead_kind",
         "plan.lead_picture",
+        # flow/desk_compositions measures whether the night names a form direction for the
+        # desk: a plate composes its boxes from that hand, so it has no page without one.
+        "plan.form_direction",
     }
 )
 

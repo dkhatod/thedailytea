@@ -122,8 +122,18 @@ def build_desks(state: Built) -> None:
             # The book chooses the desk's page compositions (one chooser, `flow/desk_compositions`),
             # and this pipeline only picks the adapter that turns a page procedure's primitives
             # into the section the pour places. A form with no section adapter states itself.
+            from .desk_forms import _direction_of
+
             chosen = (
-                chosen_compositions(record, offers_of(desk, state.facts, state.style))[0]
+                chosen_compositions(
+                    record,
+                    offers_of(
+                        desk,
+                        state.facts,
+                        state.style,
+                        directed=_direction_of(state.plan, state.style, desk.desk_id) is not None,
+                    ),
+                )[0]
                 if record is not None
                 else []
             )
@@ -157,10 +167,14 @@ def build_desks(state: Built) -> None:
                         width,
                         after_form=True,
                     )
-            elif format_spec(state.style, desk).body_shape == "program":
+            elif format_spec(state.style, desk).body_shape == "program" and not _card_stills(
+                state, ids
+            ):
                 # A format that states the programme slate is the Screening Room (§14.6, the
                 # owner's r10 plan): a marquee, then the numbered slate. It pours as one
-                # full-measure column, so no row ever stands beside a hole.
+                # full-measure column, so no row ever stands beside a hole. A day of usable
+                # cover art takes the grid cards instead: the slate prints no picture, and
+                # `watch-grid-cell` is the style block that draws one.
                 _watch_program(state, desk, ids, stage=_stocked(state, desk))
             elif ids and format_spec(state.style, desk).group_by is not None:
                 # A format that groups its rows under a stated fact is a listing (the agenda's
@@ -354,6 +368,18 @@ def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool)
     state.returned = [one for one in state.returned if one not in printed]
 
 
+def _card_stills(state: Built, ids: list[str]) -> bool:
+    """Whether the desk's material offers usable cover art a watch-grid card draws.
+
+    The question is the material's, read once from the facts: an episode's portrait cover
+    is a card on the grid; a landscape still takes the marquee and the slate, and a refused
+    or pictureless day keeps the Screening Room the programme tests pin.
+    """
+    return any(
+        one in state.facts and screening_room.card_still(state.facts[one]) for one in ids
+    )
+
+
 def _stocked(state: Built, desk: DeskPlan) -> bool:
     """Whether this desk's marquee page carries the edition's one interior stage.
 
@@ -479,6 +505,7 @@ def _listing_offers(state: Built, desk: DeskPlan, width: int) -> Offers | None:
 #: still bands: a day with no still to open on opens on one piece of text at the page measure
 #: instead of on two brief rows of one weight, which is the mass `rhythm.dominance` wants.
 TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
+    "watch_grid": ("card_grid",),
     "briefing": ("still_hero", "second_still", "display_page", "briefing_lead"),
     "digest": ("second_still", "display_page", "briefing_lead", "grid_of_stills"),
     "feature": ("second_still", "display_page", "briefing_lead"),

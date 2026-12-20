@@ -45,6 +45,8 @@ class Offers:
     desk: str = ""
     items: tuple[ItemFacts, ...] = field(default_factory=tuple)
     entries: tuple[Entry, ...] = field(default_factory=tuple)
+    directed: bool = True
+    """Whether the night names a form direction for this desk (a plate needs one)."""
 
     @property
     def count(self) -> int:
@@ -57,11 +59,17 @@ class Offers:
         return sum(1 for one in self.items if one.picture is not None)
 
 
-def offers_of(desk: DeskPlan, facts: Mapping[str, ItemFacts], style: Style | None = None) -> Offers:
+def offers_of(
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style | None = None,
+    *,
+    directed: bool = True,
+) -> Offers:
     """The material one desk offers tonight, in the desk's own order."""
     items = tuple(facts[one] for one in desk.item_ids if one in facts)
     entries = tuple(entry for item in items for entry in item.entries)
-    return Offers(desk=desk.desk_id, items=items, entries=entries)
+    return Offers(desk=desk.desk_id, items=items, entries=entries, directed=directed)
 
 
 def candidates(record: DeskRecord) -> list[DeskComposition]:
@@ -166,7 +174,11 @@ def _unmet(one: DeskComposition, offers: Offers) -> Reason | None:
         return _count(one, offers, "below")
     for predicate in one.needs:
         if not _holds(predicate, offers):
-            value = resolve_fact(predicate.path, list(offers.items), list(offers.entries))
+            value = (
+                offers.directed
+                if predicate.path == "plan.form_direction"
+                else resolve_fact(predicate.path, list(offers.items), list(offers.entries))
+            )
             return Reason(
                 kind="limit",
                 code=NEEDS_UNMET,
@@ -191,6 +203,8 @@ def _holds(predicate: FormPredicate, offers: Offers) -> bool:
     edition rather than an item is asked once, with the whole set, so a plan-level fact still
     answers.
     """
+    if predicate.path == "plan.form_direction":
+        return passes_predicate(predicate, offers.directed)
     if not offers.items:
         return passes_predicate(predicate, resolve_fact(predicate.path, [], []))
     return any(

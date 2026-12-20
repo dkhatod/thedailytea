@@ -516,6 +516,8 @@ class PageFiller:
                 item = self.facts[item_id]
                 if self.light and self._reserved(item):
                     continue
+                if self.template.keeps_stills and self._opens_next_page(item):
+                    continue
                 for lines in range(MAX_CLOSE_LINES, 0, -1):
                     values = {
                         **item_words(self.style, item, self.ledger),
@@ -624,6 +626,14 @@ class PageFiller:
             return False
         first = opening[0].zones[0]
         return first.needs == "picture" and self._fits(first, item)
+
+    def _opens_next_page(self, item: ItemFacts) -> bool:
+        """Whether the next band would print this item as a picture card, not a closing row."""
+        return any(
+            zone.needs == "picture" and self._fits(zone, item)
+            for frame in (*self.template.opening, *self.template.stride)
+            for zone in frame.zones
+        )
 
     def width_of(self, zone: Zone) -> int:
         """A zone's width: one column, or the content width when it spans both.
