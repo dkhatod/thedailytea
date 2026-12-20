@@ -3,8 +3,8 @@
  "generated_by": "scripts/concepts.py",
  "counts": {
   "shared": 1165,
-  "inline": 1543,
-  "total": 2708
+  "inline": 1544,
+  "total": 2709
  },
  "concepts": [
   {
@@ -1344,7 +1344,7 @@
    "symbol": "ItemFacts",
    "area": "backend/curated",
    "purpose": "One item version, as facts: the top-level model.",
-   "consumers": 235,
+   "consumers": 236,
    "lines": 207
   },
   {
@@ -1374,7 +1374,7 @@
    "symbol": "Reason",
    "area": "backend/curated",
    "purpose": "Why an item is in the edition: `{kind, code, params}`, never prose.",
-   "consumers": 213,
+   "consumers": 214,
    "lines": 32
   },
   {
@@ -1548,6 +1548,16 @@
    "lines": 39
   },
   {
+   "name": "Ledger",
+   "kind": "class",
+   "path": "backend/app/curated/contracts/editorial.py",
+   "symbol": "Ledger",
+   "area": "backend/curated",
+   "purpose": "The single keyed source of every number the edition prints.",
+   "consumers": 28,
+   "lines": 119
+  },
+  {
    "name": "DeskPlan",
    "kind": "class",
    "path": "backend/app/curated/contracts/editorial.py",
@@ -1556,16 +1566,6 @@
    "purpose": "A desk's ordered ownership and references into the global plan.",
    "consumers": 27,
    "lines": 26
-  },
-  {
-   "name": "Ledger",
-   "kind": "class",
-   "path": "backend/app/curated/contracts/editorial.py",
-   "symbol": "Ledger",
-   "area": "backend/curated",
-   "purpose": "The single keyed source of every number the edition prints.",
-   "consumers": 27,
-   "lines": 119
   },
   {
    "name": "Picture",
@@ -3248,6 +3248,16 @@
    "lines": 19
   },
   {
+   "name": "MoreEntry",
+   "kind": "class",
+   "path": "backend/app/curated/flow/more_entries.py",
+   "symbol": "MoreEntry",
+   "area": "backend/curated",
+   "purpose": "One item the back page names: its desk, its source, its own words and its decision.",
+   "consumers": 4,
+   "lines": 10
+  },
+  {
    "name": "NativeFace",
    "kind": "class",
    "path": "backend/app/curated/contracts/page_plan.py",
@@ -3996,16 +4006,6 @@
    "purpose": "One band's parts, the items it takes, how tall it stands, and its cells' own heights.",
    "consumers": 3,
    "lines": 12
-  },
-  {
-   "name": "MoreEntry",
-   "kind": "class",
-   "path": "backend/app/curated/flow/more_entries.py",
-   "symbol": "MoreEntry",
-   "area": "backend/curated",
-   "purpose": "One item the back page names: its desk, its source, its own words and its decision.",
-   "consumers": 3,
-   "lines": 10
   },
   {
    "name": "Notices",
